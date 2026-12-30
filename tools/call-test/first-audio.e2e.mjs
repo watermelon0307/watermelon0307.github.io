@@ -161,6 +161,41 @@ try {
   await played();
   assert.equal(await page.evaluate(()=>probe.spoken.length),0);
   await page.evaluate(()=>YWCall.stop());
+  // Use the same local route and decoder for ordinary character speech.
+  // A stopped segment must not start the next provider request.
+  const offset=await page.evaluate(()=>{
+    const p=probe;
+    p.hold=false;
+    const index=p.remote.length;
+    p.segments=[];
+    p.speech=YWVoiceOut.speakLong({
+      text:'清晨的步道。'.repeat(32),max:70,characterId:p.x.ch.id,
+      onpart:i=>{p.segments.push(i);if(i===1)p.speech.stop();},
+      onaudio:(blob,el)=>{el.muted=true;p.speechEl=el;}
+    });
+    return index;
+  });
+  await page.waitForFunction(i=>probe.remote[i],offset);
+  await page.evaluate(i=>probe.remote[i].finish(),offset);
+  await page.waitForFunction(()=>probe.speechEl?.currentTime>0.05);
+  await page.waitForFunction(()=>probe.segments.length===2);
+  assert.deepEqual(await page.evaluate(async()=>[
+    await probe.speech.done,probe.speech.at(),probe.remote.length,YWVoiceOut.stats().speaking
+  ]),['stopped',1,offset+1,0]);
+  const pending=await page.evaluate(()=>{
+    const p=probe;p.hold=true;
+    const index=p.remote.length;
+    p.cancel=new AbortController();
+    p.pending=YWVoiceOut.speak({text:'取消還在準備的語音。',signal:p.cancel.signal,characterId:p.x.ch.id});
+    return index;
+  });
+  await page.waitForFunction(i=>probe.remote[i],pending);
+  await page.evaluate(()=>probe.cancel.abort());
+  await page.waitForFunction(i=>probe.remote[i].aborted,pending);
+  assert.deepEqual(await page.evaluate(async()=>[
+    await probe.pending.done,probe.remote.length,YWVoiceOut.stats().speaking
+  ]),['stopped',pending+1,0]);
+  console.log('✓ Voice playback and preparation cancellation propagated through /api/tts');
   assert.equal(await page.evaluate(()=>probe.permissions),0);
   assert.deepEqual(errors,[]);
   console.log('✓ First audio, file fallback, interruption and immediate redial');

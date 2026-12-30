@@ -336,7 +336,9 @@
   function cut(text, max) {
     var s = String(text == null ? '' : text);
     max = max || 600;
-    if (Array.from ? Array.from(s).length <= max : s.length <= max) return s;
+    // A Unicode code point spans at most two UTF-16 units. On a long
+    // text, never allocate an array for the entire remaining chapter.
+    if (s.length <= max || (s.length <= max * 2 && Array.from && Array.from(s).length <= max)) return s;
     var head = s.slice(0, max), i = Math.max(head.lastIndexOf('。'), head.lastIndexOf('！'), head.lastIndexOf('？'), head.lastIndexOf('…'), head.lastIndexOf('\n'),
       head.search(/[.!?](?=\s[^.!?]*$)/));
     if (i < max * 0.5) i = Math.max(i, head.lastIndexOf('，'), head.lastIndexOf('；'), head.lastIndexOf('、'));

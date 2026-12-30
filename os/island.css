@@ -227,6 +227,21 @@
   top: calc(var(--wos-y, 0px) + max(env(safe-area-inset-top, 0px) + 6px, var(--isl-chat-y,72px) * var(--isl-s,1)));
 }
 .isk[data-chat-banner] .isl.big .isl-thread { top: 0; height: 100%; }
+/* Put the full target below the header on the first frame. Growing a
+   clipped 96px capsule cuts off the right button while it looks tappable.
+   Animate the content without changing its layout or the button's hit box. */
+.isk[data-chat-banner] :is(.isl,.isl-deco) {
+  transition: opacity .18s var(--isl-ease);
+  transform: none;
+  animation: none;
+}
+.isk[data-chat-banner] .isl-thread { scale: 1; filter: none; transition: opacity .14s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .isk[data-chat-banner]:not(.lite) .isl-thread:not(.out) { animation: isl-arrive .19s var(--isl-ease); }
+  .isk[data-chat-banner]:not(.lite) .isl-snippet { animation: isl-line .22s var(--isl-ease); }
+}
+@keyframes isl-arrive { from { opacity: .3; } }
+@keyframes isl-line { from { transform: translateY(4px); } }
 .isl-thread { padding-inline: 8px 2px; gap: 8px; }
 .isl-thread .isl-av { width: 30px; height: 30px; flex: none; font-size: 14px; }
 .isl-thread b, .isl-snippet { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -117,12 +117,17 @@ try {
   });
   for(const width of [390,820,1365]){
     await page.setViewportSize({width,height:width===820?1060:844});
+    // WebKit can resize the top viewport one frame before the Studio
+    // iframe. The same centred slide has different pixel offsets at
+    // phone and tablet widths. Take the baseline in the new layout.
+    await studio.waitForFunction(w=>Math.abs(innerWidth-w)<=1,width);
     if(await studio.locator('#sdsheet').getAttribute('data-expanded')==='true')await toggle();
     await settled(false);
     const before=await studio.evaluate(()=>{
       const pv=document.getElementById('sdpv');
       window.livePreview=pv.querySelector('.scr');
       const target=pv.children[1];
+      window.liveSlide=target;
       pv.scrollTo({left:target.offsetLeft-(pv.clientWidth-target.offsetWidth)/2,behavior:'instant'});
       return pv.scrollLeft;
     });
@@ -141,7 +146,10 @@ try {
     await settled(false);
     assert.ok(await studio.evaluate(x=>{
       const pv=document.getElementById('sdpv');
-      return window.livePreview===pv.querySelector('.scr') &&
+      const slide=pv.children[1];
+      const center=slide.offsetLeft-(pv.clientWidth-slide.offsetWidth)/2;
+      return window.livePreview===pv.querySelector('.scr') && window.liveSlide===slide &&
+        Math.abs(pv.scrollLeft-center)<=1 &&
         pv.querySelector('.pvf').checkVisibility({visibilityProperty:true}) && Math.abs(pv.scrollLeft-x)<=1;
     },before),'same live carousel and scroll position after uncovering at '+width);
     await studio.evaluate(()=>{

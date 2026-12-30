@@ -62,6 +62,35 @@ try{
   const commit=[['down'],['move',31,5],['move',160,20],['up',171,23]];
   await launch('Main.dc.html');
   await open();
+  // Posting an immediate re-open must not let the first close timer hide
+  // the new session, or skip cover/uncover for the cached document.
+  await page.waitForFunction(()=>document.querySelector('.wos-win.top iframe').contentDocument
+    .querySelector('.wos-nest.on.ready')?.getBoundingClientRect().left<1);
+  const midway=await nest.evaluate(n=>{
+    const fr=n.querySelector('iframe'),child=fr.contentWindow,actions=[];
+    for(const name of ['wos:cover','wos:uncover'])child.addEventListener(name,()=>actions.push(name),{once:true});
+    WOS.closeNested();
+    const inert=fr.inert;
+    const slide=n.getAnimations().find(a=>a.transitionProperty==='transform');
+    if(slide){
+      slide.pause();
+      slide.currentTime=slide.effect.getTiming().duration*.23;
+    }
+    const bounds=n.getBoundingClientRect();
+    const x=bounds.left;
+    const hit=document.elementFromPoint((x+innerWidth)/2,innerHeight*.5);
+    const covered=slide?hit===n:n.style.visibility==='hidden';
+    WOS.openNested('Moments');
+    const after=n.getBoundingClientRect().left;
+    return {actions,inert,covered,restored:!fr.inert && child===fr.contentWindow,sliding:!!slide,x,after};
+  });
+  assert.deepEqual(midway.actions,['wos:cover','wos:uncover']);
+  assert(midway.inert && midway.covered && midway.restored,JSON.stringify(midway));
+  if(midway.sliding)assert(midway.x>0 && Math.abs(midway.x-midway.after)<2,JSON.stringify(midway));
+  await page.waitForFunction(()=>document.querySelector('.wos-win.top iframe').contentDocument
+    .querySelector('.wos-nest.on.ready')?.getBoundingClientRect().left<1);
+  assert.equal(await nest.isVisible(),true);
+  console.log('Interrupted nested close',midway);
   for(const strip of [inner,edge]){
     for(const path of cancel) {
       await swipe(strip,path);

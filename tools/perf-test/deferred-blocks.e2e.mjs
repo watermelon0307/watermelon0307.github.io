@@ -1,6 +1,6 @@
-// Exercise the shipped Design Component compiler. Only the test counts
-// created element factories. No timings, markup or user data are stored.
-import {readFileSync} from 'node:fs'
+// Compare eager and on-demand compilation, including the nested blocks
+// in each shipped opt-in. No user data or app scripts are loaded.
+import {readFileSync,readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {localBrowser} from '../check/browser-fixture.mjs'
 
@@ -36,6 +36,45 @@ try {
   await page.addScriptTag({content:read('lib/react.production.min.js')})
   await page.addScriptTag({content:read('lib/react-dom.production.min.js')})
   await page.addScriptTag({content:js})
+  // Force all branches open, collapse them, and open them again. This is
+  // a markup-only fixture. It does not run page scripts or read user data.
+  await page.evaluate(()=>{
+    const script=document.createElement('script')
+    script.type='application/json'
+    script.setAttribute('data-dc-static','')
+    document.head.appendChild(script)
+  })
+  const optIn=readdirSync(new URL('../../os/',import.meta.url))
+    .filter(file=>file.endsWith('.dc.html') && read(file).includes(' data-dc-defer'))
+  for(const file of ['Home','Main','Settings','FirstChat']) assert.ok(optIn.includes(file+'.dc.html'))
+  for(const name of optIn) {
+    const stats=await page.evaluate(html=>{
+      const doc=new DOMParser().parseFromString(html,'text/html')
+      for(const node of doc.querySelectorAll('sc-if'))node.setAttribute('value','{{testOpen}}')
+      for(const node of doc.querySelectorAll('sc-for'))node.setAttribute('list','{{testRows}}')
+      const source=doc.documentElement.outerHTML
+      const comps=[inspectBlocks(source,false),inspectBlocks(source,true)]
+      const [a,b]=comps
+      if(a.annotated!==b.annotated)throw Error('template differs')
+      const before=a.compiled(), after=b.compiled()
+      let opened, total
+      for(const testOpen of [false,true,false,true]){
+        const cfg={testOpen,testRows:testOpen?[{xid:'01'}]:[]}
+        const [ea,la]=comps.map(r=>r.paint(cfg).replace('data-dc-eager','data-dc-defer'))
+        if(ea!==la)throw Error('branch output differs')
+        if(testOpen){
+          opened=b.compiled()
+          if(total && total!==opened)throw Error('recompiled a branch')
+          total=opened
+        }
+      }
+      comps.forEach(r=>r.dispose())
+      return {before,after,opened}
+    },read(name))
+    console.log(name,stats)
+    assert.equal(stats.opened,stats.before,name)
+    assert.ok(stats.after<stats.before,name)
+  }
   const sample=`<x-dc><div data-dc-defer><p>{{label}}</p>
     <sc-if value="{{open}}"><sc-for list="{{items}}" as="it">
       <div><span>{{it.name}}</span><sc-if value="{{it.info}}"><b>{{label}} · {{it.info}}</b></sc-if></div>

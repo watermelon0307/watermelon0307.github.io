@@ -116,7 +116,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 .sw44:disabled{cursor:default}
 </style>
 </helmet>
-<div data-wos-root="Settings" id="stroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
+<div data-wos-root="Settings" data-dc-defer id="stroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
   <!-- 三層：#sthub＝「我的」首頁（me/hub.js 畫），#stmain＝各分類的項目（一張卡片只屬於一類，看 data-sh；順序和 JS 加的列在 settings-hub.js 的 LAYOUT） -->
   <div id="stlayer" data-sub="{{pg.open}}" style="position: absolute; inset: 0; transform: {{mn.t}}; transition: transform .48s cubic-bezier(.2,.9,.2,1)">
     <div id="sthub" class="ns"></div>

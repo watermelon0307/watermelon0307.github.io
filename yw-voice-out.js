@@ -57,7 +57,7 @@
   var TP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
   if (!TP || typeof TP.play !== 'function') return;
 
-  var VERSION = '1.2.1';
+  var VERSION = '1.2.2';
   var MARK = '__ywVoHook';        // 這個原型／文件已經掛上了
   var KEY = '__ywVo';             // 元素上：正在代播的狀態
   var POOL = 4;                   // 預先啟動的播放器數量（同時代播的上限）
@@ -191,6 +191,7 @@
     }
   }
   function onGesture(e) {
+    if (retired) return;
     if (e && e.isTrusted === false) return;   // 程式自己發的點擊解不了限制
     if (checkEl && e && checkEl.getAttribute('data-open') === '1' && !(e.target && checkEl.contains(e.target))) checkFold(false);   // 聲音檢查的小卡：碰別的地方就收起來，不擋畫面
     if (IOS && speechWins.length && (!e || SPEECH_GEST[e.type])) warmSpeech(!!e && e.type === 'click');
@@ -502,6 +503,7 @@
     }
   }
   function hook(win) {
+    if (retired) return;
     var doc = null, MP = null;
     try { if (!win) return; doc = win.document; MP = win.HTMLMediaElement && win.HTMLMediaElement.prototype; } catch (e) { return; }   // 跨網域的不管
     if (!doc) return;
@@ -553,6 +555,7 @@
     }
   }
   function scheduleSweep() {
+    if (retired || suspended) return;
     var idle = !live.length && !speaks.length;
     if (idle && !speechWins.some(function (r) { return r.win !== window; })) return;
     if (sweepTimer && (idle || !maintenance)) return;
@@ -578,7 +581,22 @@
     ducking = Math.max(0, ducking + (on ? 1 : -1));
     try { var O = window.WarmthOST; if (O && O.duck) O.duck('voiceout', ducking > 0, 0.16); } catch (e) { /* 略過 */ }
   }
-  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart?, onaudio?, tags?, prev? })
+  // The owner can disappear before a response arrives or inside a callback.
+  var retired = false, suspended = false;
+  function blocked(owner, signal) {
+    return retired || suspended || (signal && signal.aborted) ||
+      (owner && (parked.has(owner) || !ownerAlive(owner)));
+  }
+  function stopSpeech() {
+    speaks.slice().forEach(function (h) { h.stop(); });
+  }
+  // Keep a high surrogate with its following low surrogate when the
+  // optional pronunciation helper hasn't loaded.
+  function prefix(text, limit) {
+    var p = text.slice(0, limit);
+    return /[\uD800-\uDBFF]$/.test(p) ? p.slice(0, -1) : p;
+  }
+  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart?, onaudio?, tags?, signal?, prev? })
       onaudio(blob, el)：音檔拿到、開始播之前呼叫一次（唯讀：給 Live2D 對嘴型用，不要去動播放器）
       prev：上一段念的字（轉給 /api/tts 的 prev，讓這一段的語氣接得上；只送最後 240 字，後端也只用這麼多）
       → { done: Promise<'played'｜'none'｜'stopped'>, stop(), status() }；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀；
@@ -588,13 +606,16 @@
   function speak(o) {
     o = o || {};
     var raw = String(o.text == null ? '' : o.text).trim(), N = window.YWSay, text = clean(raw, { tags: !!o.tags }), id = o.characterId;
-    text = N && N.cut ? N.cut(text, 600) : text.slice(0, 600);   // 太長：截在句子結束的地方
-    var h = { owner: o.owner || null, stopped: false, el: null, url: '', guard: 0, ducked: false, settle: null, stop: null, ac: null, status: 0 };
+    text = N && N.cut ? N.cut(text, 600) : prefix(text, 600);   // 太長：截在句子結束的地方
+    var h = { owner: o.owner || null, el: null, url: '', guard: 0, ducked: false, settle: null, stop: null, ac: null, status: 0 };
+    var signal = o.signal && typeof o.signal.addEventListener === "function" && typeof o.signal.removeEventListener === "function" ? o.signal : null;
+    h.stop = function () { h.settle("stopped"); };
     var done = new Promise(function (resolve) {
       var settled = false, startedAt = 0;
       h.settle = function (r) {
         if (settled) return; settled = true;
         remove(speaks, h); clearTimeout(h.guard);
+        if (signal) signal.removeEventListener("abort", h.stop);
         if (h.ac) { try { h.ac.abort(); } catch (e) { /* 略過 */ } h.ac = null; }   // 語音還在做就被停掉：請求一起取消，不用白做
         if (h.ducked) { h.ducked = false; duckOst(false); }
         if (h.el) { try { h.el.onended = h.el.onerror = null; h.el.pause(); h.el.removeAttribute('src'); h.el.load(); } catch (e) { /* 略過 */ } }
@@ -602,24 +623,34 @@
         resolve(r);
       };
       if (!raw || !id) { h.settle('none'); return; }
-      if (h.owner && (parked.has(h.owner) || !ownerAlive(h.owner))) { h.settle('stopped'); return; }   // 那個畫面已經被收起來或關掉：不開口
+      if (blocked(h.owner, signal)) { h.stop(); return; }
       if (!text) { h.settle('played'); return; }   // 整句都是舞台指示：沒有要唸的字（回報「唸完了」，呼叫端才不會拿原文去給系統朗讀）
+      if (signal) signal.addEventListener("abort", h.stop, { once: true });
       speaks.push(h);
       scheduleSweep();
       var body = { text: text, characterId: id }, req = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
       if (o.voice && typeof o.voice === 'object') body.voice = o.voice;
       var pv = typeof o.prev === 'string' ? clean(o.prev, { tags: !!o.tags }) : '';
-      if (pv) body.prev = pv.slice(-240);   // F2：上一段（後端 /api/tts 的 ywPrev），分段念的時候語氣接得上
-      req.body = JSON.stringify(body);
+      if (pv) body.prev = pv.slice(-240).replace(/^[\uDC00-\uDFFF]/, "");   // F2：上一段（後端 /api/tts 的 ywPrev），分段念的時候語氣接得上
+      try { req.body = JSON.stringify(body); } catch (err) { h.settle("none"); return; }
       try { if (typeof AbortController === 'function') { h.ac = new AbortController(); req.signal = h.ac.signal; } } catch (e) { h.ac = null; }
-      window.fetch('/api/tts', req).then(function (res) {
+      // Bound preparation separately from playback. A stalled request or
+      // body read must not retain a speaker or start an automatic retry.
+      h.guard = setTimeout(function () { h.settle("none"); }, SPEAK_MS);
+      var request;
+      try { request = window.fetch("/api/tts", req); }
+      catch (err) { h.settle("none"); return; }
+      Promise.resolve(request).then(function (res) {
         if (settled) return null;
         h.status = res ? res.status : 0;
         if (!res || res.status !== 200) { h.settle('none'); return null; }
         return res.blob();
       }).then(function (blob) {
         h.ac = null;   // 音檔已經拿到：之後不用取消請求
-        if (!blob || settled) return;
+        if (settled) return;
+        clearTimeout(h.guard);
+        if (blocked(h.owner, signal)) { h.stop(); return; }
+        if (!blob || !blob.size) { h.settle("none"); return; }
         var a = document.createElement('audio');
         h.url = URL.createObjectURL(blob); h.el = a;
         a.preload = 'auto'; a.volume = clamp01(o.volume == null ? 1 : o.volume); a.src = h.url;
@@ -627,6 +658,8 @@
         a.onerror = function () { h.settle(startedAt ? 'played' : 'none'); };
         h.guard = setTimeout(function () { h.settle(startedAt ? 'played' : 'none'); }, SPEAK_MS);
         if (typeof o.onaudio === 'function') { try { o.onaudio(blob, a); } catch (e) { /* 略過 */ } }
+        if (settled) return;
+        if (blocked(h.owner, signal)) { h.stop(); return; }
         var pr = a.play();   // 一般瀏覽器直接播；被擋的話上面的包裝會接手
         if (pr && pr.then) pr.then(function () {
           if (settled) return;
@@ -635,24 +668,23 @@
         }, function () { h.settle('none'); });
       }).catch(function () { h.settle('none'); });
     });
-    h.stop = function () { h.stopped = true; h.settle('stopped'); };
     return { done: done, stop: h.stop, status: function () { return h.status; } };
   }
 
   // ---------- 長文分段念（F2 深夜故事）：每段最多 600 字、切在句子結束的地方，逐段送 /api/tts、每段帶上一段 prev ----------
-  /** parts(text, max?)：先 clean() 再切成每段最多 max 字（預設 600，最多 800：官方語音一次最多 800 字）；回傳字串陣列 */
+  /** parts(text, max?)：先 clean() 再切成每段最多 max 字（預設 600，上限依 /api/tts 每次 600 字）；回傳字串陣列 */
   function parts(text, max, o) {
-    max = Math.max(50, Math.min(800, Math.floor(+max) || 600));
+    max = Math.max(50, Math.min(600, Math.floor(+max) || 600));
     var N = window.YWSay, rest = clean(text, o), out = [];
     while (rest && out.length < 400) {
       var p = N && N.cut ? N.cut(rest, max) : '';
-      if (!p) p = Array.from(rest).slice(0, max).join('');
+      if (!p) p = prefix(rest, max);
       out.push(p.trim());
       rest = rest.slice(p.length).trim();
     }
     return out.filter(Boolean);
   }
-  /** speakLong({ text, characterId, prev?（text 之前那一段）, from?（從第幾段開始）, max?, voice?, volume?, owner?, tags?, onpart?(i, n, 這一段), onaudio?(blob, el, i) })
+  /** speakLong({ text, characterId, signal?, prev?（text 之前那一段）, from?（從第幾段開始）, max?, voice?, volume?, owner?, tags?, onpart?(i, n, 這一段), onaudio?(blob, el, i) })
       → { done: Promise<'played'｜'none'｜'stopped'>, stop(), parts, at()（念到第幾段）, status()（最後一段 /api/tts 的 HTTP 狀態） }
       一段一段來：前一段念完才送下一段（停了就不再送）；哪一段回 'none' 就停在那一段，呼叫端從 at() 那段改用系統朗讀。 */
   function speakLong(o) {
@@ -662,11 +694,12 @@
     api.done = new Promise(function (resolve) {
       if (!String(o.text == null ? '' : o.text).trim() || !o.characterId) { resolve('none'); return; }
       (function next() {
-        if (stopped) { resolve('stopped'); return; }
+        if (stopped || blocked(o.owner, o.signal)) { resolve('stopped'); return; }
         if (i >= list.length) { resolve('played'); return; }
         var k = i, prev = k > 0 ? list[k - 1] : String(o.prev || '');
         if (typeof o.onpart === 'function') { try { o.onpart(k, list.length, list[k]); } catch (e) { /* 略過 */ } }
-        var h = cur = speak({ text: list[k], characterId: o.characterId, voice: o.voice, volume: o.volume, owner: o.owner, tags: o.tags, prev: prev, onstart: o.onstart,
+        if (stopped || blocked(o.owner, o.signal)) { resolve("stopped"); return; }
+        var h = cur = speak({ text: list[k], characterId: o.characterId, voice: o.voice, volume: o.volume, owner: o.owner, signal: o.signal, tags: o.tags, prev: prev, onstart: o.onstart,
           onaudio: typeof o.onaudio === 'function' ? function (blob, el) { o.onaudio(blob, el, k); } : null });
         h.done.then(function (r) {
           status = h.status(); cur = null;
@@ -786,11 +819,22 @@
   // ---------- 接上外殼 ----------
   scan(window, 0);
   if (checkWanted()) { if (document.body) checkOpen(); else document.addEventListener('DOMContentLoaded', checkOpen); }
+  document.addEventListener("yw:owner-leaving", function () {
+    retired = true;
+    stopSpeech();
+    live.slice().forEach(kill);
+    speechWins.length = 0;
+    clearTimeout(sweepTimer);
+    sweepTimer = 0;
+  }, { once: true });
   window.addEventListener('pagehide', function () {
+    suspended = true;
+    stopSpeech();
     clearTimeout(sweepTimer);
     sweepTimer = 0;
   });
   window.addEventListener('pageshow', function (event) {
+    suspended = false;
     if (event.persisted) { scan(window, 0); scheduleSweep(); }
   });
 

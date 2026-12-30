@@ -30,13 +30,20 @@ await withAngel(
         });
     };
     const prefs = (actor) => page.evaluate((id) => WarmthAgent.preferences(id), actor);
+    // A visible iframe can still be moving or partly underneath the old page.
+    // Target stationary buttons here. return-input.e2e.mjs verifies in-flight taps.
+    const settled = (name) => page.waitForFunction((name) =>
+      WarmthOS.current === name && document.querySelector('.wos-win.top.ready')?.dataset.page === name &&
+      !document.querySelector('.wos-moving'), name);
     const visitSource = async (path, selector, back) => {
       await btn('source').click();
       const source = page.frameLocator('iframe[src*="' + path + '"]').last();
       await source.locator(selector).first().waitFor();
+      await settled(path.split('.')[0]);
       if (back) await source.locator(back).first().click();
       else await source.locator('body').evaluate(() => WOS.back());
       await page.locator('.wos-win.top.ready iframe[src*="Main.dc.html"]').waitFor();
+      await settled('Main');
       await btn('source').waitFor();
     };
     const open = async () => {
@@ -410,6 +417,7 @@ await withAngel(
         ['tasks', '本次任務'],
       ]) {
         await btn(key).click();
+        await settled('Agent');
         await center.locator('main').getByText(heading, { exact: true }).first().waitFor();
         assert.equal(await center.locator('#actor').inputValue(), id);
         if (key === 'screen') {
@@ -417,6 +425,7 @@ await withAngel(
           assert.equal(await page.locator('.yw-scr-sheet:visible').count(), 0);
         }
         await center.locator('#back').click();
+        await settled('Main');
         await btn(key).waitFor();
       }
       // The same ID with a new creation date represents a different role.

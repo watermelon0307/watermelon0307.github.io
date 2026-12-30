@@ -360,8 +360,10 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     const still=await page.evaluate(()=>{ WarmthNotify.open('n'); const s=document.querySelector('.wos-nc-sheet'); return {top:s.getBoundingClientRect().top,anims:s.getAnimations().length}; });
     assert.ok(Math.abs(still.top)<1 && still.anims===0,'減少動態時直接出現：'+JSON.stringify(still));
     await waitOpen(page,'n');
-    await page.evaluate(()=>WarmthNotify.close());
-    assert.equal(await page.evaluate(()=>document.getElementById('wos-nc').hidden),true,'減少動態時直接收起');
+    assert.equal(await page.evaluate(()=>{
+      WarmthNotify.close();
+      return document.getElementById('wos-nc').hidden;
+    }),true,'減少動態時直接收起');
     await page.emulateMedia({reducedMotion:'no-preference'});
 
     // 13. 上限 100 則：滿了拿掉最舊的，畫面照實說拿掉幾則

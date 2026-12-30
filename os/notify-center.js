@@ -395,7 +395,10 @@
       else if (/^characters?:/.test(ev.scope)) forgetActors(ev.scope.slice(ev.scope.indexOf(":")+1));
       if (ev.scope==="todos" || ev.scope==="all") checkTodos();
     }
-    else if (ev.type === "autonomy" && openNow) readPause();
+    else if (ev.type === "autonomy" && openNow && view === "c") {
+      if (pause.busy) pauseChanged = ev;
+      else { cancelPauseRead(); readPause(); }
+    }
   }
 
   // ---------------------------------------------------------------- 打開時核對：讀過的、接過的拿掉
@@ -488,23 +491,42 @@
 
   // ---------------------------------------------------------------- 控制中心的真實狀態
   const pause = { st: null, err: "", busy: "", note: "" };
-  let pauseAsk = null;
-  function readPause() {
-    if (pauseAsk) return pauseAsk;
-    pauseAsk = window.fetch("/api/autonomy/pause", { cache: "no-store" }).then(async (r) => {
+  let pauseAsk = null, pauseChanged = null;
+  function cancelPauseRead() {
+    const ctrl = pauseAsk;
+    pauseAsk = null;
+    if (ctrl) ctrl.abort();
+  }
+  async function readPause() {
+    if (pauseAsk || pause.busy || !current() || !openNow || view !== "c") return;
+    const ctrl = pauseAsk = new AbortController();
+    // A local read can still complete after a newer write on the event bus.
+    // Dropping the result also covers fetch adapters that ignore AbortSignal.
+    const valid = () => pauseAsk === ctrl && current() && openNow && view === "c";
+    try {
+      const r = await window.fetch("/api/autonomy/pause", { cache: "no-store", signal: ctrl.signal });
       const j = await r.json().catch(() => null);
+      if (!valid()) return;
       if (!r.ok || !j || typeof j.paused !== "boolean") throw new Error(j && j.error || "連線失敗");
       pause.st = j; pause.err = "";
-    }).catch((e) => { pause.err = "讀不到暫停狀態：" + (e && e.message || "連線失敗"); })
-      .finally(() => { pauseAsk = null; if (ui && isOpen()) paint(); });
-    return pauseAsk;
+    } catch (e) {
+      if (valid()) pause.err = "讀不到暫停狀態：" + (e && e.message || "連線失敗");
+    } finally {
+      if (pauseAsk === ctrl) {
+        pauseAsk = null;
+        if (openNow && view === "c") paint();
+      }
+    }
   }
   async function setPause(on) {
-    if (pause.busy) return;
+    if (pause.busy || !current()) return;
+    cancelPauseRead();
+    pauseChanged = null;
     pause.busy = on ? "正在暫停…" : "正在恢復…"; pause.note = ""; paint();
     try {
       const r = await window.fetch("/api/autonomy/pause", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paused: on }) });
       const j = await r.json().catch(() => null);
+      if (!current()) return;
       if (!r.ok || !j || typeof j.paused !== "boolean") throw new Error(j && j.error || "連線失敗，請再試一次");
       pause.st = j; pause.err = "";
       // 外殼：TA 設的鬧鐘、推播排程馬上跟著改（跟「誰可以主動找你」那一頁一樣）
@@ -512,10 +534,17 @@
       try { window.YWPushSched?.run?.(); } catch { /* 略過 */ }
       const kept = (j.kept || []).length;
       pause.note = on ? "所有自主活動都暫停了。你傳訊息、打電話，TA 照常回。" : "恢復了，回到暫停前的設定" + (kept ? "（有 " + kept + " 項照你暫停時改的）" : "") + "，暫停期間的不補發。";
-    } catch (e) { pause.note = "沒有" + (on ? "暫停" : "恢復") + "成功：" + (e && e.message || "連線失敗"); }
+    } catch (e) {
+      if (!current()) return;
+      pause.note = "沒有" + (on ? "暫停" : "恢復") + "成功：" + (e && e.message || "連線失敗");
+    }
     pause.busy = "";
-    say(pause.note);
-    paint();
+    if (openNow && view === "c") {
+      say(pause.note);
+      paint();
+      if (pauseChanged && (typeof pauseChanged.paused !== "boolean" || pause.st?.paused !== pauseChanged.paused)) readPause();
+    }
+    pauseChanged = null;
   }
   function setDnd() {
     const n = prefs(), next = !n.dnd;
@@ -584,7 +613,7 @@
     return ui;
   }
   function say(t) {
-    if (!ui) return;
+    if (!ui || !openNow || !current()) return;
     clearTimeout(liveT);
     ui.live.textContent = "";
     liveT = setTimeout(() => { if (ui) ui.live.textContent = t; }, 40);
@@ -608,9 +637,21 @@
     return (d.getFullYear() !== today.getFullYear() ? d.getFullYear() + " 年 " : "") + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日";
   }
   const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+  const clockDate = (d) => (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 星期" + WEEK[d.getDay()];
+  function updateClock() {
+    clearTimeout(clockT);
+    if (!current() || !openNow || view !== "n" || document.hidden) return;
+    const node = ui.pn.querySelector(".wos-nc-clock");
+    if (!node) return;
+    const d = new Date(), time = hm(d.getTime());
+    const b = node.querySelector("b"), date = node.querySelector("span");
+    if (b.textContent !== time) b.textContent = time;
+    if (date.textContent !== clockDate(d)) date.textContent = clockDate(d);
+    clockT = setTimeout(updateClock, 60000 - Date.now() % 60000 + 10);
+  }
   function clockHtml() {
     const d = new Date();
-    return '<div class="wos-nc-clock" data-pull><b>' + hm(d.getTime()) + '</b><span>' + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 星期" + WEEK[d.getDay()] + "</span>" + (window.WarmthTone ? "<em>" + esc(window.WarmthTone.text("lock")) + "</em>" : "") + "</div>";
+    return '<div class="wos-nc-clock" data-pull><b>' + hm(d.getTime()) + '</b><span>' + clockDate(d) + "</span>" + (window.WarmthTone ? "<em>" + esc(window.WarmthTone.text("lock")) + "</em>" : "") + "</div>";
   }
 
   // ---- 一則通知
@@ -717,10 +758,32 @@
       '<p class="wos-nc-foot">這裡只放真的有作用的開關，顯示的是現在的設定。</p>';
     ui.pc.innerHTML = h;
   }
+  // Keep only a numeric position for a closed pane. Message previews,
+  // avatars and personal controls should not live in a hidden DOM tree.
+  const scroll = { n: 0, c: 0 };
+  function releasePane(pane, key) {
+    if (!pane.firstChild) return;
+    if (!pane.hidden && !ui.root.hidden) scroll[key] = pane.scrollTop;
+    pane.replaceChildren();
+  }
+  function hiddenPanel() {
+    if (openNow || !ui) return;
+    clearTimeout(animTo.t);
+    clearTimeout(liveT);
+    ui.live.textContent = "";
+    releasePane(ui.pn, "n");
+    releasePane(ui.pc, "c");
+    ui.root.hidden = true;
+    ui.root.inert = false;
+    ui.sheet.style.transform = ui.sheet.style.transition = "";
+    ui.veil.style.opacity = ui.veil.style.transition = "";
+    ui.root.classList.remove("pulling");
+  }
   function paint() {
-    if (!ui) return;
+    if (!ui || !openNow || !current()) return;
     const keep = document.activeElement && ui.root.contains(document.activeElement) ? focusKey(document.activeElement) : "";
-    const pane = view === "n" ? ui.pn : ui.pc, y = pane.scrollTop;
+    const pane = view === "n" ? ui.pn : ui.pc, y = pane.firstChild ? pane.scrollTop : scroll[view];
+    if (view === "n") releasePane(ui.pc, "c"); else releasePane(ui.pn, "n");
     ui.root.querySelectorAll('[role="tab"]').forEach((b) => {
       const on = b.dataset.v === view;
       b.setAttribute("aria-selected", String(on));
@@ -744,8 +807,9 @@
   function setView(v, focus) {
     view = v === "c" ? "c" : "n";
     if (view === "c") readPause();
-    else markSeen();
+    else { cancelPauseRead(); markSeen(); }
     paint();
+    updateClock();
     if (focus) ui.root.querySelector('[role="tab"][data-v="' + view + '"]')?.focus();
   }
   function markSeen() {
@@ -757,6 +821,7 @@
 
   // ---- 動作
   function onClick(ev) {
+    if (!openNow || !current() || preview) return;
     const b = ev.target.closest && ev.target.closest("button");
     if (!b || !ui.root.contains(b) || b.disabled) return;
     if (swipeEat && ev.detail) { swipeEat = false; return; }
@@ -799,7 +864,7 @@
       dismissing.delete(card);
       if (!original || !current() || !S?.list.includes(original) || !drop(id)) return;
       say("清除了一則通知");
-      if (focusNext) { const f = nid && ui.root.querySelector('.wos-nc-card[data-id="' + CSS.escape(nid) + '"] [data-a="open"]'); (f || ui.pn).focus({ preventScroll: true }); }
+      if (focusNext && openNow && view === "n") { const f = nid && ui.root.querySelector('.wos-nc-card[data-id="' + CSS.escape(nid) + '"] [data-a="open"]'); (f || ui.pn).focus({ preventScroll: true }); }
     };
     if (reduced() || !card.animate) { done(); return; }
     const h = card.offsetHeight;
@@ -945,17 +1010,21 @@
     if (window.WarmthMotion?.glass()) ui.sheet.style.setProperty("--wm-blur",Math.round(p*30)+"px");
   }
   function animTo(y, after, speed=0) {
-    const still = reduced();
-    const duration=window.WarmthMotion?.ms("sheet") ?? 380;
-    const motion=window.WarmthMotion;
-    const ease=motion?.easing(motion.release(speed,y-sheetY(),"sheet"),true) || SHEET;
-    const t = still ? "none" : "transform "+duration+"ms "+ease+",backdrop-filter "+duration+"ms ease-out";
-    ui.sheet.style.transition = t;
-    ui.veil.style.transition = still ? "none" : "opacity "+duration+"ms ease-out";
+    clearTimeout(animTo.t);
+    const motion = window.WarmthMotion;
+    const duration = motion?.ms("sheet") ?? 380;
+    if (reduced() || !duration) {
+      ui.sheet.style.transition = ui.veil.style.transition = "none";
+      place(y, y ? sheetH() : 1);
+      after?.();
+      return;
+    }
+    const ease = motion?.easing(motion.release(speed,y-sheetY(),"sheet"),true) || SHEET;
+    ui.sheet.style.transition = "transform "+duration+"ms "+ease+",backdrop-filter "+duration+"ms ease-out";
+    ui.veil.style.transition = "opacity "+duration+"ms ease-out";
     void ui.sheet.offsetWidth;
     place(y);
-    clearTimeout(animTo.t);
-    if (after) animTo.t = setTimeout(after, still ? 0 : duration+10);
+    if (after) animTo.t = setTimeout(after, duration+10);
   }
   function snapOpen(speed) { animTo(0, () => { if (ui) { ui.sheet.style.transition = ""; ui.sheet.style.transform = ""; } },speed); }
   function canOpen() { const O = OS(); return !!O && O.visible && !html.classList.contains("wos-boot") && !html.classList.contains("wos-legacy") && !html.classList.contains("wos-locked") && current(); }
@@ -978,13 +1047,13 @@
       inertSet = [];
       ui.root.hidden = false;
       html.classList.add("wos-nc-open");
-      clearInterval(clockT);
-      clockT = setInterval(() => { const c = ui && view === "n" && ui.pn.querySelector(".wos-nc-clock b"); if (c) c.textContent = hm(Date.now()); }, 15000);
+      ui.root.inert = false;
       reconcile();
     }
     view = v === "c" ? "c" : "n";
-    if (view === "c") readPause(); else markSeen();
+    if (view === "c") readPause(); else { cancelPauseRead(); markSeen(); }
     emit();
+    updateClock();
   }
   function open(v) {
     if (!canOpen()) return false;
@@ -992,32 +1061,35 @@
     finishPreview();
     show(v);
     lockBehind();
-    if (!was) { if (returning) freezeSheet(); else place(-sheetH()); snapOpen(); }
+    if (!was) {
+      if (!reduced()) {
+        if (returning) freezeSheet();
+        else { const height = sheetH(); place(-height, height); }
+      }
+      snapOpen();
+    }
     ui.sheet.focus({ preventScroll: true });
     return true;
   }
   function close(now,speed=0) {
-    if (!ui || !openNow) return;
+    if (!ui) return;
+    if (!openNow) { if (now) hiddenPanel(); return; }
     finishPreview();
     clearTimeout(animTo.t);
     openNow = false;
-    clearInterval(clockT);
+    clearTimeout(clockT);
+    cancelPauseRead();
     clearTimeout(armClear); armClear = 0;
     themeOpen = false;
     pause.note = ""; dndNote = "";
     end();
-    const fin = () => {
-      if (openNow || !ui) return;
-      ui.root.hidden = true;
-      ui.sheet.style.transform = ""; ui.sheet.style.transition = ""; ui.veil.style.opacity = ""; ui.veil.style.transition = "";
-      ui.root.classList.remove("pulling");
-    };
+    ui.root.inert = true;
     for (const [w, was] of inertSet) w.inert = was;
     inertSet = [];
     html.classList.remove("wos-nc-open");
     if (lastFocus && lastFocus.isConnected && lastFocus !== document.body) { try { lastFocus.focus({ preventScroll: true }); } catch { /* 略過 */ } }
     lastFocus = null;
-    if (now) { clearTimeout(animTo.t); fin(); } else animTo(-sheetH(), fin,speed);
+    if (now || reduced()) hiddenPanel(); else animTo(-sheetH(), hiddenPanel,speed);
   }
   // 主畫面頂端往下拉：手指拉多少、面板就下來多少（statusbar.js 呼叫）
   // 展開前只是預覽，不能寫入已讀。觸控端每幀傳一次位置，直接呼叫 drag 時同步套用。
@@ -1087,6 +1159,8 @@
       if (typeof off === "function") off();
       clearTimeout(saveT);
       close(true);
+      cancelPauseRead(); pauseChanged = null;
+      scroll.n = scroll.c = 0; fresh.clear();
       listeners.clear();
     }, { once: true });
     // 開機時看一次有沒有 App 關著時 TA 加的待辦（本機資料庫，不連網）
@@ -1095,13 +1169,19 @@
     // 返回（iOS 左緣滑回、Android 返回鍵）只收起面板：外殼的 popstate 先問這裡（開著 App 時補回被退掉的那格），主畫面時這裡收
     window.addEventListener("popstate", () => { if (openNow) close(true); });
     // 借舊介面的畫面（來電…）、開機遮罩、身分切換：立刻收起
-    new MutationObserver(() => { if (openNow && (html.classList.contains("wos-legacy") || html.classList.contains("wos-boot"))) close(true); })
+    new MutationObserver(() => { if (ui && !ui.root.hidden && (html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || html.classList.contains("wos-locked"))) close(true); })
       .observe(html, { attributes: true, attributeFilter: ["class"] });
     // 別的畫面改了「通知與聲音」：控制中心、內容預覽跟著變
-    window.addEventListener("yw:notify-privacy",()=>{ if(current() && scrub() && openNow)paint(); });
+    function changePrivacy() {
+      if (!current()) return;
+      const changed = scrub();
+      if (openNow && (changed || view === "c")) paint();
+      else if (!openNow && changed) hiddenPanel();
+    }
+    window.addEventListener("yw:notify-privacy", changePrivacy);
     window.addEventListener("storage", (e) => {
       if (!current()) return;
-      if (!e.key || /warmth\.settings$/.test(e.key)) { scrub(); if (openNow) paint(); }
+      if (!e.key || /warmth\.settings$/.test(e.key)) changePrivacy();
       if (!e.key || e.key === KEY) refresh();
     });
     window.addEventListener("pagehide", flush);
@@ -1109,6 +1189,7 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) flush();
       else { refresh(); if (openNow) reconcile(); }
+      updateClock();
     });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 0), { once: true });

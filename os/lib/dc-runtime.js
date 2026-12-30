@@ -33,7 +33,31 @@ function wNumberElements(fragment) {
   let el, index = 0;
   while ((el=walk.nextNode())) el.setAttribute("data-dc-tpl", String(index++));
 }
-function wDcAnnot(e,n){const t=document.createElement("template");const r=at(e);t.innerHTML=n.draft?ut(r):r;wNumberElements(t.content);return t.innerHTML}function wDcLater(e){let n=!1;const t=()=>{n||(n=!0,e())};window.requestIdleCallback?requestIdleCallback(t,{timeout:2500}):setTimeout(t,1200)}function Zt(e,n){const t=document.createElement("template");const r=at(e);t.innerHTML=n.draft?ut(r):r;wNumberElements(t.content);
+// Static pages only need this serialized copy if a debugger asks for it.
+function wDcAnnot(e,n,compiled=false){
+  const t=document.createElement("template"), r=at(e);
+  t.innerHTML=n.draft?ut(r):r;
+  wNumberElements(t.content);
+  if(compiled && e.includes("data-dc-blocks")) {
+    for(const el of t.content.querySelectorAll("sc-for[memo][data-dc-blocks]"))
+      wTrimBlockIndent(el);
+  }
+  return t.innerHTML;
+}
+// Capture only the source, never the component or the parsed DOM.
+function wLazyAnnotation(render,src) {
+  const store=value=>Object.defineProperty(render,"__annotated",
+    {value,writable:true,enumerable:true,configurable:true});
+  Object.defineProperty(render,"__annotated",{
+    enumerable:true,configurable:true,set:store,
+    get() {
+      const value=wDcAnnot(src,{draft:false},true);
+      store(value);
+      return value;
+    }
+  });
+}
+function wDcLater(e){let n=!1;const t=()=>{n||(n=!0,e())};window.requestIdleCallback?requestIdleCallback(t,{timeout:2500}):setTimeout(t,1200)}function Zt(e,n){const t=document.createElement("template");const r=at(e);t.innerHTML=n.draft?ut(r):r;wNumberElements(t.content);
   // Opt in on static templates only. Imports, conditional head elements
   // and pseudo styles register page-wide effects at compile time.
   if (!n.draft && !n.omelette && e.includes("data-dc-defer") &&
@@ -42,7 +66,16 @@ function wDcAnnot(e,n){const t=document.createElement("template");const r=at(e);
       !t.content.querySelector("x-import,dc-import,sc-if sc-helmet,sc-for sc-helmet"))
     n={...n,wosBlocks:[]};
   const s=P(t.content,n), i=(c,l)=>s.map((f,u)=>f(c||{},l,u));
-  i.__annotated=t.innerHTML;
+  // Imports remove attributes during compilation. Keep their eager output,
+  // and preserve dynamic re-sync and draft tooling on unmarked pages.
+  if (!n.draft && !n.omelette && document.querySelector("script[data-dc-static]") &&
+      !/<(?:x-import|dc-import)\b/i.test(r)) {
+    wLazyAnnotation(i,e);
+    // The helmet renderer keeps its child elements. Break only this
+    // inert parent link after measuring siblings and compiling the page.
+    for(const child of Array.from(t.content.children))
+      if(child.localName==="sc-helmet") child.remove();
+  } else i.__annotated=t.innerHTML;
   wDetachBlocks(n);
   return i;
 }

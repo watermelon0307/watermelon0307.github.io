@@ -362,10 +362,12 @@
     if (root.hidden || main.classList.contains("gone")) {
       root.hidden = false;
       place();
-      root.classList.add("pre");
-      size(96, 32, 16, -48);
-      void main.offsetWidth;
-      root.classList.remove("pre");
+      if (!spec.chat) {
+        root.classList.add("pre");
+        size(96, 32, 16, -48);
+        void main.offsetWidth;
+        root.classList.remove("pre");
+      }
       main.inert = false;
       mark("gone", false);
     }
@@ -375,7 +377,7 @@
     if (v.type === "compact") { main.setAttribute("role", "button"); main.setAttribute("aria-expanded", "false"); }
     else { main.setAttribute("role", "group"); main.removeAttribute("aria-expanded"); }
     scrim.hidden = v.type !== "exp";
-    if (key !== shown.key) { if (spec.chat) alignBanner(); swap(spec.html, key); }
+    if (key !== shown.key) { if (spec.chat) alignBanner(); swap(spec.html, key, spec.chat); }
     else update(main.querySelector(".isl-v:not(.out)"), v);
     // 小圓
     const keep = new Set();
@@ -413,7 +415,7 @@
     shown.w = w; shown.h = h;
     needTick();
   }
-  function swap(markup, key) {
+  function swap(markup, key, chat) {
     shown.key = key;
     const old = main.querySelectorAll(".isl-v:not(.out)");
     old.forEach((el) => { el.inert = true; el.classList.add("out"); setTimeout(() => el.remove(), 240); });
@@ -421,6 +423,7 @@
     tmp.innerHTML = markup;
     const el = tmp.firstElementChild;
     if (!el) return;
+    if (chat) { main.appendChild(el); return; }
     el.classList.add("in");
     main.appendChild(el);
     void el.offsetWidth;
@@ -496,7 +499,16 @@
 
   // ---------- 手勢 ----------
   let press = null;
+  function cancelPress() {
+    if (!press) return;
+    const {id,t}=press;
+    press=null;
+    clearTimeout(t);
+    mark("press",false);
+    try { if (main.hasPointerCapture(id)) main.releasePointerCapture(id); } catch {}
+  }
   function gestures() {
+    main.addEventListener("focusout", () => queueMicrotask(releaseAlert));
     main.addEventListener("pointerdown", (e) => {
       if (press || (e.pointerType === "mouse" && e.button !== 0)) return;
       if (e.target.closest && e.target.closest("button")) return;
@@ -524,12 +536,18 @@
       mark("press", false);
       const p = press;
       press = null;
+      releaseAlert();
       if (e.type === "pointerup" && p.key===shown.key && !p.long && !p.moved) onTap();
     };
     main.addEventListener("pointerup", end);
     main.addEventListener("pointercancel", end);
     main.addEventListener("lostpointercapture", end);
     main.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && e.target.closest?.(".isl-fold")) {
+        e.preventDefault();
+        if (cur?.kind === "msg") dismiss();
+        return;
+      }
       if (e.target !== main) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); }
       else if (e.key === "ArrowDown" || e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); onLong(); }
@@ -625,6 +643,21 @@
     if (!cur) { cur = n; render(); arm(); }
     else if (queue.length < 4) queue.push(n);
   }
+  // A focused message is still being operated. Do not replace keyboard
+  // focus with the page background or dismiss in the middle of a gesture.
+  // Only an expired, held message uses -2. No repeating timeout is needed.
+  function readingAlert() {
+    return !document.hidden && cur?.kind === "msg" && !!main &&
+      (main.contains(document.activeElement) || (press && press.key===shown.key));
+  }
+  function expireAlert() {
+    if (!cur) return;
+    if (readingAlert()) { cur.t = -2; return; }
+    dismiss();
+  }
+  function releaseAlert() {
+    if (cur?.t === -2 && !readingAlert()) cur.t = setTimeout(expireAlert, 1200);
+  }
   function arm() {
     if (!cur || cur.t) return;
     const go = () => {
@@ -632,9 +665,11 @@
       if (cur.kind === "msg" && Date.now() - cur.born > 30000) { dismiss(); return; }   // 等太久的訊息提示就不跳了（聊天列表有未讀）
       const v = view();
       if (!v || v.type !== "alert") { cur.t = setTimeout(() => { cur && (cur.t = 0); arm(); }, 600); return; }   // 被來電擋住就晚點再算
-      announce(alertSpec(cur)?.label || "",cur.kind==="msg");
-      mark("nudge", false); void main.offsetWidth; mark("nudge", true);
-      if (cur.ttl) cur.t = setTimeout(dismiss, cur.ttl);
+      const notice = alertSpec(cur);
+      announce(notice?.label || "",cur.kind==="msg");
+      mark("nudge", false);
+      if (!notice?.chat) { void main.offsetWidth; mark("nudge", true); }
+      if (cur.ttl) cur.t = setTimeout(expireAlert, cur.ttl);
       else cur.t = -1;
     };
     cur.t = setTimeout(go, 30);
@@ -643,6 +678,7 @@
     if (!cur) return;
     if (cur.t > 0) clearTimeout(cur.t);
     if (cur.kind === "timerdone") stopChime();
+    if (cur.kind === "msg") clearMessageText();
     cur = queue.shift() || null;
     render();
     if (cur) arm();
@@ -789,18 +825,22 @@
     try { return window.YWPreferences.notifications(); }
     catch { return {notify:false,preview:"name"}; }
   }
-  function clearMessages() {
-    previewVersion++;
-    messageHeads.clear();
-    for (const timer of subWait.values()) clearTimeout(timer);
-    subWait.clear();
-    for (let i=queue.length-1;i>=0;i--) if (queue[i].kind==="msg") queue.splice(i,1);
+  function clearMessageText() {
     if (messageLive) {
       clearTimeout(announceTimer);
       messageLive=false;
       if (live) live.textContent="";
     }
     if (main?.querySelector(".isl-message:not(.out)")) main.removeAttribute("aria-label");
+  }
+  function clearMessages() {
+    previewVersion++;
+    messageHeads.clear();
+    for (const timer of subWait.values()) clearTimeout(timer);
+    subWait.clear();
+    for (let i=queue.length-1;i>=0;i--) if (queue[i].kind==="msg") queue.splice(i,1);
+    if (cur?.kind === "msg") cancelPress();
+    clearMessageText();
     main?.querySelectorAll(".isl-message").forEach(e=>e.remove());
     if (cur?.kind==="msg") dismiss();
   }
@@ -810,7 +850,7 @@
     if (!p.notify || p.preview!=="full") clearMessages();
   }
   function onMessage(m, upd, late) {
-    if (window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
+    if (document.hidden || window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
     const prefs=messagePrefs(), version=previewVersion;
@@ -848,7 +888,7 @@
       });
       return;
     }
-    if (document.hidden || viewingConv() === m.conversationId) return;
+    if (viewingConv() === m.conversationId) return;
     let text = String(meta.sub || (window.YWVfx ? window.YWVfx.display(m.content) : m.content) || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 〔開心〕這類語氣記號不給人看；只說原文的角色：通知顯示中文字幕
     if (m.kind === "voice") { const vt = meta.sub || meta.transcript; text = "語音訊息" + (vt ? "：" + String(vt) : ""); }
     else if (m.kind === "image") text = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
@@ -1169,11 +1209,17 @@
       render();
     });
     window.addEventListener("yw:notify-privacy",privacyChanged);
+    document.addEventListener("visibilitychange", () => {
+      if (retired || !document.hidden) return;
+      cancelPress();
+      clearMessages();
+    });
     window.addEventListener("storage",e=>{
       if (!e.key || /warmth\.settings$/.test(e.key)) privacyChanged();
     });
     document.addEventListener("yw:owner-leaving",()=>{
       clearTimeout(announceTimer);
+      cancelPress();
       retired=true;
       messageHeads.clear();
       if (typeof unsubscribe==="function") unsubscribe();

@@ -1214,6 +1214,7 @@
     st.textContent = '.wos-nest{position:fixed;inset:0;z-index:2147483000;transform:translate3d(102%,0,0);will-change:transform;background:#0A0F1E;box-shadow:-22px 0 44px rgba(0,0,0,.38);contain:strict}' +
       '.wos-nest.on{transform:none}.wos-nest.off{transform:translate3d(102%,0,0)}.wos-nest:is(.on,.off){transition:transform var(--wm-page,.32s) var(--nest-ease,var(--wm-bound,cubic-bezier(.22,.78,.22,1)))}.wos-nest.drag{transition:none}' +
       '.wos-nest iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;opacity:0;transition:opacity var(--wm-notification,.28s)}.wos-nest.ready iframe{opacity:1}' +
+      '.wos-nest.off iframe,.wos-nest.off .wos-nest-edge{pointer-events:none}' +
       '.wos-nest i.wos-nest-wait{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2.5px solid rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.7);animation:wosNestSpin .8s linear infinite}.wos-nest.ready i.wos-nest-wait{display:none}' +
       '@keyframes wosNestSpin{to{transform:rotate(360deg)}}' +
       '.wos-nest-edge{position:absolute;left:0;top:0;bottom:0;width:20px;z-index:2;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
@@ -1231,7 +1232,7 @@
     fr.title = pg; fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
     layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
     document.body.appendChild(shade); document.body.appendChild(layer);
-    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0, cov: false, park: false };
+    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0, hideT: 0, focusT: 0, cov: false, park: false };
     var me = nest;
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
@@ -1272,6 +1273,7 @@
     nest.cancelEdge?.();
     nest.cancelDrag?.();
     clearTimeout(nest.idleT);
+    clearTimeout(nest.hideT); clearTimeout(nest.focusT);
     try { nest.fr.src = 'about:blank'; } catch (e) {}
     nest.layer.remove();
     nest.shade.remove();
@@ -1325,6 +1327,7 @@
     if (n.open) return;
     n.speculative=false;
     clearTimeout(n.idleT);
+    clearTimeout(n.hideT); clearTimeout(n.focusT);
     n.open = true;
     var quiet = calmFx() || window.WarmthMotion?.still();
     try { quiet = quiet || localStorage.getItem('warmth.fx.trans') === 'off' || localStorage.getItem('warmth.lowpower') === '1'; } catch (e) {}
@@ -1333,14 +1336,17 @@
     n.layer.style.removeProperty('--nest-ease');n.shade.style.removeProperty('--nest-ease');
     n.layer.style.transition = n.shade.style.transition = quiet ? 'none' : '';
     n.layer.style.visibility = ''; n.layer.removeAttribute('aria-hidden');
+    n.fr.inert = false;
+    // Leave the outgoing rule in place until the new state is committed.
+    // A layout read between removing .off and adding .on snaps a partially
+    // closed card to its offscreen origin instead of reversing in place.
+    if (!quiet && !n.layer.classList.contains('off')) void n.layer.offsetWidth;
     n.layer.classList.remove('off');
-    // 保留拖曳後的當前位置，再滑進來。
-    void n.layer.offsetWidth;
     n.layer.classList.add('on'); n.shade.classList.add('on');
     nestSync();
     nestCrumb();   // 載入中也先收起下層的返回鍵，等 markReady 再檢查子頁
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
-    setTimeout(function () { try { if (nest === n && n.open && n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, n.quiet ? 0 : (window.WarmthMotion?.ms('page') ?? 350));
+    n.focusT = setTimeout(function () { try { if (nest === n && n.open && n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, n.quiet ? 0 : (window.WarmthMotion?.ms('page') ?? 350));
   }
   function closeNested() {
     var n = nest;
@@ -1353,14 +1359,25 @@
       n.layer.classList.remove('drag');n.shade.classList.remove('drag');
       n.layer.style.transform='';n.shade.style.opacity='';
     }
-    const closeTime=n.quiet ? 0 : (window.WarmthMotion?.ms('page') ?? 320);
-    document.dispatchEvent(new CustomEvent('wos:nest-closed',{detail:n.page}));
+    const closeTime=n.quiet || calmFx() ? 0 : (window.WarmthMotion?.ms('page') ?? 320);
+    clearTimeout(n.focusT);
+    n.fr.inert = true;
     n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
     nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
-    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, closeTime);
-    n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, n.page === 'Link' ? closeTime+20 : 180000);   // 三分鐘沒再打開就收掉，省記憶體
+    function hide() {
+      if (nest !== n || n.open) return;
+      n.layer.style.visibility = 'hidden';
+      n.layer.setAttribute('aria-hidden', 'true');
+    }
+    if (closeTime) n.hideT = setTimeout(hide, closeTime);
+    else hide();
+    n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, n.page === 'Link' ? closeTime+20 : 180000);
     try { window.focus(); } catch (e) {}
+    // Stop work on commit. A quick reopen still receives an uncover, even
+    // when it beats the hide timer. The covering rectangle absorbs early taps.
+    nestSync();
+    document.dispatchEvent(new CustomEvent('wos:nest-closed',{detail:n.page}));
     return true;
   }
   // Creating the hidden Moments frame still commits a full React tree.
@@ -1447,7 +1464,9 @@
     for (var i = 0; i < els.length; i++) {
       var el = els[i], lb = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
       var href = el.getAttribute('href') || '';
-      if (!/返回|回主畫面|回到|上一頁|back/i.test(lb) && !/Home\.dc\.html$/.test(href)) continue;
+      // Prefer stable control metadata when localised labels are not Chinese.
+      var back = el.id === 'back' || el.getAttribute('data-act') === 'back';
+      if (!back && !/返回|回主畫面|回主画面|回到|上一頁|上一页|戻る|뒤로|back/i.test(lb) && !/Home\.dc\.html$/.test(href)) continue;
       var b = el.getBoundingClientRect();
       if (!b.width || !b.height) continue;
       var x = (b.left - rr.left) / s, y = (b.top - rr.top) / s, w = b.width / s;

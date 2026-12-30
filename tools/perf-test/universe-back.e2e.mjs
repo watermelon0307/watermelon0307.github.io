@@ -11,11 +11,11 @@ await withAngel(async page=>{
   },[name,depth]);
   for(const lang of ['zh-Hant','ja','ko','en','zh-Hans']){
     await page.evaluate(l=>localStorage.setItem('warmth.lang',l),lang);
-    for(const name of ['Stage','Play','Modules','Voyage']){
+    for(const name of ['Stage','Files','Modules','Universe']){
       await page.evaluate(k=>WarmthOS.nav(k+'.html',{}),name);
       await ready(name,1);
       const f=page.frameLocator('.wos-win.top iframe').first();
-      const b=f.locator(name==='Stage'?'#back':'button[data-act=back]').first();
+      const b=f.locator(name==='Modules'?'button[data-act=back]':'#back').first();
       await b.waitFor();
       await b.evaluate((el,l)=>el.ownerDocument.defaultView.WarmthI18n.setLang(l),lang);
       await page.waitForFunction(lang=>{
@@ -28,7 +28,7 @@ await withAngel(async page=>{
       if(wk)await b.tap();else await b.click();
       await ready('Home',0);
     }
-    console.log(lang,'· Stage, Play, Modules and Voyage opened and returned to Home once each.');
+    console.log(lang,'· Stage, Files, Modules and Universe opened and returned to Home once each.');
   }
   assert.equal(await page.evaluate(()=>sim.calls),0);
 },{width:390,height:844});

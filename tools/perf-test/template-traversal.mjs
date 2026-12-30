@@ -15,7 +15,7 @@ function instrument(root,key) {
       parse:html=>Fe(new DOMParser().parseFromString(html,'text/html')).template,
       annotate:src=>wDcAnnot(src,{draft:false}),
       normalize:at,key:rn,
-      compile:src=>Zt(src,{draft:false,omelette:false,helmet:()=>()=>null,pseudoClass:()=>''})
+      compile:(src,helmet=()=>()=>null)=>Zt(src,{draft:false,omelette:false,helmet,pseudoClass:()=>''})
     };
   })();`;
 }
@@ -41,8 +41,12 @@ try {
       </div></x-dc>`:read(join('os',path));
     // A few legacy .dc.html paths are plain redirect documents.
     if (!/<x-dc[\s>]/i.test(html))continue;
-    const result=await page.evaluate(({html,path})=>{
+    // Compare the previous opt-in state without comparing unrelated page edits.
+    const defer=base && path!=='sample' && html.includes(' data-dc-defer') &&
+      !read(join(base,'os',path)).includes(' data-dc-defer');
+    const result=await page.evaluate(({html,path,defer})=>{
       const src=current.parse(html);
+      const oldSrc=defer?src.replace(/ data-dc-defer(?:="")?/,""):src;
       const t=document.createElement('template');
       t.innerHTML=current.normalize(src);
       let numbered=0,keys=0;
@@ -67,25 +71,47 @@ try {
       }
       visit(t.content);
       if(t.innerHTML!==current.annotate(src)) throw Error(path+' annotation');
-      const make=version=>version.compile(src).__annotated;
-      const expected=make(current);
-      if (window.before && make(before)!==expected) throw Error(path+' output mismatch');
-      if(!window.before || !['Home.dc.html','Main.dc.html','FirstChat.dc.html','Settings.dc.html'].includes(path))
-        return {numbered,keys};
-      const data={before:[],current:[]};
-      const repeats=path==='FirstChat.dc.html'?10:2;
-      for(let i=0;i<15;i++) {
-        for(const name of i%2?['before','current']:['current','before']){
-          const version=window[name];
-          const start=performance.now();
-          for(let j=0;j<repeats;j++)make(version);
-          if(i)data[name].push((performance.now()-start)/repeats);
+      const dynamic=current.compile(src);
+      const field=fn=>Object.getOwnPropertyDescriptor(fn,'__annotated');
+      const expected=field(dynamic).value;
+      if(!expected) throw Error(path+' unmarked page must support eager sync');
+      const marker=document.createElement('script');
+      marker.type='application/json';
+      marker.setAttribute('data-dc-static','');
+      document.head.appendChild(marker);
+      try {
+        const heads=[];
+        const render=current.compile(src,element=>{
+          heads.push(element);
+          return ()=>null;
+        });
+        if(heads.some(el=>el.parentNode?.nodeType===Node.DOCUMENT_FRAGMENT_NODE))
+          throw Error(path+' header still retains the entire template');
+        if(!field(render).get)throw Error(path+' eagerly retained debug markup');
+        if(render.__annotated!==expected || field(render).value!==expected)
+          throw Error(path+' lazy annotation differs or was not cached');
+        if(window.before){
+          const output=before.compile(oldSrc).__annotated;
+          const compare=oldSrc===src?expected:expected.replace(' data-dc-defer=""','');
+          if(output!==compare)throw Error(path+' output mismatch');
         }
-      }
-      const pct=(v,p)=>+v.slice().sort((a,b)=>a-b)[Math.ceil(v.length*p)-1].toFixed(2);
-      const summary=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,[pct(v,.5),pct(v,.75),pct(v,.95)]]));
-      return {numbered,keys,summary};
-    },{html,path});
+        if(!window.before || !['Home.dc.html','Main.dc.html','FirstChat.dc.html','Settings.dc.html'].includes(path))
+          return {numbered,keys};
+        const data={before:[],current:[]};
+        const repeats=path==='FirstChat.dc.html'?10:2;
+        for(let i=0;i<15;i++) {
+          for(const name of i%2?['before','current']:['current','before']){
+            const version=window[name];
+            const start=performance.now();
+            for(let j=0;j<repeats;j++)version.compile(version===current?src:oldSrc);
+            if(i)data[name].push((performance.now()-start)/repeats);
+          }
+        }
+        const pct=(v,p)=>+v.slice().sort((a,b)=>a-b)[Math.ceil(v.length*p)-1].toFixed(2);
+        const summary=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,[pct(v,.5),pct(v,.75),pct(v,.95)]]));
+        return {numbered,keys,summary};
+      } finally {marker.remove();}
+    },{html,path,defer});
     if (result.summary) console.log(path,'compile ms p50/p75/p95',JSON.stringify(result.summary));
     totals.count++;
     totals.numbered+=result.numbered;

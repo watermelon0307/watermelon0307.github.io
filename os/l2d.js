@@ -196,8 +196,8 @@
       writes = next.catch(function () { /* a quota error must not poison the queue */ });
       return next;
     }
-    function canStore(ix, url, blob) {
-      var bytes = blob.size, count = 1;
+    function canStore(ix, url, bytes) {
+      var count = 1;
       for (var name in ix) if (name !== url) {
         bytes += Number(ix[name].b) || 0;
         count++;
@@ -209,8 +209,12 @@
       dbP = new Promise(function (resolve, reject) {
         var rq = indexedDB.open('warmth-l2d', 1);
         rq.onupgradeneeded = function () { rq.result.createObjectStore('files'); };
-        rq.onsuccess = function () { resolve(rq.result); };
-        rq.onerror = function () { reject(rq.error); };
+        rq.onsuccess = function () {
+          var db = rq.result;
+          db.onclose = db.onversionchange = function () { db.close(); dbP = null; };
+          resolve(db);
+        };
+        rq.onerror = function () { dbP = null; reject(rq.error); };
       });
       return dbP;
     }
@@ -219,9 +223,35 @@
         return new Promise(function (resolve, reject) {
           var tx = db.transaction('files', mode), st = tx.objectStore('files'), rq = fn(st);
           tx.oncomplete = function () { resolve(rq && rq.result); };
-          tx.onerror = tx.onabort = function () { reject(tx.error); };
+          tx.onabort = function () { reject(tx.error || (rq && rq.error)); };
         });
       });
+    }
+    // A few WebKit sessions allow IndexedDB but reject Blobs asynchronously.
+    // Keep existing Blob records readable. Never duplicate a large texture in
+    // memory or retry a full database as though this were a format problem.
+    var BYTES_LIMIT = 16 * 1024 * 1024, asBytes = false;
+    function cachedBlob(v) {
+      if (v instanceof Blob) return v;
+      if (!v || v.format !== 'buffer-v1' || !(v.bytes instanceof ArrayBuffer) ||
+          v.bytes.byteLength !== v.size || v.size > BYTES_LIMIT || typeof v.type !== 'string') return null;
+      return new Blob([v.bytes], { type: v.type });
+    }
+    async function putLocal(url, data, profile, type, size) {
+      function put(value) { return idb('readwrite', function (st) { return st.put(value, url); }); }
+      if (!profile && !asBytes) {
+        try { await put(data); return true; }
+        catch (err) {
+          if (!err || (err.name !== 'DataCloneError' &&
+              !(err.name === 'UnknownError' && /blob|file data/i.test(err.message)))) throw err;
+          asBytes = true;
+        }
+      }
+      if (size > BYTES_LIMIT) return false;
+      var bytes = profile ? data.buffer : await data.arrayBuffer();
+      if (bytes.byteLength !== size) return false;
+      await put({ format: 'buffer-v1', bytes: bytes, type: type, size: size });
+      return true;
     }
     function detect() {
       if (backend) return Promise.resolve(backend);
@@ -236,14 +266,22 @@
       get: function (url) {
         return detect().then(function (b) {
           if (b === 'cache') return cacheP.then(function (c) { return c.match(url); }).then(function (r) { return r ? r.blob() : null; });
-          if (b === 'idb') return idb('readonly', function (st) { return st.get(url); }).then(function (v) { return v || null; });
+          if (b === 'idb') return idb('readonly', function (st) { return st.get(url); }).then(cachedBlob);
           return null;
         }).catch(function () { return null; });
       },
-      put: function (url, blob, group) {
+      put: function (url, body, group) {
         return write(async function () {
           var b = await detect();
-          if (b === 'none' || blob.size > MAX_BYTES) return false;
+          if (b === 'none') return false;
+          // Feed profile bytes directly into Cache Storage. WebKit otherwise
+          // creates an extra blob: request for new Response(profileBlob).
+          // Binary model files stay untouched. IndexedDB has its own fallback.
+          var profile = typeof body === 'string';
+          var data = profile ? new TextEncoder().encode(body) : body;
+          var size = profile ? data.byteLength : data.size;
+          var type = profile ? 'application/json' : data.type;
+          if (size > MAX_BYTES) return false;
           var ix = index();
           if (b === 'cache' && !indexed) {
             // Recover previously unindexed downloads once, including when
@@ -255,14 +293,14 @@
             indexed = true;
             if (files.length) saveIndex(ix);
           }
-          if (!canStore(ix, url, blob)) return false;
+          if (!canStore(ix, url, size)) return false;
           if (b === 'cache') {
             var cache = await cacheP;
-            await cache.put(url, new Response(blob, { headers: {
-              'Content-Type': blob.type || 'application/octet-stream', 'Content-Length': String(blob.size)
+            await cache.put(url, new Response(data, { headers: {
+              'Content-Type': type || 'application/octet-stream', 'Content-Length': String(size)
             } }));
-          } else await idb('readwrite', function (st) { return st.put(blob, url); });
-          ix[url] = { b: blob.size, g: group || '' };
+          } else if (!await putLocal(url, data, profile, type, size)) return false;
+          ix[url] = { b: size, g: group || '' };
           saveIndex(ix);
           return true;
         }).catch(function () { return false; });
@@ -316,7 +354,7 @@
     }).then(function (txt) {
       ensureActive(signal);
       var j = JSON.parse(txt);
-      Store.put(st.profile, new Blob([txt], { type: 'application/json' }), st.base);
+      Store.put(st.profile, txt, st.base);
       return deepFreeze(j);
     }, function (e) {
       // 離線：用上次存下來的那一份；伺服器回 404／500 是「網站上找不到」，不是網路斷了

@@ -38,7 +38,38 @@ export async function verifyChatNotices(page,frame) {
     const chip=await frame.locator('.cr-aff').boundingBox();
     assert.equal(await page.evaluate(c=>document.elementFromPoint(c.x+c.width/2,c.y+c.height/2)?.tagName,chip),'IFRAME');
   };
-  await shown(1);
+  // Measure the button itself and its hit area during the entry animation,
+  // not just the final bounding box. The test-only probe never drives input.
+  const measure=await page.evaluate(async()=>{
+    let frames=0,missed=0,clipped=0,maxWidth=0,minWidth=Infinity,first;
+    testChatNotice(1);
+    return await new Promise((resolve,reject)=>{
+      const limit=performance.now()+4000;
+      function sample(at){
+        const button=document.querySelector('#wos-island .isl:not(.gone) .isl-thread:not(.out) .isl-fold');
+        if(button){
+          const r=button.getBoundingClientRect();
+          const hit=x=>button.contains(document.elementFromPoint(x,r.top+r.height/2));
+          first??=at;
+          ++frames;
+          if(!hit(r.left+r.width/2))missed++;
+          if(!hit(r.right-8)||!hit(r.left+8))clipped++;
+          maxWidth=Math.max(maxWidth,r.width);
+          minWidth=Math.min(minWidth,r.width);
+          if(at-first>=600)return resolve({frames,missed,clipped,drift:maxWidth-minWidth});
+        }
+        if(at>limit)return reject(Error('missing chat banner'));
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+  });
+  console.log('notification fold during presentation',JSON.stringify(measure));
+  if(process.env.ROOM_BASELINE!=='1'){
+    assert.equal(measure.missed,0);
+    assert.equal(measure.clipped,0);
+    assert.ok(measure.drift<1);
+  }
   await shape();
   await frame.locator('.cr-aff').click();
   await frame.waitForFunction(()=>WOS.instance().state.side);
@@ -57,14 +88,69 @@ export async function verifyChatNotices(page,frame) {
   await page.mouse.up();
   await banner.waitFor({state:'hidden'});
   await checkUnread(2);
+  const spoken=await page.evaluate(()=>[...document.querySelectorAll('#wos-island [aria-label],.isl-live')]
+    .some(el=>((el.getAttribute('aria-label')||'')+(el.classList.contains('isl-live')?el.textContent:'')).includes('安排。2')));
+  assert.equal(spoken,false,'closed preview leaves no accessible label or announcement');
   await shown(3);
+  const fold=banner.locator('.isl-fold');
+  await fold.focus();
+  await page.waitForTimeout(5100); // the ordinary banner lifetime is 4800ms
+  assert.ok(await fold.evaluate(button=>button===document.activeElement));
+  await page.keyboard.press('Escape');
+  await banner.waitFor({state:'hidden'});
+  await checkUnread(3);
+
+  await shown(4);
+  await fold.focus();
+  await page.waitForTimeout(5100);
+  assert.ok(await fold.evaluate(button=>button===document.activeElement));
+  await fold.evaluate(button=>button.blur());
+  await banner.waitFor({state:'hidden',timeout:4000});
+  await checkUnread(4);
+
+  await shown(5);
+  await fold.focus();
+  await page.evaluate(()=>{
+    YWPreferences.save({preview:'name'});
+    dispatchEvent(new Event('yw:notify-privacy'));
+  });
+  await banner.waitFor({state:'hidden'});
+  assert.ok(await page.evaluate(()=>![...document.querySelectorAll('#wos-island, #wos-island [aria-label],.isl-live')]
+    .some(el=>(el.textContent+el.getAttribute('aria-label')).includes('安排。5'))));
+  await checkUnread(5);
+  await page.evaluate(()=>YWPreferences.save({preview:'full'}));
+  await shown(6);
+  await shape();
+  const target=await banner.boundingBox();
+  await page.mouse.move(target.x+target.width/2,target.y+target.height/2);
+  await page.mouse.down();
+  const privateWhenHidden=await page.evaluate(()=>{
+    const prop=Object.getOwnPropertyDescriptor(document,'hidden');
+    try {
+      Object.defineProperty(document,'hidden',{configurable:true,value:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+      return !document.querySelector('#wos-island .isl-message, #wos-island .press') &&
+        ![...document.querySelectorAll('#wos-island [aria-label],.isl-live')]
+          .some(el=>(el.textContent+el.getAttribute('aria-label')).includes('安排。6'));
+    } finally {
+      if(prop)Object.defineProperty(document,'hidden',prop);
+      else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await page.mouse.up();
+  assert.ok(privateWhenHidden,'background purges both content and pending gestures');
+  await checkUnread(6);
+  await shown(7);
+  await shape();
+  console.log('Focused message retained past expiry, Escape, blur and privacy revocation preserved unread state');
   await shape();
   const r=await banner.boundingBox();
   await page.mouse.move(r.x+r.width/2,r.y+r.height/2);
   await page.mouse.down();
-  await shown(4);
+  await shown(8);
   await page.mouse.up();
-  await checkUnread(4);
+  await checkUnread(8);
   await banner.locator('.isl-snippet').click();
   await frame.waitForFunction(()=>WOS.instance().__viewingConv()==='room_2');
   console.log('PASS header clicks, 320px compact banner, dismiss and swipe preserve unread, replacement during press, open intended chat');

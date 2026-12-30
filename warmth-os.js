@@ -1273,6 +1273,57 @@
   // 正在切頁時只保留最後一次導覽，結束舊動畫和就緒等待；
   // 由原本的 finally 依序收好焦點、堆疊、歷史和視窗，不跳過清理。
   const transitions = new Set();
+  // Keep a button under the finger until native hit testing has finished.
+  // No capture, click synthesis or scroll suppression. Only this transition's
+  // own animations are eligible, never an app's media, effects or gestures.
+  let releaseTap;
+  function anchorTap(e) {
+    if (!busy) return;
+    releaseTap?.();
+    if (!e.isPrimary || e.button !== 0 || !e.target.closest?.('button:enabled,a[href],[role="button"]')) return;
+    const win = e.currentTarget, w = windowForFrame(win);
+    if (!w?.ready || !transitions.size) return;
+    if (!w.el.classList.contains('wos-returning') &&
+        (!w.motionSource || pendingTab || !w.el.matches('.wos-entering.top'))) return;
+    const held = [];
+    for (const a of transitions) {
+      if (a.playState !== 'running') continue;
+      const t = a.currentTime;
+      if (t == null) continue;
+      try {
+        a.pause();
+        held.push(a);
+        a.currentTime = t; // don't wait for a pending pause on the compositor
+      } catch { /* the animation may already have been cancelled */ }
+    }
+    if (!held.length) return;
+    const timer = setTimeout(release, 320);
+    const controller = new AbortController();
+    const options = {capture:true, passive:true, signal:controller.signal};
+    function release() {
+      if (releaseTap !== release) return;
+      releaseTap = null;
+      clearTimeout(timer);
+      controller.abort();
+      for (const a of held) {
+        if (!transitions.has(a) || a.playState !== 'paused') continue;
+        try { a.play(); } catch { a.cancel(); }
+      }
+    }
+    function track(p) {
+      if (p.pointerId !== e.pointerId) return;
+      if (p.type !== 'pointermove' || Math.hypot(p.screenX-e.screenX, p.screenY-e.screenY) > 9) release();
+    }
+    releaseTap = release;
+    for (const name of ['pointerup','pointercancel','pointermove']) win.addEventListener(name,track,options);
+    for (const name of ['blur','pagehide']) win.addEventListener(name,release,{signal:controller.signal});
+  }
+  function watchTaps(w) {
+    // The ready signal can come before or after load. Identical listeners
+    // on the same document are de-duplicated by the browser.
+    try { w.frame.contentWindow.addEventListener('pointerdown',anchorTap,{capture:true, passive:true}); }
+    catch { /* foreign frame */ }
+  }
   let pendingTab = null;
   // 分頁就緒前，舊頁仍在視窗堆疊上。只讓實際載入中的 iframe 回報新頁狀態。
   function windowForFrame(win) {
@@ -1355,7 +1406,7 @@
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); syncCrumb(); }
   function begin(backSwipe = false) { if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
-  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
+  function end() { busy = Math.max(0, busy - 1); if (!busy) { releaseTap?.(); moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
   const LAUNCH = {
@@ -1476,6 +1527,7 @@
     if (!isHome) chrome(w);
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
+      watchTaps(w);
       try { fr.contentWindow.addEventListener("pointerdown", poke, { capture: true, passive: true }); } catch { /* 略過 */ }   // 平板背景場景等使用者停手才載（armDream）
       // A late subresource can finish after Home was revealed but before
       // its queued uncover. Keep that delivery pending for the same document.
@@ -1502,6 +1554,7 @@
     w.loadStarted = null;
     w.measured = false;
     w.el.classList.add("ready");
+    watchTaps(w);
     // The document load event can precede a deferred adapter's ready signal.
     if (w === topW()) frontChanged();
     w.waiters.splice(0).forEach((f) => f());
@@ -3389,11 +3442,16 @@
     showWin(below);
     w.el.classList.add("lift");
     const t0 = w.el.style.transform || "translate3d(0,0,0)", b0 = below.el.style.transform || `translate3d(${-0.3 * W}px,0,0)`, s0 = below.shade.style.opacity || "0.42";
-    await Promise.all([
-      frames(w.el, [{ transform: t0, opacity:w.el.style.opacity || 1 }, { transform: `translate3d(${W}px,0,0)`,opacity:.64 }], D, E, { transform: `translate3d(${W}px,0,0)`,opacity:".64" }),
-      frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
-      frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
-    ]);
+    // The return is committed. The outgoing card still blocks its own
+    // rectangle, but taps on the revealed page must reach its iframe.
+    below.el.classList.add("wos-returning");
+    try {
+      await Promise.all([
+        frames(w.el, [{ transform: t0, opacity:w.el.style.opacity || 1 }, { transform: `translate3d(${W}px,0,0)`,opacity:.64 }], D, E, { transform: `translate3d(${W}px,0,0)`,opacity:".64" }),
+        frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
+        frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
+      ]);
+    } finally { below.el.classList.remove("wos-returning"); }
   }
 
   // ---------- 光幕轉場：一片深空藍的柔邊幕從側邊掠過，前緣帶一道細光，蓋住的那一瞬間換畫面，中間淡淡浮出目的地的名字 ----------
