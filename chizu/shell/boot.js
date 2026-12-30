@@ -32,12 +32,14 @@
     var link = e.target;
     if (link?.tagName === 'LINK' && link.rel === 'modulepreload') link.dataset.czRetry = '';
   }, true);
+  // 影像工具直達頁與芝芝共用入口。重新開啟其他分頁時也要從芝芝取檔。
+  var imageEntry = d.hasAttribute('data-image-entry'), appPath = imageEntry ? '../chizu/' : '';
   // 只在直接打開備忘錄時提早取回這一頁。網址中的文字不進入資源請求。
   if (/^#\/notes\?/.test(location.hash) && new URLSearchParams(location.hash.slice(8)).get('view') === 'memo') {
     ['view','data','types','memo','memo-view','folders','tools'].forEach(function (name) {
       var hint = document.createElement('link');
       hint.rel = 'modulepreload';
-      hint.href = 'modules/notes/' + name + '.mjs';
+      hint.href = appPath + 'modules/notes/' + name + '.mjs';
       document.head.appendChild(hint);
     });
   }
@@ -50,7 +52,7 @@
       if (document.readyState !== 'interactive') return;
       var css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'modules/ledger/style.css';
+      css.href = appPath + 'modules/ledger/style.css';
       css.dataset.czStyle = 'pending';
       css.onload = function () { css.dataset.czStyle = 'ready'; };
       css.onerror = function () { css.remove(); };
@@ -73,7 +75,7 @@
     if (['','bank','accounts','acc'].includes(page)) files.push('chizu-cards.webp');
     files.forEach(function (name) {
       var link = document.createElement('link');
-      link.href = 'modules/ledger/' + name;
+      link.href = appPath + 'modules/ledger/' + name;
       if (name.endsWith('.mjs')) link.rel = 'modulepreload';
       else { link.rel = 'preload'; link.as = 'image'; }
       document.head.appendChild(link);
@@ -81,7 +83,7 @@
   }
   // 只有入口的整份模組圖載入失敗才會走到這裡。功能頁已開啟後不重載，以免覆蓋正在編輯的內容。
   window.addEventListener('error', function (e) {
-    if (e.target?.tagName !== 'SCRIPT' || e.target.src !== new URL('shell/main.mjs', location.href).href) return;
+    if (e.target?.tagName !== 'SCRIPT' || e.target.src !== new URL(imageEntry ? './start.mjs' : 'shell/main.mjs', location.href).href) return;
     var view = document.querySelector('#app > .le-start');
     if (!view || d.hasAttribute('data-old') || view.hasAttribute('data-failed')) return;
     view.dataset.failed = '';

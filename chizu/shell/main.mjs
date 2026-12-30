@@ -248,6 +248,7 @@ if (money) {
 }
 if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostname) || q.has('sw'))) {
   const service = navigator.serviceWorker;
+  const directImages = document.documentElement.hasAttribute('data-image-entry');
   let requested = false;
   const offer = registration => {
     update.value = async () => {
@@ -257,6 +258,19 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
       const next = registration?.waiting;
       if (!next) return location.reload();
       requested = true;
+      // 直達頁在芝芝的離線範圍外，收不到 controllerchange。只在使用者
+      // 已確認且新程式啟用後回到原入口。其餘分頁和未存好的內容維持原狀。
+      if (directImages) {
+        const complete = () => {
+          if (!['activated','redundant'].includes(next.state)) return;
+          next.removeEventListener('statechange', complete);
+          if (!requested) return;
+          requested = false;
+          if (next.state === 'activated' && saveState.peek() === 'saved') location.reload();
+          else offer(registration);
+        };
+        next.addEventListener('statechange', complete);
+      }
       next.postMessage({type:'cz-skip'});
     };
   };
@@ -265,7 +279,18 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
     if (replaced || requested) offer(null);
     requested = false;
   });
-  startOffline(service, offer, window, status => { offline.value = status; });
+  let installing = false;
+  startOffline(service, offer, window, status => {
+    offline.value = status;
+    if (!directImages) return;
+    // 若最後一個舊分頁已關閉，瀏覽器會直接啟用新版。讓使用者自行決定
+    // 何時切回可離線的入口，避免編輯中途重載。
+    if (status.state === 'updating') installing = true;
+    if (status.state === 'ready' && installing && !update.peek()) offer(null);
+  }).then(() => {
+    // 直達頁沒有在 /chizu/ 內導覽，瀏覽器不一定會自動檢查該範圍的更新。
+    if (directImages) offline.peek()?.check?.();
+  });
   service.addEventListener('message', e => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
 // 先給目前頁的輸入列載入空間。切換、失敗或慢網路均不會卡住其餘工具。

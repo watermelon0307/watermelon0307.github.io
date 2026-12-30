@@ -45,7 +45,7 @@ function Inside({ id, close }) {
 function useTip() {
   const [t, set] = useState(null), k = useRef(0);
   useEffect(() => () => clearTimeout(k.current), []);
-  return [t && html`<span class="ap-tip" role="tooltip" style=${{ left: t.x + 'px', top: t.y + 'px' }}>${t.text}</span>`, (el, e) => { clearTimeout(k.current); if (!el || !e.desc) { set(null); return; } k.current = setTimeout(() => { const r = el.getBoundingClientRect(); set({ x: Math.max(90, Math.min(innerWidth - 90, r.left + r.width / 2)), y: r.bottom + 4, text: e.desc }); }, 420); }];
+  return [t && html`<span class="ap-tip" role="tooltip" style=${{ left: t.x + 'px', top: t.y + 'px' }}>${t.text}</span>`, (el, e) => { clearTimeout(k.current); if (!el || !e.desc) { set(null); return; } k.current = setTimeout(() => { if (!el.isConnected) return; const r = el.getBoundingClientRect(); set({ x: Math.max(90, Math.min(innerWidth - 90, r.left + r.width / 2)), y: r.bottom + 4, text: e.desc }); }, 420); }];
 }
 const ViewSeg = () => html`<${Seg} class="ap-v" size="s" label="排列方式" value=${T.viewNow()} onChange=${T.setView} options=${T.VIEWS.map((v) => ({ v: v.v, icon: v.icon, title: v.label }))} />`;
 const more = (pane) => [{ label: '新增分類', icon: 'plus', run: async () => { const n = await askName('新增分類'); if (n) T.addSec(n); } }, { label: '開關功能', icon: 'toggle-right', run: () => pane.go('#/apps/manage') },
@@ -64,7 +64,7 @@ function Center() {
     ? html`<span class="ap-t ap-wait" key=${e.id} aria-hidden="true"><i class="ap-i"/><span/></span>`
     : e.folder ? html`<${Folder} key=${e.id} f=${e} view=${view} />` : html`<${Tile} key=${e.id} e=${e} view=${view} top=${top} tip=${tip} />`));
   return html`<${Page} title="應用中心" wide actions=${html`<${ViewSeg} />`} more=${() => more(pane)}><div class=${cx('ap', 'v-' + view)} ref=${box}>
-    <${Search} value=${q} onInput=${setQ} placeholder="搜尋應用與功能" onEnter=${() => { if (found[0]) pane.go(found[0].href); else if (k) openPalette(q); }} />
+    <${Search} value=${q} onInput=${v => { tip(null); setQ(v); }} placeholder="搜尋應用與功能" onEnter=${() => { if (found[0]) pane.go(found[0].href); else if (k) openPalette(q); }} />
     ${k ? html`${found.length > 0 && html`<section class="ap-s"><div class=${'ap-g is-' + view}>${tiles(found)}</div></section>`}
       ${off.length > 0 && html`<${Empty} small icon="eye-slash" title=${`${off.map((m) => m.name).join('、')}收起來了`} action=${html`<${Btn} onClick=${() => off.forEach((m) => setOn(m.id, true))}>打開</${Btn}>`} />`}
       ${!found.length && !off.length && html`<${Empty} small icon="search" title=${`沒有「${q}」這個功能`} />`}<button type="button" class="ap-all" onClick=${() => openPalette(q)}><${Icon} n="search" />在全部內容裡找「${q}」<${Icon} n="caret-right" /></button>`

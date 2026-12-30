@@ -99,6 +99,18 @@ test('進度只採用正在安裝的版本，切換版本會歸零，完成後�
   assert.deepEqual(statuses.at(-1),{state:'updating',done:5,total:100,retry:null});
 });
 
+test('直達頁沒有控制者時仍能確認更新，不重複提示或自行啟用', async () => {
+  const active=registration({state:'activated'}), r=registration({active});
+  const {service,offers,statuses}=await fixture(r);
+  service.controller=null;
+  assert.equal(offers.length,0);
+  r.waiting=registration({state:'installed'});
+  for (let i=0;i<2;i++) r.dispatchEvent(new Event('updatefound'));
+  assert.deepEqual(offers,[r]);
+  assert.equal(r.active,active);
+  assert.equal(statuses.at(-1).state,'waiting');
+});
+
 test('手動與定時檢查共用請求，無網路與正在下載時不重新啟動，也不自動套用',async()=>{
   let calls=0,finish;
   const r=registration({active:registration({state:'activated'}),update(){

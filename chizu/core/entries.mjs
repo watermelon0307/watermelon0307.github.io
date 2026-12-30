@@ -1,6 +1,6 @@
 // 入口：側欄、底欄、應用中心、搜尋擺的都是「入口」。合併的是入口，功能一個都沒有少，每一個仍然可以單獨釘。
 //   模組 id　　　tasks、notes…
-//   PARTS　　　　模組裡的某一頁：goals（目標）、look（外觀設定）
+//   PARTS　　　　模組裡的某一頁：goals（目標）、look（外觀設定）、stitch（長圖拼接）
 //   h:…　　　　 合併起來的一組（HUBS），打開時回到上次待的那一個
 //   o:物件編號　 使用者釘的一篇筆記、一個專案
 import { modules, isOn, regSig, iconOf, titleOf, routeOf } from './registry.mjs';
@@ -10,6 +10,7 @@ import { link } from './router.mjs';
 import { shortId } from './id.mjs';
 
 export const PARTS = {
+  stitch: { module: 'scan', name: '長圖拼接', icon: 'rows-2', tint: 'cheese', href: '#/scan?tool=stitch', desc: '拼接截圖、照片與滾動錄影', words: 'Long Stitch 拼圖 拼接 長截圖 聊天截圖 影像工具 滾動錄影 长图拼接 长截图 聊天截图' },
   goals: { module: 'planner', name: '目標', icon: 'goal', tint: 'matcha', href: '#/planner/goals', desc: '全部目標與進度', words: 'OKR 進度' },
   look: { module: 'settings', name: '外觀設定', icon: 'swatch-book', tint: 'cheese', href: '#/settings/look', desc: '主題、字體、背景、動畫', words: '個人化 深色 字型' }
 };
@@ -47,7 +48,11 @@ export function hubAt(r) {
   return !hub || (part === 'notes' && r.path.length) ? null : { hub, part };
 }
 export function noteHub(r) { const at = hubAt(r); if (at && settings.peek('hub.last', {})[at.hub.id] !== at.part) settings.set('hub.last', (v = {}) => ({ ...v, [at.hub.id]: at.part })); }
-export const isAt = (e, r) => { const at = hubAt(r); return e.hub ? at?.hub === e.hub : e.object ? r.path.includes(e.object.id) : at ? at.part === e.id : r.id === e.id; };
+export const isAt = (e, r) => {
+  if (r.id === 'scan' && e.module === 'scan') return e.id === (r.query?.tool === 'stitch' ? 'stitch' : 'scan');
+  const at = hubAt(r);
+  return e.hub ? at?.hub === e.hub : e.object ? r.path.includes(e.object.id) : at ? at.part === e.id : r.id === e.id;
+};
 
 // ---------- 側欄 ----------
 // 一段一段的：[{ id, name, items:[入口…] }]。第一段沒有名字。還沒做好或關掉的入口留在清單裡，打開時就回到原本的位置
