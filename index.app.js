@@ -13827,8 +13827,8 @@ async function wJ(e, A, t) {
   }
   Rl(e, A, C), e$(s.state, C, n.type, s.now) && HF(e, A, { type: n.type, state: C, cause: n.type === "conflict" ? C.grudge?.cause : n.cause });
 }
-async function zmA(e, A) {
-  const t = await Fm(e, A), i = t ? zA(e.db, A) : null;
+async function zmA(e, A, t) {
+  const i = t ? zA(e.db, A) : null;
   if (!t || !i) return null;
   const n = ywVirtCalm(A$(t, e.now().getTime(), e.data.tuning.emotion, "對方", mJ(e, i)), i), ywB = ywMindBondNote(e, A);
   return [n?.length ? `【此刻｜你的身體天氣，不是指令】
@@ -13840,8 +13840,8 @@ async function XmA(e, A) {
   const t = await Fm(e, A), i = t ? zA(e.db, A) : null;
   return t && i ? ywVirtCalm(JmA(t, e.now().getTime(), e.data.tuning.emotion, "使用者", mJ(e, i)), i) : null;
 }
-async function $mA(e, A) {
-  const t = await Fm(e, A);
+async function $mA(e, A, mood) {
+  const t = mood === undefined ? await Fm(e, A) : mood;
   return t ? kmA(t, e.data.tuning.chat.moodDelay) : 1;
 }
 const xm = 36e5, ApA = 24 * xm, pS = "dream", _F = "（夢）";
@@ -29729,7 +29729,11 @@ async function Ul(e, A) {
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f) + (c && r === "chat" && !A.crisis && !A.ywVisit ? ywRepeatNote(d, i.id) : "")).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
 你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c && !ywIso ? ywListenCtx(e, t) : ""), b = !contact && !A.burstTurn?.resume && !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name === "search_memory" ? !ywIso : ywT.name !== "remember" || !ywNoMemWhy(e, t.id)).filter((ywT) => ywT.name !== "wallet_request_pay" || !A.crisis) : void 0, L = e.now(), activity = await Cc(e, i.id, A.live);
-  const nowBlock = A.crisis || !c || ywIso ? null : await zmA(e, i.id).catch(() => null);
+  // Use one emotion snapshot for both prompt and delivery rhythm. It
+  // belongs to this invocation only. The isolated channel still omits
+  // the prompt and can read its pacing hint at the usual later point.
+  const mood = A.crisis || !c || ywIso ? undefined : await Fm(e, i.id).catch(() => null);
+  const nowBlock = mood ? await zmA(e, i.id, mood).catch(() => null) : null;
   // Only count the uncovered part of parallel recall. Keep these clocks
   // local to this invocation, never in the memory trace or message metadata.
   const watchRecall = replyStart!=null && r==="chat" && !A.crisis && !contact;
@@ -29860,7 +29864,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
   try {
     privateTurn?.start();
     if (r === "chat") {
-      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { liveReply: !!(A.live && c && !A.crisis && !A.ywVisit && !permit), contact:permit, quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, bubbleName: c && r === "chat" && !A.crisis && !A.ywVisit && !A.ywJoin ? i.name : "", join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
+      const hA = A.crisis || !c ? 1 : await $mA(e, i.id, mood).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { liveReply: !!(A.live && c && !A.crisis && !A.ywVisit && !permit), contact:permit, quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, bubbleName: c && r === "chat" && !A.crisis && !A.ywVisit && !A.ywJoin ? i.name : "", join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
       let IA = "", ywHold = ywSt?.fit === "strict" && !A.crisis, ywTool = false;
       ywMA = mA, ywTailOf = () => IA;
       // 自動偵測（12/11）：沒照格式寫的思路、選項也認得出來（IRA.push）
@@ -29911,6 +29915,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       // multi-send wait, offline examples, retries and manual continuations.
       if (mA.style.liveReply && replyStart != null && !A.turnId && !A.burstTurn?.resume && !A.mock && f.name !== "mock") {
         try {
+          if (A.batchWaitMs != null) globalThis.WarmthFluid?.note("reply-batch", A.batchWaitMs);
           globalThis.WarmthFluid?.note("reply-prepare", performance.now() - replyStart);
           if (!document.hidden) mA.replyStartedAt = performance.timeOrigin + replyStart;
           if (rankMs!=null) {
@@ -32550,7 +32555,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
     const r = ywB.crisis, ywCk = ywB.ck, ywMn = ywB.mn, c = ywB.notes, d = ywB.d, tc2 = ywB.tc;
     ywB.pics && c.push("對方剛剛一次傳了好幾張照片或影片：整批看完再回，當成同一件事來聊，不要一張一張點評；沒看到的那幾張照實說沒看到。");
     ywB.n - (ywB.pics || 0) > 1 && c.push(`對方剛剛連著傳了 ${ywB.n - (ywB.pics || 0)} 則訊息，你等對方說完才回：把這幾則當成一段話一起回應，不要一則一則逐句回覆。`);
-    const m = a.settings.chapterId ? e.data.story.chapters.find((y) => y.id === a.settings.chapterId) : null, p = await Ul(e, { live: true, conv: a, character: B, burstTurn:ywB.turn, systemNotes: c, crisis: r, crisisKind: ywCk, extraContext: ywJoin(ywMn ? ywMinorNote() : "", m?.scene ? `【故事場景】${m.scene}` : [d, tc2 && !r && a.type === "direct" && !a.settings.chapterId ? ywTouchNote(tc2) : ""].filter(Boolean).join(`
+    const m = a.settings.chapterId ? e.data.story.chapters.find((y) => y.id === a.settings.chapterId) : null, p = await Ul(e, { live: true, conv: a, character: B, burstTurn:ywB.turn, batchWaitMs:ywB.waitMs, systemNotes: c, crisis: r, crisisKind: ywCk, extraContext: ywJoin(ywMn ? ywMinorNote() : "", m?.scene ? `【故事場景】${m.scene}` : [d, tc2 && !r && a.type === "direct" && !a.settings.chapterId ? ywTouchNote(tc2) : ""].filter(Boolean).join(`
 `) || void 0) });
     a.type === "direct" && !a.settings.branchOf && await Vi.afterDateTurn(e, B.id).catch((y) => console.error("[dates]", y)), a.type === "direct" && !ywHushRoom(Xn(e.db, a.id, "route") || a) && Vi.onCharacterText(e, B.id, p.filter((y) => y.kind === "text").map((y) => y.content).join(`
 `)), ywB.rem.forEach((E) => Et(e, { conversationId: a.id, sender: B.id, kind: "action", content: `⏰ ${jF(E.at, e.now())} ${E.kind === "call" ? "打電話叫你" : "提醒你"}（${E.label}）`, meta: { action: { type: "remind", at: E.at.getTime(), kind: E.kind, note: E.label } } })), Vi.afterTurn(e, a.id, B.id);
@@ -32562,7 +32567,7 @@ const ywBurstByDb = /* @__PURE__ */ new WeakMap();
 function ywBurstState(e) {
   let state = ywBurstByDb.get(e.db);
   if (!state) {
-    state = { queue: new Map(), active: new Map(), rhythm: new Map(), discarded: new Set() };
+    state = { queue: new Map(), active: new Map(), rhythm: new Map(), discarded: new Set(), serial: 0 };
     ywBurstByDb.set(e.db, state);
     // Keep the waiting count and the derived context in sync after a
     // deletion, recall, edit or partial clear. Never retain the message text.
@@ -32580,8 +32585,13 @@ function ywBurstState(e) {
       } else if (removed) {
         for (const id of ev.ids || []) q.parts.delete(id);
       } else if (m.meta?.recalled || m.meta?.rejected || m.deletedAt) q.parts.delete(m.id);
-      else if (m.meta?.edited && q.parts.has(m.id)) q.parts.set(m.id, { mn: q.parts.get(m.id).mn });
+      else if (m.meta?.edited && q.parts.has(m.id)) {
+        q.parts.set(m.id, { mn: q.parts.get(m.id).mn });
+        q.ticket = 0;
+        ywBurstPub(q);
+      }
       if (q.n === q.parts.size) return;
+      q.ticket = 0;
       q.n = q.parts.size;
       if (!q.n) {
         clearTimeout(q.timer);
@@ -32702,6 +32712,7 @@ function ywBurstTrim(e, id) {
   if (!q) return;
   const n = ywBurstBatch(q).n;
   if (n === q.n) return;
+  q.ticket = 0;
   q.n = n;
   if (!n) {
     clearTimeout(q.timer);
@@ -32731,14 +32742,17 @@ function ywBurstPush(e, a, B, it, run) {
   const {crisis, ck, mn, notes, d, tc, rem} = it;
   for (const x of it.pre || []) q.parts.set(x, {pre: it.id});   // 同一批的前幾張：一起等、一起回
   q.parts.set(it.id, {crisis, ck, mn, notes, d, tc, rem});
+  const previous = q.mode === "auto" && mode === "auto" ? q.last : 0;
   q.n = q.parts.size;
+  q.ticket = 0;
   q.last = now;
   q.run = run;
   q.mode = mode;
   q.typing = 0;
-  const ywW = ywBurstWait(rhythm, a.id, it.t, it.k, now);
-  q.wait = ywW.ms, q.why = ywW.why;
   if (mode === "off" || it.crisis) return ywBurstGo(e, a.id);
+  const delay = ywBurstWait(rhythm, a.id, it.t, it.k, now, previous);
+  q.wait = delay.ms;
+  q.why = delay.why;
   ywBurstRemember(q);
   ywBurstArm(q), ywBurstPub(q);
   return true;
@@ -32758,7 +32772,7 @@ function ywBurstArm(q) {
   q.timer = null;
   q.until = 0;
   if (q.mode === "manual") return;
-  let at = q.last + (q.wait ?? 2500);
+  let at = q.last + (q.wait ?? 1100);
   q.mode === "auto" && q.typing > now && (at = Math.max(at, Math.min(q.typing, q.last + 2e4)));
   q.until = at;
   const timer = q.timer = setTimeout(() => {
@@ -32769,19 +32783,34 @@ function ywBurstArm(q) {
     ywBurstGo(q.e, q.conv);
   }, Math.max(0, at - now));
 }
-function ywBurstPub(q) {
-  q.e.bus.publish({ type: "burst", conversationId: q.conv, n: q.n, mode: q.mode, until: q.until, why: q.why || "" });
+// Rotate only when the contents change. A delayed "reply now" tap or
+// typing notification for an older batch cannot submit the next one.
+function ywBurstTicket(q) {
+  if (!q?.n) return 0;
+  if (!q.ticket) q.ticket = ++ywBurstState(q.e).serial;
+  return q.ticket;
 }
-// 自動模式要等多久（12/11）：像說完了（「就這樣」「你覺得呢」）→ 馬上；問號、句號 → 短；逗號、「然後」「我跟你說」→ 多等；
-// 其他照你自己連發的節奏（平常兩則隔多久 ×1.6，1.2–5 秒）
-function ywBurstWait(rhythm, id, t, k, now) {
-  const r = rhythm.get(id) || { last: 0, avg: 0 }, gap = r.last ? now - r.last : 0;
-  gap > 200 && gap < 15e3 && (r.avg = r.avg ? r.avg * 0.7 + gap * 0.3 : gap), r.last = now, rhythm.set(id, r);
-  const rh = r.avg ? Math.round(Math.max(1200, Math.min(5e3, r.avg * 1.6 + 400))) : 2500, s = String(t || "").trim().replace(/[\s~～]+$/, "");
+function ywBurstPub(q) {
+  q.e.bus.publish({ type: "burst", conversationId: q.conv, n: q.n, mode: q.mode, until: q.until, why: q.why || "", batch: ywBurstTicket(q) });
+}
+// Only successive sends in the SAME open batch measure typing cadence.
+// A provider's response time and time reading it must never train the
+// next batch to wait longer. Keep no message text or closed-turn times.
+function ywBurstWait(rhythm, id, t, k, now, previous) {
+  let avg = rhythm.get(id) || 0;
+  const gap = previous ? now - previous : 0;
+  if (gap > 200 && gap < 4000) {
+    avg = avg ? avg * 0.7 + gap * 0.3 : gap;
+    rhythm.delete(id);
+    rhythm.set(id, avg);
+    if (rhythm.size > 128) rhythm.delete(rhythm.keys().next().value);
+  }
+  const rh = Math.round(Math.max(1100, Math.min(1800, avg * 1.4 + 250)));
+  const s = String(t || "").trim().replace(/[\s~～]+$/, "");
   if (k === "image" || k === "video") return { ms: Math.max(rh, 3e3), why: "pic" };
-  if (/(就這樣|就这样|說完了|说完了|講完了|讲完了|就這些|就这些|你覺得呢|你觉得呢|你說呢|你说呢|怎麼辦|怎么办|好不好|可以嗎|可以吗|對吧|对吧|你呢|妳呢)[。！!？?…]*$/.test(s)) return { ms: 600, why: "done" };
+  if (/(就這樣|就这样|說完了|说完了|講完了|讲完了|就這些|就这些|你覺得呢|你觉得呢|你說呢|你说呢|怎麼辦|怎么办|好不好|可以嗎|可以吗|對吧|对吧|你呢|妳呢)[。！!？?…]*$/.test(s)) return { ms: 450, why: "done" };
   if (/([，,、：:；;]|\.\.\.|…|——|然後|然后|還有|还有|而且|因為|因为|可是|但是|不過|不过|所以|就是|(我跟你|跟你)(說|说|講|讲)[哦喔啊欸]?|你知道嗎|你知道吗|對了|对了|結果|结果|首先|接著|接着|欸|誒|诶|那個|那个|話說|话说|比如|像是)$/.test(s)) return { ms: 7e3, why: "more" };
-  if (/[？?。！!]$/.test(s)) return { ms: Math.min(rh, 1400), why: "end" };
+  if (/[？?。！!]$/.test(s)) return { ms: 700, why: "end" };
   return { ms: rh, why: "" };
 }
 function ywBurstBatch(q) {
@@ -32847,6 +32876,10 @@ function ywBurstGo(e, id) {
     ywBurstPub(q);
     return false;
   }
+  if (q.mode === "auto" && q.actor && !batch.crisis) {
+    const elapsed = Date.now() - q.last;
+    if (elapsed >= 0 && elapsed <= 30000) batch.waitMs = elapsed;
+  }
   try {
     ywBurstRun(e, id, () => {
       q.e.bus.publish({ type: "burst", conversationId: id, n: 0, mode: q.mode });
@@ -32857,16 +32890,18 @@ function ywBurstGo(e, id) {
   }
   return true;
 }
-function ywBurstTyping(e, id, on) {
+function ywBurstTyping(e, id, on, batch) {
   const q = ywBurstState(e).queue.get(id);
-  if (!q || q.mode !== "auto") return q ? q.n : 0;
+  if (!q || q.mode !== "auto" || (batch !== undefined && batch !== ywBurstTicket(q))) return q ? q.n : 0;
   q.typing = on ? Date.now() + 4e3 : 0, ywBurstArm(q), ywBurstPub(q);
   return q.n;
 }
 // 「說完了」：有在等就馬上回；沒在等（例如重新整理過）但最後一則是你說的、TA 還沒回，也讓 TA 回
-async function ywBurstNow(e, id) {
+async function ywBurstNow(e, id, batch) {
   if (!ywBurstCurrent(e)) return false;
-  if (ywBurstWaiting(e, id)) return ywBurstGo(e, id);
+  const pending = ywBurstWaiting(e, id);
+  if (batch !== undefined && (!pending || batch !== ywBurstTicket(pending))) return false;
+  if (pending) return ywBurstGo(e, id);
   // A stale request cannot turn a rejected batch into a legacy text retry.
   const {active, discarded} = ywBurstState(e);
   if (active.has(id) || discarded.has(id)) return false;
@@ -44138,11 +44173,14 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/conversations/:id/typing", async (c) => {
     // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）
     const E = await c.req.json().catch(() => ({}));
-    return c.json({ ok: true, pending: ywBurstTyping(A, c.req.param("id"), !!(E && E.on)) });
+    return c.json({ ok: true, pending: ywBurstTyping(A, c.req.param("id"), !!(E && E.on), E?.batch) });
   }), i.get("/api/conversations/:id/burst", (c) => {
     const q = ywBurstWaiting(A, c.req.param("id")), a = Xn(A.db, c.req.param("id"), "route");
-    return c.json({ n: q ? q.n : 0, mode: q?.mode ?? ywBurstMode(a), until: q ? q.until : 0, why: q && q.why || "" });
-  }), i.post("/api/conversations/:id/burst", async (c) => c.json({ ok: true, went: await ywBurstNow(A, c.req.param("id")) })), i.post("/api/messages/:id/choice", async (c) => {
+    return c.json({ n: q ? q.n : 0, mode: q?.mode ?? ywBurstMode(a), until: q ? q.until : 0, why: q && q.why || "", batch: ywBurstTicket(q) });
+  }), i.post("/api/conversations/:id/burst", async (c) => {
+    const options = await c.req.json().catch(() => ({}));
+    return c.json({ ok: true, went: await ywBurstNow(A, c.req.param("id"), options?.batch) });
+  }), i.post("/api/messages/:id/choice", async (c) => {
     // 選項卡：你選好了 → 卡片標成已回答，你的選擇當成一則訊息傳給 TA
     const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id"));
     if (!d) return c.json({ error: "找不到這張選項卡" }, 404);

@@ -72,6 +72,9 @@ node tools/relay-test/response-body.test.mjs # 內容與標頭分離、SSE 空�
 node tools/relay-test/quota-concurrency.test.mjs # 用獨立的本機 PostgreSQL 測試同收據競爭、跨日共用月額度及延遲退回
 node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語意完整的工具指令、取消與結算尾段
 node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
+node tools/check/burst-recovery.test.mjs # 用虛擬時鐘檢查分批等待、輸入暫緩、撤回及過期的「現在回」
+node tools/check/auto-burst.e2e.mjs # 中文輸入法、快速連發、立即回覆、換批防重與重新載入
+node tools/perf-test/reply-grouping.e2e.mjs # 本機私聊六輪，核對人格、心境、連發計時和請求準備統計。模擬供應端，localMs 不含模型推理
 ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
 node tools/check/group-index.e2e.mjs # 群名單權限、暫停到期、連發合併、群組異動、輸入法、失敗恢復、撤回及切換帳號

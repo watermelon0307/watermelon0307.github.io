@@ -207,6 +207,62 @@ export async function verifyBurst(frame,select){
     });
     assert.deepEqual(modeChange,{timer:true,kept:true,manual:true,stopped:true});
     result.modeChange=modeChange;
+    await frame.evaluate(async()=>{
+      await WOS.api('/api/conversations/room_3',{method:'PUT',body:{settings:{burst:'auto'}}});
+    });
+    await select(frame,3);
+    const timing=await frame.evaluate(async()=>{
+      const path='/api/conversations/room_3';
+      const api=WOS.api, pings=[];
+      let tap;
+      const held=Promise.withResolvers();
+      WOS.api=async function(url,options){
+        if(url===path+'/typing') pings.push(options.body);
+        if(url===path+'/burst' && options?.body){
+          tap=options.body;
+          return held.promise;
+        }
+        return api.call(this,url,options);
+      };
+      try{
+        const editor=document.getElementById('draft');
+        const compose=on=>editor.dispatchEvent(new CompositionEvent('composition'+(on?'start':'end'),{bubbles:true}));
+        compose(true);
+        compose(false);
+        const idle=pings.length;
+        const send=async text=>{
+          await api(path+'/messages',{body:{text}});
+          await burstProbe.settle();
+          return api(path+'/burst');
+        };
+        // A continuation marker preserves the long wait even on slow CI.
+        const first=await send('我跟你說，');
+        compose(true);
+        compose(false);
+        burstProbe.button().click();
+        if (!tap) throw Error('Expected a tagged manual submission');
+        const second=await send('還有，');
+        compose(true);
+        compose(false);
+        const stale=await api(path+'/burst',{body:tap});
+        held.resolve(stale);
+        await burstProbe.settle();
+        const remaining=await api(path+'/burst');
+        return {idle,tagged:!!first.batch && first.batch===tap.batch && tap.batch!==second.batch,
+          pings:pings.map((v,i)=>[v.on,v.batch===(i<2?first.batch:second.batch)]),
+          stale:stale.went,count:remaining.n,kept:remaining.batch===second.batch,
+          enabled:!burstProbe.button().disabled};
+      }finally{
+        held.resolve({went:false});
+        WOS.api=api;
+        await api(path+'/wipe',{body:{forget:true}});
+        await api(path,{method:'PUT',body:{settings:{burst:'manual'}}});
+      }
+    });
+    console.log('IME and delayed reply',timing);
+    assert.deepEqual(timing,{idle:0,tagged:true,pings:[[true,true],[false,true],[true,true],[false,true]],
+      stale:false,count:2,kept:true,enabled:true});
+    result.timing=timing;
     return result;
   }finally{
     await frame.evaluate(()=>{

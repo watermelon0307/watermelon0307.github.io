@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {collect,delivery} from '../../os/page-vitals.mjs';
+import {collect,delivery,entryResources} from '../../os/page-vitals.mjs';
 
 const row={workerStart:0,encodedBodySize:50000,transferSize:50300,responseStatus:200};
 assert.equal(delivery([row]),'network');
@@ -13,6 +13,27 @@ for (const sample of [[],[row,row],[{...row,responseStatus:304}],[{...row,transf
 }
 assert.equal(delivery([{...row,transferSize:0}],true),'unknown');
 assert.equal(delivery([{...row,transferSize:0,deliveryType:'navigational-prefetch'}]),'unknown');
+// Count unique files up to Home ready, leaving later tools, user media
+// and duplicate/revalidated transfers out of the confirmed hit rate.
+const ready={...row,responseEnd:800};
+const hit={...ready,transferSize:0};
+const samples={
+  engine:[ready,{...ready,responseEnd:801}],
+  css:[hit],
+  worker:[{...hit,workerStart:17}],
+  repeat:[hit,hit,ready],
+  hidden:[{...hit,encodedBodySize:0}],
+  incomplete:[{...hit,responseEnd:0},{...ready,responseEnd:Infinity}],
+  late:[{...ready,responseEnd:900}],
+  invalid:[{...hit,responseStatus:503}],
+  revalidation:[{...ready,transferSize:300}],
+};
+const files=[...Object.keys(samples),'engine'];
+const gather=flag=>entryResources(800,files,name=>samples[name],flag);
+assert.deepEqual(gather(false),{n:7,network:1,cache:1,worker:1,unknown:4,repeat:2,networkBytes:50300});
+assert.deepEqual(gather(true),{n:7,network:0,cache:0,worker:1,unknown:6,repeat:2,networkBytes:0});
+assert.equal(entryResources(12,files,k=>samples[k]),undefined);
+assert.equal(entryResources(null,files,()=>assert.fail('no clock')),undefined);
 const version='v1968';
 const [now,previous]=collect([
   {version:'v1965',home:101},

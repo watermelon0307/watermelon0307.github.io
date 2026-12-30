@@ -6,7 +6,38 @@ async function boot(viewport,user) {
   env.errors=[];
   page.on('pageerror',e=>env.errors.push(e.message));
   await page.addInitScript(u=>{
-    if (window!==top) return;
+    if (window!==top) {
+      // Observe the real Home, including a missed size callback. Do not
+      // read any geometry from the probe before the page requests it.
+      const probe=window.firstPill={observed:0,measured:0,delivered:0,disconnected:0,first:null};
+      const rect=Element.prototype.getBoundingClientRect;
+      Element.prototype.getBoundingClientRect=function(){
+        if(this.id==='ync'){
+          if(!probe.measured++)probe.first=probe.delivered;
+        }
+        return rect.call(this);
+      };
+      window.ResizeObserver=class extends ResizeObserver {
+        constructor(fn) {
+          super((entries,observer)=>{
+            if(entries.some(e=>e.target.id==='ync')){
+              if(top.sessionStorage.getItem('pressure-no-size'))return;
+              probe.delivered++;
+            }
+            fn(entries,observer);
+          });
+        }
+        observe(element,...args) {
+          if(element.id==='ync'){probe.observed++;this.pill=true;}
+          return super.observe(element,...args);
+        }
+        disconnect() {
+          if(this.pill){probe.disconnected++;this.pill=false;}
+          return super.disconnect();
+        }
+      };
+      return;
+    }
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
     Object.defineProperty(navigator,'deviceMemory',{value:8});
     sessionStorage.setItem('warmth.intro.session','1');
@@ -59,6 +90,11 @@ async function say(page,id,conv,sender,content) {
 const {browser,page,srv,errors}=await boot({width:390,height:844},'u_home_pressure');
 try{
   const frame=await pillReady(page);
+  const inspect=f=>f.evaluate(()=>{
+    const el=document.getElementById('ync'),p=window.firstPill;
+    return [p.observed,p.first,p.disconnected,getComputedStyle(el).visibility];
+  });
+  assert.deepEqual(await inspect(frame),[1,1,1,'visible']);
   const stats=await frame.evaluate(()=>{
     let probes=0, reads=0;
     const body=document.body, append=body.appendChild;
@@ -116,6 +152,15 @@ try{
   await page.waitForFunction(()=>WarmthNotify.count()===2);
   await back.waitForFunction(()=>document.querySelector('#ync .ync-n b').textContent==='2');
   assert.equal(await back.locator('.ync').count(),1);
+  assert.deepEqual(await inspect(back),[1,1,1,'visible']);
+  await page.evaluate(()=>sessionStorage.setItem('pressure-no-size','1'));
+  await page.goto(new URL('/index.html?from=intro',page.url()).href,{waitUntil:'domcontentloaded'});
+  await ready(page);
+  const fallback=await pillReady(page);
+  await fallback.waitForFunction(()=>window.firstPill.disconnected>0);
+  assert.deepEqual(await inspect(fallback),[1,0,1,'visible']);
+  assert.equal(await fallback.locator('#ync .ync-n').isVisible(),true);
+  console.log('✓ 首次量測在排版後執行，缺少尺寸通知仍會顯示，且已解除觀察');
   assert.deepEqual(errors,[]);
   console.log('✓ Covered home stops badge changes, restores the current count and keeps listening after pageshow');
 }finally{

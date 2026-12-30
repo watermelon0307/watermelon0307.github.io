@@ -26,7 +26,12 @@ try{
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.YWVecMemApp?.db&&document.querySelector('.wos-win.top.ready iframe'),null,{timeout:45000});
   }
-  const session=quota?await page.context().newCDPSession(page):null;
+  // Chromium can lower this origin's actual quota. WebKit does not
+  // implement CDP. Fail a real pending SQL write in the test store and
+  // surface the error that a full disk would report instead.
+  const webkit=browser.browserType().name()==='webkit';
+  const session=quota&&!webkit ? await page.context().newCDPSession(page):null;
+  if(quota&&webkit)report.space={injected:'QuotaExceededError'};
   if(session){
     // Chromium may cache a space grant from an earlier transaction.
     // Install the quota before the first local write for this origin.
@@ -41,7 +46,7 @@ try{
     await page.evaluate(()=>releaseWrites());
   }
   await open();
-  report.start=await page.evaluate(async quota=>{
+  report.start=await page.evaluate(async ({quota,webkit})=>{
     const {db}=YWVecMemApp,{raw}=db,t=Date.now();
     db.run("INSERT INTO characters(id,name,avatar,kind,pinned,data,created_at,updated_at) VALUES(?,?,?,'custom',0,'{}',?,?)",
       'write_probe','原設定','',t,t);
@@ -50,10 +55,27 @@ try{
     window.blocked=0;
     window.failures=[];
     proto.put=function(value,key){
-      const req=put.call(this,value,key);
+      // An automatic retry of a large image reserves the write for a
+      // separate worker. Keep the simulated disk full for that path too.
+      const reservation=webkit && quota && this.name==='files' && Array.isArray(key) &&
+        key[0]==='yw:pending-save' && key[1]===raw.key;
+      if(reservation) {
+        const req=put.call(this,value,key);
+        this.transaction.abort();
+        window.reservations=(window.reservations||0)+1;
+        return req;
+      }
+      const injected=webkit && quota && this.name==='files' && key===raw.key ?
+        new DOMException('test quota','QuotaExceededError') : null;
+      const req=injected ? null : put.call(this,value,key);
       if(this.name==='files'&&key===raw.key){
         const tx=this.transaction;
-        tx.addEventListener('abort',()=>{blocked++;failures.push(tx.error?.name||'AbortError');},{capture:true,once:true});
+        tx.addEventListener('abort',()=>{blocked++;failures.push(injected?.name||tx.error?.name||'AbortError');},{capture:true,once:true});
+        if(webkit && quota){
+          // Abort before the explicit commit. Confirm the transaction
+          // abort independently from the injected synchronous error.
+          throw injected;
+        }
         if(!quota)tx.abort();
       }
       return req;
@@ -64,7 +86,7 @@ try{
     let rejected=false;
     try{await __yuwenLocal.flush();}catch{rejected=true;}
     return {rejected,dirty:raw.changed&&raw.saveFailed};
-  },quota);
+  },{quota,webkit});
   // Await the abort event as well as the application's rejection. Chromium
   // can resolve the caller's promise between transaction listeners.
   if(report.start.rejected)await page.waitForFunction(()=>window.blocked>0,null,{timeout:5000});
@@ -80,6 +102,33 @@ try{
     assert.equal(report.downloads,0);
     await release();
   }else{
+    if(webkit && quota) {
+      const background=await page.evaluate(async()=>{
+        const {raw}=YWVecMemApp.db;
+        try { await raw.flush(true); } catch {}
+        const kept=await new Promise((resolve,reject)=>{
+          const req=indexedDB.open('yuwen-html');
+          req.onupgradeneeded=()=>req.transaction.abort();
+          req.onerror=()=>reject(req.error);
+          req.onsuccess=()=>{
+            const saved=req.result;
+            const tx=saved.transaction('files');
+            const image=tx.objectStore('files').get(raw.key);
+            tx.onabort=()=>reject(tx.error);
+            tx.oncomplete=()=>resolve(image.result);
+            saved.close();
+          };
+        });
+        const db=new raw.db.constructor(new Uint8Array(kept));
+        try {
+          return {failed:raw.saveFailed,dirty:raw.changed,reservations:window.reservations||0,
+            value:db.exec("SELECT name FROM characters WHERE id='write_probe'")[0].values[0][0]};
+        } finally { db.close(); }
+      });
+      console.log('after background save',background);
+      assert.ok(background.failed && background.dirty);
+      assert.equal(background.value,'原設定');
+    }
     const warning=page.locator('#yw-write-failure');
     await warning.waitFor();
     await warning.getByRole('button',{name:'重試儲存'}).click();

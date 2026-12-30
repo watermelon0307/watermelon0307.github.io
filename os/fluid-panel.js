@@ -40,6 +40,10 @@ window.WarmthI18n.extend({
     'fluid.vitals': {'zh-Hant': '在這台裝置記錄 Web Vitals', 'zh-Hans': '在本机记录 Web Vitals', 'ja': 'この端末で Web Vitals を記録', 'ko': '이 기기에 Web Vitals 기록', 'en': 'Record Web Vitals on this device'},
     'fluid.vitalHelp': {'zh-Hant': '從下次開啟起，保留本身分最近 30 次造訪的數值，只在本機使用。關閉即清除紀錄。', 'zh-Hans': '从下次打开起，保留当前身份最近 30 次访问的数值，仅在本机使用。关闭即清除记录。', 'ja': '次回からこのプロフィールの直近 30 回の値のみ端末に保存します。オフにすると消去されます。', 'ko': '다음 실행부터 현재 프로필의 최근 방문 30회 수치만 기기에 저장합니다. 끄면 기록을 지웁니다.', 'en': 'Starting next launch, keep the last 30 visits for this profile only on this device. Turning this off clears the records.'},
     'fluid.vitalScope': {'zh-Hant': 'P75 · 僅計外層頁面。n 是各項樣本數。— 表示沒有資料或瀏覽器不支援。', 'zh-Hans': 'P75 · 仅统计外层页面。n 是各项样本数。— 表示没有数据或浏览器不支持。', 'ja': 'P75 · 外側のページのみ。n はサンプル数です。— はデータなし、または非対応です。', 'ko': 'P75 · 최상위 페이지만 측정합니다. n은 표본 수이며 — 는 데이터가 없거나 지원되지 않음을 뜻합니다.', 'en': 'P75 for the outer page only. Each n is a sample count. — means missing data or unsupported metrics.'},
+    'fluid.start.assets': {"zh-Hant":"這次啟動的資源","zh-Hans":"此次启动资源","ja":"今回の起動リソース","ko":"이번 시작 리소스","en":"Resources on this launch"},
+    'fluid.start.scope': {"zh-Hant":"只計外層頁面在桌面就緒前完成且有計時的程式和樣式。命中率只比較可確認的 HTTP 快取與網路下載。經 Service Worker、重複或來源不明的檔案不列入比率。","zh-Hans":"只统计外层页面在桌面就绪前加载完且有计时的程序和样式。命中率只对比可确认的 HTTP 缓存与网络下载。经 Service Worker、重复或来源不明的文件不计入比率。","ja":"デスクトップ準備までに外側のページで読み込みを終え、計測できたコードとスタイルのみです。ヒット率は確認済みの HTTP キャッシュとネットワーク取得から算出し、Service Worker 経由、重複、不明は除きます。","ko":"바탕화면 준비 전 최상위 페이지에서 로드가 끝나고 측정된 코드와 스타일만 포함합니다. 적중률은 HTTP 캐시와 네트워크로 확인된 항목만 비교합니다. 서비스 워커, 중복, 출처 미상 항목은 제외합니다.","en":"Timed code and styles loaded by the top page before the desktop was ready. The hit rate compares confirmed HTTP cache hits and network transfers only. Service workers, repeated timings and unknown sources are excluded."},
+    'fluid.start.hits': {"zh-Hant":"HTTP 快取命中率","zh-Hans":"HTTP 缓存命中率","ja":"HTTP キャッシュのヒット率","ko":"HTTP 캐시 적중률","en":"HTTP cache hit rate"},
+    'fluid.start.extra': {"zh-Hant":"同一資源的額外計時","zh-Hans":"同一资源的额外计时","ja":"同一リソースの追加計測数","ko":"동일 리소스의 추가 측정 수","en":"Extra timings for the same asset"},
     'fluid.start.sourcesHelp': {"zh-Hant":"按主程式來源分組，顯示桌面就緒時間。Service Worker 可能連網取檔。","zh-Hans":"按主程序来源分组，显示桌面就绪时间。Service Worker 可能联网取文件。","ja":"メインスクリプトの取得元別にホームの準備時間を表示します。Service Worker は通信することもあります。","ko":"메인 스크립트 출처별 홈 준비 시간입니다. Service Worker도 네트워크를 사용할 수 있습니다.","en":"Time to desktop readiness by main script source. A service worker may use the network."},
     'fluid.start.network': {"zh-Hant":"網路下載","zh-Hans":"网络下载","ja":"ネットワーク","ko":"네트워크 다운로드","en":"Network transfer"},
     'fluid.start.cache': {"zh-Hant":"HTTP 快取","zh-Hans":"HTTP 缓存","ja":"HTTP キャッシュ","ko":"HTTP 캐시","en":"HTTP cache"},
@@ -86,6 +90,8 @@ window.WarmthI18n.extend({
     'fluid.chat-render': {'zh-Hant': '聊天清單組裝', 'zh-Hans': '聊天清單組裝', 'ja': 'チャット描画', 'ko': '채팅 렌더링', 'en': 'Chat list build'},
     'fluid.stream': {'zh-Hant': '串流顯示', 'zh-Hans': '流式显示', 'ja': 'ストリーム表示', 'ko': '스트림 표시', 'en': 'Stream display'},
     'fluid.input': {'zh-Hant': '輸入至下一幀', 'zh-Hans': '输入至下一帧', 'ja': '入力から次のフレーム', 'ko': '입력 후 다음 프레임', 'en': 'Input to next frame'},
+    'fluid.reply-batch': {'zh-Hant': '自動連發等待', 'zh-Hans': '自动连发等待', 'ja': '連投の自動待機', 'ko': '연속 전송 대기', 'en': 'Auto-grouping wait'},
+    'fluid.batch-help': {'zh-Hant': '從同一批最後一則訊息排入佇列到開始處理，包含繼續打字的等待。手動模式不列入。', 'zh-Hans': '从同一批最后一条消息排入队列到开始处理，包含继续打字的等待。手动模式不计入。', 'ja': '同じグループの最後のメッセージがキューに入ってから処理を始めるまで。入力中の待ち時間を含み、手動モードを除きます。', 'ko': '같은 묶음의 마지막 메시지가 대기열에 들어간 뒤 처리되기까지의 시간입니다. 추가 입력 대기는 포함하고 수동 모드는 제외합니다.', 'en': 'From queuing the last message in a batch to processing it. Includes time spent typing more. Excludes manual mode.'},
     'fluid.reply-prepare': {'zh-Hant': '私聊請求準備', 'zh-Hans': '私聊请求准备', 'ja': '返信リクエストの準備', 'ko': '개인 대화 요청 준비', 'en': 'Direct chat preparation'},
     'fluid.reply-recall-wait': {"zh-Hant":"等待語意檢索","zh-Hans":"等待语义检索","ja":"意味検索の待ち時間","ko":"의미 검색 대기","en":"Waiting for semantic recall"},
     'fluid.reply-recall-read': {"zh-Hant":"讀取候選記憶","zh-Hans":"读取候选记忆","ja":"記憶候補の読み込み","ko":"기억 후보 읽기","en":"Reading memory candidates"},
@@ -278,13 +284,28 @@ export function openPanel() {
       }
     }
   }
+  function showResources(d) {
+    if (!d?.n) return;
+    const node=section(t('start.assets')+' · n='+d.n,t('start.scope'));
+    node.classList.add('wf-assets');
+    const known=d.cache+d.network;
+    const ratio=known ? +(100*d.cache/known).toFixed(1)+'% · '+d.cache+' / '+known : '—';
+    pair(node,t('start.hits'),ratio);
+    for (const key of ['cache','network','worker','unknown']) {
+      let value=String(d[key]);
+      if (key==='network' && d.networkBytes) value+=' · '+Math.ceil(d.networkBytes/1024)+' KiB';
+      pair(node,t('start.'+key),value);
+    }
+    if (d.repeat) pair(node,t('start.extra'),String(d.repeat));
+  }
   function showVitals(state) {
     if (!state?.versions?.length) return;
     const node=section('Core Web Vitals',t('vitalScope'));
     node.classList.add('wf-versions');
     const limits={home:1500,LCP:2500,INP:200,CLS:.1};
     for (const item of state.versions) {
-      const version=item.version.replace(/^v1(\d)(\d+)$/,'v1.$1.$2');
+      // Two digits for patch versions, including v11009 (1.10.9).
+      const version=item.version.replace(/^v1(\d+)(\d\d)$/,(_,minor,patch)=>'v1.'+Number(minor)+'.'+Number(patch));
       line(node,'h4',version+' · '+item.visits+' '+t('visits'));
       for (const [name,goal] of Object.entries(limits)) {
         const {n,p75}=item[name];
@@ -341,7 +362,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-prepare','reply-recall-wait','reply-recall-read','reply-recall-rank','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-batch','reply-prepare','reply-recall-wait','reply-recall-read','reply-recall-rank','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
@@ -357,6 +378,7 @@ export function openPanel() {
           <div><b>P95 · ${delivery.p95} ms</b><span>&gt;100 ms · ${delivery.over100} / ${delivery.n}</span></div>
           <p>${t('send-help')}</p>
         </section>` : ''}
+        ${data['reply-batch'] ? `<p>${t('batch-help')}</p>` : ''}
         ${data['reply-prepare'] || data['reply-visible'] ? `<p>${t('reply-help')}</p>` : ''}
         ${data['reply-recall-read'] ? `<p>${t('reply-recall-help')}</p>` : ''}
         <table><thead><tr><th scope="col">ms</th><th scope="col">n</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th></tr></thead>
@@ -368,6 +390,7 @@ export function openPanel() {
           pair(node,t('start.'+stage),ms(data.startup[stage]));
       }
       showVitals(data.vitals);
+      showResources(data.vitals?.resources);
       showCalls(data);
       slowSources(data);
       report=JSON.stringify(data,null,2);

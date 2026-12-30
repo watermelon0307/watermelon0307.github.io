@@ -1023,7 +1023,7 @@
               : '<p class="xm-wait">還沒有設定任何 AI。到「我的 → 連線與服務 → AI 設定」新增後就能讓 TA 用指定的模型。</p>') +
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">長對話節錄<em>閒聊時保留最近十段，較早文字超過八千字才節錄長文首尾。原始紀錄不變。</em></div>' + chips('compact', [['off','完整'],['on','節錄']], draft.compact) +
-            '<div class="xm-sec">連發<em>' + (draft.burst === 'manual' ? '你傳完幾則按「說完了」，TA 才一起回' : draft.burst === 'off' ? '你每傳一則 TA 就回一則' : 'TA 看你最後一句像不像說完了、還在不在打字，自動決定等多久再一起回') + '</em></div>' + chips('burst', [['auto', '自動判斷'], ['manual', '按「說完了」才回'], ['off', '每則都回']], draft.burst) +
+            '<div class="xm-sec">連發<em>' + (draft.burst === 'manual' ? '你傳完幾則按「說完了」，TA 才一起回' : draft.burst === 'off' ? '每則立即送出請求，多則訊息可能分開計費' : '通常等約 1 秒，句尾有問號或句號會更快。還在打字、傳圖或話沒說完時會多等一下。') + '</em></div>' + chips('burst', [['auto', '自動判斷'], ['manual', '按「說完了」才回'], ['off', '每則都回']], draft.burst) +
             '<div class="xm-sec">泡泡出現的方式<em>' + (draft.typing === 'whole' ? 'TA 的每一則一次整句出現' : 'TA 的字一個一個出來；語音、有中文對照的，和系統開了減少動態時整句出現') + '</em></div>' + chips('typing', [['char', '逐字'], ['whole', '整句']], draft.typing) +
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
             (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +

@@ -129,7 +129,16 @@
     if (plIsl) plIsl.removeEventListener('transitionend', queueFree);
     plIsl = plObs = plSeen = null;
   }
+  var firstLayout = null, placed = false;
+  function cancelLayout() {
+    if (firstLayout) {
+      firstLayout.disconnect();
+      firstLayout = null;
+      pl.style.visibility = '';
+    }
+  }
   function pausePill() {
+    cancelLayout();
     abortPull();
     paused = true;
     if (plRaf) cancelAnimationFrame(plRaf);
@@ -250,8 +259,10 @@
   }
   function queueFree() {
     if (paused || plRaf || !pl) return;
-    plRaf = requestAnimationFrame(function () {
+    plRaf = requestAnimationFrame(place);
+    function place() {
       plRaf = 0;
+      cancelLayout();
       if (paused || !pl) return;
       var root = hroot();
       if (!plObs || root !== plSeen) watch(root);
@@ -266,6 +277,20 @@
       }
       pl.classList.toggle('left', slot === 'l');
       if (pl.hidden) pl.hidden = false;
+      if (!placed && window.ResizeObserver) {
+        // 第一幀由瀏覽器先排版，避免這裡同步量整張桌面。量好前不可點擊。
+        // 只觀察一次。若首幀沒有尺寸通知，下一幀仍會完成，舊手機照常量。
+        placed = true;
+        pl.style.visibility = 'hidden';
+        firstLayout = new ResizeObserver(function (_, observer) {
+          if (firstLayout !== observer) return;
+          cancelAnimationFrame(plRaf);
+          place();
+        });
+        firstLayout.observe(pl);
+        plRaf = requestAnimationFrame(place);
+        return;
+      }
       var r = pl.getBoundingClientRect(), ib = islandBox();
       // 膠囊頂端已含安全區與 8px 間距，沿用此次量測，點按桌面不再插入探針。
       zoneHeight = r.top + 44;
@@ -277,7 +302,7 @@
         if (ib.l < r.right + 4) { pl.hidden = true; return; }
       }
       if (!homeFree(r.left + r.width / 2, r.top + r.height / 2)) pl.hidden = true;
-    });
+    }
   }
   // 從主畫面頂端往下拉
   var pulling = null, pulled = false;

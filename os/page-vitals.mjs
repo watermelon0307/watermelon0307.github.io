@@ -38,6 +38,40 @@ function mainDelivery() {
   return 'unknown';
 }
 
+// Diagnostic requests only. Look up exact static URLs from this shell so
+// user media, remote resources, API calls and frame histories stay outside
+// the sample. Only aggregate numbers leave this function. Multiple timings
+// for a single URL cannot tell us which response actually ran.
+export function entryResources(home,urls,lookup,controlled) {
+  if (!valid(home) || !home) return;
+  const out={n:0,network:0,cache:0,worker:0,unknown:0,repeat:0,networkBytes:0};
+  for (const url of new Set(urls)) {
+    const entries=lookup(url).filter(e=>valid(e?.responseEnd) && e.responseEnd>0 && e.responseEnd<=home);
+    if (!entries.length) continue;
+    const kind=delivery(entries,controlled);
+    out.n++;
+    out[kind]++;
+    out.repeat+=entries.length-1;
+    if (kind==='network') out.networkBytes+=entries[0].transferSize;
+  }
+  return out.n ? out : undefined;
+}
+
+function shellResources(home) {
+  try {
+    const base=new URL('./',location.href).href;
+    if (!/^https?:/.test(base)) return;
+    const urls=[base+'yw-sqlite.wasm'];
+    const nodes=document.querySelectorAll('script[defer][src],script[type="module"][src],link[rel="stylesheet"][href]');
+    for (const node of nodes) {
+      const name=node.src || node.href;
+      if (name?.startsWith(base) && /^(?:(?:os|theme-studio)\/)?[\w.-]+\.(?:m?js|css)(?:\?v=[\w.-]+)?$/.test(name.slice(base.length))) urls.push(name);
+    }
+    return entryResources(home,urls,name=>performance.getEntriesByName(name,'resource'),
+      !!navigator.serviceWorker?.controller);
+  } catch { /* A restricted timing API must not disable the existing visit report. */ }
+}
+
 function bootData(row,via,parts) {
   if (!valid(row.home)) return;
   row.via=paths.includes(via)?via:'unknown';
@@ -156,9 +190,17 @@ export function observeVisits(epoch,key,consent,home,startup) {
       failed=localStorage.getItem(key)!==data;
     } catch { failed=true; }
   }
+  // Lazily sample once for the open diagnostics report. Unlike the visit
+  // percentiles, this breakdown is never persisted or reused on BFCache restore.
+  let resources;
   function summary() {
     if (!allowed()) return {enabled:false,status:'off'};
-    return {enabled:true,status:failed?'failed':'active',versions:collect(visits(),version)};
+    const out={enabled:true,status:failed?'failed':'active',versions:collect(visits(),version)};
+    if (!restored && valid(current.home)) {
+      resources??=shellResources(current.home) || false;
+      if (resources) out.resources={...resources};
+    }
+    return out;
   }
   function onMetric({name,value}) {
     if (!active || !fields.includes(name) || !valid(value)) return;

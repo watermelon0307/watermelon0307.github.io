@@ -282,7 +282,13 @@
   }
   function deviceRegionCity() {
     var tz = '', langs = [];
-    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* 略過 */ }
+    // 只需要時區名稱。支援 Temporal 時不必為了桌面天氣建立整份日期格式器。
+    // 每次重新讀取，換時區後不用重開頁面。舊瀏覽器接著走原來的路徑。
+    try { if (typeof Temporal !== 'undefined') tz = Temporal.Now.timeZoneId(); } catch (e) { /* 下方再試 */ }
+    if (!tz || typeof tz !== 'string') {
+      tz = '';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* 略過 */ }
+    }
     try { var N = typeof navigator !== 'undefined' ? navigator : null; if (N) langs = (N.languages && N.languages.length ? N.languages : [N.language]).filter(Boolean); } catch (e) { /* 略過 */ }
     return regionCity(tz, langs);
   }

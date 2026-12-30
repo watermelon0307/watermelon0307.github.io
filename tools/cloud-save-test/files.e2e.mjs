@@ -5,21 +5,40 @@ import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-const {page,browser,base,srv}=await localBrowser();
 let baseline=process.env.FILES_BASELINE==='1';
+const reference=process.env.FILES_REFERENCE;
+const served=[];
+let pass=0;
+const builds=reference?[readFileSync(reference),readFileSync(new URL('../../index.app.js',import.meta.url))]:null;
+const html=reference&&readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const {page,browser,base,srv}=await localBrowser(undefined,[],{serve(req,res){
+  if(!reference)return false;
+  const path=req.url.split('?')[0];
+  if(path==='/index.html'){
+    // WebKit can retain a preloaded module across document navigations.
+    // Give both tags the same unique release URL on each comparison load.
+    const id=(++pass).toString(16).padStart(20,'0');
+    res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
+    res.end(html.replaceAll(/index\.app\.js\?v=[0-9a-f]+/g,'index.app.js?v='+id));
+    return true;
+  }
+  if(path==='/index.app.js'){
+    served.push(baseline);
+    res.writeHead(200,{'content-type':'application/javascript','cache-control':'no-store'});
+    res.end(builds[baseline?0:1]);
+    return true;
+  }
+  return false;
+}});
 const runs=Number(process.env.FILES_RUNS||2);
 const faults=process.env.FILES_FAULTS!=='0';
 const errors=[];
 page.on('pageerror',err=>errors.push(err.message));
 const report={engine:browser.version(),baseline,reads:[],faults:[],errors};
 try {
-  // Optional previous local bundle. Interleave the two readers in the same
-  // account so both see identical assets and similar host load.
-  const reference=process.env.FILES_REFERENCE;
   if(reference){
-    const before=readFileSync(reference),after=readFileSync(new URL('../../index.app.js',import.meta.url));
-    report.bundleHashes=[before,after].map(b=>createHash('sha256').update(b).digest('hex'));
-    await page.route(base+'/index.app.js',r=>r.fulfill({contentType:'application/javascript',body:baseline?before:after}));
+    report.bundleHashes=builds.map(b=>createHash('sha256').update(b).digest('hex'));
+    assert.notEqual(report.bundleHashes[0],report.bundleHashes[1]);
   }
   await page.addInitScript(()=>{
     if (window!==top) return;
@@ -47,7 +66,8 @@ try {
     window.fixture={keys,size,bytes};
     const mode=sessionStorage.getItem('fixtureMode')||'native';
     const proto=IDBObjectStore.prototype;
-    const stat=window.readStats={mode,requests:0,callbacks:0,records:0,maxBatch:0,methods:{},aborted:false,writes:0};
+    const seen=new WeakSet();
+    const stat=window.readStats={mode,transactions:0,requests:0,callbacks:0,records:0,maxBatch:0,methods:{},aborted:false,writes:0};
     if(mode==='pair'||mode==='cursor'||mode==='mismatch'||mode==='abort-pair')proto.getAllRecords=undefined;
     if(mode==='cursor'||mode==='abort-cursor'){
       proto.getAllRecords=undefined;
@@ -66,6 +86,7 @@ try {
         if(window.__yuwenLocal)return orig.apply(this,args);
         const query=method==='getAllRecords'?args[0]?.query:args[0];
         if(!(query instanceof IDBKeyRange))return orig.apply(this,args);
+        if(!seen.has(tx)){seen.add(tx);stat.transactions++;}
         stat.start??=performance.now();
         stat.requests++;
         stat.methods[method]=(stat.methods[method]||0)+1;
@@ -99,8 +120,10 @@ try {
   });
   async function open(mode){
     if(mode)await page.evaluate(mode=>sessionStorage.setItem('fixtureMode',mode),mode);
+    served.length=0;
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:60000});
     await page.waitForFunction(()=>window.__yuwenLocal&&window.YWVecMemApp?.db&&window.WarmthOS,null,{timeout:45000});
+    if(reference)assert.ok(served.length && served.every(value=>value===baseline),'expected selected startup bundle');
   }
   await open();
   report.fixture=await page.evaluate(async()=>{
@@ -150,7 +173,8 @@ try {
     });
     assert.ok(result.records>=report.fixture.count);
     assert.ok(result.readMs>0);
-    if(baseline||mode==='cursor')assert.ok(result.methods.openCursor);
+    if(!baseline)assert.ok(result.transactions>0&&result.transactions<=7,'bounded storage transactions');
+    if((baseline && result.methods.openCursor)||mode==='cursor')assert.ok(result.methods.openCursor);
     else {
       assert.ok(result.maxBatch>1&&result.maxBatch<=64);
       assert.ok(result.callbacks<250);
@@ -160,7 +184,7 @@ try {
       }
       else assert.ok(result.methods.getAllRecords);
     }
-    console.log(mode,result.readMs,result.localReadyMs,result.records,result.callbacks);
+    console.log(mode,result.readMs,result.localReadyMs,result.records,result.callbacks,result.transactions);
     report.reads.push({baseline,...result});
   }
   if(reference){

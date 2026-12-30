@@ -240,7 +240,8 @@
     // 連發：還在打字、等你說完的藥丸
     // ============================================================
     var bq = Object.create(null), sending = Object.create(null);
-    var foreground = true, showing = null, read = null;
+    var foreground = true, showing = null, read = null, shownBatch = null;
+    var draftAt = 0, composing = false;
     var pill = null, pillTxt = null, pillBtn = null, pillBar = null, lastOn = 0, typingRoom = null;
     function curConv() { var c = inst.state.view === 'chat' ? convOf(inst.state.who) : null; return c && c.type !== 'group' ? c : null; }
     function cancelRead(id) {
@@ -258,6 +259,8 @@
       if (showing && !sending[showing]) delete bq[showing];
       showing=id;
       typingRoom=null;
+      draftAt=0;
+      composing=false;
       if (!id || sending[id]) return;
       var ticket=read={id:id,controller:new AbortController()};
       function fetchCount(retry) {
@@ -285,37 +288,50 @@
       var id=ev.conversationId;
       cancelRead(id);
       if (!sending[id] && (!foreground || id!==curConv()?.id)) return;
+      // A send clears the server-side typing hold. The first input of
+      // the next message must not inherit the previous two-second throttle.
+      if (typingRoom===id && (!ev.n || ev.batch!==bq[id]?.batch)) typingRoom=null;
       if (ev.n) bq[id]=ev; else delete bq[id];
       schedulePill();
     });
     function ping(on) {
       var c = curConv();
-      if (!c || burstMode(inst.state.who) !== 'auto') return;
+      var q = c && bq[c.id];
+      if (!foreground || !q?.n || q.mode !== 'auto' || burstMode(inst.state.who) !== 'auto') return;
       typingRoom = on ? c.id : null; lastOn = on ? Date.now() : 0;
-      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/typing', { body: { on: !!on } }).catch(function () { /* 舊版後端 */ });
+      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/typing', { body: { on: !!on, batch:q.batch } }).catch(function () { /* 舊版後端 */ });
     }
-    root.addEventListener('input', function (e) {
-      if (!e.target || e.target.id !== 'draft') return;
-      var has = !!String(e.target.value || '').trim();
+    function typing(e) {
+      if (!foreground || e.target?.id !== 'draft') return;
+      composing = e.type==='compositionstart' || !!e.isComposing;
+      var has = composing || !!String(e.target.value || '').trim();
+      draftAt = has ? Date.now() : 0;
       var typingOn = typingRoom && typingRoom===curConv()?.id;
       if (has && (!typingOn || Date.now() - lastOn > 2000)) ping(true);
       else if (!has && typingOn) ping(false);
-    }, true);
+    }
+    for (const event of ['input','compositionstart','compositionend']) root.addEventListener(event, typing, true);
     root.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'draft' && typingRoom && typingRoom===curConv()?.id && !String(e.target.value || '').trim()) ping(false); }, true);
     function goNow() {
       var c = curConv();
       if (!foreground || !c || c.id!==showing || !pill?.classList.contains('on') || !bq[c.id] || sending[c.id]) return;
+      if (shownBatch !== bq[c.id].batch) { paintPill(); return; }
       var id = c.id, batch = sending[id] = bq[id];
       cancelRead(id);
       if (pillBtn) pillBtn.disabled = true;
-      W.api('/api/conversations/' + encodeURIComponent(id) + '/burst', { body: {} }).then(function (r) {
+      W.api('/api/conversations/' + encodeURIComponent(id) + '/burst', { body: { batch:batch.batch } }).then(function (r) {
         delete sending[id];
         // The next batch may already have arrived while the acknowledgement
         // was in flight. Only clear the one the user actually submitted.
         if (bq[id]===batch || showing!==id) delete bq[id];
         if (!foreground || curConv()?.id!==id) return;
         paintPill();
-        if (r && !r.went && !bq[id]) flash('這一批沒有需要再送出的訊息');
+        if (r && !r.went && !bq[id]) {
+          // A delayed submit may have lost a race with another surface.
+          // Re-read the current batch without automatically sending it.
+          if (batch.batch) { followRoom(null); followRoom(id); }
+          flash('這一批沒有需要再送出的訊息');
+        }
       }, function (e) {
         delete sending[id];
         if (!foreground || curConv()?.id!==id) { delete bq[id]; return; }
@@ -340,6 +356,7 @@
     function hidePill() {
       if (revealRaf) { cancelAnimationFrame(revealRaf); revealRaf=0; }
       countdown=null;
+      shownBatch=null;
       root.classList.remove('xl-pon');
       if (!pill || pill.getAttribute('aria-hidden')==='true') return;
       pill.classList.remove('on');
@@ -352,9 +369,16 @@
       followRoom(c?.id || null);
       var q = c ? bq[c.id] : null, mode = c ? burstMode(inst.state.who) : 'off';
       if (q && (q.mode === 'manual' || q.mode === 'auto' || q.mode === 'off')) mode = q.mode;
-      var show = !!(q && q.n && (mode === 'manual' || q.n >= 2 || q.why === 'more'));   // 自動：連發兩則以上，或你的話看起來還沒說完
+      // If a second draft arrived before the first send was acknowledged,
+      // signal it once when its queue becomes visible. Never retain its text.
+      if (mode === 'auto' && q?.n && draftAt && !typingRoom && Date.now()-draftAt < 2000) {
+        var draft = root.querySelector('#draft');
+        if (draft && (composing || String(draft.value || '').trim())) ping(true);
+      }
+      var show = !!(q && q.n && (mode === 'manual' || q.n >= 2 || q.why === 'more' || q.why === 'pic'));   // 自動：連發兩則以上，或你的話看起來還沒說完
       var foot = root.querySelector('.cr-foot');
       if (!show || !foot) { hidePill(); return; }
+      shownBatch=q.batch;
       root.classList.add('xl-pon');
       if (!pill) {
         pill = document.createElement('div');
@@ -369,6 +393,7 @@
       var nm = nameOf(inst.state.who);
       var label = mode === 'manual' ? nm + ' 在等你說完 · 已傳 ' + q.n + ' 則'
         : q.why === 'more' ? (q.n >= 2 ? '連發 ' + q.n + ' 則 · ' : '') + nm + ' 等你說下去…'
+        : q.why === 'pic' && q.n === 1 ? nm + ' 等你傳完再回'
         : '連發 ' + q.n + ' 則 · ' + nm + ' 等你說完一起回';
       var button = mode === 'manual' ? '說完了' : '現在回';
       if (pillTxt.textContent !== label) pillTxt.textContent = label;

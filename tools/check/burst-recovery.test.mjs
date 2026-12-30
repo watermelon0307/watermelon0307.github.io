@@ -172,5 +172,67 @@ swapped.ctx.YWIdn={isCurrent:()=>false};
 assert.equal(await swapped.go(),false);
 assert.equal(swapped.sent.length,0);
 assert.equal(load().pending().n,1);
+// Use a separate clock per VM. Time spent answering, reading a reply or
+// switching rooms must not be mistaken for the pace of a multi-send.
+setup();
+{
+  const test=load();
+  const {ctx,e}=test;
+  let now=50000;
+  ctx.Date={now:()=>now};
+  const push=(i,t,k='text')=>{
+    add(i);
+    ctx.ywBurstPush(e,chat,actor,{id:msg(i),t,k,notes:[]},b=>{test.sent.push(b);});
+    return test.events.at(-1);
+  };
+  const first=push(1,'我剛到圖書館');
+  assert.ok(first.batch>0);
+  assert.equal(first.until-now,1100);
+  const alarm=test.pending().timer;
+  now=first.until;
+  alarm();
+  assert.equal(test.sent[0].waitMs,1100);
+  await new Promise(resolve=>setImmediate(resolve));
+  now+=6500;
+  const second=push(2,'窗邊還有空位');
+  assert.equal(second.until-now,1100);
+  assert.notEqual(first.batch,second.batch);
+  const current=test.pending().timer;
+  assert.equal(await ctx.ywBurstNow(e,room,first.batch),false);
+  ctx.ywBurstTyping(e,room,true,first.batch);
+  assert.equal(test.pending().timer,current);
+  assert.equal(test.sent.length,1);
+  ctx.ywBurstTyping(e,room,true,second.batch);
+  assert.equal(test.pending().until-now,4000);
+  now+=950;
+  const third=push(3,'我再找一本書');
+  assert.equal(test.pending().n,2);
+  assert.ok(third.until-now>1100 && third.until-now<=1800);
+  assert.equal(await ctx.ywBurstNow(e,room,second.batch),false);
+  assert.equal(test.sent.length,1);
+  const tag=third.batch;
+  e.bus.publish({type:'message_update',message:{conversationId:room,id:msg(3),meta:{edited:true}}});
+  assert.equal(await ctx.ywBurstNow(e,room,tag),false);
+  const liveTag=test.events.at(-1).batch;
+  assert.notEqual(liveTag,tag);
+  assert.equal(await ctx.ywBurstNow(e,room,liveTag),true);
+  assert.equal(await ctx.ywBurstNow(e,room,liveTag),false);
+  assert.equal(test.sent.length,2);
+  assert.equal(test.sent.at(-1).n,2);
+  assert.equal(test.timers.size,0);
+  await new Promise(resolve=>setImmediate(resolve));
+  const samples=[['你呢？','done',450],['看到了嗎？','end',700],['後來，','more',7000],
+    ['','pic',3000,'image'],['','pic',3000,'video']];
+  for(const [t,why,ms,k] of samples){
+    const w=ctx.ywBurstWait(new Map(),'room',t,k,now);
+    assert.equal(w.ms,ms); assert.equal(w.why,why);
+  }
+  const history=new Map();
+  for(let i=0;i<300;i++)ctx.ywBurstWait(history,'chat'+i,'測試',null,now,now-800);
+  assert.equal(history.size,128);
+  assert.ok(!history.has('chat0'));
+  console.log('✓ reply grouping uses only pending sends, respects typing and rejects stale taps');
+}
+setup();
 sql.close();
 console.log('✓ recall before alarm, automatic consumption, account loss and a clean reload');

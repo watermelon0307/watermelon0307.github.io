@@ -147,9 +147,16 @@ try {
   assert.equal((await open('normal')).value,'已復原');
   assert.ok((await open('empty',false)).adjusted);
   await seed();
+  // An automatic snapshot can finish while testing a slow boot. Exercise
+  // that case on every run, including a fast browser. This database has
+  // its own lifetime and must survive loss of the primary one.
+  const snapshot=await page.evaluate(()=>__yuwenLocal.backupNow());
+  assert.ok(snapshot.n>0);
   assert.ok((await open('gone',false)).removed);
+  const after=await page.evaluate(()=>__yuwenLocal.backups());
+  assert.deepEqual(after.find(item=>item.id===snapshot.id),snapshot);
   if(await page.evaluate(()=>typeof indexedDB.databases==='function')){
-    assert.equal(await page.evaluate(async()=>(await indexedDB.databases()).some(d=>d.name.includes('yuwen-html'))),false);
+    assert.equal(await page.evaluate(async()=>(await indexedDB.databases()).some(d=>d.name==='yuwen-html')),false);
   }
   assert.deepEqual(errors,[]);
 }finally{await browser.close();srv.close();}

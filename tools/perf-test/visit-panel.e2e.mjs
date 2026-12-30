@@ -39,6 +39,9 @@ try {
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
   assert.deepEqual(await panel.evaluate(()=>WarmthI18n.missingTranslations(['fluid.start.cache','fluid.start.worker','fluid.start.sourcesHelp','fluid.start.bottleneck','fluid.monitor','fluid.vitalScope','fluid.models','fluid.home','fluid.messageWrite','fluid.stt','fluid.tts','fluid.callReply'])),[]);
   assert.deepEqual(resources,[]);
+  assert.equal(await panel.locator('.wf-assets').count(),0);
+  assert.deepEqual(await panel.evaluate(()=>WarmthI18n.missingTranslations(
+    ['assets','scope','hits','extra'].map(k=>'fluid.start.'+k))),[]);
   const before=await page.evaluate(()=>WarmthFluid.config);
   await toggle.click();
   await waitFor('next');
@@ -83,6 +86,25 @@ try {
     assert.ok(Math.abs(boot.phases[phase].p75-data.startup[phase])<=.11);
   }
   assert.doesNotMatch(await panel.locator('.wf-versions').innerText(),/fluid\.start\./);
+  const revision=data.vitals.versions[0].version;
+  assert.match(revision,/^v1\d{3,}$/);
+  const label='v1.'+Number(revision.slice(2,-2))+'.'+Number(revision.slice(-2));
+  assert.ok((await panel.locator('.wf-versions h4').first().innerText()).startsWith(label+' · '));
+  const assets=data.vitals.resources;
+  assert.ok(assets.n>10,JSON.stringify(assets));
+  assert.equal(assets.n,assets.network+assets.cache+assets.worker+assets.unknown);
+  assert.ok(Object.values(assets).every(v=>Number.isSafeInteger(v) && v>=0));
+  const breakdown=await panel.locator('.wf-assets').innerText();
+  assert.doesNotMatch(breakdown,/fluid\.start|NaN|undefined|Infinity/);
+  assert.ok(breakdown.includes('n='+assets.n));
+  assert.ok(breakdown.includes(assets.cache+assets.network ?
+    assets.cache+' / '+(assets.network+assets.cache) : '—'));
+  assert.equal(await page.evaluate(()=>{
+    const first=WarmthFluid.vitals().resources;
+    first.n=0;
+    return WarmthFluid.vitals().resources.n;
+  }),assets.n);
+  console.log('Startup code & styles',label,assets);
   console.log('Desktop P75',boot.via,boot.phases);
   assert.ok(data.requests.failed>=1);
   for (const group of ['stt','tts']) {
@@ -112,6 +134,8 @@ try {
   await waitFor('off');
   await peer.close();
   await panel.locator('.wf-versions').waitFor({state:'detached'});
+  assert.equal(await panel.locator('.wf-assets').count(),0);
+  assert.equal(await page.evaluate(()=>WarmthFluid.vitals().resources),undefined);
   assert.equal(await toggle.isChecked(),false);
   await toggle.click();
   await waitFor('next');
