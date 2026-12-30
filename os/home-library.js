@@ -163,6 +163,8 @@
     if (!root || !inst || !inst.A || root.__hl) return;
     root.__hl = true;
     D.RETIRED.forEach(function (id) { delete inst.A[id]; });
+    // 「備忘錄」捷徑改由芝芝開啟。仍在多工列表中的舊視窗保留自己的標題，改名也不影響芝芝。
+    const notesWindowHref = inst.A.notes?.href;
     if (inst.A.notes) inst.A.notes.href = 'Chizu.html#/notes?view=memo';
     if (inst.A.phone) { inst.A.phone.n = '通信'; inst.A.phone.k += ' 通訊 SMS'; }
     // 舊版模板會另加預設元件。只過濾實際呈現的清單，使用者的備忘、訊息和信件仍留在原處。
@@ -367,18 +369,21 @@
       return changed;
     }
     // 改過的名稱也告訴外殼：視窗標題、最近使用、拖曳列跟主畫面同一個名字（來源仍只有 warmth.home.labels.v1）
+    const windowHref=id=>id==='notes'?notesWindowHref:inst.A[id].href;
     const publish=()=>{
       if(W.isCurrentProfile?.()===false)return;
       const map=Object.create(null);
       for(const [id,name] of Object.entries(read())){
-        const href=Object.hasOwn(inst.A,id)&&inst.A[id].href;
+        if(!Object.hasOwn(inst.A,id))continue;
+        const href=windowHref(id);
+        if(id.startsWith('sc_') && /[?#]/.test(href))continue;
         const page=typeof href==='string'&&href.split(/[?#]/)[0].replace(/^.*\//,'').replace(/(\.dc)?\.html$/,'');
         if(page&&typeof name==='string'&&name.trim()&&!map[page])map[page]=name.trim().slice(0,20);
       }
       // Subpage shortcuts cannot rename the containing app.
       if(language)for(const [id,app] of Object.entries(inst.A)){
         if(id.startsWith('sc_') || !D.title?.(id,'',language))continue;
-        const page=/^([\w-]+)(?:\.dc)?\.html$/.exec(app.href)?.[1];
+        const page=/^([\w-]+)(?:\.dc)?\.html$/.exec(windowHref(id))?.[1];
         if(page && !map[page])map[page]=app.n;
       }
       try{window.parent!==window&&window.parent.WarmthOS?.setAppNames?.(map);}catch{}

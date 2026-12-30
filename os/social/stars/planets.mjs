@@ -67,12 +67,17 @@ export const exampleInterests = [
 ];
 // NFKC includes half-width kana. Fold katakana for kana input, keeping + / #
 // significant so C, C++ and C# remain distinct interests.
-export const tagKey = (value) =>
-  String(value)
+// Plain Latin letters and common Han labels need neither compatibility
+// folding nor kana conversion. Keep all other scripts on the full path.
+export function tagKey(value) {
+  const text = String(value);
+  if (/^[A-Za-z0-9\u4e00-\u9fff]+$/.test(text)) return text.toLowerCase();
+  return text
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
     .replace(/[\s\-._／/·・，、:：!]+/g, '');
+}
 const primaryByName = new Map([...presetTags, ...popular].map((id) => [tagKey(id.split('/')[1]), id]));
 let planet;
 for (const row of listing.split('\n')) {

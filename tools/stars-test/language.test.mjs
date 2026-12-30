@@ -57,6 +57,17 @@ for (const [locale] of languages) {
     assert.equal(selectionKey(found.id), selectionKey(t.id), locale + ' ' + t.id + ' → ' + tr(t.label));
   }
 }
+// The common-label shortcut and the Unicode path must agree on equivalent input.
+for (const [plain, alternate] of [
+  ['AI角色3D', 'ＡＩ 角色・３Ｄ'],
+  ['日語', '日　語'],
+  ['JPOP', 'ｊ-Ｐｏｐ'],
+  ['C++', 'Ｃ＋＋'],
+  ['C#', 'Ｃ＃'],
+  ['ねこ', 'ﾈｺ'],
+]) {
+  assert.equal(tagKey(plain), tagKey(alternate));
+}
 assert.notEqual(tagKey('C'), tagKey('C++'));
 assert.notEqual(tagKey('C#'), tagKey('C++'));
 assert.notEqual(selectionKey('tech/Go'), selectionKey('gaming/圍棋'));
@@ -68,7 +79,7 @@ for (const [id, values] of [
   ['art/素描', ['drawing', 'デッサン']],
   ['music/J-POP', ['ｊＰＯＰ', 'じぇいぽっぷ', 'Japanese Pop']],
   ['gaming/Minecraft', ['麥塊', '我的世界', 'マイクラ', 'Minecraft']],
-  ['gaming/寶可夢', ['ポケモン', 'Pokemon', 'Pokémon']],
+  ['gaming/寶可夢', ['ポケモン', 'Pokemon', 'Pokémon', 'Poke\u0301mon']],
   ['gaming/太鼓達人', ['太鼓之達人', '太鼓の達人', 'Taiko no Tatsujin']],
   ['study/學習搭子', ['study buddies', '勉強仲間']],
   ['tech/AI', ['AI', 'Artificial intelligence']],

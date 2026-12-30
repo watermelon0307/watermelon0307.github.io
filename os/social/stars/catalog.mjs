@@ -61,11 +61,15 @@ const equivalent = new Map(
   ].map(([name, target]) => [tagKey(name), tagKey(target)]),
 );
 const exact = new Map();
-const searchKey = (s) =>
-  tagKey(s)
+function searchKey(s) {
+  const key = tagKey(s);
+  // These normalized labels have no accents to remove.
+  if (/^[\x20-\x7e\u4e00-\u9fff]+$/.test(key)) return key;
+  return key
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .normalize('NFC');
+}
 function normalizeNames(text, translated) {
   const words = names(text);
   const titles = words.slice(0, 4).filter(Boolean).map(searchKey);

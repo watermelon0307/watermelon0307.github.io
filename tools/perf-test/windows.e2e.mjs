@@ -6,6 +6,8 @@ import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+// 本檔比對繁中視窗名稱與提示。各語言的標題和自訂名稱另見 desktop-language.e2e.mjs。
+const locale = 'zh-TW';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const types = {".webp":"image/webp",'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
 const srv = createServer(async (req, res) => {
@@ -20,7 +22,7 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
-  const page = await browser.newPage({viewport:{width:1440,height:960},serviceWorkers:'block'});
+  const page = await browser.newPage({locale,viewport:{width:1440,height:960},serviceWorkers:'block'});
   const errors = [];
   page.on('response', r => {
     if (r.url().includes('/os/world-') && !r.ok()) errors.push(r.url());
@@ -428,7 +430,7 @@ try {
 // iPad 直式（820×1180，觸控）：虛擬桌面 2–4 個、存起來（依帳號、照常雲端同步的鍵），重新整理後還在；第 5 個照實拒絕；可以放主畫面 A 表裡的 App
 async function savedDesktops(base){
   const shots=process.env.W4_SHOTS||''
-  const context=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true,serviceWorkers:'block'})
+  const context=await browser.newContext({locale,viewport:{width:820,height:1180},hasTouch:true,serviceWorkers:'block'})
   const page=await context.newPage()
   const errors=[]
   let nativeDialog=0
@@ -614,7 +616,7 @@ async function savedDesktops(base){
 
 // 手機寬度（390×844，觸控）：多工切換器、工作區，原本的 Home 條與左緣手勢照舊
 async function phoneSwitcher(base){
-  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'})
+  const context=await browser.newContext({locale,viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'})
   const phone=await context.newPage()
   const errors=[]
   phone.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
@@ -824,7 +826,7 @@ async function phoneSwitcher(base){
 async function layoutButtonClear(base,W,H,touch){
   const shots=process.env.W5_SHOTS||''
   const tag=W+'x'+H
-  const context=await browser.newContext({viewport:{width:W,height:H},hasTouch:touch,serviceWorkers:'block'})
+  const context=await browser.newContext({locale,viewport:{width:W,height:H},hasTouch:touch,serviceWorkers:'block'})
   const page=await context.newPage()
   const errors=[]
   let nativeDialog=0

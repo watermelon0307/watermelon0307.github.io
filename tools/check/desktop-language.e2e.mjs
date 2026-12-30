@@ -68,3 +68,59 @@ await withAngel(async page=>{
   },[selected,labels]);
 },{mobileTouch:true,timezoneId:'Asia/Taipei'});
 console.log('Home • five languages, narrow screen, date rollover, alias and layout preservation');
+
+// The launcher routes Memos through Chizu, but an open Notes window keeps
+// its own localized title. Renaming one must not rename the other.
+await withAngel(async page=>{
+  const home=page.frames().find(f=>f.url().includes('/Home.dc.html'));
+  await home.waitForFunction(()=>window.WOS?.instance()?.A?.notes?.href?.includes('Chizu.html#/notes'));
+  const target=()=>home.evaluate(()=>WOS.instance().A.notes.href);
+  assert.equal(await home.evaluate(()=>WOS.instance().A.sc_focus?.href),'Chizu.html#/focus');
+  assert.equal(await target(),'Chizu.html#/notes?view=memo');
+  const open=async(name,url)=>{
+    await page.evaluate(file=>{WarmthOS.nav(file)},url);
+    await page.locator('.wos-win.top.ready[data-page="'+name+'"]').waitFor();
+    await page.waitForFunction(()=>!document.querySelector('.wos-moving'));
+  };
+  await open('Chizu','Chizu.html');
+  await open('Notes','Notes.dc.html');
+  const title=async(name,expected)=>{
+    await page.waitForFunction(([page,caption])=>
+      document.querySelector('.wos-win[data-page="'+page+'"] iframe')?.title===caption,[name,expected]);
+  };
+  const chizu=await page.locator('.wos-win[data-page="Chizu"] iframe').getAttribute('title');
+  await page.evaluate(key=>localStorage.setItem(key,JSON.stringify({notes:'My notes ✦',sc_focus:'My focus ✦',chat:'My chats ✦'})),selected);
+  await title('Notes','My notes ✦');
+  await title('Chizu',chizu);
+  await open('Main','Main.dc.html');
+  await title('Main','My chats ✦');
+  await page.evaluate(()=>localStorage.setItem('warmth.lang','ja'));
+  // Poll from the visible window. Covered frames pause animation callbacks,
+  // and WebKit can discard the oldest background app after opening Chat.
+  await page.waitForFunction(()=>
+    document.querySelector('.wos-win[data-page=Home] iframe')?.contentDocument?.documentElement.lang==='ja');
+  await title('Main','My chats ✦');
+  await title('Notes','My notes ✦');
+  await page.evaluate(key=>localStorage.removeItem(key),selected);
+  for(const [code,notes,chat] of [
+    ['en','Memos','Chat'],
+    ['ja','メモ','チャット'],
+    ['ko','메모','채팅'],
+    ['zh-Hans','备忘录','聊天'],
+    ['zh-Hant','備忘錄','聊天']
+  ]){
+    await page.evaluate(lang=>localStorage.setItem('warmth.lang',lang),code);
+    await title('Notes',notes);
+    await title('Main',chat);
+    assert.equal(await target(),'Chizu.html#/notes?view=memo');
+  }
+  assert.equal(await page.evaluate(()=>sim.calls),0);
+},{width:390,height:844},async page=>{
+  await page.addInitScript(key=>{
+    if(self!==top)return;
+    localStorage.setItem(key,JSON.stringify({
+      v:1,sc:2,L:{pages:[['notes','chizu','sc_focus']],dock:['chat']},F:{},lib:[]
+    }));
+  },layout);
+},{mobileTouch:true});
+console.log('Home • localized Chat and Memos windows, independent names and Chizu shortcuts');
