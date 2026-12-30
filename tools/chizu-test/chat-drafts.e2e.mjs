@@ -23,8 +23,18 @@ await withBrowser(async ({open}) => {
   await p.reload();
   await ready();
   await draft(a);
+  const previousFeed = await p.locator('.ch-feed .ch-b').elementHandle();
   await btn('開新對話').click();
   await draft('');
+  // WebKit 可能在對話切換後才送出捲動事件。以舊節點重播，不依賴機器或動畫時間。
+  assert.equal(await previousFeed.evaluate(feed => {
+    if (feed.isConnected) return false;
+    feed.dispatchEvent(new Event('scroll'));
+    return true;
+  }), true);
+  await previousFeed.dispose();
+  await p.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  assert.deepEqual(p.errors,[]);
   await box.fill(b);
   await select(a);
   await draft(a);

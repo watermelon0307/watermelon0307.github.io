@@ -98,7 +98,7 @@ function Studio({room,pane}){
       const {openText}=await import('../translate/draft.mjs');
       if(!live()||!isOn('translate'))return;
       const timed=canExport(rows);
-      openText(pane,timed?asCaptions(rows):plain(rows),safeName(title)+(timed?'.srt':'.txt'));
+      openText(pane,'voice',timed?asCaptions(rows):plain(rows),safeName(title)+(timed?'.srt':'.txt'));
     });
   }
   // 清單另存於同一個暫存工作區。部分完成或關閉都不能改掉逐字稿和原有的快速建立草稿。

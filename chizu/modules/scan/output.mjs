@@ -25,6 +25,11 @@ export async function folder(pages,active){
 export async function imagePDF(pages,active){
   if(!pages.length)throw Error('請先勾選要匯出的圖片。');
   fits(pages);
+  return pagesPDF(pages,active);
+}
+
+// 長圖分段另有輸出上限，沿用相同的圖片 PDF 編碼器。
+export async function pagesPDF(pages,active){
   const offsets=[0],parts=[];
   let cursor=0;
   const push=item=>{parts.push(item);cursor+=typeof item==='string'?item.length:item.size;};

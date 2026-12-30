@@ -62,6 +62,16 @@ await withBrowser(async ({ open }) => {
   assert.doesNotMatch(await desk.innerText(),/檸檬塔/);
   assert.ok(p.url().endsWith('#/chat'));
   await see('chat-query-exact');
+  // 在手機關閉動畫結束前立刻再次顯示金額，已關閉的查帳結果不能重現或混到下一次查詢。
+  const stale = await p.evaluate(async () => {
+    const {settings}=await import('./core/settings.mjs');
+    const frame=()=>new Promise(done=>requestAnimationFrame(done));
+    settings.set('ledger.veil',true);await frame();await frame();
+    const closed=!document.querySelector('.le-desk');
+    settings.set('ledger.veil',false);await frame();await frame();
+    return {closed,found:!!document.querySelector('.le-desk')};
+  });
+  assert.deepEqual(stale,{closed:true,found:false});
   await veil(true);
   await desk.waitFor({state:'detached'});
   await query.click();

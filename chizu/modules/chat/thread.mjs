@@ -26,6 +26,7 @@ export function Thread({ s, latest, children }) {
   const end = Math.min(n, page.end ?? n), newer = end < n;
   const start = Math.max(page.start, end - MAX);
   function toLatest() {
+    if (!el.current?.isConnected) return;
     anchor.current = null;
     follow.current = true;
     setAway(false);
@@ -33,6 +34,7 @@ export function Thread({ s, latest, children }) {
   }
   function move(previous) {
     const box = el.current;
+    if (!box?.isConnected) return;
     const rows = box.querySelectorAll('[data-msg]');
     const node = previous ? rows[0] : rows[rows.length - 1];
     if (!node) return;
@@ -47,8 +49,10 @@ export function Thread({ s, latest, children }) {
       setRange({ start: Math.max(start, to - MAX), end: to === n ? null : to });
     }
   }
-  function scrolled() {
+  function scrolled(event) {
     const box = el.current;
+    // 切換對話時，舊節點上已排入佇列的 scroll 仍可能在卸載後送達。
+    if (!box?.isConnected || (event && event.currentTarget !== box)) return;
     const gap = box.scrollHeight - box.scrollTop - box.clientHeight;
     follow.current = !newer && gap < 60;
     setAway(gap > Math.max(200, box.clientHeight * .6));
@@ -80,7 +84,10 @@ export function Thread({ s, latest, children }) {
   }, [msgs, range, target]);
   useEffect(() => {
     const box = el.current;
-    const ro = new ResizeObserver(() => { if (follow.current) box.scrollTop = box.scrollHeight; });
+    if (!box) return;
+    const ro = new ResizeObserver(() => {
+      if (el.current === box && box.isConnected && follow.current) box.scrollTop = box.scrollHeight;
+    });
     ro.observe(box);
     return () => { ro.disconnect(); hit.current?.(); };
   }, []);

@@ -102,7 +102,7 @@ await withBrowser(async({open})=>{
     const {takeText}=await import('/chizu/modules/media/transfer.mjs');
     return !!takeText('voice',location.hash.split('=')[1]);
   }),false);
-  await btn('影像工作室').click();
+  await btn('影像工具').click();
   await p.locator('.im-landing').waitFor();
   await p.goBack();
   await list.nth(2).waitFor();

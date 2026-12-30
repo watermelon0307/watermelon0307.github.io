@@ -14,6 +14,7 @@ const ACTION_HEAD = /待办|代办|待处理|待完成|待确认|要做|该做|�
 const OTHER_HEAD = /材料|食材|做法|作法|步骤|流程|食谱|教学|安装|使用方法|说明|出席|与会|讨论|心得|笔记|摘要|背景|做得好|学到|试的事|已完成|完成事项|做完|优点|缺点|ingredients?|instructions?|directions?|\bmethod|\bsteps?\b|how to|作り方|手顺/;
 const PLAN_HEAD = /^(?:下|本|这|今|明)(?:周|个?月|天|日|年|季|一?季)?的?(?:工作)?(?:计划|目标|工作)$|^plans? for (?:next|this|the) |^(?:next|this) week(?:'s plan)?$/; // 「下週計畫」
 const isActionHead = (label) => PLAN_HEAD.test(label) || ACTION_HEAD.test(label) && !OTHER_HEAD.test(label.replace(/next steps?/, ''));
+const SPOKEN_LABEL = /^(?:待办(?:事项)?|to-?do)[ \t]+(?![:：\s]|(?:清单|列表|list)\s*$)/;
 const INLINE_LABEL = /^(?:to-?do|待办(?:事项)?|待处理|要做的事|下一步|action(?: items?)?|next steps?|作业|要买(?:的(?:东西)?)?|记得买|やること)\s*[:：]\s*/;
 const WAITING = /^待(买|确认|缴|回复|回覆|寄|付|追踪|跟进|补|查|完成|联络|整理)\s*[:：]\s*/; // 「待確認：場地租金」→ 確認場地租金
 const GOALS = /^(?:(?:今|明)[天日]|[本这下](?:周|个?星期|个?礼拜|个?月)|周末|今晚)?的?(?:目标|计划|三件事|要事|工作|(?:要|该)做(?:的事)?|任务|进度)\s*[:：]\s*(?=\S)/; // 「今日三件事：繳費、洗車」
@@ -36,7 +37,7 @@ const NOT_YET = new RegExp(`^(.{1,12}?)(?:还没有?|尚未|仍未|都还没)(?:
 const DUE_ONLY = /^(?:(?:最晚|最迟|最慢|截止日?期?(?:是|为|在|到)?|期限(?:是|为|在|到)?|死线(?:是)?|在|于|到|by|due|before|until|deadline(?: is)?)[:：]?\s*)*§\s*(?:到期|截止|以前|之前|前|为止|要?交|要?用|要|due|まで|までに)*[。.!！\s]*$/;
 const DONE_TAIL = /(?:[（(]\s*(?:已?完成|done|ok|已?处理|搞定)\s*[)）]|\s(?:done|ok)|已完成|完成了|搞定了?)\s*[。.]?$/;
 const STATUS_DONE = /^(?:已?完成|done|ok|✓|✔|✅|x|v|已交|已处理|结案|closed)$/;
-const EN_VERB = /^(?:ping|text|grab|tidy|vacuum|mow|iron|charge|upgrade|unsubscribe|donate|sell|compare|summari[sz]e|rewrite|rehearse|apply|return|send|submit|review|update|call|email|e-mail|buy|pay|book|schedule|finish|complete|prepare|write|check|fix|clean|order|return|reply|renew|confirm|print|read|draft|create|set|make|get|pick|bring|follow|share|upload|download|register|sign|file|cancel|test|ask|talk|meet|invite|plan|arrange|organi[sz]e|wash|take|add|remove|move|change|reschedule|respond|deliver|ship|post|publish|collect|contact|research|learn|practice|study|finali[sz]e|approve|install|replace|refill|water|feed|cut|reduce|discuss|find|look|provide|include|remind|translate|merge|deploy|clear|pack|drop|verify|double-check)\b/;
+const EN_VERB = /^(?:ping|text|grab|tidy|vacuum|mow|iron|charge|upgrade|unsubscribe|donate|sell|compare|summari[sz]e|rewrite|rehearse|apply|return|send|submit|review|update|call|email|e-mail|buy|pay|book|schedule|finish|complete|prepare|write|check|fix|clean|order|return|reply|renew|confirm|print|read|draft|create|set|make|get|pick|bring|follow|share|upload|download|register|sign|file|cancel|test|ask|talk|meet|invite|plan|arrange|organi[sz]e|wash|take|add|remove|move|change|reschedule|respond|deliver|ship|post|publish|collect|contact|research|learn|practice|study|finali[sz]e|approve|install|replace|refill|water|feed|cut|reduce|discuss|find|look|provide|include|remind|translate|merge|import|export|deploy|clear|pack|drop|verify|double-check)\b/;
 const THING_DONE = /^(.{2,16}?)(交出|缴交|缴清|寄出|送出|上传|完成|做完|写完|改完|填完|填好|回复|付清|还清|归还|弄好|整理好|准备好|搞定|处理好|处理完|定稿|送印)[。.]?$/;
 const VERB2 = new Set('设定 设置 安装 取消 保养 催促 采买 采购 送修 送洗 自备 携带 清点 备份 测试 归档 上传 下载 预约 报名 整理 处理 确认 准备 安排 完成 检查 更新 提供 提出 继续 开始 建立 改善 解决 联络 联系 通知 改成 换成 取得 补上 比较 决定 讨论 研究 学 学习 使用'.split(' '));
 // 心態和狀態：「我們必須承認自己會犯錯」是道理，不是待辦
@@ -193,13 +194,20 @@ const firstSentence = (s) => { const m = /^[^。！!？?；;\n]{2,}[。！!？?�
 const acceptable = (title) => width(title) >= 1.5 && width(title) <= 60 && /[\p{L}\p{N}]/u.test(title);
 
 export function extractTasks(text, ctx = {}) {
-  const src = String(text ?? ''), now = ctx.now, lines = parseLines(src), people = findPeople(src, lines), out = [];
+  const src = String(text ?? ''), now = ctx.now, lines = parseLines(src), people = findPeople(src, lines), out = [], byName = new Map();
   if (now) for (const w of ['我', '自己']) people.set(w, 'self');
   const add = (title, span, info = {}) => {
     const name = title.trim();
-    if (!acceptable(name) || out.some((t) => fold(t.title) === fold(name) && (t.assignee || '') === (info.assignee || ''))) return null;
+    if (!acceptable(name)) return null;
+    // 同一段提醒不重複。兩次明示不同期限則各自保留；後文可能補上日期，依現值比較。
+    const key = fold(name), earlier = byName.get(key);
+    if (earlier?.some(t => (t.assignee || '') === (info.assignee || '') &&
+      !(t.due && info.due && t.due !== info.due) &&
+      !(t.dueTime && info.dueTime && t.dueTime !== info.dueTime))) return null;
     const task = { title: name, span, confidence: info.confidence ?? 0.7 };
     for (const k of ['due', 'dueTime', 'dueText', 'assignee', 'priority']) if (info[k]) task[k] = info[k];
+    if (earlier) earlier.push(task);
+    else byName.set(key, [task]);
     out.push(task);
     return task;
   };
@@ -223,6 +231,10 @@ function readSections(lines, env) {
   lines.forEach((l, i) => {
     if (closing.has(i)) { seen.add(i); if (!DONE_TAIL.test(fold(l.content)) && !l.checked) fromListed(l, env, closing.get(i), 0.85); return; }
     if (l.kind === 'blank') { if (head && head.loose) head = null; return; }
+    if (l.kind === 'text' && SPOKEN_LABEL.test(fold(l.content)) && !/[:：]\s*$/.test(l.content)) {
+      // 下一行仍是獨立口述，不能誤當上一件事的標題或沿用其截止日。
+      head = null; return;
+    }
     const label = fold(plain(l.content)).replace(/[：:\s]+$/, ''), isHead = l.kind === 'heading' || (l.kind === 'text' && width(label) <= 14 && (/[：:]\s*$/.test(l.content) || (isActionHead(label) && looksLikeLabel(label, lines[i + 1])) || (OTHER_HEAD.test(label) && width(label) <= 6)));
     if (isHead) {
       const p = new Piece(env.src, l.start, l.to), due = env.now ? takeDue(p, env.now) : null, bare = fold(p.text);
@@ -257,7 +269,7 @@ function closingLines(lines, env, seen) {
   return out;
 }
 // 「作業」單獨一行、下面接著清單才是小標；「作業好多」是敘述
-const looksLikeLabel = (label, next) => !!next && next.kind !== 'blank' && !/[，,。！!？?]/.test(label) && width(label) <= 10 && (PLAN_HEAD.test(label) || !isAction(label.replace(ACTION_HEAD, '')));
+const looksLikeLabel = (label, next) => !!next && next.kind !== 'blank' && !/[，,。！!？?]/.test(label) && width(label) <= 10 && (PLAN_HEAD.test(label) || /^待办(?:事项)?\s*(?:清单|列表)$/.test(label) || !isAction(label.replace(ACTION_HEAD, '')));
 
 function fromListed(l, env, head, confidence) {
   const f = fold(l.content);
@@ -310,6 +322,9 @@ function fromTables(lines, env) {
 // ---------- 句子 ----------
 const URGENT = /^(?:【?(?:急件?|紧急|urgent|asap)】?\s*[:：!！]|【(?:急件?|紧急|重要)】)\s*/;
 function fromSentence(s, line, env) {
+  // 語音轉文字常省略冒號。只有明確標記、空格和動作才視為待辦，問句或完成紀錄略過。
+  const spoken = SPOKEN_LABEL.exec(fold(s.text));
+  if (spoken) return fromLabel(s, spoken[0].length, env, { actions:true, spoken:true });
   const f = fold(s.text), bare = f.replace(/^[#*_`\s]+/, ''), waiting = WAITING.exec(bare), goals = GOALS.exec(bare), label = URGENT.test(f) ? [''] : INLINE_LABEL.exec(bare) || waiting || goals;
   if (label) return fromLabel(s, f.indexOf(label[0]) + label[0].length, env, { verb: waiting ? s.text.slice(f.indexOf(label[0]) + 1, f.indexOf(label[0]) + 1 + waiting[1].length) : '', actions: !!goals });
   if (/^[「『“"]/.test(s.text) || PAST.test(f.slice(0, 4))) return;
@@ -320,7 +335,7 @@ function fromSentence(s, line, env) {
 }
 
 // 「待辦：買牛奶、繳電費、回信給老師」一次多件；中間有逗號的長句就當成一件。
-function fromLabel(s, skip, env, { verb = '', actions = false } = {}) {
+function fromLabel(s, skip, env, { verb = '', actions = false, spoken = false } = {}) {
   const body = s.text.slice(skip), base = s.from + skip, seps = /[；;]/.test(body) ? /[；;]/ : /、/.test(body) ? /[、]/ : /[，,]/;
   const parts = body.split(seps), many = parts.length > 1 && parts.every((x) => width(x.trim()) <= 24);
   let at = 0;
@@ -329,7 +344,10 @@ function fromLabel(s, skip, env, { verb = '', actions = false } = {}) {
     if (last && env.now && isDueOnly(fold(part), env.now, last)) { at += part.length + 1; continue; }
     const from = base + at, p = new Piece(env.src, from, from + part.length), info = { confidence: 0.9 };
     at += part.length + 1;
+    if (spoken && (PAST.test(p.folded) || DONE_TAIL.test(p.folded) ||
+      /(?:[?？]|[吗呢]|取消|作废|不做了|教程|教学|功能说明)\s*[。.!！?？]?$|^(?:清单|不用|不必|先不|不需要|不做|已)/.test(p.folded.trim()))) continue;
     readOne(p, env, info, { listed: true });
+    if (spoken && /^(?:不用|不必|不需要|先不|已)/.test(p.folded.trim())) continue;
     if (actions && !isAction(p.folded)) continue; // 「今日目標：保持微笑」
     last = env.add((verb && !isAction(p.folded) ? verb : '') + nameOf(p), trimSpan(env.src, from, from + part.length), info);
   }

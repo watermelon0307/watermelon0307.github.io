@@ -15,7 +15,7 @@ export async function readPrinted(photo,active){
 
 // 同一批勾選的圖片共用繁中、英文資料和一個辨識程序。每張獨立檢查時限與信心分數。
 // 不跨批、分頁或帳號共用，離開或停止後不再取下一張。
-export async function readPrintedPages(photos,active,progress=()=>{}){
+export async function readPrintedPages(photos,active,progress=()=>{},boxes=null){
   if(!active()||!photos.length)return [];
   let worker,ended=false,stop,timer;
   const cancel=new Promise((resolve,reject)=>{
@@ -42,11 +42,19 @@ export async function readPrintedPages(photos,active,progress=()=>{}){
     });
     if(ended){await w.terminate();return [];}
     worker=w;
-    for(const [i,photo] of photos.entries()){
+    for(const [i,source] of photos.entries()){
       if(!valid())return [];
       if(i){progress(i);startTimer();}
+      const photo=boxes?await boxes.image(source):source;
+      if(!valid())return [];
       if(!photo?.size||photo.size>25000000){texts.push(null);continue;}
-      const result=await w.recognize(photo);
+      const result=boxes?await w.recognize(photo,{}, {text:true,blocks:true}):await w.recognize(photo);
+      if(boxes){
+        if(!valid())return [];
+        // 逐張只留符合條件的位置，不把私人文字放進畫面、歷史或下一張辨識。
+        texts.push(boxes.read(result.data,i));
+        continue;
+      }
       if(!valid())return [];
       const {text,confidence}=result?.data||{};
       texts.push(typeof text==='string'&&text.trim()&&confidence>=30&&text.length<=50000?text.trim():null);

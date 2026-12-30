@@ -164,6 +164,8 @@ function Pop({ l, closing }) {
 function Sheet({ l, closing }) {
   const box = useRef(), g = useRef({}), phone = isPhone.value, side = l.side && !phone, center = (l.center || !l.side) && !phone;
   useEffect(() => { const el = box.current; if (!el) return; const a = el.querySelector('[data-auto],[autofocus]'); if (!phone && !l.closing && stack.peek().at(-1)?.id===l.id && !el.contains(document.activeElement)) (a || el).focus({ preventScroll: true }); }, []);
+  // 私密表單不能在退場期間重繪舊值，例如剛隱藏金額又立即顯示。歷史與焦點仍由 closeLayer 收尾。
+  if (closing && l.privateArea) return null;
   // 手機：抓著上緣往下拖就關閉
   const down = (e) => { if (!phone) return; const o = g.current; o.y = e.clientY; o.t = e.timeStamp; o.d = 0; e.currentTarget.setPointerCapture(e.pointerId); box.current.style.transition = 'none'; };
   const move = (e) => { const o = g.current; if (o.y == null) return; o.d = Math.max(0, e.clientY - o.y); box.current.style.transform = `translateY(${o.d}px)`; };

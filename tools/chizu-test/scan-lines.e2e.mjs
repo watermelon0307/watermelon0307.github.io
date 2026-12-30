@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {withBrowser,overflow} from './browser.mjs';
 
-// 影像工作室只帶入已勾選的文字，不把圖片名稱或未選頁面的內容帶入收支。
+// 影像工具只帶入已勾選的文字，不把圖片名稱或未選頁面的內容帶入收支。
 await withBrowser(async({open})=>{
   const p=await open({size:'small',reduced:true,path:'/chizu/#/scan',fixedTime:'2026-12-28T09:00:00+08:00'});
   p.setDefaultTimeout(32000);

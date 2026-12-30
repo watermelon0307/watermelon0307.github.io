@@ -96,7 +96,7 @@ await withBrowser(async({open})=>{
   assert.equal(result[0][0][0],label);
   assert.equal(result[1],0);
   assert.doesNotMatch(result[0][0][1],/不要保留的草稿/);
-  await btn('清空工作室').click();await btn('清空',p).last().click();
+  await btn('清空畫面').click();await btn('清空',p).last().click();
   await app.locator('.im-landing').waitFor();
   assert.deepEqual(p.errors,[]);
   await p.context().close();

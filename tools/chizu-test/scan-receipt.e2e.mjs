@@ -1,4 +1,4 @@
-// 影像工作室沿用收據核對的保護。只傳勾選圖片的文字，不自動把原圖加入錢包。
+// 影像工具沿用收據核對的保護。只傳勾選圖片的文字，不自動把原圖加入錢包。
 import assert from 'node:assert/strict';
 import { withBrowser, overflow } from './browser.mjs';
 

@@ -137,14 +137,20 @@ export function sourcePath(row){
 }
 
 // 工作室已開啟的文件只在這一次查詢中使用，不存檔名或建立全站索引。
-export async function fileAnswer(files,input,signal){
+export async function fileAnswer(files,input,signal,references){
   const {tempDocuments,release}=await import('./files.mjs');
   const rows=tempDocuments(files,me.peek().id);
   try{
     const result=await ask(input,rows,{signal});
     if(!result.rows.length)throw Error('找不到相符的原文。');
-    return result.rows.map(({doc,page,paragraph,quote})=>{
+    return result.rows.map(({doc,page,paragraph,at,quote})=>{
       const index=files.findIndex(f=>f.text===doc.text&&f.name===doc.title);
+      if(references&&index>=0&&doc.text.slice(at,at+quote.length)===quote){
+        // 編輯框的行尾固定為 LF，用換算後的位置回到同一段。重複段落不能從頭搜尋。
+        const from=doc.text.slice(0,at).replace(/\r\n?/g,'\n').length;
+        const text=quote.replace(/\r\n?/g,'\n');
+        references.push({index,page,paragraph,from,to:from+text.length,text});
+      }
       const place=page?' · p.'+page:'';
       return '['+(index+1)+'] '+doc.title+place+' · 第 '+paragraph+' 段\n'+quote;
     }).join('\n\n');

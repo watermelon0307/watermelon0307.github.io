@@ -1,4 +1,5 @@
 import { parseDelimited } from '../../calc/csv.mjs';
+import { compareVersions, versionText } from '../../text/versions.mjs';
 import { summarize } from '../../text/summary.mjs';
 
 export function statistics(text, delimiter) {
@@ -40,7 +41,7 @@ export async function readFile(file, consent = async () => false, canSend, signa
     for (const s of book.sheets.filter(s => !s.hidden)) {
       const csv = toCSV(s, { visible: true, bom: false, as: 'value' });
       stats += `\n${s.name}\n${statistics(csv, ',')}\n`;
-      text += `\n[${s.name}]\n${csv}`;
+      text += (text?'\n':'')+`[${s.name}]\n${csv}`;
     }
   } else if (file.type.startsWith('audio/') || /^(mp3|wav|aac|ogg|m4a|flac|opus)$/.test(ext)) {
     const { transcribe } = await import('../../ai/audio.mjs');
@@ -56,18 +57,17 @@ export async function readFile(file, consent = async () => false, canSend, signa
   } else throw new Error('讀不到這個格式，請改用文字、字幕或截圖。');
   if (!text.trim()) throw new Error('沒有讀到文字，請改附清晰的截圖。');
   if (text.length > 500000) throw new Error('文字超過 50 萬字，請先分段。');
-  return { name, text: text.trim(), stats: stats.trim() };
+  return { name, text, stats: stats.trim() };
 }
 
 export function localReport(files, query = '') {
+  if (files.length === 2 && /比較|比较|比對|比对|差異|差异|對比|对比|不同處|不同处|\b(?:compare|diff|differences?)\b/i.test(query)) {
+    const [a,b]=files;
+    return versionText(compareVersions(a.text,b.text),[a.name,b.name]);
+  }
   const report = files.map(f => {
     const summary = f.stats || summarize(f.text.slice(0, 50000), { mode: 'short' }).text || f.text.slice(0, 600);
     return `**${f.name}**\n\n${summary}${!f.stats && f.text.length > 50000 ? '\n（僅整理前 5 萬字）' : ''}`;
   });
-  if (files.length === 2 && /比較|差異|compare/i.test(query)) {
-    const [a,b] = files.map(f => new Set(f.text.split(/\r?\n/).map(t => t.trim()).filter(Boolean)));
-    const diff = (x,y) => [...x].filter(l => !y.has(l)).slice(0, 20).map(l => '- ' + l.slice(0, 240)).join('\n');
-    report.push('逐行比較（各列前 20 筆）\n\n' + files.map((f,i) => f.name + '\n' + ((i ? diff(b,a) : diff(a,b)) || '沒有獨有的段落')).join('\n\n'));
-  }
   return '本機整理\n\n' + report.join('\n\n');
 }

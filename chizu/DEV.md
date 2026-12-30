@@ -73,12 +73,22 @@
 - 錄音轉文字使用相容連線的 `audioModel`。`audioFormat` 可選 `json` 或 `text`，預設 `verbose_json`。未指定 `ai.route.audio` 才使用第一個可用的語音模型，`off` 停用，指定 ID 不可用時維持停用。確認目標後不得轉送或改用別家。先核對額度。傳送前和接收後須重新檢查服務、帳號、原檔與權限。只用語音的連線不加入聊天模型清單。
 - 單元測試使用 `speech-capture`、`voice-studio`。端對端測試使用 `speech`、`voice-review`、`voice-hands-free`、`voice-language`、`dictation-pages`、`voice-record`、`voice-consent`、`voice-models`、`voice-routing`、`voice-lines` 和 `voice-studio`。測試用模擬麥克風、合成靜音與攔截的服務回應，實機支援程度仍須單獨驗證。
 
-### 影像與文件工作室
+### 影像工具與文件工作室
 
 - `core/workspace.mjs` 把暫存綁定工作分頁、視窗和帳號。關閉分頁、換人、停用或離開超過 15 分鐘就清除。只放在記憶體，勿把工作中的檔案或文字寫進路由、設定或診斷。跨工作室文字由 `media/transfer.mjs` 一次性交接，限同帳號、五分鐘、上限五份。
 - `scan/image.mjs` 只複製解碼後的可見像素，長邊最多 2400 px。輸入圖片上限 32 MB，工作區上限 24 張、64 MB，影片只引用本機檔案。裁切向內取整、遮蔽向外取整並留一像素保護邊。輸出 PDF 用重新編碼的 JPEG，不加原文層。播放器離開可見範圍時，WebKit 可能回報已定位卻畫不出影格，因此擷取使用短暫掛載的獨立解碼器。
 - `ai/scan.mjs` 的 `withSource` 同時檢查來源、身分、服務與讀取權限，確認後取金鑰及送出前還要重查。模型、帳號或讀取規則一變即終止舊操作。已送達外部服務的內容無法撤回。裝置批次辨識每批只初始化一次引擎，失敗頁保留舊文字，取消後不採納晚到的結果。
 - `scan-*.e2e.mjs` 涵蓋遮罩與反向拖曳的實際像素、影片取樣和時間碼、一次截圖、對話草稿、待辦與核對收據。影片為測試自製的三段純色靜音片。`studio-sources.e2e.mjs` 驗證多份來源、送出範圍、撤權和逐字稿交接。設定 `CHIZU_TESS_FILES` 指向已打包的 `vendor/tesseract` 可在 `receipt-engine.e2e.mjs` 驗證實際辨識。
+
+### 長圖拼接
+
+- `#/scan?tool=stitch` 從 `modules/scan/view.mjs` 按需載入。`core/handoff.mjs` 的一次性代碼綁定身分和開啟中的模組，影像工具只交接勾選的可見影像。不要把檔案內容、來源名稱或 OCR 文字放進網址。`useBare` 只在主頁單獨編輯時隱藏底欄。
+- `modules/scan/stitch/input.mjs` 最多 80 張、合計 192 MB，單張 32 MB、4,800 萬像素、單邊 100,000 px。滾動錄影逐次取樣，用同一個比對器檢查前進與反向捲動。單幀最多 1,600 萬像素。手機可能先碰到自己的解碼上限。
+- `analyse.mjs` 以原列取樣，在 worker 比對，無法啟用才在主執行緒逐組處理。單邊超過 16,384 px 時不自動比對該軸。`layout.mjs` 的圖片位置、裁切、接縫與遮罩皆用原圖像素。預覽與輸出共用 `paint.mjs`，實色遮罩最後合成。處理圖片時只保留區域和標籤，偵測候選預設不勾選。
+- 切片內容每片最多 1,200 萬像素和 14,000 px 邊長，銳化另用相鄰列。輸出最多 320 片、4.8 億像素、8 倍放大，累計編碼圖片上限 256 MB。下載不包含原始文件、檔名或編輯狀態。
+- `stitch/masks.mjs` 只在套用時按已比對的位移投影到相鄰來源，固定列與正文分開。各區域的關聯識別碼讓移除和復原保持一致。輸出與縮圖使用相同遮罩，不能用未處理的縮圖代替。
+- 編輯歷史只在這次工作區。使用者同意另存的版本由 `library.mjs` 以 `stitch:v1` 分帳號存到本機，圖檔二進位資料、索引及設定在同一筆交易寫入或移除。草稿可還原來源，相簿只保留合成圖。兩者不進入筆記、記憶、AI 或同步資料。
+- `node --test tools/chizu-test/stitch-*.test.mjs` 檢查比對、位置與遮罩。`stitch-output.e2e.mjs` 做逐像素驗證，另跑 `stitch-ui`、`stitch-library`、`stitch-transfer`、`stitch-detection` 四支瀏覽器測試。指定 `CHIZU_TESS_FILES` 可加跑實際繁中、英文 WASM 定位。
 
 ### 對話查筆記與確認變更
 
