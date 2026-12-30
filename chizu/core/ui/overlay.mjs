@@ -69,7 +69,24 @@ export const hasLayer = () => stack.value.some((l) => !l.closing);
 
 export function sheet(render, opts = {}) { const l = openLayer({ type: 'sheet', render, ...opts }); return { close: l.close, done: l.done }; }
 export const dialog = (render, opts = {}) => sheet(render, { center: true, size: 's', ...opts });
-export const confirm = ({ title, text, ok = '確定', cancel = '取消', danger, icon, body }) => dialog(({ close }) => html`<div class="cz-ask">${icon && html`<span class=${cx('cz-ask-ic', danger && 't-bad')}><${Icon} n=${icon} size=${26} /></span>`}<h3>${title}</h3>${text && html`<p>${text}</p>`}${body}<footer>${cancel && html`<${Btn} onClick=${() => close(false)} data-auto=${danger ? '' : undefined}>${cancel}</${Btn}>`}<${Btn} kind=${danger ? 'danger' : 'primary'} onClick=${() => close(true)} data-auto=${danger ? undefined : ''}>${ok}</${Btn}></footer></div>`, { bare: true }).done.then((v) => !!v);
+export function confirm({ title, text, ok = '確定', cancel = '取消', danger, icon, body, signal }) {
+  if (signal?.aborted) return Promise.resolve(false);
+  const layer = dialog(({ close }) => html`<div class="cz-ask">
+    ${icon && html`<span class=${cx('cz-ask-ic', danger && 't-bad')}><${Icon} n=${icon} size=${26} /></span>`}
+    <h3>${title}</h3>${text && html`<p>${text}</p>`}${body}
+    <footer>
+      ${cancel && html`<${Btn} onClick=${() => close(false)} data-auto=${danger ? '' : undefined}>${cancel}</${Btn}>`}
+      <${Btn} kind=${danger ? 'danger' : 'primary'} onClick=${() => close(true)} data-auto=${danger ? undefined : ''}>${ok}</${Btn}>
+    </footer>
+  </div>`, { bare: true });
+  // 私密來源撤回時連預覽一起關。沿用浮層的返回與焦點清理。
+  const stop = () => layer.close(false);
+  signal?.addEventListener('abort', stop, { once: true });
+  return layer.done.then(v => {
+    signal?.removeEventListener('abort', stop);
+    return !!v && !signal?.aborted;
+  });
+}
 export const alertBox = (title, text, opts) => confirm({ title, text, ok: '知道了', cancel: null, ...opts });
 
 // 只更新啟動期間確實失敗的同站預載，不將目前頁面的帳戶、雜湊或查詢參數帶入請求。

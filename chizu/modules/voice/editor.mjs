@@ -186,7 +186,7 @@ export function Transcript({room,time,player,seek,busy,setHearing,report,upload,
   </section>`;
 }
 
-export function Output({room,busy,summarize,save,translate,review,tasks}){
+export function Output({room,busy,summarize,save,translate,arrange,review,tasks}){
   const data=room.data.value,{rows,title,outline,marks}=data;
   const {text,ready}=useMemo(()=>({text:plain(rows),ready:canExport(rows)}),[rows]),base=safeName(title);
   const brief=useMemo(()=>text.length<=2000&&text.split('\n',33).length<=32,[text]);
@@ -219,6 +219,7 @@ export function Output({room,busy,summarize,save,translate,review,tasks}){
     </div>`}
     <div class="vs-line">
       ${save&&html`<${Btn} kind="primary" icon="note-pencil" disabled=${busy} onClick=${save}>存成筆記</${Btn}>`}
+      ${text&&arrange&&html`<${Btn} icon="file-text" disabled=${busy} onClick=${arrange}>整理逐字稿</${Btn}>`}
       ${text&&translate&&html`<${Btn} icon="translate" disabled=${busy} onClick=${translate}>雙語翻譯</${Btn}>`}
       ${text&&html`<${Btn} disabled=${busy} icon="copy" onClick=${copy}>複製文字</${Btn}>`}
     </div>

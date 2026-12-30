@@ -73,6 +73,13 @@
 - 錄音轉文字使用相容連線的 `audioModel`。`audioFormat` 可選 `json` 或 `text`，預設 `verbose_json`。未指定 `ai.route.audio` 才使用第一個可用的語音模型，`off` 停用，指定 ID 不可用時維持停用。確認目標後不得轉送或改用別家。先核對額度。傳送前和接收後須重新檢查服務、帳號、原檔與權限。只用語音的連線不加入聊天模型清單。
 - 單元測試使用 `speech-capture`、`voice-studio`。端對端測試使用 `speech`、`voice-review`、`voice-hands-free`、`voice-language`、`dictation-pages`、`voice-record`、`voice-consent`、`voice-models`、`voice-routing`、`voice-lines` 和 `voice-studio`。測試用模擬麥克風、合成靜音與攔截的服務回應，實機支援程度仍須單獨驗證。
 
+### 影像與文件工作室
+
+- `core/workspace.mjs` 把暫存綁定工作分頁、視窗和帳號。關閉分頁、換人、停用或離開超過 15 分鐘就清除。只放在記憶體，勿把工作中的檔案或文字寫進路由、設定或診斷。跨工作室文字由 `media/transfer.mjs` 一次性交接，限同帳號、五分鐘、上限五份。
+- `scan/image.mjs` 只複製解碼後的可見像素，長邊最多 2400 px。輸入圖片上限 32 MB，工作區上限 24 張、64 MB，影片只引用本機檔案。裁切向內取整、遮蔽向外取整並留一像素保護邊。輸出 PDF 用重新編碼的 JPEG，不加原文層。播放器離開可見範圍時，WebKit 可能回報已定位卻畫不出影格，因此擷取使用短暫掛載的獨立解碼器。
+- `ai/scan.mjs` 的 `withSource` 同時檢查來源、身分、服務與讀取權限，確認後取金鑰及送出前還要重查。模型、帳號或讀取規則一變即終止舊操作。已送達外部服務的內容無法撤回。裝置批次辨識每批只初始化一次引擎，失敗頁保留舊文字，取消後不採納晚到的結果。
+- `scan-*.e2e.mjs` 涵蓋遮罩與反向拖曳的實際像素、影片取樣和時間碼、一次截圖、對話草稿、待辦與核對收據。影片為測試自製的三段純色靜音片。`studio-sources.e2e.mjs` 驗證多份來源、送出範圍、撤權和逐字稿交接。設定 `CHIZU_TESS_FILES` 指向已打包的 `vendor/tesseract` 可在 `receipt-engine.e2e.mjs` 驗證實際辨識。
+
 ### 對話查筆記與確認變更
 
 - `ai/chat-phrases.mjs` 區分唯讀問句、問候和明確的新增指令。首頁和對話都用 `conversation`，快速建立的短標題規則獨立。日期條件以本機時區的日界線套用在 `updatedAt`，不要用固定毫秒數切日。

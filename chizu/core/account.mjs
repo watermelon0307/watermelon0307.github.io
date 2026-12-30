@@ -27,9 +27,14 @@ export async function token({ fresh } = {}) {
   await config(); if (!window.YowenSupabaseAuth) await loadScript(new URL('yowen-supabase.js', ROOT).href);
   provider ||= window.YowenSupabaseAuth?.create?.(); const r = await provider?.refreshSessionResult?.(); sync(); return r?.token || '';
 }
-export async function api(path, init = {}) {
+export async function api(path, init = {}, beforeSend) {
   const c = await config(); if (!c.ai) throw new Error('官方服務沒有設定');
-  const send = async (fresh) => { const t = await token({ fresh }); if (!t) { const e = new Error('要先登入餘溫帳號'); e.code = 'login'; throw e; } return fetch(c.ai + path, { ...init, headers: { ...init.headers, apikey: c.key, Authorization: 'Bearer ' + t } }); };
+  const send = async fresh => {
+    const t=await token({fresh});
+    if(!t){const e=new Error('要先登入餘溫帳號');e.code='login';throw e;}
+    beforeSend?.();
+    return fetch(c.ai+path,{...init,headers:{...init.headers,apikey:c.key,Authorization:'Bearer '+t}});
+  };
   let r = await send(false); if (r.status === 401) r = await send(true); return r;
 }
 export async function quota() { const r = await api('/quota'); if (!r.ok) throw new Error('目前讀不到額度'); return r.json(); }

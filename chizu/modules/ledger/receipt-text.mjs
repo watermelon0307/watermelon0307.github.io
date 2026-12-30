@@ -86,10 +86,10 @@ export function receiptFromText(input,{base,today,guess=()=>null,localOCR=false}
     if(match){
       let rest=line.slice(match[0].length).replace(/^\s*[:=*]+\s*/,'').trim();
       if(!rest)rest=lines[i+1]||'';
-      // 裝置可能把 NT$ 的符號讀成 S。只在有明確總額標題的數字前接受，
+      // 裝置有時會把 NT$ 讀成 NTS 或 NTS$。只在有明確總額標題的數字前接受，
       // 不更動數字、品名、貼上的內容或不完整的貨幣代碼。
-      const inferred=localOCR&&/^NTS\s*\d[\d,.]*$/.test(rest);
-      const found=money(inferred?'NT$'+rest.slice(3):rest,base,japanese);
+      const inferred=localOCR&&rest.match(/^NTS\$?\s*(\d[\d,.]*)$/);
+      const found=money(inferred?'NT$'+inferred[1]:rest,base,japanese);
       if(found&&(!status||found.explicit)){
         if(inferred)found.inferredTWD=true;
         const bucket=returned||status&&refund.test(status[0])?returns:strong?paid:totals;

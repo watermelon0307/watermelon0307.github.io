@@ -1,5 +1,6 @@
 import {signal,effect} from '../../core/lib.mjs';
 import {me} from '../../core/account.mjs';
+import {openTabFilter} from '../../core/workspace.mjs';
 import {isOn} from '../../core/registry.mjs';
 
 // 音檔和原文只留在分頁記憶體。短暫切去翻譯或模型設定，回來仍可繼續編輯。
@@ -58,6 +59,6 @@ export function leave(room){
   room.timer=setTimeout(()=>forget(room),ttl);
 }
 effect(()=>{
-  const owner=me.value.id, on=isOn('voice');
-  for(const room of rooms.values())if(room.owner!==owner||!on)forget(room);
+  const owner=me.value.id, on=isOn('voice'),visible=openTabFilter();
+  for(const room of rooms.values())if(room.owner!==owner||!on||!visible(room.id))forget(room);
 });

@@ -61,15 +61,28 @@ function prepareWidgets({ currentLayout, miniLayout }) {
   if (firstWidgets.has('health')) preload('modules/health', ['tools', 'widgets', 'parts', 'forms', 'data']);
 }
 // 只提早拿當前頁面會用到的元件。由已知路徑組出網址，不把查詢內容或對話編號送出去。
-const fastViews = new Set(['today','chat','calendar','tasks','agents','voice','settings']);
+const fastViews = new Set(['today','chat','calendar','tasks','agents','voice','settings','scan','media']);
 function prepareStart(id) {
   if (prepared.has(id) || viewReady(id)) return;
   prepared.add(id);
   loadCSS(new URL(`../modules/${id}/style.css`, import.meta.url).href);
-  if(id==='voice'){
+  if(id==='scan'||id==='media'){
+    // 先讓使用者選檔。文件解析、辨識引擎及模型只在需要時載入。
+    preload('core',['workspace']);
+    preload('modules/chat',['media']);
+    preload('ai',['providers','limits','charges','scan']);
+    if(id==='scan'){
+      preload('modules/scan',['module','view','draft','editor','board','film','actions','controls','recognize','image','model']);
+      preload('modules/voice',['transcript']);
+      preload('connect',['print-choice','print-access','photo-text']);
+    }else{
+      preload('modules/media',['module','view','model','processing']);
+      preload('modules/calendar',['draft-loader']);
+    }
+  } else if(id==='voice'){
     // 讓錄音、聽寫和貼上原稿先可用。檔案辨識和筆記編輯等到使用者操作時再載入。
     preload('modules/voice',['module','view','draft','editor','player','transcript','recorder','webm']);
-    preload('core',['speech']);
+    preload('core',['speech','workspace']);
     preload('ai',['audio','providers','limits']);
     preload('modules/chat',['media']);
   } else if(id==='settings'){

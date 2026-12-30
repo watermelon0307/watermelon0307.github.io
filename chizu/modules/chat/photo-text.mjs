@@ -5,7 +5,7 @@ import { isOn, quicks } from '../../core/registry.mjs';
 import { blobs, usePreviewImage } from '../../core/blobs.mjs';
 import { Btn, IconBtn, Img, copyText, sheet, toast } from '../../core/ui.mjs';
 import { PrintChoice } from '../../connect/print-choice.mjs';
-import { readHere } from '../../connect/photo-text.mjs';
+import { readHere, looksPaid } from '../../connect/photo-text.mjs';
 import { current } from './session.mjs';
 import { compose, changeDraft, readable } from './drafts.mjs';
 
@@ -26,10 +26,6 @@ function Original({ row }) {
   const ref = usePreviewImage(row.blob);
   return row.blob ? html`<img ref=${ref} alt="原圖" />` : html`<${Img} id=${row.id} alt="原圖" />`;
 }
-
-// 只提示可能的收據。實際金額、日期、品項與敏感資料一律用錢包既有的規則處理。
-const looksPaid = text => /[0-9０-９]/.test(text) &&
-  /(?:[總总合][計计額额]|[實实]付|付款|支付|退款|收款|金[額额]|發票|发票|收據|收据|合算|total|paid|receipt|refund|합계)/i.test(text.replace(/[ \t　]/g, ''));
 
 function PhotoText({ s, photos, owner, message, close }) {
   const [page, choose] = useState(0), [lines, set] = useState(() => photos.map(() => ''));

@@ -161,9 +161,34 @@ export function keepDraft(s) {
   touched(); persist([old, d.id]);
 }
 
+// 時間碼只跟著本次加入的圖片。移除、改成文字或改變順序時，重新編號或一起移除。
+// 以物件身分連結，不靠附件名稱猜測。傳給模型的文件不含草稿裡的識別碼。
+const timelines=new WeakMap();
+export function timingDocument(images,clocks) {
+  const times=new Map();
+  images.forEach((row,i)=>{if(clocks[i])times.set(row.id,clocks[i]);});
+  if(!times.size)return;
+  const doc={name:'畫面時間',text:''};
+  timelines.set(doc,times);
+  return alignTimes(doc,images);
+}
+function alignTimes(doc,images){
+  const times=timelines.get(doc);
+  if(!times)return doc;
+  const stamps=images.flatMap((p,i)=>times.has(p.id)?['['+(i+1)+'] '+times.get(p.id)]:[]);
+  if(!stamps.length)return;
+  const text=stamps.join('\n');
+  if(text===doc.text)return doc;
+  const next={name:doc.name,text};
+  timelines.set(next,times);
+  return next;
+}
+
 export function changeDraft(s, patch) {
   const d = compose(s);
   const was = d.data.peek(), next = { ...was, ...patch };
+  if(next.imgs!==was.imgs&&next.docs.some(x=>timelines.has(x)))
+    next.docs=next.docs.map(x=>alignTimes(x,next.imgs)).filter(Boolean);
   if (!s.temporary) {
     if (owner !== me.peek().id || (s.id && !readable(store.peek(s.id)))) return;
     keepDraft(s);

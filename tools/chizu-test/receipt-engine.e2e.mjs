@@ -2,27 +2,39 @@
 // 預設以替身檢查外掛介面。可指定 CHIZU_TESS_FILES 指向 Android 已打包的 vendor/tesseract，跑真實 WASM。
 import {withBrowser} from './browser.mjs';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 const dir=process.env.CHIZU_TESS_FILES;
 const receipt=['Merchant: Moon Market','2026-12-26 14:20','Stationery       120','Postcard          30','Total: TWD 150'];
 const pack=/^(tesseract\.min\.js|worker\.min\.js|core\/tesseract-core(?:-simd)?-lstm\.wasm\.js|lang\/(?:chi_tra|eng)\.traineddata\.gz)$/;
 
+// Firefox 的專用 worker 不一定經過 Playwright 的 route，直接在同源測試伺服器供應打包資源。
+const got=[],errors=[];
+function respond(path,req,res){
+  const root='/vendor/tesseract/';
+  if(!path.startsWith(root))return false;
+  const name=path.slice(root.length);
+  if(!dir||!pack.test(name)||req.method!=='GET'){
+    errors.push(path);res.writeHead(404);res.end();return true;
+  }
+  const data=readFileSync(join(dir,name));
+  got.push(name);
+  res.writeHead(200,{'content-type':name.endsWith('.js')?'application/javascript':'application/octet-stream',
+    'content-length':data.length});
+  res.end(data);return true;
+}
+
 await withBrowser(async({browser,url})=>{
   const host=await browser.newPage({viewport:{width:440,height:880},locale:'zh-TW',timezoneId:'Asia/Taipei',serviceWorkers:'block'});
   host.setDefaultTimeout(30000);
-  const errors=[],got=[],origin=new URL(url).origin;
+  const origin=new URL(url).origin;
   host.on('pageerror',e=>errors.push(e.message));
   await host.context().route('**/*',async r=>{
     const u=new URL(r.request().url());
     if(u.origin!==origin){errors.push(u.origin);return r.abort();}
     if(u.pathname==='/test-host')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><title>測試</title><body></body>'});
-    if(!u.pathname.startsWith('/vendor/tesseract/'))return r.continue();
-    const path=u.pathname.slice('/vendor/tesseract/'.length);
-    if(!dir||!pack.test(path)){errors.push(path);return r.abort();}
-    got.push(path);
-    return r.fulfill({contentType:path.endsWith('.js')?'application/javascript':'application/octet-stream',body:await readFile(join(dir,path))});
+    return r.continue();
   });
   await host.goto(origin+'/test-host');
   await host.evaluate(text=>{
@@ -114,4 +126,4 @@ await withBrowser(async({browser,url})=>{
   }else assert.deepEqual(got,[]);
   await host.context().close();
   console.log('✓ 網站不下載外部引擎、iOS 介面、Android 子頁轉檔與預覽，'+(dir?'真實 WASM 與語言檔':'使用介面替身'));
-});
+},{respond});
