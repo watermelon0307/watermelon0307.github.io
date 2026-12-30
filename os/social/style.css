@@ -2095,3 +2095,283 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
     opacity: 1;
   }
 }
+
+/* Shared icon palette for friend folders, arranged for one-handed editing. */
+#social .group-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+}
+#social .group-name > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+#social .group-name .tile {
+  width: 34px;
+  height: 34px;
+}
+#social .group-name .tile svg {
+  width: 19px;
+  height: 19px;
+}
+#social .group-grip {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 24px;
+  margin-left: -7px;
+  touch-action: none;
+  cursor: grab;
+  color: var(--muted);
+}
+#social .group-moving {
+  opacity: 0.56;
+}
+#social .group-drop {
+  background: var(--highlight);
+  border-radius: 12px;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+#social .group-style {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#social .group-style .line {
+  gap: 10px;
+}
+#social .group-style .field {
+  flex: 1;
+  width: 0;
+  margin: 0;
+}
+#social .group-icons,
+#social .group-tones {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+#social .group-tones {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 0 3px;
+}
+#social .group-icon,
+#social .group-tone {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 37px;
+  border-radius: 12px;
+  color: var(--muted);
+}
+#social .group-icon[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+#social .group-tone span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: var(--tint);
+  color: #fff;
+  border-radius: 50%;
+}
+.wk-night #social .group-tone span {
+  background: var(--pastel);
+  color: #14243d;
+}
+#social .group-tone[aria-pressed='true'] span {
+  outline: 1px solid var(--muted);
+  outline-offset: 3px;
+}
+#social .group-tone[aria-pressed='false'] svg {
+  display: none;
+}
+#social .group-tone svg {
+  stroke-width: 2.7;
+}
+#social .inside:has(.group-style) .picker {
+  height: min(33dvh, 290px);
+}
+#social .inside:has(.group-style) > .primary {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 0 0 6px var(--c-sheet);
+}
+#social .request {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px;
+  background: var(--paper);
+  margin: 10px 0;
+}
+#social .request-interests {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#social .request-interests .tag {
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 9px;
+}
+#social .request .line > .action {
+  flex: none;
+}
+@media (max-width: 410px) {
+  #social .group-sort {
+    gap: 2px;
+  }
+  #social .group-sort .action {
+    width: 34px;
+    height: 38px;
+  }
+  #social .group-sort .group-name {
+    gap: 6px;
+    font-size: 14px;
+  }
+  #social .group-sort .group-name .tile {
+    width: 31px;
+    height: 31px;
+  }
+}
+
+#social .sample-cover {
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--highlight) url(stars/art/atlas.webp) 0 0 / 400% auto no-repeat;
+}
+#social .sample-cover.create {
+  background-position: 66.66% 0;
+}
+#social .sample-cover > div {
+  color: #fff;
+  padding: 54px 16px 14px;
+  background: linear-gradient(180deg, transparent, #112338ab);
+}
+#social .sample-cover :is(h2, small) {
+  color: inherit;
+}
+#social .sample-cover h2 {
+  font-size: 20px;
+  letter-spacing: 0.055em;
+  margin: 0 0 3px;
+}
+#social .sample-members {
+  display: flex;
+  gap: 10px;
+  overflow: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+#social .sample-member {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  flex: none;
+  width: 48px;
+  scroll-snap-align: start;
+}
+#social .sample-member small {
+  max-width: 48px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#social .notice-summary .copy small {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+#social .sample-cover + .row {
+  padding-inline: 6px;
+  border-bottom: 1px solid var(--line);
+}
+#social .inside > textarea.field {
+  min-height: 125px;
+  width: 100%;
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+#social .inside:has(.composer-quick) {
+  padding-top: 10px;
+  padding-bottom: 14px;
+}
+#social .chat .incoming {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+#social .chat .incoming > .room {
+  flex: none;
+  min-height: 0;
+}
+#social .chat .incoming .room :is(.avatar, .tile, .room-art) {
+  width: 36px;
+  height: 36px;
+}
+#social .chat :is(.own, .incoming) {
+  flex: none;
+}
+#social .chat .incoming .bubble {
+  border-radius: 5px 15px 15px;
+  max-width: 100%;
+  margin-top: 4px;
+  border: 1px solid var(--line);
+}
+#social .chat .bubble {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#social .chat .own .bubble {
+  border-radius: 15px 15px 5px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--paper));
+  color: var(--ink);
+}
+#social .composer-quick {
+  margin: 6px 0 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#social .composer-quick > small {
+  font-size: 12px;
+}
+#social .composer-quick .action[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+#social .quick-face:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  font-size: 20px;
+  border-radius: 15px;
+  background: var(--highlight);
+}
+#social .quick-face button {
+  padding: 7px 0;
+  min-height: 40px;
+}
+#social .quick-face button:is(:focus-visible, :hover) {
+  background: var(--paper);
+  border-radius: 12px;
+}
+#social .group-name:focus-visible {
+  outline-offset: 1px;
+  border-radius: 10px;
+}
+@media (max-width: 350px) {
+  #social .quick-face:not([hidden]) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #social .composer-quick > small {
+    font-size: 11px;
+  }
+}

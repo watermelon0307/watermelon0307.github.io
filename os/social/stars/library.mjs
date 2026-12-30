@@ -19,27 +19,82 @@ function database() {
     req.onerror = () => reject(req.error);
   });
 }
-async function change(ctx, kind, fn) {
+async function query(ctx, write, read) {
   let db;
   try {
     db = await database();
     if (!ctx.valid()) return [];
     return await new Promise((resolve, reject) => {
-      const transaction = db.transaction('media', fn ? 'readwrite' : 'readonly');
+      const transaction = db.transaction('media', write ? 'readwrite' : 'readonly');
       const store = transaction.objectStore('media');
       const user = ctx.storageKey;
-      if (fn) fn(store, user);
-      const result = store.index('byUser').getAll([user, kind]);
-      transaction.oncomplete = () => resolve(result.result.sort((a, b) => a.added - b.added));
       transaction.onabort = () => reject(transaction.error);
+      try {
+        write?.(store, user);
+        const result = read(store, user);
+        transaction.oncomplete = () => resolve(result.result);
+      } catch (error) {
+        transaction.abort();
+        reject(error);
+      }
     });
   } catch (e) {
     throw new Error(
-      e.name === 'QuotaExceededError' ? '儲存空間不足，請先移除一些檔案' : '這個瀏覽器未開放本機媒體儲存。',
+      e?.name === 'QuotaExceededError' ? '儲存空間不足，請先移除一些檔案' : '這個瀏覽器未開放本機媒體儲存。',
+      { cause: e },
     );
   } finally {
     db?.close();
   }
+}
+async function change(ctx, kind, write) {
+  const list = await query(ctx, write, (store, user) => store.index('byUser').getAll([user, kind]));
+  return list.sort((a, b) => a.added - b.added);
+}
+
+// Some WebKit storage modes accept IndexedDB records, but reject Blob writes.
+// Keep the fast Blob path for existing collections. The fallback parts omit
+// "kind" so listing a playlist never copies all the audio into memory.
+const partSize = 2 * 1024 * 1024;
+const partRange = (user, id) => IDBKeyRange.bound([user, id + ':'], [user, id + ':\uffff']);
+async function importFiles(ctx, kind, files) {
+  const now = Date.now();
+  const entries = files.map((file, i) => ({
+    kind,
+    id: crypto.randomUUID(),
+    added: now + i / 1000,
+    name: file.name.replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 120) || '未命名',
+    blob: file.slice(0, file.size, file.type),
+  }));
+  try {
+    return await change(ctx, kind, (store, user) => {
+      for (const entry of entries) store.add({ ...entry, user });
+    });
+  } catch (e) {
+    if (!['DataCloneError', 'UnknownError', 'DataError', 'NotSupportedError'].includes(e.cause?.name))
+      throw e;
+  }
+  const rows = [];
+  for (const { blob, ...entry } of entries) {
+    if (!ctx.valid()) return [];
+    rows.push({ ...entry, type: blob.type, size: blob.size });
+    for (let offset = 0; offset < blob.size; offset += partSize) {
+      const data = await blob.slice(offset, offset + partSize).arrayBuffer();
+      rows.push({ id: entry.id + ':' + String(offset).padStart(16, '0'), data });
+    }
+  }
+  return change(ctx, kind, (store, user) => {
+    for (const row of rows) store.add({ ...row, user });
+  });
+}
+async function assemble(ctx, item) {
+  const rows = await query(ctx, null, (store, user) => store.getAll(partRange(user, item.id)));
+  const blob = new Blob(
+    rows.map((row) => row.data),
+    { type: item.type },
+  );
+  if (blob.size !== item.size) throw new Error('無法讀取本機檔案，請重新加入。');
+  return blob;
 }
 
 export async function clearKeepsakes(ctx) {
@@ -58,19 +113,7 @@ function choose(ctx, kind, added) {
     try {
       if (files.some((file) => !file.size || !formats[kind].split(',').includes(file.type)))
         throw new Error('請選擇可讀取的' + (kind === 'music' ? '音訊' : '照片') + '檔案。');
-      const time = Date.now();
-      const list = await change(ctx, kind, (store, user) => {
-        files.forEach((file, n) =>
-          store.add({
-            user,
-            kind,
-            id: crypto.randomUUID(),
-            added: time + n / 1000,
-            name: file.name.replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 120) || '未命名',
-            blob: file.slice(0, file.size, file.type),
-          }),
-        );
-      });
+      const list = await importFiles(ctx, kind, files);
       if (ctx.valid()) added(list);
     } catch (e) {
       if (ctx.valid()) toast(e.message);
@@ -78,7 +121,11 @@ function choose(ctx, kind, added) {
   };
   browse.click();
 }
-const remove = (ctx, kind, item) => change(ctx, kind, (store, user) => store.delete([user, item.id]));
+const remove = (ctx, kind, item) =>
+  change(ctx, kind, (store, user) => {
+    store.delete([user, item.id]);
+    if (!item.blob) store.delete(partRange(user, item.id));
+  });
 
 export function keepsakes(ctx) {
   const player = el('audio');
@@ -94,7 +141,10 @@ export function keepsakes(ctx) {
     url,
     disposed = false,
     details;
-  let urls = [];
+  let urls = [],
+    playRequest = 0,
+    albumVersion = 0,
+    observer;
   const alive = () => !disposed && ctx.valid();
   const release = () => {
     player.pause();
@@ -104,6 +154,8 @@ export function keepsakes(ctx) {
     player.load();
   };
   const clearPhotos = () => {
+    albumVersion++;
+    observer?.disconnect();
     for (const u of urls) URL.revokeObjectURL(u);
     urls = [];
   };
@@ -123,31 +175,35 @@ export function keepsakes(ctx) {
       });
     }
   }
-  function load(next) {
+  function select(next) {
     if (track?.id !== next?.id) release();
     track = next;
-    if (!track || url) {
-      sync();
-      return;
-    }
-    url = URL.createObjectURL(track.blob);
-    player.src = url;
     sync();
   }
   function update(list) {
     if (!alive()) return;
     tracks = list;
-    load(list.find((item) => item.id === track?.id) || list[0]);
+    select(list.find((item) => item.id === track?.id) || list[0]);
   }
-  function toggle(item) {
+  async function toggle(item) {
     if (!alive()) return;
     if (!tracks.length) return playlist();
     const next = item?.id ? item : track;
     if (track?.id === next?.id && !player.paused) return player.pause();
-    load(next);
-    player.play().catch(() => {
-      if (alive() && track === next && player.paused) toast('無法播放，請確認瀏覽器支援此音訊格式。');
-    });
+    select(next);
+    const token = ++playRequest;
+    try {
+      if (!url) {
+        const blob = next.blob || (await assemble(ctx, next));
+        if (!alive() || track !== next || playRequest !== token || ctx.paused) return;
+        url = URL.createObjectURL(blob);
+        player.src = url;
+      }
+      await player.play();
+    } catch (e) {
+      if (alive() && track === next && playRequest === token && player.paused)
+        toast('無法播放，請確認瀏覽器支援此音訊格式。');
+    }
   }
   player.onplay = player.onpause = sync;
   player.onended = () => {
@@ -202,10 +258,41 @@ export function keepsakes(ctx) {
       if (!alive() || !host.isConnected) return;
       clearPhotos();
       const group = div('st-album');
+      const version = albumVersion;
+      const valid = () => alive() && host.isConnected && version === albumVersion;
+      const fetchers = new WeakMap();
+      if (typeof IntersectionObserver === 'function') {
+        observer = new IntersectionObserver(
+          (entries, current) => {
+            for (const entry of entries)
+              if (entry.isIntersecting && valid()) {
+                current.unobserve(entry.target);
+                fetchers
+                  .get(entry.target)?.()
+                  .catch(() => {});
+              }
+          },
+          { rootMargin: '250px' },
+        );
+      }
       for (const item of items.toReversed ? items.toReversed() : items.slice().reverse()) {
-        const src = URL.createObjectURL(item.blob);
-        urls.push(src);
-        const show = () =>
+        const thumb = el('img');
+        thumb.decoding = 'async';
+        thumb.loading = 'lazy';
+        thumb.alt = item.name;
+        let pending;
+        const read = () =>
+          (pending ??= (async () => {
+            const blob = item.blob || (await assemble(ctx, item));
+            if (!valid()) return;
+            const src = URL.createObjectURL(blob);
+            urls.push(src);
+            thumb.src = src;
+            return src;
+          })());
+        const show = async () => {
+          const src = await read();
+          if (!src || !valid()) return;
           ctx.sheet('相冊', [
             div(
               'st-content',
@@ -228,7 +315,15 @@ export function keepsakes(ctx) {
               ),
             ),
           ]);
-        group.append(button('st-photo', '查看 ' + item.name, show, img(src, item.name)));
+        };
+        const tile = button('st-photo', '查看 ' + item.name, show, thumb);
+        group.append(tile);
+        if (observer) {
+          fetchers.set(tile, read);
+          observer.observe(tile);
+        } else {
+          queueMicrotask(() => read().catch(() => {}));
+        }
       }
       host.replaceChildren(
         items.length
@@ -260,7 +355,10 @@ export function keepsakes(ctx) {
     desk,
     album,
     clearPhotos,
-    pause: () => player.pause(),
+    pause: () => {
+      playRequest++;
+      player.pause();
+    },
     dispose: () => {
       disposed = true;
       player.onplay = player.onpause = player.onended = null;

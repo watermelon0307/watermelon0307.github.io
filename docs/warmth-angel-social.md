@@ -32,7 +32,7 @@
 
 合計 **100,568 筆可選項目**，不含 427 個分類節點。按標準化名稱計算，基礎標籤有 5,036 種。相同名稱可能分屬不同分類。95,400 筆圖鑑資料使用不同的 Wikidata 識別碼。名稱索引沒有附帶作品、音源、歌詞或年齡評級。詳見[來源、範圍與更新方式](../os/social/stars/index/README.md)。
 
-可使用繁中、簡中、日文與英文查找基礎興趣。專有名稱保留作品原名或收錄的譯名。搜尋在裝置完成。七份字典只在開啟圖鑑或搜尋相關分類時讀取同源公開檔案。支援瀏覽器完成快取後可離線查找。若尚未下載或儲存空間不足，仍能使用基礎興趣。伺服器驗證每個已存項目的完整識別碼和標準名稱。
+在標籤編輯頁底部切換繁體中文、簡體中文、日文或英文。這項偏好只存在目前的瀏覽器，切換不影響順序與展示設定。四種語言的基礎興趣皆可搜尋，常見別名、大小寫、日文假名和全半形共用比對規則。搜尋同一個標籤的不同名稱只計一項。專有名稱保留作品原名或收錄的譯名。搜尋在裝置完成。七份字典只在開啟圖鑑或搜尋相關分類時讀取同源公開檔案。支援瀏覽器完成快取後可離線查找。若尚未下載或儲存空間不足，仍能使用基礎興趣。伺服器驗證每個已存項目的完整識別碼和標準名稱。
 
 ### 適齡與可見性
 
@@ -91,18 +91,18 @@
 ```sh
 node tools/stars-test/seed.mjs
 node tools/stars-test/index-seed.mjs
-for test in access profile planet boundaries directory topic orbit stage reconcile appearance
+for test in access profile planet boundaries directory topic orbit stage reconcile appearance language
 do
   node "tools/stars-test/$test.test.mjs" || exit 1
 done
 node tools/stars-test/performance.mjs
 node tools/echo-test/transactional.mjs --stars
-for test in guest interests access offline themes route people conflicts stage appearance
+for test in guest interests access offline themes route people conflicts stage appearance language pages
 do
   node "tools/stars-test/$test.e2e.mjs" || exit 1
 done
 ```
 
-預設使用本機服務與測試音訊。語音測試需要支援 AudioWorklet 與隔離合成音源的瀏覽器。可另設 `POSTGREST_BIN` 執行 [ECHO HTTP 測試](../tools/echo-test/http-race.test.mjs)。傳入 `--stars` 會額外在本機的暫存資料庫，以 32 個各選滿 50 項興趣的合成帳號進行一分鐘的並行收發、重試與清理測試。這個腳本只使用本機 Unix socket 和回送位址，不能指定外部目標。
+預設使用本機服務與測試音訊。在安裝對應 Playwright 瀏覽器後，可設定 `ECHO_RECEIVER=webkit` 或 `ECHO_RECEIVER=firefox` 重跑 `language.e2e.mjs` 及 `pages.e2e.mjs`。設定 `STAR_BYTES_ONLY=1` 重跑後者，可檢查瀏覽器不接受 Blob 時的二進位分段儲存、讀取與清除。語音測試需要支援 AudioWorklet 與隔離合成音源的瀏覽器。可另設 `POSTGREST_BIN` 執行 [ECHO HTTP 測試](../tools/echo-test/http-race.test.mjs)。傳入 `--stars` 會額外在本機的暫存資料庫，以 32 個各選滿 50 項興趣的合成帳號進行一分鐘的並行收發、重試與清理測試。這個腳本只使用本機 Unix socket 和回送位址，不能指定外部目標。
 
 正式驗收工作流程僅能由授權者手動啟動，固定每次 1、2、4 組隔離交易，總上限 175 次 RPC。每份測試檔案均驗證 50 項的順序與隱私狀態。預檢包括資料表權限、連線餘量、身分建立觸發器與圖鑑筆數。遇到逾時或超過延遲門檻會停止，不擴大壓力。測試結果只代表指定環境與樣本，不能當成容量保證。

@@ -1,7 +1,7 @@
 // Resolve concurrent profile edits only after a version conflict. The returned
 // proposal stays in memory for review. The caller never retries a write for the
 // user. Never opt a tag, profile or invitation back in during reconciliation.
-import { titleOf, maxInterests, tagKey } from './catalog.mjs';
+import { titleOf, maxInterests, selectionKey } from './catalog.mjs';
 
 const fields = {
   alias: '星友暱稱',
@@ -72,7 +72,7 @@ export function reconcile(base, draft, latest) {
     if (
       current.has(id) ||
       current.size >= maxInterests ||
-      [...current.keys()].some((k) => tagKey(titleOf(k)) === tagKey(titleOf(id)))
+      [...current.keys()].some((k) => selectionKey(k) === selectionKey(id))
     ) {
       review.push(titleOf(id));
       continue;

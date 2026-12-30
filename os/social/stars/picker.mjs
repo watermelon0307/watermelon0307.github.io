@@ -8,6 +8,7 @@ import {
   searchTags,
   popular,
   selection,
+  selectionKey,
   personal,
   titleOf,
   displayTag,
@@ -45,6 +46,30 @@ const categories = [
   ['together', '交流', 'handshake', 'mint'],
   ['career', '職涯', 'briefcase', 'sand'],
 ];
+// Only the small grid uses these captions. The full category name stays
+// in the picker sheet, result heading, accessible name and search index.
+const compactShelves = {
+  acg: ['動漫', '动漫', 'アニメ', 'Anime'],
+  gaming: ['遊戲', '游戏', 'ゲーム', 'Games'],
+  music: ['音樂人', '音乐人', '音楽家', 'Artists'],
+  film: ['影視', '影视', '映像', 'Film & TV'],
+  books: ['書籍', '书籍', '書籍', 'Books'],
+  style: ['風格', '风格', '美学', 'Styles'],
+  travel: ['展館公園', '展馆公园', '旅先', 'Places'],
+};
+const compactEnglish = {
+  photo: 'Photos',
+  language: 'Lang.',
+  aesthetic: 'Styles',
+  calm: 'Self',
+};
+function captionOf(id, title, browse) {
+  const lang = language();
+  if (browse && compactShelves[id]) return compactShelves[id][languages.findIndex(([code]) => code === lang)];
+  if (id === 'tech' && lang === 'ja') return 'テック';
+  if (lang === 'en' && compactEnglish[id]) return compactEnglish[id];
+  return tr(title);
+}
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function animate(node, frames, duration = 180) {
   if (!reduced() && node.animate)
@@ -60,12 +85,9 @@ function spring(node) {
     { transform: 'scale(1)' },
   ]);
 }
-function labelKey(id) {
-  return tags.get(id)?.key || tagKey(titleOf(id));
-}
 const nameOf = (t) => displayTag(t.id);
 function matches(t, id) {
-  return t.id === id || labelKey(t.id) === labelKey(id);
+  return t.id === id || selectionKey(t.id) === selectionKey(id);
 }
 const privateView = (t) => (t.friends ? '雙向好友' : t.show ? '星友卡訪客' : '僅自己');
 const canMatch = (t) => !personal(t.id) && t.phase !== 2 && !t.friends;
@@ -116,7 +138,7 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
   const signal = cleanup.signal;
   workspace.addEventListener('scroll', scrollTools, { passive: true, signal });
   const activeTab = () => tabs.querySelector('button[aria-pressed="true"]');
-  let dragging;
+  let dragging, dismissLimit;
   let openEdit = options?.edit;
   let previous = '';
   search.autocomplete = 'off';
@@ -147,6 +169,7 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
   window.addEventListener('resize', () => positionTab(false), { signal });
   ctx.lifecycle({
     dispose: () => {
+      dismissLimit?.();
       cleanup.abort();
       works.dispose();
       ctx.dialog.removeAttribute('lang');
@@ -221,6 +244,7 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
     return chip;
   }
   function update(added, removed) {
+    if (removed) dismissLimit?.();
     count();
     const old = new Map(
       Array.from(picks.querySelectorAll('[data-picked]'), (node) => [
@@ -290,7 +314,7 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
   }
   function add(id) {
     if (items.length >= max) {
-      toast(tr('最多可選 {n} 項興趣。先移除一項再新增。', max));
+      dismissLimit = toast(tr('最多可選 {n} 項興趣。先移除一項再新增。', max));
       return;
     }
     const t = selection(id);
@@ -651,14 +675,23 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
           ),
         );
         let used = 0;
+        const seen = new Set();
         for (const s of active.sections) {
-          const visible = s.tags.slice(0, limit - used);
+          const visible = s.tags
+            .filter((t) => {
+              const key = selectionKey(t.id);
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            })
+            .slice(0, limit - used);
+          if (!visible.length) continue;
           fragment.append(div('st-result-section', el('h3', '', tr(s.title)), chips(visible)));
           used += visible.length;
           if (used >= limit) break;
         }
       }
-      if (hits.length > limit)
+      if (term ? hits.length > limit : new Set(hits.map((t) => selectionKey(t.id))).size > limit)
         fragment.append(
           soft(
             tr('載入更多興趣'),
@@ -733,7 +766,7 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
         const buttons = keys.slice(i, i + 10).map(([id, title, glyph, color]) => {
           const b = selected(tr(title), id === group, () => choose(id, browse), [
             span('tg-box', icon(glyph, 22)),
-            span('', tr(title)),
+            span('tg-category-title', captionOf(id, title, browse)),
           ]);
           b.dataset.category = id;
           b.setAttribute('aria-label', tr('興趣分類') + ' · ' + tr(title));
@@ -769,6 +802,7 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
     ]);
   }
   function draw() {
+    dismissLimit?.();
     page.lang = language();
     const back = action('chevron-left', tr('返回'), ctx.back);
     done.textContent = tr('完成');

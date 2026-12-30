@@ -190,10 +190,14 @@ function postCard(ctx, start, detail = false) {
 export function board(ctx, { planet, filter = 'all', host, topic } = {}) {
   const { api, valid, preview } = ctx;
   const container = host || div('st-content');
+  // A page is requested only on demand. Cards already on screen keep their
+  // own state (votes, saved posts, RSVP) while older results are appended.
+  const seen = new Set();
+  const pageSize = 20;
   let version = 0,
     before,
     cursor,
-    all = [];
+    next;
   const gate = !preview && secured(ctx, '星球內容');
   async function refresh(more = false) {
     if (gate) {
@@ -203,17 +207,35 @@ export function board(ctx, { planet, filter = 'all', host, topic } = {}) {
     const v = ++version;
     try {
       if (!more) {
-        all = [];
+        seen.clear();
+        next = null;
         before = null;
         cursor = null;
         container.replaceChildren(note('正在載入…'));
       }
       const data = await api.planet('list', { planet, data: { filter, cursor, tag: topic }, before });
       if (!valid() || v !== version) return;
-      before = data.at(-1)?.opens || data.at(-1)?.created;
+      before = (!preview && data.at(-1)?.opens) || data.at(-1)?.created;
       cursor = data.at(-1)?.cursor;
-      const seen = new Set(all.map((p) => p.id));
-      all.push(...data.filter((p) => !seen.has(p.id)));
+      const cards = [];
+      for (const item of data) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        const card = postCard(ctx, item);
+        card.classList.add('st-feed-entry');
+        cards.push(card);
+      }
+      if (!more) container.replaceChildren();
+      next?.remove();
+      if (seen.size) {
+        container.append(...cards);
+        // Stop for an exhausted cursor, even if a stale server repeats a full page.
+        if (data.length >= pageSize && cards.length) {
+          next = soft('載入更早內容', () => refresh(true));
+          container.append(next);
+        }
+        return;
+      }
       const action = ['out', 'questions', 'saved', 'following'].includes(filter)
         ? null
         : soft(
@@ -226,14 +248,9 @@ export function board(ctx, { planet, filter = 'all', host, topic } = {}) {
               }),
             'pencil',
           );
-      const moreLink =
-        data.length >= 20 && all.length < 180 ? soft('載入更早內容', () => refresh(true)) : null;
       container.replaceChildren(
-        ...(all.length
-          ? all.map((p) => postCard(ctx, p))
-          : [empty(noContent[filter] || '這裡還沒有動態', '先看看其他星球，或分享你想聊的事。', action)]),
+        empty(noContent[filter] || '這裡還沒有動態', '先看看其他星球，或分享你想聊的事。', action),
       );
-      if (moreLink) container.append(moreLink);
     } catch (e) {
       if (valid() && v === version)
         container.replaceChildren(

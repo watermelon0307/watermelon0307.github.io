@@ -557,7 +557,14 @@ function showFriends() {
       if (i === 'folder')
         box.append(
           ...state.groups.map((g, k) =>
-            row('folder', g.name, g.ids.filter(find).length + ' 人', () => groupView(k)),
+            button(
+              'row',
+              g.name,
+              () => groupView(k),
+              groupMark(g),
+              span('copy', el('b', '', g.name), small(g.ids.filter(find).length + ' 人')),
+              icon('chevron-right', 17),
+            ),
           ),
           row('folder-plus', '管理分組', '新增、編輯與排序', manageGroups),
         );
@@ -687,6 +694,115 @@ function manageStars() {
     [hint('選取要顯示在好友首頁的聯絡人。設定保存在此裝置。')],
   );
 }
+// Only an index into fixed local glyphs and tints is persisted. Link sync
+// still gets the user's chosen group names and members only.
+const groupIcons = [
+  ['folder', '資料夾'],
+  ['palette', '畫筆'],
+  ['book-open', '書本'],
+  ['headphones', '耳機'],
+  ['gamepad-2', '遊戲'],
+  ['camera', '相機'],
+  ['luggage', '行李箱'],
+  ['star', '星星'],
+];
+const groupColors = [
+  ['霧藍', '#3168a8', '#8abafa'],
+  ['櫻粉', '#b54f75', '#ff9ebd'],
+  ['薄荷', '#117869', '#70d8c1'],
+  ['藤紫', '#7954ad', '#bf9ef7'],
+  ['琥珀', '#995d1c', '#ffc574'],
+  ['海洋', '#186785', '#65cced'],
+];
+function groupStyle(source) {
+  const safe = (range, n) => (Number.isInteger(n) && n >= 0 && n < range.length ? n : 0);
+  return { symbol: safe(groupIcons, source?.symbol), tint: safe(groupColors, source?.tint) };
+}
+function groupMark(group) {
+  const { symbol, tint } = groupStyle(group);
+  const mark = tile(groupIcons[symbol][0]);
+  mark.style.setProperty('--tint', groupColors[tint][1]);
+  mark.style.setProperty('--pastel', groupColors[tint][2]);
+  mark.dataset.tint = tint;
+  return mark;
+}
+function groupNameField(field, appearance) {
+  const sample = span('group-sample');
+  const icons = div('group-icons'),
+    tones = div('group-tones');
+  function paint() {
+    sample.replaceChildren(groupMark(appearance));
+    for (const [choices, property] of [
+      [icons, 'symbol'],
+      [tones, 'tint'],
+    ])
+      Array.from(choices.children).forEach((el, i) =>
+        el.setAttribute('aria-pressed', i === appearance[property]),
+      );
+  }
+  groupIcons.forEach(([symbol, label], i) => {
+    icons.append(
+      button(
+        'group-icon',
+        '圖示 ' + label,
+        () => {
+          appearance.symbol = i;
+          paint();
+        },
+        icon(symbol, 18),
+      ),
+    );
+  });
+  groupColors.forEach(([label, tint, pastel], i) => {
+    const b = button(
+      'group-tone',
+      '色彩 ' + label,
+      () => {
+        appearance.tint = i;
+        paint();
+      },
+      span('', icon('check', 14)),
+    );
+    b.style.setProperty('--tint', tint);
+    b.style.setProperty('--pastel', pastel);
+    tones.append(b);
+  });
+  paint();
+  return div('group-style', div('line', sample, field), icons, tones);
+}
+// The grip owns only a deliberate vertical touch drag. Scrolling and the
+// up/down buttons remain available everywhere else.
+function bindGrip(grip, item, index, shift) {
+  let target = null;
+  function reset() {
+    item.classList.remove('group-moving');
+    target?.classList.remove('group-drop');
+    target = null;
+  }
+  grip.onpointerdown = (event) => {
+    if (event.pointerType === 'mouse' || !event.isPrimary) return;
+    grip.setPointerCapture(event.pointerId);
+    item.classList.add('group-moving');
+  };
+  grip.onpointermove = (event) => {
+    if (!grip.hasPointerCapture(event.pointerId)) return;
+    const container = item.parentElement;
+    const { top, bottom } = container.getBoundingClientRect();
+    if (event.clientY < top + 28 || event.clientY > bottom - 28)
+      container.scrollTop += event.clientY < top + 28 ? -14 : 14;
+    target?.classList.remove('group-drop');
+    target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.group-sort');
+    if (target === item || !container.contains(target)) target = null;
+    target?.classList.add('group-drop');
+  };
+  grip.onpointerup = (event) => {
+    if (!grip.hasPointerCapture(event.pointerId)) return;
+    const to = target?.dataset.index;
+    reset();
+    if (to != null) shift(index, Number(to));
+  };
+  grip.onlostpointercapture = grip.onpointercancel = reset;
+}
 function manageGroups() {
   let source;
   const shift = (from, to) => {
@@ -696,9 +812,9 @@ function manageGroups() {
   };
   const list = state.groups.map((g, i) => {
     const item = div(
-      'sort',
-      icon('grip-vertical', 17),
-      button('grow', g.name, () => editGroup(i), g.name),
+      'sort group-sort',
+      span('group-grip', icon('grip-vertical', 17)),
+      button('grow group-name', g.name, () => editGroup(i), groupMark(g), span('', g.name)),
       i > 0 && action('arrow-up', '上移 ' + g.name, () => shift(i, i - 1)),
       i < state.groups.length - 1 && action('arrow-down', '下移 ' + g.name, () => shift(i, i + 1)),
       action('trash-2', '刪除 ' + g.name, () =>
@@ -709,6 +825,8 @@ function manageGroups() {
         }),
       ),
     );
+    item.dataset.index = i;
+    bindGrip(item.firstChild, item, i, shift);
     item.draggable = true;
     item.ondragstart = (e) => {
       source = i;
@@ -723,14 +841,15 @@ function manageGroups() {
     return item;
   });
   sheet('管理好友分組', [
-    hint('自訂分組保存在此裝置。按名稱編輯，拖曳或用箭頭排序。'),
+    hint('分組圖示和色彩只保存在此裝置。'),
     primary('新增分組', () => editGroup(-1), 'folder-plus'),
     list,
   ]);
 }
 function editGroup(i) {
   const g = state.groups[i],
-    field = input('分組名稱', g?.name, 24);
+    field = input('分組名稱', g?.name, 24),
+    appearance = groupStyle(g);
   choose(
     g ? '編輯分組' : '新增分組',
     data.friends,
@@ -739,11 +858,11 @@ function editGroup(i) {
       const name = field.value.trim();
       if (!name || state.groups.some((v, k) => k !== i && v.name === name))
         return toast('請填寫不重複的分組名稱');
-      state.groups.splice(g ? i : state.groups.length, g ? 1 : 0, { name, ids });
+      state.groups.splice(g ? i : state.groups.length, g ? 1 : 0, { name, ids, ...appearance });
       save();
       manageGroups();
     },
-    [field],
+    [groupNameField(field, appearance)],
     manageGroups,
   );
 }
@@ -1219,6 +1338,22 @@ function apply(f) {
     addFriend,
   );
 }
+function commonInterests(request) {
+  // On a real request only use labels already released for this recipient.
+  // Local notes, private tags and contact records never cross this boundary.
+  const demo =
+    preview && request.from.tags?.split(/\s+/).filter((t) => data.me.tags?.split(/\s+/).includes(t));
+  const labels = demo || request.sharedInterests;
+  if (!Array.isArray(labels)) return;
+  const common = [...new Set(labels.filter((t) => typeof t === 'string' && t.trim()))].slice(0, 4);
+  return common.length
+    ? div(
+        'request-interests',
+        small('共同興趣'),
+        common.map((t) => tag('#' + t)),
+      )
+    : null;
+}
 function requests() {
   async function respond(r, accept) {
     if (preview) {
@@ -1250,6 +1385,7 @@ function requests() {
               span('copy', el('b', '', r.from.nickname), small(r.note || '想加你為好友')),
               action('flag', '檢舉', () => report(r.from)),
             ),
+            commonInterests(r),
             div(
               'line',
               button('quiet', '忽略', () => {
@@ -1437,7 +1573,120 @@ async function chatWith(f) {
   }
   openRoom(room);
 }
-function openRoom(r) {
+// Link owns the live chat and file picker. Guest rooms never send or fetch
+// messages. Their notice and text documents stay in the local demo.
+function sampleGroup(room, draft) {
+  if (!preview || room.kind !== '群組') return;
+  const details = ((state.localGroups ??= {})[room.id] ??= { notice: room.notice || '', docs: [] });
+  const members = [data.me, ...(room.members || []).map(find).filter(Boolean)];
+  const again = () => sampleGroup(room, draft);
+  const cover = div(
+    'sample-cover ' + (room.id === 'create' ? 'create' : 'anime'),
+    div('', el('h2', '', room.name), small('本機示範 · ' + members.length + ' 位成員')),
+  );
+  function textField(label, initial = '', max = 2000) {
+    const box = el('textarea', 'field');
+    box.placeholder = label;
+    box.setAttribute('aria-label', label);
+    box.value = initial;
+    box.maxLength = max;
+    return box;
+  }
+  function notice() {
+    const editor = textField('公告內容', details.notice, 500);
+    sheet(
+      '群公告',
+      [
+        editor,
+        primary(
+          '儲存公告',
+          () => {
+            details.notice = editor.value.trim();
+            save();
+            again();
+          },
+          'check',
+        ),
+      ],
+      again,
+    );
+  }
+  function documentSheet(doc) {
+    const title = input('文件名稱', doc?.name, 48);
+    const editor = textField('文件內容', doc?.text);
+    sheet(
+      doc ? '編輯文件' : '新增文字文件',
+      [
+        title,
+        editor,
+        primary(
+          '儲存文件',
+          () => {
+            if (!title.value.trim() || !editor.value.trim()) return toast('請填寫文件名稱和內容');
+            const record = { name: title.value.trim(), text: editor.value.trim() };
+            if (doc) Object.assign(doc, record);
+            else details.docs.unshift(record);
+            save();
+            again();
+          },
+          'check',
+        ),
+        doc &&
+          button('quiet danger', '移除文件', () =>
+            ask('移除文件', '將從本機示範移除「' + doc.name + '」。', '確認移除', () => {
+              details.docs = details.docs.filter((item) => item !== doc);
+              save();
+              again();
+            }),
+          ),
+      ],
+      again,
+    );
+  }
+  sheet(
+    '群組主頁',
+    [
+      cover,
+      button(
+        'row notice-summary',
+        '群公告',
+        notice,
+        tile('bell'),
+        span('copy', el('b', '', '群公告'), small(details.notice || '新增一則公告')),
+        icon('chevron-right', 17),
+      ),
+      section('成員', null, members.length),
+      div(
+        'sample-members',
+        members.map((person) =>
+          button(
+            'sample-member',
+            name(person),
+            () => {
+              if (person === data.me) {
+                close();
+                select('我的');
+              } else profile(person);
+            },
+            avatar(person, 40),
+            small(name(person)),
+          ),
+        ),
+      ),
+      section(
+        '共享文件',
+        action('plus', '新增文字文件', () => documentSheet()),
+        details.docs.length,
+      ),
+      details.docs.length
+        ? details.docs.map((doc) => row('notebook-pen', doc.name, doc.text, () => documentSheet(doc)))
+        : row('notebook-pen', '建立第一份文件', '僅保存在此裝置', () => documentSheet()),
+    ],
+    () => openRoom(room, draft),
+  );
+}
+
+function openRoom(r, draft = '') {
   if (!preview) return link('room=' + r.id);
   if (r.kind === '匿名') {
     if (!state.read.includes(r.id)) state.read.push(r.id);
@@ -1447,10 +1696,34 @@ function openRoom(r) {
   if (!state.read.includes(r.id)) state.read.push(r.id);
   const thread = (state.threads[r.id] ??= []),
     original = [...base.rooms, ...state.rooms].find((v) => v.id === r.id);
-  const field = input('輸入訊息', '', 600);
+  const field = input('輸入訊息', draft, 600);
+  const isGroup = r.kind === '群組';
+  const tools = div('composer-quick');
+  const emojis = div(
+    'quick-face',
+    ['🌙', '🐈', '🌷', '🎧', '☁️', '✨', '💙', '👍'].map((face) =>
+      button('', face, () => {
+        if (field.value.length + face.length <= field.maxLength)
+          field.setRangeText(face, field.selectionStart, field.selectionEnd, 'end');
+        counter();
+        field.focus();
+      }),
+    ),
+  );
+  emojis.hidden = true;
+  const picker = action('flower-2', '表情', () => {
+    emojis.hidden = !emojis.hidden;
+    picker.setAttribute('aria-expanded', !emojis.hidden);
+  });
+  picker.setAttribute('aria-expanded', 'false');
   const chat = div(
     'chat',
-    original?.text && div('bubble', original.text),
+    original?.text &&
+      div(
+        'incoming',
+        span('room', roomAvatar(original)),
+        div('', small(original.time), div('bubble', original.text)),
+      ),
     thread.map((m, i) =>
       div(
         'own',
@@ -1461,7 +1734,7 @@ function openRoom(r) {
           () => {
             thread.splice(i, 1);
             save();
-            openRoom(r);
+            openRoom(r, field.value);
           },
           m.time + ' · 撤回',
         ),
@@ -1477,14 +1750,25 @@ function openRoom(r) {
     });
     save();
     openRoom(r);
-    dialog.querySelector('input').focus();
+    dialog.querySelector('[placeholder="輸入訊息"]')?.focus();
   });
+  chat.setAttribute('role', 'log');
+  const count = small('');
+  const counter = () => (count.textContent = field.value.length >= 500 ? field.value.length + '/600' : '');
+  counter();
+  field.oninput = counter;
+  tools.append(
+    picker,
+    isGroup && button('quiet', '群組主頁', () => sampleGroup(r, field.value), icon('users', 17), '群組主頁'),
+    span('grow'),
+    count,
+    small('本機示範 · 不會送出'),
+  );
   save();
   sheet(r.name + (r.kind === 'AI 角色' ? ' · AI' : ''), [
-    hint('本機示範 · 不會傳送給其他人或 AI。'),
-    r.members && small('成員 · ' + r.members.map(find).filter(Boolean).map(name).join('、')),
     chat,
-    state.notes[r.id]?.messages === false ? hint('已限制私訊。') : pending,
+    tools,
+    state.notes[r.id]?.messages === false ? hint('已限制私訊。') : [emojis, pending],
   ]);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -1800,7 +2084,8 @@ async function directory() {
         if (action === 'view') {
           if (!result.version || result.version !== remote.version)
             return toast('雲端版本已變更，請重新核對');
-          state.groups = result.groups;
+          const preserved = new Map(state.groups.map((g) => [g.name, groupStyle(g)]));
+          state.groups = result.groups.map((g) => ({ ...g, ...preserved.get(g.name) }));
           state.stars = result.stars;
         }
         done(

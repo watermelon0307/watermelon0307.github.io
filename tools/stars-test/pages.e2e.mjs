@@ -15,6 +15,19 @@ const p = await browser.newPage({
   viewport: { width: 390, height: 844 },
   locale: 'zh-TW',
 });
+// WebKit private stores may support ArrayBuffer but reject Blob records.
+// Exercise that path in Chromium too, including an audio track spanning parts.
+const bytesOnly = process.env.STAR_BYTES_ONLY === '1';
+if (bytesOnly) {
+  await p.addInitScript(() => {
+    const insert = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (value, ...args) {
+      if (this.name === 'media' && value.blob instanceof Blob)
+        throw new DOMException('Binary storage only', 'DataCloneError');
+      return insert.call(this, value, ...args);
+    };
+  });
+}
 const errors = [];
 const calls = [];
 p.on('pageerror', (e) => errors.push(e.message));
@@ -36,7 +49,7 @@ const choose = async (name, files) => {
 };
 const image = readFileSync(new URL('../../icons/icon-96.png', import.meta.url));
 function silence() {
-  const b = Buffer.alloc(44 + 16000 * 4);
+  const b = Buffer.alloc(44 + 16000 * (bytesOnly ? 146 : 4));
   b.write('RIFF');
   b.writeUInt32LE(b.length - 8, 4);
   b.write('WAVEfmt ', 8);
@@ -107,12 +120,35 @@ try {
   await click('移除 silence-1');
   await click('移除音樂');
   await visible('1 首 · 僅此裝置');
+  await click('移除 silence-2');
+  await click('移除音樂');
+  await visible('選取自己有權使用的音訊，僅在這台裝置播放。');
   await click('關閉', dialog);
   await click('相冊');
   await click('查看 風景');
   await click('移除照片');
   await click('確認移除');
   await visible('還沒有照片');
+  assert.equal(
+    await p.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open('warmth.angel.keepsakes');
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const tx = req.result.transaction('media');
+            const count = tx.objectStore('media').count();
+            tx.oncomplete = () => {
+              req.result.close();
+              resolve(count.result);
+            };
+            tx.onabort = () => reject(tx.error);
+          };
+        }),
+    ),
+    0,
+    'all media and any split files must be gone',
+  );
   await click('收藏');
   await visible('沒有收藏的內容');
   await click('留言');
@@ -178,12 +214,48 @@ try {
   await click('加入本機示範');
   await visible('畫室裡有一扇窗');
   await fit();
+  // A paginated board must retain earlier controls and any votes/saves.
+  // Use the guest fixture only, with deterministic distinct timestamps.
+  await p.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith('.stars.1'));
+    const data = JSON.parse(localStorage.getItem(key));
+    const example = data.posts.find((post) => post.id === 's1');
+    data.posts = Array.from({ length: 43 }, (_, i) => ({
+      ...example,
+      id: 'fixture' + i,
+      text: '第 ' + (i + 1) + ' 則',
+      created: new Date(Date.now() - i * 60000).toISOString(),
+    }));
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await p.reload();
+  await click('首頁');
+  await click('動態廣場');
+  const entries = p.locator('.st-feed-entry');
+  await entries.nth(19).waitFor({ state: 'attached' });
+  const first = entries.first();
+  await click('收藏', first);
+  await btn('取消收藏', first).waitFor();
+  const oldCard = await first.elementHandle();
+  for (const n of [40, 43]) {
+    await click('載入更早內容');
+    await entries.nth(n - 1).waitFor({ state: 'attached' });
+    assert.equal(await entries.count(), n);
+    assert.equal(await oldCard.evaluate((node) => node.isConnected), true);
+  }
+  assert.equal(await btn('載入更早內容').count(), 0);
+  await entries.last().scrollIntoViewIfNeeded();
+  await visible('第 43 則');
+  await first.scrollIntoViewIfNeeded();
+  await btn('取消收藏', first).waitFor();
+  await oldCard.dispose();
+  await fit();
   assert.deepEqual(errors, []);
   assert.deepEqual(calls, []);
   console.log(
     'PASS',
     engine,
-    'explore to topic, create from search, four community tabs, filters, inbox search, notices and silent stage',
+    'explore to topic, create from search, four community tabs, filters, inbox search, notices, silent stage and retained feed cards',
   );
 } finally {
   await browser.close();

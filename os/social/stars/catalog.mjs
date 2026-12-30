@@ -76,7 +76,7 @@ export const tagKey = (value) =>
     .replace(/[\s\-._／/·・，、:：!]+/g, '');
 const synonyms = {
   動漫: 'acg 二次元 动漫 动画 dongman fanju',
-  音遊: '音游 音乐游戏 rhythm game yinyou',
+  音遊: '音游 音乐游戏 rhythmgame yinyou',
   'J-POP': '日音 日語流行',
   遊戲開發: '游戏开发 gamedev',
   角色創作: '角色创作 oc',
@@ -90,10 +90,10 @@ const synonyms = {
   '崩壞：星穹鐵道': '星鐵 星铁 崩坏星穹铁道 hsr',
   原神: 'genshin yuanshen',
   Minecraft: '我的世界 麥塊 mc',
-  鳴潮: '鸣潮 wuwa wuthering waves',
-  星露谷物語: '星露谷物语 stardew valley',
-  動物森友會: '動物之森 动物森友会 animal crossing',
-  世界計畫: '世界计划 project sekai colorful stage プロセカ hatsune miku',
+  鳴潮: '鸣潮 wuwa wutheringwaves',
+  星露谷物語: '星露谷物语 stardewvalley',
+  動物森友會: '動物之森 动物森友会 animalcrossing',
+  世界計畫: '世界计划 projectsekai colorfulstage プロセカ',
   Roblox: '機器磚塊 罗布乐思',
   '3D 建模': '三维建模 三維建模',
   'AI 角色': 'ai角色聊天',
@@ -109,12 +109,39 @@ const synonyms = {
   日記: '日记 diary',
   手帳: '手帐 手账 journal',
 };
+// Both spellings have existing server IDs. Preserve the saved ID and
+// permissions, but never spend two selection slots on the same concept.
+const equivalent = new Map(
+  [
+    ['泰拉瑞亞', 'Terraria'],
+    ['斯普拉遁', 'Splatoon'],
+    ['崩壞3', '崩壞3rd'],
+    ['太鼓達人', '太鼓之達人'],
+    ['搖滾', 'Rock'],
+    ['爵士', 'Jazz'],
+    ['民謠', 'Folk'],
+    ['靈魂樂', 'Soul'],
+    ['餐桌佈置', '餐桌布置'],
+    ['字卡', '閃卡'],
+    ['侘寂風', '侘寂'],
+    ['蒸氣波', 'Vaporwave'],
+    ['羽毛球', '羽球'],
+    ['太極', '太極拳'],
+    ['後室', 'Backrooms'],
+    ['蒸氣朋克', '蒸汽朋克'],
+  ].map(([name, target]) => [tagKey(name), tagKey(target)]),
+);
 const primaryByName = new Map([...presetTags, ...popular].map((id) => [tagKey(id.split('/')[1]), id]));
 const exact = new Map();
+const searchKey = (s) =>
+  tagKey(s)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC');
 const normalizeNames = (text) =>
   [...names(text).slice(0, 4), ...(names(text)[4] || '').split(' '), ...(synonyms[text] || '').split(' ')]
     .filter(Boolean)
-    .map(tagKey);
+    .map(searchKey);
 let planet;
 for (const row of listing.split('\n')) {
   if (row.startsWith('@')) {
@@ -144,42 +171,56 @@ for (const row of listing.split('\n')) {
   planet.sections.push({ title: section, tags: collection });
 }
 const allTags = Array.from(tags.values());
-for (const item of allTags) {
-  for (const key of names(item.label).slice(1, 4).filter(Boolean).map(tagKey)) {
-    if (!exact.has(key) || (item.primary && exact.get(key).key !== key)) exact.set(key, item);
-  }
+// Canonical labels outrank translations, which outrank search aliases. In
+// particular "drawing" selects 素描 while still finding 插畫 in the list.
+const ordered = allTags.filter((t) => t.primary).concat(allTags);
+for (const item of ordered) {
+  for (const key of names(item.label).slice(0, 4).filter(Boolean).map(searchKey))
+    if (!exact.has(key)) exact.set(key, item);
 }
-export const official = (label) => exact.get(tagKey(label));
+for (const item of ordered) {
+  for (const key of item.aliases) if (!exact.has(key)) exact.set(key, item);
+}
+export const official = (label) => exact.get(searchKey(label));
 export function searchTags(term, group = '') {
-  const tokens = term.trim().split(/\s+/).map(tagKey).filter(Boolean);
+  const tokens = term.trim().split(/\s+/).map(searchKey).filter(Boolean);
   const source = group && category.has(group) ? category.get(group).tags : allTags;
   if (!tokens.length) return source;
   const query = tokens.join('');
-  const rank = [[], [], [], [], []];
+  const rank = [[], [], [], [], [], []];
   for (const t of source) {
     if (!tokens.every((k) => t.q.includes(k))) continue;
     const direct = t.aliases.includes(query);
     const hit = direct
-      ? t.primary || t === exact.get(query)
+      ? t === exact.get(query)
         ? 0
-        : 1
+        : t.primary
+          ? 1
+          : 2
       : t.aliases.some((a) => a.startsWith(query))
-        ? 2
+        ? 3
         : t.aliases.some((a) => a.includes(query))
-          ? 3
-          : 4;
+          ? 4
+          : 5;
     rank[hit].push(t);
   }
   const seen = new Set();
   return rank.flat().filter((t) => {
-    if (seen.has(t.key)) return false;
-    seen.add(t.key);
+    const key = selectionKey(t.id);
+    if (seen.has(key)) return false;
+    seen.add(key);
     return true;
   });
 }
 export const displayTag = (id) => (tags.has(id) ? tr(tags.get(id).label) : titleOf(id));
 export const titleOf = (id) =>
   tags.get(id)?.label ?? workInfo(id)?.label ?? (id.startsWith('custom/') ? id.slice(7) : id);
+export function selectionKey(id) {
+  const known = tags.get(id);
+  const label = known?.label ?? titleOf(id);
+  const key = known?.key || (id.startsWith('custom/') && official(label)?.key) || tagKey(label);
+  return equivalent.get(key) || key;
+}
 export const publicGroup = (id) => tags.get(id)?.group ?? workInfo(id)?.group;
 export const personal = (id) => !publicGroup(id) || publicGroup(id) === 'calm';
 export const flags = ['show', 'match'];

@@ -68,7 +68,22 @@ export function example() {
       ['echo_0', '匿名信箱', '收到一封新的匿名留言', '21:20', 1, '匿名'],
       ['create', '創作者交流中心', '有人分享了一份新作品', '20:45', 0, '群組'],
       ['chuan', '小川', '晚點一起聽歌嗎？', '19:15', 0, '好友'],
-    ].map(([id, name, text, time, unread, kind]) => ({ id, name, text, time, unread, kind })),
+    ].map(([id, name, text, time, unread, kind]) => ({
+      id,
+      name,
+      text,
+      time,
+      unread,
+      kind,
+      ...(id === 'anime' && {
+        members: ['mio_0027', 'sky', 'winter', 'chuan', 'wind'],
+        notice: '本週新番討論，聊劇情前記得標註雷點。',
+      }),
+      ...(id === 'create' && {
+        members: ['moon', 'mio_0027', 'ye'],
+        notice: '本週創作題目是「雨後的城市」。',
+      }),
+    })),
     posts: [
       {
         id: 'morning',
@@ -105,7 +120,7 @@ export function initial(preview) {
     ...state,
     stars: ['chuan', 'mio_0027', 'winter'],
     groups: ['同學', '創作夥伴', '日語學習', '音樂同好', '動漫研究社', '攝影', '旅行', '讀書會'].map(
-      (name, i) => ({ name, ids: [people[i][0], people[i + 1][0]] }),
+      (name, i) => ({ name, ids: [people[i][0], people[i + 1][0]], symbol: i, tint: i % 6 }),
     ),
     accepted: [],
     removed: [],

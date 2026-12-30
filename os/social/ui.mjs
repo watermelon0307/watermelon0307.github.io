@@ -98,7 +98,16 @@ export function toast(message) {
   toastBox.textContent = message;
   toastBox.classList.add('show');
   clearTimeout(timer);
-  timer = setTimeout(() => toastBox.classList.remove('show'), 3000);
+  const current = setTimeout(() => toastBox.classList.remove('show'), 3000);
+  timer = current;
+  // A transient warning can be dismissed as soon as it no longer applies.
+  // Never take down a newer notification from a different view.
+  return () => {
+    if (timer !== current) return;
+    clearTimeout(timer);
+    toastBox.classList.remove('show');
+    timer = undefined;
+  };
 }
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

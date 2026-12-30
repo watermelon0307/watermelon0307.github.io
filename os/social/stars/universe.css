@@ -1860,6 +1860,12 @@ html[data-wos-tone='mint']:not(.wk-night) #social .st-cta {
   box-shadow: none;
   white-space: normal;
 }
+#social .tg-group .tg-category-title {
+  white-space: nowrap;
+}
+#social .st-picker:lang(en) .tg-group .tg-category-title {
+  font-size: clamp(12px, 3.9cqi, 14px);
+}
 #social .tg-group .tg-box {
   width: 44px;
   height: 44px;
@@ -2814,4 +2820,49 @@ html[data-wos-tone='mint']:not(.wk-night) #social .st-cta {
 }
 #social #workspace:has(.tg-deep) {
   scroll-padding-top: calc(var(--barY) + 58px);
+}
+
+/* The browser can skip offscreen post subtrees while keeping text searchable
+   and reachable by keyboard. Reuse measured heights on subsequent scrolls. */
+#social .st-feed-entry {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 204px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #social .st-letter {
+    position: relative;
+    animation: receive-letter 340ms cubic-bezier(0.2, 0.72, 0.28, 1);
+  }
+  #social .st-letter::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 48%;
+    pointer-events: none;
+    clip-path: polygon(0 0, 100% 0, 100% 18%, 50% 100%, 0 18%);
+    background: linear-gradient(165deg, var(--wash), var(--sub));
+    transform-origin: top center;
+    animation: lift-flap 430ms cubic-bezier(0.32, 0.05, 0.16, 0.98) both;
+  }
+  @keyframes receive-letter {
+    from {
+      transform: translateY(9px) scale(0.99);
+      opacity: 0.5;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes lift-flap {
+    from {
+      transform: perspective(650px) rotateX(0);
+      opacity: 0.95;
+    }
+    to {
+      transform: perspective(650px) rotateX(92deg);
+      opacity: 0;
+    }
+  }
 }
