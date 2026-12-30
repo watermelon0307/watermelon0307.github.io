@@ -956,7 +956,7 @@
     function atBoot(task, delay) {
       setTimeout(function () {
         if (!--startupLeft) window.removeEventListener?.('beforeunload', pauseBoot);
-        task();
+        return task();
       }, delay);
     }
     window.addEventListener('beforeunload', pauseBoot, {once:true});

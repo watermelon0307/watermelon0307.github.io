@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises'
 import {setImmediate as settle} from 'node:timers/promises'
 const code=await readFile(new URL('../../os/voice-stream.js',import.meta.url),'utf8')
 
-async function paused(count=32,maxCompleteBytes){
+async function paused(count=32,maxCompleteBytes,options={}){
   const log=[], controller=new AbortController()
   const state={reads:0,cancelled:0,log,controller}
   const body=new ReadableStream({
@@ -43,7 +43,7 @@ async function paused(count=32,maxCompleteBytes){
   const response=new Response(body)
   window.YWVoiceStream.play(audio,response,{
     signal:controller.signal,rate:1,started:record('play'),ended:record('end'),
-    maxCompleteBytes,complete:record('cache'),fallback:record('fallback'),failed:record('failed')
+    maxCompleteBytes,complete:record('cache'),fallback:record('fallback'),failed:record('failed'),...options
   })
   state.source.onsourceopen()
   await settle()
@@ -146,4 +146,32 @@ test('a decoder that fails before the first frame keeps its one-shot fallback ev
     assert.equal(s.log.at(-1)[0],'fallback')
     assert.equal(s.log.at(-1)[1].size,count*8192)
   }
+})
+test('hidden speech drops the optional waveform without interrupting decoder or prefetch',async()=>{
+  for(const late of [false,true]){
+    let keep=late, buffered=0
+    const s=await paused(32,Infinity,{keepComplete:()=>keep,buffered:()=>buffered++})
+    s.audio.onplaying()
+    for(let i=0;i<40 && s.source.readyState!=='ended';i++){
+      if(i===2)keep=false
+      if(s.buffer.updating){
+        s.buffer.updating=false
+        s.buffer.onupdateend()
+      }
+      await settle()
+    }
+    assert.equal(s.source.readyState,'ended')
+    assert.equal(buffered,1)
+    assert.equal(s.log.filter(([k])=>k==='cache'||k==='fallback'||k==='failed').length,0)
+    assert.equal(s.log.filter(([k])=>k==='append').reduce((sum,[,n])=>sum+n,0),32*8192)
+    s.audio.onended()
+    await cleaned(s)
+  }
+})
+test('hidden speech is still recoverable when the player fails before the first frame',async()=>{
+  const s=await paused(32,Infinity,{keepComplete:()=>false})
+  s.audio.onerror()
+  await cleaned(s)
+  assert.equal(s.log.at(-1)[0],'fallback')
+  assert.equal(s.log.at(-1)[1].size,32*8192)
 })

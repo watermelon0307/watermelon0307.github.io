@@ -1817,11 +1817,39 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     //      在音樂頁按「回聊天室邀請」才回來真的送出（「warmth.listen.go」），好感紀錄寫的就是那首歌的真名字。
     //   ② TA 答應的那句：不用設計稿（沈硯）的固定台詞。有設定 AI 就照 TA 的人設產生一句短回覆；沒有 AI／太久沒回就用不帶名字的通用句。
     var YES = ['好啊，我也戴上耳機了。', '好，一起聽。', '嗯，我在聽了。', '好，我這邊也按下播放了。'];
-    var aiOn = null;
-    function hasAI() {
-      if (!aiOn) aiOn = W.api('/api/providers').then(function (p) { return !!(p && p.active && p.active.provider && p.active.provider !== 'mock'); }, function () { return false; });
-      return aiOn;
+    // One read for a burst of banner, translation and listening checks. Cache
+    // only the boolean, never a key or an authorization to perform an action.
+    let availability, probing, freshUntil = 0;
+    function invalidateAI() {
+      freshUntil = 0;
+      const old = probing;
+      probing = null;
+      old?.controller.abort();
     }
+    window.addEventListener('storage', e => {
+      if (!e.key || e.key === 'warmth.ai.rev') invalidateAI();
+    });
+    window.addEventListener('pagehide', invalidateAI);
+    window.addEventListener('wos:discard', invalidateAI);
+    function hasAI() {
+      if (!W.isCurrentProfile()) return Promise.resolve(null);
+      if (probing) return probing.promise;
+      if (performance.now() < freshUntil) return Promise.resolve(availability);
+      const item = probing = { controller:new AbortController() };
+      item.promise = W.api('/api/providers?view=availability', {signal:item.controller.signal}).then(data => {
+        if (item !== probing || !W.isCurrentProfile()) return null;
+        // An open legacy shell can still return the old provider response.
+        const configured = typeof data?.configured === 'boolean' ? data.configured :
+          data?.active?.provider ? data.active.provider !== 'mock' : null;
+        if (configured !== null) {
+          availability = configured;
+          freshUntil = performance.now() + 30000;
+        }
+        return configured;
+      }, () => null).finally(() => { if (probing === item) probing = null; });
+      return item.promise;
+    }
+    inst.__aiConfigured = hasAI;
     function persona(ch) {
       var d = (ch && ch.data) || {}, o = {};
       ['personality', 'persona', 'speech', 'speechStyle', 'tone', 'occupation', 'tagline', 'signature', 'description', 'background'].forEach(function (f) { if (d[f]) o[f] = typeof d[f] === 'string' ? d[f].slice(0, 300) : d[f]; });

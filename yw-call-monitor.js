@@ -232,15 +232,61 @@
     return { browser: true, failed: true };
   }
   // 這一句的音量包絡（每 40ms 一格）：播放時聲波跟著真的聲音動，不用把播放器接進 Web Audio
-  function envelope(buf) {
-    try {
-      const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return Promise.resolve(null);
-      const oc = new OC(1, 1, 22050);
-      return new Promise((res) => {
-        const ok = (ab) => { const d = ab.getChannelData(0), step = Math.max(1, Math.round(ab.sampleRate * 0.04)), out = []; for (let i = 0; i < d.length; i += step) { let s = 0; const e = Math.min(d.length, i + step); for (let k = i; k < e; k += 4) s += d[k] * d[k]; out.push(Math.min(1, Math.sqrt(s / Math.max(1, (e - i) / 4)) * 3.2)); } res(out); };
-        const p = oc.decodeAudioData(buf.slice(0), ok, () => res(null)); if (p && p.catch) p.catch(() => res(null));
-      });
-    } catch { return Promise.resolve(null); }
+  // Audio for cached filler clips is still needed by the caller. Split
+  // that case from playback-only data, which can transfer its buffer.
+  function envelope(buf, signal) {
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OC || signal?.aborted) return Promise.resolve(null);
+    return new Promise(resolve => {
+      let settled = false;
+      const failed = () => { settled = true; resolve(null); };
+      try {
+        const oc = new OC(1, 1, 22050);
+        const ok = ab => {
+          if (settled) return;
+          settled = true;
+          if (signal?.aborted) return failed();
+          try {
+            const d = ab.getChannelData(0);
+            const step = Math.max(1, Math.round(ab.sampleRate * 0.04));
+            const out = new Float32Array(Math.ceil(d.length / step));
+            for (let i = 0; i < d.length; i += step) {
+              const e = Math.min(d.length, i + step);
+              let sum = 0;
+              for (let k = i; k < e; k += 4) sum += d[k] * d[k];
+              out[i / step] = Math.min(1, Math.sqrt(sum / Math.max(1, (e - i) / 4)) * 3.2);
+            }
+            resolve(out);
+          } catch { failed(); }
+        };
+        // Implementations support either the callbacks, a Promise, or both.
+        const result = oc.decodeAudioData(signal ? buf : buf.slice(0), ok, failed);
+        result?.then?.(ok, failed);
+      } catch { failed(); }
+    });
+  }
+
+  function wantsWave() {
+    return !viewHidden && !document.hidden && callView?.isConnected;
+  }
+  // Only analyse speech we are actually showing. Prefetch and playback
+  // share the original Blob. No second request, no waiting for a decode.
+  function analysePlaying(me) {
+    const it = me.it;
+    if (!me.started || !it.waveBlob || it.analysing || !wantsWave()) return;
+    const signal = it.controller?.signal;
+    if (!signal || signal.aborted) return;
+    it.analysing = true;
+    const blob = it.waveBlob;
+    Promise.resolve().then(() => {
+      if (!signal.aborted && wantsWave()) return blob.arrayBuffer();
+    }).then(bytes => {
+      if (!bytes || signal.aborted || !wantsWave()) return;
+      it.waveBlob = null;
+      return envelope(bytes, signal);
+    }).then(data => {
+      if (data && !signal.aborted) it.env = data;
+    }).catch(() => { it.waveBlob = null; }).finally(() => { it.analysing = false; });
   }
 
   // ---------- 回答慢時先輕輕「嗯」一聲：用 TA 自己的聲音預先合成，存在這台裝置（每個角色、每種聲音設定各一份） ----------
@@ -328,7 +374,7 @@
     it.controller?.abort();
     if (it.pendingAudio) { discardAudio(it.pendingAudio);it.pendingAudio=null; }
     if (it.audioUrl) URL.revokeObjectURL(it.audioUrl);
-    it.audioUrl = ""; it.controller = it.prep = it.env = null;
+    it.audioUrl = ""; it.controller = it.prep = it.env = it.waveBlob = null;
     it.prev = it.say = ""; // 字幕與通話記錄只需 text / sub
   }
   function prefetch() {
@@ -352,8 +398,8 @@
         prefetch();
         if (!r.buf) return r;
         try {
-          it.audioUrl = URL.createObjectURL(new Blob([r.buf], { type: r.type }));
-          envelope(r.buf).then(e => { if (gen === Q.gen && !it.released) it.env = e; });
+          it.waveBlob = new Blob([r.buf], { type: r.type });
+          it.audioUrl = URL.createObjectURL(it.waveBlob);
           return { url: it.audioUrl };
         } catch { return { browser: true, failed: true }; }
       });
@@ -440,9 +486,29 @@
         if (S.held) me.again=true;
         else speakBrowser(me, finish);
       };
+      // File players can lose both 'ended' and 'error' after a route
+      // change. Start this guard only after download, never while the
+      // stream driver is still waiting for bytes.
+      function watchFile() {
+        let position = 0;
+        clearTimeout(me.guard);
+        const check = () => {
+          if (cur !== me || me.done || me.gone || me.kind !== "el" || !me.a) return;
+          const time = me.a.currentTime || 0;
+          if (!S.held && !(document.hidden && me.a.paused) && time <= position) {
+            if (time > 0 || me.started) finish();
+            else viaBrowser();
+            return;
+          }
+          position = time;
+          me.guard = setTimeout(check, 15000);
+        };
+        me.guard = setTimeout(check, 15000);
+      }
       const started = () => {
         if (cur!==me || me.done || me.gone || me.kind!=="el" || me.started) return;
         me.started = unlocked = true;
+        if (me.streaming && it.state === "ready") watchFile();
         mark("audio1");
       };
       const playFile = url => {
@@ -452,6 +518,7 @@
         a.onplaying = started;
         try {
           a.muted = false; a.src = url;
+          watchFile();
           if (S.held) return;  // resume() continues this same element
           const p = a.play();
           if (p && p.catch) p.then(() => { unlocked = true; }, () => { if (!S.held) viaBrowser(); });
@@ -470,17 +537,15 @@
       };
       const received=blob=>{
         if (!active()) return;
+        if (me.streaming && me.started) watchFile();
         it.state="ready";
+        if (blob) it.waveBlob=blob;
         prefetch();
-        // Playback has priority. Only decode an envelope for the still
-        // active sentence after the complete MP3 has arrived.
-        blob.arrayBuffer().then(buf=>active() ? envelope(buf) : null)
-          .then(env=>{if (active()) it.env=env;}).catch(()=>{});
       };
       try {
         a.muted=false;
         res.driver.play(a,res.stream,{
-          signal,rate:1,started,complete:received,
+          signal,rate:1,started,complete:received,keepComplete:wantsWave,buffered:received,
           ended(){ if (released()) finish(); },
           failed(partial){
             if (!released()) return;
@@ -1462,7 +1527,9 @@
   function outLevel() {
     const me = cur;
     if (!me || me.done || S.held) return 0;
-    if (me.kind === "el" && me.a && !me.a.paused) { const e = me.it.env; if (e && e.length) { const v = e[Math.min(e.length - 1, Math.floor(me.a.currentTime / 0.04))] || 0; return v > 0.01 ? Math.min(1, Math.pow(v, 0.6) * 1.5) : 0; }   // 小聲的地方撐開一點：TA 說話時聲波要是活的（點它就能打斷）
+    if (me.kind === "el" && me.a && !me.a.paused) {
+      analysePlaying(me);
+      const e = me.it.env; if (e && e.length) { const v = e[Math.min(e.length - 1, Math.floor(me.a.currentTime / 0.04))] || 0; return v > 0.01 ? Math.min(1, Math.pow(v, 0.6) * 1.5) : 0; }   // 小聲的地方撐開一點：TA 說話時聲波要是活的（點它就能打斷）
       return 0.32 + 0.2 * Math.sin(performance.now() / 130) * Math.sin(performance.now() / 47); }
     if (me.kind === "ss") return 0.3 + 0.2 * Math.sin(performance.now() / 140) * Math.sin(performance.now() / 53);
     return 0;
@@ -1481,9 +1548,13 @@
     level = reduced.matches ? target : level + (target - level) * (target > level ? 0.45 : 0.16);
     if (level < 0.002) level = 0;
     const lv = Math.round(level * 50) / 50;
-    if (lv !== lastLv) { call.style.setProperty("--yc-lv", String(lv)); lastLv = lv; }
     const canvas = $(".ywa-callviz canvas", call);
     if (canvas && canvas.getClientRects().length) draw(canvas, now);
+    if (lv !== lastLv) {
+      call.style.setProperty("--yc-lv", String(lv));
+      pulseStyle = call.getAttribute("style");
+      lastLv = lv;
+    }
     const live = S.micOn || S.phase === "speak" || S.phase === "think" || S.phase === "sing" || F.playing || S.leaving || !!S.prefix || level > 0 || bars.some((v) => v > 0.004);
     if (live && !document.hidden) raf = requestAnimationFrame(tick);
   }
@@ -1525,7 +1596,15 @@
   const viewChanges = new MutationObserver(records => {
     if (!callView?.isConnected || records.some(r => callView.contains(r.target))) scheduleView();
   });
-  const displayChanges = new MutationObserver(syncVisibility);
+  // A level update changes only the visual pulse. Measuring layout
+  // again for this one write forces a second style pass every frame.
+  let pulseStyle = null;
+  const displayChanges = new MutationObserver(records => {
+    const own = pulseStyle !== null && records.length === 1 && records[0].target === callView &&
+      records[0].attributeName === "style" && callView?.getAttribute("style") === pulseStyle;
+    pulseStyle = null;
+    if (!own) syncVisibility();
+  });
   const exposure = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (entry.target !== callView) continue;
@@ -1550,6 +1629,7 @@
     displayChanges.disconnect();
     exposure?.disconnect();
     callView = node;
+    pulseStyle = null; lastLv = -1;
     offscreen = false;
     if (node) {
       viewChanges.observe(node,{subtree:true, childList:true});

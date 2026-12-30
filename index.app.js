@@ -19047,8 +19047,9 @@ async function OJ(e, A, t, ywO) {
 ` + B.text : g.push({ role: c, content: B.text });
   }
   g[g.length - 1].role !== "user" && g.push({ role: "user", content: "（對方沉默了一下）" });
-  let ywGot = new Set();
+  let ywGot = new Set(), ywLiveFrame = null;
   ywO?.note && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + ywO.note });
+  const ywTextOnly = g[g.length - 1].content;
   {
     const ywK = globalThis.ywCam, ywSh = [];
     // 上一句帶著照片、但回覆沒回來（斷線、TA 還沒開口就被打斷）：那幾張跟這一句一起再給一次
@@ -19057,6 +19058,7 @@ async function OJ(e, A, t, ywO) {
     if (ywSh.length && ywSeeOn() && e.llm.get({ characterId: A.characterId }).vision) ywPic = ywSh.filter((x) => !x.own).slice(-4).map((x) => { const y = atA(e, x.url); return y && { ...y, url: x.url }; }).filter(Boolean), ywGot = new Set(ywPic.map((x) => x.url));
     try {
       ywSee = ywPic.length ? null : ywCamFrame(e, A, ywK);
+      if (ywSee) ywLiveFrame = {camera:ywK, revision:ywK.revision};
     } catch {
     }
     if (ywSh.length && ywPic.length) {
@@ -19069,10 +19071,14 @@ async function OJ(e, A, t, ywO) {
   const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: ywNoMem ? null : await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) }) + (ywNoMem || !ywMP(e, i.id).longTerm ? "" : ywMfText(globalThis.YWMemFile?.note(e, i.id, { text: t ?? "", recent: `${A.transcript.slice(-6).map((B) => B.text).join("\n")} ${a}` }))) + (ywNoMem ? "" : ywChCall(e, i.id));   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條、記憶檔案也不帶）
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   const ywLm = g[g.length - 1];
-  if (Array.isArray(ywLm.content) && !ywSeeOn()) {
-    // 準備的這段時間裡你把「讓 TA 看見我」關掉了：圖拿掉，只留文字
+  // Context assembly may yield while the user hides the call, changes
+  // sharing, switches a model or restarts the camera. A stale frame must
+  // not reach the transport or be marked as sent.
+  if (Array.isArray(ywLm.content) && (!ywSeeOn() || !e.llm.get({characterId:A.characterId}).vision ||
+      (ywLiveFrame && (globalThis.ywCam !== ywLiveFrame.camera ||
+       ywLiveFrame.revision !== ywLiveFrame.camera.revision || !ywCamLive(A))))) {
     ywGot = new Set();
-    g[g.length - 1] = { role: "user", content: ywLm.content.filter((x) => x.type === "text").map((x) => x.text).join("\n").replace(/\n（(?:上面是對方剛剛在視訊時|對方開著鏡頭，上面那張)[^（）]*）$/, "") + "\n（對方剛把「讓 TA 看見我」關掉了，你現在看不到畫面。不用主動提，也不要描述畫面。）" };
+    g[g.length - 1] = { role: "user", content: ywTextOnly + "\n（這次沒有傳送圖片，你現在看不到畫面。不用主動提，也不要描述畫面。）" };
   }
   ywGot.size && ywShotMark(e, A.id, ywGot, "sent");   // 要送出去了就先記著：就算沒等到回覆，也不能寫成「只留給你自己」
   try {
@@ -19101,11 +19107,21 @@ async function OJ(e, A, t, ywO) {
 /* 視訊的「讓 TA 看見我」「TA 可以抓拍」（畫面在 yw-call-extras.js，開關存在這台裝置）。
    關掉「讓 TA 看見我」：鏡頭畫面和你按相機拍的照片都不送給模型，一張都不送。
    ywSeeOff：裝置存不下設定（空間滿了）時，這次先記在記憶體裡，關了就是關了。 */
-const ywSeeOn = () => globalThis.ywSeeOff !== true && globalThis.localStorage?.getItem("yw_call_see") !== "off", ywSnapOn = () => ywSeeOn() && globalThis.localStorage?.getItem("yw_call_snap") === "on";
+const ywSeeOn = () => {
+  try {
+    return globalThis.YWCallExtra?.canSee?.() ??
+      (globalThis.ywSeeOff !== true && globalThis.localStorage.getItem("yw_call_see") !== "off");
+  } catch { return false; }
+}, ywSnapOn = () => {
+  try { return ywSeeOn() && globalThis.localStorage.getItem("yw_call_snap") === "on"; }
+  catch { return false; }
+};
 const YW_SHOT_MAX = 24, YW_SNAP_MAX = 3, YW_SNAP_GAP = 6e4;
 function ywCamLive(A) {
   const K = globalThis.ywCam;
-  return !!K && K.on && K.id === A.id && K.track?.readyState !== "ended" && !globalThis.YWCall?.viewHidden;
+  return !!K && K.on && K.id === A.id && !K.suspended && !!K.track && K.track.enabled !== false &&
+    !K.track?.muted && K.track?.readyState !== "ended" && !globalThis.document?.hidden &&
+    !globalThis.YWCall?.viewHidden && globalThis.YWIdn?.isCurrent?.() !== false;
 }
 function ywShots(i) {
   return Array.isArray(i.shots) ? i.shots : i.shots = [];
@@ -19189,12 +19205,13 @@ function ywCamFrame(e, A, K) {
   if (!e.llm.get({ characterId: A.characterId }).vision) return null;
   const v = document.querySelector("video.self-view");
   if (!v || !v.videoWidth || v.readyState < 2 || v.hasAttribute("data-paused")) return null;
-  const k = Math.min(1, 512 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+  const profile = globalThis.YWCallExtra?.cameraProfile?.();
+  const k = Math.min(1, (profile?.edge || 512) / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(v.videoWidth * k)), c.height = Math.max(1, Math.round(v.videoHeight * k));
   const x = c.getContext("2d");
   if (!x) return null;
   x.drawImage(v, 0, 0, c.width, c.height);
-  const u = c.toDataURL("image/jpeg", 0.6), d = u.slice(u.indexOf(",") + 1);
+  const u = c.toDataURL("image/jpeg", profile?.quality ?? 0.6), d = u.slice(u.indexOf(",") + 1);
   return d.length > 500 ? { mime: "image/jpeg", data: d } : null;
 }
 function cv(e) {
@@ -45274,6 +45291,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
     return c.json({ levels: L.l, sure: !!L.s, official: !!L.official, rejected: Object.keys(xe) });
   }), i.get("/api/providers", (c) => {
+    // A chat banner only needs the actual default route, including official-only
+    // and demo modes. Never send the settings or provider list for this check.
+    if (c.req.query("view") === "availability") return c.json({ configured: A.llm.ywGet0().name !== "mock" });
     if (c.req.query("view") !== "label") return c.json(A.llm.providerStatus("group"));
     // 「我的」只顯示預設模型的標籤。沿用選擇次序，不解密金鑰或建立模型客戶端。
     const providers = [...A.db.getSetting("providers", []), ...A.llm.envConfigs()];
@@ -48736,6 +48756,7 @@ function pTA() {
   const releaseCamera = (owner) => {
     if (!owner || owner !== session.current) return;
     owner.camera = null;
+    owner.stopPreview?.(); owner.stopPreview = null;
     cancelAnimationFrame(owner.frame);
     const stream = J.current;
     J.current = null;
@@ -48922,9 +48943,13 @@ function pTA() {
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("camera api unavailable", "SecurityError");
       try {
-        ywS = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        request.rate = window.YWCallExtra?.cameraProfile?.().fps || 24;
+        ywS = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode:"user", frameRate:{ideal:request.rate} }, audio:false
+        });
       } catch (ywX) {
         if (ywX?.name !== "OverconstrainedError" || !valid()) throw ywX;
+        request.rate = null;
         ywS = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
       if (!valid()) {
@@ -48932,14 +48957,21 @@ function pTA() {
         ywS = null;
         return;
       }
+      const ywT = ywS.getVideoTracks()[0];
+      if (!ywT || ywT.readyState === "ended") throw new DOMException("no video track", "NotFoundError");
       J.current = ywS;
-      const ywT = ywS.getVideoTracks()[0] || null, ywP = (k) => {
+      const ywP = (k) => {
         const v = x.current;
-        J.current === ywS && v && (k ? v.setAttribute("data-paused", "") : v.removeAttribute("data-paused"));
+        if (J.current !== ywS || !v) return;
+        const paused = !!(k || camera.suspended || ywT?.enabled === false);
+        if (v.hasAttribute("data-paused") !== paused) v.toggleAttribute("data-paused", paused);
       };
-      globalThis.ywCam = { on: true, since: Date.now(), id: e, track: ywT };
+      const camera = globalThis.ywCam = { on:true, since:Date.now(), id:e, track:ywT, revision:0, suspended:false };
       if (ywT) {
-        ywT.onmute = () => ywP(1), ywT.onunmute = () => ywP(0), ywT.onended = () => {
+        owner.stopPreview = window.YWCallExtra?.watchCamera?.(camera, () => ywP(ywT.muted), request.rate);
+        ywT.onmute = () => { camera.revision++; ywP(1); };
+        ywT.onunmute = () => ywP(0);
+        ywT.onended = () => {
           if (J.current !== ywS) return;
           releaseCamera(owner), E(false), _A.toast({ title: "鏡頭被系統關掉了", body: "可能是別的 App 用了相機。想再開，按一次「鏡頭」。" });
         };

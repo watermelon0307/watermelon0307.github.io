@@ -5,7 +5,9 @@ import {withAngel} from './angel-fixture.mjs';
 await withAngel(async page=>{
   const rooms=await page.evaluate(async()=>{
     const db=YWVecMemApp.db;
-    angelAdd('pine',{age:27});angelAdd('sky',{age:26});
+    // Long runs can cross the autonomous direct-message clock. Both users
+    // decline private outreach, leaving only the room's mention rule under test.
+    angelAdd('pine',{age:27,proactiveOff:true});angelAdd('sky',{age:26,proactiveOff:true});
     const rooms=[];
     for(const [count,theme] of [[61,'sage'],[376,''],[126,'ocean']]){
       const c=await api('conversations',{members:['pine','sky'],title:'相簿 '+count});

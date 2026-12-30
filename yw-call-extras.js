@@ -15,7 +15,11 @@
   if (window.YWCallExtra) return;
   const ls = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
   const put = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* 存不了就只有這次有效 */ } };
-  const opt = { see: () => window.ywSeeOff !== true && ls("yw_call_see") !== "off", snap: () => ls("yw_call_snap") === "on", danmu: () => ls("yw_call_danmu") !== "off", sub: () => { const v = ls("yw_call_sub"); return v === "zh" || v === "orig" ? v : "both"; } };
+  function canSee() {
+    try { return window.ywSeeOff !== true && localStorage.getItem("yw_call_see") !== "off"; }
+    catch { return false; }
+  }
+  const opt = { see: canSee, snap: () => ls("yw_call_snap") === "on", danmu: () => ls("yw_call_danmu") !== "off", sub: () => { const v = ls("yw_call_sub"); return v === "zh" || v === "orig" ? v : "both"; } };
   const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches || ls("warmth.lowpower") === "1"; } catch { return false; } };
   const make = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
   const svg = (d, w) => '<svg aria-hidden="true" viewBox="0 0 24 24" width="' + (w || 18) + '" height="' + (w || 18) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
@@ -51,11 +55,76 @@
 
   // ---------- 讓 TA 看見我 ----------
   /** 現在 TA 看不看得到：on／off（你關的）／blind（模型看不了圖片）／pause（相機被系統暫停） */
+  // The model receives individual JPEG frames. Keep manual photos at
+  // their original resolution even when automatic frames are smaller.
+  function cameraProfile() {
+    const policy = window.WarmthFluid?.policy;
+    const link = navigator.connection;
+    const saver = policy?.dataSaver || link?.saveData || /(^|-)2g$/.test(link?.effectiveType || "");
+    const weak = link?.effectiveType === "3g" || link?.rtt >= 650 || (link?.downlink > 0 && link.downlink < 1.5);
+    return {
+      fps: saver || policy?.lowQuality || policy?.lowMemory ? 15 : weak ? 20 : 24,
+      edge: saver ? 320 : weak ? 384 : 512,
+      quality: saver ? 0.48 : weak ? 0.54 : 0.6
+    };
+  }
+
+  // Own only this previously authorized track. Never reacquire a camera
+  // to change quality, or while restoring a minimized call.
+  function watchCamera(camera, render, initialRate) {
+    const {track} = camera;
+    let closed = false, disabled = false, busy = false, applied = initialRate;
+    const current = () => !closed && window.ywCam === camera && track.readyState !== "ended";
+    async function adjust() {
+      if (!current() || busy || camera.suspended || !track.applyConstraints) return;
+      const fps = cameraProfile().fps;
+      if (fps === applied) return;
+      busy = true;
+      applied = fps;
+      try {
+        await track.applyConstraints({...track.getConstraints?.(), frameRate:{ideal:fps}});
+      } catch { /* Keeping the working preview is preferable to asking for a new stream. */ }
+      finally {
+        busy = false;
+        if (current() && cameraProfile().fps !== applied) adjust();
+      }
+    }
+    function sync() {
+      if (!current()) return;
+      const hidden = !!(document.hidden || window.YWCall?.viewHidden);
+      if (camera.suspended !== hidden) {
+        camera.suspended = hidden;
+        camera.revision++;
+        try {
+          if (hidden && track.enabled !== false) { track.enabled = false; disabled = true; }
+          else if (!hidden && disabled) { track.enabled = true; disabled = false; }
+        } catch { /* The visibility gate still prevents model frames. */ }
+        render();
+      }
+      if (!hidden) adjust();
+    }
+    function permission(e) {
+      if (current() && (!e.key || e.key === "yw_call_see")) { camera.revision++; paint(); }
+    }
+    document.addEventListener("yw:call-visibility", sync);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("warmth:fluid", sync);
+    window.addEventListener("storage", permission);
+    sync();
+    return () => {
+      closed = true;
+      document.removeEventListener("yw:call-visibility", sync);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("warmth:fluid", sync);
+      window.removeEventListener("storage", permission);
+    };
+  }
+
   function sight() {
     if (!opt.see()) return "off";
     if (C.vision === false) return "blind";
     const v = C.el && C.el.querySelector("video.self-view");
-    return v && v.hasAttribute("data-paused") ? "pause" : "on";
+    return v?.hasAttribute("data-paused") || window.ywCam?.suspended ? "pause" : "on";
   }
   const SEE = { on: ["TA 看得到", "TA 看得到你。點一下關掉，之後一張畫面都不會傳"], off: ["TA 看不到", "TA 看不到你，沒有傳任何畫面。點一下打開"], blind: ["TA 看不到", "TA 用的模型看不了圖片，所以看不到你。點一下看說明"], pause: ["畫面暫停", "相機被系統暫停了，TA 現在看不到你"] };
   function askVision() {
@@ -69,7 +138,9 @@
       tip("TA 用的 AI 模型看不了圖片，所以看不到你的畫面。到「我的 → 連線與服務 → AI 設定」換一個看得懂圖片的模型就可以", 6000); return;
     }
     const on = !opt.see(); C.blindTold = false;
+    if (window.ywCam) window.ywCam.revision++;
     put("yw_call_see", on ? null : "off"); window.ywSeeOff = !on && ls("yw_call_see") !== "off"; paint();   // 空間滿了存不下：這次先記在記憶體，關了就一定不傳
+    if (on && !canSee()) { tip("無法確認分享設定，鏡頭畫面和照片仍不會傳給 AI。", 4200); return; }
     tip(on ? "TA 看得到你了：每次輪到 TA 說話，會傳一張當下的畫面給 TA 用的 AI 模型" : "關掉了：鏡頭只有你自己看得到，不會傳任何畫面", 4200);
   }
 
@@ -77,7 +148,8 @@
   const SEND_MAX = 4;   // 跟後端一次送給模型的張數一樣（OJ 的 ywSh.slice(-4)）：每一張都真的給 TA 看到
   function grab() {
     const v = C.el && C.el.querySelector("video.self-view");
-    if (!v || !v.videoWidth || v.readyState < 2 || v.hasAttribute("data-paused")) return Promise.reject(new Error("現在沒有畫面可以拍"));
+    if (away() || window.ywCam?.suspended || window.ywCam?.track?.enabled === false ||
+        !v || !v.videoWidth || v.readyState < 2 || v.hasAttribute("data-paused")) return Promise.reject(new Error("現在沒有畫面可以拍"));
     const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), c = make("canvas");
     c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
     const x = c.getContext("2d"); if (!x) return Promise.reject(new Error("這台裝置拍不了照片"));
@@ -377,6 +449,6 @@
   document.addEventListener("yw:call-end", reset);
   document.addEventListener("visibilitychange", run);
   window.addEventListener("storage", (e) => { if (C.el && (!e.key || /yw_call_(see|snap|danmu|sub)$/.test(e.key))) paint(); });
-  window.YWCallExtra = { get state() { return { id: C.id, on: C.on, sight: C.on ? sight() : "", shots: C.shots.length, bubbles: D.list.map((b) => ({ me: b.me, t: b.el.innerText, y: b.y })) }; }, view, tip, forget: offAlbum };
+  window.YWCallExtra = { cameraProfile, watchCamera, canSee, get state() { return { id: C.id, on: C.on, sight: C.on ? sight() : "", shots: C.shots.length, bubbles: D.list.map((b) => ({ me: b.me, t: b.el.innerText, y: b.y })) }; }, view, tip, forget: offAlbum };
   view();
 })();

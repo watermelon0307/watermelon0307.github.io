@@ -83,7 +83,7 @@
     leases.clear();
     old.forEach(function (stop) { try { stop(); } catch (_) {} });
     opening=null;
-    users=0;
+    users=0; capSubs=[];
     closeMic();
     headAuto=false; playing=false; live=null; lastErr=null;
   }
@@ -348,6 +348,13 @@
         s.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
         throw cancelled();
       }
+      // The previous track may have ended while a separate recorder
+      // still holds its lease. Never wire a new stream to that old node.
+      if (srcNode) {
+        capStop();
+        try { srcNode.disconnect(); } catch (e) { /* 略過 */ }
+        srcNode = an = buf = null;
+      }
       stream = s;
       setTimeout(function () { if (stamp===session && stream===s)headCheck(); },0);
       try { Object.defineProperty(s, '__ywstt', { value: true }); } catch (e) { /* 略過 */ }
@@ -488,28 +495,82 @@
 
   // ---------- PCM 擷取：在音訊執行緒把麥克風的取樣送出來，轉成 16kHz ----------
   var capNode = null, capZero = null, capSubs = [], capFrames = 0, capUrl = '';
-  var CAP_SRC = 'class YWCap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;}process(i){var x=i[0]&&i[0][0];if(x){for(var k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===2048){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(2048);this.n=0;}}}return true;}}registerProcessor("yw-cap",YWCap);';
-  function capFeed(f32) { capFrames++; for (var i = 0; i < capSubs.length; i++) { try { capSubs[i](f32, actx ? actx.sampleRate : 48000); } catch (e) { /* 略過 */ } } }
+  // Match the 20 ms voice detector. Do not transfer microphone samples
+  // to the main thread for a recording that only needs MediaRecorder.
+  var CAP_SRC = `class YWCap extends AudioWorkletProcessor {
+    constructor() {
+      super();
+      this.length = Math.max(1, Math.round(sampleRate / 50));
+      this.b = new Float32Array(this.length);
+      this.n = 0;
+      this.port.onmessage = () => { this.b = null; };
+    }
+    process(input) {
+      if (!this.b) return false;
+      const x = input[0] && input[0][0];
+      if (x) for (let k = 0; k < x.length; k++) {
+        this.b[this.n++] = x[k];
+        if (this.n === this.length) {
+          this.port.postMessage(this.b, [this.b.buffer]);
+          this.b = new Float32Array(this.length);
+          this.n = 0;
+        }
+      }
+      return true;
+    }
+  }
+  registerProcessor('yw-cap', YWCap);`;
+  function capFeed(f32) {
+    capFrames++;
+    // A callback may synchronously unsubscribe. Iterate the subscribers
+    // present when this packet arrived, never a newly opened session.
+    var listeners = capSubs;
+    for (var i = 0; i < listeners.length; i++) {
+      try { listeners[i](f32, actx ? actx.sampleRate : 48000); } catch (e) { /* 略過 */ }
+    }
+  }
+  function removeFeed(fn) {
+    capSubs = capSubs.filter(function (f) { return fn !== f; });
+    if (!capSubs.length) capStop();
+  }
   function capStart() {
-    if (capNode || !actx || !srcNode) return;
+    if (capNode || !actx || !srcNode || !capSubs.length) return;
     var my = srcNode;
-    var viaScript = function () {
-      if (capNode || srcNode !== my) return;
+    function wanted() { return !capNode && srcNode === my && capSubs.length > 0; }
+    function connect(node) {
+      capNode = node;
       try {
-        var n = actx.createScriptProcessor(2048, 1, 1), z = actx.createGain(); z.gain.value = 0;
-        n.onaudioprocess = function (e) { capFeed(new Float32Array(e.inputBuffer.getChannelData(0))); };
-        my.connect(n); n.connect(z); z.connect(actx.destination); capNode = n; capZero = z;
-      } catch (e) { capNode = null; }
-    };
+        capZero = actx.createGain();
+        capZero.gain.value = 0;
+        my.connect(node);
+        node.connect(capZero);
+        capZero.connect(actx.destination);
+      } catch (e) { capStop(); throw e; }
+    }
+    function viaScript() {
+      if (!wanted()) return;
+      try {
+        var size = 256;
+        while (size < actx.sampleRate / 50 && size < 16384) size *= 2;
+        var n = actx.createScriptProcessor(size, 1, 1);
+        n.onaudioprocess = function (e) {
+          // Subscribers synchronously convert the input to owned PCM.
+          if (capNode === n && srcNode === my) capFeed(e.inputBuffer.getChannelData(0));
+        };
+        connect(n);
+      } catch (e) { /* The existing watchdog can switch to MediaRecorder. */ }
+    }
     try {
       if (actx.audioWorklet && window.AudioWorkletNode) {
         if (!capUrl) capUrl = URL.createObjectURL(new Blob([CAP_SRC], { type: 'application/javascript' }));
         var ready = actx.__ywCap || (actx.__ywCap = actx.audioWorklet.addModule(capUrl));
         ready.then(function () {
-          if (capNode || srcNode !== my) return;
-          var n = new AudioWorkletNode(actx, 'yw-cap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] }), z = actx.createGain(); z.gain.value = 0;
-          n.port.onmessage = function (e) { capFeed(e.data); };
-          my.connect(n); n.connect(z); z.connect(actx.destination); capNode = n; capZero = z;   // 接一條靜音的線到輸出，節點才會持續運作
+          if (!wanted()) return;
+          var n = new AudioWorkletNode(actx, 'yw-cap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+          n.port.onmessage = function (e) {
+            if (capNode === n && srcNode === my) capFeed(e.data);
+          };
+          connect(n);
         }).catch(viaScript);
         return;
       }
@@ -517,23 +578,44 @@
     viaScript();
   }
   function capStop() {
-    try { if (capNode) { if (capNode.port) capNode.port.onmessage = null; capNode.onaudioprocess = null; capNode.disconnect(); } } catch (e) { /* 略過 */ }
-    try { if (capZero) capZero.disconnect(); } catch (e) { /* 略過 */ }
+    var old = capNode, zero = capZero;
     capNode = null; capZero = null;
+    if (old) {
+      try {
+        if (old.port) {
+          old.port.onmessage = null;
+          old.port.postMessage('stop');
+          old.port.close();
+        } else old.onaudioprocess = null;
+      } catch (e) { /* 略過 */ }
+      try { if (srcNode) srcNode.disconnect(old); } catch (e) { /* 略過 */ }
+      try { old.disconnect(); } catch (e) { /* 略過 */ }
+    }
+    try { if (zero) zero.disconnect(); } catch (e) { /* 略過 */ }
   }
   // 任意取樣率 → 16kHz 16-bit（先低通再線性內插）
-  function resampler(inRate) {
+  // One owned buffer per detector frame. Keep the fractional filter
+  // position and a partly filled frame across arbitrary input boundaries.
+  function resampler(inRate, receive) {
     var ratio = inRate / 16000, pos = 0, prev = 0, z1 = 0, z2 = 0;
     var w0 = 2 * Math.PI * Math.min(7000, inRate * 0.45) / inRate, cs = Math.cos(w0), al = Math.sin(w0) / (2 * 0.7071), a0 = 1 + al;
     var b0 = (1 - cs) / 2 / a0, b1 = (1 - cs) / a0, b2 = b0, a1 = -2 * cs / a0, a2 = (1 - al) / a0;
+    var out = new Int16Array(FR), used = 0;
     return function (x) {
-      var out = new Int16Array(Math.ceil((x.length + 2) / ratio) + 2), n = 0;
       for (var i = 0; i < x.length; i++) {
         var v = x[i], y = b0 * v + z1; z1 = b1 * v - a1 * y + z2; z2 = b2 * v - a2 * y;
-        while (pos <= 1) { var o = prev + (y - prev) * pos; out[n++] = o <= -1 ? -32768 : o >= 1 ? 32767 : Math.round(o * 32767); pos += ratio; }
+        while (pos <= 1) {
+          var o = prev + (y - prev) * pos;
+          out[used++] = o <= -1 ? -32768 : o >= 1 ? 32767 : Math.round(o * 32767);
+          pos += ratio;
+          if (used === FR) {
+            var complete = out;
+            used = 0; out = new Int16Array(FR);
+            if (!receive(complete)) return;
+          }
+        }
         pos -= 1; prev = y;
       }
-      return out.subarray(0, n);
     };
   }
   function wavBlob(frames, total) {
@@ -568,7 +650,7 @@
     var controller = new AbortController(), signal = controller.signal;
     var keep = Array.isArray(opts.keep) ? opts.keep : null;
     var stopped = false, opened = false, legacyStop = null, wd = 0, ended = false, waiters = [];
-    var rs = null, rsRate = 0, left = new Int16Array(0);
+    var rs = null, rsRate = 0;
     var ring = [];                     // 還沒開口時只留最近 PRE＋一點的格子；開口後整句都留
     var hist = [];                     // 最近 16 格：{ loud, voiced }
     var nf = 0.004, minA = 1, minB = 1, minN = 0;
@@ -662,29 +744,25 @@
       else if (len >= SPLIT_MS && quiet >= SPLIT_GAP) finish('split');
       else if (len >= CAP_MS) finish('cap');
     }
-    function feed(f32, rate) {
-      if (stopped || muted) return;
-      if (!rs || rsRate !== rate) { rs = resampler(rate); rsRate = rate; }
-      var y = rs(f32), all = y;
-      if (left.length) { all = new Int16Array(left.length + y.length); all.set(left, 0); all.set(y, left.length); }
-      var o = 0;
-      for (; o + FR <= all.length; o += FR) {
-        var fr = all.slice(o, o + FR);
-        if (keep) {
-          if (keep.length < KEEP_MAX) keep.push(fr);
-          else clipped=true;
-        }
-        frame(fr);
-        if (stopped) return;
+    function acceptFrame(fr) {
+      if (keep) {
+        if (keep.length < KEEP_MAX) keep.push(fr);
+        else clipped=true;
       }
-      left = all.slice(o);
+      frame(fr);
+      return !stopped && opened && !muted && stamp === session;
+    }
+    function feed(f32, rate) {
+      if (stopped || !opened || muted || stamp !== session) return;
+      if (!rs || rsRate !== rate) { rs = resampler(rate, acceptFrame); rsRate = rate; }
+      rs(f32);
     }
     function stop(internal) {
       if (stopped) return;
       stopped = true;
       if (live === me) live = null;
       clearTimeout(wd); clearTimeout(muteT);
-      var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+      removeFeed(feed); rs = null;
       if (legacyStop) { if (signal.aborted)legacyStop.abort();else legacyStop();return; }
       if (!internal && speaking && voiced * FR_MS >= 160) { var n = Math.min(ring.length, lastVoice + 1 + TAIL); send(ring.slice(0, n), n * FR, voiced * FR_MS, Date.now()); }
       speaking = false; ring = [];
@@ -704,7 +782,7 @@
       if (stopped || !opened) return;
       clearTimeout(wd);
       opened = false; speaking = false; ring = []; hist = []; muted = false; clearTimeout(muteT);
-      var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+      removeFeed(feed); rs = null;
       detach();
       closeMic(stamp);
       var now = Date.now(); reopens = reopens.filter(function (t) { return now - t < 60000; }); reopens.push(now);
@@ -716,7 +794,7 @@
       if (stopped || !opened || muted) return;
       muted = true;
       var was = speaking;
-      speaking = false; ring = []; hist = []; left = new Int16Array(0); minA = minB = nf; minN = 0;   // 正在錄的那一段丟掉（來電、Siri 之前講到一半的話不送）
+      speaking = false; ring = []; hist = []; rs = null; minA = minB = nf; minN = 0;   // 正在錄的那一段丟掉（來電、Siri 之前講到一半的話不送）
       if (was) {
         if (keep && keep.length > uKeep) keep.length = uKeep;   // 整段錄音裡也丟掉，放開時重新辨識不會又送出去
         say('listening'); if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
@@ -741,7 +819,8 @@
      openMic().then(function (s) {
       if (stopped) { closeMic(stamp); return; }
       opened = true;
-      capSubs.push(feed);
+      capSubs = capSubs.concat(feed);
+      capStart();
       try {
         track = s && s.getAudioTracks && s.getAudioTracks()[0];
         if (track && track.addEventListener) { track.addEventListener('ended', onTrackEnd); track.addEventListener('mute', onMute); track.addEventListener('unmute', onUnmute); }
@@ -754,7 +833,7 @@
         if (first) try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
         var waited = Date.now() - t0, limit = !capNode ? 9000 : actx && actx.state === 'running' ? 6000 : 3000;
         if (first || waited < limit) { wd = setTimeout(function () { watch(false); }, first ? 1600 : 800); return; }
-        var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
+        removeFeed(feed); rs = null;
         detach(); opened = false; closeMic(stamp);
         legacyStop=listenLegacy(onFinal,onInterim,continuous,function (st,err,raw,soft,retry) {
           if (!signal.aborted || st==='ended')say(st,err,raw,soft,retry);

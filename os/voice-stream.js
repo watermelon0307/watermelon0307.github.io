@@ -57,6 +57,14 @@
     // A preview needs the complete body only until the first audible frame.
     let retain = typeof opt.complete === 'function', size = 0;
     const maxBytes = opt.maxCompleteBytes ?? Infinity;
+    // A minimized call no longer needs an extra copy for its waveform.
+    // Chat caches and the pre-playback fallback retain their normal data.
+    function trimPlayed() {
+      if (retain && started && opt.keepComplete && !opt.keepComplete()) {
+        retain = false;
+        parts = [];
+      }
+    }
     let parts = [], pending = [], received = false, hasAudio = false;
     let queued = 0, resume, deadline;
     function clearQueue() {
@@ -148,6 +156,7 @@
           hasAudio=true;
           // Cap the additional replay copy, never the bytes being played.
           // Keep fallback bytes until we hear the first frame.
+          trimPlayed();
           if (retain && (size += value.byteLength) > maxBytes) {
             retain = false;
             if (started) parts = [];
@@ -166,11 +175,13 @@
         }
         if (stopped) return;
         if (!hasAudio) return fail();
+        trimPlayed();
         if (retain || !started) complete = new Blob(parts, {type: mime});
         parts = [];
         received = true;
         if (!source) return fallback();
         if (retain) opt.complete(complete);
+        else opt.buffered?.();
         if (started) complete = null;
         drain();
       } catch (_) { fail(); }
@@ -200,6 +211,7 @@
       audio.onplaying = function () {
         if (!source || stopped || started) return;
         started = true;
+        trimPlayed();
         if (!retain) parts = [];
         complete = null;
         clearTimeout(watchdog);

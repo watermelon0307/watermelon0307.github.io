@@ -169,6 +169,111 @@ try {
   });
   assert.deepEqual(timing,{first:[1,0,1,1],cancelled:1,spoken:[1,1,2,2],endReference:true,clean:true});
   console.log('✓ Send to playback, speech end to playback, interruptions and duplicate starts',timing);
+  const waves = await page.evaluate(async () => {
+    const C=YWCall, a=probe, call=document.querySelector('.call');
+    const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    const until=async fn=>{
+      const start=performance.now();
+      while(!fn()){
+        if(performance.now()-start>12000)throw Error('Call waveform wait: '+fn);
+        await tick();
+      }
+    };
+    let decoded=0, reads=0, contexts=0;
+    const rects=call.getClientRects.bind(call);
+    call.getClientRects=()=>{reads++;return rects();};
+    const pending=[];
+    window.OfflineAudioContext=class{
+      constructor(){contexts++;}
+      decodeAudioData(_,ok){
+        decoded++;
+        const buffer={sampleRate:1000,getChannelData:()=>new Float32Array(1000).fill(0.05)};
+        pending.push(()=>ok(buffer));
+      }
+    };
+    call.style.minHeight='140px';
+    call.hidden=true;
+    await until(()=>C.viewHidden);
+    const before=a.requests.length;
+    a.play='ok';a.mode='cloud';
+    const x=a.start('wave');
+    C.speak(x,'第一句話。第二句話。第三句話。第四句話。');
+    await until(()=>a.live.size>=3 && !!__ywCallAud.onended);
+    await tick(); await tick();
+    const hidden=decoded;
+    call.hidden=false;
+    await until(()=>!C.viewHidden && decoded>0);
+    const visible=decoded;
+    pending.splice(0).forEach(ok=>ok());
+    await tick(); await tick();
+    reads=0;
+    for(let i=0;i<12;i++)await tick();
+    const reflows=reads;
+    call.style.visibility='hidden';
+    await until(()=>C.viewHidden);
+    __ywCallAud.onended();
+    await until(()=>!!__ywCallAud.onended);
+    call.style.visibility='';
+    await until(()=>!C.viewHidden && decoded>visible);
+    const next=decoded;
+    C.interrupt(); C.stop();
+    pending.splice(0).forEach(ok=>ok());
+    await tick();
+    delete call.getClientRects;
+    window.OfflineAudioContext=null;
+    return {hidden,visible,reflows,next,contexts,requests:a.requests.length-before,live:a.live.size};
+  });
+  console.log('Call waveform work',waves);
+  assert.equal(waves.hidden,0);
+  assert.equal(waves.visible,1);
+  assert.equal(waves.next,2);
+  assert.equal(waves.contexts,2);
+  assert.ok(waves.reflows<=1);
+  assert.equal(waves.live,0);
+  assert.ok(waves.requests<=4);
+  {
+    const guard = await page.evaluate(async()=>{
+      const C=YWCall, a=probe, timers=new Map(), real=window.setTimeout, clear=window.clearTimeout;
+      const before=a.fallback.length, calls=a.requests.length;
+      let n=-1;
+      window.setTimeout=(f,ms,...args)=>{
+        if(ms!==15000)return real(f,ms,...args);
+        timers.set(--n,f);return n;
+      };
+      window.clearTimeout=id=>{if(!timers.delete(id))clear(id);};
+      const until=async fn=>{
+        const start=performance.now();
+        while(!fn()){
+          if(performance.now()-start>6000)throw Error('Missing player guard: '+fn);
+          await new Promise(r=>real(r,10));
+        }
+      };
+      const expire=()=>{
+        const [[id,fn]]=timers;
+        timers.delete(id);
+        fn();
+        return fn;
+      };
+      try{
+        const x=a.start('guard');
+        C.speak(x,'前半句已經播放。後半句正常播放。');
+        await until(()=>!!__ywCallAud.onended && timers.size);
+        __ywCallAud.currentTime=1;
+        expire();
+        const moving=timers.size;
+        const stale=expire();
+        await until(()=>timers.size && !!__ywCallAud.onended);
+        stale();
+        const playing=C.state.speaking;
+        __ywCallAud.onended();
+        await until(()=>!C.state.queue);
+        C.stop();
+        return {moving,playing,left:timers.size,live:a.live.size,browser:a.fallback.length-before,tts:a.requests.length-calls};
+      }finally{window.setTimeout=real;window.clearTimeout=clear;}
+    });
+    assert.deepEqual(guard,{moving:1,playing:true,left:0,live:0,browser:0,tts:2});
+    console.log('✓ Lost playback events advance once, late timers never finish the next player');
+  }
   await page.evaluate(() => {
     const a = probe;
     a.tracks=0; delete window.YWSTT;

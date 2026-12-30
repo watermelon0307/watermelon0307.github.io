@@ -54,7 +54,17 @@ try {
         q.requests++;
         const key=q.stops.length;
         q.stops.push(0);
-        const track={stop(){q.stops[key]++;}};
+        const track={
+          enabled:true,
+          getConstraints:()=>({facingMode:'user'}),
+          applyConstraints:async options=>{
+            if(options.facingMode!=='user')throw Error('Lost camera facing');
+            (q.rates||=[]).push(options.frameRate.ideal);
+            if(q.hold)await new Promise(done=>{q.doneRate=done;});
+            if(q.refuse)throw Error('Unsupported frame rate');
+          },
+          stop(){q.stops[key]++;}
+        };
         const stream=new MediaStream();
         stream.getTracks=stream.getVideoTracks=()=>[track];
         if(q.blocked)await new Promise(resolve=>{q.grant=resolve;});
@@ -88,6 +98,52 @@ try {
   await dial('qa-next');
   await page.waitForFunction(()=>!!document.querySelector('.call video')?.srcObject);
   const ready=await snapshot();
+  if(!baseline){
+    await page.waitForFunction(()=>!YWCall.viewHidden && !ywCam.suspended);
+    const quality=await page.evaluate(async()=>{
+      const q=cameraQA;
+      const configure=saveData=>WarmthFluid.save({...WarmthFluid.config,mode:'fast',lowMemory:false,saveData});
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
+      // Settle the initially requested profile before testing in-flight
+      // changes. The device may have opted in to adaptive mode.
+      configure(false);
+      await wait();
+      q.rates=[];
+      q.hold=true;
+      configure(true);
+      const small=YWCallExtra.cameraProfile();
+      configure(false);
+      const regular=YWCallExtra.cameraProfile();
+      configure(false);
+      const during=q.rates.slice();
+      q.hold=false;
+      q.doneRate();
+      await wait();
+      q.refuse=true;
+      configure(true);
+      await wait();
+      configure(true);
+      return {small,regular,during,all:q.rates,requests:q.requests};
+    });
+    assert.equal(quality.small.edge,320);
+    assert.ok(quality.regular.edge>quality.small.edge);
+    assert.ok(quality.small.quality<quality.regular.quality);
+    assert.deepEqual(quality.during,[15]);
+    assert.deepEqual(quality.all,[15,quality.regular.fps,15]);
+    assert.equal(quality.requests,2);
+    console.log('Camera changes',quality);
+    const before=await page.evaluate(()=>{
+      const revision=ywCam.revision;
+      document.querySelector('.call').style.setProperty('display','none','important');
+      return revision;
+    });
+    await page.waitForFunction(()=>YWCall.viewHidden && ywCam.suspended && !ywCam.track.enabled &&
+      document.querySelector('video.self-view')?.hasAttribute('data-paused'));
+    await page.evaluate(()=>document.querySelector('.call').style.removeProperty('display'));
+    await page.waitForFunction(()=>!YWCall.viewHidden && !ywCam.suspended && ywCam.track.enabled &&
+      !document.querySelector('video.self-view')?.hasAttribute('data-paused'));
+    assert.deepEqual(await page.evaluate(()=>[ywCam.revision,cameraQA.requests]),[before+2,2]);
+  }
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
   const hidden=await snapshot();
   // The app can reload after a persisted pageshow. Read the immediate

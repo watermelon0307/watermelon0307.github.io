@@ -128,13 +128,18 @@ try {
     WarmthOS.nav('Main.dc.html',{});
   });
   const mf = page.frameLocator('iframe[src*="Main.dc.html"]');
-  await page.waitForFunction(()=>[...document.querySelectorAll('iframe')].some(f=>f.src.includes('Main.dc.html') && f.contentWindow?.WOS?.instance()?.__ywcv));
-  const frame = page.frames().find(f=>f.url().includes('Main.dc.html'));
-  await frame.waitForFunction(()=>Object.values(WOS.instance().__live.charOf).some(ch=>ch.name==='晨雨'));
+  // Enter an actual conversation before waiting for its optional voice module.
+  // The inbox no longer installs thread tools on its own.
+  const frame = await (await page.locator('.wos-win.top.ready[data-page="Main"] iframe').elementHandle()).contentFrame();
+  await frame.waitForFunction(()=>Object.values(window.WOS?.instance?.()?.__live?.charOf||{}).some(ch=>ch.name==='晨雨'));
   await frame.evaluate(()=>{
     const inst=WOS.instance();
     const who=Object.keys(inst.__live.charOf).find(k=>inst.__live.charOf[k].name==='晨雨');
-    inst.setState({view:'chat',who});
+    inst.openChat(who);
+  });
+  await frame.waitForFunction(()=>WOS.instance().__ywcv && WOS.instance().state.view==='chat');
+  await frame.evaluate(()=>{
+    const inst=WOS.instance(),who=inst.state.who;
     inst.push(who,[{from:'npc',voice:{tx:'窗外下雨了。',dur:3},text:''},{from:'npc',text:'帶一把傘吧。'}]);
   });
   const voice = mf.locator('.xp-voice[data-xmid]').last();

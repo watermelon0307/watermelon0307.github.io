@@ -867,6 +867,7 @@
         if (sub && target === 'zh-Hant') { result = String(sub); me.querySelector('.xm-tr').textContent = result; return; }   // 已經有中文字幕：不用再花一次翻譯
         noAI().then(function (mock) {
           if (!active()) return;
+          if (mock == null) { box.textContent = '無法確認 AI 設定，請稍後再試。'; return; }
           if (mock) { me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「我的 → 連線與服務 → AI 設定」設好就能翻譯。</span>'; return; }
           return api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣、表情符號與口語感。只輸出譯文，不要解釋，不要加引號。', prompt: Array.from(txt).slice(0, 2000).join(''), maxTokens: 900 } }).then(function (r) {
             if (!active()) return;
@@ -885,10 +886,10 @@
     }
 
     // ---------- 沒有 AI：聊天室上方明說 ----------
-    var aiState = { mock: null, at: 0 };
+    // Loaded on demand. Older cached adapters may not expose the shared read.
     function noAI() {
-      if (aiState.mock != null && Date.now() - aiState.at < 30000) return Promise.resolve(aiState.mock);
-      return api('/api/providers').then(function (r) { aiState = { mock: !!(r && r.active && r.active.provider === 'mock'), at: Date.now() }; return aiState.mock; }, function () { return false; });
+      return inst.__aiConfigured ? inst.__aiConfigured().then(enabled => enabled == null ? null : !enabled) :
+        api('/api/providers').then(r => r?.active?.provider === 'mock', () => null);
     }
     var banner = document.createElement('div');
     banner.className = 'xm-banner'; banner.hidden = true; banner.setAttribute('role', 'status');
@@ -903,18 +904,23 @@
     function checkBanner() {
       var s = inst.state || {};
       if (bannerOff || s.view !== 'chat') { hide(banner, true); return; }
-      noAI().then(function (mock) { hide(banner, !mock || bannerOff || (inst.state || {}).view !== 'chat'); });
+      noAI().then(function (mock) {
+        if (mock != null && W.isCurrentProfile()) hide(banner, !mock || bannerOff || (inst.state || {}).view !== 'chat');
+      });
     }
 
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') { aiState.at = 0; checkBanner(); } });
+    window.addEventListener('storage', function (e) {
+      if (!e.key || e.key === 'warmth.ai.rev') {
+        hide(banner, true);
+        if (barTimer) checkBanner();
+      }
+    });
 
     // ---------- 聊天設定（資料卡）：回覆風格、TA 用哪個模型、記得多少對話、主動找你 ----------
     var MODES = [['chat', '閒聊', '20–80 字，像傳訊息'], ['face', '面對面', '80–200 字，有動作神情'], ['novel', '小說', '250–450 字'], ['long', '長篇', '700–1000 字']];
     var CTX = [[20, '20 則'], [40, '40 則（預設）'], [60, '60 則'], [80, '80 則'], [120, '120 則']];
     var PRO = [['off', '不主動'], ['low', '偶爾'], ['normal', '一般'], ['more', '常常']];
-    var provCache = null;
-    function providers() { return api('/api/providers').then(function (r) { provCache = r; return r; }, function () { return provCache; }); }
-    providers();
+
     // 主動訊息「常常」（每天 6 次，超過 4 次＝高頻率）是會員功能：等級問官方後端（YWOfficial.quota），沒接、沒登入、問不到就不擋
     var proTier = null;
     function loadTier() {
@@ -973,7 +979,7 @@
       loading.searchRequest = request;
       // Re-read this pair only. The conversation list can have an older
       // snapshot than a save made from another window or a branch.
-      Promise.all([providers(), loadTier(),
+      Promise.all([api('/api/providers', {signal:request.signal}).catch(() => null), loadTier(),
         api('/api/conversations/'+encodeURIComponent(conv.id),{signal:request.signal}),
         api('/api/characters/'+encodeURIComponent(ch.id),{signal:request.signal})]).then(function (rr) {
         if (sheet !== loading) return;
