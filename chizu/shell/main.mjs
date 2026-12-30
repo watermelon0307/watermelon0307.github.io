@@ -40,11 +40,13 @@ const hinted = new Set();
 function preload(root, scripts) {
   for (const name of scripts) {
     const key = root + '/' + name;
-    if (hinted.has(key)) continue;
+    if (hinted.has(key) || (name === 'module' && modules.has(root.split('/')[1]))) continue;
     hinted.add(key);
     const link = document.createElement('link');
     link.rel = 'modulepreload';
-    link.href = new URL(`../${root}/${name}.mjs`, import.meta.url).href;
+    // 直達頁可能指定共用模組的版本。預載與實際 import 使用相同網址。
+    const src = `../${key}.mjs`;
+    link.href = import.meta.resolve?.(src) ?? new URL(src, import.meta.url).href;
     document.head.append(link);
   }
 }

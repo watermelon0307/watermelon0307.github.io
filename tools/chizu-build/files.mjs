@@ -13,6 +13,30 @@ const skip = (p) => /^(_proto\/|files\.js$|sw\.js$|vendor\/licenses\/|fonts\/.*\
 const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const f = join(d, e.name), p = relative(dir, f); if (e.isDirectory()) walk(f); else if (!skip(p) && !e.name.startsWith('.')) list[p] = createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10); } };
 startIcons(dir, process.argv.includes('--check'));
 walk(dir);
+// 影像工具直達頁不受芝芝的離線版控制。剛用過舊版時，瀏覽器還會沿用
+// 舊的選單、搜尋和媒體介面。用同一張對照表，讓間接引用也使用相同版本。
+function imageEntry() {
+  const path = join(dir, '../image-tools/index.html'), source = readFileSync(path, 'utf8');
+  const imports = {};
+  for (const key of ['shell/main', 'shell/app', 'shell/offline', 'core/entries', 'core/router', 'core/account',
+    'core/ui/overlay', 'core/workspace', 'modules/scan/module', 'modules/apps/view', 'modules/chat/media', 'modules/voice/transcript']) {
+    const file = key + '.mjs', href = '../chizu/' + file;
+    if (!list[file]) throw Error('影像工具缺少 ' + file);
+    // start.mjs 在不支援 importmap 的瀏覽器也能以 ?images=1 取得這兩個入口。
+    const entry = key === 'shell/main' || key === 'modules/scan/module';
+    imports[entry ? href + '?images=1' : href] = href + '?images=' + list[file];
+  }
+  const map = '\n' + JSON.stringify({ imports }, null, 2) + '\n';
+  // CSP 只允許這一段對照表，不開放其他行內程式。
+  const policy = "'wasm-unsafe-eval' 'sha256-" + createHash('sha256').update(map).digest('base64') + "'";
+  const next = source.replace(/<script type="importmap">[^<]*<\/script>/, '<script type="importmap">' + map + '</script>')
+    .replace(/'wasm-unsafe-eval'(?: 'sha256-[\w+/=]+')?/, policy);
+  if (!next.includes(map) || !next.includes(policy)) throw Error('影像工具缺少 importmap 或 CSP');
+  if (next === source) return;
+  if (process.argv.includes('--check')) throw Error('影像工具入口過期，請執行 node tools/chizu-build/files.mjs');
+  writeFileSync(path, next);
+}
+imageEntry();
 // 這幾個檔案和餘溫共用。第一次進入離線模式也需要相同帳號分區、讀寫試算表和顯示 3D。
 // 有些帳單使用預先定義的 CID 字型。斷網後也要能將字碼對回中文。
 const cmap='../vendor/pdfjs/cmaps/';
