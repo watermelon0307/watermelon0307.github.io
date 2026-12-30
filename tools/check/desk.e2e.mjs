@@ -186,7 +186,7 @@ try {
   await home.waitForFunction(() => WOS.instance().state.L.pages.flat().includes('sc_habits'));
   assert.ok(await home.locator('[data-app="sc_habits"]').count());
 
-  // 8 聊天組合包：取得前「＋」裡沒有，只說在哪裡拿；取得後收成一個資料夾，裡面四個都打得開；移除就整包離開
+  // 8 聊天組合包：取得前「＋」裡沒有，只說在哪裡拿；取得後收成一個資料夾，只留三個入口；移除就整包離開
   await home.evaluate(() => WOS.instance().openDesk('sc'));
   const plus = home.getByRole('dialog', { name: '新增到主畫面' });
   await plus.locator('.dk-q input').fill('信箱');
@@ -197,7 +197,7 @@ try {
   const chip = market.locator('#mk-talkpack .mk-pack-a button');
   await chip.first().waitFor();
   assert.deepEqual(await market.evaluate(() => YWBuiltin.LIST.filter(x => ['hop','drawparty','festival'].includes(x.id))), []);
-  assert.deepEqual(await chip.allTextContents(), ['情侶空間', 'ANGEL.NET', '信箱', '通信']);
+  assert.deepEqual(await chip.allTextContents(), ['情侶空間', '信箱', '通信']);
   assert.ok(await chip.first().isDisabled());
   await market.locator('#mk-talkpack [data-bi="get"]').tap();
   await market.locator('#mk-talkpack [data-bi="del"]').waitFor();
@@ -206,8 +206,10 @@ try {
   await home.waitForFunction(() => Object.keys(WOS.instance().state.F).length === 1);
   s = await lay();
   const pack = Object.keys(s.F)[0];
-  assert.deepEqual([...s.F[pack].apps].sort(), ['angel', 'couple', 'mail', 'phone']); assert.equal(s.F[pack].n, '聊天組合包');
+  assert.deepEqual([...s.F[pack].apps].sort(), ['couple', 'mail', 'phone']); assert.equal(s.F[pack].n, '聊天組合包');
   assert.equal(s.pages.at(-1).at(-1), pack);
+  assert.equal(await home.evaluate(() => WOS.instance().A.angel), undefined);
+  assert.match(await home.evaluate(() => WOS.instance().A.chat.k), /ANGEL\.NET/);
   assert.equal(await home.evaluate(() => WOS.instance().A.phone.n), '通信');
   assert.equal(await home.evaluate(() => WOS.instance().A.notes.href), 'Chizu.html#/notes?view=memo');
   assert.deepEqual(await home.evaluate(() => WOS.instance().state.wl.filter(w => ['bottle','mail'].includes(w.k))), []);

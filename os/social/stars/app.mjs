@@ -728,6 +728,9 @@ function destinations(ctx, id) {
 }
 export function mount(host) {
   const api = client(host);
+  const homeBack = host.chatEntry
+    ? host.W.nestParent === 'Angel' ? '返回角色動態' : '返回聊天'
+    : '返回好友';
   const { main, workspace, sidebar, valid, preview, L, sheet, close, dialog } = host;
   const stack = [];
   let version = 0,
@@ -874,7 +877,7 @@ export function mount(host) {
       el(
         'header',
         'st-header',
-        action('chevron-left', active.name === 'home' ? '返回好友' : '返回上一頁', back),
+        action('chevron-left', active.name === 'home' ? homeBack : '返回上一頁', back),
         el('h1', '', title, active.name === 'home' && icon('sparkles', 15)),
         span('grow'),
         preview && button('mode', '本機示範', host.login, span('', span('mode-full', '本機'), '示範')),
@@ -929,6 +932,7 @@ export function mount(host) {
         const last = stack.pop();
         open(last.name, last.data, 'back', last.scroll);
       } else if (active?.name !== 'home') open('home', null, 'replace');
+      else if (host.chatEntry) host.W.back();
       else host.select('好友');
     });
     return true;

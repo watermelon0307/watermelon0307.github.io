@@ -172,7 +172,11 @@ try {
   const chat = p.frameLocator('iframe[src*="Main.dc.html"]');
   await chat.getByText('通訊錄', { exact: true }).filter({ visible: true }).first().click();
   await chat.locator('[data-p="Social.html"]:visible').first().click();
-  await p.frameLocator('iframe[src*="Social.html"]').getByText('特別關注', { exact: true }).first().waitFor();
+  const panel = chat.frameLocator('.wos-nest.on > iframe[src*="Social.html"]');
+  await panel.getByText('特別關注', { exact: true }).first().waitFor();
+  assert.equal(await p.locator('.wos-win[data-page="Social"]').count(), 0);
+  await panel.getByRole('button', { name: '返回聊天' }).first().click();
+  await chat.locator('.wos-nest.on').waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
   console.log(
     'PASS four native color themes, typography, profile sheet, signed-out launch, login return, expiry, allowlisted shortcut and OS contacts',

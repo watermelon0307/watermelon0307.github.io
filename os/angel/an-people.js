@@ -89,7 +89,7 @@
     return h + '</section>';
   }
   function chatOpen(a, btn) {
-    if (!(W.conversationIntent && W.go)) { AN.toast('從餘溫主畫面打開 ANGEL.NET，才回得去聊天'); return; }
+    if (!(W.conversationIntent && W.go)) { AN.toast('從餘溫的「聊天」打開 ANGEL.NET，才回得去聊天'); return; }
     btn.disabled = true;
     AN.api('/api/characters/' + encodeURIComponent(a.id) + '/home?view=conversation').then(function (x) {
       if (x && x.conversationId && W.conversationIntent.send(x.conversationId)) W.go('Main.dc.html');
@@ -98,7 +98,7 @@
   }
   function goOut(a, k, btn) {
     if (k === 'chat') { chatOpen(a, btn); return; }
-    if (!W.go) { AN.toast('從餘溫主畫面打開 ANGEL.NET，才打得開' + (k === 'life' ? '生命檔案' : ' TA 的手機')); return; }
+    if (!W.go) { AN.toast('從餘溫的「聊天」打開 ANGEL.NET，才打得開' + (k === 'life' ? '生命檔案' : ' TA 的手機')); return; }
     // 生命檔案讀 sessionStorage「warmth.life.char」（已經開著時回到前景也讀）；TA 的手機讀網址 ?c=，回到前景時讀「warmth.taphone.char」
     try { sessionStorage.setItem(k === 'life' ? 'warmth.life.char' : 'warmth.taphone.char', a.id); } catch (e) { /* 網址的 ?c= 也帶著 */ }
     W.go(k === 'life' ? 'LifeFile.html?c=' + encodeURIComponent(a.id) : 'TaPhone.html?c=' + encodeURIComponent(a.id));

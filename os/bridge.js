@@ -307,6 +307,13 @@
           var u = null; try { u = new URL(url, location.href); } catch (e) { u = null; }
           var pg = u ? (u.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '') : '';
           if (pg === 'Home' && NEST.embedded) return T.WarmthOS.nav(url, opts);   // 嵌在分頁裡的（聊天的「角色」）：回主畫面就是真的回主畫面
+          if (pg === 'Main' && isChatPanel(PAGE) && isChatPanel(NEST.parentPage) && PW.WOS.nestParent === 'Main') {
+            // A role profile reached via the stars can open its conversation
+            // in the *existing* chat. Uncover it instead of launching Main twice.
+            NEST.close();
+            PW.WOS.back();
+            return true;
+          }
           if (pg === NEST.parentPage || pg === 'Home' || pg === PAGE) { NEST.close(); return true; }
           return T.WarmthOS.nav(url, opts);
         };
@@ -369,6 +376,7 @@
   }
   // 疊在這個畫面裡的那一層（聊天裡的朋友圈）：這個畫面看不見、或那一層收起來了，那一層也看不見
   function nestSync() {
+    syncDocumentCover();
     embedSync();
     var n = nest; if (!n) return;
     var w = null; try { w = n.fr.contentWindow; } catch (e) { w = null; }
@@ -400,7 +408,7 @@
       change(next);
     }
     function update() {
-      emit(!detached && !gated() && !document.hidden && (!host || TOP.WarmthOS?.visible !== false) && currentDraftProfile() &&
+      emit(!detached && !gated() && !documentCovered && !document.hidden && (!host || TOP.WarmthOS?.visible !== false) && currentDraftProfile() &&
         draftOwner()===owner && (!NEST?.visible || NEST.visible()));
     }
     const stop=bindHost(()=>{
@@ -418,12 +426,20 @@
     const off=onOwnerChange(stop);
     return ()=>{ off(); stop(); };
   }
+  // A role feed covered by a star panel (and vice versa) must pause its
+  // own subscriptions and media. Keep the top panel and its gestures alive.
+  var documentCovered = false;
+  function syncDocumentCover() {
+    var hidden = coveredNow || !!(isChatPanel(PAGE) && nest?.open && isChatPanel(nest.page));
+    if (documentCovered === hidden) return;
+    documentCovered = hidden;
+    HTML.classList.toggle('wos-covered', hidden);
+    try { document.dispatchEvent(new CustomEvent(hidden ? 'wos:covered' : 'wos:uncovered')); } catch (e) {}
+  }
   function setCovered(v) {
     if (v === coveredNow) return;
     coveredNow = v;
-    HTML.classList.toggle('wos-covered', v);
     pauseEffects();
-    try { document.dispatchEvent(new CustomEvent(v ? 'wos:covered' : 'wos:uncovered')); } catch (e) {}
     nestSync();
     gateTick();
     flushRaf();
@@ -1163,7 +1179,7 @@
   function launchURL(url) {
     if (!url) return url;
     var u = new URL(url);
-    if (!/\/(?:Angel|Couple|Letters|Messages)(?:\.dc)?\.html$/.test(u.pathname) &&
+    if (!/\/(?:Couple|Letters|Messages)(?:\.dc)?\.html$/.test(u.pathname) &&
         !(/\/Home(?:\.dc)?\.html$/.test(u.pathname) && /^#phone(?:\/|$)/.test(u.hash))) return url;
     try {
       var owned = JSON.parse(localStorage.getItem('warmth.market.builtin') || '[]');
@@ -1171,10 +1187,21 @@
     } catch (e) { /* 讀不到解鎖紀錄時讓使用者查看應用中心 */ }
     return pageURL('Market.html#talkpack');
   }
+  // The chat inbox owns these two panels. Only fixed, same-origin routes
+  // may enter the overlay. Deep links with an author or post keep their URL.
+  function chatPanel(href) {
+    if (href === 'Angel.html' && canNest('Angel')) { openNested('Angel'); return true; }
+    if ((href === 'Social.html#angel' || href === 'Social.html') && canNest('Social')) {
+      openNested('Social', href === 'Social.html#angel' ? '#angel' : '');
+      return true;
+    }
+    return false;
+  }
   function go(target, from) {
     var href = pageFile(target);
     var url = pageURL(href);
     if (host && host.nav && url) {
+      if (chatPanel(href)) return;
       host.nav(launchURL(url), { from: from ? topRect(from) : null, link:!!from });
       return;
     }
@@ -1190,6 +1217,7 @@
     if (!url) return;
     e.preventDefault();
     var np = (href.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
+    if (chatPanel(href)) return;
     if (canNest(np)) { openNested(np); return; }
     var tile = a.querySelector('.tile') || a;
     host.nav(launchURL(url), { from: topRect(tile), link:true, mode: isTabbar(a) ? 'tab' : '' });
@@ -1197,7 +1225,7 @@
 
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
-  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
+  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link', 'Angel', 'Social'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
   // 獨立開頁或舊版外殼沒有 pageFile 時，使用同一批檔名產生的相容清單。
   var PLAIN_PG = new Set(["AI","Abyss","Academy","Agent","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","Bluu","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","Motion","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Social","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   function pageFile(target) {
@@ -1206,7 +1234,15 @@
     if (!match) return text;
     return match[1] + (PLAIN_PG.has(match[1]) ? '.html' : '.dc.html') + (match[2] || '');
   }
-  function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
+  function canNest(pg) {
+    if (!host) return false;
+    // Allow one hop between the two parts of ANGEL.NET. The reverse
+    // journey returns to the existing parent, never an unbounded frame stack.
+    if (NEST) return NEST.parentPage === 'Main' &&
+      ((PAGE === 'Angel' && pg === 'Social') || (PAGE === 'Social' && pg === 'Angel'));
+    return !!NESTABLE[PAGE]?.includes(pg);
+  }
+  function isChatPanel(pg) { return pg === 'Angel' || pg === 'Social'; }
   function nestCSS() {
     if (document.getElementById('wos-nest-css')) return;
     var st = document.createElement('style');
@@ -1223,13 +1259,15 @@
     document.head.appendChild(st);
   }
   function nestFrame(pg, route) {
-    if (nest && nest.page === pg && pg !== 'Link') return nest;
+    if (nest && nest.page === pg && pg !== 'Link' && (!isChatPanel(pg) || nest.open)) return nest;
     if (nest) dropNest();
     nestCSS();
     var layer = document.createElement('div'), fr = document.createElement('iframe'), edge = document.createElement('div'), shade = document.createElement('div'), wait = document.createElement('i');
     layer.className = 'wos-nest'; layer.setAttribute('aria-hidden', 'true'); layer.style.visibility = 'hidden';
     shade.className = 'wos-nest-shade'; edge.className = 'wos-nest-edge'; wait.className = 'wos-nest-wait';
-    fr.title = pg; fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
+    if (isChatPanel(pg)) edge.style.top = '64px';
+    fr.title = pg === 'Angel' ? 'ANGEL.NET' : pg === 'Social' ? (route === '#angel' ? '興趣星球' : '好友中心') : pg;
+    fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
     layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
     document.body.appendChild(shade); document.body.appendChild(layer);
     nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0, hideT: 0, focusT: 0, cov: false, park: false };
@@ -1237,7 +1275,8 @@
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
     // 內嵌虹幣錢包直接載入目的頁，略過 Wallet.dc.html 的二次導向和重複身分初始化。
-    fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg) + (pg === 'Link' ? route || '' : '');
+    var suffix = pg === 'Link' ? route || '' : pg === 'Social' && route === '#angel' ? '#angel' : '';
+    fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg) + suffix;
     // 與主視窗共用手勢規則；舊外殼仍可從外層邊緣或返回鍵退出。
     if (host.bindBackEdge) me.cancelEdge = host.bindBackEdge(edge,
       function () { return me === nest && me.open && !gated(); }, nestDrag);
@@ -1272,6 +1311,7 @@
     if (!nest) return;
     nest.cancelEdge?.();
     nest.cancelDrag?.();
+    if (nest.beneath) nest.beneath.inert = false;
     clearTimeout(nest.idleT);
     clearTimeout(nest.hideT); clearTimeout(nest.focusT);
     try { nest.fr.src = 'about:blank'; } catch (e) {}
@@ -1318,13 +1358,22 @@
         node.classList.remove('drag');
       }
       n.layer.style.transform='';n.shade.style.opacity='';
-      if (dismiss && nest===n && n.open) closeNested();
+      if (dismiss && nest===n && n.open) backNested();
     }};
   }
   function openNested(pg, route, o) {
     if (!canNest(pg)) { go(pg + (route || '')); return; }
+    if (isChatPanel(pg) && nest?.open) return;
     var n = nestFrame(pg, route);
     if (n.open) return;
+    if (isChatPanel(pg)) {
+      n.opener = document.activeElement;
+      var beneath = findRoot();
+      if (beneath && !beneath.inert && !beneath.contains(n.layer)) {
+        n.beneath = beneath;
+        beneath.inert = true;
+      }
+    }
     n.speculative=false;
     clearTimeout(n.idleT);
     clearTimeout(n.hideT); clearTimeout(n.focusT);
@@ -1347,6 +1396,15 @@
     nestCrumb();   // 載入中也先收起下層的返回鍵，等 markReady 再檢查子頁
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
     n.focusT = setTimeout(function () { try { if (nest === n && n.open && n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, n.quiet ? 0 : (window.WarmthMotion?.ms('page') ?? 350));
+  }
+  function backNested() {
+    var n = nest;
+    if (n && n.open && isChatPanel(n.page)) {
+      // Respect an open composer, a post, or unsaved interest changes on
+      // hardware Back and on a committed swipe, just like the visible back key.
+      try { if (n.fr.contentWindow?.WOS?.handleBack?.()) return true; } catch (e) { /* Page not loaded yet. */ }
+    }
+    return closeNested();
   }
   function closeNested() {
     var n = nest;
@@ -1372,8 +1430,12 @@
     }
     if (closeTime) n.hideT = setTimeout(hide, closeTime);
     else hide();
-    n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, n.page === 'Link' ? closeTime+20 : 180000);
-    try { window.focus(); } catch (e) {}
+    n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, n.page === 'Link' || isChatPanel(n.page) ? closeTime+20 : 180000);
+    if (n.beneath) n.beneath.inert = false;
+    try {
+      window.focus();
+      if (n.opener?.isConnected) n.opener.focus({ preventScroll:true });
+    } catch (e) {}
     // Stop work on commit. A quick reopen still receives an uncover, even
     // when it beats the hide timer. The covering rectangle absorbs early taps.
     nestSync();
@@ -1446,6 +1508,9 @@
   function hasBack() {
     // 疊頁擋住下層按鈕時，返回由 nestCrumb 負責。舊版外殼延遲探測也不應多補一顆。
     if (nest && nest.open) return true;
+    // Both inbox panels have their own upper-left control. It can be
+    // temporarily inert or loading while a child is coming into view.
+    if (NEST && isChatPanel(PAGE)) return true;
     if (PAGE === 'FirstChat' && document.querySelector('.cr-back')) return true;
     // 通訊軟體那幾款的列表頁跟原本的 App 一樣沒有返回鍵（標題就在左上角）；回主畫面用底下那條橫線
     if (document.documentElement.getAttribute('data-chat-kit') === 'app' && document.querySelector('.cs-on')) return true;
@@ -2330,10 +2395,11 @@
     /** 把一個 iframe 嵌在這個畫面的某個分頁裡（聊天的「角色」分頁）：WOS.embedFrame(iframe, { close, ready })，回傳 { show(看得見嗎), drop() } */
     embedFrame: embedFrame,
     /** 外殼按返回時先問這裡：有疊開的畫面就先收起來 */
-    handleBack: function () { return closeNested(); },
+    handleBack: backNested,
     /** 外殼的邊緣右滑：有疊開的畫面時拉的是那一層（p＝拉了畫面寬度的幾成，v＝每毫秒幾成） */
     nestDrag: nestDrag,
     nested: !!NEST,
+    nestParent: NEST?.parentPage || '',
     /** 回上一個畫面 */
     back: function () { if (host && host.back && host.depth > 0) host.back(); else if (history.length > 1) history.back(); else location.href = 'Home.dc.html'; },
     /** 回主畫面 */

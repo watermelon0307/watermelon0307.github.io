@@ -61,13 +61,28 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   assert.ok(desk({ 'warmth.home.layout': '{"v":1,"L":{"pages":[],"dock":[]}}' }).WarmthDesk.stored());
 }
 {
-  // 聊天組合包：取得一次就有四個 App；沒取得就挑不到
+  // 聊天組合包：取得一次就有三個 App；沒取得就挑不到
   let D = desk().WarmthDesk;
-  assert.deepEqual(plain(D.PACKS), { talkpack: ['couple', 'angel', 'mail', 'phone'] });
+  assert.deepEqual(plain(D.PACKS), { talkpack: ['couple', 'mail', 'phone'] });
   for (const id of D.PACKS.talkpack) { assert.ok(D.gated().includes(id), id); assert.ok(!D.groups().some((g) => g[2].includes(id)), id); }
   D = desk({ 'warmth.market.builtin': '["talkpack"]' }).WarmthDesk;
-  assert.deepEqual(plain(D.got()).filter((id) => id !== 'talkpack').sort(), ['angel', 'couple', 'mail', 'phone']);
+  assert.deepEqual(plain(D.got()).filter((id) => id !== 'talkpack').sort(), ['couple', 'mail', 'phone']);
   for (const id of D.PACKS.talkpack) assert.ok(D.groups().some((g) => g[2].includes(id)), id);
+  // An installed pack, previously renamed folder, custom dock or hidden
+  // icon must never reinstall ANGEL.NET as a separate launcher.
+  assert.equal(D.unlocked('angel'), false);
+  assert.equal(D.item('angel'), null);
+  assert.equal(D.groups().some(g => g[2].includes('angel')), false);
+  const migrated = D.tidy({v:1, sc:2, L:{pages:[['chat','f1','music']], dock:['f2','notes']},
+    F:{f1:{n:'朋友',apps:['angel','couple','mail']}, f2:{n:'日常',apps:['angel','phone']}},lib:['mood']});
+  assert.deepEqual(plain(migrated), {v:1, sc:2, L:{pages:[['chat','f1','music']], dock:['phone','notes']},
+    F:{f1:{n:'朋友',apps:['couple','mail']}},lib:['mood']});
+  assert.deepEqual(plain(D.tidy({sc:2, L:{pages:[['angel','chat']],dock:[]}, F:{unused:null}, lib:[]})),
+    {sc:2, L:{pages:[['chat']],dock:[]}, F:{unused:null}, lib:[]});
+  const again = structuredClone(migrated);
+  assert.deepEqual(plain(D.tidy(again)), plain(migrated));
+  assert.deepEqual(plain(D.tidy({L:{pages:[['chat']],dock:['angel','camera']},lib:['angel','store'],sc:2})),
+    {L:{pages:[['chat']],dock:['camera']},lib:['store'],F:{},sc:2});
   // 舊排版：組合包的 App 離開桌面；舊預設的 Dock 用相簿、音樂補滿；自己排過的 Dock 不補
   const old = (dock) => ({ v: 1, sc: 1, L: { pages: [['forum'], ['photos', 'angel', 'music', 'games']], dock }, F: { f1: { n: '聊', apps: ['couple', 'mood'] } }, lib: ['mail', 'store'] });
   assert.deepEqual(plain(D.tidy(old(['chat', 'moments', 'phone', 'mail']))), { v: 1, sc: 1, L: { pages: [['forum'], ['games']], dock: ['chat', 'moments', 'photos', 'music'] }, F: { f1: { n: '聊', apps: ['mood'] } }, lib: ['store'] });

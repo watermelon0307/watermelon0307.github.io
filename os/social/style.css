@@ -1214,38 +1214,38 @@ dialog::backdrop {
   #social h1 {
     font-size: 30px;
   }
-  .social-embedded #social header {
+  .social-embedded #social:where(:not(.star-mode)) header {
     display: grid;
     grid-template-columns: 1fr auto auto;
     row-gap: 9px;
     margin-bottom: 14px;
   }
-  .social-embedded #social header > .action:first-child {
+  .social-embedded #social:where(:not(.star-mode)) header > .action:first-child {
     margin-left: -10px;
   }
-  .social-embedded #social header > .grow {
+  .social-embedded #social:where(:not(.star-mode)) header > .grow {
     display: none;
   }
-  .social-embedded #social header h1 {
+  .social-embedded #social:where(:not(.star-mode)) header h1 {
     grid-row: 2;
     grid-column: 1/-1;
   }
-  .social-embedded #social header .mode {
+  .social-embedded #social:where(:not(.star-mode)) header .mode {
     grid-row: 2;
     grid-column: 1/-1;
     justify-self: start;
     margin-left: 76px;
   }
-  .social-embedded #social header .action:last-child {
+  .social-embedded #social:where(:not(.star-mode)) header .action:last-child {
     margin-right: -8px;
     grid-column: 3;
   }
-  .social-embedded #social header .primary {
+  .social-embedded #social:where(:not(.star-mode)) header .primary {
     background: none;
     color: var(--muted);
     box-shadow: none;
   }
-  .social-embedded #social header .primary:hover {
+  .social-embedded #social:where(:not(.star-mode)) header .primary:hover {
     color: var(--ink);
   }
   #social h2 {

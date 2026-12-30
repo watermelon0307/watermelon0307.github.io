@@ -755,7 +755,7 @@
       var el = panes[k].firstChild, html;
       if (k === 'inbox') {
         var sc = buildInbox(), head = sc.children[0], body = sc.children[2], hh = headHtml(), bh = inboxHtml();
-        if (force || lastSig.ih !== hh) { lastSig.ih = hh; head.innerHTML = hh; wear(head); }
+        if (force || lastSig.ih !== hh) { lastSig.ih = hh; head.innerHTML = hh; W.chatAngel?.(head); wear(head); }
         if (!force && lastSig.inbox === bh) { friends?.draw(true); return; }
         lastSig.inbox = bh;
         var fa0 = document.activeElement, fs0 = '';

@@ -23,8 +23,8 @@
   var OFF = { 1: ['dream', 'persona', 'shadow', 'wallet', 'library', 'identity'], 2: ['notes', 'clock', 'camera', 'memory', 'weather'] };
   // 在應用中心取得了才能放上桌面。組合包一次取得好幾個，放上桌面時收成一個資料夾
   var MARKET = ['buddy', 'roundtable', 'paint', 'timelab'];
-  var RETIRED = ['drawparty', 'hop', 'festival', 'sc_kitchen', 'sms'];
-  var PACKS = { talkpack: ['couple', 'angel', 'mail', 'phone'] };
+  var RETIRED = ['drawparty', 'hop', 'festival', 'sc_kitchen', 'sms', 'angel'];
+  var PACKS = { talkpack: ['couple', 'mail', 'phone'] };
 
   // ---------- 功能捷徑（圖示線稿：Lucide，ISC） ----------
   // The desktop uses a 192 px derivative. Keep the original PNG for
@@ -97,7 +97,7 @@
   };
   var GROUPS = [
     ['pick', '常加的', ['clock', 'camera', 'memory', 'weather', 'dream', 'persona', 'shadow', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_pets', 'farm', 'diary']],
-    ['social', '聊天與陪伴', ['chat', 'moments', 'phone', 'mail', 'forum', 'angel', 'couple', 'gifts', 'anima', 'memory', 'library', 'sc_book', 'roundtable', 'buddy']],
+    ['social', '聊天與陪伴', ['chat', 'moments', 'phone', 'mail', 'forum', 'couple', 'gifts', 'anima', 'memory', 'library', 'sc_book', 'roundtable', 'buddy']],
     ['life', '生活', ['me', 'bluu', 'closet', 'mood', 'cycle', 'photos', 'camera', 'music', 'weather', 'clock', 'wallet', 'sc_shop', 'timelab']],
     ['world', '探索與遊戲', ['neon', 'map', 'travel', 'space', 'sc_manor', 'sc_atlas', 'games', 'sc_werewolf', 'sc_tycoon']],
     ['create', '創作與學習', ['sc_stage', 'paint', 'sc_gallery', 'sc_debate', 'academy']],
@@ -156,7 +156,14 @@
   /** 比第 2 版舊的排版：組合包裡的 App 先離開原位（取得後收在一個資料夾）。
       舊預設的 Dock（聊天、朋友圈、電話、信箱）少掉的兩個，用相簿和音樂補上；自己排過 Dock 的不補 */
   function tidy(o) {
-    if ((+o.sc || 0) >= 2 || !o.L) return o;
+    if (!o.L) return o;
+    // ANGEL.NET moved into chat. Migrate only its launcher, even in a renamed folder or dock.
+    if (has(o, 'angel') || arr(o.lib).includes('angel')) {
+      var clean = change(o, [], ['angel']);
+      clean.lib = clean.lib.filter(function (id) { return id !== 'angel'; });
+      Object.assign(o, clean);
+    }
+    if ((+o.sc || 0) >= 2) return o;
     var full = arr(o.L.dock).join() === 'chat,moments,phone,mail', out = function (id) { return !Object.keys(PACKS).some(function (k) { return PACKS[k].indexOf(id) >= 0; }); };
     o.L.pages = arr(o.L.pages).map(function (p) { return arr(p).filter(out); }); o.L.dock = arr(o.L.dock).filter(out); o.lib = arr(o.lib).filter(out);
     Object.keys(o.F || {}).forEach(function (k) { if (o.F[k]) o.F[k].apps = arr(o.F[k].apps).filter(out); });
@@ -191,7 +198,7 @@
       var not = function (x) { return x !== id; };
       pages = pages.map(function (p) { return p.filter(not); }); dock = dock.filter(not);
       Object.keys(F).forEach(function (k) {
-        if (arr(F[k].apps).indexOf(id) < 0) return;
+        if (!F[k] || arr(F[k].apps).indexOf(id) < 0) return;
         F[k].apps = F[k].apps.filter(not);
         if (F[k].apps.length > 1) return;
         var rest = F[k].apps, put = function (p) { return p.reduce(function (r, x) { return r.concat(x === k ? rest : [x]); }, []); };

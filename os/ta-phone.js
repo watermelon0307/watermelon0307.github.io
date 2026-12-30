@@ -1220,7 +1220,7 @@
       try { if (W && typeof W.draftOwner === 'function') o.owner = W.draftOwner(); } catch (e) { /* 沒有 owner 就不帶 */ }
       try { sessionStorage.setItem('an:open', JSON.stringify(o)); } catch (e) { /* 存不了就只打開首頁 */ }
     }
-    goPage('Angel.html', '從主畫面打開 ANGEL.NET');
+    goPage('Angel.html', '從餘溫的「聊天」打開 ANGEL.NET');
   }
 
   // ---------- 日記 ----------

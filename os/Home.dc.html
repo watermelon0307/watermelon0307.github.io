@@ -1117,7 +1117,7 @@ class Component extends DCLogic {
     closet: { n: '衣間', href: 'Closet.dc.html', g: 'gCloset', glow: 'rgba(255,190,170,.28)', d: 'M12 8.2a2.2 2.2 0 1 1 2.2-2.2M12 8.2v1.9l8.6 5.7a1.3 1.3 0 0 1-.7 2.4H4.1a1.3 1.3 0 0 1-.7-2.4L12 10.1' },
     mood: { n: '心情日曆', href: 'Mood.dc.html', g: 'gMood', glow: 'rgba(255,200,110,.28)', d: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v10.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 5 6.5zM3.5 11h17M8.5 4v4.5M15.5 4v4.5M12 13.6c1.4 0 2.4 1 2.4 2.2s-1 2.2-2.4 2.2-2.4-1-2.4-2.2 1-2.2 2.4-2.2z' },
     me: { n: '我的', k: '設定 設置 個人 帳號 身分 切換 會員 外觀 通知 隱私 備份 連線 模型 API', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(120,220,200,.26)', d: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0' },
-    chat: { n: '聊天', href: 'Main.dc.html', g: 'gChat', glow: 'rgba(110,160,255,.32)', d: 'M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z' },
+    chat: { n: '聊天', k: 'ANGEL.NET ANGEL NET AEGEL NET AEGEL.NET 角色社群 角色動態 社團 星球 興趣標籤', href: 'Main.dc.html', g: 'gChat', glow: 'rgba(110,160,255,.32)', d: 'M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z' },
     moments: { n: '朋友圈', href: 'Moments.dc.html', g: 'gMoment', glow: 'rgba(255,200,170,.26)', d: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z' },
     phone: { n: '通訊', k: '電話 短信 簡訊 通話 聯絡人 撥號', g: 'gPhone', glow: 'rgba(80,230,170,.28)', d: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z' },
     mail: { n: '信箱', href: 'Letters.dc.html', g: 'gMail', glow: 'rgba(150,190,255,.28)', d: 'M4 6h16v12H4zM4 7l8 6 8-6' },
@@ -1157,8 +1157,6 @@ class Component extends DCLogic {
     shadow: { n: '病嬌模式', k: 'YANDERE 病嬌 心理驚悚 秘密日記 表裏人格 多結局 二周目 WARMTH SHADOW', href: 'Shadow.html', g: 'gMood', glow: 'rgba(255,110,160,.3)', d: 'M12 20.5C5 15.4 3.5 12 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.4-8.5 11.5zM12 7l-1.5 4 3 1.5L12 17' },   // 病嬌模式 V2（os/Shadow.html）
     persona: { n: '人格調配', k: 'PERSONA STUDIO 性格包 傲嬌 腹黑 三無 病嬌 人格 調香 表裏人格 口癖', href: 'Persona.html', g: 'gForum', glow: 'rgba(255,190,225,.32)', d: 'M10 3h4v3.2c0 .6.3 1 .8 1.4A6.5 6.5 0 0 1 18 13v4.5a3.5 3.5 0 0 1-3.5 3.5h-5A3.5 3.5 0 0 1 6 17.5V13a6.5 6.5 0 0 1 3.2-5.4c.5-.4.8-.8.8-1.4zM6.5 14.5h11' },   // PERSONA STUDIO 人格調配（os/Persona.html）
     dream: { n: '夢境', k: 'IF線 AU 平行世界 角色扮演 互動劇情 如果 夢', href: 'Dream.html', g: 'gForum', glow: 'rgba(184,174,255,.32)', d: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5zM16.8 3.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6zM13.2 8.8l.35.85.85.35-.85.35-.35.85-.35-.85-.85-.35.85-.35z' },   // 夢境（os/Dream.html）：和角色進入平行世界的互動劇情
-    // ANGEL.NET 2（os/Angel.html）：角色社群——帳號、動態、留言、限時動態、主題社群、公共事件；除了你每個帳號都標 AI；後端 /api/an/*（yw-angel.js）
-    angel: { n: 'ANGEL.NET', k: '角色社群 動態 貼文 留言 限時動態 社群 事件 追蹤 AI 城市新聞', href: 'Angel.html', g: 'gForum', glow: 'rgba(196,176,255,.32)', d: 'M8 4.3c0-.9 1.8-1.6 4-1.6s4 .7 4 1.6-1.8 1.6-4 1.6-4-.7-4-1.6zM5 8.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 5 8.5zM7.5 12.5h5M7.5 15.8h3.5M16 16.6s-2.2-1.3-2.2-2.8a1.1 1.1 0 0 1 2.2-.4 1.1 1.1 0 0 1 2.2.4c0 1.5-2.2 2.8-2.2 2.8z' },
     buddy: { n: '遊戲搭子', href: 'Buddy.html', g: 'gForum', glow: 'rgba(185,165,255,.32)', d: 'M7 9.5h10a3.5 3.5 0 0 1 3.4 4.3l-.7 2.9a2 2 0 0 1-3.4.9L15 16H9l-1.3 1.6a2 2 0 0 1-3.4-.9l-.7-2.9A3.5 3.5 0 0 1 7 9.5zM8.5 11.8v2.4M7.3 13h2.4M15.5 12.6h.01M12 7.4c-.8-1.5-2.8-1-2.8 0 0 .8 1.3 1.4 2.8 2.1 1.5-.7 2.8-1.3 2.8-2.1 0-1-2-1.5-2.8 0z' }
   };
   // 預設桌面＝核心應用（清單在 os/desk.js）；其他功能從「＋」自己加
@@ -2852,7 +2850,7 @@ class Component extends DCLogic {
     this.edgeT = setTimeout(() => this.flipEdge(dir), 950);
   }
 
-  CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', weather: 'l', diary: 'l', gifts: 'l', farm: 'p', games: 'p', travel: 'p', space: 'p', notes: 't', clock: 't', map: 't', wallet: 't', market: 't', academy: 't', neon: 'p', sms: 's', angel: 's', couple: 's' };
+  CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', weather: 'l', diary: 'l', gifts: 'l', farm: 'p', games: 'p', travel: 'p', space: 'p', notes: 't', clock: 't', map: 't', wallet: 't', market: 't', academy: 't', neon: 'p', sms: 's', couple: 's' };
   FN = { s: '社交', m: '影音', l: '生活', t: '工具', p: '娛樂' };
   loadLay() {
     this.myAppsMerge();

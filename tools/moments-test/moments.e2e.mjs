@@ -552,14 +552,8 @@ async function checkAngelEntry(page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(500);
 
-  // 尚未解鎖時，朋友圈也要先帶到應用中心。取得後返回同一頁再按一次。
+  // 朋友圈的角色動態連結直接保留原目的地，不需要聊天組合包。
   await angel.click();
-  const pack = page.frameLocator('.wos-win.top[data-page="Market"] iframe').locator('#mk-talkpack');
-  await pack.locator('[data-bi="get"]').click();
-  await pack.locator('[data-bi="del"]').waitFor();
-  await page.evaluate(() => WarmthOS.back());
-  const feed = page.frameLocator('.wos-win.top[data-page="Moments"] iframe');
-  await feed.getByRole('button', { name: 'ANGEL.NET 動態廣場' }).click();
   const an = await (await page.waitForSelector('.wos-win.top.ready[data-page="Angel"] iframe')).contentFrame();
   const hash = await page.evaluate(() => [location.hash, document.documentElement.classList.contains('wos-legacy')]);
   ok(!!an && !/^#\/feed/.test(hash[0]) && !hash[1], '「ANGEL.NET 動態廣場」打開新版（os/Angel.html），不是舊版廣場', hash);

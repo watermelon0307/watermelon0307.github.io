@@ -375,7 +375,7 @@
   AN.on('quote', function (el) { AN.compose({ quote: el.getAttribute('data-id') }); });
   AN.compose = function (o) {
     o = o || {};
-    if (!AN.LIVE) { AN.toast('請從餘溫主畫面打開 ANGEL.NET 再發文'); return; }
+    if (!AN.LIVE) { AN.toast('請從餘溫的「聊天」打開 ANGEL.NET 再發文'); return; }
     // 別的 App 帶來的文字（o.text，2026-12-18 起兔兔跳跳的「分享」，經 an-main.js 的 an:compose）：先填好、用自己的草稿格，不蓋掉原本寫到一半的草稿
     const preset=typeof o.text==='string' ? Array.from(o.text).slice(0,500).join('') : '';
     const dkey=JSON.stringify([o.event?'event':'post',o.quote||'',o.community||''].concat(preset?['share']:[]));

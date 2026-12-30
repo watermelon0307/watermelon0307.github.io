@@ -108,13 +108,22 @@ await withAngel(async page=>{
         return fn.call(this,k,v);
       };
     });
-    await source.click();
     if(firstVisit){
       firstVisit=false;
-      await ready('Market');
+      // Pause only the first navigation. A second click before delivery
+      // must not replace its receipt. Subsequent opens use the real bridge.
+      await hub.locator('body').evaluate(()=>{
+        const go=WOS.go;
+        WOS.go=function(target,...rest){
+          WOS.go=go;
+          if(target!=='Angel.html')return go.call(this,target,...rest);
+          top.__deferredAngel=true;
+        };
+      });
+      await source.click();
+      await page.waitForFunction(()=>window.__deferredAngel);
       const old=await page.evaluate(()=>sessionStorage.getItem('an:open'));
       assert.ok(JSON.parse(old).visit);
-      await nav('Universe');
       await source.click();
       await hub.getByText(/有待開啟的內容/).waitFor();
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('an:open')),old);
@@ -122,11 +131,10 @@ await withAngel(async page=>{
         const old=JSON.parse(sessionStorage.getItem('an:open'));
         sessionStorage.setItem('an:open',JSON.stringify({...old,t:Date.now()-61000}));
       });
-      await source.click();
-      await enterAngel(page,true);
+      await enterAngel(page,()=>source.click());
       assert.notEqual(await page.evaluate(()=>top.handoff?.visit),JSON.parse(old).visit);
-      console.log('PASS app center detour, live receipt protected, expired receipt refreshed.');
-    }
+      console.log('PASS direct link, live receipt protected, expired receipt refreshed.');
+    }else await source.click();
     await ready('Angel');
     const r=await page.evaluate(()=>top.handoff);
     assert.deepEqual(Object.keys(r).sort(),['owner','t','visit']);

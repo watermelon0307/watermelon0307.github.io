@@ -59,21 +59,43 @@ try {
       set() {},
     });
   });
-  const social = p.frameLocator('iframe[src*="Social.html"]');
+  const chat = p.frameLocator('.wos-win.top[data-page="Main"] iframe');
+  const social = chat.frameLocator('.wos-nest.on iframe[src*="Social.html"]');
   for (const k of ['/?from=intro', '/?social=angel']) {
     await path(k);
     await social.locator('.st-hero').waitFor();
     assert(!p.url().includes('social='));
     assert(await p.evaluate(([k1, k2]) => !sessionStorage[k1] && !sessionStorage[k2], [mode, deadline]));
-    await social.getByRole('button', { name: '返回好友', exact: true }).click();
-    await social.getByText('特別關注', { exact: true }).first().waitFor();
-    await social.getByRole('button', { name: '探索', exact: true }).first().click();
-    await social.getByRole('button', { name: 'ANGEL.NET', exact: true }).first().click();
+    assert.equal(
+      await p.locator('.wos-win:is([data-page="Social"],[data-page="Angel"],[data-page="Market"])').count(),
+      0,
+    );
+    await social.getByRole('button', { name: '返回聊天', exact: true }).click();
+    await chat.locator('.wos-nest.on').waitFor({ state: 'detached' });
+    await chat.getByRole('button', { name: '興趣星球', exact: true }).first().click();
     await social.locator('.st-hero').waitFor();
   }
-  console.log(
-    'PASS WARMTH sign-in, 15-minute route, direct entry, safe return to friends and re-entry from Explore',
-  );
+  console.log('PASS WARMTH sign-in, 15-minute route, direct in-chat entry, safe return to chat and re-entry');
+  for (const k of ['chat', 'roles']) {
+    await path('/?social=' + k);
+    if (k === 'roles') {
+      const roles = chat.frameLocator('.wos-nest.on > iframe[src*="Angel.html"]');
+      await roles.locator('#annav [data-tab="feed"]').first().waitFor();
+      await roles.locator('[data-a="back"]').first().click();
+    }
+    await chat.locator('[data-pane="wx-inbox"] [data-chat-angel="Angel"]').waitFor();
+    await chat.locator('.wos-nest.on').waitFor({ state: 'detached' });
+    assert.equal(await p.locator('.wos-win[data-page="Market"]').count(), 0);
+    assert(!p.url().includes('social='));
+  }
+  await path('/?social=friends');
+  const friends = p.frameLocator('.wos-win.top[data-page="Social"] iframe');
+  await friends.getByText('特別關注', { exact: true }).first().waitFor();
+  await friends.getByRole('button', { name: '探索', exact: true }).first().click();
+  await friends.getByRole('button', { name: 'ANGEL.NET', exact: true }).first().click();
+  await friends.locator('.st-hero').waitFor();
+  await friends.getByRole('button', { name: '返回好友', exact: true }).click();
+  await friends.getByText('特別關注', { exact: true }).first().waitFor();
   await p.evaluate(
     ([mode, until]) => {
       sessionStorage.setItem(mode, 'angel');

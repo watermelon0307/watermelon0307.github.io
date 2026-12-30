@@ -239,26 +239,16 @@ async function events(page){
     await fit(box)
     return events
   }
-  // A fresh profile must get the built-in chat pack from Market before
-  // following an event. A second visit should go straight to the club.
-  for (const installed of [false,true]) {
-    const box=installed?(await open(page)).dlg:dlg
+  // Both fresh and repeated visits resolve the selected event directly.
+  for (const repeat of [false,true]) {
+    const box=repeat?(await open(page)).dlg:dlg
     const events=await filter(box)
     await click(action(events.last(),'event'))
     await box.waitFor({state:'detached'})
-    if (!installed) {
-      const market=page.frameLocator('.wos-win.top.ready iframe[src*="Market.html"]')
-      const enter=market.locator('#mk-talkpack .mk-pack-a button').filter({hasText:'ANGEL.NET'})
-      await enter.waitFor()
-      assert.equal(await enter.isDisabled(),true)
-      assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('an:open')).event),info.event)
-      await click(market.locator('#mk-talkpack [data-bi="get"]'))
-      await market.locator('#mk-talkpack [data-bi="del"]').waitFor()
-      await click(enter)
-    }
     const doc=page.locator('.wos-win.top.ready iframe[src*="Angel.html"]').last()
     const club=await (await doc.elementHandle()).contentFrame()
     await club.locator('[data-evid="'+info.event+'"]').first().waitFor()
+    assert.equal(await page.locator('.wos-win[data-page="Market"]').count(),0)
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('an:open')),null)
     await page.evaluate(()=>WarmthOS.home())
     await page.waitForFunction(()=>!WarmthOS.depth)

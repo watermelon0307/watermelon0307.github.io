@@ -4542,8 +4542,9 @@
     const entry = new URL(location.href);
     const bluu = entry.searchParams.get("bluu");
     const socialMode = entry.searchParams.get("social");
-    const social = socialMode === "friends" || socialMode === "angel";
-    const destination = hasCall ? "" : (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : social ? (socialMode === "angel" ? "Social.html#angel" : "Social.html") : "";
+    const destinations = { friends:"Social.html", chat:"Main.dc.html", roles:"Main.dc.html#roles", angel:"Main.dc.html#angel" };
+    const social = Object.hasOwn(destinations, socialMode);
+    const destination = hasCall ? "" : (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : social ? destinations[socialMode] : "";
     return { entry, social, destination };
   }
   function needsSession() {
@@ -4555,8 +4556,8 @@
     // to /intro/. Do not consume a shortcut or open a guest planner
     // in a window that should belong to an account.
     if (location.search && window.YowenID?.session) {
-      const target = launchTarget(CALL_RE.test(location.hash)).destination;
-      if (target === "Social.html" || target === "Social.html#angel" || target === "Bluu.html#travel") return !!window.YowenID.session()?.id;
+      const { destination, social } = launchTarget(CALL_RE.test(location.hash));
+      if (destination === "Bluu.html#travel" || (social && destination && !destination.startsWith("Bluu."))) return !!window.YowenID.session()?.id;
     }
     return true;
   }

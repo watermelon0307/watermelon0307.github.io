@@ -17,7 +17,6 @@
     D.RETIRED.forEach(function (id) { delete inst.A[id]; });
     if (inst.A.notes) inst.A.notes.href = 'Chizu.html#/notes?view=memo';
     if (inst.A.phone) { inst.A.phone.n = '通信'; inst.A.phone.k += ' 通訊 SMS'; }
-    if (inst.A.angel) inst.A.angel.k += ' AEGEL NET AEGEL.NET ANGEL NET';
     // 舊版模板會另加預設元件。只過濾實際呈現的清單，使用者的備忘、訊息和信件仍留在原處。
     var order = inst.WORDER.slice(), loadWidgets = inst.wLoad.bind(inst);
     inst.wLoad = function () {

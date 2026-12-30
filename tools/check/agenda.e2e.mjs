@@ -57,16 +57,9 @@ await withAngel(async page=>{
   const target=await row.locator('[data-a="event"]').boundingBox();
   assert.ok(target && target.width>=44 && target.height>=44,JSON.stringify(target));
   await row.locator('[data-a="event"]').click();
-  // 新帳號先到應用中心。取得組合包後，原本的社團和活動仍在同一個分頁裡。
-  const market=await frame('Market.html');
-  const enter=market.locator('#mk-talkpack .mk-pack-a button').filter({hasText:'ANGEL.NET'});
-  await enter.waitFor();
-  assert.ok(await enter.isDisabled());
-  assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('an:open')).event),info.event);
-  await market.locator('#mk-talkpack [data-bi="get"]').click();
-  await market.locator('#mk-talkpack [data-bi="del"]').waitFor();
-  await enter.click();
+  // A fresh account can go straight to this event without installing a pack.
   const club=await frame('Angel.html');
+  assert.equal(await page.locator('.wos-win[data-page="Market"]').count(),0);
   const card=club.locator('[data-evid="'+info.event+'"]').first();
   await card.waitFor({state:'visible'});
   assert.equal(await club.locator('[data-tab="events"][aria-selected="true"]').count(),1);

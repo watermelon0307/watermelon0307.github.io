@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-30-v11007-interests" />
+    <meta name="yw-build" content="2026-12-30-v11008-angel-chat" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -596,7 +596,7 @@
     window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
     var ls = localStorage, ss = sessionStorage, q = location.search, d = document.documentElement;
     // 只保留固定的社交入口和短暫期限，不保留好友碼、帳號或跳轉網址。
-    var socialEntry = /[?&]social=(friends|angel)(&|$)/.exec(q);
+    var socialEntry = /[?&]social=(friends|angel|chat|roles)(&|$)/.exec(q);
     var socialKey = "warmth.intro.social.until", socialModeKey = "warmth.intro.social.mode";
     if (socialEntry) {
       ss.setItem(socialKey, String(Date.now() + 15 * 60 * 1000));
@@ -643,7 +643,8 @@
       // 只傳遞捷徑名稱，不把登入、回跳參數交給應用。
       var shortcut = /[?&]pcstudio(=|&|$)/.test(q) ? "?pcstudio" : "";
       if (!shortcut && Number(ss.getItem(socialKey)) > Date.now()) {
-        shortcut = ss.getItem(socialModeKey) === "angel" ? "?social=angel" : "?social=friends";
+        var returnMode = ss.getItem(socialModeKey);
+        shortcut = "?social=" + (/^(angel|chat|roles)$/.test(returnMode) ? returnMode : "friends");
       } else {
         ss.removeItem(socialKey);
         ss.removeItem(socialModeKey);
@@ -659,7 +660,7 @@
     // Plain app links can take the early sign-in path. A cached cloud
     // nickname alone is not a session. Leave local accounts, callbacks and
     // incoming calls to their normal handlers.
-    var directApp = q === "?social=friends" || q === "?social=angel" || !!tripEntry;
+    var directApp = /^\?social=(friends|angel|chat|roles)$/.test(q) || !!tripEntry;
     if (directApp) {
       try {
         var localProfile = JSON.parse(ls.getItem("yowen_session") || "null");

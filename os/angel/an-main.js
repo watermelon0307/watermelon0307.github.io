@@ -292,7 +292,10 @@
   AN.on('back', function () { if (AN.closeSheet()) return; if (AN.closeAside()) return; if (W.back) W.back(); else history.back(); });
   if (W && typeof W.handleBack === 'function') {
     var hb = W.handleBack;
-    W.handleBack = function () { if (AN.closeSheet()) return true; if (AN.closeAside()) return true; return hb.apply(this, arguments); };
+    W.handleBack = function () {
+      if (hb.apply(this, arguments)) return true;
+      return !!(AN.closeSheet() || AN.closeAside());
+    };
   }
 
   // ---------- 深連結：從別的 App 直接打開某個帳號、社群（只做這一套，其他功能都走這裡） ----------
@@ -455,7 +458,7 @@
   paintNav();
   chrome();
   if (!AN.LIVE) {
-    AN.main.innerHTML = '<div class="an-state"><h3>請從餘溫打開</h3><p>ANGEL.NET 要在餘溫裡打開，才連得到你的角色和資料。現在是單獨打開這一頁，所以沒有內容可以顯示。</p><button type="button" class="an-btn ghost sm" data-a="home">回主畫面</button></div>';
+    AN.main.innerHTML = '<div class="an-state"><h3>ANGEL.NET 已整合到聊天</h3><p>從餘溫的聊天頁開啟，就能看到原來的角色、動態與社團。</p><a class="an-btn ghost sm" href="../?social=roles">在聊天中開啟</a></div>';
     nav.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
     AN.root.querySelectorAll('[data-a="notes"], [data-a="settings"]').forEach(function (b) { b.disabled = true; });
     return;

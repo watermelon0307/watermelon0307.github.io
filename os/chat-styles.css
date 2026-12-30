@@ -696,3 +696,55 @@ html .xo-multi .cr-row .xo-sel.xo-sel::after { background: var(--c-btn, linear-g
 :where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) .mcard[style*="(251, 123, 92)"] { background: linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 55%), var(--c-btn) !important; color: var(--c-btn-ink) !important; }
 :where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) .mcard[style*="(248, 176, 103)"] { background: linear-gradient(var(--c-acc-soft), var(--c-acc-soft)), var(--c-sheet) !important; color: var(--c-acc-ink) !important; box-shadow: inset 0 0 0 1px var(--c-line-2) !important; }
 :where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) span.cr-money-tail:is([style*="(251, 123, 92)"], [style*="(248, 176, 103)"]) { display: none !important; }
+
+/* ANGEL.NET lives in the inbox. Keep the mountain background and room for
+   unread counts. Narrow titles, larger type and translations wrap as a unit. */
+.cs-on [data-pane="wx-inbox"] > .wx-scroll { overflow-x:hidden; }
+.chat-angel-line {
+  display:flex; flex-flow:row wrap; align-items:center; gap:6px 10px;
+  justify-content:space-between; flex:0 0 100%; min-width:0;
+  order:9; margin:10px 0 0; padding:0 12px; box-sizing:border-box;
+}
+.chat-angel-line > .cs-title { order:0; flex:1 1 auto; margin:0; padding:0; flex-wrap:wrap; row-gap:2px; }
+.chat-angel-line:has(.gt) { padding:0; margin-top:16px; }
+.chat-angel-line > h1.gt { margin:0 !important; }
+.wx-on > .ns .chat-angel-line .chat-angel { display:none; }
+.chat-angel {
+  display:flex; align-items:center; gap:0;
+  max-width:100%; min-width:0; min-height:40px;
+  border-radius:15px; overflow:hidden; margin-left:auto;
+  color:var(--wx-tx,var(--c-ink,#20344e));
+  background:var(--wx-glass,var(--c-surface,#fff));
+  box-shadow:inset 0 0 0 1px var(--wx-line,var(--c-line,rgba(102,146,194,.22)));
+}
+.chat-angel-own {
+  margin:8px max(12px,var(--cs-pad,0px)) 0;
+  justify-content:space-evenly;
+}
+.chat-angel-own > button { flex:1; }
+.chat-angel::before {
+  content:""; order:1; width:1px; height:16px;
+  background:var(--wx-line,var(--c-line,rgba(102,146,194,.3)));
+}
+.chat-angel > button {
+  display:inline-flex; justify-content:center; align-items:center; gap:6px;
+  min-width:0; min-height:40px; padding:0 12px;
+  border:0; background:transparent; border-radius:13px; text-decoration:none;
+  font:600 13px/1.25 var(--c-sans,system-ui,sans-serif);
+  white-space:nowrap; letter-spacing:.02em; color:inherit; cursor:pointer;
+}
+.chat-angel > button:first-child { font:700 12px/1.2 system-ui,sans-serif; letter-spacing:.055em; }
+.chat-angel > button:last-child { order:2; }
+.chat-angel > button > svg {
+  width:19px; height:19px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65;
+  stroke-linejoin:round; stroke-linecap:round; color:var(--wx-ac,var(--c-acc,#2d629e));
+}
+.chat-angel > button:focus-visible { outline:2px solid currentColor !important; outline-offset:-3px !important; }
+.chat-angel > button:active { background:var(--wx-sel,var(--c-fill,#e7f0fc)); }
+@media (hover:hover) {
+  .chat-angel > button:hover { background:var(--wx-sel,var(--c-fill,#e7f0fc)); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .chat-angel > button { transition:transform .18s,background-color .18s; }
+  .chat-angel > button:active { transform:scale(.98); }
+}

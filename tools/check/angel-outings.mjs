@@ -106,8 +106,7 @@ export async function verifyOutings(page,base,reboot){
   await f.locator('.lf-out-rights summary').click();
   await shot('permissions');
   await f.locator('.lf-out-rights summary').click();
-  await out('source').last().click();
-  await enterAngel(page,!reboot,{kind:'post',id:poem});
+  await enterAngel(page,()=>out('source').last().click(),{kind:'post',id:poem});
   const angel=page.frameLocator('.wos-win.top.ready[data-page="Angel"] iframe');
   await angel.getByText('把想分享的詩集帶來。',{exact:true}).last().waitFor({timeout:15000});
   assert.equal(await angel.locator('article[data-full][data-post="'+poem+'"]').count(),1);

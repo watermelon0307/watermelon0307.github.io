@@ -16,8 +16,8 @@ test('遊戲仍可從遊戲中心開啟，舊安裝清單不能重建遊戲與�
   assert.equal(b.got().length,1); assert.equal(b.has('buddy'),true);
   assert.equal(b.add('talkpack'),true);
   assert.deepEqual(JSON.parse(data),['buddy','talkpack']);
-  assert.deepEqual(Array.from(b.get('talkpack').pack,p=>p[1]),['情侶空間','ANGEL.NET','信箱','通信']);
-  assert.ok(b.get('talkpack').tags.includes('AEGEL NET'));
+  assert.deepEqual(Array.from(b.get('talkpack').pack,p=>p[1]),['情侶空間','信箱','通信']);
+  assert.ok(!b.get('talkpack').tags.some(t=>/A(?:NG|EG)EL/i.test(t)));
   assert.equal(b.remove('talkpack'),true); assert.equal(b.has('buddy'),true);
   for (const id of ['Hop','DrawParty']){
     assert.ok(source('os/games/catalog.mjs').includes("g('"+id+"'"));

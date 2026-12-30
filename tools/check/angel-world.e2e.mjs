@@ -67,8 +67,7 @@ await withAngel(async(page,base)=>{
   const item=ws.locator('.ws-ev[data-src="event"]').filter({hasText:'廣場上空白的牆'}).first();
   await item.waitFor({state:'visible'});
   assert.match(await item.innerText(),/世界事件 · 進行中/);
-  await item.locator('[data-a="event"]').click();
-  await enterAngel(page,true,{kind:'world',id});
+  await enterAngel(page,()=>item.locator('[data-a="event"]').click(),{kind:'world',id});
   await page.waitForFunction(()=>sessionStorage.getItem('an:open')===null);
   await card.locator('[data-choice="b"]').click();
   await card.getByText(/已報到 · 你選擇/).waitFor({state:'visible'});

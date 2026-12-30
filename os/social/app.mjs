@@ -61,6 +61,8 @@ let liveFeed,
   inviteGeneration = 0,
   echoInvites = [];
 const friendsTitle = document.title;
+// Only a direct entrance from chat skips the friends list on the way back.
+const chatEntry = W.nested && location.hash === '#angel';
 let starsApp,
   starGeneration = 0;
 function closeStars() {
@@ -102,6 +104,7 @@ async function openStars(page = 'home') {
       L,
       W,
       storageKey,
+      chatEntry,
       valid: currentStar,
       go,
       people: () => data.friends,
@@ -141,7 +144,7 @@ async function openStars(page = 'home') {
           closeStars();
           openStars(page);
         }),
-        button('soft', '返回好友', () => select('好友')),
+        chatEntry ? button('soft', '返回', () => W.back()) : button('soft', '返回好友', () => select('好友')),
       );
   }
 }
@@ -262,6 +265,7 @@ dialog.addEventListener('click', (e) => {
 });
 const previousBack = W.handleBack;
 W.handleBack = () => {
+  if (previousBack?.()) return true;
   if (dialog.open) {
     sheetBack ? sheetBack() : close();
     return true;
@@ -271,7 +275,7 @@ W.handleBack = () => {
     select('好友');
     return true;
   }
-  return previousBack?.() || false;
+  return false;
 };
 function ask(title, text, label, fn) {
   sheet(title, [hint(text), button('primary danger', label, fn)]);
@@ -401,7 +405,7 @@ function header(title, ...actions) {
   return el(
     'header',
     '',
-    W.live && action('chevron-left', '返回餘溫', () => W.back()),
+    W.live && action('chevron-left', W.nestParent === 'Main' ? '返回聊天' : '返回餘溫', () => W.back()),
     el('h1', '', title),
     preview && button('mode', '本機示範', about, '本機示範', icon('chevron-right', 13)),
     span('grow'),

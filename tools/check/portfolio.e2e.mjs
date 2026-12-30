@@ -48,14 +48,7 @@ try{
   const first=await m.evaluate(()=>{const c=document.querySelector('.me-pf'),b=c.getBoundingClientRect();return {next:c.getBoundingClientRect().top<document.querySelector('.me-pane[data-pane=profile] .row').getBoundingClientRect().top,h:b.height,w:b.width,text:c.innerText,likes:document.querySelector('.me-pane[data-pane=profile] .row [class=rs]')&&document.querySelector('.me-pane[data-pane=profile]').innerText,over:document.documentElement.scrollWidth>innerWidth};});
   assert.ok(first.next&&first.h>=120&&!first.over,'名片在個人資料上面 '+JSON.stringify(first));assert.match(first.text,/河堤/);assert.match(first.likes,/攝影/);
   await shot('card');
-  // 未取得時名片先帶到聊天組合包。從應用中心取得後，回到原本名片再打開作品集。
-  await m.locator('.me-pf').getByRole('button').click();
-  const market=await frame('Market');
-  await market.locator('#mk-talkpack [data-bi="get"]').click();
-  await market.locator('#mk-talkpack [data-bi="del"]').waitFor();
-  await page.evaluate(()=>WarmthOS.back());
-  await page.locator('.wos-win.top[data-page="Settings"] iframe').waitFor();
-  m=await frame('Settings');
+  // A profile card opens the original portfolio without a store visit.
   await m.locator('.me-pf').getByRole('button').click();
   let f=await frame('Angel');
   await f.locator('[data-blk="works"] [data-op="works"]').waitFor({timeout:20000});

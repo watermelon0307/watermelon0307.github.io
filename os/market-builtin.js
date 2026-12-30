@@ -6,8 +6,8 @@
   'use strict';
   var KEY = 'warmth.market.builtin';
   var LIST = [
-    { id: 'talkpack', n: '聊天組合包', en: 'CHAT PACK', s: '解鎖後，四個 App 會放進主畫面的同一個資料夾。', tags: ['聊天', '情侶空間', 'ANGEL.NET', 'ANGEL NET', 'AEGEL NET', 'AEGEL.NET', '社群', '通信', '簡訊', 'SMS', '情侣空间', '电话', '信箱', '通訊', '電話', '短信'],
-      pack: [['couple', '情侶空間', 'Couple.html'], ['angel', 'ANGEL.NET', 'Angel.html'], ['mail', '信箱', 'Letters.dc.html'], ['phone', '通信', 'Home.dc.html#phone']] },   // 裡面有哪些也寫在 os/desk.js 的 PACKS
+    { id: 'talkpack', n: '聊天組合包', en: 'CHAT PACK', s: '解鎖後，情侶空間、信箱和通信會一起放進主畫面資料夾。', tags: ['聊天', '情侶空間', '通信', '簡訊', 'SMS', '情侣空间', '电话', '信箱', '通訊', '電話', '短信'],
+      pack: [['couple', '情侶空間', 'Couple.html'], ['mail', '信箱', 'Letters.dc.html'], ['phone', '通信', 'Home.dc.html#phone']] },   // 裡面有哪些也寫在 os/desk.js 的 PACKS
     { id: 'buddy', n: '遊戲搭子', href: 'Buddy.html', s: '你玩遊戲，角色坐在旁邊陪你：看得到畫面、會吐槽會安慰、卡關給提示，還能連麥聊天。', tags: ['陪玩', '連麥', '遊戲'] },
     { id: 'roundtable', n: '圓桌會議', href: 'RoundTable.html', s: '把好幾個角色請到同一張圓桌，丟一個題目，大家一起討論。', tags: ['多角色', '討論'] },
     { id: 'paint', n: '流光畫室', href: 'Paint.html', img: 'lumina/lumina-icon-256.webp', s: '筆刷、圖層與繪畫回放；畫好的作品收在自己的作品庫。', tags: ['繪畫', '圖層'] },

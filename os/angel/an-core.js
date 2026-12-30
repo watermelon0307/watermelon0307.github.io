@@ -85,7 +85,7 @@
   };
   AN.why = function (e) {
     var k = e && e.kind, m = e && e.message || '';
-    if (k === 'offline') return '沒有接上餘溫：請從餘溫主畫面打開 ANGEL.NET。';
+    if (k === 'offline') return '沒有接上餘溫：請從餘溫的「聊天」打開 ANGEL.NET。';
     if (k === 'denied') return '沒有權限：' + (m || '這個動作只有帳號本人能做');
     if (k === 'missing') return m || '找不到，可能已經被刪除了';
     if (k === 'busy') return m || 'ANGEL.NET 還沒載入完成，等一下再試';

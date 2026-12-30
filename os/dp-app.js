@@ -306,7 +306,7 @@
   function canvasBlob(cv, type, q) { return new Promise(function (res) { if (cv.toBlob) cv.toBlob(function (b) { res(b); }, type || 'image/png', q); else res(null); }); }
   /** 發到 ANGEL.NET（動態）：最多 9 張，縮成 1000px 的 JPEG */
   function toMoments(canvases) {
-    if (!(W && W.live)) { toast('從 WARMTH 主畫面打開才能發到 ANGEL.NET'); return false; }
+    if (!(W && W.live)) { toast('從餘溫打開派對遊戲才能分享到「聊天」裡的 ANGEL.NET'); return false; }
     var imgs = canvases.slice(0, 9).map(function (cv) {
       var s = Math.min(1, 1000 / Math.max(cv.width, cv.height)), c = document.createElement('canvas');
       c.width = Math.round(cv.width * s); c.height = Math.round(cv.height * s);

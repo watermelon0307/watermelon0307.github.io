@@ -53,6 +53,8 @@
     unread: ['未讀', '未读', '未読', '안 읽음', 'Unread'],
     nUnread: ['{n} 則未讀', '{n} 条未读', '未読 {n} 件', '안 읽음 {n}개', '{n} unread'],
     link: ['聯機好友', '联机好友', 'オンラインの友だち', '온라인 친구', 'Online friends'],
+    angelPosts: ['AI 角色動態與社團', 'AI 角色动态与社团', 'AI キャラクターの投稿とコミュニティ', 'AI 캐릭터 게시물 및 모임', 'AI character posts and clubs'],
+    angelStars: ['興趣星球', '兴趣星球', '趣味の星', '취미 행성', 'Planets'],
     socialSub: ['好友中心、特別關注與分組', '好友中心、特别关注与分组', '友だち・お気に入り・グループ', '친구, 즐겨찾기 및 그룹', 'Friends, favorites and groups'],
     linkSub: ['用好友碼加真人朋友，一起聊天', '用好友码加真人朋友，一起聊天', 'フレンドコードで実際の友だちを追加', '친구 코드로 실제 친구 추가', 'Add real friends with a friend code'],
     groups: ['群聊', '群聊', 'グループ', '그룹 채팅', 'Group chats'],
@@ -669,7 +671,8 @@
       if (x.friends && s.menu === 'pill') { var ct = x.friends.controls(f); h += pills(f, ct, nU) + (/data-f="requests">[^<]*\d/.test(ct) ? '' : ct.replace(/^<div class="wf-tabs[^]*?<\/div>/, '')); }
       else if (x.friends) h += x.friends.controls(f).replace(/^<div class="wf-tabs[^]*?<\/div>/, s.nofilter || s.menu ? '' : '$&');
       if (s.line && f === 'all' && list.length) h += wxHtml();
-      else if (s.chips && list.length && !(s.menu && x.friends)) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
+      // The friends strip already offers both All and Unread, including on the default layout.
+      else if (s.chips && list.length && (!x.friends || (s.nofilter && !s.menu))) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
       if (!list.length) return h + empty(t('noneT'), t('none')).replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
       var shown = x.friends ? x.friends.select(list,f) : f === 'unread' ? unread : list;
       h += '<div class="cs-list">' + (x.friends ? x.friends.rows(shown,row) : shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';

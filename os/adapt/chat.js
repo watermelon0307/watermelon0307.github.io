@@ -311,6 +311,50 @@ window.WOS?.bindPageAdapter?.('Main', function ({
   // 在裡面按返回、或「認識 TA」之後要回聊天：收起＝回到消息分頁。
   // ============================================================
   var HUB_SRC = 'Library.html?in=chat';
+  // One entry on the inbox itself, shared by the original layout and all
+  // alternate chat skins. Neither feed is downloaded until the user chooses it.
+  W.chatAngel = function (head, classic) {
+    if (!head || head.querySelector('.chat-angel')) return;
+    var tr = window.WCS && window.WCS.t;
+    var title = tr ? tr('angelPosts') : 'AI 角色動態與社團';
+    var planets = tr ? tr('angelStars') : '興趣星球';
+    var bar = document.createElement('div');
+    bar.className = 'chat-angel';
+    function entry(target, label, tip, path, text) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-description', tip);
+      button.title = tip;
+      button.dataset.chatAngel = target;
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
+      button.appendChild(document.createTextNode(text));
+      button.addEventListener('click', function () {
+        if (!W.isCurrentProfile()) return;
+        W.openNested(target, target === 'Social' ? '#angel' : '');
+      });
+      bar.appendChild(button);
+    }
+    entry('Angel', 'ANGEL.NET', title,
+      '<path d="M12 11C8 5 3 7 2 4c-.1 5 1.2 9.8 6.4 10.2M4.2 12.5c.4 3.8 3.1 5 6.1 5.1M12 11c4-6 9-4 10-7 .1 5-1.2 9.8-6.4 10.2m4.2-1.7c-.4 3.8-3.1 5-6.1 5.1"/><ellipse cx="12" cy="4.3" rx="3.9" ry="1.5"/><path d="M12 11v9"/>',
+      'ANGEL.NET');
+    entry('Social', planets, planets,
+      '<circle cx="12" cy="12" r="7.35"/><path d="M4.8 11.8C1.9 14.2.4 16.1 1.1 17.3c1.1 2.1 7 1 13-2.1s10-7.1 8.8-8.9c-.6-1-2.6-.9-5.3-.2M5 3.1v3M3.5 4.6h3"/>',
+      planets);
+    // The default layout has room beside the large title. Other themes
+    // have custom controls there, so leave their header actions untouched.
+    var heading = classic ? head : head.querySelector('.cs-top[data-k="inbox"] .cs-title');
+    if (heading && (classic || document.documentElement.dataset.chatStyle === 'warmth')) {
+      var line = document.createElement('div');
+      line.className = 'chat-angel-line';
+      heading.before(line);
+      line.append(heading, bar);
+    } else {
+      bar.classList.add('chat-angel-own');
+      head.appendChild(bar);
+    }
+  };
+
   function hubCss() {
     if (document.getElementById('wos-hub-css')) return;
     var st = document.createElement('style');
@@ -370,6 +414,15 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     var root = W.root(), nav = root && root.querySelector('.wos-chatnav');
     if (!nav) return;
     var layer = nav.parentElement;
+    W.chatAngel(layer.querySelector('h1.gt'), true);
+    // Both signed-in shortcuts target this inbox, including after an intro
+    // or login redirect. Consume a fixed route once, without forwarding data.
+    var entry = location.hash;
+    if (LIVE && (entry === '#angel' || entry === '#roles') && W.isCurrentProfile()) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      if (entry === '#roles') W.openNested('Angel');
+      else W.openNested('Social', '#angel');
+    }
     layer.classList.add('wos-iblayer');
     var st = document.createElement('style');
     st.textContent = [

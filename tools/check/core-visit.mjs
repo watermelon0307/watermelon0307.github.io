@@ -2,33 +2,26 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
-// Use the regular app center flow for a new profile. The event token must
-// survive the detour. An offline upgrade can also start with an installed pack.
-export async function enterAngel(page,required=false,target=null){
-  await page.waitForFunction(()=>document.querySelector(
-    '.wos-win.top.ready:is([data-page="Market"],[data-page="Angel"])') &&
+// Observe the exact, short-lived handoff between same-origin frames.
+// The destination consumes the token immediately, even for a new profile.
+export async function enterAngel(page,activate,target=null){
+  await page.evaluate(()=>{
+    window.__receipt=null;
+    function observe(e){
+      if(e.storageArea!==sessionStorage||e.key!=='an:open'||!e.newValue)return;
+      window.__receipt=JSON.parse(e.newValue);
+      window.removeEventListener('storage',observe);
+    }
+    window.addEventListener('storage',observe);
+  });
+  await activate();
+  await page.waitForFunction(()=>document.querySelector('.wos-win.top.ready[data-page="Angel"]') &&
     !document.querySelector('.wos-moving,.wos-slash'),null,{timeout:20000});
-  const market=page.locator('.wos-win.top.ready[data-page="Market"]');
-  if(!await market.count()) {
-    assert.ok(!required,'A fresh profile must visit the app center');
-    return;
-  }
-  const pack=market.frameLocator('iframe').locator('#mk-talkpack');
-  const open=pack.locator('.mk-pack-a button').filter({hasText:'ANGEL.NET'});
-  await open.waitFor();
-  assert.ok(await open.isDisabled());
-  const token=await page.evaluate(()=>sessionStorage.getItem('an:open'));
-  const pending=JSON.parse(token);
-  if(target){
-    assert.ok(pending?.owner && Number.isFinite(pending.t),'valid handoff for the active user');
-    assert.equal(pending[target.kind],target.id,'the selected item must survive acquisition');
-  }else assert.ok(pending?.visit);
-  await pack.locator('[data-bi="get"]').click();
-  await pack.locator('[data-bi="del"]').waitFor();
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('an:open')),token);
-  await open.click();
-  await page.waitForFunction(()=>!!document.querySelector('.wos-win.top.ready[data-page="Angel"]') &&
-    !document.querySelector('.wos-moving,.wos-slash'),null,{timeout:20000});
+  assert.equal(await page.locator('.wos-win.top[data-page="Market"]').count(),0);
+  const pending=await page.evaluate(()=>window.__receipt);
+  assert.ok(pending?.owner && Number.isFinite(pending.t),'valid handoff for the active user');
+  if(target)assert.equal(pending[target.kind],target.id,'open the selected item');
+  else assert.ok(pending.visit);
 }
 
 // Two same-title posts are intentional. A search or the most recent item is
@@ -98,8 +91,7 @@ export async function verifyVisitLinks(page){
     sessionStorage.removeItem('an:compose');
     return val;
   }),'draft-must-stay');
-  await open(first).click();
-  await enterAngel(page);
+  await enterAngel(page,()=>open(first).click());
   await ready('Angel');
   await original(setup.first).waitFor({timeout:9500}).catch(async err=>{
     console.error('open source',await angel.locator('#ansheet,#anaside').allTextContents());throw err;

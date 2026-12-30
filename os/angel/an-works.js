@@ -160,7 +160,7 @@
 
   function openOrigin(x) {
     var k = KIND[x.k], to = k.go;
-    if (!W.go) { AN.toast('從餘溫主畫面打開 ANGEL.NET，才能跳過去'); return; }
+    if (!W.go) { AN.toast('從餘溫的「聊天」打開 ANGEL.NET，才能跳過去'); return; }
     if (x.k === 'photo') to = 'Album.html#photo=' + encodeURIComponent(x.id);
     else if (x.k === 'paint') to = 'Paint.html#work=' + encodeURIComponent(x.id);
     else if (x.k === 'app') to = 'MyApp.html#' + encodeURIComponent(x.id);
