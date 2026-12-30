@@ -679,6 +679,8 @@
     'cv.nobrowser': { 'zh-Hant': '這個瀏覽器不能朗讀，先看文字吧', 'zh-Hans': '这个浏览器不能朗读，先看文字吧', ja: 'このブラウザは読み上げできません', ko: '이 브라우저는 읽어줄 수 없어요', en: 'This browser cannot read aloud' },
     'cv.cloudfail': { 'zh-Hant': '雲端語音沒有成功，這一則先用瀏覽器朗讀', 'zh-Hans': '云端语音没有成功，这条先用浏览器朗读', ja: 'クラウド音声に失敗したため、ブラウザで読み上げます', ko: '클라우드 음성이 실패해 브라우저로 읽어요', en: 'Cloud voice failed; using the browser voice for this one' },
     'cv.tapfirst': { 'zh-Hant': '先點一下畫面，之後才能自動播放語音', 'zh-Hans': '先点一下画面，之后才能自动播放语音', ja: '一度画面をタップすると自動再生できます', ko: '화면을 한 번 탭해야 자동 재생돼요', en: 'Tap the screen once to allow auto-play' },
+    'cv.interrupted': { 'zh-Hant': '語音中斷了，點一下可以重新播放', 'zh-Hans': '语音中断了，点一下可以重新播放', ja: '再生が中断されました。タップしてもう一度再生できます。', ko: '재생이 중단됐어요. 탭해서 다시 재생하세요.', en: 'Playback stopped. Tap to play again.' },
+    'cv.badclip': { 'zh-Hant': '語音無法解碼，點一下可重新合成', 'zh-Hans': '语音无法解码，点一下可重新合成', ja: '音声を読み取れません。タップして再生成できます。', ko: '음성을 읽을 수 없어요. 탭해서 다시 생성하세요.', en: 'Audio could not be decoded. Tap to synthesize again.' },
     // 對話額度、用量查詢、額外對話包（os/store.js）
     'quota.month':        { 'zh-Hant': '本月', 'zh-Hans': '本月', ja: '今月', ko: '이번 달', en: 'This month' },
     'quota.pack':         { 'zh-Hant': '額外對話包', 'zh-Hans': '额外对话包', ja: '追加会話パック', ko: '추가 대화 팩', en: 'Extra chat packs' },

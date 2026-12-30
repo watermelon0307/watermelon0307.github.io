@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises'
 import {setImmediate as settle} from 'node:timers/promises'
 const code=await readFile(new URL('../../os/voice-stream.js',import.meta.url),'utf8')
 
-async function paused(count=32){
+async function paused(count=32,maxCompleteBytes){
   const log=[], controller=new AbortController()
   const state={reads:0,cancelled:0,log,controller}
   const body=new ReadableStream({
@@ -43,7 +43,7 @@ async function paused(count=32){
   const response=new Response(body)
   window.YWVoiceStream.play(audio,response,{
     signal:controller.signal,rate:1,started:record('play'),ended:record('end'),
-    complete:record('cache'),fallback:record('fallback'),failed:record('failed')
+    maxCompleteBytes,complete:record('cache'),fallback:record('fallback'),failed:record('failed')
   })
   state.source.onsourceopen()
   await settle()
@@ -112,5 +112,38 @@ test('the decoder watchdog spans EOF but stops after the final updateend',async(
     assert.equal(s.log.some(([k])=>k==='failed'),!drained)
     if(drained)s.audio.onended()
     await cleaned(s)
+  }
+})
+
+test('a replay copy has a byte limit without truncating playback or restarting on resume',async()=>{
+  for(const max of [0,6*8192,32*8192-1,32*8192]){
+    const s=await paused(32,max)
+    s.audio.onplaying()
+    s.audio.onplaying()
+    for(let n=0;n<50 && s.source.readyState!=='ended';n++){
+      if(s.buffer.updating){
+        s.buffer.updating=false
+        s.buffer.onupdateend()
+      }
+      await settle()
+    }
+    assert.equal(s.source.readyState,'ended')
+    assert.equal(s.log.filter(([k])=>k==='play').length,1)
+    assert.equal(s.log.filter(([k])=>k==='append').reduce((sum,[,len])=>sum+len,0),32*8192)
+    const files=s.log.filter(([k])=>k==='cache')
+    assert.equal(files.length,max<32*8192?0:1)
+    if(files.length)assert.equal(files[0][1].size,32*8192)
+    s.audio.onended()
+    await cleaned(s)
+  }
+})
+test('a decoder that fails before the first frame keeps its one-shot fallback even over the cache cap',async()=>{
+  for(const count of [2,32]){
+    const s=await paused(count,8192)
+    s.audio.onerror()
+    await cleaned(s)
+    assert.equal(s.log.filter(([k])=>k==='cache').length,0)
+    assert.equal(s.log.at(-1)[0],'fallback')
+    assert.equal(s.log.at(-1)[1].size,count*8192)
   }
 })

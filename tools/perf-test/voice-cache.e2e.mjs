@@ -54,13 +54,20 @@ try {
       for(let n=0;n<200 && inst.__readingText;n++) await new Promise(r=>setTimeout(r,5));
       if(inst.__readingText) throw Error('playback timeout');
     }
+    // Encoding for IndexedDB runs after playback, especially when the test
+    // decoder finishes in one microtask. Do not equate onended with a write.
+    async function written(count){
+      for(let n=0;n<200 && stats.writes<count;n++) await new Promise(r=>setTimeout(r,5));
+    }
     for(let i=0;i<5;i++) await play();
+    if(!baseline) await written(1);
     const snapshots=[{...stats}];
     if(baseline) return snapshots;
     voice.voiceId='two'; await play();
     ch.id='other'; await play();
     YWIdn.scope='other'; await play();
     localStorage.setItem('yowen_session',JSON.stringify({id:'second'})); await play();
+    await written(5);
     snapshots.push({...stats});
     msg.text='不快取'; fixture.policy='no-store'; await play(); await play();
     snapshots.push({...stats});

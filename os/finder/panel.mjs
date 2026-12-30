@@ -89,7 +89,9 @@ export function mount({W,pane,esc,visit}){
     results.removeAttribute('aria-busy')
     results.replaceChildren()
     live.textContent=''
-    scroll.scrollTop=0
+    // Initial mounting may finish after the user has scrolled. Disposal
+    // runs while another app is opening. Neither should lay out the list.
+    if(active)scroll.scrollTop=0
     return ++version
   }
   function reset(){
@@ -280,7 +282,7 @@ export function mount({W,pane,esc,visit}){
     // use a shorter delay and never open a room.
     else timer=setTimeout(start,scope==='all'||scope==='messages'||scope==='groups'?95:65)
   }
-  function select(group,focus=false){
+  function select(group,focus=false,initial=false){
     // The first page is already here after an All query. Revalidate its
     // short-lived reference instead of scanning the same messages twice.
     const reuse=scope==='all'&&!composing&&hasText()&&batches.find(b=>b.group===group)
@@ -293,7 +295,8 @@ export function mount({W,pane,esc,visit}){
     const label=t('search')+' '+t(group)
     input.placeholder=label
     input.setAttribute('aria-label',label)
-    run({instant:true,focus,reuse})
+    if(initial)clear.hidden=!input.value
+    else run({instant:true,focus,reuse})
   }
   for(const group of ['apps','all',...scopes]){
     const b=action('hl-choice',t(group),()=>select(group))
@@ -309,7 +312,7 @@ export function mount({W,pane,esc,visit}){
     if(e.repeat||pending===hasText())return
     run({instant:true})
   })
-  select('apps')
+  select('apps',false,true)
   return {
     refresh(){if(results.querySelector('.hl-hit'))check(version)},
     dispose(){

@@ -356,6 +356,30 @@
       input.addEventListener('compositionend',()=>{composing=false;filter();});
     }
     var hideTimer, returnFocus = false, finder;
+    // The list is usable before Finder arrives. Reserve the same wrapping
+    // rows so a late response never moves a tile out from under a finger.
+    function reserveFilters() {
+      var locale;
+      try { locale = window.WarmthI18n?.lang?.() || localStorage.getItem('warmth.lang'); } catch {}
+      var lang = [locale, ...(navigator.languages || [navigator.language])]
+        .find(code => /^(zh|ja|ko|en)/i.test(code))?.slice(0,2).toLowerCase() || 'zh';
+      pane.classList.toggle('hl-wide-labels', lang !== 'zh');
+      var reserved = document.createElement('div');
+      reserved.className = 'hl-finder-reserve';
+      reserved.setAttribute('aria-hidden','true');
+      for (var n=0;n<7;n++) reserved.append(document.createElement('span'));
+      pane.querySelector('.hl-scroll').before(reserved);
+      return function finish(failed) {
+        if (!failed) { reserved.remove(); return; }
+        var note = document.createElement('div');
+        note.className='hl-finder-error';
+        note.setAttribute('role','status');
+        note.textContent = ({en:'Only app search is available right now.',ja:'現在はアプリのみ検索できます。',ko:'현재는 앱만 검색할 수 있어요.'})[lang]
+          || (locale==='zh-Hans'?'目前只能搜索 App':'目前只能搜尋 App');
+        reserved.removeAttribute('aria-hidden');
+        reserved.append(note);
+      };
+    }
     // Keep the actual Home document alive while its full-screen dialog
     // covers it. A quick reopen cancels the pending close notification.
     function coverHome(on) {
@@ -379,7 +403,9 @@
       if (pane.classList.contains('on')) return;
       clearTimeout(hideTimer);
       returnFocus = false;
+      pane.querySelector('.hl-finder-reserve')?.remove();
       build();
+      var settle = W.live && reserveFilters();
       pane.inert = false; pane.hidden = false;
       pane.querySelector('.hl-scroll').scrollTop = 0;
       void pane.offsetWidth;
@@ -390,10 +416,12 @@
       // 鍵盤開啟時可直接搜尋。觸控開啟時不主動叫出螢幕鍵盤。
       var input = pane.querySelector('input');
       if (e.detail === 0) input.focus({ preventScroll: true });
-      if (W.live) import('./finder/panel.mjs').then(function (mod) {
-        if (input.isConnected && pane.classList.contains('on')) finder = mod.mount({W,pane,esc,visit});
+      if (settle) import('./finder/panel.mjs').then(function (mod) {
+        if (!input.isConnected || !pane.classList.contains('on')) return;
+        finder = mod.mount({W,pane,esc,visit});
+        settle(false);
       }).catch(function () {
-        if (input.isConnected && pane.classList.contains('on')) W.toast('暫時只能搜尋 App，請稍後重試');
+        if (input.isConnected && pane.classList.contains('on')) settle(true);
       });
     }
     function close(focus) {
@@ -477,7 +505,7 @@
       '.hl-none{display:none;margin:40px 0;text-align:center;font-size:13px;color:var(--wk-ink-2)}.hl-none.on{display:block}',
       `.hl-pane[data-find-mode]:not([data-find-mode=apps]){background:var(--wk-bg1)}
 .hl-pane.on .hl-q input:focus-visible{outline:none!important}
-.hl-filters,.hl-task-filters{display:flex;gap:2px;margin-top:12px;flex:none;flex-wrap:wrap;overflow-x:auto;scrollbar-width:none}
+.hl-filters,.hl-task-filters,.hl-finder-reserve{display:flex;gap:2px;margin-top:12px;flex:none;flex-wrap:wrap;overflow-x:auto;scrollbar-width:none}
 .hl-pane{--hl-hit-size:max(44px,calc(44px / var(--wos-s,1)))}
 .hl-pane .hl-q,.hl-pane .hl-close{min-height:var(--hl-hit-size)}
 .hl-pane .hl-close{min-width:var(--hl-hit-size)}
@@ -488,7 +516,11 @@
 .hl-hit .hl-task-state{font:500 12px/1.5 var(--wk-sans);color:var(--wk-acc);flex:none}
 .hl-pane :is(.hl-filters,.hl-task-filters) button,.hl-results button,.hl-clear{border:0;background:none;font:500 13px/1.4 var(--wk-sans);color:var(--wk-acc);min-height:var(--hl-hit-size);min-width:var(--hl-hit-size);cursor:pointer;border-radius:14px;padding:0 8px}
 .hl-pane :is(.hl-filters,.hl-task-filters) button{color:var(--wk-ink-2);flex:1 0 auto;white-space:nowrap;padding:0 4px}
-@media(max-width:365px){.hl-pane .hl-filters button{flex-basis:22%}}
+.hl-finder-reserve{position:relative}
+.hl-finder-reserve span{flex:1 0 auto;min-width:var(--hl-hit-size);height:var(--hl-hit-size);border-radius:14px;background:var(--wk-surface)}
+.hl-finder-error{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:500 13px/1.4 var(--wk-sans);background:var(--wk-bg1);color:var(--wk-ink-2)}
+.hl-pane.hl-wide-labels :is(.hl-filters button,.hl-finder-reserve span){flex-basis:22%}
+@media(max-width:365px){.hl-pane :is(.hl-filters button,.hl-finder-reserve span){flex-basis:22%}}
 .hl-pane :is(.hl-filters,.hl-task-filters) button[aria-pressed=true]{color:var(--wk-ink);background:var(--wk-surface);box-shadow:inset 0 0 0 1px var(--wk-line);font-weight:650}
 .hl-pane :is(.hl-filters,.hl-task-filters) button:focus-visible,.hl-pane .hl-results button:focus-visible,.hl-clear:focus-visible,.hl-q:focus-within{outline:2px solid var(--wk-acc);outline-offset:-2px}
 .hl-pane[data-find-mode]:not([data-find-mode=apps]) .hl-none,.hl-pane[data-find-mode]:not([data-find-mode=apps]):not([data-find-mode=all]) .hl-g,.hl-clear[hidden]{display:none}

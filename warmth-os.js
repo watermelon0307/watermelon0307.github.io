@@ -663,7 +663,11 @@
   // Width-only decisions must not read visualViewport.height. After a
   // theme or window style change that read can synchronously lay out Home.
   function viewportWidth() { return window.innerWidth || 390; }
-  function tabletWidth() { return viewportWidth() >= 600; }
+  // The fixed layer spans the layout viewport. Use its last applied
+  // width for breakpoints. A fresh clientWidth / innerWidth after every
+  // window class change forces synchronous style and layout work.
+  let layoutWidth = 0;
+  function tabletWidth() { return (layoutWidth || viewportWidth()) >= 600; }
   function geom(H = viewH()) {
     const W = window.innerWidth || 390;
     if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
@@ -694,6 +698,7 @@
   function layout() {
     if (!layer) return;
     const width=viewportWidth(),height=syncViewH(),st=layer.style;
+    layoutWidth = width;
     // Safari can send both window and visualViewport events for one frame.
     // Apply the visible offset synchronously, but don't size the stack twice.
     if (st.getPropertyValue("--ww")===width+"px") {
@@ -2871,7 +2876,7 @@
   // 介面與手勢在 os/app-switcher.js（window.WarmthSwitcher）；這裡只提供視窗資料和切換、關閉、工作區的動作。
   // 卡片＝開著的視窗（wins.slice(1)）＋背景保留的視窗（warm）；名字一律用 nameOf（主畫面改過的名字也算），縮圖是 App 圖示和底色。
   // 寬度 ≥640 完全不經過這裡：Home 條不接長按、「最近」小鍵不顯示，布局與工作區照舊用 ◫。
-  const phoneWide = () => !!layer && layer.clientWidth < 640;
+  const phoneWide = () => !!layer && (layoutWidth || viewportWidth()) < 640;
   const HOLD_MS = 420;   // 長按多久打開（比 iOS 的長按選單短一點，比一般點一下長很多）
   let switcherLoad = null, switcherUI = null, recentsQueued = false, phoneSkipped = [];
   let switcherStyled = false, switcherIdle = false;
@@ -2918,7 +2923,9 @@
     const n = wins.length - 1 + warm.size, phone = phoneWide(), on = phone && n >= 2;
     if (on) warmSwitcher();
     for (const w of wins) {
-      if (!w.recents) continue;
+      if (!w.recents || (w.recentCount === n && w.recentPhone === phone)) continue;
+      w.recentCount = n;
+      w.recentPhone = phone;
       w.recents.hidden = !on;
       w.recents.querySelector("b").textContent = String(n);
       w.recents.setAttribute("aria-label", "多工切換：最近使用的 " + n + " 個 App");

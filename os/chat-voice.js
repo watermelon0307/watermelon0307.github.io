@@ -16,7 +16,7 @@
 
   var AUTO_KEY = 'warmth.voice.autoplay';
   var CSS_URL = (function () { try { return new URL('chat-voice.css', (document.currentScript && document.currentScript.src) || location.href).href; } catch (e) { return 'chat-voice.css'; } })();
-  var DB_NAME = 'warmth-voice-cache', STORE = 'clips', MAX_CLIPS = 300;
+  var DB_NAME = 'warmth-voice-cache', STORE = 'clips', MAX_CLIPS = 300, MAX_BYTES = 4 * 1024 * 1024;
 
   function T(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
   function top() { try { return window.top; } catch (e) { return window; } }
@@ -48,8 +48,19 @@
         if (!window.indexedDB) { res(null); return; }
         var rq = indexedDB.open(DB_NAME, 1);
         rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'k' }).createIndex('at', 'at'); };
-        rq.onsuccess = function () { res(rq.result); };
-        rq.onerror = rq.onblocked = function () { res(null); };
+        var blocked = false;
+        rq.onsuccess = function () {
+          var handle = rq.result;
+          if (blocked) { handle.close(); dbP = null; return; }
+          handle.onversionchange = handle.onclose = function () {
+            handle.onversionchange = handle.onclose = null;
+            handle.close();
+            dbP = null;
+          };
+          res(handle);
+        };
+        rq.onerror = function () { dbP = null; res(null); };
+        rq.onblocked = function () { blocked = true; res(null); };
       } catch (e) { res(null); }
     });
     return dbP;
@@ -71,32 +82,67 @@
       return 'v2:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
     } catch { return ''; } // 無法區隔身分時仍可朗讀，但不重用音檔
   }
+  // Some WebKit stores accept put(Blob), then abort on commit. Persist
+  // bounded audio as bytes and keep older Blob entries readable.
+  var writing = new Map();
   function cacheGet(k) {
     if (!k) return Promise.resolve(null);
+    if (writing.has(k)) return Promise.resolve(writing.get(k));
     return db().then(function (d) {
       if (!d) return null;
       return new Promise(function (res) {
         try {
           var tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE), rq = st.get(k);
-          rq.onsuccess = function () { var v = rq.result || null; if (v && Date.now() - v.at >= 300000) { v.at = Date.now(); try { st.put(v); } catch (e) { /* 略過 */ } } res(v); };
+          rq.onsuccess = function () {
+            var v = rq.result;
+            if (!v) return res(null);
+            try {
+              var blob = v.blob || (v.bytes instanceof ArrayBuffer && new Blob([v.bytes], {type: v.mime || ''}));
+              if (!blob || !blob.size) return res(null);
+              if (Date.now() - v.at >= 300000) {
+                v.at = Date.now();
+                try { st.put(v); } catch (_) {}
+              }
+              res({ k: k, at: v.at, rev: v.rev, blob: blob });
+            } catch (_) { res(null); }
+          };
           rq.onerror = function () { res(null); };
         } catch (e) { res(null); }
       });
     });
   }
-  function cachePut(rec) {
-    return db().then(function (d) {
+  async function cachePut(rec) {
+    writing.set(rec.k, rec);
+    try {
+      var d = await db();
+      if (!d) return;
+      var bytes = await rec.blob.arrayBuffer();
+      if (writing.get(rec.k) !== rec) return;
+      var tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
+      st.put({ k: rec.k, at: rec.at, rev: rec.rev, ch: rec.ch, bytes: bytes, mime: rec.blob.type });
+      var cnt = st.count();
+      cnt.onsuccess = function () {
+        var extra = cnt.result - MAX_CLIPS; if (extra <= 0) return;
+        var cur = st.index('at').openCursor();
+        cur.onsuccess = function () { var c = cur.result; if (!c || extra-- <= 0) return; c.delete(); c.continue(); };
+      };
+    } catch (_) { /* 儲存失敗不會中斷播放 */ }
+    finally { if (writing.get(rec.k) === rec) writing.delete(rec.k); }
+  }
+  // Only evict the unreadable copy. A second tab may already have repaired it.
+  function discardClip(rec) {
+    if (!rec) return;
+    var pending = writing.get(rec.k);
+    if (pending && (rec.rev ? pending.rev === rec.rev : pending.at === rec.at)) writing.delete(rec.k);
+    db().then(function (d) {
       if (!d) return;
       try {
-        var tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
-        st.put(rec);
-        var cnt = st.count();
-        cnt.onsuccess = function () {
-          var extra = cnt.result - MAX_CLIPS; if (extra <= 0) return;
-          var cur = st.index('at').openCursor();
-          cur.onsuccess = function () { var c = cur.result; if (!c || extra-- <= 0) return; c.delete(); c.continue(); };
+        var st = d.transaction(STORE, 'readwrite').objectStore(STORE), rq = st.get(rec.k);
+        rq.onsuccess = function () {
+          var item = rq.result;
+          if (item && (rec.rev ? item.rev === rec.rev : !item.rev && item.at === rec.at)) st.delete(rec.k);
         };
-      } catch (e) { /* 存不了就下次再做 */ }
+      } catch (e) { /* cache is optional */ }
     });
   }
   /** 長度也記一份在 localStorage（畫面上顯示秒數用，不用每次開資料庫） */
@@ -126,13 +172,28 @@
     function chOf(who) { var L = inst.__live; return L && L.charOf ? L.charOf[who] || null : null; }
     function plain(m) { return !!m && m.from === 'npc' && !m.type && !m.card && !m.pic && !m.voice && !!String(m.text || '').trim(); }
     function voiceCfg(ch) { return (ch && ch.data && ch.data.voice) || { provider: 'browser' }; }
-    function keyOf(ch, text) { return String(ch && ch.id) + '|' + hash(JSON.stringify(voiceCfg(ch))) + '|' + hash(text); }
+    function voiceKey(ch, config) { return String(ch && ch.id) + '|' + hash(config) + '|'; }
+    // Never pin history or put speech text in storage. Invalidate if the app
+    // loaded its cleaner late, or an existing message was edited in place.
+    var marks = new WeakMap(), retired = false;
+    function speechMark(m, cleaner) {
+      var raw = String(m.text), mark = marks.get(m);
+      if (mark && mark.raw === raw && mark.cleaner === cleaner) return mark;
+      var text = speakText(raw);
+      mark = { raw: raw, cleaner: cleaner, text: text, hash: hash(text), secs: guessSecs(text) };
+      if (raw.length <= 8192) marks.set(m, mark);
+      else marks.delete(m);
+      return mark;
+    }
+    function currentOwner() {
+      return !retired && W.isCurrentProfile?.() !== false && window.YWIdn?.isCurrent?.() !== false;
+    }
     function refresh() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
 
     // ---------- 播放狀態：同一時間只有一則 ----------
     var cur = null;            // { id, st: 'load'|'play', tok, auto }
     var aud = null, url = '';
-    var queue = [];            // 自動播放排隊的訊息 id
+    var queue = [], pend = new Map();
     function release() {
       var old = cur;
       cur = null; inst.__readingText = false;
@@ -143,12 +204,13 @@
       }
       if (url) { URL.revokeObjectURL(url); url = ''; }
     }
+    function clearQueue() {
+      queue = [];
+      pend.forEach(function (p) { clearTimeout(p.timer); });
+      pend.clear();
+    }
     function stopAll(keepQueue, rendering) {
-      if (!keepQueue) {
-        queue = [];
-        Object.keys(pend).forEach(function (id) { clearTimeout(pend[id].timer); seen[id] = 1; });
-        pend = {};
-      }
+      if (!keepQueue) clearQueue();
       if (!cur) return;
       release();
       try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
@@ -177,78 +239,130 @@
       u.onend = u.onerror = function () { done(tok); };
       try { S.cancel(); S.speak(u); } catch (e) { done(tok); }
     }
-    function playBlob(blob, k, tok) {
-      if (!cur || cur.tok !== tok) return;
-      url = URL.createObjectURL(blob);
-      aud = new Audio(url);
-      aud.onplaying = function () { if (cur && cur.tok === tok) { cur.st = 'play'; refresh(); } };
-      aud.onloadedmetadata = function () { var d = aud && aud.duration; if (d && isFinite(d)) { var s = Math.max(1, Math.round(d)); if (durs[k] !== s) { saveDur(k, s); refresh(); } } };
-      aud.onended = function () { done(tok); };
-      aud.onerror = function () { done(tok); };
-      var p = aud.play();
-      if (p && p.catch) p.catch(function (e) {
-        // 還沒在畫面上點過（自動播放被擋）：照實停下來，不改用別的聲音硬播
-        if (cur && cur.tok === tok && cur.auto) { queue = []; flash(T('cv.tapfirst', '先點一下畫面，之後才能自動播放語音')); }
+    function playBlob(blob, k, tok, active, saved, playable) {
+      if (!active()) return;
+      // Decoder errors are recoverable on the next explicit tap. A blocked
+      // autoplay or an interruption says nothing about the stored bytes.
+      function failed(err) {
+        if (!active()) return;
+        var code = aud?.error?.code;
+        if (code === 3 || code === 4 || err?.name === 'NotSupportedError') {
+          discardClip(saved || cur.clip);
+          flash(T('cv.badclip', '語音無法解碼，點一下可重新合成'));
+        } else if (err?.name === 'NotAllowedError' && cur.auto) {
+          queue = [];
+          flash(T('cv.tapfirst', '先點一下畫面，之後才能自動播放語音'));
+        } else flash(T('cv.interrupted', '語音中斷了，點一下可以重新播放'));
         done(tok);
-      });
+      }
+      try {
+        url = URL.createObjectURL(blob);
+        aud = new Audio(url);
+        aud.onplaying = function () {
+          if (!active() || cur.st === 'play') return;
+          cur.st = 'play';
+          playable?.(blob);
+          refresh();
+        };
+        aud.onloadedmetadata = function () {
+          if (!active()) return;
+          var d = aud.duration;
+          if (d && isFinite(d)) {
+            var s = Math.max(1, Math.round(d));
+            if (durs[k] !== s) { saveDur(k, s); refresh(); }
+          }
+        };
+        aud.onended = function () {
+          if (!active()) return;
+          playable?.(blob);
+          done(tok);
+        };
+        aud.onerror = failed;
+        var p = aud.play();
+        if (p && p.catch) p.catch(failed);
+      } catch (e) { failed(e); }
     }
     function play(id, auto) {
+      if (inst.state.view !== 'chat' || !currentOwner()) return;
       var hit = findMsg(id); if (!hit || !plain(hit.m)) return;
       var ch = chOf(hit.who), text = speakText(hit.m.text);
       if (!text) return;
       stopAll(!!auto);
       if (inst.__stopChatAudio) inst.__stopChatAudio();
       inst.__readingText = true;
-      var tok = {}, n = nlOf(ch), vo = voiceCfg(ch), k = keyOf(ch, text);
-      cur = { id: String(id), st: 'load', tok: tok, auto: !!auto };
-      refresh();
-      var lang = stillZh(n, hit.m, text) ? (vo.language && /^zh/i.test(vo.language) ? vo.language : 'zh-TW') : ((n && n.bcp) || vo.language || 'zh-TW');
-      if (!ch || vo.provider === 'browser' || !host || !host.fetch) { browserSay(ch, text, lang, tok); return; }
-      var scope = cacheScope(), clip = '', voice = JSON.stringify(vo), characterId = ch.id;
+      var tok = {}, n = nlOf(ch), vo = voiceCfg(ch), voice = JSON.stringify(vo), k = voiceKey(ch, voice) + hash(text);
+      var scope = cacheScope(), clip = '', characterId = ch?.id, who = hit.who, raw = String(hit.m.text);
+      function valid(checkScope) {
+        if (inst.state.view !== 'chat' || inst.state.who !== who || (auto && !mayRead()) || !currentOwner()) return false;
+        var current = chOf(who), m = findMsg(id)?.m;
+        return plain(m) && String(m.text) === raw && current?.id === characterId &&
+          JSON.stringify(voiceCfg(current)) === voice && (!checkScope || scope === cacheScope());
+      }
       function active() {
         if (!cur || cur.tok !== tok) return false;
-        var current = chOf(hit.who);
-        if (scope === cacheScope() && inst.state.who === hit.who && current?.id === characterId &&
-            JSON.stringify(voiceCfg(current)) === voice) return true;
-        done(tok);
+        if (valid(true)) return true;
+        stopAll();
         return false;
+      }
+      cur = { id: String(id), st: 'load', tok: tok, auto: !!auto, valid: valid };
+      refresh();
+      if (!active()) return;
+      var lang = stillZh(n, hit.m, text) ? (vo.language && /^zh/i.test(vo.language) ? vo.language : 'zh-TW') : ((n && n.bcp) || vo.language || 'zh-TW');
+      if (!ch || vo.provider === 'browser' || !host || !host.fetch) { browserSay(ch, text, lang, tok); return; }
+      function cancelBody(response) {
+        try { response?.body?.cancel().catch(function () {}); } catch (_) {}
       }
       clipKey(scope, characterId, voice, text).then(function (key) {
         clip = key;
         return active() ? cacheGet(key) : null;
       }).then(function (rec) {
         if (!active()) return;
-        if (rec && rec.blob) { playBlob(rec.blob, k, tok); return; }
+        if (rec && rec.blob) { playBlob(rec.blob, k, tok, active, rec); return; }
         var ctl = cur.ctl = window.AbortController ? new AbortController() : null;
         var stream = !!(ctl && window.YWVoiceStream && window.YWVoiceStream.supported());
-        var cached = false;
         function cache(b) {
-          if (cached || !clip || !active() || !b?.size || b.size > 4 * 1024 * 1024) return;
-          cached = true;
-          cachePut({ k: clip, blob: b, at: Date.now(), ch: String(ch.id) });
+          if (!clip || !b?.size || b.size > MAX_BYTES || !active() || cur.clip) return;
+          cur.clip = { k: clip, at: Date.now(), rev: window.crypto?.randomUUID?.(), ch: String(characterId) };
+          cachePut(Object.assign({ blob: b }, cur.clip));
         }
         function fallback(b) {
           if (!active()) return;
           if (!b || !b.size) { flash(T('cv.cloudfail', '雲端語音沒有成功，這一則先用瀏覽器朗讀')); browserSay(ch, text, lang, tok); return; }
-          cache(b); playBlob(b, k, tok);
+          playBlob(b, k, tok, active, null, cache);
         }
         return host.fetch('/api/tts', { method: 'POST', signal: ctl ? ctl.signal : undefined, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, characterId: ch.id, stream: stream }) })
           .then(function (r) {
-            if (!active()) return;
-            if (!r || r.status !== 200) return fallback(null);
+            if (!active()) { cancelBody(r); return; }
+            if (!r || r.status !== 200) { cancelBody(r); return fallback(null); }
             if (/\bno-store\b/i.test(r.headers.get('cache-control') || '')) clip = '';
             if (!stream || !window.YWVoiceStream.streamed(r)) return r.blob().then(fallback);
+            var complete;
             aud = new Audio();
             window.YWVoiceStream.play(aud, r, {
-              signal: ctl.signal, rate: 1, complete: cache, fallback: fallback,
-              started: function () { if (cur && cur.tok === tok && cur.st !== 'play') { cur.st = 'play'; refresh(); } },
+              signal: ctl.signal, rate: 1, fallback: fallback, maxCompleteBytes: MAX_BYTES,
+              complete: !clip ? undefined : function (b) {
+                if (!active()) return;
+                if (cur.st === 'play') cache(b);
+                else complete = b;
+              },
+              started: function () {
+                if (!active() || cur.st === 'play') return;
+                cur.st = 'play';
+                cache(complete);
+                complete = null;
+                refresh();
+              },
               ended: function (duration) {
+                if (!active()) return;
+                cache(complete);
                 if (duration && isFinite(duration)) saveDur(k, Math.max(1, Math.round(duration)));
                 done(tok);
               },
               failed: function (heardSome) {
+                if (!active()) return;
                 if (!heardSome) return fallback(null);
-                flash('語音中斷了，點一下可以重新播放');
+                discardClip(cur.clip);
+                flash(T('cv.interrupted', '語音中斷了，點一下可以重新播放'));
                 done(tok);
               }
             });
@@ -257,39 +371,82 @@
     }
     function next() {
       if (cur || !queue.length) return;
-      if (!autoOn() || document.hidden || inst.state.view !== 'chat' || (inst.__chatAudioBusy && inst.__chatAudioBusy())) { queue = []; return; }
-      var id = queue.shift(), hit = findMsg(id);
-      if (!hit || !plain(hit.m)) { next(); return; }
-      play(id, true);
+      if (!mayRead() || inst.state.view !== 'chat' || inst.__chatAudioBusy?.()) { clearQueue(); return; }
+      while (queue.length) {
+        var item = queue.shift(), hit = findMsg(item.id);
+        if (hit && plain(hit.m) && String(hit.m.text) === item.text && speakText(item.text)) {
+          play(item.id, true);
+          return;
+        }
+      }
     }
 
-    // ---------- 自動播放：記下打開聊天室時已經有的訊息，之後新來的才排隊 ----------
-    // 同一句話存檔後換了 id（暫時的 id → 伺服器的 id）也不會唸兩次：另外用文字記一份
-    var seen = {}, seenTxt = {}, seenWho = null, pend = {};   // pend：等文字停止變動（串流中）再排隊
-    function mark(m) { seen[m.id] = 1; seenTxt[hash(m.text)] = 1; }
+    // Only an append after a known live edge can start autoplay. History
+    // prepends, a restored page, room changes and jumps consume no synthesis.
+    var visible = !document.hidden, seenWho = null, seenRoom, edge, ready = false, recent = new Set();
+    function mayRead() { return visible && !retired && !document.hidden && autoOn(); }
+    function pauseQueue(rendering) {
+      ready = false;
+      if (cur && cur.auto) stopAll(false, rendering);
+      else if (queue.length || pend.size) clearQueue();
+    }
+    function schedule(m) {
+      var id = String(m.id), p = pend.get(id), text = String(m.text || '');
+      if (p && p.text === text && p.stored === m.srv) return;
+      if (p) clearTimeout(p.timer);
+      if (!plain(m) || recent.has(hash(text))) { pend.delete(id); return; }
+      p = { text: text, stored: m.srv };
+      pend.set(id, p);
+      p.timer = setTimeout(function () {
+        if (pend.get(id) !== p) return;
+        pend.delete(id);
+        if (!mayRead() || !currentOwner() || seenWho !== inst.state.who || inst.state.view !== 'chat') return;
+        var hit = findMsg(id), tag = hash(text);
+        if (!hit || !plain(hit.m) || String(hit.m.text) !== text || recent.has(tag)) return;
+        // Temporary and stored IDs may refer to one utterance. Bound the
+        // duplicate guard to this room's most recent arrivals.
+        recent.add(tag);
+        if (recent.size > 64) recent.delete(recent.values().next().value);
+        queue.push({ id: id, text: text });
+        next();
+      }, m.srv ? 180 : 1200);
+    }
     function watchNew(who, list) {
-      if (who !== seenWho) { stopAll(false, true); seenWho = who; seen = {}; seenTxt = {}; pend = {}; queue = []; list.forEach(mark); return; }
-      if (!autoOn() || document.hidden) {
-        if (cur && cur.auto) stopAll(false, true);
-        list.forEach(function (m) { if (!seen[m.id]) mark(m); });
-        return;
+      var room = inst.__live?.convOf?.[who]?.id || who;
+      if (who !== seenWho || room !== seenRoom) {
+        stopAll(false, true);
+        seenWho = who;
+        seenRoom = room;
+        recent.clear();
+        ready = false;
       }
-      list.forEach(function (m) {
-        if (seen[m.id]) return;
-        if (!plain(m) || seenTxt[hash(m.text)]) { seen[m.id] = 1; return; }
-        var p = pend[m.id], t = String(m.text);
-        if (!p || p.t !== t) {
-          if (p) clearTimeout(p.timer);
-          // 已入庫的氣泡可先唸，下一個氣泡仍能繼續生成；暫存文字等它穩定。
-          pend[m.id] = { t: t, timer: setTimeout(function () {
-            delete pend[m.id];
-            if (seen[m.id] || seenWho !== who || seenTxt[hash(t)]) return;
-            var hit = findMsg(m.id);
-            if (!hit || !plain(hit.m) || String(hit.m.text) !== t) return;
-            mark(hit.m); queue.push(m.id); next();
-          }, m.srv ? 180 : 1200) };
-        }
-      });
+      var last = list[list.length - 1], previous = edge;
+      edge = last ? { id: last.id, sid: last.sid } : null;
+      if (!who || !visible || document.hidden || retired) { pauseQueue(true); return; }
+      var loaded = inst.__threadLoaded?.(who);
+      if (loaded === false) { pauseQueue(true); return; }
+      var append = ready;
+      if (!autoOn()) {
+        pauseQueue(true);
+        append = false;
+      }
+      ready = !!last || loaded === true;
+      if (!append) return;
+      var i = list.length - 1;
+      if (previous) {
+        while (i >= 0 && list[i].id !== previous.id && !(previous.sid && previous.sid === list[i].sid)) i--;
+        if (i < 0) { clearQueue(); return; }
+      } else i = -1;
+      // A streaming message can be edited in place before it is read.
+      for (var id of pend.keys()) {
+        var hit = findMsg(id);
+        if (hit) schedule(hit.m);
+        else { clearTimeout(pend.get(id).timer); pend.delete(id); }
+      }
+      for (i++; i < list.length; i++) {
+        var m = list[i];
+        if (m && m.id != null && m.from === 'npc') schedule(m);
+      }
     }
 
     // ---------- 畫面資料 ----------
@@ -298,15 +455,19 @@
       var v = prevVals.apply(this, arguments);
       try {
         var who = inst.state.who, list = thread(who), ch = chOf(who), n = nlOf(ch);
-        if (who && inst.state.view === 'chat') watchNew(who, list); else if (seenWho) watchNew(null, []);
+        if (cur && !cur.valid(false)) stopAll(false, true);
+        if (who && !retired && inst.state.view === 'chat') watchNew(who, list); else if (seenWho) watchNew(null, []);
+        var prefix, cleaner;
+        try { cleaner = top().YWVoiceOut?.clean; } catch (_) {}
         if (v && Array.isArray(v.msgs)) v.msgs.forEach(function (vm, i) {
           var m = list[i];
           if (!vm) return;
           vm.yvOn = false;
-          if (!m || !plain(m) || !ch) return;
-          var text = speakText(m.text); if (!text) return;
-          var k = keyOf(ch, text), on = cur && cur.id === String(m.id), cn = stillZh(n, m, text);
-          var secs = durs[k] || guessSecs(text);
+          if (!m || !plain(m) || !ch || retired) return;
+          var mark = speechMark(m, cleaner); if (!mark.text) return;
+          if (!prefix) prefix = voiceKey(ch, JSON.stringify(voiceCfg(ch)));
+          var k = prefix + mark.hash, on = cur && cur.id === String(m.id), cn = stillZh(n, m, mark.text);
+          var secs = durs[k] || mark.secs;
           vm.yvOn = true;
           vm.yvDur = (durs[k] ? '' : '≈') + secs + '″';
           vm.yvCls = (on ? (cur.st === 'load' ? 'yvp-load' : 'yvp-on') : '') + (cn ? ' yvp-cn' : '');
@@ -340,6 +501,18 @@
     root.addEventListener('input', userBusy, true);
     root.addEventListener('pointerdown', userBusy, true);
     // 換角色、離開聊天室：停
+    W.onOwnerChange?.(function () {
+      retired = true;
+      writing.clear();
+      recent.clear();
+      marks = new WeakMap();
+      stopAll(false, true);
+    });
+    W.onVisibility?.(function (active) {
+      visible = active;
+      if (!active) pauseQueue(false);
+      else if (inst.state.view === 'chat') watchNew(inst.state.who, thread(inst.state.who));
+    });
     document.addEventListener('wos:hidden', function () { stopAll(); });
     window.addEventListener('pagehide', function () { stopAll(); });
     document.addEventListener('visibilitychange', function () { if (document.hidden && (!cur || cur.auto)) stopAll(); });

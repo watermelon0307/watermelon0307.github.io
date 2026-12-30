@@ -55,7 +55,8 @@
     let source, buffer, url, watchdog, stalled, complete, stopped = false, started = false;
     // Chat can request the original file for reuse or waveform analysis.
     // A preview needs the complete body only until the first audible frame.
-    const retain = typeof opt.complete==='function';
+    let retain = typeof opt.complete === 'function', size = 0;
+    const maxBytes = opt.maxCompleteBytes ?? Infinity;
     let parts = [], pending = [], received = false, hasAudio = false;
     let queued = 0, resume, deadline;
     function clearQueue() {
@@ -145,6 +146,12 @@
           if (!value.byteLength) continue;
           deadline = performance.now() + 30000;
           hasAudio=true;
+          // Cap the additional replay copy, never the bytes being played.
+          // Keep fallback bytes until we hear the first frame.
+          if (retain && (size += value.byteLength) > maxBytes) {
+            retain = false;
+            if (started) parts = [];
+          }
           if (retain || !started) parts.push(value);
           // Pull only one batch ahead. Stop and decode fallback wake the
           // reader too, even if the media element never fires updateend.
@@ -164,6 +171,7 @@
         received = true;
         if (!source) return fallback();
         if (retain) opt.complete(complete);
+        if (started) complete = null;
         drain();
       } catch (_) { fail(); }
       finally {
@@ -190,9 +198,10 @@
       audio.setAttribute('data-yw-voice-out', 'off');
       audio.disableRemotePlayback = true;
       audio.onplaying = function () {
-        if (!source || stopped) return;
+        if (!source || stopped || started) return;
         started = true;
-        if (!retain) { parts = []; complete = null; }
+        if (!retain) parts = [];
+        complete = null;
         clearTimeout(watchdog);
         opt.started();
       };
