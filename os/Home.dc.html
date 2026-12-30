@@ -2681,7 +2681,7 @@ class Component extends DCLogic {
     }
     const p = this.loc(e);
     this.cancelHomePointer();
-    this.g = { node:el||wg, pid: e.pointerId, x0: e.clientX, y0: e.clientY, scale: p.scale || 1, wide: p.wide, id: el ? el.getAttribute('data-app') : null, wid: wg ? wg.getAttribute('data-wg') : null, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: Date.now(), vx: 0, mode: 'press' };
+    this.g = { node:el||wg, pid: e.pointerId, x0: e.clientX, y0: e.clientY, scale: p.scale || 1, wide: p.wide, id: el ? el.getAttribute('data-app') : null, wid: wg ? wg.getAttribute('data-wg') : null, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: Date.now(), input:window.WarmthMotion?.pointer(e), mode: 'press' };
     clearTimeout(this.lpT);
     if (this.state.page < this.state.L.pages.length) this.lpT = setTimeout(() => this.longPress(), 400);
   };
@@ -2713,6 +2713,9 @@ class Component extends DCLogic {
     g.start = -390 * g.page;
     // 上一頁的吸附動畫還沒停就接著滑，從螢幕上的位置接手。
     try { g.start = new DOMMatrixReadOnly(getComputedStyle(g.layers[0]).transform).m41; } catch (x) {}
+    // Re-grabbing an elastic edge must not resist the same distance twice.
+    const edge=Math.max(-390*g.last,Math.min(0,g.start)), over=g.start-edge;
+    if (over && Math.abs(over)<52) g.start=edge+over/(1-Math.abs(over)/52);
     for (const layer of g.layers) {
       layer.style.transition = 'none';
       layer.style.willChange = 'transform';
@@ -2724,14 +2727,22 @@ class Component extends DCLogic {
     g.layers[0].style.transform = g.layers[1].style.transform = t;
     g.layers[2].style.transform = 'translateX(' + (x * 0.06).toFixed(1) + 'px)';
   }
-  stopSwipe(page = this.state.page) {
+  followSwipe(g) {
+    if (window.WarmthMotion?.gestures()===false) return;
+    const raw=g.start+g.lx-g.sx;
+    const edge=Math.max(-390*g.last,Math.min(0,raw)), over=raw-edge;
+    // The local slope is also the fraction of finger speed at release.
+    const k=1/(1+Math.abs(over)/52);
+    g.slope=k*k;
+    this.paintSwipe(g,edge+over*k);
+  }
+  stopSwipe(page = this.state.page, speed=0) {
     const g = this.g;
     if (!g || g.mode !== 'swipe') return;
     if (g.raf!=null) cancelAnimationFrame(g.raf);
     const distance=-390*page-(g.position??g.start);
-    const speed=Date.now()-g.lt<100 ? g.vx||0 : 0;
     const motion=window.WarmthMotion;
-    const ease=motion?.easing(motion.gestures() ? motion.release(speed,distance,'page') : 0);
+    const ease=motion?.easing(motion.gestures() ? motion.release(speed*(g.slope??1),distance,'page') : 0);
     for (const layer of g.layers) {
       if (ease) layer.style.setProperty('--swipe-ease',ease);
       layer.style.transition = '';
@@ -2755,7 +2766,7 @@ class Component extends DCLogic {
     // force a layout read for every coalesced move.
     const p={ x:g.sx+(e.clientX-g.x0)/g.scale, y:g.sy+(e.clientY-g.y0)/g.scale };
     const dx = p.x - g.sx, dy = p.y - g.sy, now = Date.now();
-    g.vx = g.vx * 0.4 + 0.6 * ((p.x - g.lx) / Math.max(1, now - g.lt));
+    if (g.mode==='press' || g.mode==='held' || g.mode==='swipe') g.input?.move(e);
     g.lx = p.x; g.ly = p.y; g.lt = now;
     if (g.mode === 'press' || g.mode === 'held' || g.mode === 'lift') {
       if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
@@ -2763,7 +2774,12 @@ class Component extends DCLogic {
       if (g.mode==='lift' || this.state.edit && g.mode==='press' && (g.id || g.wid)) {
         this.beginMove(g);
       }
-      else if (Math.abs(dx) > Math.abs(dy)) { this.capture(g.pid); this.startSwipe(g); }
+      else if (Math.abs(dx) > Math.abs(dy)) {
+        this.capture(g.pid);
+        this.startSwipe(g);
+        this.followSwipe(g);
+        return;
+      }
       else { g.mode = 'none'; return; }
     }
     if (g.mode==='wdrag' || g.mode==='drag') { this.queueMove(g); return; }
@@ -2771,10 +2787,7 @@ class Component extends DCLogic {
       if (g.raf==null) g.raf = requestAnimationFrame(() => {
         g.raf = null;
         if (this.g !== g) return;
-        const d = g.lx - g.sx;
-        const edge = (g.page === 0 && d > 0) || (g.page === g.last && d < 0);
-        if (window.WarmthMotion?.gestures()!==false)
-          this.paintSwipe(g, g.start + (edge ? (window.WarmthMotion?.rubber(d,52) ?? d*.32) : d));
+        this.followSwipe(g);
       });
     }
   };
@@ -2790,13 +2803,18 @@ class Component extends DCLogic {
     clearTimeout(this.lpT);
     if (g.mode === 'swipe') {
       let pg = this.state.page;
-      if (e.type === 'pointerup') {
-        const dx = g.lx - g.sx, last = this.state.L.pages.length - 1 + this.csHomeN();
-        const vx = window.WarmthMotion?.gestures()!==false && Date.now() - g.lt < 100 ? g.vx : 0;
-        if (vx <= .45 && (dx < -60 || vx < -0.45) && pg < last) pg++;
-        else if (vx >= -.45 && (dx > 60 || vx > 0.45) && pg > 0) pg--;
+      const dx=(e.clientX-g.x0)/g.scale, last=this.state.L.pages.length-1+this.csHomeN();
+      const vx=window.WarmthMotion?.gestures()!==false ? (g.input?.speed(e).vx||0)/g.scale : 0;
+      if (g.raf!=null || Math.abs(dx-(g.lx-g.sx))>.01) {
+        g.lx=g.sx+dx;
+        this.followSwipe(g);
+        // Flush a pending final sample once, never on each move. An immediate
+        // release must start its CSS transition at the finger, even in one tick.
+        if (g.position!=null) void getComputedStyle(g.layers[0]).transform;
       }
-      this.stopSwipe(pg);
+      if (vx <= .45 && (dx < -60 || vx < -.45) && pg < last) pg++;
+      else if (vx >= -.45 && (dx > 60 || vx > .45) && pg > 0) pg--;
+      this.stopSwipe(pg,vx);
       if (pg !== this.state.page) this.setState({ page: pg });
       return;
     }

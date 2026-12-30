@@ -328,8 +328,7 @@
           // line of the latest response, never resize the scroll container.
           if (stick && !touching && active() && target===box.lastElementChild &&
               target.classList.contains('cr-their') && height>h+2 && height-h<65 && h>20) {
-            window.WarmthMotion?.animate(target,[{scale:'1 '+h/height,transformOrigin:'bottom'},
-              {scale:'1 1',transformOrigin:'bottom'}],145,{easing:'ease-out'});
+            window.WarmthMotion?.grow?.(target,h,height);
           }
         }
         target.style.setProperty('--row-w', width + 'px');

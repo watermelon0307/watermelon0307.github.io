@@ -419,7 +419,7 @@
     };
     c.addEventListener('pointerdown', (e) => {
       if (window.WarmthMotion?.gestures() === false || g || !S.armed || S.closing || c.matches('.gone,.asking') || e.target.closest('.wos-sw-x, .wos-sw-guard, .wos-sw-ask')) return;
-      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false, raf: 0, off: 0 };
+      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, input:window.WarmthMotion?.pointer(e), on: false, raf: 0, off: 0 };
       S.cancelDrag = () => {
         if (!g) return;
         S.armed = false;
@@ -431,7 +431,8 @@
     c.addEventListener('pointermove', (e) => {
       if (!g || e.pointerId !== g.id) return;
       const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-      if (!g.on) {
+      const first = !g.on;
+      if (first) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         if (dy < 0 && -dy > Math.abs(dx) * 1.15) {
           // Pick up a settling card where it is now. A saved distance from
@@ -449,9 +450,9 @@
           c.classList.add('drag');
         } else { S.armed = false; S.cancelDrag = null; g = null; return; }
       }
-      const dt = Math.max(8, e.timeStamp - g.t);
-      g.v = g.v * 0.5 + ((e.clientY - g.y) / dt) * 0.5; g.y = e.clientY; g.t = e.timeStamp;
+      g.input?.move(e);
       g.off = offset(g, dy);
+      if (first) return paint(g);
       if (!g.raf) g.raf = requestAnimationFrame(() => { if (g) { g.raf = 0; paint(g); } });
     });
     const offset = (s, dy) => {
@@ -471,7 +472,7 @@
       c.classList.remove('drag');
       const dy = e.type === 'pointerup' ? e.clientY - s.y0 : 0;
       if (S.closing) { c.style.transform = ''; c.style.opacity = ''; return; }
-      const speed = e.type === 'pointerup' && e.timeStamp - s.t < 100 ? -s.v : 0;
+      const speed = s.input ? -s.input.speed(e).vy : 0;
       if (e.type === 'pointerup') s.off = offset(s, dy);
       paint(s);
       if (dy < 0 && speed > -.45 && (-dy > s.height * .28 || (dy < -24 && speed > .55)))

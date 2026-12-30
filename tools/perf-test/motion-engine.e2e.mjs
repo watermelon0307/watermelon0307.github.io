@@ -76,6 +76,27 @@ try {
     return check;
   });
   assert.deepEqual(limits,[12,44,2,true]);
+  const scrub=await page.evaluate(async()=>{
+    const field=document.querySelector('#stiffness'),out=document.querySelector('output[for=stiffness]');
+    let updates=0;
+    const update=()=>updates++;
+    const fire=type=>field.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:7,isPrimary:true}));
+    const results=[];
+    addEventListener('warmth:motion',update);
+    fire('pointerdown');
+    for (const value of [355,380,430]) {
+      field.value=value;field.dispatchEvent(new Event('input'));
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      results.push([Number(out.textContent),WarmthMotion.config.stiffness,updates]);
+    }
+    field.value=450;field.dispatchEvent(new Event('input'));fire('pointerup');
+    field.dispatchEvent(new Event('change'));
+    results.push([Number(out.textContent),WarmthMotion.config.stiffness,updates]);
+    removeEventListener('warmth:motion',update);
+    WarmthMotion.save(WarmthMotion.defaults);
+    return results;
+  });
+  assert.deepEqual(scrub,[[355,340,0],[380,340,0],[430,340,0],[450,450,1]]);
   await page.locator('#motion').evaluate(el=>el.scrollTop=0);
   await page.waitForFunction(()=>new DOMMatrix(getComputedStyle(document.querySelector('#ball')).transform).m41===0);
   const center=await page.locator('#ball').boundingBox();
@@ -105,6 +126,19 @@ try {
   assert.deepEqual(await page.evaluate(()=>[WarmthMotion.config.mass,WarmthMotion.config.stiffness,WarmthMotion.config.speed]),[1,340,1.25]);
   await page.locator('[data-key=gestures]').click();
   await page.locator('#normal').click();
+  const continuity=await page.evaluate(()=>{
+    const q=s=>document.querySelector(s);
+    const choose=id=>q('[data-scene='+id+']').click();
+    const ball=()=>q('#scene #ball').getBoundingClientRect().left;
+    const x=ball();
+    choose('desktop');
+    const a=q('.scene-out');
+    choose('chat');
+    const same=q('.scene-out')===a && !!a.querySelector('.playground');
+    choose('physics');
+    return [same,Number(getComputedStyle(q('#scene')).opacity)>.95,Math.abs(ball()-x)<.25];
+  });
+  assert.deepEqual(continuity,[true,true,true]);
   const changes=await page.evaluate(()=>{
     const samples=[];
     for(const name of ['desktop','chat','system','guide','physics','chat','physics']) {
@@ -288,9 +322,17 @@ try {
       };
       const points=[move(80),move(260),move(155)];
       N.drag('end',155,'c',-.7);
-      return {points,h,open:N.isOpen()};
+      const a=sheet.getAnimations().find(a=>a.transitionProperty==='transform');
+      if (!a) throw Error('Missing control-centre return');
+      a.pause();a.currentTime=70;
+      const before=sheet.getBoundingClientRect().bottom;
+      if (!N.drag('start',0,'c')) return false;
+      move(28);
+      const again=sheet.getBoundingClientRect().bottom-before;
+      N.drag('cancel',28,'c',0);
+      return {points,h,before,again,open:N.isOpen()};
     });
-    assert.ok(pull && !pull.open);
+    assert.ok(pull && !pull.open && pull.before>1 && Math.abs(pull.again-28)<.5,JSON.stringify(pull));
     assert.deepEqual(pull.points,[80,260,155].map(y=>[y,Math.round(y/pull.h*30)]));
     await page.waitForFunction(()=>document.querySelector('#wos-nc').hidden);
     console.log('✓ Control center tracks distance, blur and release direction');
@@ -495,6 +537,20 @@ try {
       return {moved,again};
     });
     assert.ok(Math.abs(slide.moved-44)<.5 && Math.abs(slide.again-30)<.5,JSON.stringify(slide));
+    await settle(2);
+    // Only the final pointerup carries the turn. Distance alone would pop.
+    const pulledBack=await page.evaluate(()=>{
+      const w=document.querySelector('.wos-win.top'),edge=w.querySelector('.wos-edge');
+      const send=(type,x,t)=>{
+        const e=new PointerEvent(type,{pointerId:77,pointerType:'touch',isPrimary:true,clientY:330,clientX:x,bubbles:true});
+        Object.defineProperty(e,'timeStamp',{value:t});
+        edge.dispatchEvent(e);
+      };
+      const width=w.getBoundingClientRect().width;
+      send('pointerdown',3,0);send('pointermove',width*.72,95);send('pointerup',width*.44,119);
+      return w.getAnimations().some(a=>a.effect.getTiming().duration===300);
+    });
+    assert.equal(pulledBack,true);
     await settle(2);
     assert.ok(await page.evaluate(()=>WarmthOS.switcher()));
     const card=page.locator('.wos-sw-card[data-state=current]').first();

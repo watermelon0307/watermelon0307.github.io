@@ -32,6 +32,51 @@ export async function verifyChatMotion(page,frame) {
   assert.equal(await frame.locator('.wm-flight').count(),0);
   assert.equal(await frame.locator('#draft').inputValue(),'');
   console.log('✓ Draft flight, successive sends, inert handoff and wheel interruption');
+  // Force a second line wrap while the first growth is still partly visible.
+  const growth=await frame.evaluate(async()=>{
+    const item=document.createElement('div');
+    item.className='cr-row cr-their';
+    item.style.cssText='height:54px;min-height:0;flex:none;padding:0;border:0;animation:none;transition:none';
+    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    // Pause at creation. A busy WebKit host can take longer than the entire
+    // animation to deliver the first frame following ResizeObserver.
+    const animate=item.animate.bind(item);
+    item.animate=(...args)=>{const a=animate(...args);a.pause();return a;};
+    function animation() {
+      return item.getAnimations().find(a=>a.effect.getKeyframes()[0]?.scale);
+    }
+    async function resize(h) {
+      item.style.height=h+'px';
+      for (let i=0;i<25;i++) {
+        if (+item.dataset.rowSize?.split(':')[1]===h) return;
+        await next();
+      }
+      throw Error('Missing streamed row measurement '+item.dataset.rowSize+' / '+h);
+    }
+    document.querySelector('#msglist').append(item);
+    try {
+      await resize(54);
+      const errors=[],speeds=[];
+      let rate;
+      const sample=(a,time)=>{a.currentTime=time;return item.getBoundingClientRect().height;};
+      for (const height of [80,106,132]) {
+        const before=item.getBoundingClientRect().height;
+        await resize(height);
+        const a=animation();
+        if (!a) throw Error('Missing line animation at '+height);
+        a.currentTime=0;
+        const start=item.getBoundingClientRect().height;
+        errors.push(Math.abs(start-before));
+        if (rate!=null) speeds.push(Math.abs(sample(a,1)-start-rate));
+        const h=sample(a,33);
+        rate=sample(a,34)-h;
+      }
+      animation().finish();await next();
+      return {errors,speeds,left:!!animation(),following:WOS.chatScroll.atLatest()};
+    } finally {item.remove();}
+  });
+  assert.ok(!growth.left && growth.following && growth.errors.every(e=>e<.5) && growth.speeds.every(e=>e<.04),JSON.stringify(growth));
+  console.log('✓ Successive streamed lines preserve height, growth speed and scroll anchor',JSON.stringify(growth));
   // WebKit can deliver scroll, visual viewport resize and window resize
   // separately during one keyboard frame. Exercise all three on a real room.
   const keyboard=await frame.evaluate(async()=>{
@@ -199,7 +244,59 @@ export async function verifyChatMotion(page,frame) {
   });
   assert.deepEqual(photo,{duration:450,cropped:true,landed:true,continuous:true,cancelled:true,unlinked:true});
   await frame.locator('.xp-view').waitFor({state:'detached'});
-  console.log('✓ Constant-aspect image expansion, reverse from current pose, cancelled swipe and missing source');
+  const zoom=await frame.evaluate(()=>{
+    const stage=document.createElement('div'), target=document.createElement('div');
+    stage.style.cssText='position:fixed;inset:0;touch-action:none';
+    target.style.cssText='position:absolute;left:10px;top:80px;width:300px;height:400px';
+    const caption=document.createElement('span');
+    stage.append(target,caption);document.body.append(stage);
+    const handle=YWPinch.attach(stage,target,{zoom:true,fade:[caption]});
+    const send=(type,id,x,y,t)=>{
+      const e=new PointerEvent(type,{pointerId:id,clientX:x,clientY:y,pointerType:'touch',bubbles:true,cancelable:true});
+      Object.defineProperty(e,'timeStamp',{value:t});
+      stage.dispatchEvent(e);
+    };
+    const ty=()=>new DOMMatrixReadOnly(getComputedStyle(target).transform).f;
+    try {
+      send('pointerdown',1,160,110,0);send('pointermove',1,160,202,60);
+      const dy=ty();
+      send('pointerup',1,160,202,200);
+      const flight=target.getAnimations().find(a=>a.transitionProperty==='transform');
+      if (!flight) throw Error('Photo did not start returning');
+      flight.pause();flight.currentTime=55;
+      const before=ty();
+      send('pointerdown',2,160,150,240);send('pointermove',2,160,178,260);
+      const again=ty()-before;
+      send('pointermove',2,160,150-before,280);
+      const centered=[ty(),handle.scale,Number(getComputedStyle(caption).opacity)];
+      send('pointercancel',2,160,150-before,290);
+      target.getAnimations().forEach(a=>a.finish());
+      // A window thumbnail has its own coordinate system. The stationary
+      // finger should keep touching the same pixel of the image.
+      stage.style.transform='scale(.75)';
+      stage.style.transformOrigin='top left';
+      const start=target.getBoundingClientRect();
+      const ax=(120-start.left)/start.width,ay=(260-start.top)/start.height;
+      const rect=stage.getBoundingClientRect.bind(stage);
+      let reads=0;
+      stage.getBoundingClientRect=()=>{reads++;return rect();};
+      send('pointerdown',3,120,260,300);send('pointerdown',4,190,260,305);
+      for(let i=1;i<=24;i++)send('pointermove',4,190+i*3,260,305+i*5);
+      const zoomed=target.getBoundingClientRect();
+      const anchor=Math.hypot(zoomed.left+ax*zoomed.width-120,zoomed.top+ay*zoomed.height-260);
+      const result={dy,again,centered,reads,anchor,scale:handle.scale};
+      send('pointerup',4,262,260,500);
+      send('pointermove',3,120,261,511);
+      result.handoff=Math.abs(target.getBoundingClientRect().top-zoomed.top);
+      send('pointercancel',3,120,261,520);
+      return result;
+    } finally {handle.destroy();stage.remove();}
+  });
+  assert.ok(Math.abs(zoom.dy-92)<.5 && Math.abs(zoom.again-28)<.5 && zoom.scale>1.8 && zoom.reads<=2,JSON.stringify(zoom));
+  const [y,scale,opacity]=zoom.centered;
+  assert.ok(Math.abs(y)<.5 && Math.abs(scale-1)<.002 && Math.abs(opacity-1)<.01,JSON.stringify(zoom));
+  assert.ok(zoom.anchor<.5 && zoom.handoff<=1.1,JSON.stringify(zoom));
+  console.log('✓ Constant-aspect image, reversal, cancellation, missing source, re-grab and scaled pinch',JSON.stringify(zoom));
   const bubble=frame.locator('#msglist .cr-their .xp-bub[data-xmid]').last();
   // The reading fixture normally uses read_* IDs. Use the production
   // message prefix for this local row without changing the database.

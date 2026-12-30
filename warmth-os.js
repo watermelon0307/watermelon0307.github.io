@@ -2952,10 +2952,10 @@
     const next = (index + direction * Math.sign(dx) + ids.length) % ids.length;
     return { id: ids[next], index: next };
   }
-  function quickFinish(s, dx, dy, time) {
+  function quickFinish(s, dx, dy, vx) {
     if (!s.list || !phoneWide() || s.owner !== desktopOwner() ||
         Math.abs(dx) * 1.5 < Math.abs(dy) || Math.abs(dx) < 26) return;
-    if (Math.abs(dx) < 56 && !(time - s.t < 90 && Math.sign(dx) * s.vx > 0.45)) return;
+    if (Math.abs(dx) < 56 && !(Math.sign(dx) * vx > 0.45)) return;
     const choice = quickChoice(s, dx), target = byId(choice.id);
     if (!target?.ready || target.unloaded || needsRetry(target) || !target.usedAt) return;
     if (!switchTo(choice.id) || topW() !== target) return;
@@ -3397,9 +3397,11 @@
     return `inset(0px round ${(r/sx).toFixed(2)}px / ${(r/sy).toFixed(2)}px)`;
   }
   function morphFrames(a, b, ez, op, velocity=0) {
-    const N = 32, outer = [], inner = [], {w,h}=geom();
+    const stops=motion?.samples?.(velocity,true);
+    const N = stops ? stops.length-1 : 32, outer = [], inner = [], {w,h}=geom();
     for (let i = 0; i <= N; i++) {
-      const t = i / N, p = motion ? motion.curve(t,velocity,true) : ez(t), L = (u, v) => u + (v - u) * p;
+      const t = stops ? stops[i].offset : i / N;
+      const p = stops ? stops[i].progress : motion?.curve(t,velocity,true) ?? ez(t), L = (u, v) => u + (v - u) * p;
       const sx = L(a.sx, b.sx), sy = L(a.sy, b.sy);
       outer.push({ offset: t, transform: `translate3d(${L(a.tx, b.tx).toFixed(2)}px,${L(a.ty, b.ty).toFixed(2)}px,0) scale(${sx.toFixed(5)},${sy.toFixed(5)})`, opacity: op(t),
         clipPath:!i && a.clip ? a.clip : cardClip(sx,sy,w,h) });
@@ -3915,7 +3917,8 @@
       const released = event && visible && !doc.hidden && s.owner === desktopOwner() && !switcherOpen();
       const dx = released ? clamp(event.clientX - s.x0, 0, s.width) : 0;
       // 少量晃動、停住和明確拉回都不算甩動。
-      const v = released && dx >= 24 && event.clientX >= s.x - 3 && event.timeStamp - s.t < 100 ? s.v : 0;
+      const speed = released && dx >= 24 ? s.input?.speed(event).vx || 0 : 0;
+      const v = released && event.clientX < s.x - 3 ? Math.min(0, speed) : speed;
       if (released) s.target.move(dx / s.width);
       s.target.end(dx / s.width, v / s.width);
     }
@@ -3926,7 +3929,7 @@
       if (active || pendingBack || !e.isPrimary || e.button !== 0 || !visible || doc.hidden || (doc !== document && busy) || motion?.gestures()===false ||
           switcherOpen() || window.WarmthNotify?.isOpen?.() || !allowed()) return;
       active = { id:e.pointerId, owner:desktopOwner(), x0:e.clientX, y0:e.clientY,
-        x:e.clientX, t:e.timeStamp, v:0, width:Math.max(1, view === window ? viewportWidth() : view.innerWidth) };
+        x:e.clientX, input:motion?.pointer(e), width:Math.max(1, view === window ? viewportWidth() : view.innerWidth) };
       pendingBack = abort;
       watch(true);
       try { edge.setPointerCapture(e.pointerId); } catch { active.noCapture = true; }
@@ -3944,10 +3947,8 @@
         s.target = start(abort);
         if (!s.target) return abort();
       }
-      const dt = Math.max(8, e.timeStamp - s.t);
-      s.v = (dt < 100 ? s.v * 0.5 : 0) + (e.clientX - s.x) / dt * 0.5;
+      s.input?.move(e);
       s.x = e.clientX;
-      s.t = e.timeStamp;
       // Hand off an interrupted transition in this event. Otherwise the
       // new owner can snap to the old origin for one frame before a paint.
       const progress = clamp(dx / s.width, 0, 1);
@@ -4025,7 +4026,7 @@
     bar.addEventListener("pointerdown", (e) => {
       if (h || e.button !== 0 || !e.isPrimary || !activeBar()) return;
       if (e.pointerType !== "mouse") e.preventDefault();
-      const s = h = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false, axis: "", owner: desktopOwner() };
+      const s = h = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, input:motion?.pointer(e), on: false, axis: "", owner: desktopOwner() };
       try { bar.setPointerCapture(e.pointerId); } catch { /* 不支援時仍可在條上操作 */ }
       window.addEventListener("blur", abortPress);
       window.addEventListener("resize", abortPress);
@@ -4060,15 +4061,14 @@
         h.axis = dx > Math.abs(dy) ? "x" : dy > 0 ? "up" : "down";
       }
       if (motion?.gestures()===false) return;
-      if (h.axis === "x" && h.vx === undefined) {
-        h.x = h.x0; h.vx = 0; h.reduce = reduced();
+      h.input?.move(e);
+      if (h.axis === "x" && h.reduce === undefined) {
+        h.reduce = reduced();
         if (phoneWide()) h.list = quickList(w, e.clientX - h.x0);
       }
       if (h.axis === "x") {
         const s = h, offset = e.clientX - s.x0;
         if (!s.list) return;
-        s.vx = s.vx * 0.45 + 0.55 * (e.clientX - s.x) / Math.max(8, e.timeStamp - s.t);
-        s.t = e.timeStamp; s.x = e.clientX;
         queueMove(s, distance => {
           const sign = Math.abs(distance) < 12 ? 0 : Math.sign(distance);
           if (s.preview !== sign) {
@@ -4082,23 +4082,23 @@
         return;
       }
       if (h.axis !== "up") return;
-      const dt = Math.max(8, e.timeStamp - h.t);
-      h.v = h.v * 0.5 + ((h.y - e.clientY) / dt) * 0.5; h.y = e.clientY; h.t = e.timeStamp;
-      if (!h.on) { h.on = liftStart(w); if (!h.on) { abortPress(); return; } }
+      h.y = e.clientY;
+      if (!h.on) {
+        h.on = liftStart(w,dy);
+        if (!h.on) { abortPress(); return; }
+      } else queueMove(h, liftMove, Math.max(0, dy));
       pauseLift(h, e.clientX, dy);
-      queueMove(h, liftMove, Math.max(0, dy));
     });
     bar.addEventListener("pointerup", (e) => {
       if (!h || e.pointerId !== h.id) return;
       const s = endPress(), dy = s.y0 - e.clientY;
       if (s.on) {
-        finishMove(s, liftMove);
         const live = visible && !document.hidden && w === topW() && s.owner === desktopOwner();
-        liftEnd(live ? Math.max(0, dy) : 0, live && e.timeStamp - s.t < 100 ? s.v : 0);
+        releaseLift(s,live ? e : null);
         return;
       }
       if (motion?.gestures()===false && s.axis === "up" && dy > 70 && activeBar()) { home(); return; }
-      if (s.axis === "x" && e.button === 0 && activeBar()) quickFinish(s, e.clientX - s.x0, dy, e.timeStamp);
+      if (s.axis === "x" && e.button === 0 && activeBar()) quickFinish(s, e.clientX - s.x0, dy, s.input?.speed(e).vx || 0);
       if (s.axis || e.button !== 0 || Math.hypot(e.clientX - s.x0, dy) >= 10 || !activeBar()) return;
       if (e.pointerType === "mouse") home(); else tapThrough(w, e.clientX, e.clientY);
     });
@@ -4158,22 +4158,21 @@
         if (c) abortChip();
         handled = !e.isPrimary || e.button !== 0;
         if (handled || !activeBar() || motion?.gestures()===false || e.pointerType === "mouse") return;
-        c = { owner: desktopOwner(), id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+        c = { owner: desktopOwner(), id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, input:motion?.pointer(e), on: false };
         trackChip(true);
         try { chip.setPointerCapture(c.id); } catch { /* 不支援時仍可在小鍵上操作 */ }
       });
       chip.addEventListener("pointermove", (e) => {
         if (!c || e.pointerId !== c.id) return;
         if (Math.hypot(e.clientX - c.x0, e.clientY - c.y0) >= 10) handled = true;
-        const dt = Math.max(8, e.timeStamp - c.t);
-        c.v = c.v * 0.5 + ((c.y - e.clientY) / dt) * 0.5; c.y = e.clientY; c.t = e.timeStamp;
+        c.input?.move(e);
+        c.y = e.clientY;
         const dy = Math.max(0, c.y0 - e.clientY);
         if (!c.on) {
           if (dy < 8 || dy < Math.abs(e.clientX - c.x0)) return;
-          c.on = liftStart(w);
-          if (!c.on) { abortChip(); return; }
-        }
-        queueMove(c, liftMove, dy);
+          c.on = liftStart(w,dy);
+          if (!c.on) abortChip();
+        } else queueMove(c, liftMove, dy);
       });
       const chipUp = (e) => {
         if (!c || e.pointerId !== c.id) return;
@@ -4189,11 +4188,9 @@
         // Ignore only this gesture's click. Keyboard activation or a new
         // pointerdown should not wait for an arbitrary cooldown.
         handled = true;
-        finishMove(s, liftMove);
         const live = e.type === "pointerup" && visible && !document.hidden &&
           w === topW() && s.owner === desktopOwner();
-        if (live) liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0);
-        else liftEnd(0, 0);
+        releaseLift(s,live ? e : null);
       };
       chip.addEventListener("pointerup", chipUp);
       chip.addEventListener("pointercancel", chipUp);
@@ -4290,7 +4287,15 @@
       }
     } finally { endSettle(w,run);end(); }
   }
-  function liftStart(w) {
+  // The release can arrive between two compositor ticks and carry a final
+  // position of its own. Settle from that position, not a queued older one.
+  function releaseLift(s,e) {
+    const dy=Math.max(0,s.y0-(e ? e.clientY : s.y));
+    if (s.raf) cancelAnimationFrame(s.raf);
+    if (s.raf || (e && s.y!==e.clientY)) liftMove(dy);
+    liftEnd(e ? dy : 0,e && s.input ? -s.input.speed(e).vy : 0);
+  }
+  function liftStart(w,dy) {
     if (wins.length < 2 || !canGrab(w)) return false;
     const home0=wins[0],pose=grabOpening(w,home0);
     w.el.classList.remove("lift");
@@ -4303,7 +4308,7 @@
     const {w:width,h}=geom();
     holdContent(w,pose);
     lift = { w, home0, h, width, pose };
-    liftMove(0);
+    liftMove(Math.max(0,dy));
     return true;
   }
   function liftMove(dy) {

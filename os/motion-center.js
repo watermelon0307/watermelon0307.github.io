@@ -29,17 +29,18 @@
     `<button class="mode" data-mode="${id}">${icon(img)}<span><b>${title}</b><small>${desc}</small></span><i></i></button>`).join('');
   $('#options').innerHTML=Object.entries(options).map(([id,name])=>
     `<button role="switch" data-key="${id}">${name}<i></i></button>`).join('');
+  function paintField(id,value) {
+    const field=$('#'+id), output=$('output[for="'+id+'"]');
+    if (field.valueAsNumber!==value) field.value=value;
+    const formatted=id==='speed'?value.toFixed(2)+'×':id==='mass'?value.toFixed(1):String(value);
+    if (output.textContent===formatted) return;
+    field.style.setProperty('--pct',100*(value-field.min)/(field.max-field.min)+'%');
+    output.textContent=formatted;
+  }
   function refresh() {
     const settings=state();
-    for (const id of [...controls.map(c=>c[0]),'speed']) {
-      const field=$('#'+id), value=settings[id];
-      if (field.valueAsNumber!==value) field.value=value;
-      const output=$('output[for="'+id+'"]');
-      const formatted=id==='speed'?value.toFixed(2)+'×':id==='mass'?value.toFixed(1):String(value);
-      if (output.textContent===formatted) continue;
-      field.style.setProperty('--pct',100*(value-field.min)/(field.max-field.min)+'%');
-      output.textContent=formatted;
-    }
+    for (const id of [...controls.map(c=>c[0]),'speed'])
+      paintField(id,pending?.id===id ? pending.value : settings[id]);
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',mode()===b.dataset.mode);
     for (const b of document.querySelectorAll('[data-key]')) b.setAttribute('aria-checked',settings[b.dataset.key]);
     onSettings();
@@ -64,29 +65,38 @@
     if (!checked(M.save({[id]:value}))) return;
     if (current==='physics') replay(true);
   }
-  // One write per rendered frame during a drag. Commit the last sample
-  // synchronously before release, switching apps or leaving the document.
-  let pending=null,frame=null,sliding=null;
-  function flushSlider() {
-    if (frame!=null) cancelAnimationFrame(frame);
+  // During a scrub only the number, range fill and local spring change.
+  // A single release commits to storage and notifies all other WOS frames.
+  let pending=null,sliderProfile=null,frame=null,sliding=null;
+  function previewSlider() {
     frame=null;
     if (!pending) return;
     const {id,value}=pending;
-    pending=null;
-    updateSlider(id,value);
+    sliderProfile={...M.config,[id]:value};
+    paintField(id,value);
+    if (current==='physics') replay(true);
   }
-  function finishSlider() { sliding=null;flushSlider(); }
+  function finishSlider() {
+    if (frame!=null) cancelAnimationFrame(frame);
+    frame=null;sliding=null;sliderProfile=null;
+    if (!pending) return;
+    const {id,value}=pending;
+    pending=null;
+    if (M.config[id]!==value) updateSlider(id,value);
+    else paintField(id,value);
+  }
   for (const field of document.querySelectorAll('#motion input')) {
     field.onpointerdown=()=>{finishSlider();sliding=field;};
     field.oninput=()=>{
       pending={id:field.id,value:field.valueAsNumber};
-      if (sliding!==field) flushSlider();
-      else if (frame==null) frame=requestAnimationFrame(flushSlider);
+      if (sliding!==field) finishSlider();
+      else if (frame==null) frame=requestAnimationFrame(previewSlider);
     };
     field.onchange=field.onlostpointercapture=field.onblur=finishSlider;
   }
-  for (const event of ['pointerup','pointercancel','pagehide','wos:discard']) addEventListener(event,finishSlider);
+  for (const event of ['pointerup','pointercancel','pagehide','wos:discard','blur']) addEventListener(event,finishSlider);
   document.addEventListener('wos:hidden',finishSlider);
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) finishSlider();});
   $('#back').onclick=()=>WOS.back();
   const previousBack=WOS.handleBack;
   WOS.handleBack=function(){
@@ -203,7 +213,7 @@
     $('.playground').style.touchAction=M.gestures()?'none':'pan-y';
     $('.playground').style.cursor=M.gestures()?'grab':'auto';
   }
-  function physics() {
+  function physics(resume) {
     scene.innerHTML=`<div class="playground" data-no-press>
       <svg class="track" viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="trail"><stop stop-opacity="0"/><stop offset=".38"/><stop offset=".68"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>
@@ -215,43 +225,51 @@
       <div id="shadow"></div><div id="ball">${icon('wave')}</div>
     </div>`;
     const box=$('.playground'), ball=$('#ball'), shadow=$('#shadow');
-    let x=0,y=0,drag=null;
-    function paint() {
+    let drag=null;
+    const position=M.track2D(0,0,(x,y)=>{
       ball.style.transform='translate3d('+x+'px,'+y+'px,0)';
       shadow.style.transform='translate3d('+x+'px,0,0) scale('+Math.max(.4,1+y/240)+')';
-    }
-    const X=M.track(0,value=>{x=value;paint();}), Y=M.track(0,value=>{y=value;paint();});
+    },()=>sliderProfile || M.config);
     onSettings=physicsHint;
     physicsHint();
     box.onpointerdown=e=>{
       if (!M.gestures() || drag || e.button!==0) return;
       box.setPointerCapture(e.pointerId);
-      X.stop(); Y.stop();
-      drag={pointer:M.pointer(e),startX:x,startY:y,
+      position.stop();
+      drag={pointer:M.pointer(e),startX:position.x,startY:position.y,
         w:(box.clientWidth-ball.clientWidth)/2,h:(box.clientHeight-ball.clientHeight)/2};
     };
-    box.onpointermove=e=>{
-      if (!drag?.pointer.move(e)) return;
-      const limit=(v,r)=>Math.sign(v)*Math.min(Math.abs(v),r);
-      X.set(limit(drag.startX+drag.pointer.dx,drag.w));Y.set(limit(drag.startY+drag.pointer.dy,drag.h));
-    };
+    function follow() {
+      const limit=(v,r)=>Math.max(-r,Math.min(v,r));
+      const x=limit(drag.startX+drag.pointer.dx,drag.w),y=limit(drag.startY+drag.pointer.dy,drag.h);
+      if (x!==position.x || y!==position.y) position.set(x,y);
+    }
+    box.onpointermove=e=>{if (drag?.pointer.move(e)) follow();};
     box.onpointerup=box.onpointercancel=box.onlostpointercapture=e=>{
       if (!drag || drag.pointer.id!==e.pointerId) return;
       const {vx,vy}=drag.pointer.speed(e);
+      if (e.type==='pointerup') follow();
       const speed=v=>Math.min(1250,Math.max(-1250,v*1000));
-      X.to(0,speed(vx));Y.to(0,speed(vy));drag=null;
+      position.to(0,0,speed(vx),speed(vy));drag=null;
       if (e.type==='pointerup') M.haptic();
     };
     replay=live=>{
       if (drag || M.still()) return;
-      if (live && (Math.abs(x)>7 || Math.abs(X.velocity)>35)) X.to(0);
-      else if (live) X.to(0,-Math.min(2150,box.clientWidth*5));
-      else if (Math.abs(x)>7 || Math.abs(X.velocity)>35) X.to(0,X.velocity-Math.min(1900,box.clientWidth*4));
-      else {X.set(-box.clientWidth*.31);X.to(0);}
-      Y.to(0);
+      const moving=Math.abs(position.x)>7 || Math.abs(position.vx)>35;
+      if (live && moving) position.to(0,0);
+      else if (live) position.to(0,0,-Math.min(2150,box.clientWidth*5));
+      else if (moving) position.to(0,0,position.vx-Math.min(1900,box.clientWidth*4));
+      else {position.set(-box.clientWidth*.31,position.y,0,position.vy);position.to(0,0);}
     };
-    dispose=()=>{drag=null;X.set(0);Y.set(0);};
-    replay();
+    dispose=()=>{
+      const {x,y,vx,vy}=position;
+      drag=null;position.set(0,0);
+      return {x,y,vx,vy};
+    };
+    if (resume) {
+      position.set(resume.x,resume.y,resume.vx,resume.vy);
+      position.to(0,0);
+    } else replay();
   }
   function desktop() {
     scene.innerHTML=`<div class="demo desk"><div class="tiles" data-no-press>${['聊天','相簿','時鐘','資料夾'].map((n,i)=>
@@ -729,12 +747,20 @@
   }
   function select(id) {
     if (id===current) return;
-    const first=!current;
-    clearExit();
+    const first=!current, leaving=current;
     const full=!first && !M.still() && !F.policy.light;
-    const previous=full ? scene.firstElementChild.cloneNode(true) : null;
+    // Don't resurrect a barely visible intermediate scene at full opacity.
+    // Keep the dominant outgoing scene on its original timeline. On a quick
+    // reversal, swap the two opacities at the exact point of interruption.
+    const alpha=full && exit ? Number(getComputedStyle(exit.layer).opacity) : 0;
+    const returning=exit?.id===id && alpha>0;
+    const carry=!returning && alpha>.5;
+    const previous=full && !carry ? scene.firstElementChild.cloneNode(true) : null;
+    const incoming=returning ? alpha : 0;
+    const resume=returning ? exit.pose : null;
+    if (!carry) clearExit();
     const from=full ? selection.getBoundingClientRect() : null;
-    dispose();dispose=onSettings=()=>{};current=id;
+    const pose=dispose();dispose=onSettings=()=>{};current=id;
     for (const b of document.querySelectorAll('[data-scene]')) {
       b.setAttribute('aria-pressed',b.dataset.scene===id);
       if (b.dataset.scene===id) {
@@ -743,8 +769,8 @@
       }
     }
     if (from) M.flip(selection,from,'page');
-    ({physics,desktop,system,chat,guide})[id]();
-    if (first) return;
+    ({physics,desktop,system,chat,guide})[id](resume);
+    if (first || carry) return;
     const easing=M.easing(0,true);
     if (previous) {
       const layer=document.createElement('div');
@@ -753,12 +779,13 @@
       layer.setAttribute('aria-hidden','true');
       layer.append(previous);
       scene.before(layer);
-      const animation=M.animate(layer,[{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -8px'}],'page',{easing,fill:'forwards'});
-      exit={layer,animation};
+      const animation=M.animate(layer,[{opacity:1-incoming,translate:'0 '+(incoming*8)+'px'},{opacity:0,translate:'0 -8px'}],'page',{easing,fill:'forwards'});
+      exit={layer,animation,id:leaving,pose};
       const done=()=>{layer.remove();if (exit?.layer===layer) exit=null;};
       if (animation) animation.finished.then(done,done);else done();
     }
-    M.animate(scene,[{opacity:previous?.isConnected?0:.65,translate:full?'0 8px':'0 0'},{opacity:1,translate:'0 0'}],'page',{easing});
+    const offset=returning ? -8*(1-incoming) : 8;
+    M.animate(scene,[{opacity:previous?.isConnected?incoming:.65,translate:full?'0 '+offset+'px':'0 0'},{opacity:1,translate:'0 0'}],'page',{easing});
   }
   document.addEventListener('wos:hidden',clearExit);
   addEventListener('pagehide',clearExit);

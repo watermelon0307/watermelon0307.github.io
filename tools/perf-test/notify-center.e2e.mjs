@@ -208,6 +208,25 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     await f.waitForFunction(()=>!document.getElementById('ync').classList.contains('has'));
     await layout(page,'手機有通知');
     await shot(page,'phone-filled');
+    const caught=await page.locator('#wos-nc .wos-nc-card').first().evaluate(el=>{
+      const send=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:31,pointerType:'touch',
+        clientX:x,clientY:300,isPrimary:true,bubbles:true,cancelable:true}));
+      send('pointerdown',280);send('pointermove',190);
+      const dx=()=>new DOMMatrixReadOnly(getComputedStyle(el).transform).e;
+      const first=dx();
+      send('pointercancel',190);
+      const a=el.getAnimations().find(a=>a.transitionProperty==='transform');
+      if (!a) throw Error('Missing notification card return');
+      a.pause();a.currentTime=45;
+      const before=dx();
+      send('pointerdown',210);send('pointermove',184);
+      const again=dx()-before;
+      send('pointerup',184);
+      return {first,before,again};
+    });
+    assert.ok(Math.abs(caught.first+90)<.5 && caught.before<-5 && Math.abs(caught.again+26)<.5,JSON.stringify(caught));
+    await page.locator('#wos-nc .wos-nc-card').first().evaluate(el=>Promise.allSettled(el.getAnimations().map(a=>a.finished)));
+    assert.equal(await page.locator('#wos-nc .wos-nc-card').count(),3);
 
     // 4. 點待辦通知：打開和沈硯的聊天（TA 是在那裡加的），那則通知拿掉
     await page.locator('#wos-nc .wos-nc-card',{hasText:'幫你加了待辦'}).locator('[data-a="open"]').click();

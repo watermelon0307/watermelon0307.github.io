@@ -1012,15 +1012,16 @@
   }
 
   // ---- 手勢：卡片往左滑清除；標題、時間、底部橫條往上滑收起
+  const cardReturns=new WeakMap();
   let g = null, swipeEat = false;
   function onDown(e) {
     if (e.isPrimary && e.button === 0) swipeEat = false;
     if (g || window.WarmthMotion?.gestures()===false || !openNow || preview || !e.isPrimary || e.button !== 0) return;
     const card = e.target.closest(".wos-nc-card"), pull = e.target.closest("[data-pull]");
-    if (card && !e.target.closest('[data-a="del"]')) g = { kind: "card", el: card, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false };
-    else if (pull || e.target === ui.veil) g = { kind: "sheet", id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dy: 0, on: false };
+    if (card && !e.target.closest('[data-a="del"]')) g = { kind: "card", el: card, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false };
+    else if (pull || e.target === ui.veil) g = { kind: "sheet", id: e.pointerId, x: e.clientX, y: e.clientY, dy: 0, on: false };
     else return;
-    g.t=e.timeStamp;g.v=0;g.last=0;
+    g.input=window.WarmthMotion?.pointer(e);
     trackGesture(true);
   }
   function trackGesture(add) {
@@ -1052,12 +1053,20 @@
     const G = g;
     if (!G || e.pointerId !== G.id) return;
     const dx = e.clientX - G.x, dy = e.clientY - G.y;
-    const pos = G.kind === "card" ? dx : dy;
-    const dt = Math.max(5, e.timeStamp - G.t);
-    G.v = (dt < 100 ? G.v * .5 : 0) + .5 * (pos - G.last) / dt;
-    G.last = pos; G.t = e.timeStamp;
-    if (!G.on) {
+    G.input?.move(e);
+    const first=!G.on;
+    if (first) {
       if (G.kind === "card" && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        // Preserve the interrupted return, but never count its distance
+        // toward dismissing a notification on the new gesture.
+        G.start=0;
+        if (cardReturns.has(G.el)) {
+          clearTimeout(cardReturns.get(G.el));
+          cardReturns.delete(G.el);
+          const t=getComputedStyle(G.el).transform;
+          if (t!=="none") G.start=new DOMMatrixReadOnly(t).e;
+          if (G.start>0) G.start/=.3;
+        }
         G.el.classList.add("drag");
         G.el.style.transition = "none";
         G.handle = G.el;
@@ -1071,8 +1080,9 @@
       try { G.handle.setPointerCapture(G.id); } catch { /* 事件仍由 window 接收 */ }
     }
     if (e.cancelable) e.preventDefault();
-    if (G.kind === "card") G.dx = Math.min(24, dx);
+    if (G.kind === "card") G.dx = Math.min(24, G.start+dx);
     else G.dy = Math.min(0, G.start + dy);
+    if (first) return draw(G);
     if (!G.frame) G.frame = requestAnimationFrame(() => {
       G.frame = 0;
       if (g === G) draw(G);
@@ -1085,22 +1095,33 @@
     if (!G.on) return;
     const completed = e.type === "pointerup";
     const distance = completed ? (G.kind === "card" ? e.clientX - G.x : e.clientY - G.y) : 0;
-    const v = completed && e.timeStamp - G.t < 100 && distance < 0 ? G.v : 0;
+    const velocity = completed && distance < 0 ? G.input?.speed(e) : null;
+    const v = velocity ? (G.kind==="card" ? velocity.vx : velocity.vy) : 0;
+    if (completed) {
+      if (G.kind==="card") G.dx=Math.min(24,G.start+distance);
+      else G.dy=Math.min(0,G.start+distance);
+    }
+    // Capture the very last position before restoring transitions.
+    draw(G);
     // A cancelled touch may still produce a click well after this task.
     // The next real press or keyboard activation works immediately.
     swipeEat = true;
     if (G.kind === "card") {
       G.el.classList.remove("drag");
       if (completed && v<.45 && (distance < -Math.min(110, G.el.offsetWidth * .32) || (distance < -40 && v < -.5))) {
-        draw(G);
         dismiss(G.el, false);
       } else {
         const motion=window.WarmthMotion;
         const duration=motion?.ms("refresh") ?? 300;
         const ease=motion?.easing(motion.release(v,-G.dx,"refresh")) || SHEET;
+        // Commit the final pointerup sample before enabling the return.
+        if (duration) void getComputedStyle(G.el).transform;
         G.el.style.transition = reduced() ? "none" : "transform "+duration+"ms "+ease;
         G.el.style.transform = "";
-        setTimeout(() => { if (!G.el.classList.contains('drag')) G.el.style.transition = ""; }, duration+20);
+        cardReturns.set(G.el,setTimeout(()=>{
+          cardReturns.delete(G.el);
+          G.el.style.transition="";
+        },duration+20));
       }
     } else {
       if (completed && v<.45 && (distance < -G.height * .18 || (distance < -24 && v < -.45))) close(false,v);
@@ -1130,7 +1151,7 @@
     return y;
   }
   function place(y,H=sheetH()) {
-    ui.sheet.style.transform = "translate3d(0," + Math.round(y) + "px,0)";
+    ui.sheet.style.transform = "translate3d(0," + y.toFixed(2) + "px,0)";
     const p=Math.max(0, Math.min(1, 1 + y / H));
     ui.veil.style.opacity = String(p);
     if (window.WarmthMotion?.glass()) ui.sheet.style.setProperty("--wm-blur",Math.round(p*30)+"px");
@@ -1147,7 +1168,7 @@
     }
     const ease = motion?.easing(motion.release(speed,y-sheetY(),"sheet"),true) || SHEET;
     ui.sheet.style.transition = "transform "+duration+"ms "+ease+",backdrop-filter "+duration+"ms ease-out";
-    ui.veil.style.transition = "opacity "+duration+"ms ease-out";
+    ui.veil.style.transition = "opacity "+duration+"ms "+ease;
     void ui.sheet.offsetWidth;
     place(y);
     if (after) animTo.t = setTimeout(after, duration+10);
@@ -1241,10 +1262,13 @@
       show(v === "c" ? "c" : "n");
       ui.root.classList.add("pulling");
       ui.root.inert = true;
-      ui.sheet.style.transition = "none"; ui.veil.style.transition = "none";
       p.height = sheetH();
-      p.start = returning ? freezeSheet(p.height) : -p.height;
-      if (!returning) place(p.start, p.height);
+      if (returning) p.start=freezeSheet(p.height);
+      else {
+        ui.sheet.style.transition=ui.veil.style.transition="none";
+        p.start=-p.height;
+        place(p.start,p.height);
+      }
       window.addEventListener("resize", cancelPreview);
       window.addEventListener("pagehide", cancelPreview);
       window.addEventListener("warmth:motion", checkMotion);

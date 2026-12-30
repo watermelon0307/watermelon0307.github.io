@@ -8,6 +8,7 @@
   const times = Object.freeze({ press:120, page:320, open:450, close:400, folder:350,
     sheet:380, refresh:300, theme:450, notification:280 });
   const clamp = (n,a,b) => Math.max(a,Math.min(n,b));
+  const rubber = (x,limit=100) => x/(1+Math.abs(x)/limit);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const clear = matchMedia('(prefers-reduced-transparency: reduce)');
   function read(name) {
@@ -62,74 +63,136 @@
     // critical damping instead of hitting a hard stop and uncovering it again.
     const {stiffness,damping,mass}=config;
     const params=bounded ? {stiffness,mass,damping:Math.max(damping,2*Math.sqrt(stiffness*mass))} : config;
-    const p=1+(solve(t*windowSeconds,0,clamp(velocity,-10,10),1,params).x-1)*(1-u*u*(3-2*u));
-    return bounded ? clamp(p,0,1) : clamp(p,-.09,1.12);
+    // Project an outward launch onto a bounded edge. Clipping the resulting
+    // negative positions instead would freeze the first frames of a reversal.
+    const speed=clamp(velocity,bounded?0:-10,10);
+    const p=1+(solve(t*windowSeconds,0,speed,1,params).x-1)*(1-u*u*(3-2*u));
+    if (bounded) return clamp(p,0,1);
+    // Soften extreme user settings without a flat spot at maximum overshoot.
+    if (p>1.06) return 1.06+rubber(p-1.06,.06);
+    if (p<0) return rubber(p,.09);
+    return p;
   }
   // Physical gesture speed (px/ms) -> initial spring speed (fraction/s).
   function release(speed,distance,time) {
     return Math.abs(distance)>1 ? clamp(speed*ms(time)/distance/windowSeconds,-10,10) : 0;
   }
-  // Coalesced pointer events and slow last samples must not create a fling
-  // after the user has stopped moving. dx/dy are always raw displacements.
+  // Integrate the input in real milliseconds. A per-event moving average
+  // gives the same thumb a different release at 60, 120 and 240 samples/s.
+  // Raw positions never pass through this filter.
   function pointer(e) {
     const {pointerId:id,clientX:x0,clientY:y0}=e;
     let x=x0,y=y0,t=e.timeStamp,vx=0,vy=0;
+    function sample(ev) {
+      const dt=ev.timeStamp-t;
+      if (dt<0) return;
+      // Exact exponential response to a constant velocity over this segment.
+      // The dt=0 limit merges samples with a rounded browser timestamp.
+      const gain=-Math.expm1(-dt/14), gainPerMs=dt ? gain/dt : 1/14;
+      vx=dt>=100 ? 0 : vx*(1-gain)+(ev.clientX-x)*gainPerMs;
+      vy=dt>=100 ? 0 : vy*(1-gain)+(ev.clientY-y)*gainPerMs;
+      x=ev.clientX;y=ev.clientY;t=ev.timeStamp;
+    }
     return {
       id,x0,y0,
       get dx(){return x-x0;},get dy(){return y-y0;},
       move(ev) {
         if (ev.pointerId!==id) return false;
-        const dt=Math.max(5,ev.timeStamp-t);
-        vx=dt>100 ? 0 : .5*vx+.5*(ev.clientX-x)/dt;
-        vy=dt>100 ? 0 : .5*vy+.5*(ev.clientY-y)/dt;
-        x=ev.clientX;y=ev.clientY;t=ev.timeStamp;
+        // Keep the curvature of a fast reversal even if the browser only
+        // forwards one pointermove per frame. Paint only the final position.
+        const history=ev.getCoalescedEvents?.();
+        if (history) for (const point of history) sample(point);
+        if (ev.timeStamp!==t || ev.clientX!==x || ev.clientY!==y) sample(ev);
         return true;
       },
       speed(ev) {
-        return ev.type==='pointerup' && ev.timeStamp-t<100 ? {vx,vy} : {vx:0,vy:0};
+        if (ev.type!=='pointerup' || ev.pointerId!==id) return {vx:0,vy:0};
+        // A release may carry a final position with no preceding pointermove.
+        if (ev.clientX!==x || ev.clientY!==y) sample(ev);
+        const hold=clamp((ev.timeStamp-t-16)/58,0,1);
+        const k=1-hold*hold*(3-2*hold);
+        return {vx:vx*k,vy:vy*k};
       }
     };
   }
   // Share the same distance projection for the shell and nested pages.
   const backIntent=(dx,v,width)=>dx>0 && v>-.45 && (dx+v*130>width*.33 || v>.55);
+  // Put more stops at the steep, curved beginning of the motion. The CSS
+  // progress function and icon geometry share the exact same time grid.
   const cache=new Map();
+  function samples(velocity=0,bounded=false) {
+    // Keep the two default grids and at most one launch per kind. Geometry
+    // and easing are requested separately during a velocity-driven close.
+    const key=bounded ? (velocity?'boundLaunch':'boundSteps') : (velocity?'launch':'steps');
+    const saved=cache.get(key);
+    if (saved?.velocity===velocity) return saved.steps;
+    const n=bounded?48:56, steps=[];
+    for (let i=0;i<=n;i++) {
+      const u=i/n, t=u*(.3+.7*u);
+      steps.push(Object.freeze({offset:t,progress:curve(t,velocity,bounded)}));
+    }
+    Object.freeze(steps);
+    cache.set(key,{velocity,steps});
+    return steps;
+  }
   function easing(velocity=0,bounded=false) {
     const fallback='cubic-bezier(.22,.8,.24,1)';
     if (!spring() || !CSS.supports('animation-timing-function','linear(0,1)')) return fallback;
     const id=bounded?'bounded':'normal';
     if (!velocity && cache.has(id)) return cache.get(id);
-    const value='linear('+Array.from({length:41},(_,i)=>curve(i/40,velocity,bounded).toFixed(5)).join(',')+')';
+    const value='linear('+samples(velocity,bounded).map(s=>
+      s.progress.toFixed(6)+' '+(100*s.offset).toFixed(4)+'%').join(',')+')';
     if (!velocity) cache.set(id,value);
     return value;
   }
-  // Retarget while moving without resetting position or velocity. No idle rAF.
+  // Both axes are advanced together. One paint, including when two targets
+  // change in the same event. Positions and input speeds are in wall time.
   const active=new Set();
-  function track(x,paint) {
-    let v=0, goal=x, last=0, frame=null, start=0;
+  const critical={stiffness:484,damping:44,mass:1};
+  function track2D(x,y,paint,profile=()=>config) {
+    let vx=0,vy=0,gx=x,gy=y,last=0,frame=null,start=0,next=0;
     function stop() { if (frame!=null) cancelAnimationFrame(frame); frame=null; active.delete(finish); }
-    function set(position,speed=0) { stop(); x=position; v=speed; paint(x); }
-    function finish() { set(goal); }
+    function set(px,py,sx=0,sy=0) { stop(); x=gx=px;y=gy=py;vx=sx;vy=sy;paint(x,y); }
+    function finish() { set(gx,gy); }
     function tick(now) {
-      const dt=Math.max(0,now-last);
-      const hz=fluid?.policy.hz;
-      if (hz && dt+1<1000/hz) { frame=requestAnimationFrame(tick); return; }
-      last=now;
+      const hz=fluid?.policy.hz,dt=now-last;
       if (still() || dt>1500) return finish();
-      // Very low damping can ring for tens of seconds. Settle the remaining
-      // energy continuously rather than teleporting to the target on timeout.
-      const params=spring() && now-start<3200 ? config : {stiffness:484,damping:44,mass:1};
-      const state=solve(dt*config.speed/(fluid?.policy.speed || 1)/1000,x,v,goal,params);
-      x=state.x; v=state.v;
-      if (Math.abs(x-goal)<.001 && Math.abs(v)<.02) return finish();
-      paint(x); if (frame!=null) frame=requestAnimationFrame(tick);
+      if (dt<=0 || (hz && now+0.5<next)) { frame=requestAnimationFrame(tick);return; }
+      // Carry fractional frame time forward, including when the display
+      // refresh is not a multiple of the selected frame limit.
+      if (hz) {
+        const step=1000/hz;
+        next=next===last ? now+step : next+step*(1+Math.floor((now+.5-next)/step));
+      } else next=now;
+      last=now;
+      const settings=profile();
+      const params=spring() && now-start<3200 ? settings : critical;
+      const rate=settings.speed/(fluid?.policy.speed || 1),time=dt*rate/1000;
+      if (x!==gx || vx) {
+        const s=solve(time,x,vx/rate,gx,params);
+        x=s.x;vx=s.v*rate;
+      }
+      if (y!==gy || vy) {
+        const s=solve(time,y,vy/rate,gy,params);
+        y=s.x;vy=s.v*rate;
+      }
+      if (Math.abs(x-gx)<.001 && Math.abs(vx)<.02 && Math.abs(y-gy)<.001 && Math.abs(vy)<.02) return finish();
+      const painting=frame;
+      paint(x,y);
+      if (frame===painting) frame=requestAnimationFrame(tick);
     }
-    function to(position,speed=v) {
-      goal=position; v=speed; start=performance.now();
+    function to(px,py,sx=vx,sy=vy) {
+      gx=px;gy=py;vx=sx;vy=sy;start=performance.now();
       if (still()) return finish();
-      if (frame!=null) return;
-      active.add(finish); last=start; frame=requestAnimationFrame(tick);
+      if (frame!=null || (gx===x && gy===y && !vx && !vy)) return;
+      active.add(finish); next=last=start;frame=requestAnimationFrame(tick);
     }
-    return {set,to,stop,get x(){return x;},get velocity(){return v;}};
+    return {set,to,stop,get x(){return x;},get y(){return y;},get vx(){return vx;},get vy(){return vy;}};
+  }
+  function track(x,paint) {
+    const axis=track2D(x,0,paint);
+    return {set:(p,v)=>axis.set(p,0,v),to:(p,v)=>axis.to(p,0,v),stop:axis.stop,
+      get x(){return axis.x;},get velocity(){return axis.vx;}};
   }
   const animations=new WeakMap();
   function animate(node,frames,time,opts={}) {
@@ -141,6 +204,25 @@
     active.add(finish);
     const done=()=>{ active.delete(finish); if (animations.get(node)===a) animations.delete(node); };
     a.finished.then(done,done);
+    return a;
+  }
+  // Bottom-anchored FLIP for successively wrapped lines. Read the previous
+  // effect's clock, not layout. With linear Bezier time, the first control
+  // value sets the initial growth speed and the last one ends at rest.
+  const growing=new WeakMap();
+  function grow(node,from,to,time=145) {
+    const previous=animations.get(node), state=growing.get(previous);
+    let slope=.6;
+    if (state && state.to===from && previous.playState!=='idle') {
+      const {progress,duration}=previous.effect.getComputedTiming();
+      const t=clamp(previous.currentTime/duration,0,1), u=1-t;
+      const speed=state.delta*3*u*(state.slope*u+2*(1-state.slope)*t)/duration;
+      from-=state.delta*(1-(progress??0));
+      slope=clamp(speed*ms(time)/(3*(to-from)),0,1);
+    }
+    const a=animate(node,[{scale:'1 '+from/to,transformOrigin:'bottom'},
+      {scale:'1 1',transformOrigin:'bottom'}],time,{easing:'cubic-bezier(.333333,'+slope+',.666667,1)'});
+    if (a) growing.set(a,{to,delta:to-from,slope});
     return a;
   }
   function flip(node,from,time='page',to=node.getBoundingClientRect()) {
@@ -291,22 +373,20 @@
   // Small magnetic offset for tutorial actions. Keep the original hit area
   // and pointer ownership. The two tracks share velocity across retargets.
   function magnet(scope,selector) {
-    let node,rect,x=0,y=0;
-    function paint() {
+    let node,rect;
+    const offset=track2D(0,0,(x,y)=>{
       if (!node) return;
       node.style.translate=(x||y) && gestures() ? x.toFixed(2)+'px '+y.toFixed(2)+'px' : '';
       if (!x && !y && !rect) node=null;
-    }
-    const left=track(0,p=>{x=p;paint();});
-    const top=track(0,p=>{y=p;paint();});
+    });
     function reset(){
       rect=null;
-      left.set(0);top.set(0);
+      offset.set(0,0);
       node=null;
     }
     function release(){
       if (!rect) return;
-      rect=null;left.to(0);top.to(0);
+      rect=null;offset.to(0,0);
     }
     function move(e) {
       const button=e.target.closest?.(selector);
@@ -315,8 +395,8 @@
         reset();
         node=button;rect=button.getBoundingClientRect();
       }
-      left.to(clamp((e.clientX-rect.left-rect.width/2)*.1,-4,4));
-      top.to(clamp((e.clientY-rect.top-rect.height/2)*.15,-3,3));
+      offset.to(clamp((e.clientX-rect.left-rect.width/2)*.1,-4,4),
+        clamp((e.clientY-rect.top-rect.height/2)*.15,-3,3));
     }
     const bindings={pointermove:move,pointerdown:move,pointerup:release,pointerleave:release,pointercancel:release};
     for (const [name,fn] of Object.entries(bindings)) scope.addEventListener(name,fn,{passive:true});
@@ -362,8 +442,8 @@
     }
   }
   window.WarmthMotion=Object.freeze({defaults,times,get config(){return config;},save,still,glass,
-    gestures,spring,ms,solve,curve,release,pointer,backIntent,easing,track,animate,flip,dragSheet,expandImage,takeImage,collapseImage,magnet,haptic,sync,
-    rubber:(x,limit=100)=>x/(1+Math.abs(x)/limit)});
+    gestures,spring,ms,solve,curve,release,pointer,backIntent,easing,samples,track,track2D,animate,flip,grow,dragSheet,expandImage,takeImage,collapseImage,magnet,haptic,sync,
+    rubber});
   addEventListener('storage',e=>{ if (!e.key || e.key.endsWith(key)) { config=clean(read(key)); update(); } });
   addEventListener('warmth:fluid',update);
   clear.addEventListener?.('change',update);

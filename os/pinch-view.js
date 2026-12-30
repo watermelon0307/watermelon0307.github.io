@@ -35,9 +35,20 @@
     const time=()=>motion?.ms('refresh') ?? 240;
     function pickUp() {
       const from=motion?.takeImage(target);
-      if (!from) return false;
-      tx=from.x;ty=from.y;s=from.scale;
-      return true;
+      if (from) {
+        tx=from.x;ty=from.y;s=from.scale;
+        return 'thumbnail';
+      }
+      // A CSS return or double-tap zoom can be grabbed just like the
+      // thumbnail flight. Its inline style already contains the destination.
+      const active=target.getAnimations?.().find(a=>a.transitionProperty==='transform' &&
+        (a.playState==='running' || a.playState==='paused'));
+      if (!active) return false;
+      const matrix=new DOMMatrixReadOnly(getComputedStyle(target).transform);
+      tx=matrix.e;ty=matrix.f;s=matrix.a;
+      target.style.transition='none';
+      target.style.transform=matrix.toString();
+      return 'transition';
     }
     var s = 1, tx = 0, ty = 0;              // 目前的縮放與位移（以圖片中心為原點）
     var pts = {};                           // 正在按著的指頭
@@ -51,13 +62,12 @@
     target.setAttribute('draggable', 'false');
 
     function apply(anim,velocity=0) {
-      const ease=motion?.easing(velocity) || EASE;
-      var t = anim && !reduce() ? 'transform '+time()+'ms '+ease : 'none';
+      var t = anim && !reduce() ? 'transform '+time()+'ms '+(motion?.easing(velocity) || EASE) : 'none';
       target.style.transition = t;
       target.style.transform = (s === 1 && tx === 0 && ty === 0) ? '' : 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
     }
-    function setFade(k, anim) {   // k＝1 完全不透明；只在下滑時用
-      var t = anim && !reduce() ? 'opacity '+time()+'ms '+(motion?.easing(0,true)||EASE) : 'none';
+    function setFade(k, anim, velocity) {   // k＝1 完全不透明；只在下滑時用
+      var t = anim && !reduce() ? 'opacity '+time()+'ms '+(motion?.easing(velocity,velocity==null)||EASE) : 'none';
       if (o.backdrop) { o.backdrop.style.transition = t; o.backdrop.style.opacity = k === 1 ? '' : String(0.94 * k); }
       fades.forEach(function (el) { el.style.transition = t; el.style.opacity = k === 1 ? '' : String(k); });
     }
@@ -67,7 +77,10 @@
       var inStage = target.offsetParent === stage;
       var ox = inStage ? target.offsetLeft : (stage.clientWidth - w) / 2;
       var oy = inStage ? target.offsetTop : (stage.clientHeight - h) / 2;
-      return { cx: r.left + ox + w / 2, cy: r.top + oy + h / 2, w: w, h: h };
+      // The stage can sit inside a scaled app card. Pointer coordinates
+      // are screen pixels; translate() and image sizes are local pixels.
+      const ux=r.width/stage.offsetWidth || 1, uy=r.height/stage.offsetHeight || 1;
+      return {cx:r.left+(ox+w/2)*ux,cy:r.top+(oy+h/2)*uy,w,h,ux,uy};
     }
     function view() {
       var v = (o.viewport || stage.parentNode || stage).getBoundingClientRect();
@@ -75,10 +88,11 @@
     }
     // 放大後可以拖到哪裡：圖比畫面大，邊緣最多拖到畫面邊；比畫面小，整張留在畫面裡（不會突然跳去置中）
     function limits(sc) {
-      if (sc <= 1) return { x0: 0, x1: 0, y0: 0, y1: 0 };
+      if (sc <= 1) return { x0: 0, x1: 0, y0: 0, y1: 0, ux:1, uy:1 };
       var B = base(), V = view(), w = B.w * sc, h = B.h * sc;
-      var xa = V.l + w / 2, xb = V.r - w / 2, ya = V.t + h / 2, yb = V.b - h / 2;
-      return { x0: Math.min(xa, xb) - B.cx, x1: Math.max(xa, xb) - B.cx, y0: Math.min(ya, yb) - B.cy, y1: Math.max(ya, yb) - B.cy };
+      const xa=(V.l-B.cx)/B.ux+w/2, xb=(V.r-B.cx)/B.ux-w/2;
+      const ya=(V.t-B.cy)/B.uy+h/2, yb=(V.b-B.cy)/B.uy-h/2;
+      return {x0:Math.min(xa,xb),x1:Math.max(xa,xb),y0:Math.min(ya,yb),y1:Math.max(ya,yb),ux:B.ux,uy:B.uy};
     }
     function settle(anim) {
       s = clamp(s, 1, MAX);
@@ -90,8 +104,8 @@
     function zoomAt(s2, px, py, anim) {
       var B = base();
       var k = s2 / s;
-      tx = px - B.cx - k * (px - B.cx - tx);
-      ty = py - B.cy - k * (py - B.cy - ty);
+      tx = (px-B.cx)/B.ux*(1-k) + k*tx;
+      ty = (py-B.cy)/B.uy*(1-k) + k*ty;
       s = s2;
       settle(anim);
     }
@@ -101,7 +115,9 @@
     function startPinch() {
       pickUp();
       var m = mid(), B = base();
-      g = { kind: 'pinch', s0: s, d0: m.d, qx: (m.x - B.cx - tx) / s, qy: (m.y - B.cy - ty) / s, moved: true };
+      if (g?.mode==='swipe') setFade(1,true);
+      g = {kind:'pinch',base:B,s0:s,d0:m.d,moved:true,
+        qx:((m.x-B.cx)/B.ux-tx)/s,qy:((m.y-B.cy)/B.uy-ty)/s};
       clearTimeout(tapTimer); lastTap = null;
     }
 
@@ -113,7 +129,9 @@
       var n = ids().length;
       if (n === 2 && canZoom) { startPinch(); return; }
       if (n > 2) return;
-      g = { kind: 'one', x0: e.clientX, y0: e.clientY, tx0: tx, ty0: ty, t0: e.timeStamp, moved: false, mode: '', hist: [{ y: e.clientY, x: e.clientX, t: e.timeStamp }] };
+      const input=motion?.pointer(e);
+      g = { kind: 'one', x0: e.clientX, y0: e.clientY, tx0: tx, ty0: ty, moved: false, mode: '', input,
+        hist: input ? null : [{y:e.clientY,t:e.timeStamp}] };
     }
     function move(e) {
       if (closed || !pts[e.pointerId]) return;
@@ -122,74 +140,92 @@
       e.preventDefault();
       if (g.kind === 'pinch') {
         if (ids().length < 2) return;
-        var m = mid(), B = base();
-        s = soft(g.s0 * m.d / g.d0, 1, MAX);
-        tx = m.x - B.cx - s * g.qx;
-        ty = m.y - B.cy - s * g.qy;
+        var m = mid(), B = g.base || (g.base=base());
+        s = soft(g.s0 * m.d / g.d0, Math.min(1,g.s0), MAX);
+        tx = (m.x - B.cx)/B.ux - s * g.qx;
+        ty = (m.y - B.cy)/B.uy - s * g.qy;
         apply(false);
         return;
       }
       var dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-      g.hist.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
-      if (g.hist.length > 6) g.hist.shift();
+      if (g.input) g.input.move(e);
+      else if (g.hist) {
+        g.hist.push({y:e.clientY,t:e.timeStamp});
+        if (g.hist.length > 6) g.hist.shift();
+      }
       if (!g.moved && Math.hypot(dx, dy) > TAP_MOVE) {
         g.moved = true;
         // 沒放大時：只有偏垂直的拖動才算「滑走關閉」；放大時：拖動看圖
         g.mode = s > 1 ? 'pan' : (Math.abs(dy) > Math.abs(dx) && motion?.gestures()!==false ? 'swipe' : 'none');
-        if (g.mode==='swipe') {
-          pickUp();
-          g.tx0=tx;g.ty0=ty;g.s0=s;g.height=view().h;
-          g.unit=stage.getBoundingClientRect().width/stage.offsetWidth || 1;
+        if (g.mode!=='none') {
+          const picked=pickUp();
+          g.tx0=tx;g.ty0=ty;g.s0=s;
+          if (s>1.01) g.mode='pan';
+          if (g.mode==='swipe') {
+            g.height=view().h;
+            const B=base();
+            g.ux=B.ux;g.uy=B.uy;
+            // Keep scale, fade and the close threshold on the same path
+            // when the user interrupts a return and pulls back to centre.
+            g.offset=picked==='transition' ? ty*B.uy : 0;
+            if (g.offset) g.s0=1;
+          }
         }
       }
       if (!g.moved) return;
       if (g.mode === 'pan') {
-        var L = limits(s);
-        tx = soft2(g.tx0 + dx, L.x0, L.x1);
-        ty = soft2(g.ty0 + dy, L.y0, L.y1);
+        var L = g.bounds || (g.bounds=limits(s));
+        tx = pan(g.tx0,dx/L.ux,L.x0,L.x1);
+        ty = pan(g.ty0,dy/L.uy,L.y0,L.y1);
         apply(false);
       } else if (g.mode === 'swipe') {
-        var k = clamp(1 - Math.abs(dy) / (g.height * 0.6), 0, 1);
-        tx=g.tx0+dx*.35/g.unit; ty=g.ty0+dy/g.unit; s=g.s0*(1-(1-k)*.12);
-        target.style.transition = 'none';
-        target.style.transform = 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
+        var k = clamp(1 - Math.abs(g.offset+dy) / (g.height * 0.6), 0, 1);
+        tx=g.tx0+dx*.35/g.ux; ty=g.ty0+dy/g.uy; s=g.s0*(1-(1-k)*.12);
+        apply(false);
         setFade(k, false);
       }
     }
     // 拖過邊界時的阻力（像素版）
-    function soft2(v, a, b) {
-      if (v < a) return a - (a - v) * 0.35;
-      if (v > b) return b + (v - b) * 0.35;
-      return v;
+    function pan(start,delta,a,b) {
+      // Undo any resistance at pickup before applying it to the next move.
+      const edge=clamp(start,a,b), v=edge+(start-edge)/.35+delta;
+      const end=clamp(v,a,b);
+      return end+(v-end)*.35;
     }
     function up(e) {
-      if (!pts[e.pointerId]) return;
+      const last=pts[e.pointerId];
+      if (!last) return;
+      if (g?.moved && (last.x!==e.clientX || last.y!==e.clientY)) {
+        move(e);
+        if (g?.mode==='swipe') void getComputedStyle(target).transform;
+      }
       delete pts[e.pointerId];
       if (closed || !g) return;
       var n = ids().length;
       if (g.kind === 'pinch') {
         if (n >= 2) { startPinch(); return; }
         // 剩一根指頭時接著拖，不要跳
-        settle(true);
-        if (n === 1) { var k = ids()[0]; g = { kind: 'one', x0: pts[k].x, y0: pts[k].y, tx0: tx, ty0: ty, t0: e.timeStamp, moved: true, mode: s > 1 ? 'pan' : 'none', hist: [] }; }
-        else g = null;
+        if (n===1 && s>1 && s<=MAX) {
+          const pt=pts[ids()[0]];
+          g={kind:'one',x0:pt.x,y0:pt.y,tx0:tx,ty0:ty,moved:true,mode:'pan'};
+        } else {g=null;settle(true);}
         return;
       }
       if (n > 0) return;
       var gg = g; g = null;
       if (gg.mode === 'swipe') {
-        var h = gg.hist, v = 0;
-        if (h.length>1 && e.timeStamp-h[h.length-1].t<100) {
+        var h = gg.hist, v = gg.input?.speed(e).vy || 0;
+        if (h && h.length>1 && e.timeStamp-h[h.length-1].t<100) {
           const b=h[h.length-1],a=h.find(p=>b.t-p.t<95);
           v=(b.y-a.y)/Math.max(5,b.t-a.t);
         }
-        const dy=e.clientY-gg.y0;
+        const dy=gg.offset+e.clientY-gg.y0;
         if (motion?.gestures()!==false && Math.sign(dy)*v>-.45 &&
             (Math.abs(dy)>CLOSE_DIST || (Math.sign(dy)*v>CLOSE_SPEED && Math.abs(dy)>30))) {
           flyAway(dy>=0?1:-1); return;
         }
-        const velocity=motion?.release(v,-ty*gg.unit,'refresh')||0;
-        s=1;tx=ty=0;apply(true,velocity);setFade(1,true);
+        const velocity=motion?.release(v,-ty*gg.uy,'refresh')||0;
+        s=1;tx=ty=0;apply(true,velocity);setFade(1,true,velocity);
         return;
       }
       if (gg.mode === 'pan') { settle(true); return; }
@@ -240,10 +276,15 @@
     function cancel(e) {
       if (pts[e.pointerId]) delete pts[e.pointerId];
       if (!ids().length && g && !closed) {
-        g=null;settle(true);setFade(1,true);
+        g=null;settle(true);setFade(1,true,0);
       }
     }
 
+    // Transform writes do not affect the untransformed image or the viewport.
+    // Re-measure only for a new gesture, a decoded image or a layout change.
+    function invalidate() { if (g) {g.bounds=null;g.base=null;} }
+    window.addEventListener('resize',invalidate);
+    target.addEventListener('load',invalidate);
     stage.addEventListener('pointerdown', down);
     stage.addEventListener('pointermove', move, { passive: false });
     stage.addEventListener('pointerup', up);
@@ -261,6 +302,8 @@
       reset: function () { s = 1; tx = 0; ty = 0; apply(true); setFade(1, true); },
       destroy: function () {
         closed = true; clearTimeout(tapTimer);
+        window.removeEventListener('resize',invalidate);
+        target.removeEventListener('load',invalidate);
         stage.removeEventListener('pointerdown', down);
         stage.removeEventListener('pointermove', move);
         stage.removeEventListener('pointerup', up);

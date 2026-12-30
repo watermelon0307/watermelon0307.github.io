@@ -335,7 +335,7 @@
     var onPill = pl && !pl.hidden && pl.contains(e.target);
     if (!onPill && (e.clientY > zoneHeight || !homeFree(e.clientX, e.clientY, e.target))) return;
     var vb = onPill && e.target.closest ? e.target.closest('[data-v]') : null;
-    pulling = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, v: vb ? vb.getAttribute('data-v') : (e.clientX > window.innerWidth * 0.6 ? 'c' : 'n'), t: 0, ly: e.clientY, vy: 0 };
+    pulling = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, v: vb ? vb.getAttribute('data-v') : (e.clientX > window.innerWidth * 0.6 ? 'c' : 'n'), input:window.WarmthMotion?.pointer(e), ly:e.clientY };
     pulled = false;
     pulling.handle = e.target;
     trackPull(true);
@@ -343,8 +343,10 @@
   function pullMove(e) {
     var P = pulling;
     if (!P || e.pointerId !== P.id) return;
-    var dx = e.clientX - P.x, dy = e.clientY - P.y, now = Date.now();
-    if (!P.on) {
+    var dx = e.clientX - P.x, dy = e.clientY - P.y;
+    P.input?.move(e);
+    var first=!P.on;
+    if (first) {
       if (dy > 10 && dy > Math.abs(dx) * 1.2) {
         var N = notifyApi();
         if (!N || !N.drag('start', 0, P.v)) { abortPull(); return; }
@@ -353,15 +355,10 @@
       else return;
     }
     if (e.cancelable) e.preventDefault();
-    var dt = now - P.t;
-    if (P.t) {
-      var delta = e.clientY - P.ly;
-      var reverse = Math.abs(delta) > 4 && P.vy * delta < 0;
-      P.vy = (dt < 120 && !reverse ? P.vy * 0.3 : 0) + 0.7 * delta / Math.max(5, dt);
-    }
-    P.t = now; P.ly = e.clientY; P.dy = dy;
-    // Let the motion engine observe a synchronous pose. Collapse only the
-    // physical pointer samples, not programmatic calls to the sheet.
+    P.ly = e.clientY; P.dy = dy;
+    // An interrupted close hands off its visual position in this event.
+    // Coalesce the subsequent pointer samples once per frame.
+    if (first) { N.drag('move', dy, P.v); return; }
     if (!P.frame) P.frame = requestAnimationFrame(function () {
       P.frame = 0;
       var N = notifyApi();
@@ -375,15 +372,11 @@
     trackPull(false);
     if (!P.on) return;
     var N = notifyApi(), release = e.type === 'pointerup';
-    if (P.frame) {
-      cancelAnimationFrame(P.frame);
-      if (N && release) N.drag('move', P.dy, P.v);
-    }
-    var speed = 0;
-    if (release && Date.now() - P.t < 120) {
-      if (P.vy < 0 && e.clientY <= P.ly + 4) speed = P.vy;
-      else if (P.vy > 0 && e.clientY - P.y > 44 && e.clientY >= P.ly - 4) speed = P.vy;
-    }
+    if (P.frame) cancelAnimationFrame(P.frame);
+    if (N && release && (P.frame || e.clientY!==P.ly)) N.drag('move', e.clientY-P.y, P.v);
+    var speed = 0, vy = release && P.input ? P.input.speed(e).vy : 0;
+    if (vy < 0 && e.clientY <= P.ly + 4) speed = vy;
+    else if (vy > 0 && e.clientY - P.y > 44 && e.clientY >= P.ly - 4) speed = vy;
     if (N) N.drag(release ? 'end' : 'cancel', release ? e.clientY - P.y : 0, P.v, speed);
     // Keep the click guard until the next pointerdown. A cancellation
     // during a swipe can precede the real finger release by several frames.
