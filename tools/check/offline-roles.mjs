@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
 const files=[
-  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261230sora",
+  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261230sora2",
   "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs", "os/air/music.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",

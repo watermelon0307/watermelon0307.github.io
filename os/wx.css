@@ -458,6 +458,7 @@ html[data-chat-style="warmth"] .wx-ihead .cs-title small {
   display:inline-block; flex:0 1 auto; padding:4px 8px;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
   border-radius:9px; color:var(--hub-blue); background:var(--hub-fill);
+  color:color-mix(in srgb,var(--hub-blue) 84%,var(--c-ink));
   font-size:12px; font-weight:550;
 }
 html[data-chat-style="warmth"] .wx-ihead .cs-title span { flex-shrink:0; }
@@ -499,6 +500,10 @@ html.wk[data-chat-style="warmth"] .cs-on .wx-pane[data-pane="wx-inbox"] .wx-sear
   background:var(--hub-paper); border-radius:15px; color:var(--c-ink-2);
   box-shadow:0 0 0 1px var(--hub-edge) inset,var(--hub-shadow);
 }
+/* Main 的一般輸入框會把提示字再淡化一半。搜尋框已有次要字色。 */
+html.wk[data-chat-style="warmth"] .cs-on .wx-search input::placeholder {
+  color:var(--c-ink-2); opacity:1;
+}
 html.wk[data-chat-style="warmth"] .cs-on .wx-pane[data-pane="wx-inbox"] .wx-search:focus-within {
   box-shadow:0 0 0 1.5px var(--hub-blue) inset,var(--hub-shadow);
 }
@@ -527,6 +532,10 @@ html[data-chat-style="warmth"] .wx-on .wx-ibody .cs-l1 { gap:5px; }
 html[data-chat-style="warmth"] .wx-on .wx-ibody .cs-l2 { margin-top:4px; }
 html[data-chat-style="warmth"] .wx-on .wx-ibody .cs-prev { color:var(--c-ink-2); font-size:14px; }
 html[data-chat-style="warmth"] .wx-on .wx-ibody .cs-time { color:var(--c-ink-3); }
+/* 灰色主題的半透明列表會透出亮色山稜。 */
+html[data-chat-style="warmth"][data-wos-tone="graphite"]:not(.wos-skin) .wx-on .wx-ibody :is(.cs-time,.cs-prev) {
+  color:color-mix(in srgb,var(--c-ink-2) 75%,var(--c-ink));
+}
 html[data-chat-style="warmth"] .wx-on .wx-ibody .cs-badge { font-size:12px; font-variant-numeric:tabular-nums; }
 html[data-chat-style="warmth"] .wx-on .wx-ibody .wf-type { margin:0 4px; font-size:11px; letter-spacing:.02em; }
 html[data-chat-style="warmth"] .wx-on > .wx-sheet .wx-grid { gap:9px 6px; }

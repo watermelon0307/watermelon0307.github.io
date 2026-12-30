@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-30-v11027-sora";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-30-v11028-sora";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -202,7 +202,7 @@ const PORTRAIT_FILES = [
 const ANGEL_PORTRAITS = PORTRAIT_FILES.map(row=>row[0]);
 const PORTRAIT_PINS = new Map(PORTRAIT_FILES.map(row=>[new URL(row[0], SCOPE).href,row]));
 const ANGEL_BUNDLE = [
-  "os/Angel.html", ...ANGEL_PORTRAITS, "os/ncm-client.js", "os/angel/angel.css?v=20261230sora",
+  "os/Angel.html", ...ANGEL_PORTRAITS, "os/ncm-client.js", "os/angel/angel.css?v=20261230sora2",
   "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs","os/air/offline-story.mjs","os/air/original.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
@@ -739,7 +739,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-30-v11027-sora";
+const STARTUP_VERSION = "2026-12-30-v11028-sora";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -810,7 +810,7 @@ const STARTUP_COPIES = [
   ["os/wx-liquid.js",39430,"c859edb7649e2c2bbc4858155acbdff9699c1a54471609c3d6914b807093f1f2"],
   ["os/wx-manage.js",30205,"a50c0d55d05baf9d644cad2f415eacb1f1a64094f03b7b49c25e6a5a2b31312d"],
   ["os/wx-themes.js",64544,"8bd5d2caa466680dbd72c462911bce293aabfdd3956224da10828498edcd7f39"],
-  ["os/wx.css",49454,"38f8844212b11ada3b4da3b4eb777e1e67692f627804df3f50edd2f4fc978a41"],
+  ["os/wx.css",49955,"89a96920736156b2d10cc01d5b664db218736bb983c7c2cd839ea1905cb256a1"],
   ["os/wx.js",89597,"ede2c27bf2cbf7e27699ff532dac46fe72ed45a54e62f242a14a941ecd5e1d83"],
   ["neon-galgame.css",7762,"da2c81878d676dfcdfafbdb99fd6339a4d2968a9b478d1ae606d4b7f123f2523"],
   ["neon-galgame.js",13218,"1e4854f7877dbac9aebdcf031b1ffa6c1477fcfdd4416708a6d2ec3f4586d8e6"],
@@ -860,7 +860,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",97977,"220751c9c2fb6f8b4a7bd5214ffa4cc02c95061c0d69e9b93f705d6081a39236"];
+const ENTRY_DOCUMENT = ["index.html",97977,"754058de59cd8e87e9b002d4a68c0b40cdab29f2483acf3baef38ed35aaccbe2"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;

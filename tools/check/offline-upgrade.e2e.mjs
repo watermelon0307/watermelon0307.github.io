@@ -1450,11 +1450,13 @@ try {
   // its first idle stylesheet can finish when the connection returns.
   // The gallery check compares the whole original cache too. A late
   // Main skin (e.g. warmth.css after abyss.css) is a legitimate old read.
+  // FM also reopens Main offline. Its first online visit is to Angel,
+  // which can use the Home skin instead of Main's selection.
   if (audio || deviceApps || applications) await openOfflineChat();
   // Reconnects during rollback can complete an idle skin request from
   // Home, Flow or Main. Take the baseline only after the previous app
   // has loaded each selected skin using its normal stylesheet loader.
-  if (disconnect || audio || deviceApps || applications || chatApps || workspace || agent || ['voice','inbox'].includes(report.startupBefore?.mode)) {
+  if (disconnect || fm || audio || deviceApps || applications || chatApps || workspace || agent || ['voice','inbox'].includes(report.startupBefore?.mode)) {
     const selected=await page.evaluate(async pages=>{
       const skins=window.WarmthIslandSkins;
       if(!skins)return [];
@@ -1471,7 +1473,7 @@ try {
     const cache=await caches.open('yw-shell-'+old)
     return (await cache.keys()).map(request=>new URL(request.url).pathname).sort()
   },old)
-  const previousGallery=(applications||workspace||agent||report.startupBefore?.mode==='voice')&&await galleryPaths()
+  const previousGallery=(applications||fm||workspace||agent||report.startupBefore?.mode==='voice')&&await galleryPaths()
   report.original=await shell(old);
   assert.deepEqual(report.original.missing,[]);
   log('baseline');
@@ -1708,6 +1710,7 @@ try {
     const state=await update();
     assert.equal(state,'redundant','缺少原創電台或書籤元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);
+    assert.deepEqual(await galleryPaths(),previousGallery,'keep every existing cache path after FM interruption at '+drop);
     assert.equal((await shell(build)).files,0);
     offline=true;
     await context.setOffline(true);

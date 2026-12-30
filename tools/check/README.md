@@ -114,6 +114,7 @@ node tools/perf-test/tab-swap.e2e.mjs # 分頁訊號、取消、框架重用、�
 node tools/perf-test/motion.e2e.mjs # 轉場模式、按壓、滑動取消及減少動態
 node tools/check/angel-inbox.e2e.mjs # 聊天內的角色動態、發文與留言草稿、桌面側欄、50 項興趣
 node tools/check/angel-speed.e2e.mjs # 大型對話列表、延後載入、斷線重試、背景暫停與基本介面後備
+node tools/check/angel-readability.e2e.mjs # 六種色調下的搜尋提示、未讀數、對話預覽、貼文來源和桌面角色帳號對比
 node tools/perf-test/chat-launch.e2e.mjs # 延遲與缺件時的聊天介面、好友模組順序、角色與好友篩選、首批資料和重試按鈕
 ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs # 八個對話框、捲動位置和雙方頭像裝飾
 node tools/perf-test/notes-pages.e2e.mjs # 搜尋、分頁、卡片與清單、末頁刪除、儲存與直接開啟
