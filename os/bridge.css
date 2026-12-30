@@ -378,3 +378,24 @@ html[data-motion-clear] :is(.gls,.wk-glass,.wk-sheet,.xm-bg,.xm-mask,#hmfolder>b
 }
 .wos-toast.on {animation:wm-toast var(--wm-notification,280ms) var(--wm-ease,ease-out)}
 @keyframes wm-toast {from {opacity:0;translate:0 10px;scale:.95}}
+
+/* Keep the loading surface in the parent chat palette, even before the
+   iframe can paint its first view. Other embedded OS pages retain their skin. */
+.wos-nest[data-chat-panel] {
+  background:var(--wk-surface-solid,#f1f6fc);
+  box-shadow:-10px 0 32px rgba(24,54,92,.12);
+}
+.wos-nest[data-chat-panel] i.wos-nest-wait {
+  border-color:var(--wk-line,rgba(45,98,158,.14));
+  border-top-color:var(--wk-acc,#2d629e);
+}
+.wos-nest[data-chat-panel] .wos-nest-wait::after {
+  content:""; position:absolute; inset:5px; background:var(--wk-acc,#2d629e);
+  clip-path:polygon(50% 0,64% 35%,100% 50%,64% 64%,50% 100%,35% 64%,0 50%,35% 35%);
+}
+.wos-nest[data-chat-panel] iframe { transition:opacity .13s ease-out; }
+@media (prefers-reduced-motion:reduce) {
+  .wos-nest[data-chat-panel] iframe { transition:none; }
+}
+html[data-motion-static] .wos-nest[data-chat-panel] iframe { transition:none; }
+html[data-motion-static] .wos-nest[data-chat-panel] i.wos-nest-wait { animation:none; }

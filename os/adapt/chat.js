@@ -341,14 +341,36 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     entry('Social', planets, planets,
       '<circle cx="12" cy="12" r="7.35"/><path d="M4.8 11.8C1.9 14.2.4 16.1 1.1 17.3c1.1 2.1 7 1 13-2.1s10-7.1 8.8-8.9c-.6-1-2.6-.9-5.3-.2M5 3.1v3M3.5 4.6h3"/>',
       planets);
-    // The default layout has room beside the large title. Other themes
-    // have custom controls there, so leave their header actions untouched.
-    var heading = classic ? head : head.querySelector('.cs-top[data-k="inbox"] .cs-title');
-    if (heading && (classic || document.documentElement.dataset.chatStyle === 'warmth')) {
-      var line = document.createElement('div');
+    // Give the two social destinations one shared row under the title.
+    // The compact glyphs above remain in place for custom chat skins.
+    if (!classic && document.documentElement.dataset.chatStyle === 'warmth') {
+      const top = head.querySelector('.cs-top[data-k="inbox"]');
+      if (top) {
+        bar.classList.add('chat-angel-hubs');
+        top.appendChild(bar);
+        const badges = [
+          '<g stroke-width="1.65"><ellipse cx="23" cy="7.4" rx="7.2" ry="2.5" transform="rotate(-9 23 7.4)" fill="none" stroke="#d89b4c"/>' +
+          '<path d="M20 34Q9 36 9 26C5 24 4 19 5 13c4 5 10 2 16 9m5 12q11 2 11-8c4-2 5-7 4-13-4 5-10 2-16 9" fill="#fff"/>' +
+          '<path d="M8 25q2 1 6 1m24-1q-3 1-6 1" fill="none"/>' +
+          '<rect x="12.5" y="18" width="21" height="17" rx="4" fill="#c7e4ff"/><path d="m13.5 20 8 6a3 3 0 0 0 3 0l8-6M14 33l6-6m12 6-6-6" fill="none"/></g>' +
+          '<path d="m23 22 1.4 3.1 3.1 1.4-3.1 1.4L23 31l-1.4-3.1-3.1-1.4 3.1-1.4Z" fill="#ffda86" stroke="#b98332" stroke-width="1.2"/>',
+          '<g stroke-width="1.65"><circle cx="23" cy="22" r="14.5" fill="#e4ddff"/><path d="M13 19a11 11 0 0 1 13-7" fill="none" stroke="white" stroke-width="2.4"/>' +
+          '<path d="M9 24C-4 37 4 40 26 29s22-21 10-17l1.4 3C43 15 36 21 24 26S5 33 10 28Z" fill="#fff1cc"/>' +
+          '<path d="m33 4 1.6 4.4L39 10l-4.4 1.6L33 16l-1.6-4.4L27 10l4.4-1.6Z" fill="#ffda86" stroke="#be8838" stroke-width="1.2"/></g>'
+        ];
+        Array.from(bar.children).forEach((button, i) => {
+          button.firstElementChild.setAttribute('viewBox', '0 0 46 44');
+          button.firstElementChild.innerHTML = badges[i] +
+            '<path d="M6 7v4M4 9h4m30 22v4m-2-2h4" stroke-width="1.6"/>';
+        });
+        return;
+      }
+    }
+    if (classic) {
+      const line = document.createElement('div');
       line.className = 'chat-angel-line';
-      heading.before(line);
-      line.append(heading, bar);
+      head.before(line);
+      line.append(head, bar);
     } else {
       bar.classList.add('chat-angel-own');
       head.appendChild(bar);
@@ -1451,6 +1473,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       // 同一個捷徑連按或切回目前分頁時，不重開聊天室。原本的
       // openChat 會清掉草稿和引用，也會多送一個已讀請求。
       if (inst.state.view === 'chat' && inst.state.who === who && convOf[who]) return;
+      startThreadTools?.();
       origOpen.call(inst, who);
       refreshAff(who);
       var conv = convOf[who];
@@ -1723,7 +1746,14 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       }
       try {
         var look = null;
-        Object.keys(charOf).forEach(function (k) {
+        // In a private thread, draft keystrokes should not rebuild the
+        // avatar table for the entire (hidden) classic inbox.
+        const s = inst.state;
+        const faces = v?.rows?.length || v?.stories?.length || v?.newOpts?.length
+          ? Object.keys(charOf)
+          : new Set([s.who, s.call?.who, (s.rpv || inst._rpLast)?.who, (s.tfv || inst._tfLast)?.who]);
+        faces.forEach(function (k) {
+          if (!k || !charOf[k]) return;
           var f = faceOf(charOf[k]), C = inst.CH[k];
           if (!f || !C || !Array.isArray(C.av)) return;
           look = look || {};
@@ -1893,6 +1923,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
   // ============================================================
   // 聊天：微信風格（參考 LiquidUI 的單色玻璃）。我的 → 外觀與主題 → 動效與靈動島 可以關
   // ============================================================
+  var inboxStyle, startThreadTools;
   if (LIVE && W.page === 'Main') prepareChatStyle();
   function prepareChatStyle() {
     function enabled(value) {
@@ -1920,7 +1951,17 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     }
     preload('wx.js', 'script');
     styles.forEach(function (pair) { preload(pair[1], 'style'); });
-    W.adapt('Main', function () {
+    W.adapt('Main', function (inst) {
+      // The shell waits up to 1.5s for the enhanced inbox. Don't create a
+      // second copy of every row behind that splash. Restore the classic
+      // list on a loading error or before the shell's own safety timeout.
+      inst.__wxInbox = 'pending';
+      function fallback() {
+        if (inst.__wxInbox !== 'pending') return;
+        inst.__wxInbox = false;
+        W.refresh();
+      }
+      const deadline = setTimeout(fallback, 1100);
       // 沿用原本的樣式優先順序。資源失敗時保留可以操作的基礎介面。
       var css = styles.map(function (pair) {
         return new Promise(function (resolve) {
@@ -1936,72 +1977,128 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       }).then(function () {
         return new Promise(function (resolve) { setTimeout(resolve, 0); });
       });
-      if (W.hold) W.hold(ready);
+      inboxStyle = ready.finally(function () {
+        clearTimeout(deadline);
+        fallback();
+      });
+      if (W.hold) W.hold(inboxStyle);
     });
   }
 
+  // Only two skins have a JS decorator. Subscribe once so switching
+  // skins in the theme picker still installs the chosen effect immediately.
+  function loadChatDecoration() {
+    const skin = document.documentElement.dataset.chatStyle;
+    if (skin === 'tide') loadScript('chat-cover.js');
+    if (skin === 'liquid') loadScript('chat-glass.js');
+  }
+  loadChatDecoration();
+  window.WCS?.on?.(loadChatDecoration);
+
   // 聊天自動捲動（chat-scroll.js）：送出跳到最新、停在最新就跟著回覆、看舊訊息時顯示「↓ N 則新訊息」；示範模式也要
   W.adapt('Main', function () { loadScript('chat-scroll.js'); loadScript('chat-reveal.js'); });
-  // 話題中心（chat-topics.js）：輸入框旁的「話題」鍵；題庫 topics-data.js 第一次打開面板才載入。示範模式也要
-  W.adapt('Main', function () { loadScript('chat-topics.js'); });
-  // 舊的「角色庫」圓形入口（char-lib-ui.js，在「＋新角色」旁邊）2026-12 拿掉了：改成聊天底部「消息」右邊的「角色」分頁（上面的 W.hubTab）
-  // 沒連上後端（示範／離線）時也要能長按收藏：chat-menu.js 需要伺服器，改載輕量版 chat-fav-lite.js
-  W.adapt('Main', function () {
-    if (LIVE || window.__ywFavLite) return;
-    loadScript('favorites.js').then(function () { return loadScript('chat-fav-lite.js'); });
-  });
-  W.adapt('Main', function () {
-    if (!LIVE || document.getElementById('xp-css')) return;
-    var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
-    var l2 = document.createElement('link'); l2.rel = 'stylesheet'; l2.href = 'chat-menu.css'; document.head.appendChild(l2);
-    var l3 = document.createElement('link'); l3.rel = 'stylesheet'; l3.href = 'chat-err.css'; document.head.appendChild(l3);
-    var l4 = document.createElement('link'); l4.rel = 'stylesheet'; l4.href = 'write-style.css'; document.head.appendChild(l4);   // 文風設定（write-style.js）
-    var l5 = document.createElement('link'); l5.rel = 'stylesheet'; l5.href = 'chat-ops.css'; document.head.appendChild(l5);   // 聊天基本操作（chat-ops.js）
-    var l6 = document.createElement('link'); l6.rel = 'stylesheet'; l6.href = 'chat-live.css'; document.head.appendChild(l6);   // 連發、思路、聯網搜索、動效、選項卡（chat-live.js）
-    // AI 回覆沒送出的錯誤卡（chat-err.js）：不等後面那一長串，先載入
-    loadScript('chat-err.js');
-    // 同一個人的兩種形態（糖糖／超天醬）：換形態的按鈕、IDENTITY SWITCHING 動畫、每種形態自己的聊天室配色（chat-forms.js）
-    var l13 = document.createElement('link'); l13.rel = 'stylesheet'; l13.href = 'chat-forms.css'; document.head.appendChild(l13);
-    loadScript('chat-forms.js');
-    // 《鬼滅之刃》角色的私聊換成「大正通信帖」：和紙、木框、印章、紋樣、場景、音效（chat-taisho.js）
-    var l14 = document.createElement('link'); l14.rel = 'stylesheet'; l14.href = 'chat-taisho.css'; document.head.appendChild(l14);
-    loadScript('chat-taisho.js');
-    // 正式模式拿掉原型的假資料與死按鈕：快捷鈕、名字下面的「在線」、心情面板（chat-real.js）
-    var lq0 = document.createElement('link'); lq0.rel = 'stylesheet'; lq0.href = '../yw-quick.css'; document.head.appendChild(lq0);
-    var lq1 = document.createElement('link'); lq1.rel = 'stylesheet'; lq1.href = 'quick-chat.css'; document.head.appendChild(lq1);
-    // 快捷中心（quick-chat.js：備註、簽名、主題長條、工具列；quick-list.js：列表手勢）。名字和簽名的顯示要疊在 chat-real.js 外面，所以排它後面；docs/quick.md
-    var quickCore = loadScript('../yw-quick-core.js');
-    loadScript('chat-real.js').then(function () { return quickCore; }).then(function () { return loadScript('quick-chat.js'); }).then(function () { return loadScript('quick-list.js'); });
-    // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
-    var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
-    loadScript('chat-call.js');
-    var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-gift.css'; document.head.appendChild(l15);   // 送禮物與禮物卡片（chat-gift.js；動畫點了才載）
-    loadScript('chat-gift.js');
-    loadScript('chat-live.js').then(function () { return loadScript('chat-memfile.js'); }).then(function () { return loadScript('chat-clip.js'); });
-    var lmf = document.createElement('link'); lmf.rel = 'stylesheet'; lmf.href = 'chat-memfile.css'; document.head.appendChild(lmf);   // 記憶檔案的確認卡（chat-memfile.js）；TA 想拍影片的確認卡（chat-clip.js）共用這份樣式
-    // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
-    var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);
-    var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8); var lcf = document.createElement('link'); lcf.rel = 'stylesheet'; lcf.href = 'chat-files.css'; document.head.appendChild(lcf);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
-    loadScript('chat-visit.js');
-    loadScript('chat-whisper.js');
-    var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-pics.css'; document.head.appendChild(l15);   // 一次傳好幾張、疊成一疊、影片、從餘溫相簿挑（chat-pics.js）
-    var l11 = document.createElement('link'); l11.rel = 'stylesheet'; l11.href = 'voice-skin.css'; document.head.appendChild(l11);   // 語音條樣式：六款皮膚、角色色系、自己調（voice-skin.js）
-    var l10 = document.createElement('link'); l10.rel = 'stylesheet'; l10.href = 'chat-tidy.css'; document.head.appendChild(l10);   // 封檔線、內心獨白、補記、聊天日曆（chat-tidy.js）
-    var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-channels.css'; document.head.appendChild(l15);   // 話題頻道（chat-channels.js）
-    loadScript('wx-themes.js').then(function () {
-      if (window.WXT && window.WXT.guard) window.WXT.guard(W);
-      // 第一個長按就要能引用和多選，別串行等待十一次網路往返。
-      return Promise.all([
-        'bond.js','emoji-art.js','emoji.js','pinch-view.js',
-        'chat-plus.js','chat-pics.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
-      ].map(function (src) { return loadScript(src, true); }));
-    }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-files.js'); }).then(function () { return loadScript('chat-docs.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('chat-channels.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
-      // 請 TA 唱你選的歌（自己架的唱歌服務）：要在 chat-plus.js、chat-voice.js 之後接上（「歌」的卡片蓋過它們畫的泡泡）
-      .then(function () { return loadScript('sing-client.js'); }).then(function () { return loadScript('chat-sing.js'); });
-    var l9 = document.createElement('link'); l9.rel = 'stylesheet'; l9.href = 'chat-sing.css'; document.head.appendChild(l9);
-  });
+  W.adapt('Main', function (inst) {
+    if (!LIVE) {
+      loadScript('chat-topics.js');
+      loadScript('voice-stream.js');
+      if (!window.__ywFavLite)
+        loadScript('favorites.js').then(function () { return loadScript('chat-fav-lite.js'); });
+      return;
+    }
+    if (startThreadTools || document.getElementById('xp-css')) return;
 
-  // 螢幕感知（screen-chat.js）：加號面板「給 TA 看畫面」；畫面與傳送在外殼的 yw-screen.js（docs/app/screen-sense.md）
-  W.adapt('Main', function () { if (LIVE) loadScript('screen-chat.js'); });
-  W.adapt('Main', function () { if (LIVE) loadScript('chat-travel.js'); });   // 加號面板「位置」（行跡；os/chat-travel.js）
+    function style(href, id) {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      if (id) link.id = id;
+      link.href = href;
+      document.head.appendChild(link);
+    }
+    function ordered(sources) {
+      return Promise.all(sources.map(function (src) { return loadScript(src, true); }));
+    }
+
+    // The inbox uses signatures, notes and swipe gestures. Keep them live
+    // even when a user never opens a one-to-one conversation.
+    style('../yw-quick.css');
+    style('quick-chat.css');
+    const quickCore = loadScript('../yw-quick-core.js');
+    loadScript('chat-real.js').then(() => quickCore)
+      .then(() => loadScript('quick-chat.js')).then(() => loadScript('quick-list.js'));
+
+    // Start basic message controls after the first inbox paint, or on
+    // intent if sooner. An immediate deep link must not wait for an idle slot.
+    let controls, offVisibility;
+    function startControls() {
+      if (controls || !W.isCurrentProfile()) return controls;
+      offVisibility?.();
+      style('chat-plus.css', 'xp-css');
+      style('chat-menu.css');
+      style('chat-err.css');
+      style('chat-ops.css');
+      style('chat-pics.css');
+      loadScript('chat-err.js');
+      loadScript('chat-travel.js');
+      controls = loadScript('wx-themes.js').then(function () {
+        if (window.WXT && window.WXT.guard) window.WXT.guard(W);
+        return ordered([
+          'voice-stream.js','bond.js','emoji-art.js','emoji.js','pinch-view.js',
+          'chat-plus.js','chat-pics.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
+        ]);
+      });
+      return controls;
+    }
+
+    // No need to install render hooks, media tools and character-specific
+    // styles when the user only wants to read the inbox or visit ANGEL.NET.
+    let threadStarted = false;
+    const onIntent = (e) => {
+      if (e.target.closest?.('[data-wx="open"], [data-wx="q-open"]')) startThreadTools();
+    };
+    startThreadTools = function () {
+      if (threadStarted || !W.isCurrentProfile()) return;
+      threadStarted = true;
+      document.removeEventListener('pointerdown', onIntent, true);
+      const basic = startControls();
+      [
+        'write-style','chat-live','chat-forms','chat-taisho','chat-call','chat-gift',
+        'chat-memfile','chat-visit','chat-more','chat-files','voice-skin','chat-tidy',
+        'chat-channels','chat-sing'
+      ].forEach(name => style(name + '.css'));
+      [
+        'chat-topics.js','chat-forms.js','chat-taisho.js','chat-call.js','chat-gift.js',
+        'chat-visit.js','chat-whisper.js','screen-chat.js'
+      ].forEach(src => loadScript(src));
+      ordered(['chat-live.js', 'chat-memfile.js', 'chat-clip.js']);
+
+      // Files used to wait for a dozen serial network round trips. Fetch
+      // together, preserving script order and the voice → singing dependency.
+      basic.then(() => ordered([
+        'chat-more.js','chat-files.js','chat-docs.js','chat-tidy.js','chat-channels.js',
+        'voice-skin.js','write-style.js','chat-voice.js','vn.js','state-engine.js'
+      ])).then(function () {
+        if (window.WarmthState) window.WarmthState.watch(W);
+        return ordered(['sing-client.js', 'chat-sing.js']);
+      });
+    };
+    if (inst.state.view === 'chat') startThreadTools();
+    else {
+      document.addEventListener('pointerdown', onIntent, { capture: true, passive: true });
+      Promise.resolve(inboxStyle).then(function () {
+        if (controls) return;
+        // A direct #roles / #angel link opens a panel above the inbox.
+        // Keep its first paint free of background message tools.
+        let visible = false;
+        const whenIdle = () => { if (visible && !controls) startControls(); };
+        offVisibility = W.onVisibility(function (on) {
+          visible = on;
+          if (on) requestAnimationFrame(function () {
+            if (!visible || controls) return;
+            if (window.requestIdleCallback) requestIdleCallback(whenIdle, { timeout: 500 });
+            else setTimeout(whenIdle, 0);
+          });
+        });
+      });
+    }
+  });
 });

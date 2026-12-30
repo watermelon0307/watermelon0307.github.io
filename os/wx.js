@@ -758,7 +758,14 @@
       var el = panes[k].firstChild, html;
       if (k === 'inbox') {
         var sc = buildInbox(), head = sc.children[0], body = sc.children[2], hh = headHtml(), bh = inboxHtml();
-        if (force || lastSig.ih !== hh) { lastSig.ih = hh; head.innerHTML = hh; W.chatAngel?.(head); wear(head); }
+        // Filter taps, IME commits and list updates often leave the header
+        // identical. Keep its buttons, focus and listeners across these paints.
+        if (lastSig.ih !== hh) {
+          lastSig.ih = hh;
+          head.innerHTML = hh;
+          W.chatAngel?.(head);
+          wear(head);
+        }
         if (!force && lastSig.inbox === bh) { friends?.draw(true); return; }
         lastSig.inbox = bh;
         var fa0 = document.activeElement, fs0 = '';
@@ -1100,6 +1107,10 @@
     W.chatTab = function (k) { if (panes[k]) setTab(k); };   // 朋友圈（疊在上面的那一頁）的分頁列要切回聊天的某個分頁
     var want = ''; try { want = sessionStorage.getItem('warmth.chat.tab') || ''; sessionStorage.removeItem('warmth.chat.tab'); } catch (e) { want = ''; }
     setTab(panes[want] ? want : 'inbox');
+    // If the fallback was already visible, unmount its rows now.
+    const wasClassic = !inst.__wxInbox;
+    inst.__wxInbox = true;
+    if (wasClassic) W.refresh();
     playIntro();
   });
 })();

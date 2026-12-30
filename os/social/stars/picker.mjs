@@ -1,11 +1,12 @@
 import { el, div, span, small, button, primary, input, icon, action, toast } from '../ui.mjs';
-import { risky } from '../echo.mjs';
+import { risky } from '../safety.mjs';
 import { bar, field, check, selected, quiet, soft, drop, opt, area } from './ui.mjs';
 import {
   maxInterests as max,
   category,
   tags,
   searchTags,
+  warmSearch,
   popular,
   selection,
   selectionKey,
@@ -93,6 +94,7 @@ const privateView = (t) => (t.friends ? '雙向好友' : t.show ? '星友卡訪�
 const canMatch = (t) => !personal(t.id) && t.phase !== 2 && !t.friends;
 
 export function renderPicker(ctx, options = {}, pending, saveProfile) {
+  warmSearch();
   const { main, workspace, api, preview, close } = ctx;
   const base = api.profile;
   const draft = pending || structuredClone(base);
@@ -133,7 +135,21 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
   const footer = div('tg-shortcuts');
   const createBox = div('tg-create');
   const done = button('tg-done', '', commit);
-  const find = (id) => items.find((t) => t.id === id) || items.find((t) => matches(t, id));
+  // The picker can show hundreds of results next to 50 selected interests.
+  // Normalize each selection once per edit, not once per result per item.
+  const selectedIds = new Map();
+  const selectedKeys = new Map();
+  const pickedNodes = new WeakMap();
+  function indexSelection() {
+    selectedIds.clear();
+    selectedKeys.clear();
+    for (const item of items) {
+      selectedIds.set(item.id, item);
+      const key = selectionKey(item.id);
+      if (!selectedKeys.has(key)) selectedKeys.set(key, item);
+    }
+  }
+  const find = (id) => selectedIds.get(id) || selectedKeys.get(selectionKey(id));
   const cleanup = new AbortController();
   const signal = cleanup.signal;
   workspace.addEventListener('scroll', scrollTools, { passive: true, signal });
@@ -218,12 +234,19 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
     pin.classList.toggle('all-picked', expanded);
   }
   function selectedChip(t) {
+    const title = tr(levels[t.level]) + ' · ' + tr(privateView(t));
+    const cached = pickedNodes.get(t);
+    if (cached?.locale === language()) {
+      cached.chip.title = title;
+      return cached.chip;
+    }
     const label = nameOf(t);
     const editButton = button('tg-name', tr('編輯') + ' ' + label, () => edit(t), '#' + label);
     const remove = button('tg-remove', tr('移除') + ' ' + label, () => toggle(t.id), icon('x', 14));
     const chip = span('st-chip selected-tag', editButton, remove);
     chip.dataset.picked = t.id;
-    chip.title = tr(levels[t.level]) + ' · ' + tr(privateView(t));
+    chip.title = title;
+    pickedNodes.set(t, { chip, locale: language() });
     chip.draggable = true;
     chip.ondragstart = (e) => {
       dragging = t;
@@ -245,15 +268,16 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
   }
   function update(added, removed) {
     if (removed) dismissLimit?.();
-    count();
-    const old = new Map(
-      Array.from(picks.querySelectorAll('[data-picked]'), (node) => [
-        node.dataset.picked,
-        node.getBoundingClientRect(),
-      ]),
-    );
+    const reposition = !added && !reduced();
+    const old = new Map();
+    if (reposition) {
+      for (const node of picks.querySelectorAll('[data-picked]'))
+        old.set(node.dataset.picked, node.getBoundingClientRect());
+    }
     const was = picks.scrollTop;
-    if (removed && !reduced()) {
+    indexSelection();
+    count();
+    if (removed && reposition) {
       const original = [...picks.children].find((node) => node.dataset.picked === removed.id);
       if (original) {
         const rect = old.get(removed.id),
@@ -274,21 +298,30 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
       }
     }
     const portion = expanded ? items : items.slice(0, 5);
-    picks.replaceChildren(...(portion.length ? portion.map(selectedChip) : [small(tr('尚未選擇'))]));
+    const nodes = portion.length ? portion.map(selectedChip) : [small(tr('尚未選擇'))];
     if (items.length > portion.length) {
       const more = button('tg-count', '+' + (items.length - portion.length), () => {
         expanded = true;
         update();
       });
       more.setAttribute('aria-description', tr('展開我的興趣'));
-      picks.append(more);
-      if (added) spring(more);
+      nodes.push(more);
     }
+    // Remove stale chips first, so a deletion doesn't detach every
+    // surviving chip to the right of it or disturb their keyboard focus.
+    const keep = new Set(nodes);
+    for (const node of [...picks.children]) if (!keep.has(node)) node.remove();
+    nodes.forEach((node, i) => {
+      const current = picks.children[i];
+      if (node !== current) picks.insertBefore(node, current || null);
+    });
+    if (added && items.length > portion.length) spring(picks.lastElementChild);
     picks.scrollTop = added ? picks.scrollHeight : was;
+    const sameOffset = reposition && was === picks.scrollTop;
     for (const node of picks.querySelectorAll('[data-picked]')) {
       const rect = old.get(node.dataset.picked);
       if (added && node.dataset.picked === added.id) spring(node);
-      if (!added && rect && was === picks.scrollTop) {
+      if (sameOffset && rect) {
         const box = node.getBoundingClientRect();
         const x = rect.left - box.left,
           y = rect.top - box.top;

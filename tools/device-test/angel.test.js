@@ -1769,7 +1769,7 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", action/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261221slots/.test(html) && /angel\/angel\.css\?v=20261222myday/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261221slots/.test(html) && /angel\/angel\.css\?v=20261230sora/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
     const worker=fs.readFileSync(path.join(t.root,'sw.js'),'utf8');
     const angelAssets=[...html.matchAll(/(?:href|src)="(angel\/[^"?]+\.(?:js|css)\?v=[^"]+)"/g)].map(m=>'os/'+m[1]);
     t.ok(angelAssets.length>=10&&angelAssets.every(p=>worker.includes(JSON.stringify(p))),'Angel.html 的每個版本化腳本和樣式都使用與離線快取相同的網址');
@@ -2043,7 +2043,7 @@ module.exports = async function (t) {
     t.ok(/const result=D\.db\.tx\(write\);[\s\S]*await raw\.flush\(\);[\s\S]*return render\(c,result\);/.test(commit), '活動寫入先執行交易，等儲存完成才回應');
     t.ok(/t\.post\("\/api\/an\/event\/:id\/time", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
     t.ok(/t\.post\("\/api\/an\/event\/:id\/checkin", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.checkIn/.test(app) && /commitActivity\(c,D,\(\)=>N\.write\(D,input\),render,input\?\.event/.test(app), '發起活動和報到也要完成交易和儲存');
-    t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261222myday/.test(html), '活動分頁載入有出席功能的版本');
+    t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261230sora/.test(html), '活動分頁載入有出席功能的版本');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
   }
@@ -2256,7 +2256,7 @@ module.exports = async function (t) {
       t.ok(new RegExp(r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', wrap\\(async[\\s\\S]{0,200}D\\.db\\.tx\\(').test(app), '路由包在交易裡：' + r);
     t.ok(/t\.post\("\/api\/an\/rooms\/:id\/book"[\s\S]{0,300}signal: c\.req\.raw\.signal/.test(app) && /angel_book: "ANGEL\.NET 讀書會"/.test(app), '請成員聊聊的請求取消會傳下去；用量頁有「ANGEL.NET 讀書會」');
     t.ok((rk3.match(/say\(D, /g) || []).length === 1 && /gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(rk3) && !/Math\.random|templates/.test(rk3), '讀書會只有一個寫入點（gen=ai＋basis），沒有範本句和亂數');
-    t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261222myday/.test(html), '讀書會頁載入新版社團程式與既有樣式');
+    t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261230sora/.test(html), '讀書會頁載入新版社團程式與既有樣式');
   }
 
   // ---------- K4b：舊版社團搬到新版（不刪舊功能） ----------

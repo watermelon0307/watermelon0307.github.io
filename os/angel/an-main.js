@@ -8,8 +8,7 @@
   'use strict';
   var AN = window.AN, W = AN.W, esc = AN.esc, svg = AN.svg, IC = AN.IC, S = AN.S;
   // 分頁只由這裡決定（其他功能不自己加分頁）。「直播」分頁有三個子頁：直播・電台・深夜故事。
-  // 子頁要等功能真的做好，由那個功能呼叫 AN.addSub('live', 'fm', { render(el) → Promise }) 登記；一個都沒登記時整個「直播」分頁不出現，
-  // 登記了幾個就只放那幾個的按鈕（還沒做的不放）。
+  // 聊天內的角色動態不先啟動電台、音訊和直播。分頁和房間連結共用同一次載入。
   var TABS = [['feed', '動態', IC.feed], ['follow', '追蹤', IC.follow], ['comm', '社群', IC.comm],
     ['live', '直播', IC.live, [['live', '直播'], ['fm', '電台'], ['night', '深夜故事']]],
     ['events', '事件', IC.event], ['people', '帳號', IC.people]];
@@ -17,7 +16,58 @@
   var nav = document.getElementById('annav'), banner = document.getElementById('anbanner'), stat = document.getElementById('anstat'), dot = document.getElementById('andot');
   var fab = AN.root.querySelector('.an-fab'), bell = AN.root.querySelector('[data-a="notes"]'), meBtn = document.getElementById('anme');
   var noop = function () {};
-  function subsOf(t) { return t[3] ? t[3].filter(function (x) { return SUBS[t[0] + ':' + x[0]]; }) : null; }
+  const liveAssets = document.getElementById('an-live-assets')?.content;
+  const loaded = new Map();
+  let mediaReady = !liveAssets, mediaPending;
+  function loadAsset(source) {
+    const script = source.localName === 'script';
+    const url = script ? source.getAttribute('src') : source.getAttribute('href');
+    if (!loaded.has(url)) loaded.set(url, new Promise((resolve, reject) => {
+      const node = document.createElement(script ? 'script' : 'link');
+      if (script) node.src = url;
+      else { node.rel = 'stylesheet'; node.href = url; }
+      node.onload = () => resolve();
+      node.onerror = () => {
+        node.remove();
+        loaded.delete(url);
+        reject(new Error('無法載入直播與電台，請檢查網路再試一次。'));
+      };
+      document.head.append(node);
+    }));
+    return loaded.get(url);
+  }
+  function ensureMedia() {
+    if (mediaReady) return Promise.resolve();
+    if (mediaPending) return mediaPending;
+    // Download in parallel, execute in dependency order. Retrying a failed
+    // asset must not install a second set of player or visibility handlers.
+    const scripts = Array.from(liveAssets.querySelectorAll('script'));
+    const hints = scripts.slice(1).map(source => {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = source.getAttribute('src');
+      document.head.append(link);
+      return link;
+    });
+    const styles = Array.from(liveAssets.querySelectorAll('link'), loadAsset);
+    const install = async () => { for (const source of scripts) await loadAsset(source); };
+    mediaPending = Promise.all([...styles, install()]).then(() => {
+      if (!AN.room || !AN.fm || !SUBS['live:live']) throw new Error('直播與電台尚未就緒。');
+      mediaReady = true;
+    }).finally(() => {
+      hints.forEach(link => link.remove());
+      mediaPending = null;
+    });
+    return mediaPending;
+  }
+  function subsOf(t) {
+    if (!t[3]) return null;
+    // The template declares the lazy route. Once loaded, honor actual
+    // registrations (including a player withdrawing its last subpage).
+    if (t[0] === 'live' && !mediaReady) return t[3].slice(0, 1);
+    return t[3].filter(function (x) { return SUBS[t[0] + ':' + x[0]]; });
+  }
   function shownTabs() { return TABS.filter(function (t) { var l = subsOf(t); return !l || l.length; }); }
   function tabOf(id) { return shownTabs().find(function (t) { return t[0] === id; }) || null; }
 
@@ -58,7 +108,7 @@
     if (o === null) delete SUBS[tab + ':' + id];   // 功能關掉時拿掉（最後一個拿掉，「直播」分頁就不見，正在看的回到動態）
     else if (!o || typeof o.render !== 'function') return false;
     else SUBS[tab + ':' + id] = o;
-    if (navPainted) { var was = S.tab; paintNav(); if (S.tab !== was) { saved.delete(was); render(S.tab); } else if (S.tab === tab) render(tab); }
+    if (navPainted && (tab !== 'live' || mediaReady)) { var was = S.tab; paintNav(); if (S.tab !== was) { saved.delete(was); render(S.tab); } else if (S.tab === tab) render(tab); }
     return true;
   };
   // 比這支早載入的子頁（an-core.js 先排隊）在這裡補登記；之後才記得上次看的分頁
@@ -70,8 +120,11 @@
   if (W.nestParent !== 'Main' && W.nestParent !== 'Social') {
     try { var t0 = sessionStorage.getItem('an:tab'); if (tabOf(t0)) S.tab = t0; } catch (e) { /* 略過 */ }
   }
-  function renderSubs(tab, el) {
-    var t = tabOf(tab), list = subsOf(t) || [];
+  async function renderSubs(tab, el) {
+    const current = seq;
+    if (tab === 'live') await ensureMedia();
+    if (current !== seq || S.tab !== tab || !W.isCurrentProfile()) return;
+    var t = tabOf(tab), list = t && subsOf(t) || [];
     if (!list.length) { el.innerHTML = AN.empty('這一頁還沒開放', '回到其他分頁看看。'); return Promise.resolve(); }
     var cur = list.some(function (x) { return x[0] === sub[tab]; }) ? sub[tab] : list[0][0];
     sub[tab] = cur;
@@ -99,6 +152,34 @@
   const saved=new Map();
   AN.invalidateTabs=()=>saved.clear();
   function timeline(tab){return tab==='feed' || tab==='follow';}
+  // At desktop widths, use only public AI authors already in the current
+  // timeline. Never query the roster, inspect drafts or duplicate post text.
+  const recent = document.getElementById('anrecent');
+  const wide = window.matchMedia?.('(min-width: 1180px)');
+  function paintRecent() {
+    if (!recent) return;
+    const authors = new Map();
+    if (wide?.matches && timeline(S.tab) && W.isCurrentProfile()) {
+      const list = AN.main.querySelector(':scope > .an-list');
+      for (const row of list?.children || []) {
+        const post = AN.POSTS.get(row.dataset.post), a = post?.author;
+        if (post?.vis !== 'public' || !a?.ai || !a.id || a.id === 'me' || a.sys || a.gone || authors.has(a.id)) continue;
+        authors.set(a.id, a);
+        if (authors.size === 5) break;
+      }
+    }
+    recent.hidden = !authors.size;
+    if (!authors.size) {
+      if (recent.firstChild) recent.replaceChildren();
+      return;
+    }
+    recent.innerHTML = '<h2>' + svg(IC.comm) + '最近發文的角色</h2>' + Array.from(authors.values(), a =>
+      '<button type="button" data-a="profile" data-id="' + esc(a.id) + '">' + AN.av(a, 40) +
+      '<span class="an-recent-copy"><span class="an-who">' + AN.name(a) + '</span>' +
+      (a.handle ? '<small>' + esc(a.handle) + '</small>' : '') + '</span>' + svg(IC.chev) + '</button>'
+    ).join('');
+  }
+  wide?.addEventListener?.('change', paintRecent);
   function setTab(t) {
     if (!tabOf(t)) return;
     if(t===S.tab) { AN.main.scrollTo({top:0,behavior:AN.reduce()?'auto':'smooth'}); return; }
@@ -111,6 +192,7 @@
       saved.set(S.tab,{fragment,top,stamp:Date.now()});
     }
     S.tab = t;
+    if (recent) recent.hidden = true;
     try { sessionStorage.setItem('an:tab', t); } catch (e) { /* 略過 */ }
     nav.querySelectorAll('[role="tab"]').forEach(function (b) { var on = b.getAttribute('data-tab') === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
     AN.main.setAttribute('aria-labelledby', 'an-tab-' + t);
@@ -120,6 +202,7 @@
     if(prior && Date.now()-prior.stamp<300000){
       AN.main.replaceChildren(prior.fragment);
       AN.main.scrollTop=prior.top;
+      paintRecent();
       AN.watchFeed(true);
       return;
     }
@@ -162,6 +245,7 @@
       AN.worldRendered?.(el,tab);
       AN.watchFeed(true);
       AN.pruneFeed(Array.from(saved.values(),value=>value.fragment));
+      paintRecent();
       return true;
     }).catch(function (e) {
       if (my !== seq) return;
@@ -418,6 +502,23 @@
       if(resolvingVisit===box)box.innerHTML=visitGone;
     }finally{if(resolvingVisit===box)resolvingVisit=null;}
   }
+  async function enterRoom(id) {
+    if (mediaReady) return AN.openRoom(id);
+    const box = AN.panel({ title: '直播', aside: true, key: 'loading-room', body: AN.skel(1) });
+    const here = () => box.isConnected && (AN.aside.contains(box) ? !AN.aside.hidden : AN.sheetOpen())
+      && W.isCurrentProfile();
+    try {
+      await ensureMedia();
+      if (!here()) return;
+      if (AN.aside.contains(box)) AN.closeAside();
+      else AN.closeSheet(true, true);
+      if (active()) AN.openRoom(id);
+    } catch (err) {
+      if (!here()) return;
+      box.innerHTML = AN.fail(err, 'retry-room');
+      box.querySelector('[data-a="retry-room"]')?.addEventListener('click', () => openLink({kind:'room', id}), {once:true});
+    }
+  }
   function openLink(l) {
     if (!l) return;
     // 先收起疊著的抽屜、側欄：返回一次就回到分頁，不會退到之前看到一半的東西（發文草稿另外存著，不會丟）
@@ -432,8 +533,8 @@
     else if (l.kind === 'account') { if (l.bad) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); else AN.openProfile(l.id); }
     else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id, l); }
     else if (l.kind === 'room') {
-      // 直播間由 an-room.js 的 AN.openRoom 打開（RL2）；那個檔沒載入時照實說還沒開放（不放假的直播間、不放按鈕）
-      if (!l.bad && typeof AN.openRoom === 'function') AN.openRoom(l.id);
+      if (!l.bad && liveAssets) void enterRoom(l.id);
+      else if (!l.bad && typeof AN.openRoom === 'function') AN.openRoom(l.id);
       else AN.panel({ title: '直播', aside: true, key: 'room', body: l.bad ? AN.gone('bad') : '<div class="an-state an-gone" data-gone="room">' + svg(IC.live) + '<h3>直播還沒開放</h3><p>這個連結指到 ANGEL.NET 的直播間。直播還在做，上線之後同一個連結就打得開。</p></div>' });
     }
   }
@@ -484,6 +585,9 @@
     return;
   }
   AN.main.innerHTML = AN.skel(3);
+  // Standalone players also expose the room API to the OS before the
+  // first tab selection. In-chat entries wait for an explicit request.
+  if (!W.nested) ensureMedia().catch(noop);
   S.firstTick = true;
   refreshHome().then(function (h) {
     if (h.seeded) { render(S.tab, true,h); planTick(); booted = true; openPending(); return; }

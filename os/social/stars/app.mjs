@@ -12,21 +12,19 @@ import {
   row,
   toast,
   markTab,
+  loadingStatus,
   enterPage,
 } from '../ui.mjs';
-import { tr } from './tag-language.mjs';
 import {
   planets,
   maxInterests,
   category,
   suggestions,
   preferred,
-  displayTag,
+  titleOf,
   tagKey,
-  searchTags,
   personal,
-} from './catalog.mjs';
-import { keepsakes, clearKeepsakes } from './library.mjs';
+} from './planets.mjs';
 import { client } from './service.mjs';
 import {
   note,
@@ -48,22 +46,98 @@ import {
   audience,
   question,
 } from './ui.mjs';
-import { interests, editProfile } from './interests.mjs';
-import {
-  board,
-  community,
-  compose,
-  feed,
-  mail,
-  party,
-  editWorld,
-  postView,
-  conversation,
-  events,
-} from './boards.mjs';
-import { people, letters, otherCard } from './people.mjs';
-import { rooms } from './rooms.mjs';
-import { topics, topic } from './topics.mjs';
+// Keep route modules shared across visits, never the account, page or draft.
+let catalog;
+async function loadTags() {
+  return (catalog ??= await import('./catalog.mjs'));
+}
+// Start the editor and its static dependencies together on intent. Without
+// these hints the deepest picker module needs four network round trips.
+const loadEditor = () =>
+  Promise.all([
+    import('./interests.mjs'),
+    import('./picker.mjs'),
+    loadTags(),
+    import('./work-picker.mjs'),
+    import('./tag-language.mjs'),
+    import('./tag-words.mjs'),
+  ]);
+function interestButton(ctx) {
+  const btn = action('tags', '你的興趣', () => ctx.open('interests'));
+  let warming = false;
+  const warm = () => {
+    if (warming || !ctx.valid() || navigator.connection?.saveData) return;
+    warming = true;
+    loadEditor().catch(() => {});
+  };
+  // A newly opened panel can land under a stationary cursor. Only warm
+  // the editor on a real movement, keyboard focus or a press.
+  if (matchMedia('(any-hover: hover)').matches)
+    btn.addEventListener('pointermove', warm, { once: true, passive: true });
+  btn.addEventListener('pointerdown', warm, { once: true, passive: true });
+  btn.addEventListener('focus', warm, { once: true });
+  return btn;
+}
+async function editWorld(ctx) {
+  try {
+    const boards = await import('./boards.mjs');
+    if (ctx.valid()) boards.editWorld(ctx);
+  } catch {
+    if (ctx.valid()) toast('暫時無法開啟，請再試一次。');
+  }
+}
+class PageLoadError extends Error {}
+async function pageHandler(name) {
+  switch (name) {
+    case 'home':
+      return home;
+    case 'match':
+      return matching;
+    case 'explore':
+    case 'planets':
+      await loadTags();
+      return (v) => explore(v, name === 'planets');
+    case 'interests': {
+      const [editor] = await loadEditor();
+      return editor.interests;
+    }
+    case 'profile': {
+      const [editor] = await Promise.all([import('./interests.mjs'), import('./workshop.mjs')]);
+      return editor.editProfile;
+    }
+    case 'me': {
+      const [library, boards] = await Promise.all([
+        import('./library.mjs'),
+        import('./boards.mjs'),
+        loadTags(),
+      ]);
+      return (v) => me(v, library, boards);
+    }
+    case 'people':
+    case 'inbox':
+    case 'person': {
+      const module = await import('./people.mjs');
+      return { people: module.people, inbox: module.letters, person: module.otherCard }[name];
+    }
+    case 'topics':
+    case 'topic':
+      return (await import('./topics.mjs'))[name];
+    case 'rooms':
+      return (await import('./rooms.mjs')).rooms;
+    case 'world':
+    case 'post':
+    case 'chat':
+    case 'feed':
+    case 'mail':
+    case 'compose':
+    case 'party':
+    case 'events': {
+      const boards = await import('./boards.mjs');
+      const key = { world: 'community', post: 'postView', chat: 'conversation' }[name] || name;
+      return boards[key];
+    }
+  }
+}
 
 const nav = [
   ['home', '首頁', 'orbit'],
@@ -245,7 +319,7 @@ function home(ctx) {
   main.replaceChildren(
     ctx.heading(
       'ANGEL.NET',
-      action('tags', '你的興趣', () => ctx.open('interests')),
+      interestButton(ctx),
       action('bell', '星友消息', () => ctx.open('inbox', 'notice')),
     ),
     div(
@@ -292,6 +366,7 @@ const themed = [
 ];
 const previousNames = { music: '耳機裡的世界', acg: '放映社的窗邊' };
 function explore(ctx, all = false) {
+  const { searchTags, displayTag } = catalog;
   const { api, main, open, section } = ctx;
   const field = input('搜尋星球、類別或興趣', '', 50, 'search');
   field.enterKeyHint = 'search';
@@ -419,7 +494,7 @@ function myLabels(ctx, limit = 6, rail = false) {
   const paint = () => {
     chips.replaceChildren(
       ...tags.slice(0, all ? tags.length : limit).map((t) => {
-        const value = displayTag(t.id);
+        const value = catalog?.displayTag(t.id) ?? titleOf(t.id);
         return button(
           'st-tag',
           (rail ? '管理興趣 ' : '調整興趣 ') + value,
@@ -444,9 +519,16 @@ function myLabels(ctx, limit = 6, rail = false) {
     if (!rail && !tags.length) chips.append(soft('新增興趣', () => ctx.open('interests'), 'plus'));
   };
   paint();
+  if (rail && !catalog && tags.length) {
+    loadTags()
+      .then(() => {
+        if (ctx.valid() && chips.isConnected) paint();
+      })
+      .catch(() => {});
+  }
   return chips;
 }
-function me(ctx) {
+function me(ctx, { keepsakes, clearKeepsakes }, { board }) {
   const { api, main, preview, go, select, open } = ctx;
   const p = api.profile;
   const mine = keepsakes(ctx);
@@ -588,6 +670,7 @@ function me(ctx) {
 }
 function side(ctx) {
   const { api, rail } = ctx;
+  if (!ctx.wide.matches) return rail.replaceChildren();
   const p = api.profile;
   rail.replaceChildren(
     div(
@@ -729,7 +812,9 @@ function destinations(ctx, id) {
 export function mount(host) {
   const api = client(host);
   const homeBack = host.chatEntry
-    ? host.W.nestParent === 'Angel' ? '返回角色動態' : '返回聊天'
+    ? host.W.nestParent === 'Angel'
+      ? '返回角色動態'
+      : '返回聊天'
     : '返回好友';
   const { main, workspace, sidebar, valid, preview, L, sheet, close, dialog } = host;
   const stack = [];
@@ -872,6 +957,7 @@ export function mount(host) {
     changed: (v) => {
       dirty = v;
     },
+    wide: matchMedia('(min-width: 911px)'),
     railRefresh: () => side(ctx),
     heading: (title, ...actions) =>
       el(
@@ -911,7 +997,7 @@ export function mount(host) {
     resumePage = null;
   }
   function confirm(fn) {
-    const label = active?.name === 'interests' ? tr : (s) => s;
+    const label = active?.name === 'interests' && catalog ? catalog.tr : (s) => s;
     if (dirty)
       return host.ask(
         label('捨棄未儲存的變更？'),
@@ -986,39 +1072,18 @@ export function mount(host) {
       };
       paintNav();
       side(view);
-      const handler = {
-        home,
-        explore,
-        planets: (v) => explore(v, true),
-        world: community,
-        interests,
-        profile: editProfile,
-        match: matching,
-        inbox: letters,
-        people,
-        person: otherCard,
-        me,
-        feed,
-        mail,
-        topics,
-        topic,
-        post: postView,
-        compose,
-        party,
-        chat: conversation,
-        events,
-        rooms,
-      }[name];
-      main.replaceChildren(note('正在載入…'));
+      main.replaceChildren(loadingStatus());
       workspace.scrollTop = 0;
       return Promise.resolve()
         .then(async () => {
           if (!live()) return;
-          if (name === 'me' && (preview || method !== 'replace')) {
-            await api.stars();
-            if (!live()) return;
-            side(view);
-          }
+          const refreshProfile = name === 'me' && (preview || method !== 'replace');
+          const route = pageHandler(name).catch(() => {
+            throw new PageLoadError();
+          });
+          const [handler] = await Promise.all([route, refreshProfile && api.stars()]);
+          if (!live()) return;
+          if (refreshProfile) side(view);
           const action = handler ? handler(view, data, pending) : destinations(view, name);
           if (live()) enterPage(main, direction);
           return action;
@@ -1027,11 +1092,27 @@ export function mount(host) {
           if (live() && scroll) workspace.scrollTop = scroll;
         })
         .catch((error) => {
-          if (live())
-            main.replaceChildren(
-              ctx.heading('ANGEL.NET'),
-              empty('暫時無法開啟', error.message || '請確認網路。', soft('重試', ctx.refreshPage)),
-            );
+          if (!live()) return;
+          // Reuse the existing document if the browser allows a network
+          // retry. A cached module error needs a fresh document on WebKit.
+          const unavailable = error instanceof PageLoadError;
+          const retry = async () => {
+            try {
+              await pageHandler(name);
+            } catch {
+              if (live()) host.reloadStars(name);
+              return;
+            }
+            if (live()) ctx.refreshPage();
+          };
+          main.replaceChildren(
+            ctx.heading('ANGEL.NET'),
+            empty(
+              '暫時無法開啟',
+              unavailable ? '頁面未能載入，請確認網路後重試。' : error.message || '請確認網路。',
+              soft('重試', unavailable ? retry : ctx.refreshPage),
+            ),
+          );
         });
     });
   }
@@ -1055,6 +1136,10 @@ export function mount(host) {
     resumePage?.();
     if (!refreshInbox) checkInvites();
   };
+  const resizeRail = () => {
+    if (valid() && ready) side(ctx);
+  };
+  ctx.wide.addEventListener('change', resizeRail);
   document.addEventListener('visibilitychange', visibility);
   document.addEventListener('wos:hidden', pause);
   document.addEventListener('wos:covered', pause);
@@ -1107,6 +1192,7 @@ export function mount(host) {
       ++noticeVersion;
       clearTimeout(inviteTimer);
       stack.length = 0;
+      ctx.wide.removeEventListener('change', resizeRail);
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('wos:hidden', pause);
       document.removeEventListener('wos:covered', pause);

@@ -2,7 +2,7 @@ import { el, div, span, small, button, icon, primary, input } from '../ui.mjs';
 import { faceArt } from './portrait.mjs';
 import { cottage } from './cottage.mjs';
 import { tint, rooms as layouts } from './outfit.mjs';
-import { symbols, coverIds, category, titleOf, planets } from './catalog.mjs';
+import { symbols, coverIds, category, titleOf, planets } from './planets.mjs';
 export const note = (text) => el('p', 'st-note', text);
 export const tag = (text, extra = '') => span('st-tag ' + extra, text);
 export const title = (text, sub) => div('st-caption', el('h2', '', text), sub && small(sub));
@@ -194,8 +194,9 @@ export const question = () =>
   dailyQuestions[Math.floor((Date.now() + 8 * 3600000) / 86400000) % dailyQuestions.length];
 export async function readyStyles() {
   const href = new URL('./universe.css', import.meta.url).href;
-  let sheet = document.querySelector('link[href="' + href + '"]');
-  if (sheet?.sheet) return;
+  let sheet = document.querySelector('link[rel=stylesheet][href="' + href + '"]');
+  // WebKit can expose a pending CSSStyleSheet before it reports a failure.
+  if (sheet?.sheet && !sheet.hasAttribute('data-pending')) return;
   if (!sheet) {
     sheet = document.createElement('link');
     sheet.rel = 'stylesheet';

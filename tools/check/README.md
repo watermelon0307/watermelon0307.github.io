@@ -34,6 +34,8 @@ node tools/perf-test/window-cost.e2e.mjs # 三格和四格快取、單次使用�
 node tools/perf-test/library-input.e2e.mjs # 鍵盤、觸控、重複點擊與關閉後還原焦點
 node tools/perf-test/tab-swap.e2e.mjs # 分頁訊號、取消、框架重用、世界書重試和載入逾時
 node tools/perf-test/motion.e2e.mjs # 轉場模式、按壓、滑動取消及減少動態
+node tools/check/angel-inbox.e2e.mjs # 聊天內的角色動態、發文與留言草稿、桌面側欄、50 項興趣
+node tools/check/angel-speed.e2e.mjs # 大型對話列表、延後載入、斷線重試、背景暫停與基本介面後備
 node tools/perf-test/chat-launch.e2e.mjs # 延遲與缺件時的聊天介面、好友模組順序、角色與好友篩選、首批資料和重試按鈕
 ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs # 八個對話框、捲動位置和雙方頭像裝飾
 node tools/perf-test/notes-pages.e2e.mjs # 搜尋、分頁、卡片與清單、末頁刪除、儲存與直接開啟

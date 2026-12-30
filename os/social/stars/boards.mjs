@@ -29,7 +29,7 @@ import {
 } from './ui.mjs';
 import { profileActions, invite, personRow } from './people.mjs';
 import { rooms } from './rooms.mjs';
-import { risky } from '../echo.mjs';
+import { risky } from '../safety.mjs';
 
 const kinds = {
   post: '文字動態',

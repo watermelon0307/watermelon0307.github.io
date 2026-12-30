@@ -5,6 +5,11 @@ export function el(tag, cls, ...nodes) {
   e.append(...nodes.flat(Infinity).filter((n) => n !== undefined && n !== null && n !== false));
   return e;
 }
+export function loadingStatus(label = '正在載入…') {
+  const status = el('p', 'social-loading', label);
+  status.setAttribute('role', 'status');
+  return status;
+}
 export const div = (cls, ...nodes) => el('div', cls, ...nodes);
 export const span = (cls, ...nodes) => el('span', cls, ...nodes);
 export const small = (text) => el('small', '', text);
@@ -90,9 +95,9 @@ export function form(field, label, fn) {
   };
   return f;
 }
-const toastBox = document.querySelector('#toast');
 let timer;
 export function toast(message) {
+  const toastBox = document.querySelector('#toast');
   const dlg = document.querySelector('dialog');
   (dlg.open ? dlg : document.querySelector('#social')).append(toastBox);
   toastBox.textContent = message;

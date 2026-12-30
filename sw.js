@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-30-v11020-motion";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-30-v11021-sora";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -88,8 +88,8 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",165844,"5f93c6f3d169fa0778cc14da8937a2459627d3c78521bb5d515b7450e5e1b48f"],
-  ["os/bridge.css",27936,"23a6c519a14973b580d51d222e7f70188484f13dd95e9bb6eb7921dad3884693"],
+  ["os/bridge.js",166335,"a9940a57d8fc44a9f06fd8150603e1a8cc4e2cb27845b82c3b986dfe197633c4"],
+  ["os/bridge.css",28909,"16ff31539ff6593d1063894ca40ed07a1c49f1c091eeb5d3880968a0aecff7f4"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12836,"439cbe531859f895d08de7074b134eacff0d506e72e7b0be0be217b1978359a6"],
@@ -202,12 +202,12 @@ const PORTRAIT_FILES = [
 const ANGEL_PORTRAITS = PORTRAIT_FILES.map(row=>row[0]);
 const PORTRAIT_PINS = new Map(PORTRAIT_FILES.map(row=>[new URL(row[0], SCOPE).href,row]));
 const ANGEL_BUNDLE = [
-  "os/Angel.html", ...ANGEL_PORTRAITS, "os/ncm-client.js", "os/angel/angel.css?v=20261222myday",
+  "os/Angel.html", ...ANGEL_PORTRAITS, "os/ncm-client.js", "os/angel/angel.css?v=20261230sora",
   "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs","os/air/offline-story.mjs","os/air/original.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261222myday", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs","os/angel/partners.mjs", "os/angel/relay.mjs", "os/angel/relay-engine.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261221dial",
-  "os/angel/an-space.js?v=20261223works", "os/angel/an-works.js", "os/angel/an-works.css", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit"
+  "os/angel/an-space.js?v=20261223works", "os/angel/an-works.js", "os/angel/an-works.css", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261230sora"
 ];
 // 聊天朗讀和 ANGEL FM 共用外殼的播放程式。用過其中一個入口時，
 // 換版前就要備好程式，不能等到下次連網。音檔及角色資料不在此清單。
@@ -289,7 +289,7 @@ const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
 // Only re-open the public Social client after a visit. Never cache account RPC responses.
-const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/echo.mjs","os/social/echo-keys.mjs","os/social/echo-voice.mjs","os/social/echo-worklet.js","os/social/stars/app.mjs","os/social/stars/boards.mjs","os/social/stars/catalog.mjs","os/social/stars/cottage.mjs","os/social/stars/directory.mjs","os/social/stars/duet.mjs","os/social/stars/interests-data.mjs","os/social/stars/interests.mjs","os/social/stars/library.mjs","os/social/stars/outfit.mjs","os/social/stars/people.mjs","os/social/stars/picker.mjs","os/social/stars/portrait.mjs","os/social/stars/reconcile.mjs","os/social/stars/rooms.mjs","os/social/stars/service.mjs","os/social/stars/stage-voice.mjs","os/social/stars/stage.mjs","os/social/stars/tag-language.mjs","os/social/stars/tag-words.mjs","os/social/stars/topics.mjs","os/social/stars/ui.mjs","os/social/stars/universe.css","os/social/stars/work-picker.mjs","os/social/stars/workshop.mjs","os/social/stars/art/atlas.webp","os/social/stars/art/covers.webp","os/social/stars/art/extra.webp","os/social/stars/art/moments.svg","os/social/stars/art/nocturne.webp","os/social/stars/art/voyage.webp","os/social/radio.svg","os/social/cat.svg","icons/icon-96.png"];
+const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/safety.mjs","os/social/echo.mjs","os/social/echo-keys.mjs","os/social/echo-voice.mjs","os/social/echo-worklet.js","os/social/stars/app.mjs","os/social/stars/boards.mjs","os/social/stars/planets.mjs","os/social/stars/catalog.mjs","os/social/stars/cottage.mjs","os/social/stars/directory.mjs","os/social/stars/duet.mjs","os/social/stars/interests-data.mjs","os/social/stars/interests.mjs","os/social/stars/library.mjs","os/social/stars/outfit.mjs","os/social/stars/people.mjs","os/social/stars/picker.mjs","os/social/stars/portrait.mjs","os/social/stars/reconcile.mjs","os/social/stars/rooms.mjs","os/social/stars/service.mjs","os/social/stars/stage-voice.mjs","os/social/stars/stage.mjs","os/social/stars/tag-language.mjs","os/social/stars/tag-words.mjs","os/social/stars/topics.mjs","os/social/stars/ui.mjs","os/social/stars/universe.css","os/social/stars/work-picker.mjs","os/social/stars/workshop.mjs","os/social/stars/art/atlas.webp","os/social/stars/art/covers.webp","os/social/stars/art/extra.webp","os/social/stars/art/moments.svg","os/social/stars/art/nocturne.webp","os/social/stars/art/voyage.webp","os/social/radio.svg","os/social/cat.svg","icons/icon-96.png"];
 // Public, locally scripted onboarding includes its offline art and audio.
 const GUIDE_BUNDLE = ["os/Onboarding.dc.html", ...[
   "app.mjs","icons.mjs","engine.mjs","motion.mjs","spring.mjs","mini.mjs","mini.css","sandbox.mjs","sample.mjs","shell.mjs","style.css","scripts.json",
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-30-v11020-motion";
+const STARTUP_VERSION = "2026-12-30-v11021-sora";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -788,7 +788,7 @@ const STARTUP_COPIES = [
   ["os/emoji-art.js",22499,"fb649d44e447f38262eb1a83f5bbe320363d8831bd597fb612156db5d76ffae3"],
   ["os/emoji.js",32106,"daa44511c7e5def44a62c55523c1aabbf6b49f821d0c2f30ea90bba9847b8257"],
   ["os/friends.js",10145,"a5b4d2eb9f59a8a2fb174768f7354a18780ebc0cac8e4deee3c39d4e2fbf3f25"],
-  ["os/ja-reading.js",3986,"c91e0d0f036eee1abdb99f2b971a568c04b47298a1cb43a446a4d268b9ea7bc6"],
+  ["os/ja-reading.js",4522,"9982447d7e770ef2cf42587f2f6beeb3107c3bd08ec9e0139d6d1fd3e0e28553"],
   ["os/lumina/lumina-icon-256.webp",5460,"f23783f5fa8c5e4da560f205279333c6a21c95a085f1c9ceda223cdb3cf9a005"],
   ["os/meituan-agent.js",27837,"a1fd2fb3478d24db8423aecba97c4e03d6e964deb5dfedf7d92552314134dd4c"],
   ["os/pet.js",3754,"2c740b35c08b409896b3b14389d434ed5f8f9f5144734d14c39b32dcaaf40ba6"],
@@ -806,8 +806,8 @@ const STARTUP_COPIES = [
   ["os/wx-liquid.js",39430,"c859edb7649e2c2bbc4858155acbdff9699c1a54471609c3d6914b807093f1f2"],
   ["os/wx-manage.js",30205,"a50c0d55d05baf9d644cad2f415eacb1f1a64094f03b7b49c25e6a5a2b31312d"],
   ["os/wx-themes.js",64544,"8bd5d2caa466680dbd72c462911bce293aabfdd3956224da10828498edcd7f39"],
-  ["os/wx.css",41861,"bf9f1f7f4c42a47bd689ed85fbdb8cbcc1053045d97f57d581c460a16fa2a567"],
-  ["os/wx.js",89020,"770061465df1bee24f54c70f515e17352cadf824cf46d809e423d22b619af1d0"],
+  ["os/wx.css",49454,"38f8844212b11ada3b4da3b4eb777e1e67692f627804df3f50edd2f4fc978a41"],
+  ["os/wx.js",89382,"c0047bb8b5b3f16754e419907e45df4e1c9390108e438663d941f6110c241973"],
   ["neon-galgame.css",7762,"da2c81878d676dfcdfafbdb99fd6339a4d2968a9b478d1ae606d4b7f123f2523"],
   ["neon-galgame.js",13218,"1e4854f7877dbac9aebdcf031b1ffa6c1477fcfdd4416708a6d2ec3f4586d8e6"],
   ["neon-iso25d.css",2888,"b547a98c89b1c8668c7947e5c83a1c84289fc8b6c95e295ff2ef8891fda82e91"],
@@ -856,7 +856,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",98126,"36bb522a48e7813927ea753d8fa746f6f674ddee8a01beb0030c02f8ba3e1a3f"];
+const ENTRY_DOCUMENT = ["index.html",98124,"beaeab70c55d1ffb9a4e36a2f8c6d4899a9f6ba21d2f3e3e353f2529ea2bc85d"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -936,20 +936,20 @@ const PATCH_FILES = [
   ["index.app.js",3730869,"0539d0679cc2c0426d0100621cd75e608f1949969f429d27c28d945cfcc809d6"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",393025,"1a57e4a98a175931bd5ba321a18354ee2b1436b09954152b5005354b516ff969"],
-  ["os/Main.dc.html",433819,"edf4d8c0bb03094fff081f0034e62375da8b5f1f2ab501d567e35fb257a92505"],
+  ["os/Main.dc.html",433742,"9836ec8c8c5d5182b10cf8f520b1b4628412f6927c439ff7a2492eaa38f8ad15"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
   ["warmth-os.js",362622,"63415da2631e739cb8e2ae619ddbc4844bc8827595f5c099c41ba9312f882a30"],
   ["os/i18n.js",256509,"67c2515c87cef4059cc5e6a7e28b103c77e916baad90840766c73251ccbe4ec7"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185748,"53a07366127ce246c7b964c6fa143db54312e2478d1864b833e551ad5ec74359"],
-  ["os/bridge.js",165844,"5f93c6f3d169fa0778cc14da8937a2459627d3c78521bb5d515b7450e5e1b48f"],
+  ["os/bridge.js",166335,"a9940a57d8fc44a9f06fd8150603e1a8cc4e2cb27845b82c3b986dfe197633c4"],
   ["yw-cloud-save.js",138729,"170ed1c4cb5c1c328933bdbc1d691a8f2913484d5aa70b94d0bd0970e2c6a529"],
   ["os/chat-menu.js",136632,"eba7ccdbce5e41f48a4e60d373e3ec17a58862653afa290c1b697993271613a2"],
-  ["os/adapt/chat.js",140621,"f85121f5300623d47de73b9330377bd06163d6134679ac1f6b8de670b195a018"],
+  ["os/adapt/chat.js",140407,"830c31a016f67b2c4bca5f0b6e2da1c0700365df5351b82cdb4194de16722239"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",129676,"d3b1b05b3c8f47eded99dae7789eada6ad077f785d38a51427c406abded9080f"],
   ["os/chat-plus.js",126131,"57967f0dbdf3f12616110ae57cd584c82bd526d8ea1d43e048c1d1e4fcaef095"],
-  ["os/chat-styles.js",118399,"dd552fd534aca03ab771ebd4c78a5aacef282368ad1e2eda321069e6955e1948"],
+  ["os/chat-styles.js",120285,"63c5d5b4e66086bbab2b8f1d6b1a5d07440a83d02792faafe85bc3921668ad39"],
   ["os/mcp.js",105637,"4a6df08840d970137bf01c5332121a584c8585667ed2b5cef44dfc5bb680e9c6"],
   ["warmth-os.css",81230,"d836b529c3831331540a79bb7c6efba8cf19aada07175a5213713e7dedbccbb9"],
   ["os/vecmem.js",98077,"6ca93323836b113e7f7e0fb262f82e64c1f023f109ff1e80a0983f98e3170b4f"],
@@ -975,7 +975,7 @@ const PATCH_FILES = [
   ["os/app-switcher.css",13056,"b2bbbfee70525cc697e192d38f39b2fb095ba0c8618a6c1a9829d1d1abfa48bc"],
   ["os/app-switcher.js",33164,"a57ebe1e2293c2b45ba5bdf020eb00cae7e6ea27c8af992dac67d7c605fc1f04"],
   ["os/badge.js",5875,"2b99b16b69cd5765b00e6ae64f5ed4758da9fcaa9193b49d9cca4a85cfa2c04a"],
-  ["os/bridge.css",27936,"23a6c519a14973b580d51d222e7f70188484f13dd95e9bb6eb7921dad3884693"],
+  ["os/bridge.css",28909,"16ff31539ff6593d1063894ca40ed07a1c49f1c091eeb5d3880968a0aecff7f4"],
   ["os/call-pill.js",15781,"bb9ca1958bf6ac1352335ee2e8478de94efaeb32fd154504cb7c9c490365e233"],
   ["os/character-theme.css",6767,"f15275c6b36dd7442b5f1c42461199fc06e625fcac30dee2d1db5215757683f6"],
   ["os/character-theme.js",9562,"fb10440ea8cd3add99c4f1cdf359f5a1706eb0d447bb4be055b6a0aa33409648"],

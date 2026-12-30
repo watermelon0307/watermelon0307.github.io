@@ -1445,7 +1445,7 @@ try {
   // Reconnects during rollback can complete an idle skin request from
   // Home, Flow or Main. Take the baseline only after the previous app
   // has loaded each selected skin using its normal stylesheet loader.
-  if (disconnect || audio || deviceApps || applications || workspace || agent || ['voice','inbox'].includes(report.startupBefore?.mode)) {
+  if (disconnect || audio || deviceApps || applications || chatApps || workspace || agent || ['voice','inbox'].includes(report.startupBefore?.mode)) {
     const selected=await page.evaluate(async pages=>{
       const skins=window.WarmthIslandSkins;
       if(!skins)return [];

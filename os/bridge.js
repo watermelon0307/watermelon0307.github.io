@@ -426,11 +426,11 @@
     const off=onOwnerChange(stop);
     return ()=>{ off(); stop(); };
   }
-  // A role feed covered by a star panel (and vice versa) must pause its
-  // own subscriptions and media. Keep the top panel and its gestures alive.
+  // Pause the inbox as well as the feed/planet panel beneath another
+  // chat panel. The top frame keeps its own subscriptions and gestures.
   var documentCovered = false;
   function syncDocumentCover() {
-    var hidden = coveredNow || !!(isChatPanel(PAGE) && nest?.open && isChatPanel(nest.page));
+    var hidden = coveredNow || !!((PAGE === 'Main' || isChatPanel(PAGE)) && nest?.open && isChatPanel(nest.page));
     if (documentCovered === hidden) return;
     documentCovered = hidden;
     HTML.classList.toggle('wos-covered', hidden);
@@ -1265,7 +1265,12 @@
     var layer = document.createElement('div'), fr = document.createElement('iframe'), edge = document.createElement('div'), shade = document.createElement('div'), wait = document.createElement('i');
     layer.className = 'wos-nest'; layer.setAttribute('aria-hidden', 'true'); layer.style.visibility = 'hidden';
     shade.className = 'wos-nest-shade'; edge.className = 'wos-nest-edge'; wait.className = 'wos-nest-wait';
-    if (isChatPanel(pg)) edge.style.top = '64px';
+    if (isChatPanel(pg)) {
+      layer.dataset.chatPanel = pg;
+      edge.style.top = '64px';
+      wait.setAttribute('role', 'status');
+      wait.setAttribute('aria-label', pg === 'Angel' ? '正在開啟角色動態' : '正在開啟餘溫社交');
+    }
     fr.title = pg === 'Angel' ? 'ANGEL.NET' : pg === 'Social' ? (route === '#angel' ? '興趣星球' : '好友中心') : pg;
     fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
     layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
@@ -1513,6 +1518,9 @@
     // Both inbox panels have their own upper-left control. It can be
     // temporarily inert or loading while a child is coming into view.
     if (NEST && isChatPanel(PAGE)) return true;
+    // The quick sheet temporarily covers the inbox home control. The shell
+    // should not put a second back button on top of this modal.
+    if (PAGE === 'Main' && document.querySelector('.wx-on > .wx-sheet.on')) return true;
     if (PAGE === 'FirstChat' && document.querySelector('.cr-back')) return true;
     // 通訊軟體那幾款的列表頁跟原本的 App 一樣沒有返回鍵（標題就在左上角）；回主畫面用底下那條橫線
     if (document.documentElement.getAttribute('data-chat-kit') === 'app' && document.querySelector('.cs-on')) return true;
@@ -1532,7 +1540,7 @@
       var el = els[i], lb = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
       var href = el.getAttribute('href') || '';
       // Prefer stable control metadata when localised labels are not Chinese.
-      var back = el.id === 'back' || el.getAttribute('data-act') === 'back';
+      var back = el.id === 'back' || el.getAttribute('data-act') === 'back' || el.getAttribute('data-wx') === 'home';
       if (!back && !/返回|回主畫面|回主画面|回到|上一頁|上一页|戻る|뒤로|back/i.test(lb) && !/Home\.dc\.html$/.test(href)) continue;
       var b = el.getBoundingClientRect();
       if (!b.width || !b.height) continue;

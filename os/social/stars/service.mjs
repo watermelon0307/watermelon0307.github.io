@@ -1,6 +1,6 @@
-import { emptyProfile, maxInterests, exampleInterests, selection } from './catalog.mjs';
+import { emptyProfile, maxInterests, exampleInterests, selection } from './planets.mjs';
 import { faces, rooms, faceDefault, roomDefault } from './outfit.mjs';
-import { risky } from '../echo.mjs';
+import { risky } from '../safety.mjs';
 
 const rev = 1;
 const exampleProfile = () => ({

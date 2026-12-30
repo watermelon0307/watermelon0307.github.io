@@ -14,6 +14,7 @@ import {
   form,
   toast,
   enterPage,
+  loadingStatus,
   markTab,
   moveSheet,
   pullRefresh,
@@ -65,13 +66,47 @@ const friendsTitle = document.title;
 const chatEntry = W.nested && location.hash === '#angel';
 let starsApp,
   starGeneration = 0;
-function closeStars() {
+// A failed ES module can stay failed for the lifetime of this document
+// (notably on WebKit). Reload only the social panel on an explicit retry.
+// Restore only a public route name. Never put profile IDs, searches, drafts,
+// messages or pending actions in history, and always pass boot's login guard.
+const starPages = new Set([
+  'home',
+  'explore',
+  'planets',
+  'interests',
+  'profile',
+  'me',
+  'people',
+  'inbox',
+  'topics',
+  'rooms',
+  'feed',
+  'mail',
+  'party',
+  'events',
+]);
+function reloadStars(name) {
+  if (!valid() || tab !== 'ANGEL.NET') return;
+  if (!navigator.onLine) return toast('目前離線，請連線後重試。');
+  const starRetry = starPages.has(name) ? name : 'home';
+  history.replaceState({ ...history.state, starRetry }, '');
+  location.reload();
+}
+function takeStarRetry() {
+  if (!starPages.has(history.state?.starRetry)) return;
+  const { starRetry, ...rest } = history.state;
+  history.replaceState(Object.keys(rest).length ? rest : null, '');
+  return starRetry;
+}
+function closeStars(keepEntry = false) {
   ++starGeneration;
   starsApp?.dispose();
   starsApp = null;
   $('#social').classList.remove('star-mode');
   document.title = friendsTitle;
-  if (location.hash === '#angel') history.replaceState(null, '', location.pathname + location.search);
+  if (!keepEntry && location.hash === '#angel')
+    history.replaceState(null, '', location.pathname + location.search);
 }
 async function openStars(page = 'home') {
   if (!valid()) return retire();
@@ -88,7 +123,7 @@ async function openStars(page = 'home') {
   const currentStar = () => valid() && tab === 'ANGEL.NET' && version === starGeneration;
   $('#social').classList.add('star-mode');
   document.title = 'ANGEL.NET · 餘溫';
-  main.replaceChildren(hint('正在開啟 ANGEL.NET…'));
+  main.replaceChildren(loadingStatus('正在開啟 ANGEL.NET…'));
   sidebar.replaceChildren();
   rail.replaceChildren();
   try {
@@ -105,6 +140,7 @@ async function openStars(page = 'home') {
       W,
       storageKey,
       chatEntry,
+      reloadStars,
       valid: currentStar,
       go,
       people: () => data.friends,
@@ -139,9 +175,11 @@ async function openStars(page = 'home') {
   } catch (error) {
     if (currentStar())
       main.replaceChildren(
-        hint(error.message || '未能載入星球'),
+        hint(starsApp ? error.message || '未能載入星球' : '未能載入星球，請確認網路後重試。'),
         primary('重試', () => {
-          closeStars();
+          if (!currentStar()) return;
+          if (!starsApp) return reloadStars(page);
+          closeStars(true);
           openStars(page);
         }),
         chatEntry ? button('soft', '返回', () => W.back()) : button('soft', '返回好友', () => select('好友')),
@@ -2523,6 +2561,8 @@ async function boot() {
   }
   if (preview && session && W.live && window.top.YowenID?.mode === 'supabase') throw Error(gate.msg);
   storageKey = 'warmth.local.social.v1.' + (preview ? 'preview.' : 'link.') + (session || owner || 'guest');
+  const starRetry = takeStarRetry();
+  if (starRetry || location.hash === '#angel') tab = 'ANGEL.NET';
   state = initial(preview);
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -2576,7 +2616,8 @@ async function boot() {
     if (location.hash === '#angel') void openStars();
   };
   window.addEventListener('hashchange', openEntry);
-  openEntry();
+  if (starRetry) void openStars(starRetry);
+  else openEntry();
   const incoming = /^#invite=([2-9A-HJ-NP-Z]{8})$/.exec(location.hash);
   if (incoming) {
     history.replaceState(null, '', location.pathname + location.search);

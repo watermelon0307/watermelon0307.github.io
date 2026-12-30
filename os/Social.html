@@ -7,22 +7,67 @@
 <meta name="theme-color" content="#f4f7fa">
 <link rel="icon" href="../icons/icon-96.png">
 <title>好友 · WARMTH SOCIAL</title>
+<script type="module" src="social/app.mjs" id="social-app"></script>
+<script>
+  // The entry module runs after parsing, with the bridge and Link installed.
+  // Warm only public code. WebKit can keep a failed modulepreload across
+  // reloads. Ordinary imports share the module map and allow a clean retry.
+  {
+    const modules = [import('./social/ui.mjs'), import('./social/icons.mjs')];
+    if (location.hash === '#angel') {
+      modules.push(
+        import('./social/stars/app.mjs'), import('./social/stars/planets.mjs'),
+        import('./social/stars/interests-data.mjs'), import('./social/stars/ui.mjs'),
+        import('./social/stars/service.mjs'), import('./social/stars/directory.mjs'),
+        import('./social/stars/outfit.mjs'), import('./social/safety.mjs'),
+        import('./social/stars/portrait.mjs'), import('./social/stars/cottage.mjs')
+      );
+    }
+    // The awaited imports in the entry module own the error and retry UI.
+    Promise.all(modules).catch(() => {});
+  }
+</script>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Social" data-fit="flex"></script>
 <link rel="stylesheet" href="chat-styles.css">
 <link rel="stylesheet" href="social/style.css">
+<script>
+if (location.hash === '#angel') {
+  const style = document.createElement('link');
+  style.rel = 'stylesheet';
+  style.href = new URL('social/stars/universe.css', document.baseURI).href;
+  style.dataset.pending = '';
+  style.onload = () => { delete style.dataset.pending; };
+  style.onerror = () => style.remove();
+  document.head.append(style);
+}
+</script>
 </head>
 <body>
 <div id="social" data-wos-root>
   <aside id="sidebar"></aside>
   <div id="workspace">
-    <main tabindex="-1"><p role="status">正在開啟好友中心…</p></main>
+    <main tabindex="-1"><p role="status" class="social-loading">正在開啟好友中心…</p></main>
     <aside id="rail" aria-label="社交近況"></aside>
   </div>
   <dialog aria-labelledby="sheetTitle"></dialog>
   <div role="status" id="toast"></div>
 </div>
+<script>
+if (location.hash === '#angel') document.querySelector('.social-loading').textContent = '正在開啟 ANGEL.NET…';
+// A failed entry download leaves the login check and its error UI unavailable.
+document.getElementById('social-app').addEventListener('error', () => {
+  const status = document.querySelector('.social-loading');
+  if (!status) return;
+  status.textContent = '未能載入，請檢查網路。';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'primary';
+  retry.textContent = '重試';
+  retry.onclick = () => location.reload();
+  status.append(retry);
+});
+</script>
 <script src="link-api.js"></script>
-<script type="module" src="social/app.mjs"></script>
 </body>
 </html>

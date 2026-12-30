@@ -2,7 +2,17 @@
 (function () {
   'use strict';
   let loading;
-  function dictionary() {
+  async function dictionary() {
+    // The chat inbox doesn't use the keyboard engine. Group and Messages
+    // may have already installed it by the time the reading panel opens.
+    if (typeof WarmthIME === 'undefined') {
+      const ok = await window.WOS?.loadScript?.('ime/ime.js');
+      if (!ok || typeof WarmthIME === 'undefined') {
+        // loadScript deduplicates by DOM node, including failed transfers.
+        document.querySelector('script[data-wos-src="ime/ime.js"]')?.remove();
+        throw new Error('無法載入讀音工具');
+      }
+    }
     if (!loading) loading = Promise.all([
       WarmthIME.loadScript('Ja','ja'), WarmthIME.fetchData('ja')
     ]).then(([ja,data]) => {

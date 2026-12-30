@@ -1,9 +1,6 @@
-import { renderPicker } from './picker.mjs';
-import { customize } from './workshop.mjs';
 import { tint, recolor, rooms } from './outfit.mjs';
-import { reconcile } from './reconcile.mjs';
 import { el, div, span, small, button, primary, input, icon, action, toast } from '../ui.mjs';
-import { maxInterests, styles, methods, goals, symbols, coverIds } from './catalog.mjs';
+import { maxInterests, styles, methods, goals, symbols, coverIds } from './planets.mjs';
 import {
   note,
   card,
@@ -24,7 +21,7 @@ import {
   empty,
   askAuth,
 } from './ui.mjs';
-import { risky } from '../echo.mjs';
+import { risky } from '../safety.mjs';
 const clone = (profile) => structuredClone(profile);
 async function saveProfile(ctx, base, draft) {
   const editor = ctx.main.querySelector('.st-content');
@@ -43,7 +40,7 @@ async function storeOrReview(ctx, base, draft) {
     if (!ctx.valid()) return false;
     if (err.code !== 'LINK_STALE') throw err;
   }
-  await ctx.api.stars('home');
+  const [{ reconcile }] = await Promise.all([import('./reconcile.mjs'), ctx.api.stars('home')]);
   if (!ctx.valid()) return false;
   const { result, kept, review } = reconcile(base, draft, ctx.api.profile);
   const show = (candidate) => {
@@ -76,10 +73,15 @@ async function storeOrReview(ctx, base, draft) {
   return false;
 }
 
-export function interests(ctx, options, pending) {
-  return renderPicker(ctx, options, pending, saveProfile);
+// Keep each route's API stable for tabs running across a web update.
+// The router preloads only the tools for the destination being opened.
+export async function interests(ctx, options, pending) {
+  const { renderPicker } = await import('./picker.mjs');
+  if (ctx.valid()) return renderPicker(ctx, options, pending, saveProfile);
 }
-export function editProfile(ctx, options, pending) {
+export async function editProfile(ctx, options, pending) {
+  const { customize } = await import('./workshop.mjs');
+  if (!ctx.valid()) return;
   const { api, main, preview } = ctx;
   const base = api.profile;
   const p = pending || clone(base);

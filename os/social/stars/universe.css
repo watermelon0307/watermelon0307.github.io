@@ -31,8 +31,8 @@
   display: block;
 }
 #social.star-mode .st-header .action {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   color: var(--ink);
   background: var(--paper);
   box-shadow: var(--sheet-edge);
@@ -309,6 +309,31 @@
   container-type: inline-size;
   gap: 20px;
 }
+#social .st-home .st-moments {
+  padding: 13px 4px;
+  background: var(--paper);
+  border-radius: 21px;
+  box-shadow: var(--depth);
+}
+#social .st-home .st-world {
+  border-radius: 17px;
+  padding-bottom: 11px;
+  background: var(--paper);
+  box-shadow: var(--depth);
+}
+#social .st-home .st-world .grow {
+  padding-inline: clamp(9px, 3cqw, 14px);
+}
+#social .st-home .st-world .st-scene {
+  border-radius: 17px 17px 7px 7px;
+}
+#social .st-home .st-world .st-joined {
+  max-width: calc(100% - 14px);
+}
+#social .st-home .st-world:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 #social .st-hero {
   position: relative;
   isolation: isolate;
@@ -354,11 +379,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
-  padding: 10px 20px;
+  min-height: 44px;
+  padding: 10px 18px;
   color: #fff;
-  background: #344e80;
-  border-radius: 26px;
+  background: #2d629e;
+  border-radius: 15px;
   box-shadow: 0 5px 15px -6px #324d8577;
   font-size: 14px;
   letter-spacing: 0.04em;
@@ -1148,7 +1173,10 @@ html[data-wos-tone='mint']:not(.wk-night) #social .st-cta {
     gap: 14px;
   }
   #social .st-home {
-    gap: 16px;
+    gap: 14px;
+  }
+  #social .st-home .st-hero {
+    min-height: clamp(165px, 48cqw, 182px);
   }
   #social.star-mode .st-home > .section {
     margin-block: 0 -8px;
@@ -1169,7 +1197,8 @@ html[data-wos-tone='mint']:not(.wk-night) #social .st-cta {
     gap: 7px;
   }
   #social .st-home .st-moments {
-    row-gap: 10px;
+    padding: 10px 2px;
+    row-gap: 8px;
   }
   #social .st-home .st-launch {
     gap: 3px;
@@ -1640,9 +1669,9 @@ html[data-wos-tone='mint']:not(.wk-night) #social .st-cta {
   background: var(--active-fill);
   color: var(--active-ink);
   min-width: 62px;
-  min-height: 36px;
-  padding: 6px 14px;
-  border-radius: 25px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 15px;
   font-size: 15px;
   font-weight: 600;
   box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--accent) 26%, transparent);
@@ -1798,12 +1827,16 @@ html[data-wos-tone='mint']:not(.wk-night) #social .st-cta {
 }
 #social .tg-search .search {
   height: 44px;
-  background: color-mix(in srgb, var(--panel) 33%, transparent);
+  background: var(--panel);
   margin: 0;
-  border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  border-radius: 15px;
+  box-shadow: var(--depth);
+  border: 1px solid var(--line);
   color: var(--dim);
   gap: 9px;
+}
+#social .tg-search .search:focus-within {
+  border-color: var(--accent);
 }
 #social .tg-search input.field::placeholder {
   font-size: 15px;

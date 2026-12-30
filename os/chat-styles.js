@@ -515,7 +515,30 @@
     function st() { return BY[get()] || BY.warmth; }
     function icon(k) { return k === '@me' ? av(x.me.name, x.me.av, 'cs-navav') : svg(IC[k] || I[k] || I.dot); }
     function ib(act, ic, label, extra, cls) { return '<button type="button" class="cs-ib' + (cls ? ' ' + cls : '') + '" data-wx="' + act + '"' + (extra || '') + ' aria-label="' + esc(label) + '">' + svg(ic) + '</button>'; }
-    function empty(title, sub) { return '<div class="cs-empty">' + (title ? '<b>' + esc(title) + '</b>' : '') + '<p>' + esc(sub) + '</p></div>'; }
+    function inboxArt() {
+      // One decorative vector for a new inbox. No image fetch or account data.
+      return `<svg class="cs-letter" viewBox="0 0 214 116" aria-hidden="true" focusable="false">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="106" cy="98" rx="69" ry="8" fill="#7799c0" opacity=".13"/>
+          <path d="M25 73c-14-4-5-21 7-15 4-20 31-20 34-2 14-1 17 17 4 17Zm128-10c-9 0-9-12 1-12 2-13 22-14 25 0 13-4 17 12 6 12Z" fill="#fff" opacity=".8"/>
+          <path d="M139 78c28 13 51 5 45-6-3-6-11-1-6 6 5 8 20-7 13-27-5-13-22-17-26-17" stroke="#719aca" stroke-width="1.6" stroke-dasharray="3 6"/>
+          <g stroke="#6583aa" stroke-width="2">
+            <path d="M66 66Q59 58 66 45L68 22Q69 18 73 20L91 31Q102 28 114 31L133 20Q137 19 137 24L139 47Q147 60 136 69Z" fill="#fffaf2"/>
+            <path d="M72 40l1-13 10 8m37 0 11-7 1 13" stroke="none" fill="#ffd2c7"/>
+            <path d="M81 51q4 5 8 0m27 0q4 5 8 0m-26 3q3 4 5 0 2 4 5 0"/>
+            <path d="M70 56h8m49 0h8" stroke="#ffccbc" stroke-width="4"/>
+            <rect x="62" y="63" width="82" height="34" rx="8" fill="#dcecff"/>
+            <path d="m64 65 33 17q6 3 12 0l33-17M65 94l26-15m50 15-26-15"/>
+            <path d="M72 67c1-10 16-10 16 0 0 7-16 8-16 0Zm46 0c0-10 15-10 16 0 0 8-16 7-16 0Z" fill="#fffaf2"/>
+          </g>
+          <path d="m103 72 3.3 7 7.7 3-7.7 3-3.3 7-3.3-7-7.7-3 7.7-3Z" fill="#ffd98b" stroke="#d79c4f" stroke-width="1.5"/>
+          <path d="m151 30 31-15-8 22-9-6-4 5-1-7Zm9-1 22-14-17 16" stroke="#6d91b9" fill="#fff" stroke-width="1.6"/>
+          <path d="M44 24v12m-6-6h12m-20 50v8m-4-4h8M146 7v6m-3-3h6" stroke="#d4a45b" stroke-width="2.5"/>
+          <path d="M55 41h1m108 30h1m-12 15h1" stroke="#81acd4" stroke-width="4"/>
+        </g>
+      </svg>`;
+    }
+    function empty(title, sub, art = '') { return '<div class="cs-empty">' + art + (title ? '<b>' + esc(title) + '</b>' : '') + '<p>' + esc(sub) + '</p></div>'; }
 
     // 通訊軟體那九款的頂列按鈕：「動作:圖示」；圖示寫 @edit 就是文字鈕
     var TOPL = { quick: 'quick', themes: 'uiPick', readall: 'readall', friends: 'addFriend', find: 'find', 'tab-contacts': 'contacts' };
@@ -674,7 +697,7 @@
       if (s.line && f === 'all' && list.length) h += wxHtml();
       // The friends strip already offers both All and Unread, including on the default layout.
       else if (s.chips && list.length && (!x.friends || (s.nofilter && !s.menu))) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
-      if (!list.length) return h + empty(t('noneT'), t('none')).replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
+      if (!list.length) return h + empty(t('noneT'), t('none'), s.id === 'warmth' ? inboxArt() : '').replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
       var shown = x.friends ? x.friends.select(list,f) : f === 'unread' ? unread : list;
       h += '<div class="cs-list">' + (x.friends ? x.friends.rows(shown,row) : shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';
       if (s.fab && s.top) h += '<button type="button" class="cs-fab" data-wx="tab" data-t="contacts" aria-label="' + esc(t('contacts')) + '">' + svg(s.fab === 'xadd' ? IC.chatplus : IC.compose) + '</button>';

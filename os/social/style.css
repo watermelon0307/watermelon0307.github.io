@@ -2054,6 +2054,7 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
     ):active {
     scale: 0.98;
   }
+  #social .social-loading::before,
   #social .twinkle.in-flight svg {
     animation: twinkling 0.73s ease-in-out infinite alternate;
   }
@@ -2374,4 +2375,22 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
   #social .composer-quick > small {
     font-size: 11px;
   }
+}
+
+.social-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0;
+  min-height: 70vh;
+  font-size: 14px;
+  color: var(--muted, #526984);
+}
+.social-loading::before {
+  content: '';
+  height: 18px;
+  width: 18px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 64% 35%, 100% 50%, 64% 64%, 50% 100%, 35% 64%, 0 50%, 35% 35%);
 }
