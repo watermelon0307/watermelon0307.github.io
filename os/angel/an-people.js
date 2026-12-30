@@ -88,13 +88,26 @@
     else if (!p.featGone) h += '<p class="an-hint">最近 ' + (p.days || 7) + ' 天 TA 的貼文還沒有人按讚，所以沒有自動的精選。可以按「編輯主頁」從 TA 的貼文裡挑最多 ' + (p.featMax || 3) + ' 則。</p>';
     return h + '</section>';
   }
+  AN.canMessageRole = function (a) {
+    return !!(a?.id && a.ai && a.mine && !a.gone && !a.sys && (a.kind === 'char' || a.kind === 'official') &&
+      AN.LIVE && W.conversationIntent && W.go);
+  };
+  AN.on('role-chat', function (btn) {
+    const row = btn.closest('.an-timeline-post');
+    const a = row && AN.POSTS.get(row.dataset.post)?.author;
+    if (AN.canMessageRole(a) && AN.main.contains(btn)) chatOpen(a, btn);
+  });
   function chatOpen(a, btn) {
     if (!(W.conversationIntent && W.go)) { AN.toast('從餘溫的「聊天」打開 ANGEL.NET，才回得去聊天'); return; }
+    if (btn.disabled || !W.isCurrentProfile()) return;
+    const current = () => btn.isConnected && W.isCurrentProfile() &&
+      !document.documentElement.matches('.wos-parked,.wos-covered') && !btn.closest('[inert]');
     btn.disabled = true;
     AN.api('/api/characters/' + encodeURIComponent(a.id) + '/home?view=conversation').then(function (x) {
+      if (!current()) return;
       if (x && x.conversationId && W.conversationIntent.send(x.conversationId)) W.go('Main.dc.html');
       else AN.toast('找不到和 TA 的聊天室');
-    }).catch(function (e) { AN.toast('找不到和 TA 的聊天室：' + AN.why(e)); }).then(function () { btn.disabled = false; });
+    }).catch(function (e) { if (current()) AN.toast('找不到和 TA 的聊天室：' + AN.why(e)); }).finally(function () { btn.disabled = false; });
   }
   function goOut(a, k, btn) {
     if (k === 'chat') { chatOpen(a, btn); return; }

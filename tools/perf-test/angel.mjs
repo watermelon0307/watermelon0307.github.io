@@ -453,11 +453,15 @@ async function verifyNav({p,api,f,shot}) {
         inView:q.left>=r.left-1 && q.right<=r.right+1,on:b.getAttribute('aria-selected')==='true'};
     });
     const me=document.getElementById('anme').getBoundingClientRect();
-    return {tabs,scrolls:nav.scrollWidth>nav.clientWidth+1,left:nav.scrollLeft,page:d.scrollWidth>d.clientWidth+1,
+    const publish=document.querySelector('.an-fab').getBoundingClientRect();
+    const covers=b=>b.left<publish.right-1 && b.right>publish.left+1 && b.top<publish.bottom-1 && b.bottom>publish.top+1;
+    const clear=publish.width>=44 && publish.height>=44 && !covers(r) && !covers(AN.main.getBoundingClientRect());
+    return {tabs,clear,scrolls:nav.scrollWidth>nav.clientWidth+1,left:nav.scrollLeft,page:d.scrollWidth>d.clientWidth+1,
       me:[Math.round(me.width),Math.round(me.height)],ic:[...document.querySelectorAll('.an-top .an-ic')].every(x=>x.offsetWidth>=44 && x.offsetHeight>=44)};
   });
   const fit=(n,label)=>{
     assert.ok(!n.page,label+'：沒有橫向捲動');
+    assert.ok(n.clear,label+'：發文入口至少 44px，沒有蓋住分頁或貼文');
     assert.ok(n.tabs.every(x=>!x.clip),label+'：分頁的字沒有被切掉 '+JSON.stringify(n.tabs));
     assert.ok(n.tabs.every(x=>x.h>=44 && x.w>=44),label+'：分頁按鈕至少 44px '+JSON.stringify(n.tabs));
     assert.ok(n.ic && n.me[0]>=44 && n.me[1]>=44,label+'：頂部按鈕和頭像至少 44px '+JSON.stringify(n.me));
@@ -482,8 +486,14 @@ async function verifyNav({p,api,f,shot}) {
   });
   n=await navState();
   assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','直播','事件','帳號']);
-  assert.ok(n.scrolls,'六個分頁在 390 寬放不下時可以左右滑：'+JSON.stringify(n));
   fit(n,'手機六個分頁');
+  assert.ok(!n.scrolls && n.tabs.every(x=>x.inView),'390 寬時不必捲動就能使用六個分頁：'+JSON.stringify(n));
+  await snap('angel-nav-phone-six');
+  await p.setViewportSize({width:320,height:680});
+  await f.waitForFunction(()=>innerWidth===320);
+  n=await navState();
+  assert.ok(n.scrolls,'320 寬放不下六個分頁時可以左右滑：'+JSON.stringify(n));
+  fit(n,'窄螢幕六個分頁');
   assert.equal(n.left,0);
   await f.evaluate(()=>document.querySelector('#annav [data-tab=people]').click());
   await f.waitForFunction(()=>document.getElementById('annav').scrollLeft>0);
@@ -492,6 +502,9 @@ async function verifyNav({p,api,f,shot}) {
   fit(n,'選最後一個分頁');
   assert.ok(n.tabs.find(x=>x.id==='people').inView && n.left>0,'選中的「帳號」自己捲進來');
   await snap('angel-nav-phone-scrolled');
+  await p.setViewportSize({width:390,height:844});
+  await f.waitForFunction(()=>innerWidth===390);
+  fit(await navState(),'恢復寬度後仍看得到「帳號」');
   await f.evaluate(()=>document.querySelector('#annav [data-tab=live]').click());
   await f.waitForSelector('#anmain [data-test-sub=fm]');
   const subs=await f.evaluate(()=>[...document.querySelectorAll('#anmain .an-subs button')].map(b=>({t:b.textContent,h:b.offsetHeight})));

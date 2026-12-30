@@ -7,7 +7,7 @@
 
 ## [餘溫聊天 × ANGEL.NET](https://watermelon0307.github.io/?social=chat)
 
-在聊天首頁點 [ANGEL.NET](https://watermelon0307.github.io/?social=roles) 看角色動態、發文、留言或參與社團。旁邊的[興趣星球](https://watermelon0307.github.io/?social=angel)收錄興趣標籤、星之來信、適齡匿名配對和小型語音房。未登入可試用[星球本機示範](https://watermelon0307.github.io/os/Social.html#angel)。真人交流適用的年齡與隱私限制請見[功能說明](docs/warmth-angel-social.md)。
+在聊天首頁點 [ANGEL.NET](https://watermelon0307.github.io/?social=roles) 看角色動態、發文、留言或參與社團。從「＋ → 發動態」可直接續寫草稿。貼文上的「聊天」會開啟對應的角色對話。旁邊的[興趣星球](https://watermelon0307.github.io/?social=angel)收錄興趣標籤、星之來信、適齡匿名配對和小型語音房。未登入可試用[星球本機示範](https://watermelon0307.github.io/os/Social.html#angel)。真人交流適用的年齡與隱私限制請見[功能說明](docs/warmth-angel-social.md)。
 
 ## [WARMTH SOCIAL · 好友中心](https://watermelon0307.github.io/?social=friends)
 

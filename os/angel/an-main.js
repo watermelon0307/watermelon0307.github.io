@@ -63,7 +63,13 @@
   };
   // 比這支早載入的子頁（an-core.js 先排隊）在這裡補登記；之後才記得上次看的分頁
   (AN.subQueue || []).splice(0).forEach(function (a) { AN.addSub(a[0], a[1], a[2]); });
-  try { var t0 = sessionStorage.getItem('an:tab'); if (tabOf(t0)) S.tab = t0; } catch (e) { /* 略過 */ }
+  // Chat and its interest panel both link to the timeline. Standalone
+  // links from the rest of the OS still remember the last tab.
+  var startPost = W.nestParent === 'Main' && location.hash === '#compose';
+  if (startPost) history.replaceState(history.state, '', location.pathname + location.search);
+  if (W.nestParent !== 'Main' && W.nestParent !== 'Social') {
+    try { var t0 = sessionStorage.getItem('an:tab'); if (tabOf(t0)) S.tab = t0; } catch (e) { /* 略過 */ }
+  }
   function renderSubs(tab, el) {
     var t = tabOf(tab), list = subsOf(t) || [];
     if (!list.length) { el.innerHTML = AN.empty('這一頁還沒開放', '回到其他分頁看看。'); return Promise.resolve(); }
@@ -183,6 +189,7 @@
     return svg(IC.info) + '<span class="an-bt"><b>' + esc(n.title) + '</b>' + (n.at ? '<small> · ' + esc(AN.when(n.at)) + '</small>' : '') + '<br>' + esc(n.text) +
       (acts.length ? '<span class="an-bacts">' + acts.join('') + '</span>' : '') + '</span>';
   }
+  let lastBanner = null;
   function chrome() {
     var c = S.cfg || {}, m = S.model || {}, h = '', btn = '';
     // 頂部小字
@@ -195,17 +202,23 @@
     else if (AN.LIVE && S.home) {
       if (c.freq === 'off') { h = svg(IC.info) + '<span>生成已暫停：角色不會寫新內容，城市新聞和限時動態也不更新。</span>'; btn = '<button type="button" data-a="settings">設定</button>'; }
       else if (S.quiet) { h = svg(IC.moon) + '<span>安靜時段（' + esc(c.quiet.from) + '–' + esc(c.quiet.to) + '）：角色先不發新內容，也不通知你。</span>'; btn = '<button type="button" data-a="settings">設定</button>'; }
-      else if (c.ai === false) { h = svg(IC.info) + '<span>模型生成已關閉：只會依資料整理城市新聞和限時動態。</span>'; btn = '<button type="button" data-a="settings">設定</button>'; }
+      else if (c.ai === false) { h = svg(IC.info) + '<span>模型已關閉，依資料整理動態。</span>'; btn = '<button type="button" data-a="settings">設定</button>'; }
       else if (!m.ready) { h = noticeHTML(m.notice || { title: '還沒有可用的模型', text: '城市新聞和限時動態照常整理，角色要等設定好模型才會寫貼文和留言。', acts: ['ai'] }); }
       else if (S.tickErr) { h = svg(IC.info) + '<span>剛剛沒有更新成功：' + esc(AN.why(S.tickErr)) + '</span>'; btn = '<button type="button" data-a="tick"' + (S.ticking ? ' disabled aria-busy="true">正在更新…' : '>再試一次') + '</button>'; }
       else if (m.notice) { h = noticeHTML(m.notice); }   // 角色上次為什麼沒寫成（額度、金鑰、網路…）
     }
-    banner.innerHTML = h + btn; banner.hidden = !h;
+    // Keep the active control and screen reader focus during background ticks.
+    if (lastBanner !== h + btn) {
+      lastBanner = h + btn;
+      banner.innerHTML = lastBanner;
+      banner.hidden = !h;
+    }
     // 未讀
     var n = S.unread || 0;
     dot.hidden = !n; dot.textContent = n > 99 ? '99+' : n ? String(n) : '';
     bell.setAttribute('aria-label', n ? '通知（' + n + ' 則未讀）' : '通知');
     fab.hidden = !AN.LIVE;
+    if (AN.LIVE) AN.updateComposerLabel?.();
     paintMe();
   }
   // 頂部頭像＝我的空間的入口（名字和頭像來自首頁回的 me，跟餘溫的個人資料同一份）
@@ -442,6 +455,13 @@
     // A reused frame can receive wos:shown while still covered. Consume
     // only on the first visible turn, after the shell uncovers this frame.
     if (!booted || !active()) return;
+    // A shortcut is an explicit request to open the local composer only.
+    // Do not read a shared payload, or replace a draft, for this action.
+    if (startPost) {
+      startPost = false;
+      if (!AN.sheetOpen() && W.isCurrentProfile()) AN.compose({});
+      return;
+    }
     var stored = takeOpen(), l = firstLink || stored;
     // A draft can arrive after the journal handed off a visit. Keep it
     // available for the next opening instead of reading and discarding it.

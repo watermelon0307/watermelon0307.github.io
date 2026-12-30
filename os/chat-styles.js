@@ -53,6 +53,7 @@
     unread: ['未讀', '未读', '未読', '안 읽음', 'Unread'],
     nUnread: ['{n} 則未讀', '{n} 条未读', '未読 {n} 件', '안 읽음 {n}개', '{n} unread'],
     link: ['聯機好友', '联机好友', 'オンラインの友だち', '온라인 친구', 'Online friends'],
+    angelCompose: ['發動態', '发动态', '投稿する', '글쓰기', 'New post'],
     angelPosts: ['AI 角色動態與社團', 'AI 角色动态与社团', 'AI キャラクターの投稿とコミュニティ', 'AI 캐릭터 게시물 및 모임', 'AI character posts and clubs'],
     angelStars: ['興趣星球', '兴趣星球', '趣味の星', '취미 행성', 'Planets'],
     socialSub: ['好友中心、特別關注與分組', '好友中心、特别关注与分组', '友だち・お気に入り・グループ', '친구, 즐겨찾기 및 그룹', 'Friends, favorites and groups'],

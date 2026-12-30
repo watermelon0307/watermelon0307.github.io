@@ -435,6 +435,7 @@
     function openGallery() {
       if (!X) { inst.setState({ sheet: '', lkOn: true, lkScope: 'all' }); return; }
       var sc = sheet.querySelector('.cs-gbody') || sheet.querySelector('.wxt-grid'), top = sc ? sc.scrollTop : 0, seg0 = sc ? sc.getAttribute('data-seg') : '';
+      sheet.inert = false;
       sheet.innerHTML = galleryHtml();
       sheet.classList.add('on');
       var g = sheet.querySelector('.cs-gbody') || sheet.querySelector('.wxt-grid'); if (g && (g.getAttribute('data-seg') || '') === (seg0 || '')) g.scrollTop = top;
@@ -551,7 +552,9 @@
     function sheetHtml() {
       var g = function (act, p, d, label) { return '<button type="button" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '>' + svg(d) + label + '</button>'; };
       return '<div class="card" role="dialog" aria-modal="true" aria-label="快捷面板"><div class="hd">' + avatar(me.name, me.av, 'md') + '<span><b>' + esc(me.name) + '</b>' + ((me.status || shortId()) ? '<small>' + esc(me.status || shortId()) + '</small>' : '') + '</span></div><div class="wx-grid">' +
-        g('yq-hub', '', I.bolt, '快捷中心') + g('go', 'Create.html', I.addc, '新增角色') + g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
+        g('yq-hub', '', I.bolt, '快捷中心') + g('go', 'Create.html', I.addc, '新增角色') +
+        g('angel-compose', '', 'M13.5 21H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7M16.8 3.2a2.8 2.8 0 0 1 4 4L12 16l-5 1 1-5zM15 5l4 4', esc(window.WCS?.t('angelCompose') || '發動態')) +
+        g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
         g('go', 'Pay', I.wallet, '錢包') + g('go', 'Wallet', I.wallet, '充值中心') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Settings', I.gear, '我的') + '</div></div>';
     }
 
@@ -844,7 +847,42 @@
     if (W.hubBack) W.hubBack(function () { return tab; }, function () { return panes.hub; }, function () { setTab('inbox'); });
 
     // 動作
-    function openSheet(on) { sheet.innerHTML = on ? sheetHtml() : sheet.innerHTML; sheet.classList.toggle('on', on); if (on) { wear(sheet); var f = sheet.querySelector('button'); if (f) f.focus(); } }
+    // Leave a closed panel alone. Re-parsing its contents for each inbox tap
+    // also used to detach the element that should receive focus on return.
+    let quickOrigin;
+    function openSheet(on, trigger) {
+      if (!on) {
+        if (!sheet.classList.contains('on')) return;
+        sheet.classList.remove('on');
+        sheet.inert = true;
+        if (quickOrigin) {
+          const origin = quickOrigin.isConnected ? quickOrigin : panes[tab]?.querySelector('[data-wx="quick"]');
+          quickOrigin = null;
+          if (origin) {
+            origin.setAttribute('aria-expanded', 'false');
+            origin.focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
+      quickOrigin = trigger;
+      trigger?.setAttribute('aria-expanded', 'true');
+      sheet.inert = false;
+      sheet.innerHTML = sheetHtml();
+      sheet.classList.add('on');
+      wear(sheet);
+      sheet.querySelector('button')?.focus({ preventScroll: true });
+    }
+    sheet.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || !sheet.classList.contains('on')) return;
+      const actions = sheet.querySelectorAll('.wx-grid button:not(:disabled), .wx-grid a[href]');
+      if (!actions.length) return;
+      const first = actions[0], last = actions[actions.length - 1];
+      if (e.shiftKey ? e.target === first : e.target === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus({ preventScroll: true });
+      }
+    });
     sheet.addEventListener('click', function (e) { if (e.target === sheet) openSheet(false); });
     layer.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-wx]');
@@ -895,7 +933,10 @@
       else if (a === 'go') { var gp = b.getAttribute('data-p'); if (gp === 'Wallet') { try { sessionStorage.setItem('warmth.store.center', '1'); } catch (er) { /* 略過 */ } } if ((gp === 'Moments' || gp === 'Wallet' || gp === 'Pay') && W.openNested) W.openNested(gp); else W.go(gp, b); }   // 朋友圈、錢包：在聊天裡面滑進來，不跳出 App（錢包 2026-12 起不在主畫面）
       else if (a === 'look') inst.setState({ sheet: '', lkOn: true, lkScope: 'all' });
       else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
-      else if (a === 'quick') openSheet(!sheet.classList.contains('on'));
+      else if (a === 'quick') openSheet(!sheet.classList.contains('on'), b);
+      else if (a === 'angel-compose' && W.isCurrentProfile()) {
+        W.openNested('Angel', '#compose');
+      }
       else if (a === 'yq-hub') { try { window.top.YWQuickHub.open('hub'); } catch (e2) { W.toast('快捷中心還在載入'); } }
       else if (a === 'm-open') { var M = host && host.music; if (M) { if (M.configured) M.open(); else M.setup(); } else W.toast('從 WARMTH OS 打開才能使用播放器'); }
       else if (a === 'm-toggle' || a === 'm-next' || a === 'm-prev') { var M2 = host && host.music; if (M2) M2.control(a.slice(2)); }

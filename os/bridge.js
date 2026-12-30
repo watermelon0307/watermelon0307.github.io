@@ -1275,7 +1275,9 @@
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
     // 內嵌虹幣錢包直接載入目的頁，略過 Wallet.dc.html 的二次導向和重複身分初始化。
-    var suffix = pg === 'Link' ? route || '' : pg === 'Social' && route === '#angel' ? '#angel' : '';
+    var suffix = pg === 'Link' ? route || '' : '';
+    if (pg === 'Social' && route === '#angel') suffix = '#angel';
+    if (PAGE === 'Main' && pg === 'Angel' && route === '#compose') suffix = '#compose';
     fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg) + suffix;
     // 與主視窗共用手勢規則；舊外殼仍可從外層邊緣或返回鍵退出。
     if (host.bindBackEdge) me.cancelEdge = host.bindBackEdge(edge,
