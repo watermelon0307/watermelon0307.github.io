@@ -2023,7 +2023,6 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
   #social
     button:is(
       .st-world,
-      .st-intro,
       .st-launch,
       .st-tune,
       .st-theme,
@@ -2041,7 +2040,6 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
   #social
     button:is(
       .st-world,
-      .st-intro,
       .st-launch,
       .st-tune,
       .st-theme,

@@ -1,11 +1,10 @@
 import { el, div, span, small, icon, action, input, button, primary, row, toast, form } from '../ui.mjs';
 import { topicLabel } from './topics.mjs';
-import { category, planets, preferred, searchTags, personal, titleOf, publicGroup } from './catalog.mjs';
+import { category, planets, preferred, personal, titleOf, publicGroup } from './catalog.mjs';
 import {
   note,
   card,
   bar,
-  grid,
   soft,
   quiet,
   tag,
@@ -18,6 +17,7 @@ import {
   check,
   orb,
   landscape,
+  handwriting,
   audience,
   worldOf,
   empty,
@@ -29,6 +29,7 @@ import {
 } from './ui.mjs';
 import { profileActions, invite, personRow } from './people.mjs';
 import { rooms } from './rooms.mjs';
+import { globe, place, sendOff } from './scene.mjs';
 import { risky } from '../echo.mjs';
 
 const kinds = {
@@ -88,7 +89,7 @@ function peopleLabel(p) {
 function postCard(ctx, start, detail = false) {
   const { api, valid, preview, open, close } = ctx;
   let p = start;
-  const box = div('st-box st-post');
+  const box = div('st-post');
   const world = worldOf(ctx, p.planet);
   const redraw = async (action, data) => {
     const next = await api.planet(action, { id: p.id, data });
@@ -101,17 +102,14 @@ function postCard(ctx, start, detail = false) {
     const future = p.opens && new Date(p.opens).getTime() > Date.now();
     const stampName = peopleLabel(p);
     const text = el('p', 'st-body', p.text);
+    const kind = p.kind === 'post' ? '' : kinds[p.kind] || '';
     const label = div(
       'grow',
-      bar(
-        p.card ? button('st-card-name', stampName, () => open('person', p.card)) : el('b', '', stampName),
-        p.pinned && tag('置頂'),
-        p.sample && tag('範例'),
-      ),
-      small(world.name + ' · ' + fmtDate(p.created)),
+      p.card ? button('st-card-name', stampName, () => open('person', p.card)) : el('b', '', stampName),
+      small([world.name, fmtDate(p.created), p.sample && '範例'].filter(Boolean).join(' · ')),
     );
     const head = bar(
-      orb(world, 'tiny'),
+      globe(world, 'tiny'),
       label,
       p.mine || p.toMe
         ? action('trash-2', '移除內容', () =>
@@ -154,34 +152,50 @@ function postCard(ctx, start, detail = false) {
         ),
       );
     }
+    // 沒有人按過就不寫 0，數字出現時才有意義。
+    const count = (n) => n > 0 && span('n', n);
     const tools = bar(
-      quiet(
+      button(
+        'quiet' + (p.liked ? ' on' : ''),
         (p.liked ? '收回喜歡' : '喜歡') + ' ' + (p.likes || 0),
         () => redraw(p.liked ? 'unlike' : 'like'),
-        'heart',
+        icon('heart', 18),
+        count(p.likes),
       ),
-      !detail && quiet('回覆 ' + (p.count || 0), view, 'message-circle'),
-      quiet(p.saved ? '取消收藏' : '收藏', () => redraw(p.saved ? 'unsave' : 'save'), 'star'),
+      !detail && button('quiet', '回覆 ' + (p.count || 0), view, icon('message-circle', 18), count(p.count)),
+      button(
+        'quiet' + (p.saved ? ' on' : ''),
+        p.saved ? '取消收藏' : '收藏',
+        () => redraw(p.saved ? 'unsave' : 'save'),
+        icon('star', 18),
+      ),
+      p.receive &&
+        !p.mine &&
+        !preview &&
+        quiet('邀請匿名交流', () => invite(ctx, 'post', p.id), 'lock-keyhole'),
       world.mine &&
         p.kind !== 'letter' &&
         p.kind !== 'question' &&
         quiet(p.pinned ? '取消置頂' : '置頂', () => redraw('pin')),
     );
     tools.classList.add('st-actions');
+    box.dataset.kind = p.kind;
+    const about = [
+      p.pinned && span('st-kind', '置頂'),
+      kind && span('st-kind', kind),
+      p.subject && span('st-kind', p.subject),
+      p.tag && button('st-kind link', titleOf(p.tag), () => open('topic', p.tag), '#' + titleOf(p.tag)),
+      future && span('st-kind', fmtDate(p.opens) + ' 開啟'),
+    ].filter(Boolean);
     box.replaceChildren(
       head,
-      bar(
-        tag(kinds[p.kind] || '動態'),
-        p.subject && tag(p.subject),
-        p.tag && quiet(titleOf(p.tag), () => open('topic', p.tag), 'tags'),
-        future && tag(fmtDate(p.opens) + ' 開啟'),
+      div(
+        'st-post-text',
+        about.length > 0 && div('st-kinds', about),
+        detail ? text : button('st-body-link', '閱讀全文', view, text),
+        more,
       ),
-      detail ? text : button('st-body-link', '閱讀全文', view, text),
-      more,
       tools,
-      ...(p.receive && !p.mine && !preview
-        ? [quiet('邀請匿名交流', () => invite(ctx, 'post', p.id), 'lock-keyhole')]
-        : []),
     );
   }
   paint();
@@ -435,6 +449,9 @@ export function compose(ctx, config = {}) {
     const letter = kind === 'letter';
     const max = isPrivate ? 140 : 500;
     body.maxLength = max;
+    // 寫信就用信紙和手寫體。
+    body.classList.toggle('st-stationery', letter);
+    if (letter) handwriting(body, ctx.W);
     extra.replaceChildren();
     if (letter || kind === 'party') {
       const choices = letter ? types : partyTypes;
@@ -647,13 +664,6 @@ export function community(ctx, id) {
   const askJoin = () =>
     ctx.ask('退出星球？', '取消訂閱、移除成員名片並結束同星配對。已公開的貼文仍會保留。', '退出星球', join);
   const participate = () => open('compose', { planet: p.id, text: p.prompt + '\n' });
-  const header = div(
-    'st-worldhead',
-    landscape(p),
-    div('grow', el('h2', '', p.name), note(p.about)),
-    mine ? soft('已加入', askJoin, 'check') : button('primary', '加入星球', join, icon('plus', 17), '加入'),
-  );
-  header.style.setProperty('--hue', p.hue);
   const actions = () =>
     ctx.sheet(p.name, [
       div(
@@ -740,14 +750,19 @@ export function community(ctx, id) {
     paint,
   );
   main.replaceChildren(
-    ctx.heading('興趣星球', action('ellipsis', '星球選項', actions)),
-    div(
-      'st-content st-community',
-      header,
-      p.notice && card(stamp('bell', '公告'), note(p.notice)),
-      menu,
-      stream,
+    place(
+      'world',
+      landscape(p),
+      ctx.heading('興趣星球', action('ellipsis', '星球選項', actions)),
+      div(
+        'st-place-copy',
+        div('grow', el('h2', '', p.name), small(p.about)),
+        mine
+          ? button('st-cta plain', '已加入', askJoin, icon('check', 16), '已加入')
+          : button('st-cta', '加入星球', join, icon('plus', 16), '加入'),
+      ),
     ),
+    div('st-content st-community', p.notice && card(stamp('bell', '公告'), note(p.notice)), menu, stream),
   );
   return paint('all');
 }
@@ -775,25 +790,27 @@ export async function mail(ctx) {
   const { api, main, preview, open, valid } = ctx;
   const area = div('st-content');
   const draw = () => open('compose', { kind: 'letter' });
+  handwriting(area, ctx.W);
   main.replaceChildren(
-    ctx.heading('星之來信', action('pencil', '寫信', draw)),
+    place('mail', landscape(category.get('daily')), ctx.heading('星之來信', action('pencil', '寫信', draw))),
     div(
-      'st-content',
-      div(
-        'st-mail-actions',
-        soft('寫一封信', draw, 'pencil'),
-        span('grow'),
-        quiet('寄件匣', () => open('feed', 'out')),
-        quiet('收藏', () => open('feed', 'saved'), 'star'),
-      ),
+      'st-content st-mailbox',
       area,
-      card(
-        row('moon', '匿名提問箱', '來自你允許的星友', () => open('feed', 'questions')),
-        note(
-          ctx.preview
-            ? '示範信件只保留在本機。'
-            : '信件與公開回覆對' + audience(ctx) + '可見，平台可審核。雙方同意後才能開始加密私聊。',
+      div(
+        'st-turns',
+        ...[
+          ['pencil', '寫一封信', draw],
+          ['star', '收藏', () => open('feed', 'saved')],
+          ['cloud', '寄件匣', () => open('feed', 'out')],
+          ['moon', '匿名提問箱', () => open('feed', 'questions')],
+        ].map(([glyph, name, fn]) =>
+          button('st-turn', name, fn, icon(glyph, 20), el('b', '', name.replace('匿名', ''))),
         ),
+      ),
+      note(
+        ctx.preview
+          ? '示範信件只保留在本機。'
+          : '信件與公開回覆對' + audience(ctx) + '可見，平台可審核。雙方同意後才能開始加密私聊。',
       ),
     ),
   );
@@ -822,38 +839,57 @@ export async function mail(ctx) {
       return;
     }
     const planet = worldOf(ctx, p.planet);
-    const letter = div(
+    const when = new Date(p.created);
+    const paper = div(
       'st-letter',
-      landscape(planet),
       div(
         'st-letter-top',
         div(
           'grow',
-          stamp('star', p.subject || '星之來信'),
+          el('b', '', p.subject || '星之來信'),
           small('匿名旅人 · ' + planet.name + (preview ? ' · 範例' : '')),
         ),
-        action('flag', preview ? '隱藏範例' : '檢舉信件', () => profileActions(ctx, 'post', p.id, show)),
+        div(
+          'st-postage',
+          span('st-postage-art', landscape(planet)),
+          span('st-postmark', when.getMonth() + 1 + '.' + when.getDate()),
+        ),
       ),
       el('p', '', p.text),
-      bar(
+    );
+    // 等伺服器確認後才移走，失敗時信還在桌上。離開途中不接受第二個決定。
+    const settle = async (decision, kept) => {
+      const choices = [...letter.querySelectorAll('.st-letter-choice button')];
+      for (const b of choices) b.disabled = true;
+      try {
+        await api.planet(decision, { id: p.id });
+        if (valid()) await sendOff(paper, kept);
+        return valid();
+      } finally {
+        for (const b of choices) b.disabled = false;
+      }
+    };
+    const letter = div(
+      'st-delivery',
+      paper,
+      div(
+        'st-letter-choice',
         quiet('讓它遠去', async () => {
-          await api.planet('skip', { id: p.id });
-          show();
+          if (await settle('skip', false)) show();
         }),
         primary(
           '接住流星',
           async () => {
-            await api.planet('save', { id: p.id });
-            if (valid()) {
+            if (await settle('save', true)) {
               open('post', p.id);
               toast('已收藏這封信');
             }
           },
           'star',
         ),
+        action('flag', preview ? '隱藏範例' : '檢舉信件', () => profileActions(ctx, 'post', p.id, show)),
       ),
     );
-    letter.style.setProperty('--hue', planet.hue);
     area.replaceChildren(letter);
   }
   show();
@@ -963,61 +999,4 @@ export function conversation(ctx, id) {
     card(bar(orb(p), div('grow', el('b', '', p.name), hint)), log, send),
   );
   return start();
-}
-export function party(ctx) {
-  const { main, open, go } = ctx;
-  const b = board(ctx, { filter: 'party' });
-  const activities = [
-    ['二選一', '你偏好哪一種旅行？', ['慢慢逛一座城市', '一路搭火車看風景']],
-    ['故事接龍', '一家只在下雨時出現的書店，今天第一次在晴天開門。'],
-    ['表情猜謎', '🌙 🚂 ☁️ 猜猜旅途的終點是哪裡？'],
-    ['靈魂默契', '用三個詞形容心中的理想週末。'],
-    ['性格拼圖', '有了新點子，你會先動手做還是先列計畫？'],
-    ['匿名問答', '問我一個關於興趣的問題。可以隨時跳過。'],
-    ['海龜湯', '寫下自己的謎面，讓大家用是非題來推理。'],
-    ['音樂派對', '為一個雨天的傍晚推薦一首歌。'],
-  ];
-  main.replaceChildren(
-    ctx.heading('遊戲派對'),
-    div(
-      'st-content',
-      button(
-        'st-poster',
-        '雙人默契題',
-        () => ctx.start('gaming'),
-        landscape(category.get('gaming')),
-        div(
-          'st-poster-copy',
-          stamp('gamepad-2', '遊戲搭子'),
-          el('h2', '', '雙人默契題'),
-          small('配對後在加密會話裡一起作答'),
-        ),
-        icon('chevron-right', 21),
-      ),
-      card(
-        el('h2', '', '一起破冰'),
-        note('選個題目開始寫，確認發布後才會分享。'),
-        grid(
-          ...activities.map(([subject, text, choices], index) =>
-            soft(
-              subject,
-              () => open('compose', { planet: 'together', kind: 'party', subject, text, choices }),
-              ['compass', 'notebook-pen', 'moon', 'sparkles', 'tags', 'message-circle', 'cloud', 'music-2'][
-                index
-              ],
-            ),
-          ),
-        ),
-      ),
-      card(
-        row('palette', '你畫我猜', '打開餘溫繪畫派對', () => go('DrawParty.html')),
-        row('gamepad-2', '好友桌遊', 'WARMTH TABLE', () => go('Table.html')),
-        row('bot', 'AI 小遊戲工坊', '以文字創作遊戲', () => go('GameCreator.html')),
-        row('sparkles', '更多派對遊戲', '餘溫遊戲中心', () => go('Games.html')),
-      ),
-      ctx.section('正在玩的話題', quiet('更新', b.refresh, 'refresh-cw')),
-      b.container,
-    ),
-  );
-  return b.refresh();
 }

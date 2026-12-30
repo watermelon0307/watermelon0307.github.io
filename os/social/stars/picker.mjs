@@ -22,29 +22,29 @@ import { workPicker } from './work-picker.mjs';
 import { tr, language, setLanguage, languages } from './tag-language.mjs';
 
 const categories = [
-  ['acg', '動漫', 'flower-2', 'rose'],
-  ['gaming', '遊戲', 'gamepad-2', 'iris'],
-  ['music', '音樂', 'headphones', 'blue'],
-  ['film', '影視', 'clapperboard', 'sand'],
-  ['art', '創作', 'palette', 'rose'],
-  ['food', '美食', 'coffee', 'sand'],
-  ['daily', '生活', 'heart', 'mint'],
-  ['study', '學習', 'book-open', 'blue'],
-  ['tech', '科技', 'cpu', 'mint'],
-  ['photo', '攝影', 'camera', 'blue'],
-  ['books', '閱讀', 'library', 'iris'],
-  ['language', '語言', 'earth', 'mint'],
-  ['style', '穿搭', 'sparkles', 'rose'],
-  ['aesthetic', '美學', 'gem', 'iris'],
-  ['nature', '動物', 'paw-print', 'sand'],
-  ['garden', '植物', 'leaf', 'mint'],
-  ['travel', '旅行', 'luggage', 'blue'],
-  ['sport', '運動', 'dumbbell', 'iris'],
-  ['craft', '手作', 'scissors', 'rose'],
-  ['fantasy', '幻想', 'castle', 'iris'],
-  ['calm', '自我探索', 'cloud', 'blue'],
-  ['together', '交流', 'handshake', 'mint'],
-  ['career', '職涯', 'briefcase', 'sand'],
+  ['acg', '動漫', 'flower-2'],
+  ['gaming', '遊戲', 'gamepad-2'],
+  ['music', '音樂', 'headphones'],
+  ['film', '影視', 'clapperboard'],
+  ['art', '創作', 'palette'],
+  ['food', '美食', 'coffee'],
+  ['daily', '生活', 'heart'],
+  ['study', '學習', 'book-open'],
+  ['tech', '科技', 'cpu'],
+  ['photo', '攝影', 'camera'],
+  ['books', '閱讀', 'library'],
+  ['language', '語言', 'earth'],
+  ['style', '穿搭', 'sparkles'],
+  ['aesthetic', '美學', 'gem'],
+  ['nature', '動物', 'paw-print'],
+  ['garden', '植物', 'leaf'],
+  ['travel', '旅行', 'luggage'],
+  ['sport', '運動', 'dumbbell'],
+  ['craft', '手作', 'scissors'],
+  ['fantasy', '幻想', 'castle'],
+  ['calm', '自我探索', 'cloud'],
+  ['together', '交流', 'handshake'],
+  ['career', '職涯', 'briefcase'],
 ];
 // Only the small grid uses these captions. The full category name stays
 // in the picker sheet, result heading, accessible name and search index.
@@ -722,14 +722,14 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
   }
   function categoryOptions() {
     return [
-      ['', search.value.trim() || browse ? '全部' : '推薦', 'sparkles', 'blue'],
+      ['', search.value.trim() || browse ? '全部' : '推薦', 'sparkles'],
       ...(browse
         ? [...shelves].map(([id, [label]]) => [id, label, ...categories.find((c) => c[0] === id).slice(2)])
         : categories),
     ];
   }
   function allCategories() {
-    const catButtons = categoryOptions().map(([id, title, glyph, color]) => {
+    const catButtons = categoryOptions().map(([id, title, glyph]) => {
       const b = selected(
         tr(title),
         group === id,
@@ -739,7 +739,6 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
         },
         [icon(glyph, 17), tr(title)],
       );
-      b.dataset.tone = color;
       return b;
     });
     sheet(tr('所有分類'), [
@@ -763,14 +762,13 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
       tabs.replaceChildren();
       pages.replaceChildren();
       for (let i = 0; i < keys.length; i += 10) {
-        const buttons = keys.slice(i, i + 10).map(([id, title, glyph, color]) => {
+        const buttons = keys.slice(i, i + 10).map(([id, title, glyph]) => {
           const b = selected(tr(title), id === group, () => choose(id, browse), [
             span('tg-box', icon(glyph, 22)),
             span('tg-category-title', captionOf(id, title, browse)),
           ]);
           b.dataset.category = id;
           b.setAttribute('aria-label', tr('興趣分類') + ' · ' + tr(title));
-          b.dataset.tone = color;
           return b;
         });
         tabs.append(div('tg-group', buttons));

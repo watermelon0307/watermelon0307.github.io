@@ -112,14 +112,15 @@ export function toast(message) {
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const animating = new WeakMap();
-export function enterPage(element, direction = 1) {
+// shift 是換頁時橫移的距離。滿版的頁面給 0，只淡入，才不會露出邊或撐出橫向捲動。
+export function enterPage(element, direction = 1, shift = 13) {
   animating.get(element)?.cancel();
   if (!direction || reduced() || !element.animate) return;
   animating.set(
     element,
     element.animate(
       [
-        { opacity: 0.65, translate: direction * 13 + 'px 0' },
+        { opacity: 0.65, translate: direction * shift + 'px 0' },
         { opacity: 1, translate: '0 0' },
       ],
       { duration: 205, easing: 'cubic-bezier(.18,.7,.22,1)' },

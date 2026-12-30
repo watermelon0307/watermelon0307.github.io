@@ -67,6 +67,7 @@ SOFTWARE.
   - Jost（`jost-*.woff2`）：Copyright 2020 The Jost Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-Jost.txt`。
   - Cormorant Garamond（`cormorant-garamond-*.woff2`）：Copyright 2015 The Cormorant Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-CormorantGaramond.txt`。
   - 開場用的繁中字體 WarmthSerif（原始開場設計註記為 Noto Serif TC，兩個字重）。SIL Open Font License 1.1，條款見 `os/fonts/OFL-NotoSerifTC.txt`。
+  - ANGEL.NET 標題字 AngelSerif（`os/social/stars/art/serif.woff2`、`serif-hans.woff2`）：Noto Serif TC 與 Noto Serif SC 600，取自 npm 套件 @fontsource/noto-serif-tc、@fontsource/noto-serif-sc 6.0.1，用 `tools/fonts/angel-serif.py` 只保留介面用到的字。SIL Open Font License 1.1，條款見 `os/fonts/OFL-NotoSerifTC.txt`。
   - Pinyon Script（`pinyon-script-400.woff2`）。Copyright 2022 The PinyonScript Project Authors，SIL Open Font License 1.1，條款見 `os/fonts/OFL-PinyonScript.txt`。
   - Playfair Display 的 400、600 與斜體 400 字重。授權同下一條。這些字型都沿用原始頁面的 WOFF2 位元組。
 - `os/fonts/playfair-display-900.woff2`：Playfair Display Black（拉丁字元，取自 npm 套件 @fontsource/playfair-display 5.3.0，檔案沒有改動，保留字體名稱 "Playfair Display"），

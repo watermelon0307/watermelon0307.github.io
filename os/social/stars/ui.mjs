@@ -106,7 +106,7 @@ export function landscape(p) {
   const size = hot || more ? 2 : 4;
   const index = (hot ? featured : more ? extra : illustrated).indexOf(id);
   if (index < 0) return orb(p);
-  const cover = span('st-scene' + (hot ? ' featured' : more ? ' extra' : ''));
+  const cover = span('st-scene' + (hot ? ' featured' : more ? ' annex' : ''));
   cover.setAttribute('aria-hidden', 'true');
   cover.dataset.planet = id;
   cover.style.setProperty('--col', ((index % size) * 100) / (size - 1) + '%');
@@ -192,8 +192,12 @@ export const dailyQuestions = [
 ];
 export const question = () =>
   dailyQuestions[Math.floor((Date.now() + 8 * 3600000) / 86400000) % dailyQuestions.length];
+// scene.css 疊在 universe.css 上面，兩份都到齊才開始畫，避免畫面閃一下。
 export async function readyStyles() {
-  const href = new URL('./universe.css', import.meta.url).href;
+  await Promise.all(['universe', 'scene'].map(loadStyle));
+}
+function loadStyle(name) {
+  const href = new URL('./' + name + '.css', import.meta.url).href;
   let sheet = document.querySelector('link[href="' + href + '"]');
   if (sheet?.sheet) return;
   if (!sheet) {
@@ -213,6 +217,22 @@ export async function readyStyles() {
     );
     if (!sheet.isConnected) document.head.append(sheet);
   });
+}
+// 信件的手寫字。芫荽只有繁體字形，切到簡體時整封改用小賴，免得一封信混兩種字。
+export function handwriting(node, W) {
+  const simplified = !!window.YWHans?.on;
+  node.dataset.hand = simplified ? 'hans' : 'hant';
+  if (!simplified) {
+    W.useTypeface?.('hand');
+    return;
+  }
+  const href = new URL('../../fonts/hand/hand.css', import.meta.url).href;
+  if (document.querySelector('link[href="' + href + '"]')) return;
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet';
+  sheet.href = href;
+  sheet.onerror = () => sheet.remove();
+  document.head.append(sheet);
 }
 export const lineInput = (label, value = '', max = 24) => input(label, value, max);
 

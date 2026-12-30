@@ -10,7 +10,6 @@ import {
   button,
   primary,
   row,
-  toast,
   markTab,
   enterPage,
 } from '../ui.mjs';
@@ -55,7 +54,6 @@ import {
   compose,
   feed,
   mail,
-  party,
   editWorld,
   postView,
   conversation,
@@ -64,6 +62,8 @@ import {
 import { people, letters, otherCard } from './people.mjs';
 import { rooms } from './rooms.mjs';
 import { topics, topic } from './topics.mjs';
+import { party } from './party.mjs';
+import { chart, globe, moon, place } from './scene.mjs';
 
 const nav = [
   ['home', '首頁', 'orbit'],
@@ -113,29 +113,30 @@ function features(ctx) {
   list.setAttribute('aria-label', '社交入口');
   return list;
 }
-function worlds(ctx, items, compact = false) {
+// 'orbit' 是首頁那一排，'galaxy' 是整片星圖，其餘用在探索頁。
+function worlds(ctx, items, form = 'orbit') {
   return div(
-    'st-worlds' + (compact ? ' wide' : ''),
+    'st-worlds ' + form,
     items.map((p) => {
       const joined = ctx.api.joined.includes(p.id);
-      const b = button(
+      return button(
         'st-world',
         p.name,
         () => ctx.open('world', p.id),
-        landscape(p),
-        div('grow', el('b', '', p.name), small(p.about)),
-        joined && span('st-joined', icon('check', 14), '已加入'),
+        globe(p),
+        el('b', '', p.name),
+        form !== 'orbit' && small(p.about),
+        joined && span('st-joined', icon('check', 12), '已加入'),
       );
-      b.style.setProperty('--hue', p.hue);
-      return b;
     }),
   );
 }
+// 星圖內圈的四種方式，以及對應的手繪圖示。
 const introductions = [
-  ['soul', '從興趣和聊天習慣出發', 1],
-  ['same', '找到喜歡相同事物的人', 4],
-  ['daily', '不開麥，隨意聊聊', 2],
-  ['voice', '雙方同意後開始通話', 0],
+  ['soul', 1],
+  ['same', 4],
+  ['daily', 2],
+  ['voice', 0],
 ];
 function moment(index) {
   const art = span('st-moment');
@@ -169,40 +170,35 @@ function matching(ctx) {
         primary('管理配對興趣', () => ctx.open('interests')),
       ),
     ]);
+  const seek = (id) => {
+    const [, name, glyph, summary] = modes.find((m) => m[0] === id);
+    return { name, icon: glyph, summary, start: () => ctx.start(id) };
+  };
+  const topicsAround = modes.slice(4).map(([id]) => seek(id));
   ctx.main.replaceChildren(
-    ctx.heading('匿名配對', action('info', '如何配對', explain)),
+    place(
+      'match',
+      null,
+      ctx.heading('匿名配對', action('info', '如何配對', explain)),
+      chart(
+        api.profile,
+        introductions.map(([id, index]) => ({ ...seek(id), art: moment(index) })),
+        topicsAround,
+      ),
+    ),
     div(
-      'st-content',
+      'st-content st-after-chart',
       div(
         'st-match-summary',
-        bar(
-          stamp('lock-keyhole', '端對端加密'),
-          span('grow'),
-          quiet('配對設定', () => ctx.open('interests'), 'sliders-horizontal'),
+        el('p', 'st-lead', '選一個方向出發。'),
+        note(
+          banner +
+            (!api.home.voice || ctx.L.protectedMode() ? '宇宙通話需要年齡確認和語音權限。' : '') +
+            '會話端對端加密，請勿透露真名、學校或聯絡方式。',
         ),
-        note(banner + '請勿透露真名、學校或聯絡方式。'),
+        quiet('配對設定', () => ctx.open('interests'), 'sliders-horizontal'),
       ),
-      div(
-        'st-intros',
-        introductions.map(([id, desc, index]) => {
-          const name = modes.find((m) => m[0] === id)[1];
-          const voiceOff = id === 'voice' && (!api.home.voice || ctx.L.protectedMode());
-          return button(
-            'st-intro',
-            name,
-            () => ctx.start(id),
-            moment(index),
-            el('b', '', name),
-            small(voiceOff ? '需年齡確認和語音權限' : desc),
-            icon('chevron-right', 16),
-          );
-        }),
-      ),
-      ctx.section('從話題開始'),
-      div(
-        'st-box st-modes',
-        ...modes.slice(4).map(([id, name, glyph, summary]) => row(glyph, name, summary, () => ctx.start(id))),
-      ),
+      ctx.section('不配對，也能遇見人'),
       card(
         row('star', '星之來信', '接住一顆流星', () => ctx.open('mail')),
         row('users-round', '多人盲盒', '加入已同意隨機分組的主題房間', () => ctx.open('rooms', 'blind')),
@@ -212,20 +208,25 @@ function matching(ctx) {
     ),
   );
 }
+// 每天一題，旁邊是今晚真正的月相。
 function day(ctx) {
+  const now = new Date();
+  const tonight = moon(now);
   return div(
     'st-today',
-    bar(
-      stamp('moon', '今日話題'),
-      span('grow'),
-      small(new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric' })),
+    div(
+      'st-date',
+      el('b', '', now.getDate()),
+      small(now.toLocaleDateString('zh-TW', { month: 'long' })),
+      small(now.toLocaleDateString('zh-TW', { weekday: 'long' })),
     ),
+    div('st-lune', tonight.figure, small(tonight.name)),
     el('h2', '', question()),
     bar(
       soft(
         '寫一封信',
         () => ctx.open('compose', { kind: 'letter', subject: '每日主題信', text: question() }),
-        'star',
+        'pencil',
       ),
       quiet('找人聊聊', () => ctx.start('today'), 'message-circle'),
     ),
@@ -234,23 +235,27 @@ function day(ctx) {
 function home(ctx) {
   const { main, api } = ctx;
   const picks = suggestions(api.profile).slice(0, 4);
-  const hero = div(
-    'st-hero',
-    div(
-      'st-callout',
-      el('p', '', '在無數個靈魂之中，', el('br', ''), '遇見有趣的人。'),
-      button('st-cta', '靈魂探索', () => ctx.start('soul'), icon('sparkles', 18), '靈魂探索'),
-    ),
-  );
-  main.replaceChildren(
+  const link = (glyph, name, about, fn) =>
+    button('st-turn', name, fn, icon(glyph, 20), el('b', '', name), small(about));
+  const hero = place(
+    'home',
+    null,
     ctx.heading(
       'ANGEL.NET',
       action('tags', '你的興趣', () => ctx.open('interests')),
       action('bell', '星友消息', () => ctx.open('inbox', 'notice')),
     ),
     div(
+      'st-callout',
+      el('p', '', '在無數個靈魂之中，', el('br', ''), '遇見有趣的人。'),
+      button('st-cta', '靈魂探索', () => ctx.start('soul'), '靈魂探索', icon('chevron-right', 16)),
+    ),
+  );
+  hero.classList.add('st-hero');
+  main.replaceChildren(
+    hero,
+    div(
       'st-content st-home',
-      hero,
       features(ctx),
       ctx.section(
         preferred(api.profile).length && !ctx.preview ? '為你挑選的星球' : '探索熱門星球',
@@ -260,12 +265,13 @@ function home(ctx) {
       div(
         'st-narrow',
         day(ctx),
-        card(
-          row('tags', '你的興趣', '已選擇 ' + api.profile.tags.length + '/' + maxInterests, () =>
+        div(
+          'st-turns',
+          link('tags', '你的興趣', '已選擇 ' + api.profile.tags.length + '/' + maxInterests, () =>
             ctx.open('interests'),
           ),
-          row('users', '同好推薦', '從共同興趣開始', () => ctx.open('people')),
-          row('aperture', '動態廣場', '看看星友在分享什麼', () => ctx.open('feed')),
+          link('users', '同好推薦', '從共同興趣開始', () => ctx.open('people')),
+          link('aperture', '動態廣場', '看星友的日常', () => ctx.open('feed')),
         ),
       ),
       ctx.preview
@@ -278,11 +284,12 @@ function home(ctx) {
     ),
   );
 }
+// 第一欄是 art/moments.svg 裡的位置。
 const doors = [
-  ['orbit', '興趣星球', 'planets'],
-  ['headphones', '語音房', 'rooms'],
-  ['star', '星之來信', 'mail'],
-  ['gamepad-2', '遊戲派對', 'party'],
+  [1, '興趣星球', 'planets'],
+  [5, '語音房', 'rooms'],
+  [2, '星之來信', 'mail'],
+  [3, '遊戲派對', 'party'],
 ];
 const themed = [
   ['動漫與漫畫', 'acg/動漫', 'art'],
@@ -300,9 +307,7 @@ function explore(ctx, all = false) {
   const links = (items) =>
     div(
       'st-finder',
-      items.map(([glyph, name, route]) =>
-        button('st-launch', name, () => open(route), span('tile', icon(glyph, 22)), name),
-      ),
+      items.map(([index, name, route]) => button('st-launch', name, () => open(route), moment(index), name)),
     );
   const to = (name, route) => button('quiet', name, () => open(route), name, icon('chevron-right', 14));
   const browse = div(
@@ -322,7 +327,7 @@ function explore(ctx, all = false) {
         section('熱門星球', to('全部', 'planets')),
         worlds(
           ctx,
-          ['acg', 'music'].map((id) => category.get(id)),
+          ['acg', 'music', 'film', 'travel'].map((id) => category.get(id)),
         ),
         section('興趣分類', to('興趣話題', 'topics')),
         div(
@@ -345,6 +350,7 @@ function explore(ctx, all = false) {
         worlds(
           ctx,
           api.joined.map((id) => worldOf(ctx, id)),
+          'galaxy',
         ),
       ),
     !all &&
@@ -391,7 +397,7 @@ function explore(ctx, all = false) {
         quiet('申請創建', () => editWorld(ctx), 'plus'),
       ),
       matches.length
-        ? worlds(ctx, matches, true)
+        ? worlds(ctx, matches, 'galaxy')
         : empty(
             '沒有符合的星球',
             '換個關鍵字，或試試自訂興趣。',
@@ -446,9 +452,17 @@ function myLabels(ctx, limit = 6, rail = false) {
   paint();
   return chips;
 }
+const launcher = (items) =>
+  div(
+    'st-launcher',
+    items.map(([glyph, name, fn, count]) =>
+      button('st-tool', name, fn, icon(glyph, 22), span('', name), count > 0 && span('st-tool-count', count)),
+    ),
+  );
 function me(ctx) {
   const { api, main, preview, go, select, open } = ctx;
   const p = api.profile;
+  const applying = api.home.clubs.filter((c) => c.mine && !c.approved);
   const mine = keepsakes(ctx);
   ctx.lifecycle(mine);
   const stats = div('st-statistics');
@@ -529,24 +543,19 @@ function me(ctx) {
       mine.desk,
       tabs,
       section,
-      card(
-        row('aperture', '興趣話題', '根據標籤查看星友、動態、活動與語音房', () => ctx.open('topics')),
-        row('notebook-pen', '作品圖鑑', '搜尋作品、音樂人和風格', () =>
-          ctx.open('interests', { works: true }),
-        ),
-        row('users', '關注與粉絲', '追蹤你想再見到的星友', () => ctx.open('people', 'following')),
-        row(
-          'orbit',
-          '我的星球',
-          api.joined.length +
-            ' 個 · ' +
-            api.home.clubs.filter((c) => c.mine && !c.approved).length +
-            ' 件申請中',
-          () => ctx.open('planets'),
-        ),
-        ...api.home.clubs
-          .filter((c) => c.mine && !c.approved)
-          .map((c) =>
+      ctx.section('我的收藏與足跡'),
+      launcher([
+        ['aperture', '興趣話題', () => ctx.open('topics')],
+        ['notebook-pen', '作品圖鑑', () => ctx.open('interests', { works: true })],
+        ['users', '關注與粉絲', () => ctx.open('people', 'following')],
+        ['orbit', '我的星球', () => ctx.open('planets'), api.joined.length],
+        ['star', '收藏圖鑑', () => ctx.open('feed', 'saved')],
+        ['pencil', '我的發佈', () => ctx.open('feed', 'mine')],
+        ['shield-check', '安全與隱私', () => ctx.open('safety')],
+      ]),
+      applying.length > 0 &&
+        card(
+          ...applying.map((c) =>
             row('moon', c.name, '申請審核中，點選可撤回', () =>
               ctx.ask('撤回創建申請', '確定撤回「' + c.name + '」？', '撤回申請', async () => {
                 await api.stars('cancel', { p_planet: c.id });
@@ -554,17 +563,15 @@ function me(ctx) {
               }),
             ),
           ),
-        row('star', '收藏圖鑑', '收藏的星之來信和動態', () => ctx.open('feed', 'saved')),
-        row('pencil', '我的發佈', '管理星球內容', () => ctx.open('feed', 'mine')),
-        row('shield-check', '安全與隱私', '保護模式、交流權限與檢舉', () => ctx.open('safety')),
-      ),
-      card(
-        row('circle-user-round', '虛擬形象工坊', '餘溫 Avatar', () => go('Avatar.html')),
-        row('palette', '角色工坊', '創作角色與世界觀', () => go('../oc-studio/')),
-        row('earth', '個人小屋與城市', '前往餘溫虛擬生活', () => ctx.open('city')),
-        row('bot', 'AI 角色社群', 'ANGEL.NET 角色動態與社團', () => go('Angel.html')),
-        row('users', '餘溫好友中心', '分組、備註、特別關注與共享空間', () => select('好友')),
-      ),
+        ),
+      ctx.section('在餘溫的其他地方'),
+      launcher([
+        ['circle-user-round', '虛擬形象工坊', () => go('Avatar.html')],
+        ['palette', '角色工坊', () => go('../oc-studio/')],
+        ['earth', '個人小屋與城市', () => ctx.open('city')],
+        ['bot', 'AI 角色社群', () => go('Angel.html')],
+        ['users-round', '餘溫好友中心', () => select('好友')],
+      ]),
       preview &&
         card(
           primary('登入餘溫', ctx.login),
@@ -661,75 +668,111 @@ function destinations(ctx, id) {
     );
     return;
   }
+  const lead = (kind, planet, title, text, act) =>
+    place(
+      kind,
+      planet && landscape(category.get(planet)),
+      ctx.heading(ai ? 'AI 星友' : radio ? '深夜電台' : '虛擬城市'),
+      div('st-place-copy', el('h2', '', title), small(text), act),
+    );
+  const cta = (name, fn) => button('st-cta', name, fn, name, icon('chevron-right', 16));
+  if (ai) {
+    main.replaceChildren(
+      lead(
+        'ai',
+        'tech',
+        '他們是 AI，也有自己的日常',
+        '這一頁都是 AI 角色，不是真人。',
+        cta('AI 角色社群', () => go('Angel.html')),
+      ),
+      div(
+        'st-content',
+        card(
+          row('message-circle', '與 AI 角色聊天', '自行選擇要交談的角色', () => go('Main.dc.html')),
+          row('gamepad-2', 'AI 小遊戲工坊', '用文字描述遊戲', () => go('GameCreator.html')),
+          row('radio', 'AI 舞台', '角色表演', () => go('Stage.html')),
+        ),
+        note('前往其他應用時，不會帶入你的私人對話或代發訊息。'),
+      ),
+    );
+    return;
+  }
+  if (radio) {
+    // 刻度是節目單，不是真的頻率。
+    const stations = [
+      ['ANGEL FM', '群組電台與節目', () => go('Air.html')],
+      ['真人語音房間', '確認年齡與通話權限後即可收聽', () => ctx.open('rooms', 'radio')],
+      ['AI 角色直播', '角色社群與電台', () => go('Angel.html')],
+      ['電台留言牆', '收看大家分享的故事', () => ctx.open('feed', 'radio')],
+    ];
+    main.replaceChildren(
+      lead('radio', null, '把燈關小一點', '挑一個想聽的節目。'),
+      div(
+        'st-content',
+        div(
+          'st-dial',
+          stations.map(([name, about, fn], i) =>
+            button(
+              'st-station',
+              name,
+              fn,
+              span('no', String(i + 1).padStart(2, '0')),
+              div('grow', el('b', '', name), small(about)),
+              icon('chevron-right', 16),
+            ),
+          ),
+        ),
+        soft('分享深夜故事', () => ctx.open('compose', { kind: 'radio', planet: 'music' }), 'pencil'),
+        note('錄音與公開播放請取得參與者及音源授權。'),
+      ),
+    );
+    return;
+  }
   const scenes = [
     ['霓虹咖啡廳', 'food'],
-    ['星空觀景台', 'study'],
+    ['星空觀景台', 'fantasy'],
     ['遊戲娛樂中心', 'gaming'],
     ['公共圖書館', 'books'],
     ['虛擬演唱會', 'music'],
     ['櫻花公園', 'nature'],
   ];
-  const actions = ai
-    ? [
-        ['bot', 'AI 角色社群', '角色動態、作品與社團', 'Angel.html'],
-        ['message-circle', '與 AI 角色聊天', '自行選擇要交談的角色', 'Main.dc.html'],
-        ['gamepad-2', 'AI 小遊戲工坊', '用文字描述遊戲', 'GameCreator.html'],
-        ['radio', 'AI 舞台', '角色表演', 'Stage.html'],
-      ]
-    : radio
-      ? [
-          ['radio', 'ANGEL FM', '群組電台與節目', 'Air.html'],
-          ['bot', 'AI 角色直播', '角色社群與電台', 'Angel.html'],
-        ]
-      : [
-          ['earth', '進入新霓市', '在餘溫探索虛擬生活', 'NeonEntry.html'],
-          ['circle-user-round', '虛擬形象工坊', '編輯我的形象', 'Avatar.html'],
-          ['gamepad-2', 'WARMTH TABLE', '好友桌遊', 'Table.html'],
-        ];
   main.replaceChildren(
-    ctx.heading(ai ? 'AI 星友' : radio ? '深夜電台' : '虛擬城市'),
+    lead(
+      'city',
+      null,
+      '新霓市，雨剛停',
+      '帶著虛擬形象走進城市。角色和星球裡的真人分開顯示。',
+      cta('進入新霓市', () => go('NeonEntry.html')),
+    ),
     div(
       'st-content',
-      card(
-        stamp(
-          ai ? 'bot' : radio ? 'radio' : 'earth',
-          ai ? '以下是 AI 角色功能' : radio ? '選擇想聽的節目' : '餘溫虛擬世界',
+      ctx.section('城裡的六個地方'),
+      div(
+        'st-places',
+        scenes.map(([label, id]) =>
+          button(
+            'st-locale',
+            label,
+            () => ctx.open('world', id),
+            landscape(category.get(id)),
+            span('', el('b', '', label), small(category.get(id).name)),
+          ),
         ),
-        note(
-          ai
-            ? '你選擇的角色是 AI。前往其他應用時，不會帶入你的私人對話或代發訊息。'
-            : radio
-              ? '錄音與公開播放請取得參與者及音源授權。'
-              : '城市內的角色與星球裡的真人分開顯示，不會自動分享位置或身分。',
-        ),
-        ...actions.map(([g, name, about, path]) => row(g, name, about, () => go(path))),
       ),
-      radio &&
-        card(
-          row('audio-lines', '真人語音房間', '確認年齡與通話權限後即可收聽', () =>
-            ctx.open('rooms', 'radio'),
-          ),
-          row('pencil', '分享深夜故事', '發佈可閱讀的電台故事', () =>
-            ctx.open('compose', { kind: 'radio', planet: 'music' }),
-          ),
-          row('moon', '電台留言牆', '收看大家分享的故事', () => ctx.open('feed', 'radio')),
-        ),
-      !radio &&
-        !ai &&
-        card(
-          el('h2', '', '星球主題場景'),
-          note('從主題進入對應的星球交流區。'),
-          ...scenes.map(([label, id]) =>
-            row(category.get(id).icon, label, category.get(id).name, () => ctx.open('world', id)),
-          ),
-        ),
+      note('從地點進入對應的星球交流區，不會自動分享你的位置或身分。'),
+      card(
+        row('circle-user-round', '虛擬形象工坊', '編輯我的形象', () => go('Avatar.html')),
+        row('gamepad-2', 'WARMTH TABLE', '好友桌遊', () => go('Table.html')),
+      ),
     ),
   );
 }
 export function mount(host) {
   const api = client(host);
   const homeBack = host.chatEntry
-    ? host.W.nestParent === 'Angel' ? '返回角色動態' : '返回聊天'
+    ? host.W.nestParent === 'Angel'
+      ? '返回角色動態'
+      : '返回聊天'
     : '返回好友';
   const { main, workspace, sidebar, valid, preview, L, sheet, close, dialog } = host;
   const stack = [];
@@ -1020,7 +1063,7 @@ export function mount(host) {
             side(view);
           }
           const action = handler ? handler(view, data, pending) : destinations(view, name);
-          if (live()) enterPage(main, direction);
+          if (live()) enterPage(main, direction, main.querySelector(':scope > .st-place') ? 0 : 13);
           return action;
         })
         .then(() => {

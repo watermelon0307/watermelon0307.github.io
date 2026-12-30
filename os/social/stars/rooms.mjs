@@ -1,11 +1,10 @@
 import { el, div, span, small, icon, action, input, button, primary, row, toast } from '../ui.mjs';
 import { faces } from './outfit.mjs';
 import { topicLabel } from './topics.mjs';
-import { category, planets, preferred, titleOf, personal, publicGroup } from './catalog.mjs';
+import { category, planets, titleOf, personal, publicGroup } from './catalog.mjs';
 import {
   note,
   card,
-  grid,
   bar,
   stamp,
   quiet,
@@ -19,7 +18,6 @@ import {
   empty,
   worldOf,
   landscape,
-  selected,
 } from './ui.mjs';
 export const kinds = {
   talk: '自由聊天',
@@ -44,20 +42,12 @@ const formats = {
   blind: ['ghost', 'travel', '同意後隨機加入一間開放中的多人房。'],
   sing: ['music-2', 'music', '輪流清唱自己的原創作品。'],
 };
+// 每種房間是一扇窗，選中的那扇亮著燈。
 function roomPreview(preset) {
-  const banner = div('st-poster');
-  const choices = div('st-formats');
+  const about = div('st-window-note');
+  const choices = div('st-windows');
   const show = (kind) => {
-    const [, world, description] = formats[kind];
-    banner.replaceChildren(
-      landscape(category.get(world)),
-      div(
-        'st-poster-copy',
-        stamp('headphones', '宇宙語音聊天室'),
-        el('h2', '', kinds[kind]),
-        small(description),
-      ),
-    );
+    about.replaceChildren(el('b', '', kinds[kind]), small(formats[kind][2]));
     for (const button of choices.children) {
       const active = button.dataset.kind === kind;
       button.classList.toggle('active', active);
@@ -65,12 +55,18 @@ function roomPreview(preset) {
     }
   };
   for (const [key, name] of channels) {
-    const item = selected(name, false, () => show(key), [icon(formats[key][0], 19), name]);
+    const item = button(
+      'st-window',
+      name,
+      () => show(key),
+      span('st-pane', landscape(category.get(formats[key][1]))),
+      span('', name),
+    );
     item.dataset.kind = key;
     choices.append(item);
   }
   show(Object.hasOwn(formats, preset) ? preset : 'radio');
-  return [banner, choices];
+  return [choices, about];
 }
 // The illustration is local and deliberately has no microphone, network or
 // audio object. Only an eligible, explicitly joined stage can create those.
@@ -141,9 +137,10 @@ function sampleStage(ctx) {
   tools();
   return div(
     'st-stage-top st-sample-room',
-    bar(stamp('headphones', '月球音樂室'), span('grow'), tag('本機示範 · 無音訊')),
+    div('st-stage-sky', landscape(category.get('daily'))),
     el('h2', '', '今晚的音樂'),
-    small('公開音樂交流房'),
+    small('月球音樂室 · 公開房間'),
+    small('本機示範 · 無音訊'),
     seats,
     messages,
     tray,
@@ -178,6 +175,7 @@ export async function rooms(ctx, config = {}) {
       div(
         'st-content',
         preview && (!preset || preset === 'radio') && (!planet || planet === 'music') && sampleStage(ctx),
+        !config?.inlineHost && ctx.section('每種房間，一扇窗'),
         ...roomPreview(preset),
         gate ||
           card(

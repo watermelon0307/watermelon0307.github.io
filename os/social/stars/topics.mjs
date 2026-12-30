@@ -2,6 +2,7 @@ import { el, div, span, small, icon, button, primary, row, action, toast } from 
 import { category, levels, phases, tags, titleOf, personal, presetTags } from './catalog.mjs';
 import { workInfo } from './directory.mjs';
 import { card, note, bar, stamp, landscape, quiet, soft, area, empty } from './ui.mjs';
+import { place } from './scene.mjs';
 
 // This index can be explored without publishing a profile. Never derive a
 // public topic from a follow, a search string or someone's profile settings.
@@ -39,7 +40,21 @@ export function topics(ctx) {
             '選擇一般興趣或圖鑑作品，自訂和情緒類只留在興趣設定。',
             primary('選擇興趣', () => open('interests')),
           ),
-      others.length > 0 && card(el('h2', '', '隨意逛逛'), ...others.map((id) => link(id))),
+      others.length > 0 && ctx.section('隨意逛逛'),
+      others.length > 0 &&
+        div(
+          'st-words',
+          others.map((id) => {
+            const t = tags.get(id);
+            return button(
+              'st-word',
+              t.label,
+              () => open('topic', id),
+              el('b', '', t.label),
+              small(t.section),
+            );
+          }),
+        ),
       soft('瀏覽作品圖鑑', () => open('interests', { works: true }), 'notebook-pen'),
     ),
   );
@@ -51,17 +66,6 @@ export function topic(ctx, id) {
   const { main, open, sheet, api } = ctx;
   const t = tags.get(id) || workInfo(id),
     p = category.get(t.group);
-  const info = div(
-    'st-worldhead',
-    landscape(p),
-    div(
-      'grow',
-      small(p.title + ' · ' + t.section),
-      el('h2', '', t.label),
-      t.qid ? small('Wikidata · ' + t.qid) : note(p.name),
-    ),
-  );
-  info.style.setProperty('--hue', p.hue);
   const options = { tag: id };
   const write = (kind = 'post') => open('compose', { ...options, planet: p.id, kind });
   const prompt = () => {
@@ -97,10 +101,22 @@ export function topic(ctx, id) {
     ]);
   };
   main.replaceChildren(
-    ctx.heading('興趣話題'),
+    place(
+      'world',
+      landscape(p),
+      ctx.heading('興趣話題'),
+      div(
+        'st-place-copy',
+        div(
+          'grow',
+          small(p.title + ' · ' + t.section),
+          el('h2', '', t.label),
+          small(t.qid ? 'Wikidata · ' + t.qid : p.name),
+        ),
+      ),
+    ),
     div(
       'st-content',
-      info,
       card(
         row('orbit', p.name, p.about, () => open('world', p.id)),
         row('users', '同好星友', '同時開啟展示與配對的星友', () => open('people', options)),
