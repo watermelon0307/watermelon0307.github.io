@@ -34,8 +34,14 @@ await withBrowser(async({browser,url})=>{
   const p=await context.newPage();
   const button=name=>p.getByRole('button',{name,exact:true}).first();
   const launch=p.locator('.im-stitch');
+  const icons=async(selector,n)=>{
+    const refs=await p.locator(selector).evaluateAll(uses=>uses.map(use=>use.getAttribute('href')));
+    assert.equal(refs.length,n);
+    assert.ok(refs.every(h=>h.startsWith('#cz-i-')),'首屏圖示不應等候整份圖庫');
+  };
   const firstScreen=async()=>{
     await launch.waitFor();
+    await icons('.im-choices i svg use, .im-stitch i svg use',5);
     assert.ok(await launch.evaluate(el=>{
       const r=el.getBoundingClientRect(),x=r.left+r.width/2;
       return r.top>=0 && r.bottom<=innerHeight &&
@@ -44,6 +50,7 @@ await withBrowser(async({browser,url})=>{
   };
   await p.goto(url+'/image-tools/?sw&tool=stitch');
   await p.locator('.ls-desk').waitFor();
+  await icons('.ls-tray svg use',6);
   assert.match(p.url(),/\/image-tools\/\?sw#\/scan\?tool=stitch$/);
   // 在直達頁確實存入一組可編輯的原圖，切換版本後再從離線版開回來。
   await p.evaluate(makeScenes);
@@ -86,6 +93,7 @@ await withBrowser(async({browser,url})=>{
   if (browser.browserType().name()!=='webkit') await context.setOffline(true);
   await p.reload();
   await p.locator('.ls-desk').waitFor();
+  await icons('.ls-tray svg use',6);
   // 一般應用搜尋和釘選用同一個入口，不用透過外部連結。
   await p.evaluate(()=>{location.hash='#/apps';});
   const search=p.getByPlaceholder('搜尋應用與功能');
@@ -105,5 +113,21 @@ await withBrowser(async({browser,url})=>{
   if (browser.browserType().name()!=='webkit') await context.setOffline(false);
   assert.deepEqual(errors,[]);
   await context.close();
+
+  // 網路慢的時候也要看得到即將開啟的工具，避免停在空白或誤顯示小金庫。
+  const slow=await browser.newContext({viewport:{width:614,height:574},locale:'zh-TW',serviceWorkers:'block'});
+  const tab=await slow.newPage();
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
+  await tab.route('**/shell/main.mjs',async route=>{await held;await route.continue();});
+  try {
+    await tab.goto(url+'/chizu/#/scan?tool=stitch',{waitUntil:'commit'});
+    const launchTitle=tab.locator('#app > .le-start');
+    await launchTitle.waitFor({timeout:30000});
+    assert.equal(await launchTitle.innerText(),'長圖拼接');
+    assert.ok(await tab.locator('link[rel="modulepreload"][href="modules/scan/stitch/view.mjs"]').count());
+  } finally {release();}
+  await tab.locator('.ls-desk').waitFor({timeout:60000});
+  await slow.close();
   console.log('掃描儀舊分頁、影像工具直達、取消和確認更新、小視窗及離線重開草稿 OK');
 },{respond});

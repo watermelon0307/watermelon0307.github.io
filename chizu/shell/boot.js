@@ -34,6 +34,31 @@
   }, true);
   // 影像工具直達頁與芝芝共用入口。重新開啟其他分頁時也要從芝芝取檔。
   var imageEntry = d.hasAttribute('data-image-entry'), appPath = imageEntry ? '../chizu/' : '';
+  // 在畫面載入前顯示即將開啟的工具。預取固定的模組，不帶入查詢內容或附件。
+  var scanPage = /^#\/scan(?:[?]|$)/.test(location.hash);
+  if (scanPage || (imageEntry && !location.hash)) {
+    var stitch = (scanPage ? new URLSearchParams(location.hash.slice(7)) : q).get('tool') === 'stitch';
+    var language = /^(en|ja|ko)\b/i.exec(l || navigator.language || '')?.[1].toLowerCase();
+    var names = {en:['Image Tools','Long Stitch'],ja:['画像ツール','画像の連結'],ko:['이미지 도구','긴 이미지 연결']}[language] ||
+      (d.lang === 'zh-Hans' ? ['影像工具','长图拼接'] : ['影像工具','長圖拼接']);
+    document.addEventListener('readystatechange', function () {
+      if (document.readyState !== 'interactive') return;
+      var start = document.querySelector('#app > .le-start:not([data-failed])');
+      if (start) {
+        start.textContent = names[stitch ? 1 : 0];
+        d.dataset.scanLaunch = '';
+      }
+    });
+    // 直達頁在檢查舊版時先取回影像工具。一般進入芝芝的其他頁面不預載編輯器。
+    var images = ['view', 'board', 'draft'];
+    if (stitch) images.push('stitch/view', 'stitch/tools', 'stitch/viewport', 'stitch/layout', 'stitch/panels');
+    images.forEach(function (name) {
+      var hint = document.createElement('link');
+      hint.rel = 'modulepreload';
+      hint.href = appPath + 'modules/scan/' + name + '.mjs';
+      document.head.appendChild(hint);
+    });
+  }
   // 只在直接打開備忘錄時提早取回這一頁。網址中的文字不進入資源請求。
   if (/^#\/notes\?/.test(location.hash) && new URLSearchParams(location.hash.slice(8)).get('view') === 'memo') {
     ['view','data','types','memo','memo-view','folders','tools'].forEach(function (name) {
