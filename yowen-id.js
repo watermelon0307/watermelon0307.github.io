@@ -921,9 +921,17 @@
     retry: () => retryRestore(true),
     session: () => ({ ...session() }),
     /** 呼叫自己的後端（Supabase Edge Function）時帶的登入憑證；沒登入回空字串 */
-    accessToken: async () => {
+    accessToken: async (options) => {
       if (!supabase) return "";
-      try { const p = await cloudProvider(); return p.accessToken ? await p.accessToken() : ""; } catch { return ""; }
+      const owner=options?.profileOwner;
+      try {
+        const p=await cloudProvider();
+        if (!p.accessToken) return "";
+        if (owner===undefined) return await p.accessToken();
+        if (!owner || session()?.id!==owner) return "";
+        const token=await p.accessToken({profileOwner:owner});
+        return session()?.id===owner ? token : "";
+      } catch { return ""; }
     },
     normalizeTarget,
     ready: () => readyPromise ?? Promise.resolve(),

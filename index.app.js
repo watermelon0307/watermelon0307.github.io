@@ -3444,7 +3444,11 @@ class RIA {
     } finally {
       t.free();
     }
-    return this.owner.dirty(this.sql,false,A), { changes: this.owner.db.getRowsModified(), lastInsertRowid: 0 };
+    this.owner.dirty(this.sql,false,A);
+    const changes=this.owner.db.getRowsModified();
+    const watch=this.owner.recallWatch;
+    if (watch && changes && /^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(this.sql)) watch.changes+=changes;
+    return {changes, lastInsertRowid: 0};
   }
 }
 // 新舊快取交替時，搜尋輔助檔缺失仍可開啟資料庫與比對一般文字。
@@ -3578,13 +3582,23 @@ class FIA {
   roomInsert(sql) {
     return /^INSERT\s+INTO\s+(messages|turns)\s*\(\s*id\s*,\s*conversation_id(?:\s*,\s*\w+)*\s*\)\s*VALUES\s*\(\s*\?\s*,\s*\?(?:\s*,\s*(?:\?|'system'))*\s*\)\s*;?\s*$/i.exec(sql.trim());
   }
+  // Counts include trigger writes and statements that bypass dirty().
+  // Compare only at a recall boundary, never per generated token. A failed
+  // check forces a new pass, including on older or unusual imports.
+  recallCount() {
+    try {
+      const n=this.prepare("SELECT total_changes() AS n").get()?.n;
+      if (Number.isSafeInteger(n) && n>=0) return n;
+    } catch {}
+    return NaN;
+  }
   // Only created after the first writable local memory index is read.
   // Track a small set of ordinary message writes between reads. Never
   // collect text or do extra SQL on the send/streaming path. Unknown
   // statements, room edits and rollbacks invalidate every cached pass.
   recallStamp() {
-    const watch=this.recallWatch;
-    if (watch) {
+    const watch=this.recallWatch, changes=this.recallCount();
+    if (watch && watch.changes===changes) {
       try {
         const refs=watch.messages.size && this.prepare(
           "SELECT 1 FROM json_each(?) x WHERE EXISTS (SELECT 1 FROM memories m WHERE m.source_message_id=x.value) OR EXISTS (SELECT 1 FROM memory_inputs i WHERE i.message_id=x.value) LIMIT 1"
@@ -3600,7 +3614,8 @@ class FIA {
         }
       } catch { /* read the full catalog next */ }
     }
-    this.recallWatch={token:{},messages:new Set(),turns:new Set()};
+    if (ywActiveProjection?.engine===this.db) ywActiveProjection=null;
+    this.recallWatch={token:{},messages:new Set(),turns:new Set(),changes};
     return this.recallWatch.token;
   }
   noteRecallWrite(sql,values) {
@@ -3690,6 +3705,7 @@ class FIA {
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
     if (this.recallWatch && (!sql || /\b(conversations|messages|turns|rollback|attach|detach|vacuum|memories|memory_inputs)\b/i.test(sql))) {
       try { this.noteRecallWrite(sql,values); } catch { this.recallWatch=null; }
+      if (!this.recallWatch && ywActiveProjection?.engine===this.db) ywActiveProjection=null;
     }
     if (!sql || /\b(memories|memory_inputs|pets|attach|detach|vacuum)\b/i.test(sql) ||
         (!deviceOnly && /\bsettings\b/i.test(sql) && (values?.[0]==="user" || !values || !/INSERT INTO settings\(key, value\)/i.test(sql)))) ++this.asrRevision;
@@ -3782,7 +3798,15 @@ class FIA {
   }
   exportSnapshot() {
     // sql.js 匯出後會重開資料庫，搜尋用的函式也要重新註冊。
+    // sql.js reopens the connection and resets total_changes on export.
+    // Do not let a snapshot conceal an unobserved write.
+    const watch=this.recallWatch;
+    if (watch && watch.changes!==this.recallCount()) {
+      this.recallWatch=null;
+      if (ywActiveProjection?.engine===this.db) ywActiveProjection=null;
+    }
     const bytes = this.db.export();
+    if (this.recallWatch) this.recallWatch.changes=0;
     this.db.create_function("yw_fold", ywSearchFold);
     this.db.create_function("yw_page_match", ywPageMatch);
     return bytes;
@@ -22138,8 +22162,9 @@ const ywRecallVersions = new WeakMap();
 // Retain terms for one live direct conversation until the view changes. Every turn still
 // reads the authorised rows from SQLite. Never cache prompt text, query
 // history, shared grants, mood, order, scores or vector responses.
-let ywActiveTerms;
+let ywActiveTerms, ywActiveProjection;
 function ywDropTerms() {
+  ywActiveProjection=null;
   const job=ywActiveTerms;
   if (!job) return;
   ywActiveTerms=null;
@@ -22619,7 +22644,7 @@ function ywRecallLog(e, cid, limit=40) {
   });
   return { list, on: ywOptOn(Xn(e.db, Rt(e, cid).id), "think") };
 }
-function ywRecallRows(e, id, ids=null, forChat=false) {
+function ywRecallRows(e, id, ids=null, forChat=false, turn=null) {
   if ((ids && !ids.length) || !ywMP(e,id).longTerm) return [];
   const from=ids ? "json_each(?) wanted CROSS JOIN memories ON memories.id=wanted.value" : "memories";
   const args=ids ? [JSON.stringify([...new Set(ids)]),id] : [id];
@@ -22628,9 +22653,69 @@ function ywRecallRows(e, id, ids=null, forChat=false) {
   const sql=`SELECT ${columns} FROM ${from} WHERE character_id=? AND retracted_at IS NULL
     AND superseded_by IS NULL AND COALESCE(state,'') <> '待你同意'
     ${e.db.memorySourceFilter} ORDER BY pinned DESC, created_at DESC`;
+  if (forChat && e.db.project && !ids && turn) return ywProjectChat(e,sql,args,turn);
   if (forChat && e.db.project) return e.db.project(sql,args,ywPromptMemoryRow);
   const rows=e.db.all(sql,...args);
   return rows.filter(m=>Of(m.kind)).map(m=>({...ec(m), flashAt:m.flash_at ?? null}));
+}
+function ywDetachPromptRow(row) {
+  // The chat projection omits cards and sharing lists. Keep both arrays
+  // owned by this read, even when a caller edits its first result.
+  return {...row, keys:row.keys.slice(), scopeTo:[]};
+}
+// Keep only the input columns for the active chat's short-lived term index.
+// Always rerun the live visibility query, including source permissions, in
+// exactly the same order. SQL hit/flash counters can change without invalidating
+// the text revision. Never keep a previous selection, score or shared memory.
+function ywProjectChat(e,sql,args,turn) {
+  const db=e.db, raw=db.raw, engine=raw?.db, index=ywActiveTerms;
+  if (!engine || typeof raw.recallStamp!=="function" || db.txDepth || raw.inTx || raw.opening ||
+      !ywTermsAllowed() || !ywBurstCurrent(e)) return db.project(sql,args,ywPromptMemoryRow);
+  const prior=ywActiveProjection;
+  if (prior && index && prior.index===index && prior.engine===engine && prior.project===db.project &&
+      prior.sql===sql && Date.now()<prior.expires &&
+      index.db===db && index.cid===args[0] && index.room===turn.room &&
+      index.epoch===ywFileEpoch && index.owner===ywSessionOwner() &&
+      prior.stamp===raw.recallStamp()) {
+    let at=0, changed=false;
+    const recent=sql.replace(ywPromptMemoryColumns,"memories.id, kind, hits, flash_at");
+    const rows=db.project(recent,args,([id,kind,hits,flash])=>{
+      if (changed || !Of(kind)) return null;
+      const src=prior.values[at++];
+      if (!src || src.id!==id || src.kind!==kind) {
+        changed=true;
+        return null;
+      }
+      const row=ywDetachPromptRow(src);
+      row.hits=Number(hits);
+      row.flashAt=flash??null;
+      return row;
+    });
+    if (!changed && at===prior.values.length && prior.stamp===raw.recallStamp() &&
+        prior===ywActiveProjection && db.raw?.db===engine) {
+      turn.cache=prior;
+      return rows;
+    }
+  }
+  // Never retain large payloads or binary/malformed values. Just use the
+  // ordinary projection when the input or the device exceeds this budget.
+  let budget=640*1024;
+  const rows=db.project(sql,args,item=>{
+    const row=ywPromptMemoryRow(item);
+    if (row && budget>=0) {
+      for (const value of item) {
+        if (typeof value==="string") budget-=value.length;
+        else if (value!=null && typeof value!=="number") budget=-1;
+      }
+      if (row.card!=null || row.scopeTo.length || row.scopeRoles) budget=-1;
+    }
+    return row;
+  });
+  if (budget>=0 && rows.length>=512 && rows.length<=6144) {
+    const values=rows.map(ywDetachPromptRow);
+    turn.cache={engine,sql,project:db.project,stamp:raw.recallStamp(),values};
+  }
+  return rows;
 }
 // Mirrors ywPromptMemoryColumns in order. Reuse the normal decoder, so
 // missing fields, keyword lists and imported data have identical defaults.
@@ -36965,19 +37050,34 @@ async function Ul(e, A) {
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
 你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c && !ywIso ? ywListenCtx(e, t) : ""), b = !contact && !A.burstTurn?.resume && !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name === "search_memory" ? !ywIso : ywT.name !== "remember" || !ywNoMemWhy(e, t.id)).filter((ywT) => ywT.name !== "wallet_request_pay" || !A.crisis) : void 0, L = e.now(), activity = await Cc(e, i.id, A.live);
   const nowBlock = A.crisis || !c || ywIso ? null : await zmA(e, i.id).catch(() => null);
+  // Only count the uncovered part of parallel recall. Keep these clocks
+  // local to this invocation, never in the memory trace or message metadata.
+  const watchRecall = replyStart!=null && r==="chat" && !A.crisis && !contact;
+  const waitStart = watchRecall && ywRecall ? performance.now() : null;
   const recalled = await ywRecall;
+  const waitMs = waitStart==null ? null : performance.now()-waitStart;
   if (contact && !contact.current()) return [];
   // 完全隔離的頻道：TA 照樣是同一個人（人設、關係、世界書），只是不帶別處的記憶和近況進來
   const policy=c && !ywIso && !A.ywVisit && t.members.length===1 && t.members[0]===i.id && ywMP(e,i.id);
   const mayRecall=policy?.longTerm===true;
-  const rows=mayRecall ? ywRecallRows(e,i.id,null,true) : [], recallMax=mayRecall ? policy.recallMax : 0;
+  const readStart = watchRecall && mayRecall ? performance.now() : null;
+  const memoryTurn=mayRecall && A.live && c && r==="chat" && !A.crisis && !A.ywVisit && !contact ? {room:t.id} : null;
+  const rows=mayRecall ? ywRecallRows(e,i.id,null,true,memoryTurn) : [], recallMax=mayRecall ? policy.recallMax : 0;
+  const rankStart = readStart==null ? null : performance.now();
   const resident=ywResident(rows), loose=resident.ids.size ? rows.filter(m=>!resident.ids.has(m.id)) : rows;
   // 向量記憶也有找到時，三條裡留一條的位子給它
   const recallTop=recallMax || ywRecallTop, vectorRoom=recallTop===ywRecallTop && recalled && validRecall?.() ? 1 : 0;
-  const termIndex = mayRecall && A.live && c && r==="chat" && !A.crisis && !A.ywVisit && !contact
-    ? ywChatTerms(e,i.id,loose.length,t.id) : undefined;
-  if (!termIndex && A.live && r==="chat" && ywActiveTerms) ywDropTerms();
+  const termIndex = memoryTurn ? ywChatTerms(e,i.id,loose.length,t.id) : undefined;
+  if (termIndex) {
+    ywActiveProjection=memoryTurn.cache??null;
+    if (ywActiveProjection) {
+      ywActiveProjection.index=termIndex;
+      ywActiveProjection.expires=Date.now()+120000;
+    }
+  } else if (A.live && r==="chat" && ywActiveTerms) ywDropTerms();
+  if (memoryTurn) memoryTurn.cache=null;
   const memories = !mayRecall ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { rows: loose, termIndex, cap: recallMax, total: recallTop-vectorRoom, trace, flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") });
+  const rankMs = rankStart==null ? null : performance.now()-rankStart;
   if (mayRecall && recalled && validRecall?.()) {
     for (const id of resident.ids) trace.ids?.add(id);
     const selected = selectRecall?.(trace.ids, Math.max(0, recallTop - (trace.count || 0)));
@@ -37133,6 +37233,11 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
         try {
           globalThis.WarmthFluid?.note("reply-prepare", performance.now() - replyStart);
           if (!document.hidden) mA.replyStartedAt = performance.timeOrigin + replyStart;
+          if (rankMs!=null) {
+            if (waitMs!=null) globalThis.WarmthFluid?.note("reply-recall-wait",waitMs);
+            globalThis.WarmthFluid?.note("reply-recall-read",rankStart-readStart);
+            globalThis.WarmthFluid?.note("reply-recall-rank",rankMs);
+          }
         } catch {}
       }
       rA = await transport.stream({ system: ywChatSystem, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywJoinFeed ? ywJoinFeed.push : ywOnTxt, V);
@@ -49968,7 +50073,13 @@ function zUA(e) {
     c.header("Cache-Control","private, no-store");
     return d.onboarded && ptA(A), Tx(A), ZZ(A).catch((f) => console.error("[pet] diary", f)), c.json({ user: { ...d, speechStyle: DE(d.speechStyle, A.data.tuning.speech.default) }, ownedDressup: mx(A), signin: zf(A), listRevision:A.db.raw?.listRevision, ...(desktop ? { listsDeferred:true } : { characters:En(A.db,{includeNpc:true}), conversations:p3(A.db) }), ...A.llm.providerStatus("bootstrap", t), rhythm: E.rhythm ? { ...E.rhythm, text: rZ(E.rhythm) } : null, homeCatalog: gE(A, "_").catalog, vapidPublicKey: A.push?.publicKey ?? null, dressup: A.data.dressup, modes: Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f, m]) => [f, { label: m.label, range: m.range }])), netizens: A.data.netizens, stickers: A.data.life.stickers, crisisResources: ceA, ywCrisisRes: { abuse: ywCrisisRes("abuse"), both: ywCrisisRes("both") }, pendingCall: mAA(A), authRequired: !!a });
   }), i.put("/api/user", async (c) => {
-    const E = await c.req.json(), d = MbA(A, E);
+    const owner=ywSessionOwner(), file=ywFileEpoch;
+    const E=await c.req.json();
+    const expected=c.req.query("prefill");
+    if (file!==ywFileEpoch || !ywBootOwnerMatches(owner) ||
+        (expected!==undefined && expected!==String(ywLocalProfileVersion)))
+      return c.json({error:"個人資料已更新，請重新讀取。"},409);
+    const d = MbA(A, E);
     if (!d.ok) return c.json({ error: d.error }, d.status);
     I(E.frame) && delete E.frame, E.frame !== void 0 && !h3(E.frame, g) && delete E.frame, E.frameFit !== void 0 && (E.frameFit = RF(E.frameFit)), I(E.homeBackground) && delete E.homeBackground, I(E.chatBackground) && delete E.chatBackground, I(E.bubbleMine?.preset) && delete E.bubbleMine, I(E.bubbleTheirs?.preset) && delete E.bubbleTheirs, E.chatStyle !== void 0 && (E.chatStyle = fb(E.chatStyle) ?? "default"), E.speechStyle !== void 0 && (E.speechStyle = DE(E.speechStyle, A.data.tuning.speech.default));
     // Saving a stale profile must not re-enable phone generation. The older
@@ -49976,6 +50087,7 @@ function zUA(e) {
     if(Object.hasOwn(E,"aiChats") && (typeof E.aiChats!=="boolean" || Object.keys(E).length!==1))delete E.aiChats;
     const f = { ...d7, ...ot(A.db), ...E };
     A.db.setSetting("user", f);
+    if (Object.keys(E).some(key=>key!=="onboarded")) ywLocalProfileVersion++;
     if(Object.hasOwn(E,"aiChats"))ywContactsChanged(A);
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
@@ -54127,15 +54239,19 @@ function Lt(e) {
   return M.useSyncExternalStore((t) => (Xx.add(t), () => Xx.delete(t)), A, A);
 }
 // 這台還沒填過「我的資料」、但帳號在別的瀏覽器填過（yw-profile-sync.js）：直接帶進來，不用再填一次
-async function ywProfPull(e) {
+let ywLocalProfileVersion=0, ywProfileSaveSerial=0, ywLastSavedProfile=0;
+async function ywProfPull(e,current,version) {
   try {
     if (!e || !e.user || e.user.onboarded) return e;
     // 主程式比 defer 腳本早執行：等 yw-profile-sync.js 載好（最多 3 秒）
     for (let i = 0; i < 30 && !window.YWProfile; i++) await new Promise((r) => setTimeout(r, 100));
-    if (!window.YWProfile) return e;
+    // 從其他裝置帶入資料時，不覆蓋等待期間在這台裝置的編輯。
+    // 桌面初次完成引導只寫入 onboarded，並未編輯個人資料。
+    const valid=()=>current() && ywLocalProfileVersion===version && !gF && !ywRestoreTransaction;
+    if (!window.YWProfile || !valid()) return e;
     const p = await window.YWProfile.pull();
-    if (!p) return e;
-    const u = await oA.put("/api/user", { ...p, onboarded: true });
+    if (!p || !valid()) return e;
+    const u = await oA.put("/api/user?prefill="+version, { ...p, onboarded: true });
     return u ? { ...e, user: u } : e;
   } catch {
     return e;
@@ -54204,16 +54320,19 @@ window.addEventListener("wos:profile-saved", () => {
   ywProfileRevision++;
   if (Cs.boot && !Cs.boot.user.onboarded && !Cs.needLogin) _A.load();
 });
-const _A = { get: () => Cs, set: gr, async load() {
+const _A = { get: () => Cs, set: gr, async load(keepLocal=false) {
   const serial=++ywBootSerial, owner=ywSessionOwner(), file=ywFileEpoch;
   const current=()=>serial===ywBootSerial && file===ywFileEpoch && ywBootOwnerMatches(owner);
   try {
-    const rev = ywProfileRevision;
+    const rev = ywProfileRevision, version=ywLocalProfileVersion;
     const data=await oA.get(ywDesktopBoot()?"/api/bootstrap?view=desktop":"/api/bootstrap");
     if (!current()) return;
-    const e = await ywProfPull(data);
+    const e = keepLocal===true ? data : await ywProfPull(data,current,version);
     if (!current()) return;
-    if (rev !== ywProfileRevision && !e.user.onboarded) return _A.load();
+    // 只有本次帶入成功才會增加一個版本。另有編輯時，從本機讀回
+    // 最新狀態，避免舊的開機快照把已存好的畫面改回去。
+    if (ywLocalProfileVersion!==version+(e===data?0:1)) return _A.load(true);
+    if (rev !== ywProfileRevision && !e.user.onboarded) return _A.load(keepLocal);
     gr({ boot: e, error: null, needLogin: false, incoming: e.pendingCall ? { callId: e.pendingCall.id, characterId: e.pendingCall.characterId, reason: e.pendingCall.reason } : Cs.incoming }), Kq(e.user);
   } catch (e) {
     if (current()) e.status === 401 ? gr({ needLogin: true }) : gr({ error: e.message });
@@ -54233,7 +54352,10 @@ const _A = { get: () => Cs, set: gr, async load() {
   try { await ywReadLists(); }
   catch (err) { if (!background) throw err; }
 }, async saveUser(e) {
+  const owner=ywSessionOwner(), file=ywFileEpoch, serial=++ywProfileSaveSerial;
   const A = await oA.put("/api/user", e);
+  if (serial<ywLastSavedProfile || !ywBootOwnerMatches(owner) || file!==ywFileEpoch || gF || ywRestoreTransaction) return A;
+  ywLastSavedProfile=serial;
   try { window.YWProfile && window.YWProfile.push(A); } catch {}
   return Cs.boot && gr({ boot: { ...Cs.boot, user: A } }), Kq(A), A;
 }, character(e) {

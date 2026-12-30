@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {accountScripts} from './offline-entry-set.mjs';
 import {webcrypto} from 'node:crypto';
 
 const src=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
@@ -12,6 +13,8 @@ const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILE
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
+for(const path of accountScripts)
+  chunks.set(path,await readFile(new URL('../../'+path,import.meta.url)));
 const scope='https://test.invalid/reader/', previous='yw-shell-before-resume';
 const app=scope+'index.app.js', root=scope+'index.html';
 const old='"installed"', current='"retry"', replaced='"replaced"';

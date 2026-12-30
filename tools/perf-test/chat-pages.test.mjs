@@ -239,9 +239,14 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   loadPage(['今日',['後','轉錄','說明'],'昨日']);
   loadPage(['','前','後','\x1eT今日','結尾','文字\u0000']);
   loadPage(['昨日','Σ','Ｔ','今天','ぎ','ｷﾞ','😺','e\u0301']);
+  const unicode=['T字',' \uff21Ｂc','e\u0301','İzmir','ＡΣ','Σ','ΟΔΟΣ','ς˙','ŉ','\u0301','\u0308Ｆ','\u200d','エー','ｷﾞ','ㄅ','가','ﾊﾟ','👨‍👦','行\n二','？','\ufeff','\u0000','\u3000'];
+  loadPage(Array.from({length:512},(_,i)=>unicode[i%unicode.length]));
+  // Force the mixed-row and oversize fallbacks after a non-ASCII row.
+  loadPage(['🔔',['ΣΑ','神','夜晚'], '空白']);
+  loadPage(Array(32).fill('備忘🚲'.repeat(521)));
   loadPage(['今日']);
   for (const includeCaption of [true,false]) {
-    for (const needle of [...data.slice(2),'  ','   ','前 ','前  ','前  後','\x1e','\x1et','轉錄','說明','t','ぎ','😺','é','日  今','\x00','σ']) {
+    for (const needle of [...data.slice(2),...unicode.map(fold),...unicode.map(v=>fold(v+' ')),'σ  σ','σ  ο','神','夜晚','空白','🔔','備忘🚲','  ','   ','前 ','前  ','前  後','\x1e','\x1et','轉錄','說明','t','ぎ','😺','é','日  今','\x00','σ']) {
       assert.deepEqual(messages({needle,includeCaption}),
         expected.filter(row=>row[includeCaption?'full':'plain'].includes(needle)).map(row=>row.id),JSON.stringify({needle,includeCaption}));
     }

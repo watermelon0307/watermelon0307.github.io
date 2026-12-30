@@ -30,7 +30,7 @@ async function serve(req,res){
 const {browser,page,srv,base}=await localBrowser({width:390,height:820},[],{mobileTouch:true,serve});
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
-async function boot(){
+async function init(page){
   await page.addInitScript(()=>{
     if(window!==top)return
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}})
@@ -41,7 +41,6 @@ async function boot(){
       yowen_session:JSON.stringify({id:'u_quickmemo',login:'local',nick:'測試'})
     }))localStorage.setItem(k,v)
   })
-  await enter();
 }
 async function enter(){
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'})
@@ -49,7 +48,8 @@ async function enter(){
 }
 
 try {
-  await boot();
+  await init(page);
+  await enter();
   const wait=page.waitForRequest('**/chizu/modules/notes/view.mjs');
   await page.evaluate(()=>WarmthOS.nav('Chizu.html#/notes?view=memo'));
   await wait;
@@ -125,42 +125,57 @@ try {
   await go('#/notes');
   await f.locator('.nt-row').filter({hasText:'重試後仍可修改'}).first().waitFor();
   assert.deepEqual(attempts,['','?retry=1']);
-  split=true;
-  await page.setViewportSize({width:1200,height:800});
-  await page.goto(base+'/chizu/index.html#/today',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>document.documentElement.hasAttribute('data-ready'));
-  await page.evaluate(async()=>{
-    const {makeNote}=await import('/chizu/modules/notes/data.mjs');
-    const {go,openSplit}=await import('/chizu/core/router.mjs');
-    const left=makeNote({title:'主畫面'}), right=makeNote({title:'另一側'});
-    await __yuwenLocal.flush();
-    openSplit('#/notes/'+right.id);
-    go('#/notes/'+left.id);
-  });
-  await page.waitForFunction(()=>document.querySelectorAll('.p-notes [aria-label="正在載入筆記"]').length===2);
-  together.release();
-  const both=page.getByRole('button',{name:'再試一次',exact:true});
-  await both.nth(1).waitFor();
-  await both.nth(0).click();
-  await page.locator('.nt-title').nth(1).waitFor();
-  assert.deepEqual(await page.locator('.nt-title').evaluateAll(nodes=>nodes.map(n=>n.value)),['主畫面','另一側']);
-  const long=page.locator('.nt-title').first();
-  const singleLine=await long.evaluate(el=>el.clientHeight);
-  await long.fill('這是一段會換行的標題'.repeat(6));
-  await page.waitForFunction(h=>{
-    const t=document.querySelector('.nt-title');
-    return t.clientHeight>h && t.scrollHeight<=t.clientHeight+1;
-  },singleLine);
-  await long.fill('短標題');
-  await page.waitForFunction(h=>document.querySelector('.nt-title').clientHeight<=h+1,singleLine);
-  assert.equal(await page.locator('.nt-title').nth(1).inputValue(),'另一側');
-  assert.deepEqual(splitAttempts,['','?retry=1']);
   assert.deepEqual(errors,[]);
-  console.log('✓ 備忘錄按需載入、慢網路切換工具、筆記重試、過期頁面保護、雙欄共用下載且分別編輯');
 }finally{
   entry.release();
   late.release();
-  together.release();
   await browser.close();
   srv.close();
 }
+
+// WebKit 有時會沿用上一個文件的失敗模組，連請求都不發，導致本來
+// 要模擬的首次 503 落在重試上。另開乾淨的來源，確認兩欄都在等同一個請求。
+async function splitCheck(){
+  split=true;
+  const {browser,page,srv,base}=await localBrowser({width:1200,height:800},[],{mobileTouch:true,serve});
+  page.on('pageerror',e=>errors.push(e.message));
+  try{
+    await init(page);
+    await page.goto(base+'/chizu/index.html#/today',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>document.documentElement.hasAttribute('data-ready'));
+    await page.evaluate(async()=>{
+      const {makeNote}=await import('/chizu/modules/notes/data.mjs');
+      const {go,openSplit}=await import('/chizu/core/router.mjs');
+      const left=makeNote({title:'主畫面'}), right=makeNote({title:'另一側'});
+      await __yuwenLocal.flush();
+      openSplit('#/notes/'+right.id);
+      go('#/notes/'+left.id);
+    });
+    await page.waitForFunction(()=>document.querySelectorAll('.p-notes [aria-label="正在載入筆記"]').length===2);
+    together.release();
+    const both=page.getByRole('button',{name:'再試一次',exact:true});
+    await both.nth(1).waitFor();
+    assert.deepEqual(splitAttempts,['']);
+    await both.nth(0).click();
+    await page.locator('.nt-title').nth(1).waitFor();
+    assert.deepEqual(await page.locator('.nt-title').evaluateAll(nodes=>nodes.map(n=>n.value)),['主畫面','另一側']);
+    const long=page.locator('.nt-title').first();
+    const singleLine=await long.evaluate(el=>el.clientHeight);
+    await long.fill('這是一段會換行的標題'.repeat(6));
+    await page.waitForFunction(h=>{
+      const t=document.querySelector('.nt-title');
+      return t.clientHeight>h && t.scrollHeight<=t.clientHeight+1;
+    },singleLine);
+    await long.fill('短標題');
+    await page.waitForFunction(h=>document.querySelector('.nt-title').clientHeight<=h+1,singleLine);
+    assert.equal(await page.locator('.nt-title').nth(1).inputValue(),'另一側');
+    assert.deepEqual(splitAttempts,['','?retry=1']);
+    assert.deepEqual(errors,[]);
+    console.log('✓ 備忘錄按需載入、慢網路切換工具、筆記重試、過期頁面保護、雙欄共用下載且分別編輯');
+  }finally{
+    together.release();
+    await browser.close();
+    srv.close();
+  }
+}
+await splitCheck();

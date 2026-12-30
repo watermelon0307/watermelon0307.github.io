@@ -96,4 +96,34 @@ export async function historySwitch(frame,select) {
   });
   assert.equal(await retry.count(),0);
   console.log('PASS independent history queues, same-room return, delayed success/error, no duplicate messages');
+  // A second activation can arrive via a pinned tab or a shortcut while
+  // the reader is typing. It must not become a "clear the draft" action.
+  const field=frame.locator('#draft');
+  await field.fill('還在輸入，請先保留。');
+  const same=await frame.evaluate(async()=>{
+    const i=WOS.instance(), k=i.state.who;
+    const text=i.state.draft;
+    const room=i.__viewingConv();
+    const saved=()=>WOS.draftStore('direct',4000).get(room);
+    const before=saved()===text && text==='還在輸入，請先保留。';
+    i.setState({replyTo:{text:'要引用的上一句',who:'自己'}});
+    const api=WOS.api, read='/api/conversations/'+encodeURIComponent(room)+'/read';
+    let repeats=0;
+    WOS.api=function(path){ if(path===read) ++repeats;return api.apply(this,arguments); };
+    try {
+      i.openChat(k);
+      i.openChat(k);
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+      return [before,room,i.state.draft===text,document.getElementById('draft').value===text,
+        saved()===text,i.state.replyTo?.text==='要引用的上一句',repeats];
+    } finally {WOS.api=api;}
+  });
+  assert.deepEqual(same,[true,'room_3',true,true,true,true,0]);
+  await select(frame,1);
+  assert.equal(await field.inputValue(),'');
+  await select(frame,3);
+  assert.equal(await field.inputValue(),'還在輸入，請先保留。');
+  await field.fill('');
+  assert.equal(await frame.evaluate(()=>WOS.draftStore('direct',4000).get('room_3')),'');
+  console.log('PASS repeat open keeps the composer and reply, genuine edits and room changes still work');
 }

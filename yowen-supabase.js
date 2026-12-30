@@ -523,8 +523,11 @@
       };
     }
 
-    async function accessToken() {
+    async function accessToken(options) {
       const data = unwrap(await (await client()).auth.getSession());
+      // 延後送出的個人資料必須比對「這次」取得的工作階段。
+      const owner=options?.profileOwner;
+      if (owner!==undefined && (!owner || owner!==data.session?.user?.id)) return "";
       return clean(data.session?.access_token);
     }
     // 只有明確的工作階段錯誤才需要重新登入。限流、離線和服務錯誤都可稍後重試。

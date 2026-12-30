@@ -1,7 +1,7 @@
 // The profile, browser database, and React instance remain owned by the shell.
 const pieces = [
   './neon-rpg.css', './neon-iso25d.css', './neon-galgame.css', './yw-closet.css',
-  './neon-upgrade.js', './neon-rpg.js', './neon-iso25d.js', './neon-galgame.js', './yw-closet.js'
+  './neon-upgrade.js', './neon-rpg.js', './neon-iso25d.js', './neon-galgame.js', './yw-closet.js', './yw-city3d-guard.js'
 ];
 export const prepare = asset => Promise.all(pieces.map(asset));
 

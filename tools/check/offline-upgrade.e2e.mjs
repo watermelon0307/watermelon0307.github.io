@@ -950,6 +950,17 @@ async function checkChat(expected) {
         throw error;
       }
     }
+    if (firstChat && expected===build) {
+      const stable=await chat.evaluate(async text=>{
+        const i=WOS.instance(), k='yw.tabDraft.'+JSON.stringify([WOS.draftOwner(),'direct','offline_room']);
+        // A repeated shortcut is not an edit. Check the rendered text and
+        // the actual per-tab value after the next render, still offline.
+        i.openChat(i.state.who);
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+        return [i.state.draft===text,document.querySelector('#draft')?.value===text,sessionStorage.getItem(k)===text];
+      },draft);
+      assert.deepEqual(stable,[true,true,true]);
+    }
     if (process.env.OFFLINE_SHOT && expected===build) await page.screenshot({path:process.env.OFFLINE_SHOT,animations:'disabled'});
     if (process.env.OFFLINE_SEND==='1' && expected===build) await sendWhileOffline(chat);
     if (checkNotes && expected===build) await verifyNotes();

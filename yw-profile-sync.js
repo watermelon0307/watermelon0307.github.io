@@ -18,7 +18,6 @@
   var FIELDS = ['name', 'nickname', 'gender', 'birthday', 'sleepStart', 'sleepEnd', 'about', 'darkMode', 'skin', 'world', 'chatStyle', 'speechStyle', 'autoRhythm'];
   var SIG = 'warmth.acct.profileSig';
 
-  function primary() { try { var I = W.YWIdn; return !I || !I.scope; } catch (e) { return true; } }
   function pick(u) {
     var o = {};
     FIELDS.forEach(function (k) {
@@ -29,67 +28,161 @@
     });
     return o;
   }
-  // 登入模組（yowen-id.js）可能比這裡晚好：最多等 4 秒
-  function idReady() {
-    return new Promise(function (res) {
-      var n = 0;
-      (function wait() {
-        var Y = W.YowenID;
-        if (Y && typeof Y.accessToken === 'function') { Promise.resolve(Y.ready ? Y.ready() : null).then(function () { res(Y); }, function () { res(Y); }); return; }
-        if (++n > 40) { res(null); return; }
-        setTimeout(wait, 100);
-      })();
-    });
+  // 只保留已確認的小欄位。工作綁定排程時的主身分，不能在取到
+  // 登入憑證時重新決定要把誰的編輯送往哪個帳號。
+  let active;
+  function owner() {
+    try {
+      const idn=W.YWIdn, session=W.YowenID?.session?.()?.id;
+      if (idn?.scope || idn?.isCurrent?.()===false || W.ywLock?.writable?.()===false) return '';
+      if (idn && typeof idn.account==='string') {
+        if (!idn.account || (session && session!==idn.account)) return '';
+        return idn.account;
+      }
+      return session || '';
+    } catch { return ''; }
   }
-  function token() {
-    return idReady().then(function (Y) {
-      if (!Y) return '';
-      return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (t) { return t || ''; }, function () { return ''; });
-    });
+  function reset() {
+    const previous=active;
+    active=null;
+    if (!previous) return;
+    clearTimeout(previous.timer);
+    previous.next=null;
+    previous.read?.controller.abort();
+    previous.write?.controller.abort();
   }
-  function timeout(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(function () { res(null); }, ms); })]); }
-  function api(method, body) {
-    if (!SB || !KEY || !W.fetch) return Promise.resolve(null);
-    return token().then(function (t) {
-      if (!t) return null;
-      return fetch(SB + '/auth/v1/user', {
-        method: method,
-        headers: { apikey: KEY, authorization: 'Bearer ' + t, 'content-type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined
-      }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
-    });
+  for (const event of ['yowen:logout','yw:owner-leaving','yw:writer-paused','yw:guest-changed'])
+    document.addEventListener(event,reset);
+  function channel() {
+    const id=owner();
+    if (active && active.id!==id) reset();
+    if (!id) return null;
+    if (!active) active={id,confirmed:null,version:0};
+    return active;
   }
-  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } }
+  function current(ch) { return ch===active && ch.id===owner(); }
 
-  /** 本機還沒填過時呼叫：帳號裡有資料就回那一份（給 PUT /api/user 用），沒有回 null。最多等 6 秒 */
-  function pull() {
-    if (!primary()) return Promise.resolve(null);
-    return timeout(api('GET').then(function (u) {
-      var p = u && u.user_metadata && u.user_metadata.warmth_profile;
-      if (!p || typeof p !== 'object' || !p.onboarded) return null;
-      var o = pick(p);
-      if (!o.name && !o.nickname) return null;
-      lsSet(SIG, JSON.stringify(o));
-      return o;
-    }).catch(function () { return null; }), 6000);
+  // 舊版會把姓名、生日和自我介紹再抄一份到比對用快取。改存含帳號
+  // 的摘要。沒有 Web Crypto 時只在這個頁面內比對，不寫入原文。
+  function cached() {
+    try { return localStorage.getItem(SIG)||''; } catch { return ''; }
+  }
+  function forget(ch) {
+    if (!current(ch)) return;
+    ch.confirmed=null;
+    try { localStorage.removeItem(SIG); } catch { /* 快取不可用 */ }
+  }
+  async function digest(ch,sig) {
+    try {
+      const bytes=new TextEncoder().encode(JSON.stringify([ch.id,sig]));
+      const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      return 'v2:'+Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
+    } catch { return ''; }
+  }
+  function confirm(ch,sig) {
+    if (!current(ch)) return;
+    ch.confirmed=sig;
+    digest(ch,sig).then(value=>{
+      if (!current(ch) || ch.confirmed!==sig) return;
+      try {
+        if (value) localStorage.setItem(SIG,value);
+        else localStorage.removeItem(SIG);
+      } catch { /* 僅留在記憶體 */ }
+    });
   }
 
-  var pushT = 0, pending = null;
-  /** 存了「我的資料」之後呼叫：填好的才寫，內容沒變不寫，1.5 秒內連續改只寫最後一次 */
+  async function request(ch,job,body) {
+    if (!SB || !KEY || !W.fetch) return null;
+    const controller=job.controller, signal=controller.signal;
+    const valid=()=>!signal.aborted && current(ch) && W.YowenID?.session?.()?.id===ch.id;
+    let waiting;
+    const deadline=setTimeout(()=>controller.abort(),body?15000:6000);
+    const cancelled=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}));
+    async function send() {
+      // 開機時登入模組可能還在還原本機工作階段。
+      for (let n=0;!W.YowenID && n<40 && !signal.aborted;n++)
+        await new Promise(resolve=>{ waiting=setTimeout(resolve,100); });
+      const auth=W.YowenID;
+      if (!auth?.accessToken || signal.aborted) return null;
+      await auth.ready?.();
+      if (!valid()) return null;
+      const token=await auth.accessToken({profileOwner:ch.id});
+      if (!token || !valid()) return null;
+      const response=await W.fetch(SB+'/auth/v1/user',{
+        method:body?'PUT':'GET', signal, cache:'no-store', redirect:'error',
+        headers:{apikey:KEY,authorization:'Bearer '+token,'content-type':'application/json'},
+        body:body?JSON.stringify(body):undefined
+      });
+      if (!valid() || !response.ok) return null;
+      const user=await response.json();
+      return valid() && user?.id===ch.id ? user : null;
+    }
+    try { return await Promise.race([send(),cancelled]); }
+    catch { return null; }
+    finally { clearTimeout(deadline); clearTimeout(waiting); }
+  }
+
+  // 同一主身分開機只讀取一次。只共用尚未結束的工作，不向呼叫者
+  // 共用同一個物件。使用者編輯後，先前請求的結果不再有效。
+  async function pull() {
+    const ch=channel();
+    if (!ch || ch.write || ch.next) return null;
+    const version=ch.version;
+    if (!ch.read) {
+      const job=ch.read={controller:new AbortController()};
+      job.promise=request(ch,job).then(user=>{
+        const p=user?.user_metadata?.warmth_profile;
+        if (!current(ch) || version!==ch.version || !p?.onboarded) return null;
+        const o=pick(p);
+        if (!o.name && !o.nickname) return null;
+        confirm(ch,JSON.stringify(o));
+        return o;
+      }).finally(()=>{ if (ch.read===job) ch.read=null; });
+    }
+    const result=await ch.read.promise;
+    return result && current(ch) && ch.version===version ? {...result} : null;
+  }
+
+  async function drain(ch) {
+    if (!current(ch) || ch.write || !ch.next?.ready) return;
+    const job=ch.next;
+    ch.next=null;
+    if (job.sig===ch.confirmed) return;
+    ch.write=job;
+    try {
+      const old=cached();
+      if (ch.confirmed===null && old.startsWith('v2:')) {
+        const hash=await digest(ch,job.sig);
+        if (!current(ch) || ch.next) return;
+        if (hash===old) { ch.confirmed=job.sig; return; }
+      }
+      // 寫入中斷時不假設伺服器一定還是舊值。
+      forget(ch);
+      const p=job.value, data={warmth_profile:{...p,onboarded:true,v:1,at:Date.now()}};
+      if (p.nickname || p.name) data.nick=p.nickname||p.name;
+      if (await request(ch,job,{data})) confirm(ch,job.sig);
+    } finally {
+      ch.write=null;
+      if (current(ch)) drain(ch);
+    }
+  }
   function push(user) {
-    if (!user || !user.onboarded || !primary()) return;
-    var o = pick(user), sig = JSON.stringify(o);
-    if (sig === lsGet(SIG)) return;
-    pending = o;
-    clearTimeout(pushT);
-    pushT = setTimeout(function () {
-      var p = pending; pending = null;
-      var data = { warmth_profile: Object.assign({}, p, { onboarded: true, v: 1, at: Date.now() }) };
-      // 開場頁（intro）用 nick 判斷「名字與頭像」填過沒有
-      if (p.nickname || p.name) data.nick = p.nickname || p.name;
-      api('PUT', { data: data }).then(function (r) { if (r) lsSet(SIG, JSON.stringify(p)); });
-    }, 1500);
+    const ch=channel();
+    if (!ch || !user?.onboarded) return;
+    const value=pick(user), sig=JSON.stringify(value);
+    ch.version++;
+    ch.read?.controller.abort();
+    clearTimeout(ch.timer);
+    ch.next=null;
+    // 改完又改回原值仍須取消先前的計時器。已送出的寫入若還沒
+    // 結束，則等到它確認之後，再判斷是否需要送最後一次變更。
+    if (!ch.write && sig===ch.confirmed) return;
+    const job=ch.next={value,sig,controller:new AbortController()};
+    ch.timer=setTimeout(()=>{
+      if (ch.next!==job) return;
+      job.ready=true;
+      drain(ch);
+    },1500);
   }
 
   W.YWProfile = { pull: pull, push: push, fields: FIELDS.slice() };

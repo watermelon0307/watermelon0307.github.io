@@ -12,7 +12,7 @@ async function serve(req, res, path) {
       'document.documentElement.classList.add("wos-legacy");document.documentElement.classList.remove("wos-boot")');
     return true;
   }
-  if (/^(?:os\/classic\/city\.mjs|(?:yw-closet|neon-(?:rpg|iso25d|galgame))\.(?:js|css)|neon-upgrade\.js)$/.test(path)) {
+  if (/^(?:os\/classic\/city\.mjs|(?:yw-closet|neon-(?:rpg|iso25d|galgame))\.(?:js|css)|yw-city3d-guard\.js|neon-upgrade\.js)$/.test(path)) {
     seen.push(path);
     if (fail === path) {
       fail = null;
@@ -27,6 +27,12 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.addInitScript(()=>{
   if(window!==top)return
+  window.cityScans = 0;
+  const queryAll = document.querySelectorAll;
+  document.querySelectorAll = function (selector) {
+    if (selector === '.city3d') ++window.cityScans;
+    return queryAll.apply(this, arguments);
+  };
   Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){}})
   sessionStorage.setItem('warmth.intro.session','1')
   const data={'warmth.beta.welcome.v1':1,'warmth.intro.v2':1,'warmth.intro.seen':1,
@@ -41,6 +47,7 @@ try {
   await page.waitForFunction(()=>window.WarmthOS?.homeReady && window.__yuwenLocal?.ok,null,{timeout:30000})
 
   assert.deepEqual(seen, []);
+  assert.equal(await page.evaluate(() => window.cityScans), 0);
   standalone = true;
   await page.goto(url + '#/me', {waitUntil:'domcontentloaded'});
   await page.locator('#root [data-ywd="closet"]').click();
@@ -59,23 +66,50 @@ try {
   // a hidden panel or make a second set of data requests.
   assert.equal(await page.locator('#root .ywc-tabbtn').count(),0);
   assert.equal(await page.evaluate(() => window.__warmthCloset.open),false);
-  assert.equal(new Set(seen).size,10);
-  assert.equal(seen.length,11);
+  assert.equal(new Set(seen).size,11);
+  assert.equal(seen.length,12);
+  // A late import must not add a second watchdog. Exercise both paths
+  // used by the WebGL renderer without requiring a GPU on the test host.
+  await page.evaluate(async () => {
+    await import('/yw-city3d-guard.js#retry-2');
+    const host = document.createElement('div');
+    host.id = 'watch-test';
+    host.className = 'city3d';
+    document.querySelector('#root .city-page').append(host);
+    host.dataset.city3dError = 'lost';
+    host.dispatchEvent(new CustomEvent('city3derror',{bubbles:true,detail:{stage:'lost'}}));
+  });
+  assert.ok(seen.slice(12).every(path => path === 'yw-city3d-guard.js'));
+  const afterImport = seen.length;
+  const fallback = page.locator('#watch-test > .yw-city-fallback');
+  await fallback.waitFor({state:'attached'});
+  assert.equal(await fallback.count(), 1);
+  await page.evaluate(() => {
+    const host = document.querySelector('#watch-test');
+    delete host.dataset.city3dError;
+    host.dispatchEvent(new CustomEvent('city3drestored',{bubbles:true}));
+  });
+  assert.equal(await fallback.count(), 0);
+  await page.waitForFunction(() => document.querySelector('#watch-test')?.dataset.ywFallback === 'timeout');
+  assert.equal(await fallback.count(), 1);
+  assert.ok(await page.evaluate(() => window.cityScans > 0));
+  await page.locator('#watch-test').evaluate(host => host.remove());
   await page.evaluate(() => {location.hash = '#/me/about';});
   await page.waitForFunction(() => !document.querySelector('#root .city-page,.yw-view-state') && location.hash === '#/me/about');
   await page.waitForTimeout(300);
-  const count = await page.evaluate(() => {
+  const [count, scans] = await page.evaluate(() => {
     const n = window.draws;
     document.querySelector('#root').append(document.createElement('span'));
-    return n;
+    return [n, window.cityScans];
   });
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate(() => window.draws), count);
+  assert.equal(await page.evaluate(() => window.cityScans), scans);
   await page.evaluate(() => { location.hash = '#/city'; });
   await page.waitForSelector('#root .city-page');
   await page.waitForFunction(n => window.draws > n, count);
   assert.equal(await page.evaluate(() => performance.timeOrigin === window.marker), true);
-  assert.equal(seen.length,11);
+  assert.equal(seen.length,afterImport);
   // Leave during a second cold load. Late styles and imports must not
   // restore a route the user has left. Coming back reuses the same files.
   interrupted = true;

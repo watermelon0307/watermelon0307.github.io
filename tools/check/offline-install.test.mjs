@@ -1,7 +1,7 @@
 // Offline upgrades use an isolated cache until the new build is complete.
 // These policy checks supplement offline-upgrade.e2e.mjs in real Chromium.
 import assert from 'node:assert/strict';
-import {entryFiles} from './offline-entry-set.mjs';
+import {accountScripts,entryFiles} from './offline-entry-set.mjs';
 import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto,createHash} from 'node:crypto';
@@ -188,7 +188,7 @@ const outage={
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
 const successful=['scene-coin','scene-map','scene-both','vitals','lesson','museum','groups','link','social','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
-const cityView=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
+const cityView=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css","yw-city3d-guard.js"];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -393,6 +393,15 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='private')return resource(path,'private',{'cache-control':'private, no-store'});
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
+    }
+    if(accountScripts.includes(path)){
+      assert.equal(init?.credentials,'omit');
+      assert.equal(init?.redirect,'error');
+      const bytes=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='stale:'+path)bytes[0]^=1;
+      if(mode==='private:'+path)return resource(path,bytes,{'cache-control':'no-store'});
+      if(mode==='offline:'+path)throw new TypeError('offline');
+      return resource(path,bytes);
     }
     if(['os/wx-themes.js','yw-voice-out.js','yw-voice-api.js','yw-moss-live.js','yw-stt.js','yw-audio.js'].includes(path))return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
@@ -968,6 +977,8 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     t.stores.get(ordinary).set(url,outdated);
     if(scenario==='disconnected'){
       const prior=t.stores.get(t.previous);
+      for(const path of accountScripts)
+        prior.set(scope+path,resource(path,bytesOf(path)));
       prior.set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
       for(const [path] of JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]))
         prior.set(scope+path,resource(path,bytesOf(path)));
@@ -1015,6 +1026,8 @@ const startupFile=path=>resource(path,bytesOf(path),path.endsWith('.woff2')?{'co
   path.endsWith('.webp')?{'content-type':'image/webp'}:path.endsWith('.json')?{'content-type':'application/json'}:{});
 async function checkStartup(t,paths,optional=[]){
   const base=new Set(t.required.REOPEN);
+  // A same-digest startup script can satisfy a mandatory entry from the old cache.
+  for(const path of paths)base.delete(scope+path);
   await t.dispatch('install');
   const bucket=t.stores.get(current);
   assert.equal(t.network.length,base.size+optional.length);
@@ -1270,6 +1283,12 @@ async function testStartup(){
     assert.ok(!REOPEN.includes(scope+'os/pet.js') && keys.includes('os/pet.js'));
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]==='os/pet.js')),['os/pet.js']);
     assert.ok(excluded.delete(scope+'os/pet.js'));
+    for(const name of accountScripts){
+      assert.ok(REOPEN.includes(scope+name) && keys.includes(name));
+      assert.ok(excluded.delete(scope+name));
+      const digest=STARTUP_COPIES.find(([path])=>path===name)[2];
+      assert.ok(document.includes('src="./'+name+'?v='+digest.slice(0,20)+'"'));
+    }
     // The boot programs are optional until their user-facing entries were opened.
     assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-audio.js','yw-moss-live.js','yw-stt.js','yw-voice-api.js','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js','os/vn.js']){
@@ -1345,6 +1364,20 @@ async function testStartup(){
       assert.ok(!t.stores.has(current));
     }else await checkStartup(t,[]);
     console.log('✓ optional program reuse disabled',reason);
+  }
+  // Do not activate a shell that mixes account modules from two builds.
+  for(const path of accountScripts){
+    for(const fault of ['stale','private','offline']){
+      const t=fixture(fault+':'+path,webcrypto);
+      const previous=t.stores.get(t.previous),old=bytesOf(path);
+      old[4]^=1;
+      previous.set(scope+path,resource(path,old));
+      await assert.rejects(t.dispatch('install'),fault==='offline'?/offline/:/Incomplete entry module/);
+      assert.ok(t.stores.get(t.previous).has(scope+'index.html'));
+      assert.ok(!t.stores.get(current)?.has(scope+'index.html'));
+      assert.deepEqual(t.network.filter(p=>p===path),[path]);
+    }
+    console.log('✓ fail closed on a mixed or private account module',path);
   }
   // The older worker never warmed these three scripts by itself. Reuse
   // previously requested copies and fill gaps only after verifying the parent.

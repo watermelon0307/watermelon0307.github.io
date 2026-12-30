@@ -956,7 +956,9 @@ window.WOS?.bindPageAdapter?.('Clock', function ({
           if (r?.kind === 'timer') inst.setState({ ring: null, kx: 0, kdrag: false });
         }
       };
-      var g = T.get(), last = null, rang = false;
+      // Restoring and immediately cancelling can share one React commit.
+      // With a timer in the shell, the first idle state is a real change.
+      var g = T.get(), last = g ? undefined : null, rang = false;
       inst.clockIsland = function () {
         if (!inst.clockAttached) return;
         var x = inst.state.tm, ringing = inst.state.ring?.kind === 'timer';

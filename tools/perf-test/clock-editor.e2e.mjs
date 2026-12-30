@@ -48,9 +48,18 @@ try {
   await ring.getByRole('button',{name:'或點這裡停止'}).tap();
   const records=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.clock.alarms.v1')||'{}').list||[]);
   assert.deepEqual(await records(),[],'testing an alarm does not save it');
+  // The default is the next wall-clock minute. If this run straddles
+  // :00 it can legitimately ring just as we tap Edit. Choose a later hour.
+  const hour=await dialog.locator('#whAH').evaluate(el=>{
+    const next=(new Date().getHours()+2)%24;
+    el.scrollTop=40*next;
+    return next;
+  });
+  await page.waitForFunction(h=>document.querySelector('iframe[src*="Clock.dc.html"]')
+    ?.contentWindow?.WOS?.instance()?.state.ed?.h===h,hour);
   await dialog.getByRole('button',{name:'儲存',exact:true}).tap();
   await dialog.waitFor({state:'hidden'});
-  assert.deepEqual((await records()).map(a=>a.label),['出門']);
+  assert.deepEqual((await records()).map(a=>[a.label,a.h]),[['出門',hour]]);
   await frame.getByRole('button',{name:/^編輯 .*的鬧鐘/}).tap();
   const edit=frame.getByRole('dialog',{name:'編輯鬧鐘'});
   await edit.getByRole('button',{name:'儲存',exact:true}).waitFor();

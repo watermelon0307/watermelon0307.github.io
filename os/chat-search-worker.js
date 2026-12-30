@@ -114,8 +114,17 @@ function appendPage(packed) {
 function appendPlain(packed,keys) {
   if (packed[0]!=='T') return null;
   const n=keys.length;
-  const text=packed.slice(1).replace(/\x1eT/g,'  ')+'  ';
-  if (!normalText.test(text)) return null;
+  let text=packed.slice(1).replace(/\x1eT/g,'  ')+'  ';
+  if (!normalText.test(text)) {
+    // A remaining separator means a caption, outlier or hidden row. Literal
+    // U+001E already went to the per-record decoder in appendCompact.
+    if (packed.length>65536 || text.includes('\x1e')) return null;
+    // Fold ordinary multilingual text once per bounded page. The space
+    // and control character isolate normalization and final-sigma context.
+    // Keep the separator while locating rows, since NFKC can change widths.
+    packed=WarmthSearch.fold(packed.slice(1).replaceAll('\x1eT',' \x1e'));
+    text=packed.replaceAll('\x1e',' ')+'  ';
+  }
   const ids=new Float64Array(n), offsets=new Uint32Array(n+1);
   const bytes=ids.byteLength+offsets.byteLength+256+2*text.length;
   if (overflow || footprint+bytes>limit || count+n>MAX_ROWS) return false;

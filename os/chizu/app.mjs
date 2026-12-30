@@ -37,25 +37,44 @@ const AREAS=[
   ['skills','技能',[['star','Skills','教芝芝做事的方法','#/ai/skills'],['flow','Flow Studio','工作流與背景執行','Flow.html'],['lock','權限','哪些事要先問你','#/ai/perms']]],
 ];
 const row=([icon,name,text,to,id])=>h`<li><button class="ch-row" ${to[0]==='#'?'data-cz':'data-go'}="${to}">${svg(icon)}<span><b>${name}</b><em ${id?'data-live':'data-x'}="${id||''}">${text}</em></span></button></li>`;
-set(main,h`<section class="ch-hero">
+// 從桌面直接進備忘時，先把畫面交給芝芝。返回入口或側滑預覽時才建立下層。
+let mounted=false, visible=false, showing=false, revision=0;
+const defaults=new Map();
+function mount(){
+  if (mounted) return;
+  set(main,h`<section class="ch-hero">
     <p>想做什麼，直接說</p>
     <img src="chizu/peek.webp" alt="" width="316" height="400" decoding="async">
     <form><input id="ch-ask" name="ask" type="text" maxlength="2000" autocomplete="off" enterkeyhint="go" placeholder="幫我排這週的事…" aria-label="跟芝芝說"><button aria-label="交給芝芝"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6 11.2l6-6 6 6"/></svg></button></form>
     <nav aria-label="芝芝">${QUICK.map(([to,name,icon])=>h`<button data-cz="${to}">${svg(icon)}<span>${name}</span></button>`)}</nav>
   </section>
   <div class="ch-areas">${AREAS.map(([id,name,list])=>h`<section id="ch-${id}"><h2>${name}</h2><ul>${list.map(row)}</ul></section>`)}</div>`);
+  for (const el of main.querySelectorAll('[data-live]')) defaults.set(el,el.textContent);
+  mounted=true;
+}
 
 /* 讀得到真實狀態才寫，讀不到就留原本的說明 */
 const say=(id,t)=>{const el=main.querySelector(`[data-live="${id}"]`);if (el&&t)el.textContent=t;};
-async function live() {
+function update(){
+  const on=visible && layer.hidden && current();
+  if (showing===on) return;
+  showing=on;
+  revision++;
+  if (!on) return;
+  mount();
+  for (const [el,text] of defaults) if (el.textContent!==text) el.textContent=text;
+  live(revision);
+}
+async function live(ticket) {
   const keys=window.WMCPVault?.keyFor||(k=>k),list=read(keys('warmth.connect.servers'),[]),on=Array.isArray(list)?list.filter(s=>s?.id&&s.on!==false):[],bad=on.filter(s=>s.err).length;
   if (on.length)say('mcp',`已接上 ${on.length-bad} 個${bad?`，${bad} 個要重連`:''}`);
   const apps=read('warmth.myapps',{})?.list?.length;if (apps)say('apps',`做了 ${apps} 個`);
   const memos=read('warmth.notes',{})?.notes,n=Array.isArray(memos)?memos.filter(x=>x&&!x.del&&!x.arch&&typeof x.sample!=='string').length:0;if (n)say('memo',`${n} 則`);
   const links=Object.keys(read('warmth.github.links',{})||{}).length;if (links)say('git',`帶進 ${links} 個檔案`);
-  try {const r=await W.api('/api/providers'),l=Array.isArray(r)?r:r?.providers||r?.items||[],a=l.find(x=>x.active||x.isDefault||x.default)||l[0];if (a)say('ai',`目前用 ${a.name}`);} catch {/* 留原本的說明 */}
+  try {const r=await W.api('/api/providers'),l=Array.isArray(r)?r:r?.providers||r?.items||[],a=l.find(x=>x.active||x.isDefault||x.default)||l[0];
+    if (a?.name && showing && revision===ticket && current()) say('ai',`目前用 ${a.name}`);} catch {/* 留原本的說明 */}
 }
-live();W.onVisibility?.(on=>{if (on)live();});
+
 
 /* 芝芝：第一次要用才載入；關掉只是收起來，回來還在原處 */
 let app=null, pending='';
@@ -80,6 +99,7 @@ function deliver(){
 function open(hash) {
   if (!current()) return W.toast('帳號或身分已切換，請重新開啟芝芝');
   layer.hidden=false;root.classList.add('is-app');main.inert=true;
+  update();
   if (app) {pending=hash;deliver();app.focus();return;}
   app=document.createElement('iframe');app.title='芝芝';app.allow='microphone; camera; clipboard-read; clipboard-write; fullscreen; screen-wake-lock';app.src='../chizu/index.html'+hash;
   // 啟動中連點不同捷徑時，只套用最後一個目的地。等芝芝自己的導覽也準備好。
@@ -87,7 +107,12 @@ function open(hash) {
   app.addEventListener('chizu-ready',deliver);
   layer.append(app);
 }
-function close() {layer.hidden=true;root.classList.remove('is-app');main.inert=false;}
+function close() {
+  layer.hidden=true;root.classList.remove('is-app');main.inert=false;
+  if (!current()) { main.hidden=true; return; }
+  mount();
+  update();
+}
 const under=W.handleBack;
 W.handleBack=()=>{
   if (under?.()) return true;
@@ -101,7 +126,10 @@ const underDrag=W.nestDrag;
 W.nestDrag=()=>{
   const n=underDrag?.();if (n||layer.hidden) return n||null;
   let edge=true;try {edge=app.contentWindow.WOS.atEntry();} catch {/* 還沒載好 */}
-  const set=p=>{layer.style.transform=edge&&p?`translateX(${p*100}%)`:'';};
+  const set=p=>{
+    if (edge && p && current()) mount();
+    layer.style.transform=edge&&p?`translateX(${p*100}%)`:'';
+  };
   return {move:p=>set(Math.max(0,p)),end(p,v) {
     if (!(p>.35||v>.0006)) return set(0);
     if (!edge) return void W.handleBack();
@@ -114,7 +142,17 @@ root.addEventListener('click',e=>{
   if (b.dataset.cz) return open(b.dataset.cz);
   if (b.dataset.go) W.go(b.dataset.go);
 });
-root.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('ch-ask'),t=i.value.trim();i.blur();open('#/chat'+(t?'?ask='+encodeURIComponent(t):''));i.value='';});
+main.addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('ch-ask'),t=i.value.trim();i.blur();open('#/chat'+(t?'?ask='+encodeURIComponent(t):''));i.value='';});
 // Chizu.html#/tasks 直接打開芝芝那一頁；#connect 捲到那一區
-const fromHash=()=>{const t=location.hash;if (t.length<2) return;history.replaceState(history.state,'',location.pathname+location.search);if (t.startsWith('#/')) open(t);else document.getElementById('ch-'+t.slice(1))?.scrollIntoView();};
-addEventListener('hashchange',fromHash);fromHash();
+function fromHash(){
+  const t=location.hash;
+  if (t.length>1) history.replaceState(history.state,'',location.pathname+location.search);
+  if (t.startsWith('#/')) return open(t);
+  mount();
+  if (t.length>1) document.getElementById('ch-'+t.slice(1))?.scrollIntoView();
+}
+addEventListener('hashchange',fromHash);
+fromHash();
+// onVisibility 訂閱時已會回報一次，避免連續讀兩次本機資料和服務商。
+if (W.onVisibility) W.onVisibility(on=>{visible=on;update();});
+else {visible=true;update();}

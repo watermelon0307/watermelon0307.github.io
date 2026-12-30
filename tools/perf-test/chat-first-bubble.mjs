@@ -86,6 +86,7 @@ export async function verifyFirstBubble(frame,baseline) {
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       const metrics=top.WarmthFluid.snapshot();
       row.samples=[metrics['reply-prepare']?.n||0, metrics['reply-visible']?.n||0];
+      row.recall=['reply-recall-wait','reply-recall-read','reply-recall-rank'].map(key=>metrics[key]?.n||0);
       row.latest=WOS.chatScroll.atLatest();
       row.saved=row.ids.map(mid=>db.get('SELECT content FROM messages WHERE id=? AND deleted_at IS NULL',mid)?.content);
       row.lag=Math.round(row.sql[0]-row.end);
@@ -110,7 +111,7 @@ export async function verifyFirstBubble(frame,baseline) {
       list.scrollTop=Math.max(0,list.scrollTop-700);
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       await sample('reading','船身上畫著藍鯨。');
-      const found=db.get("SELECT COUNT(*) AS n FROM messages WHERE conversation_id=? AND (meta LIKE '%replyStartedAt%' OR meta LIKE '%reply-prepare%' OR meta LIKE '%reply-visible%')",cid);
+      const found=db.get("SELECT COUNT(*) AS n FROM messages WHERE conversation_id=? AND (meta LIKE '%replyStartedAt%' OR meta LIKE '%reply-prepare%' OR meta LIKE '%reply-visible%' OR meta LIKE '%reply-recall-%')",cid);
       if(found.n)throw Error('Timing was persisted to messages');
     } finally {
       e.bus.publish=publish;
@@ -123,6 +124,7 @@ export async function verifyFirstBubble(frame,baseline) {
   for(const [n,row] of samples.entries()) {
     if (!baseline) {
       assert.deepEqual(row.samples,[n+1,row.mode==='reading'?n:n+1],row.mode);
+      assert.deepEqual(row.recall,[n+1,n+1,n+1],row.mode+' recall metrics');
       assert.equal(row.latest,row.mode!=='reading');
     }
     assert.equal(row.calls,1,JSON.stringify(row));

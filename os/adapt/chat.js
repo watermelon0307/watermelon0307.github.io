@@ -1405,6 +1405,9 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // 打開聊天室：標成已讀
     var origOpen = inst.openChat;
     inst.openChat = function (who) {
+      // 同一個捷徑連按或切回目前分頁時，不重開聊天室。原本的
+      // openChat 會清掉草稿和引用，也會多送一個已讀請求。
+      if (inst.state.view === 'chat' && inst.state.who === who && convOf[who]) return;
       origOpen.call(inst, who);
       refreshAff(who);
       var conv = convOf[who];

@@ -155,6 +155,22 @@ try {
   assert.equal(await restored.evaluate(()=>WOS.instance().state.tm.left),remaining);
   await restored.evaluate(()=>WOS.instance().renderVals().tmCancel());
   await page.waitForFunction(()=>!WarmthIsland.timer.get());
+  // The clock can reconnect before React commits its restored state.
+  // Cancel in the same turn, so both updates share one render.
+  for(const paused of [true,false]){
+    const state=await restored.evaluate(paused=>{
+      const clock=WOS.instance(),timer=top.WarmthIsland.timer;
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      timer.sync({paused,run:!paused,total:60000,left:41000,endAt:Date.now()+41000});
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+      const {run,paused:held}=clock.state.tm;
+      clock.renderVals().tmCancel();
+      return {run,held};
+    },paused);
+    assert.deepEqual(state,{run:!paused,held:paused});
+    await page.waitForFunction(()=>!WarmthIsland.timer.get());
+  }
+  console.log('PASS immediate cancellation during paused and running restore');
   assert.deepEqual(errors,[]);
   console.log('PASS real eviction, pause with no Clock document and restore in a new document');
 }finally{

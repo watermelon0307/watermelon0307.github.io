@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {accountScripts} from './offline-entry-set.mjs';
+import {webcrypto} from 'node:crypto';
 
 const src=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
 const scope='https://test.invalid/path/';
@@ -13,7 +15,7 @@ function resource(url,{status=503,type='basic',redirected=false,headers={},body=
   const entry=new Response(body,{status,headers:{'Content-Type':mime,...headers}});
   return Object.defineProperties(entry,{type:{value:type},url:{value:url},redirected:{value:redirected}});
 }
-function fixture() {
+function fixture(runtime=false) {
   let now=50000;
   const calls=[],waits=[],events={},timers=new Set(),data=new Map();
   const opts={};
@@ -33,7 +35,7 @@ function fixture() {
     calls.push({url,init});
     if(opts.hang)return new Promise((_,fail)=>init.signal.addEventListener('abort',()=>fail(Error('deadline'))));
     if(opts.throw)throw Error('network');
-    return resource(opts.change||url,{status:200,...opts.retry});
+    return resource(opts.change||url.url||url,{status:200,...opts.retry});
   };
   function setTimeout(fn,ms){
     const task={fn,ms};timers.add(task);
@@ -45,9 +47,10 @@ function fixture() {
     });
     return task;
   }
-  const state=vm.runInNewContext(src+'\n;({SHELL,retryAsset,pairedAsset,retriedAssets})',
-    {self,caches,fetch,URL,Response,Headers,AbortController,Date:{now:()=>now},
-      setTimeout,clearTimeout:task=>timers.delete(task)});
+  if(runtime)self.crypto=webcrypto;
+  const state=vm.runInNewContext(src+'\n;({SHELL,retryAsset,pairedAsset,retriedAssets,asset,ENTRY_ALIASES})',
+    {self,caches,fetch,URL,Response,Headers,Request,AbortController,Date:{now:()=>now},
+      setTimeout:runtime?globalThis.setTimeout:setTimeout,clearTimeout:runtime?clearTimeout:task=>timers.delete(task)});
   async function run({url=alias,req={},first={},headers={}}={}){
     const r={url,method:'GET',cache:'default',mode:'cors',credentials:'same-origin',
       headers:new Headers(headers),...req};
@@ -57,6 +60,38 @@ function fixture() {
   }
   return {calls,waits,timers,events,state,opts,navigator,run,data,advance:ms=>now+=ms};
 }
+// The public scripts are versioned together. Validate cache hits and live
+// replacements before executing them, even while a new worker is installing.
+for(const path of accountScripts){
+  const url=scope+path,bytes=await readFile(new URL('../../'+path,import.meta.url));
+  const changed=Buffer.from(bytes);changed[0]^=1;
+  for(const scenario of ['hit','damaged','reload','stale','offline']){
+    const t=fixture(true),jobs=[];
+    const key=[...t.state.ENTRY_ALIASES].find(([,target])=>target===url)?.[0];
+    assert.ok(key?.startsWith(url+'?v='));
+    const req=new Request(key,{cache:scenario==='reload'?'reload':'default'});
+    const fetchIt=()=>t.state.asset({waitUntil:p=>jobs.push(p)},req,new URL(key));
+    if(scenario!=='stale')t.data.set(url,resource(url,{status:200,body:scenario==='damaged'?changed:bytes}));
+    if(scenario==='offline'){t.navigator.onLine=false;t.opts.throw=true;}
+    t.opts.retry={body:scenario==='damaged'?bytes:changed};
+    if(scenario==='stale'){
+      await assert.rejects(fetchIt(),/Account module does not match/);
+      assert.equal(t.data.size,0);
+    }else{
+      const res=await fetchIt();
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()),bytes,scenario);
+    }
+    await Promise.all(jobs);
+    assert.equal(t.calls.length,['hit','offline'].includes(scenario)?0:1,scenario);
+    for(const {url:request,init} of t.calls){
+      assert.equal(request.url,url);
+      assert.equal(init.credentials,'omit');
+      assert.equal(init.redirect,'error');
+    }
+  }
+  console.log('✓ account code stays on its exact version, online and offline',path);
+}
+
 let count=0;
 for(const status of [502,503,504]){
   const t=fixture();

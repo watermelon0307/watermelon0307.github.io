@@ -24,6 +24,7 @@ try {
     ywPMProfile=timed('profile',ywPMProfile);
     ywMindFixNote=timed('fix',ywMindFixNote);
     window.memProbe={Ul,Xn,zA,sc,ywMP,ywRecallRows,ywResident,Gm,jfA,ec,Of,ywPMProfile,ywMindFixNote,
+      projection:()=>!!ywActiveProjection,
       terms:()=>ywActiveTerms,ensureTerms:ywChatTerms,changed:ywMemoryChanged};
   `;
   page.on('pageerror',e=>errors.push(e.message));
@@ -82,10 +83,16 @@ try {
       return '了解。';
     }});
     let projections=0;
+    let compact=0;
+    f.count=()=>compact;
     for(const method of ['all','project']){
       const read=db[method].bind(db);
       db[method]=(sql,...args)=>{
         const start=performance.now(),r=read(sql,...args);
+        if(method==='project' && sql.includes('id, kind, hits, flash_at')){
+          compact++;
+          if(window.timings)timings.checked=true;
+        }
         if(window.timings && /\bmemories\b/.test(sql)) {
           if(method==='project') projections++;
           timings.db=(timings.db||0)+performance.now()-start;
@@ -94,9 +101,12 @@ try {
         return r;
       };
     }
+    const liveRows=(where=room)=>f.ywRecallRows(e,cid,null,true,{room:where});
+    const uncached=()=>f.ywRecallRows(e,cid,null,true);
+    const same=(a,b,why)=>{if (JSON.stringify(a)!==JSON.stringify(b)) throw Error(why);};
     for(let i=0;i<turns;i++){
-      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,'user','text',?,'{}',?)",
-        'turn_'+i,room,'還記得雪杉讀書會嗎？',e.now().getTime());
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?)",
+        'turn_'+i,room,'user','text','還記得雪杉讀書會嗎？','{}',e.now().getTime());
       window.timings={started:performance.now()};
       await f.Ul(e,{live:true,conv:f.Xn(db,room),character:f.zA(db,cid),allowActions:false});
       if(cache){
@@ -109,7 +119,73 @@ try {
         const record=answer.at(-1);
         record.prepared=index.rows.size;
         record.background=performance.now()-begin;
+        if (size>=512 && size<=4096 && turns>=4 && i===turns-2) {
+          const fresh=liveRows();
+          // Even when only the visibility predicate can signal a change, never
+          // expose a revoked source. Hold the revision fixed in this fixture.
+          const revision=db.raw.recallStamp(), initial=f.count();
+          const original=db.raw.recallStamp;
+          db.raw.recallStamp=()=>revision;
+          try {
+            db.raw.db.run("UPDATE messages SET meta=? WHERE id='prior'",[JSON.stringify({noMem:true})]);
+            const hidden=liveRows(), direct=uncached();
+            if(f.count()!==initial+1 || hidden.length>=fresh.length)throw Error('source not checked');
+            same(hidden,direct,'source revocation was invisible to the warm read');
+          } finally {
+            db.raw.db.run("UPDATE messages SET meta='{}' WHERE id='prior'");
+            db.raw.recallStamp=original;
+          }
+          same(liveRows(),uncached(),'source restore');
+        }
       }
+    }
+    // Real sends use bound parameters. The projected result must be fresh
+    // after a hit, even when the previous turn has already built its terms.
+    if (cache && size>=512 && size<=4096) {
+      if (!f.projection() || (turns>=2 && !answer.some(a=>a.checked)))
+        throw Error('the live projection was never reused');
+      const expected=uncached().find(m=>m.id==='fact'), stamp=at+6000;
+      db.run("UPDATE memories SET hits = hits + 1, last_hit_at = ?, flash_at = ? WHERE id = ?",stamp,stamp,'fact');
+      const fresh=liveRows();
+      const check=fresh.find(m=>m.id==='fact');
+      if(check.hits!==expected.hits+1 || check.flashAt!==stamp)throw Error('outdated recall counters');
+      same(fresh,uncached(),'statistics diverged');
+      check.content='外部改動';
+      check.keys.push('客製關鍵字');
+      check.scopeTo.push("other");
+      same(liveRows(),uncached(),'a caller changed later projections');
+      // No private state may ever be inherited by a different conversation.
+      const before=f.count();
+      same(liveRows('branch'),uncached(),'different room');
+      if(before!==f.count())throw Error('branch reused the projection');
+      const count=f.count();
+      db.raw.exportSnapshot();
+      same(liveRows(),uncached(),'normal snapshot');
+      if(f.count()!==count+1)throw Error('a routine save discarded the live projection');
+      // A direct write, even followed by an export/reopen, must be
+      // observable despite preserving the row ID, order and source.
+      if (turns%3===0) {
+        db.raw.db.run("CREATE TEMP TRIGGER review AFTER UPDATE OF hits ON memories WHEN new.id='fact' BEGIN UPDATE memories SET title='直接更正書名' WHERE id='fact'; END");
+        db.run("UPDATE memories SET hits = hits + 1, last_hit_at = ? WHERE id = ?",stamp,'fact');
+      } else {
+        db.raw.db.run("UPDATE memories SET title=? WHERE id='fact'",['直接更正書名']);
+      }
+      if(turns%2===0)db.raw.exportSnapshot();
+      const title=liveRows().find(m=>m.id==='fact')?.title;
+      if(title!=='直接更正書名' || f.projection())throw Error('unobserved edit stayed stale');
+      db.run("UPDATE memories SET title=NULL WHERE id='fact'");
+      // An unrecognised write must invalidate the reusable columns, even
+      // when the same id, order, count, flags and date are preserved.
+      db.run("UPDATE memories SET title=? WHERE id='fact'",'更正書名');
+      if(f.projection() || liveRows().find(m=>m.id==='fact')?.title!=='更正書名')throw Error('correction stayed stale');
+      db.run("UPDATE memories SET title=NULL WHERE id='fact'");
+    }
+    if(size>6144 && f.projection())throw Error('oversized projection retained');
+    if(size<500 && f.projection())throw Error('short history retained');
+    if(window.WarmthFluid) {
+      const data=WarmthFluid.snapshot();
+      for(const k of ['reply-recall-wait','reply-recall-read','reply-recall-rank'])
+        if (data[k]?.n!==turns)throw Error('wrong timing count '+k+' '+data[k]?.n+' of '+turns);
     }
     // Compare the projection with the same account's full view, including
     // attribution, corrections, attachments, retractions and privacy changes.

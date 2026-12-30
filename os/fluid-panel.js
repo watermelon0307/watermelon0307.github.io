@@ -87,6 +87,10 @@ window.WarmthI18n.extend({
     'fluid.stream': {'zh-Hant': '串流顯示', 'zh-Hans': '流式显示', 'ja': 'ストリーム表示', 'ko': '스트림 표시', 'en': 'Stream display'},
     'fluid.input': {'zh-Hant': '輸入至下一幀', 'zh-Hans': '输入至下一帧', 'ja': '入力から次のフレーム', 'ko': '입력 후 다음 프레임', 'en': 'Input to next frame'},
     'fluid.reply-prepare': {'zh-Hant': '私聊請求準備', 'zh-Hans': '私聊请求准备', 'ja': '返信リクエストの準備', 'ko': '개인 대화 요청 준비', 'en': 'Direct chat preparation'},
+    'fluid.reply-recall-wait': {"zh-Hant":"等待語意檢索","zh-Hans":"等待语义检索","ja":"意味検索の待ち時間","ko":"의미 검색 대기","en":"Waiting for semantic recall"},
+    'fluid.reply-recall-read': {"zh-Hant":"讀取候選記憶","zh-Hans":"读取候选记忆","ja":"記憶候補の読み込み","ko":"기억 후보 읽기","en":"Reading memory candidates"},
+    'fluid.reply-recall-rank': {"zh-Hant":"記憶篩選與排序","zh-Hans":"记忆筛选与排序","ja":"記憶の選択と並べ替え","ko":"기억 필터링 및 정렬","en":"Selecting and ranking memories"},
+    'fluid.reply-recall-help': {"zh-Hant":"這些時間已包含在私聊請求準備內。語意檢索可與其他步驟同時進行，只計入最後仍需等待的時間。各項分位數請分開看。","zh-Hans":"这些时间已包含在私聊请求准备内。语义检索可与其他步骤同时进行，只计入最后仍需等待的时间。各项分位数请分开看。","ja":"各項目は返信リクエストの準備時間に含まれます。並行して行う意味検索は、ほかの処理が終わった後の待ち時間だけを計測します。各項目のパーセンタイルは個別にご覧ください。","ko":"이 시간은 개인 대화 요청 준비에 포함됩니다. 의미 검색은 다른 단계와 동시에 진행되며 마지막에 기다린 시간만 측정합니다. 각 백분위수는 따로 확인하세요.","en":"These times are part of direct chat preparation. Semantic recall runs in parallel, so only the remaining wait counts here. Read each percentile separately."},
     'fluid.reply-visible': {'zh-Hant': '私聊首則回覆可見', 'zh-Hans': '私聊首条回复可见', 'ja': '最初の返信が見えるまで', 'ko': '첫 답장 표시까지', 'en': 'Time to first visible reply'},
     'fluid.reply-help': {'zh-Hant': '從開始處理新私聊起算，排除連發等待。準備時間算到送出模型請求，首則可見則算到第一個文字氣泡出現在目前聊天室。閱讀舊訊息時不計入可見樣本。', 'zh-Hans': '从开始处理新私聊起算，排除连发等待。准备时间算到发出模型请求，首条可见则算到第一个文字气泡出现在当前聊天室。阅读旧消息时不计入可见样本。', 'ja': '連投の待ち時間は含みません。処理開始からモデルへの送信までと、現在のチャットで最初の返信が見えるまでを計測します。履歴の閲覧中は表示時間を記録しません。', 'ko': '연속 전송 대기 시간은 제외합니다. 처리 시작부터 모델 요청까지와 현재 대화에서 첫 답장이 보일 때까지를 측정합니다. 이전 메시지를 읽는 중에는 표시 시간을 기록하지 않습니다.', 'en': 'Both times start after message batching. Preparation ends when the model request starts. Visibility ends when the first text bubble enters the current chat viewport. Reading older messages excludes that reply from the visibility sample.'},
     'fluid.send-visible': {'zh-Hant': '私聊送出至氣泡可見', 'zh-Hans': '私聊发送至气泡可见', 'ja': '送信から吹き出し表示', 'ko': '개인 메시지 표시 시간', 'en': 'Send to visible bubble'},
@@ -337,7 +341,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-prepare','reply-recall-wait','reply-recall-read','reply-recall-rank','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
@@ -354,6 +358,7 @@ export function openPanel() {
           <p>${t('send-help')}</p>
         </section>` : ''}
         ${data['reply-prepare'] || data['reply-visible'] ? `<p>${t('reply-help')}</p>` : ''}
+        ${data['reply-recall-read'] ? `<p>${t('reply-recall-help')}</p>` : ''}
         <table><thead><tr><th scope="col">ms</th><th scope="col">n</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table>`;
       if (data.startup) {

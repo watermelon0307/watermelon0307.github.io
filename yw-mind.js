@@ -296,9 +296,40 @@
     let length = 0, count, tf;
     const normalize = query.phrases.length || focus?.phrases.length;
     const matches=lookupTerms(docs,wanted,lease);
-    function add(key) {
+    // Keep scanTerms' ordered output for public callers and the idle index.
+    // A cold BM25 pass only needs frequencies. Null excludes stopwords;
+    // an absent term still contributes to the document length.
+    for (const key of ignored) wanted.set(key, null);
+    function countTerm(key) {
+      const word=wanted.get(key);
+      if (word===null) return;
       ++count;
-      record(wanted.get(key));
+      if (word) record(word);
+    }
+    let latinWords = false;
+    for (const key of wanted.keys()) {
+      if (typeof key === "string") { latinWords = true; break; }
+    }
+    function latin(c) { return c>=97 && c<=122 || c>=48 && c<=57; }
+    function countText(text) {
+      let previous=0;
+      for (let k=0; k<text.length; k++) {
+        const code=text.charCodeAt(k);
+        if ((code>=0x3400 && code<=0x9fff) || (code>=0xf900 && code<=0xfaff)) {
+          countTerm(code);
+          if (previous) countTerm((previous<<16)|code);
+          previous=code;
+        } else {
+          previous=0;
+          if (!latin(code)) continue;
+          const from=k;
+          while (k+1<text.length && latin(text.charCodeAt(k+1))) k++;
+          if (k>from) {
+            if (latinWords) countTerm(text.slice(from,k+1));
+            else ++count;
+          }
+        }
+      }
     }
     function record(word) {
       if (!word) return;
@@ -318,7 +349,7 @@
         }
         if (normalize) doc.normal=entry.slice(start,end);
       } else {
-        scanTerms(doc.text.toLowerCase(), add);
+        countText(doc.text.toLowerCase());
         if (normalize) doc.normal=norm(doc.text);
       }
       length += doc.length = count;

@@ -144,4 +144,29 @@ for(let i=0;i<144;i++){
     }
   }
 }
+// The deferred index still uses the ordered tokenizer. The cold, single
+// pass counter must keep identical ID order, including adjacent ranges,
+// lowercase expansion, unpaired UTF-16 units, ties, and a focus-only hit.
+{
+  const patterns=['我們今天可以','豈﨑﫿','㐀林鿿','œİaeΣΣ','a7_7b','１２abc','夜空の記憶',
+    'AbCd0001','우리','🌿','𠀀','10a2B','constructor','雪杉','英語課','ＡＢＣ！','漢字㐀',' '];
+  const corpus=Array.from({length:184},(_,i)=>{
+    let mixed='';
+    for(let j=0;j<16;j++)mixed+=sample(patterns)+String.fromCharCode(next(65536));
+    return {id:'u'+i,kind:'fact',createdAt:now,hits:0,
+      content:i%8 ? mixed : '我們今天可以一起去雪杉豈﨑﫿'};
+  });
+  let build;
+  const termIndex={defer(fn){build=fn;}};
+  mind.rank(corpus,'雪杉',{termIndex,now});
+  while(build()){}
+  assert.equal(termIndex.rows.size,corpus.length);
+  for(let k=0;k<32;k++){
+    const query=k%4 ? line()+sample(patterns)+sample(patterns) : '';
+    const options={now,focus:sample(patterns)+' 雪杉豈﨑﫿',lexicalOnly:true};
+    const expected=ids((baseline||mind).rank(corpus,query,{...options,termIndex:baseline?undefined:termIndex}));
+    assert.deepEqual(ids(mind.rank(corpus,query,options)),expected);
+    assert.deepEqual(ids(mind.rank(corpus,query,{...options,termIndex})),expected);
+  }
+}
 console.log('lexical selection',{checked,reference:!!baseline});

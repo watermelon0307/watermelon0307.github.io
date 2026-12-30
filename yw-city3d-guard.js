@@ -2,9 +2,31 @@
 (() => {
   "use strict";
 
-  const watched = new WeakSet();
+  // New shells import this with the city view. A delayed retry can finish
+  // after the first import, so install only one set of guards per document.
+  const key = Symbol.for("warmth.city.guard");
+  if (document[key]) return;
+  document[key] = true;
+  let watched = new WeakSet();
   const autoRetried = new WeakSet();
-  let scheduled = false;
+  const timers = new Set();
+  let scheduled = null;
+
+  function later(callback, ms) {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      callback();
+    }, ms);
+    timers.add(timer);
+  }
+
+  function leave() {
+    if (scheduled !== null) cancelAnimationFrame(scheduled);
+    scheduled = null;
+    for (const timer of timers) clearTimeout(timer);
+    timers.clear();
+    watched = new WeakSet();
+  }
 
   function cityPoster() {
     const buildings = [];
@@ -64,7 +86,7 @@
     if (!scope?.isConnected || scope.dataset.ywRetrying === "1") return;
     scope.dataset.ywRetrying = "1";
     choose(scope, "2D");
-    setTimeout(() => {
+    later(() => {
       const current = document.querySelector(".city-map-wrap");
       if (current) choose(current, "3D");
     }, 320);
@@ -117,7 +139,7 @@
 
     if (stage === "lost" && !autoRetried.has(scope)) {
       autoRetried.add(scope);
-      setTimeout(() => {
+      later(() => {
         if (scope.isConnected && scope.dataset.city3dError === "lost") retry(scope);
       }, 2400);
     }
@@ -126,7 +148,7 @@
   function watch(scope) {
     if (watched.has(scope)) return;
     watched.add(scope);
-    setTimeout(() => {
+    later(() => {
       if (!scope.isConnected || scope.querySelector(".yw-city-fallback")) return;
       if (scope.dataset.city3dError) {
         showFallback(scope, scope.dataset.city3dError);
@@ -139,7 +161,7 @@
   }
 
   function scan() {
-    scheduled = false;
+    scheduled = null;
     document.querySelectorAll(".city3d").forEach((scope) => {
       watch(scope);
       if (scope.dataset.city3dError) showFallback(scope, scope.dataset.city3dError);
@@ -147,9 +169,7 @@
   }
 
   function schedule() {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(scan);
+    if (scheduled === null) scheduled = requestAnimationFrame(scan);
   }
 
   document.addEventListener("city3derror", (event) => {
@@ -160,11 +180,18 @@
     removeFallback(event.target.closest?.(".city3d") || event.target);
   });
   window.addEventListener("error", (event) => {
+    if (!/webgl|three|shader|context/i.test(String(event.message || ""))) return;
     const scope = document.querySelector(".city3d");
-    if (scope && /webgl|three|shader|context/i.test(String(event.message || ""))) showFallback(scope, "runtime");
+    if (scope) showFallback(scope, "runtime");
   });
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener("hashchange", schedule);
-  document.addEventListener("DOMContentLoaded", schedule, { once: true });
-  schedule();
+  if (document.currentScript) {
+    // Older cached shells use a classic script and have no city lifecycle.
+    new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("hashchange", schedule);
+    document.addEventListener("DOMContentLoaded", schedule, { once: true });
+    schedule();
+  } else {
+    window.addEventListener("warmth:city-draw", schedule);
+    window.addEventListener("warmth:city-exit", leave);
+  }
 })();

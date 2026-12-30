@@ -13,7 +13,7 @@
   if (window.YWChatStick) return;
 
   var EDGE = 1;   // 只容許 scrollHeight 和小數 scrollTop 的捨入差，不吞掉短距離滑動
-  var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  var reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   function css() {
     if (document.getElementById('yw-cscroll-css')) return;
@@ -181,13 +181,51 @@
       }
       if (b.hidden === show) b.hidden = !show;
     }
+    // Only the jump button owns this animation. Leave ordinary scrolling,
+    // kinetic scrolling and text selection to the browser. A queued resize,
+    // scroll event or reply must not finish a trip the reader interrupted.
+    var trip = null;
+    function stopTrip(input) {
+      if (!trip) return;
+      const waiting = trip.waiting;
+      cancelAnimationFrame(trip.frame);
+      trip = null;
+      if (input && box) {
+        lastTop = box.scrollTop;
+        stick = gapOf(box) <= EDGE;
+        if (!stick) unseen += waiting;
+        soon(false);
+      }
+    }
     function jump() {
       o.onLatest?.();
       var el = cur(); if (!el) return;
-      stick = true; unseen = 0; paint();
-      progUntil = Date.now() + 700;
-      try { el.scrollTo({ top: el.scrollHeight, behavior: REDUCE ? 'auto' : 'smooth' }); } catch (e) { el.scrollTop = el.scrollHeight; }
-      setTimeout(function () { if (stick && box === el) toEnd(el); }, 720);
+      stopTrip();
+      alignSend = wantForce = false;
+      // Keep the badge count in flight. A tap or wheel interrupt is not
+      // evidence that the reader reached the latest message.
+      var waiting = unseen;
+      stick = true; unseen = 0;
+      var from = el.scrollTop, motion = window.WarmthMotion;
+      var duration = reduced?.matches ? 0 : (motion?.ms?.(260) ?? 260);
+      paint();
+      if (!duration || gapOf(el) <= EDGE) { toEnd(el); return; }
+      var start = performance.now();
+      var job = trip = {frame: requestAnimationFrame(move), waiting};
+      function move(now) {
+        if (trip !== job) return;
+        if (el !== box || !el.isConnected || !active() || document.hidden) { stopTrip(); return; }
+        var t = Math.max(0, (now-start)/duration);
+        if (t >= 1 || reduced?.matches || motion?.still?.()) {
+          trip = null;
+          toEnd(el);
+          o.onScroll?.(true);
+          return;
+        }
+        var progress = motion?.curve?.(t, 0, true) ?? (1-Math.pow(1-t,3));
+        el.scrollTop = from + (el.scrollHeight-el.clientHeight-from)*progress;
+        job.frame = requestAnimationFrame(move);
+      }
     }
 
     // ---------- 內容或大小變了：停在最新的話就跟著 ----------
@@ -198,6 +236,7 @@
     }
     function check() {
       raf = 0;
+      if (trip) return;
       var el = cur();
       if (!el || !active()) { paint(); return; }
       var h = el.clientHeight;
@@ -213,7 +252,7 @@
       paint();
     }
     function soon(force) {
-      if (force) wantForce = true;
+      if (force) { stopTrip(); wantForce = true; }
       if (!raf) raf = requestAnimationFrame(check);
     }
 
@@ -226,7 +265,7 @@
       return top < lastTop && now >= progUntil && (touching || now - lastInput < 900);
     }
     function followEnd(el) {
-      if (gapOf(el) <= EDGE) return;
+      if (trip || gapOf(el) <= EDGE) return;
       // A compositor scroll can be visible before the scroll event. Never
       // undo it from a queued resize check or from the alignment timer.
       if (readingUp(el.scrollTop)) stick = false;
@@ -234,6 +273,7 @@
     }
     function onScroll() {
       var el = box; if (!el) return;
+      if (trip) return;
       var g = gapOf(el), top = el.scrollTop;
       if (g <= EDGE) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
       else if (stick && readingUp(top)) { dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); stick = false; }
@@ -260,7 +300,7 @@
       lastInput = Date.now();
       if (stick) soon(false);
     }
-    function onInput() { lastInput = Date.now(); progUntil=0; }
+    function onInput() { lastInput = Date.now(); progUntil=0; stopTrip(true); }
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
     const canWindow = !!window.IntersectionObserver && !!window.MutationObserver;
     // At fractional zoom the intrinsic size can come back a layout unit
@@ -318,6 +358,7 @@
     }
     function unbind() {
       if (!box) return;
+      stopTrip();
       if (box.id === 'msglist') box.removeAttribute('data-chat-edge');
       box.removeEventListener('scroll', onScroll);
       box.removeEventListener('pointerdown', onDown); box.removeEventListener('touchstart', onDown); box.removeEventListener('wheel', onInput);
@@ -389,6 +430,7 @@
 
     // 保險：有些變化（字型載完、CSS 動畫改高度、整個畫面重畫換了捲動區）不會觸發上面任何一個，每 0.5 秒對齊一次
     function alignVisible() {
+      if (trip) return;
       var el = cur();
       if (el && active() && stick && !touching) followEnd(el);
       paint();
@@ -396,6 +438,7 @@
     var alignTimer = 0;
     function watchAlignment() {
       if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) {
+        stopTrip();
         clearInterval(alignTimer);
         alignTimer = 0;
       } else if (!alignTimer) {
@@ -412,8 +455,8 @@
       force: function () { alignSend = false; soon(true); },
       sent: function () { alignSend = true; soon(true); },
       follow: function () { soon(false); },
-      added: function (n) { n = Math.max(0, n | 0); if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
-      release: function () { alignSend = wantForce = false; stick = false; paint(); },
+      added: function (n) { n = Math.max(0, n | 0); if (trip) trip.waiting += n; else if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
+      release: function () { stopTrip(); alignSend = wantForce = false; stick = false; paint(); },
       atLatest: function () { return stick; },
       state: function () { var el = cur(); return { stick: stick, unseen: unseen, gap: el ? Math.round(gapOf(el)) : null }; }
     };
@@ -455,7 +498,11 @@
     function capture() {
       clearTimeout(timer);
       const id=current(),el=box();
-      if (!id || button || pending || !el || !el.clientHeight || W.isCurrentProfile?.()===false) return;
+      if (!id || button || pending || !el) return;
+      // The latest edge has no reading bookmark. The common scrollend
+      // path can skip a synchronous layout while new bubbles are arriving.
+      if (stick.atLatest() && !saved.has(id)) return;
+      if (!el.clientHeight || W.isCurrentProfile?.()===false) return;
       if (stick.atLatest()) { forget(id); return; }
       const bounds=el.getBoundingClientRect();
       const list=inst.state.threads[inst.state.who] || [];

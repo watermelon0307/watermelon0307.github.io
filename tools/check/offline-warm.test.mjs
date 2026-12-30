@@ -1,7 +1,7 @@
 // A real service worker can terminate between two launches. Simulate a new
 // global for each run and retain only Cache Storage. No production requests.
 import assert from 'node:assert/strict';
-import {entryFiles} from './offline-entry-set.mjs';
+import {accountScripts,entryFiles} from './offline-entry-set.mjs';
 import {readFile} from 'node:fs/promises';
 import {webcrypto} from 'node:crypto';
 import vm from 'node:vm';
@@ -13,6 +13,8 @@ const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILE
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
+const accounts=new Map(await Promise.all(accountScripts
+  .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
 const js=scope+'os/chat-real.js', css=scope+'os/chat-forms.css';
 const modified='Thu, 01 Jan 2026 12:00:00 GMT';
 const hour=3600000;
@@ -55,7 +57,7 @@ function setup(){
   function file(url,headers={}){
     const path=new URL(url).pathname;
     const type=path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':path.endsWith('.wasm')?'application/wasm':'application/javascript';
-    if(chunks.has(url))return tagged(url,chunks.get(url),200,{'Content-Type':type,
+    if(chunks.has(url)||accounts.has(url))return tagged(url,chunks.get(url)||accounts.get(url),200,{'Content-Type':type,
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
     if(artwork.has(url))return tagged(url,artwork.get(url),200,{'Content-Type':'image/webp',
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
@@ -126,7 +128,7 @@ function setup(){
     shell.set(base,t.file(base));
     assert.equal(await (await foreground(base)).text(),'old body');
   }
-  for(const path of ['index.app.js','yw-device.js','yw-mind.js','os/badge.js','yw-tutorial.css','yw-share.js']){
+  for(const path of ['index.app.js','yw-device.js','yw-mind.js','os/badge.js','yw-tutorial.css','yw-share.js',...accountScripts]){
     const base=scope+path;
     const tag=html.split('./'+path+'?v=')[1].split('"')[0];
     assert.match(tag,/^[a-f0-9]{20}$/);
@@ -134,7 +136,9 @@ function setup(){
     assert.ok(required.includes(base),path);
     shell.set(base,t.file(base));
     const before=t.calls.length;
-    assert.equal(await (await foreground(alias)).text(),'old body');
+    const response=await foreground(alias);
+    if(accounts.has(base))assert.deepEqual(Buffer.from(await response.arrayBuffer()),accounts.get(base));
+    else assert.equal(await response.text(),'old body');
     assert.equal(t.calls.length,before,path);
     assert.ok(!shell.has(alias));
     for(const other of [alias+'0',alias+'&user=test',base+'?v=other']){
@@ -154,8 +158,8 @@ function setup(){
   // Verified immutable data is already current regardless of HTTP age.
   assert.equal(artwork.size,3);
   assert.deepEqual([...chunks.keys()],entryFiles.map(path=>scope+path));
-  const pinned=new Set([scope+roster,...artwork.keys(),...chunks.keys()]);
-  assert.equal(pinned.size,1+artwork.size+entryFiles.length);
+  const pinned=new Set([scope+roster,...artwork.keys(),...chunks.keys(),...accounts.keys()]);
+  assert.equal(pinned.size,1+artwork.size+entryFiles.length+accountScripts.length);
   for(const url of pinned)assert.ok(all.includes(url));
   assert.equal(first,all.length-pinned.size);
   assert.equal(expired,all.length-pinned.size);

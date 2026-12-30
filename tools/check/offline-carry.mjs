@@ -89,7 +89,7 @@ const startup=[
   'yw-discover.js', 'yw-gift.js', 'yw-listen-log.js', 'yw-moss-live.js',
   'yw-music-account.js', 'yw-music-companion.css', 'yw-music-companion.js', 'yw-music-core.js',
   'yw-native.css', 'yw-ncm.js', 'yw-notice.js', 'yw-pcstudio.js', 'os/pc-studio.mjs',
-  'yw-profile-sync.js', 'yw-theme-tokens.css', 'yw-timelab.js',
+  'yowen-id.js', 'yowen-supabase.js', 'yw-profile-sync.js', 'yw-theme-tokens.css', 'yw-timelab.js',
   'yw-vfx.js', 'yw-visit.js',
   'yw-visual.css', 'yw-websearch.js',
 ];
@@ -116,7 +116,7 @@ async function inline(input,tag,path,label){
 }
 const withIdentity=await inline(document,identityTag,'yw-idn.js','account isolation');
 const withSettings=await inline(withIdentity,'<script data-source="os/preferences.js">','os/preferences.js','preferences');
-const rows=[];
+const rows=[], startupDigests=new Map();
 let size=0;
 for(const path of startup){
   assert.match(path,/^(?:[a-z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:m?js|css|woff2|webp|json)$/);
@@ -124,7 +124,9 @@ for(const path of startup){
   const body=await readFile(new URL(path,root));
   assert.ok(body.length>0 && body.length<=256*1024,path);
   size+=body.length;
-  rows.push('  '+JSON.stringify([path,body.length,createHash('sha256').update(body).digest('hex')]));
+  const digest=createHash('sha256').update(body).digest('hex');
+  startupDigests.set(path,digest);
+  rows.push('  '+JSON.stringify([path,body.length,digest]));
 }
 assert.ok(size<=3*1024*1024 && rows.length<=120,'Startup copy limit exceeded');
 const start='const STARTUP_VERSION = ',end=']; // startup copies';
@@ -327,10 +329,25 @@ const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];
 let patchBytes=0, smallBytes=0;
-const entryTags=new Map([['index.app.js',2],['yw-device.js',1],['yw-mind.js',1],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1]]);
+const entryTags=new Map([['index.app.js',2],['yw-device.js',1],['yw-mind.js',1],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1],
+  ['yowen-id.js',1],['yowen-supabase.js',1],['yw-profile-sync.js',1]]);
 assert.ok(src.includes('for (const path of '+JSON.stringify([...entryTags.keys()])+') {'),
   'Every content-versioned entry must have a matching offline alias');
 let entryHtml=withSettings;
+function versionEntry(path,digest){
+  // WebKit can reuse an old in-memory module without consulting the new
+  // worker. Change both the modulepreload and the script URL with its bytes.
+  if(entryTags.has(path)){
+    const target='./'+path+'?v='+digest.slice(0,20);
+    const tag=new RegExp('\\./'+path.replaceAll('.','\\.')+'(?:\\?v=[a-f0-9]{1,20})?(?=")','g');
+    assert.equal(entryHtml.match(tag)?.length,entryTags.get(path),'Missing or duplicate entry tag '+path);
+    entryHtml=entryHtml.replace(tag,target);
+    if(path==='index.app.js')assert.ok(entryHtml.includes('entry.href = "'+target+'"') &&
+      entryHtml.includes('<script type="module" src="'+target+'">'),'Entry preload URL mismatch');
+    entryTags.delete(path);
+  }
+}
+for(const [path,digest] of startupDigests) versionEntry(path,digest);
 assert.equal(new Set(patchPaths).size,patchPaths.length);
 for(const path of patchPaths){
   assert.match(path,/^(?:[a-z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:m?js|css|html|wasm)$/);
@@ -344,17 +361,7 @@ for(const path of patchPaths){
   patchBytes+=content.length;
   const digest=createHash('sha256').update(content).digest('hex');
   patches.push('  '+JSON.stringify([path,content.length,digest]));
-  // WebKit can reuse an old in-memory module without consulting the new
-  // worker. Change both the modulepreload and the script URL with its bytes.
-  if(entryTags.has(path)){
-    const target='./'+path+'?v='+digest.slice(0,20);
-    const tag=new RegExp('\\./'+path.replaceAll('.','\\.')+'(?:\\?v=[a-f0-9]{1,20})?(?=")','g');
-    assert.equal(entryHtml.match(tag)?.length,entryTags.get(path),'Missing or duplicate entry tag '+path);
-    entryHtml=entryHtml.replace(tag,target);
-    if(path==='index.app.js')assert.ok(entryHtml.includes('entry.href = "'+target+'"') &&
-      entryHtml.includes('<script type="module" src="'+target+'">'),'Entry preload URL mismatch');
-    entryTags.delete(path);
-  }
+  versionEntry(path,digest);
 }
 assert.ok(patchBytes-smallBytes<=9*1024*1024,'Large shell patch budget exceeded');
 assert.ok(smallBytes<=4864*1024,'Small shell patch budget exceeded');

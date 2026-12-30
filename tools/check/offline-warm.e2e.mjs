@@ -2,7 +2,7 @@
 // resources on loopback only, except for the public content-addressed
 // catalog, artwork and route modules which must match real digests. Do not run app code.
 import assert from 'node:assert/strict';
-import {entryFiles} from './offline-entry-set.mjs';
+import {accountScripts,entryFiles} from './offline-entry-set.mjs';
 import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -16,6 +16,9 @@ const artwork = new Map(await Promise.all(JSON.parse(source.match(/const APPLE_F
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(source.match(/const (?:ENTRY_MODULE_FILES|CLASSIC_VIEW_FILES) = (\[[^\n]+\]);/)?.[1] || '[]')
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
+const accountPaths=reference && !source.includes('const PROFILE_ENTRY =') ? [] : accountScripts;
+const accounts=new Map(await Promise.all(accountPaths.map(async path=>
+  [path,await readFile(new URL('../../'+path,import.meta.url))])));
 const shell='yw-shell-'+build, key='os/chat-real.js',removed='os/chat-forms.css';
 // Observe the promise registered by the production listener, without
 // replacing the preload list, clearing its timers or changing its code.
@@ -52,7 +55,7 @@ let {browser,context,page,base,srv,restart}=await localBrowser(undefined,[],{ser
     const changed=req.headers['if-none-match']!==tag;
     const status=changed?200:304;
     const doc='<meta name="yw-build" content="'+next+'"/>'+(pack?'<script data-yw-roster="./'+pack+'"></script>':'');
-    const body=changed?(root?doc:path===pack?catalog:artwork.get(path)||chunks.get(path)||'/* synthetic version '+rev+' */'):'';
+    const body=changed?(root?doc:path===pack?catalog:artwork.get(path)||chunks.get(path)||accounts.get(path)||'/* synthetic version '+rev+' */'):'';
     if(path!=='favicon.ico')calls.push({stage,status,path,bytes:body.length});
     const headers={'Content-Type':type,'Cache-Control':'no-cache',ETag:tag,
       'Date':new Date(Date.now()-4*3600000).toUTCString()};
@@ -102,10 +105,10 @@ try{
   const first=await run('validate');
   // The immutable catalog is checked against SHA-256 locally. Unlike a
   // mutable document it never gets an ETag or a last-checked metadata slot.
-  const checked=n-Number(!!pack)-artwork.size-chunks.size;
+  const checked=n-Number(!!pack)-artwork.size-chunks.size-accounts.size;
   if(!reference)assert.deepEqual([...chunks.keys()],entryFiles);
   if(!reference)assert.equal(artwork.size,3);
-  for(const [path,bytes] of [...artwork,...chunks])
+  for(const [path,bytes] of [...artwork,...chunks,...accounts])
     assert.deepEqual(calls.filter(c=>c.path===path).map(c=>[c.stage,c.bytes]),[['seed',bytes.length]]);
   if(pack)assert.deepEqual(calls.filter(c=>c.path===pack).map(c=>[c.stage,c.bytes]),[['seed',catalog.length]]);
   assert.equal(first.requests,checked);
@@ -201,7 +204,7 @@ try{
     assert.equal(report.repeated,0);
     assert.equal(post.requests,checked-install.unchanged);
     if(pack)assert.equal(calls.filter(c=>c.path===pack).length,1);
-    for(const path of [...artwork.keys(),...chunks.keys()])assert.equal(calls.filter(c=>c.path===path).length,1);
+    for(const path of [...artwork.keys(),...chunks.keys(),...accounts.keys()])assert.equal(calls.filter(c=>c.path===path).length,1);
   }
   await context.setOffline(true);
   const offline=await run('offline');

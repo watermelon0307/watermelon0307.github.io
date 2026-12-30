@@ -54,7 +54,8 @@
       const o = JSON.parse(raw);
       if (!o || (o.v != null && o.v !== 1) || !Array.isArray(o.list) ||
           o.list.length > CAP || !o.list.every(valid)) return null;
-      return { v: 1, list: o.list, dropped: Math.max(0, Math.floor(Number(o.dropped) || 0)), todoAt: Number(o.todoAt) || 0 };
+      return { v: 1, list: o.list, dropped: Math.max(0, Math.floor(Number(o.dropped) || 0)), todoAt: Number(o.todoAt) || 0,
+        head:marker(o.head), parents:Array.isArray(o.parents) ? o.parents.slice(0,DEPTH).map(marker) : [] };
     } catch { return null; }
   }
   function preserve(raw) {
@@ -96,6 +97,49 @@
     if (a.kind === "msg" && a.mid) return a.mid === b.mid;
     return a.at === b.at && a.id === b.id;
   }
+  // A card shows the newest message. A short ID trail recognises replays
+  // and overlapping deliveries from other tabs without retaining old text.
+  const HISTORY = 12;
+  function messageIds(e) {
+    if (!e || e.kind !== "msg") return [];
+    const tail = Array.isArray(e.recent) ? e.recent.slice(0,HISTORY) : [];
+    return [e.mid,...tail].filter(id => typeof id === "string" && id && id.length <= 160);
+  }
+  const countOf = e => !e ? 0 : Number.isSafeInteger(e.n) && e.n > 0 ? e.n : 1;
+  function joinMessages(latest, a, b, was) {
+    // A dismissed and recreated card starts its own count.
+    const before = countOf(was), previous = new Set(messageIds(was));
+    const ids = new Set(messageIds(latest));
+    if (was && latest.id !== was.id && ![...ids].some(id => previous.has(id))) return;
+    const other = latest === a ? b : a, rest = messageIds(other);
+    if (was && other.id !== was.id && !rest.some(id => previous.has(id))) return;
+    for (const id of rest) ids.add(id);
+    let added = 0;
+    for (const id of ids) if (!previous.has(id)) ++added;
+    const left = countOf(a), right = countOf(b);
+    const distinct = Math.min(added, Math.max(0,left-before) + Math.max(0,right-before));
+    latest.n = Math.max(left, right, ids.size, before + distinct);
+    ids.delete(latest.mid);
+    if (ids.size) latest.recent = [...ids].slice(0,HISTORY);
+  }
+  // A concurrent commit may be based on a snapshot older than the card
+  // itself. Keep a bounded in-memory record of local dismissals until this
+  // owner leaves. No sender, preview or extra on-disk log. A replacement
+  // with a different message ID still arrives in the same room.
+  const dismissed = new Map();
+  function markDismissed(e) {
+    if (e.kind !== "msg") return;
+    const ids = messageIds(e);
+    if (!ids.length) return;
+    const key = rowKey(e);
+    const prior = dismissed.get(key) || [];
+    dismissed.delete(key);
+    dismissed.set(key, [...new Set([...ids,...prior])].slice(0,HISTORY+1));
+    if (dismissed.size > CAP) dismissed.delete(dismissed.keys().next().value);
+  }
+  function wasDismissed(e) {
+    return e.kind === "msg" && dismissed.get(rowKey(e))?.includes(e.mid);
+  }
   function merge(old, remote) {
     const byKey = rows => new Map(rows.map(e => [rowKey(e), e]));
     const before = byKey(old.list), other = byKey(remote.list);
@@ -114,7 +158,7 @@
         if (e.kind === "msg") {
           if (r.priv || e.priv) { e.priv = true; e.text = GENERIC[e.mk] || GENERIC.text; }
           else if (e.text === was?.text) e.text = r.text;
-          e.n = Math.max(e.n || 1, r.n || 1);
+          joinMessages(e, e, r, was);
         }
         if (e.kind === "todo" && r.priv) { e.title = ""; e.due = null; e.priv = true; }
         if (e.kind === "call" && (r.st === "missed" || e.st === "ringing")) e.st = r.st;
@@ -122,12 +166,11 @@
       } else {
         const mine = !sameEvent(e, was), theirs = !sameEvent(r, was);
         const latest = !mine || (theirs && r.at > e.at) ? r : e;
-        if (mine && theirs && e.kind === "msg" && r.kind === "msg")
-          latest.n = Math.max(e.n || 1, r.n || 1, (was?.n || 0) + 2);
+        if (e.kind === "msg" && r.kind === "msg") joinMessages(latest, e, r, was);
         kept.push(latest);
       }
     }
-    for (const [key, r] of other) if (!sameEvent(before.get(key), r)) kept.push(r);
+    for (const [key, r] of other) if (!wasDismissed(r) && !sameEvent(before.get(key), r)) kept.push(r);
     kept.sort((a, b) => b.at - a.at);
     S.list = kept.slice(0, CAP);
     const cleared = S.dropped < old.dropped || remote.dropped < old.dropped;
@@ -136,6 +179,49 @@
     scrub(false);
   }
 
+  // Web Locks serialise saves but another renderer may briefly read
+  // the previous localStorage snapshot. Keep a short ancestry of writes,
+  // so interleaved bursts can merge against the last shared state even
+  // if one writer has already committed a follow-up. No preview copies.
+  const DEPTH = 4, bases = new Map();
+  let ownsHead = false;
+  const marker = value => typeof value === "string" && value.length <= 64 ? value : "";
+  function remember(state) {
+    if (!state || bases.has(state.head || "")) return;
+    const list = state.list.map(({id,key,kind,at,n,mid,recent})=>({id,key,kind,at,n,mid,recent}));
+    bases.set(state.head || "", {list, dropped:state.dropped});
+    if (bases.size > DEPTH) bases.delete(bases.keys().next().value);
+  }
+  function forkPoint(remote) {
+    if (!ownsHead || !S?.head || !remote?.head || S.head === remote.head ||
+        S.parents.includes(remote.head) || remote.parents.includes(S.head)) return;
+    const common = S.parents.find(id => remote.parents.includes(id));
+    if (common !== undefined) return bases.get(common);
+  }
+  function rebase(remote, raw) {
+    const old = decode(disk);
+    merge(forkPoint(remote) || old || empty(), remote);
+    remember(old);
+    ownsHead = false;
+    S.parents = remote.parents;
+    S.head = remote.head;
+    disk = raw;
+  }
+  function commit() {
+    if (JSON.stringify(S) === disk) return true;
+    const previous = decode(disk) || empty();
+    const head = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    const parents = [previous.head || "", ...(previous.parents || [])].slice(0,DEPTH);
+    const txt = JSON.stringify({...S, head, parents});
+    localStorage.setItem(KEY, txt);
+    if (localStorage.getItem(KEY) !== txt) return false;
+    S.head = head;
+    S.parents = parents;
+    remember(previous);
+    ownsHead = true;
+    disk = txt;
+    return true;
+  }
   function flush() {
     clearTimeout(saveT);
     saveT = 0;
@@ -145,15 +231,13 @@
       const raw = localStorage.getItem(KEY);
       if (raw !== disk) {
         const remote = decode(raw);
-        if (remote) { merge(decode(disk) || empty(), remote); changed = true; }
+        if (remote) { rebase(remote, raw); changed = true; }
         disk = raw;
         damaged = !remote;
       }
       if (!damaged || preserve(disk)) {
-        const txt = JSON.stringify(S);
-        if (txt !== disk) localStorage.setItem(KEY, txt);
-        ok = localStorage.getItem(KEY) === txt;
-        if (ok) { disk = txt; damaged = false; }
+        ok = commit();
+        if (ok) damaged = false;
       }
     } catch { /* Retain the pending data, retry at the next lifecycle change. */ }
     dirty = !ok;
@@ -181,15 +265,35 @@
       flush();
     }, 120);
   }
-  function refresh() {
+  function joinBranch(raw) {
+    const peer = decode(raw), common = forkPoint(peer);
+    if (!common) return false;
+    merge(common, peer);
+    save();
+    emit();
+    return true;
+  }
+  function refresh(incoming) {
     if (!current()) return;
+    // A subsequent write can already have displaced this event's value.
+    // Consume each branch while it can still contribute to our pending save.
+    if (ownsHead && incoming && incoming !== disk && joinBranch(incoming)) return;
     if (dirty) {
       if (saveErr) flush();
       return;
     }
-    try { if (localStorage.getItem(KEY) === disk) return; } catch { return; }
+    let raw;
+    try { raw = localStorage.getItem(KEY); } catch { return; }
+    if (raw === disk || (ownsHead && raw && joinBranch(raw))) return;
+    if (raw === null) { bases.clear(); dismissed.clear(); }
+    else remember(decode(disk));
+    ownsHead = false;
     S = null;
     load();
+    if (!damaged && dismissed.size && S.list.some(wasDismissed)) {
+      S.list = S.list.filter(e => !wasDismissed(e));
+      save();
+    }
     emit();
   }
   function emit() {
@@ -222,7 +326,13 @@
       Object.assign(e, rec, { seen: false });
     } else e = Object.assign({ id: rec.kind + ":" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), seen: false }, rec);
     if (openNow && !preview && view === "n") { e.seen = true; fresh.add(e.id); }   // 通知中心開著：新來的直接出現在清單裡，標一個小點
-    list.unshift(e);
+    // Imported or delayed deliveries still belong to their original day.
+    // The full inbox must evict its oldest card, even on a late backfill.
+    if (!list.length || e.at >= list[0].at) list.unshift(e);
+    else {
+      const at = list.findIndex(r => r.at <= e.at);
+      list.splice(at < 0 ? list.length : at, 0, e);
+    }
     while (list.length > CAP) { list.pop(); S.dropped++; }
     save();
     emit();
@@ -232,6 +342,7 @@
     load();
     const i = S.list.findIndex((x) => x.id === id);
     if (i < 0) return false;
+    markDismissed(S.list[i]);
     S.list.splice(i, 1);
     save();
     emit();
@@ -239,6 +350,7 @@
   }
   function clearAll() {
     load();
+    S.list.forEach(markDismissed);
     S.list = [];
     S.dropped = 0;
     save(true);
@@ -320,11 +432,25 @@
       return;
     }
     if (!P.notify || viewing(m.conversationId)) return;
-    if (m.id != null && e && e.mid === String(m.id)) return;   // 同一則事件來兩次
+    const mid = String(m.id ?? "");
+    if (mid && dismissed.get("msg:" + m.conversationId)?.includes(mid)) return;
+    if (e && m.id != null && (e.mid === mid || messageIds(e).includes(mid))) return;
     const text = full ? textOf(m) : (GENERIC[m.kind] || GENERIC.text);
     if (!text) return;
-    const rec = add({ kind: "msg", key: "msg:" + m.conversationId, convId: String(m.conversationId), charId: String(m.sender), mid: String(m.id ?? ""), mk: String(m.kind),
-      at: Number(m.createdAt) || Date.now(), text, priv: !full, n: e ? (e.n || 1) + 1 : 1 });
+    const created = Number(m.createdAt);
+    const at = created > 0 && created <= 8640000000000000 ? created : Date.now();
+    const recent = messageIds(e);
+    if (e && at < e.at) {
+      // A delayed older delivery changes only the count, never the visible
+      // sender, time, read state or preview of a more recent message.
+      e.n = countOf(e)+1;
+      if (mid && mid.length <= 160) e.recent = [mid,...recent.filter(id=>id!==e.mid)].slice(0,HISTORY);
+      save();
+      emit();
+      return;
+    }
+    const rec = add({ kind: "msg", key: "msg:" + m.conversationId, convId: String(m.conversationId), charId: String(m.sender), mid, mk: String(m.kind),
+      at, text, priv: !full, n: countOf(e)+1, recent: recent.slice(0,HISTORY) });
     named(rec);
   }
   function onCall(ev) {
@@ -862,7 +988,7 @@
     const original = S?.list.find(e => e.id === id);
     const done = () => {
       dismissing.delete(card);
-      if (!original || !current() || !S?.list.includes(original) || !drop(id)) return;
+      if (!original || !current() || !sameEvent(original, S?.list.find(e => e.id === id)) || !drop(id)) return;
       say("清除了一則通知");
       if (focusNext && openNow && view === "n") { const f = nid && ui.root.querySelector('.wos-nc-card[data-id="' + CSS.escape(nid) + '"] [data-a="open"]'); (f || ui.pn).focus({ preventScroll: true }); }
     };
@@ -1153,7 +1279,7 @@
     const off = O.subscribe(onEvent);
     document.addEventListener("yw:owner-leaving", () => {
       retired = true;
-      dirty = false; disk = null;
+      dirty = false; disk = null; ownsHead = false; bases.clear(); dismissed.clear();
       forgetActors();
       S={v:1,list:[],dropped:0,todoAt:0};
       if (typeof off === "function") off();
@@ -1182,7 +1308,7 @@
     window.addEventListener("storage", (e) => {
       if (!current()) return;
       if (!e.key || /warmth\.settings$/.test(e.key)) changePrivacy();
-      if (!e.key || e.key === KEY) refresh();
+      if (!e.key || e.key === KEY) refresh(e.newValue);
     });
     window.addEventListener("pagehide", flush);
     window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
