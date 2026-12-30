@@ -161,7 +161,11 @@ const reqs = (f, since) => f.evaluate((since) => (window.__spy || []).filter((e)
 async function openAngel(p) {
   await p.evaluate(() => WarmthOS.nav('Angel.html', {}));
   const f = await waitFrame(p, 'Angel.html');
-  await f.waitForFunction(() => window.AN && AN.room && document.querySelector('#anmain') && !document.querySelector('#anmain .an-skel'), null, { timeout: 30000 });
+  // an-room.js 早於 an-main.js 載入。導覽還沒渲染時，空的主區域也沒有骨架。
+  await f.waitForFunction(() => window.AN?.room && AN.S?.home && !AN.S.syncing &&
+    document.querySelector('#annav [role="tab"][aria-selected="true"]') &&
+    document.querySelector('#anmain > *') && !document.querySelector('#anmain .an-skel'),
+    null, { timeout: 30000 });
   await spy(f);
   return f;
 }
