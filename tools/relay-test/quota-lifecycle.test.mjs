@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {getEventListeners} from 'node:events'
 import {setImmediate as tick} from 'node:timers/promises'
 
 const source=readFileSync(new URL('../../yw-official.js',import.meta.url),'utf8')
@@ -19,6 +20,7 @@ const env=vm.createContext({
   location:new URL('https://warmth.test/'),navigator:{onLine:true},
   document:doc,
   addEventListener:events.addEventListener.bind(events),
+  removeEventListener:events.removeEventListener.bind(events),
   dispatchEvent:events.dispatchEvent.bind(events),
   setInterval:(f,d)=>{polls.set(d,f);return d},
   clearInterval:d=>polls.delete(d),
@@ -134,6 +136,31 @@ assert.equal(JSON.parse(membership).userId,'second')
 assert.equal(api.tierCached(),'second')
 assert.ok(![...timers.values()].some(item=>item.ms===15000))
 console.log('PASS 31 readers, timeout during body, page exit, offline, identity change, foreground refresh')
+
+// A boot timer can run between beforeunload and pagehide. Navigation
+// cancelled by another feature must leave this page usable.
+const observers=()=>getEventListeners(events,'beforeunload').length
+assert.equal(observers(),1)
+const leaving=observe(api.quota(true))
+const waiting=await next(9)
+assert.equal(observers(),2)
+assert.ok(events.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+assert.equal(observers(),0)
+assert.match(await leaving,/中止/)
+assert.ok(waiting.signal.aborted)
+send(waiting,'obsolete')
+fire(1500)
+fire(5000)
+await tick()
+assert.equal(polls.size,0)
+assert.equal(requests.length,9)
+doc.dispatchEvent(new Event('pointerdown'))
+assert.equal(polls.size,2)
+const resumed=api.quota(true)
+send(await next(10),'current')
+assert.equal((await resumed).tier,'current')
+assert.equal(observers(),0)
+console.log('PASS early navigation aborts one read and removes the listener')
 
 // A single statement can also serve the smaller, read-only balance
 // views. Only the requested number of rows may reach those callers.

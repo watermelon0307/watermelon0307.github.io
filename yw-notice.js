@@ -142,7 +142,7 @@
     if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;          // 開機遮罩、開場動畫
     if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate')) return true;   // ywlock：另一個分頁開著的說明卡
     if (document.querySelector('#ywcl.on,#ywclo.on')) return true;
-    if (document.querySelector('#ywcn,#ywgift,.wos-inst-wrap')) return true;                            // 內測歡迎卡（warmth-os.js）還開著：等它關掉
+    if (document.querySelector('#ywcn,#ywgift,.wos-inst-wrap,.wos-inst-card')) return true;                            // 內測歡迎卡（warmth-os.js）還開著：等它關掉
     var os = window.WarmthOS;
     if (os && h.contains('wos-on') && os.homeReady === false) return true;           // 主畫面還沒好
     return false;
@@ -158,7 +158,7 @@
   }
   function away() {
     var os = window.WarmthOS;
-    return !!os && (os.legacy || os.depth > 0 ||
+    return !!window.YWTutorial?.running || !!os && (os.legacy || os.depth > 0 ||
       (os.visible && os.current && os.homePage && os.current !== os.homePage));
   }
   function auto() {
@@ -182,6 +182,7 @@
         finished = true;
         try { sessionStorage.setItem('warmth.notice.shown', '1'); } catch (e) {}
         if (n && !document.getElementById('ywn')) open(null,d);
+        window.dispatchEvent(new Event('wos:notice-checked'));
       }, function () { readingList = false; });
     }, 120);
   }
@@ -197,6 +198,9 @@
   }
   window.addEventListener('wos:front', resume);
   window.addEventListener('wos:shell-visible', resume);
+  window.addEventListener('yw-tutorial', function (e) {
+    if (['start','finish','pause','stop','skipAll'].includes(e.detail?.type)) resume();
+  });
   window.addEventListener('pageshow', function (e) { if (e.persisted) resume(); });
   window.addEventListener('pagehide', stop);
   window.addEventListener('storage', function (e) {
@@ -206,5 +210,5 @@
   document.addEventListener('yowen:authenticated', resume);
   document.addEventListener('yowen:logout', stop);
   schedule(2500);
-  window.YWNotice = { open: open, list: all, built: BUILT };
+  window.YWNotice = { open: open, list: all, built: BUILT, get autoPending() { return !finished && signedIn(); } };
 })();

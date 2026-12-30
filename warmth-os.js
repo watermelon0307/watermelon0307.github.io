@@ -53,7 +53,7 @@
     for (const path of [
       "../yw-idn.js", "bridge.css", "lib/react.production.min.js", "lib/react-dom.production.min.js",
       "bridge.js", "icons.js", "desk.js", "adapters.js", "home-chat.js", "home-library.js",
-      "statusbar.js", "lib/dc-runtime.js", "skin/kit.css", "skin/Home.css"
+      "statusbar.js", "lib/dc-runtime.js?v=f1798ad1781e870e2bbd", "skin/kit.css", "skin/Home.css"
     ]) {
       const file = document.createElement("link");
       file.rel = "prefetch";
@@ -219,9 +219,8 @@
     // 弱網下可能先出現重新整理按鈕。主畫面就緒後收回，讓出底部的聊天與換頁操作。
     document.getElementById("wos-reload")?.remove();
     html.classList.remove("wos-boot");
-    maybeCreate();
-    maybeInstallHint();
-    maybeBeta();
+    promptsEnabled=true;
+    homeHints();
     if (!splash) return;
     const el = splash;
     splash = null;
@@ -376,20 +375,147 @@
     try { const r = await window.fetch("/api/providers").then((x) => x.json()); return !!(r && Array.isArray(r.providers) && r.providers.length); } catch { return false; }
   }
   // 角色創建不再自動跳出來（使用者要自己進聊天按「＋」建立）；只有明確設成 "on" 才會在開機後自動打開
+  // Automatic hints belong to an idle, visible desktop. Don't keep a
+  // login, lesson, call or another application alive by polling it.
+  let promptsEnabled=false, waitingOn=null, waitingNode=null, promptEpoch=0;
+  let resumeAfterMotion=false, offerClosed=false, installClosed=false;
+  const modalHintBlocker="#ywn,#ywcn,#ywgift,dialog[open],#ywlock,#wos-stuck,#wos-lockfail,.yid-gate,.wos-opening.front,#ywcl.on,#ywclo.on,.wos-inst-wrap,.wos-inst-card";
+  let hintDoc=null, hintInput=null, quietT=0, lastInputAt=0;
+  function resetHintTimers() {
+    clearTimeout(createT); clearTimeout(instT); clearTimeout(betaT);
+    createT=instT=betaT=betaClear=0;
+    ++promptEpoch; // also invalidates any unfinished createReady()
+  }
+  function stopHomeHints() {
+    if (waitingOn) waitingOn.disconnect();
+    waitingOn=waitingNode=null;
+    hintInput?.abort();
+    hintDoc=hintInput=null;
+    clearTimeout(quietT); quietT=0;
+    resumeAfterMotion=false;
+    resetHintTimers();
+  }
+  // The launcher owns its own document. A sheet in the shell must not
+  // steal a long press, an undo, a text composition or a confirmation.
+  // Restart the ordinary delays after the last interaction. One wakeup
+  // per burst, then wait for input if the menu is still open.
+  function quietHome() {
+    const left=360-(performance.now()-lastInputAt);
+    if (left>0) { quietT=setTimeout(quietHome,left); return; }
+    quietT=0;
+    homeHints();
+  }
+  function usingHome() {
+    lastInputAt=performance.now();
+    if (quietT) return;
+    resetHintTimers();
+    quietT=setTimeout(quietHome,360);
+  }
+  const launcherHintBlocker='dialog[open],.hl-pane.on,.dk:not([hidden]),.dk-snack,[data-wos-home-library]';
+  function pendingCover(node) {
+    if (!node?.isConnected) return false;
+    if (node.ownerDocument===document) return node.matches(modalHintBlocker);
+    return node.ownerDocument===wins[0]?.frame.contentDocument && node.matches(launcherHintBlocker);
+  }
+  function editingHome(doc) {
+    if (!doc) return true;
+    if (hintDoc!==doc) {
+      hintInput?.abort();
+      hintDoc=doc;
+      hintInput=new AbortController();
+      const opts={capture:true,passive:true,signal:hintInput.signal};
+      for (const event of ["pointerdown","pointerup","pointercancel","contextmenu","keydown","input","focusout","wheel"])
+        doc.addEventListener(event,usingHome,opts);
+    }
+    const launcher=doc.defaultView?.WOS?.instance?.(), s=launcher?.state;
+    return quietT || launcher?.g || s?.edit || s?.fo!=null || s?.phone || s?.call || s?.libOn || s?.wed ||
+      doc.activeElement?.matches('input,textarea,[contenteditable=true]');
+  }
+  function atHintHome() {
+    if (!promptsEnabled || document.hidden || !visible || !booted || wins.length!==1 ||
+        !wins[0].ready || wins[0].page!==homeName() || dreamFront || CALL_RE.test(location.hash) ||
+        html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") ||
+        html.classList.contains("wos-dreaming") || window.YWTutorial?.running) return false;
+    try { return !window.YowenID || !!window.YowenID.session?.()?.id; }
+    catch { return false; }
+  }
+  function canOffer() {
+    if (!atHintHome()) { stopHomeHints(); return false; }
+    if (busy>0) { stopHomeHints(); resumeAfterMotion=true; return false; }
+    // Observe only the current cover until it closes. No permanent
+    // subtree observer on the launcher or request loop behind a modal.
+    const doc=wins[0].frame.contentDocument;
+    const blocker=document.querySelector(modalHintBlocker) || doc?.querySelector(launcherHintBlocker);
+    if (!blocker) {
+      if (!editingHome(doc)) return true;
+      if (!quietT) resetHintTimers();
+      return false;
+    }
+    if (blocker===waitingNode) return false;
+    stopHomeHints();
+    waitingNode=blocker;
+    waitingOn=new MutationObserver(()=>{
+      if (blocker!==waitingNode || pendingCover(blocker)) return;
+      stopHomeHints();
+      homeHints();
+    });
+    waitingOn.observe(blocker,{attributes:true,attributeFilter:["class","id","open","hidden","data-wos-home-library"]});
+    if (blocker.parentNode) waitingOn.observe(blocker.parentNode,{childList:true});
+    return false;
+  }
+  function homeHints() {
+    if (!promptsEnabled) return;
+    if (!atHintHome()) {
+      stopHomeHints();
+      // A deep link can replace Home while one of the automatic cards is
+      // entering. Never carry a focusable hint over the next application.
+      if (betaEl) { dismissSheet(betaEl,true); betaEl=null; }
+      if (instCard) { dismissSheet(instCard,true); instCard=null; }
+      return;
+    }
+    if (pendingCover(waitingNode)) return;
+    if (waitingOn) stopHomeHints();
+    const create=wantCreate(), invite=!offerClosed && betaDue();
+    if (!create && !invite && installClosed) { stopHomeHints(); return; }
+    if (!canOffer()) return;
+    if (create) maybeCreate();
+    if (invite) maybeBeta();
+    else if (!installClosed) maybeInstallHint();
+    if (!create && !invite && installClosed) stopHomeHints();
+  }
+  window.addEventListener("wos:front",homeHints);
+  window.addEventListener("wos:shell-visible",homeHints);
+  window.addEventListener("hashchange",homeHints);
+  window.addEventListener("pagehide",stopHomeHints);
+  window.addEventListener("pageshow",e=>{if(e.persisted)homeHints();});
+  document.addEventListener("visibilitychange",homeHints);
+  document.addEventListener("yowen:logout",stopHomeHints);
+  document.addEventListener("yowen:authenticated",homeHints);
+  window.addEventListener("yw-tutorial",e=>{
+    if (["start","finish","pause","stop","skipAll"].includes(e.detail?.type)) homeHints();
+  });
+  window.addEventListener("wos:notice-checked",()=>{
+    if (!betaClear) return;
+    clearTimeout(betaT); betaT=betaClear=0;
+    homeHints();
+  });
+
+  function wantCreate() {
+    try { return !sessionStorage.getItem("warmth.create.session") && localStorage.getItem("warmth.create.auto")==="on" && localStorage.getItem("warmth.create.done")!=="1"; }
+    catch { return false; }
+  }
   function maybeCreate() {
     if (createT) return;
-    try {
-      if (sessionStorage.getItem("warmth.create.session") || localStorage.getItem("warmth.create.auto") !== "on" || localStorage.getItem("warmth.create.done") === "1") return;
-    } catch { return; }
-    if (CALL_RE.test(location.hash)) return;
-    createT = setTimeout(async function tryOpen() {
-      if (!visible || html.classList.contains("wos-legacy") || dreamFront || html.classList.contains("wos-dreaming")) { createT = setTimeout(tryOpen, 1200); return; }
-      if (wins.length !== 1 || busy > 0) { createT = setTimeout(tryOpen, 1500); return; }   // 已經在用別的 App：等回到主畫面
-      if (!(await createReady())) { createT = 0; return; }   // 還沒登入或還沒設好 API：先不跳，設好或回到主畫面時再看一次
-      if (wins.length !== 1 || busy > 0) { createT = setTimeout(tryOpen, 1500); return; }
-      try { if (sessionStorage.getItem("warmth.create.session")) { createT = 0; return; } sessionStorage.setItem("warmth.create.session", "1"); } catch { /* 略過 */ }
-      nav(urlOf("Create") + "?first=1", {});
-    }, 900);
+    const epoch=promptEpoch;
+    createT=setTimeout(async function tryOpen(){
+      if (!canOffer() || !wantCreate()) { createT=0; return; }
+      const ready=await createReady();
+      if (epoch!==promptEpoch) return;
+      createT=0;
+      if (!ready || !canOffer() || !wantCreate()) return;
+      try { sessionStorage.setItem("warmth.create.session","1"); } catch { return; }
+      nav(urlOf("Create")+"?first=1",{});
+    },900);
   }
 
   // ---------- 加入主畫面：從主畫面打開是全螢幕（沒有網址列），也收得到通知 ----------
@@ -533,20 +659,24 @@
       dismissSheet(el, now);
     }
     instSheet = null; instCard = null;
+    homeHints();
   }
   // 小卡：只在瀏覽器裡（不是主畫面版）、手機或平板、第一次進到主畫面時出現一次
   function maybeInstallHint() {
-    if (instT) return;
-    const env = installEnv();
-    if (env.standalone) { try { if (!localStorage.getItem(INSTALL_KEY)) localStorage.setItem(INSTALL_KEY, "done"); } catch { /* 略過 */ } return; }
-    if (!env.ios && !env.android && !env.inApp) return;
-    try { if (localStorage.getItem(INSTALL_KEY)) return; } catch { return; }
-    if (CALL_RE.test(location.hash)) return;
-    let tries = 0;
-    instT = setTimeout(function tryHint() {
-      if (++tries > 240) return;
-      if (!visible || html.classList.contains("wos-legacy") || dreamFront || html.classList.contains("wos-dreaming") || wins.length !== 1 || busy > 0 || instSheet || betaEl) { instT = setTimeout(tryHint, 2500); return; }
-      try { localStorage.setItem(INSTALL_KEY, "shown"); } catch { /* 略過 */ }
+    if (instT || instCard || instSheet || betaEl) return;
+    const env=installEnv();
+    if (env.standalone) {
+      installClosed=true;
+      try { if (!localStorage.getItem(INSTALL_KEY)) localStorage.setItem(INSTALL_KEY,"done"); } catch {}
+      return;
+    }
+    if (!env.ios && !env.android && !env.inApp) { installClosed=true; return; }
+    try { if (localStorage.getItem(INSTALL_KEY)) { installClosed=true; return; } } catch { return; }
+    instT=setTimeout(function tryHint(){
+      instT=0;
+      if (!canOffer()) return;
+      if (!offerClosed && betaDue()) { maybeBeta(); return; }
+      try { if (localStorage.getItem(INSTALL_KEY)) return; } catch { return; }
       const e2 = installEnv();
       const el = document.createElement("div");
       el.className = "wos-inst-card";
@@ -563,6 +693,8 @@
       });
       layer.append(el);
       instCard = el;
+      installClosed=true;
+      try { localStorage.setItem(INSTALL_KEY,"shown"); } catch {}
       revealSheet(el);
       clearTimeout(el._t); el._t = setTimeout(() => { if (instCard === el) closeInstall(); }, 16000);   // 不理它就自己收起來
     }, 4200);
@@ -575,40 +707,65 @@
   let betaT = 0, betaEl = null, betaClear = 0;
   const GUIDE_KEY = "warmth.guide.offer.v1";   // 新手引導的邀請：登入後第一次回到主畫面跳一次（所有版本，不只內測）；看過引導也算
   const isBeta = () => { try { return !!window.YWDiag && window.YWDiag.channel === "beta"; } catch { return false; } };
-  const betaDue = () => { try { return (isBeta() && !localStorage.getItem(BETA_KEY)) || !(localStorage.getItem("warmth.intro.guide.v1") || localStorage.getItem(GUIDE_KEY) || localStorage.getItem("warmth.guide.done.v1")); } catch { return false; } };
+  const betaDue = () => { try { return (isBeta() && !localStorage.getItem(BETA_KEY)) || !(localStorage.getItem("warmth.intro.guide.v1") || localStorage.getItem(GUIDE_KEY) || localStorage.getItem("warmth.guide.done.v1") || hasChatLesson()); } catch { return false; } };
+  function hasChatLesson() {
+    try {
+      const record=JSON.parse(localStorage.getItem("warmth.local.first-chat") || "null");
+      return !!record && typeof record.attempt==="string" && (record.skipped===true ||
+        record.pending===true || Number.isSafeInteger(record.done) && record.done>0);
+    } catch { return false; }
+  }
   function maybeBeta() {
-    if (betaT || betaEl || !betaDue()) return;
-    let tries = 0;
-    betaT = setTimeout(function tryBeta() {
-      betaT = 0;
-      if (!betaDue() || ++tries > 480) return;   // 最多看 20 分鐘；下次打開再說
-      let busyNow = !visible || !booted || html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || dreamFront || html.classList.contains("wos-dreaming") ||
-        wins.length !== 1 || !(wins[0] && wins[0].ready) || busy > 0 || instSheet || instCard || CALL_RE.test(location.hash) || document.hidden ||
-        !!document.querySelector("#ywn, #ywcn, #ywgift, #wos-stuck, #wos-lockfail, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
-      if (!busyNow) { try { const id = window.YowenID, se = id && id.session ? id.session() : null; if (id && !(se && se.id)) busyNow = true; } catch { busyNow = true; } }   // 還沒登入
-      if (busyNow) { betaClear = 0; betaT = setTimeout(tryBeta, 2500); return; }
-      if (!betaClear) betaClear = Date.now();
-      let noticeDone = true;
-      try { noticeDone = !window.YWNotice || !!sessionStorage.getItem("warmth.notice.shown"); } catch { noticeDone = true; }
-      if (!noticeDone && Date.now() - betaClear < 20000) { betaT = setTimeout(tryBeta, 2500); return; }
+    if (betaT || betaEl) return;
+    betaT=setTimeout(function tryBeta(){
+      betaT=0;
+      if (!canOffer() || !betaDue()) return;
+      let pending=false;
+      try { pending=!!window.YWNotice && window.YWNotice.autoPending!==false && !sessionStorage.getItem("warmth.notice.shown"); }
+      catch { /* session storage unavailable */ }
+      // The notice controller wakes us after it decides. A single timer
+      // also covers slow or offline installations using an older controller.
+      if (pending && !betaClear) { betaClear=Date.now(); betaT=setTimeout(tryBeta,20000); return; }
+      betaClear=0;
       betaSheet();
-    }, 3500);
+    },3500);
+  }
+  const shellLanguages = ["zh-Hant", "zh-Hans", "ja", "ko", "en"];
+  // 跟 os/i18n.js 同一套：存過的語言 → 瀏覽器的語言 → 繁中
+  const shellLocale = (c) => { c = String(c || "").trim(); if (shellLanguages.includes(c)) return c; const l = c.toLowerCase(); return /^zh[-_]?(hans|cn|sg)/.test(l) || l === "zh" ? "zh-Hans" : /^zh[-_]?(hant|tw|hk|mo)/.test(l) ? "zh-Hant" : /^ja/.test(l) ? "ja" : /^ko/.test(l) ? "ko" : /^en/.test(l) ? "en" : ""; };
+  const shellLanguageIndex = () => {
+    let l = ""; try { l = shellLocale(localStorage.getItem("warmth.lang")); } catch { l = ""; }
+    if (!l) { try { for (const c of navigator.languages || [navigator.language || ""]) { l = shellLocale(c); if (l) break; } } catch { l = ""; } }
+    const i = shellLanguages.indexOf(l); return i < 0 ? 0 : i;
+  };
+  function chatWelcome(el) {
+    const lang=shellLanguageIndex();
+    el.lang=shellLanguages[lang];
+    const [title,intro,send,cost,help,chat,start,later,close]=[
+      ["歡迎來到餘溫","跟小助手聊 9 句，認識餘溫。","訊息已經填好了，按「發送」就能繼續。","使用固定劇本，不呼叫 AI、不扣虹幣。","隨時可以跳過，之後在「我的 › 幫助與關於」繼續或重看。","先去聊天","開始新手引導","先逛逛，晚點再看","關閉"],
+      ["欢迎来到余温","跟小助手聊 9 句，认识余温。","消息已经填好了，按「发送」就能继续。","使用固定剧本，不调用 AI、不扣虹币。","随时可以跳过，之后在「我的 › 帮助与关于」继续或重看。","先去聊天","开始新手引导","先逛逛，晚点再看","关闭"],
+      ["WARMTH へようこそ","ガイドと9回やり取りして使い方を学びましょう。","文は入力済みです。「送信」を押すだけで進めます。","あらかじめ用意した会話です。AI も虹コインも使いません。","いつでもスキップできます。「マイ › ヘルプと情報」から再開できます。","チャットへ","ガイド開始","あとで見る","閉じる"],
+      ["WARMTH에 오신 것을 환영합니다","도우미와 아홉 번의 대화로 사용법을 익혀 보세요.","메시지는 미리 입력되어 있어요. ‘보내기’만 누르면 돼요.","미리 작성한 대화라서 AI를 호출하거나 무지개 코인을 쓰지 않아요.","언제든지 건너뛰고 ‘나 › 도움말과 정보’에서 다시 볼 수 있어요.","채팅 열기","시작하기","나중에 보기","닫기"],
+      ["Welcome to WARMTH","Learn the basics in nine messages.","Each message is ready. Tap Send to continue.","The replies are scripted. No AI requests or Rainbow Coins are used.","Skip anytime. Resume or replay in Me › Help & About.","Open chat","Start tutorial","Explore on my own","Close"]
+    ][lang];
+    return (
+      `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="${close}"></button>` +
+      `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
+      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">${title}</h2><p>${intro}</p></div>` +
+      `<button type="button" class="wos-inst-x" data-b="close" aria-label="${close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
+      `<ol class="wos-inst-steps"><li><b>1</b><span>${send}</span></li>` +
+      `<li><b>2</b><span>${cost}</span></li>` +
+      `<li><b>3</b><span>${help}</span></li></ol>` +
+      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="chat">${chat}</button><button type="button" class="wos-inst-btn p" data-b="tour">${start}</button></div>` +
+      `<button type="button" class="wos-beta-skip" data-b="close">${later}</button></section>`);
   }
   function betaSheet() {
     if (betaEl || !layer) return;
     const el = document.createElement("div");
     el.className = "wos-inst-wrap wos-beta";
-    const beta = isBeta() && !localStorage.getItem(BETA_KEY);
-    el.innerHTML = !beta ?
-      `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
-      `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
-      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來到餘溫</h2><p>跟小助手聊 9 句，認識餘溫。</p></div>` +
-      `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
-      `<ol class="wos-inst-steps"><li><b>1</b><span>訊息已經填好了，按「發送」就能繼續。</span></li>` +
-      `<li><b>2</b><span>使用固定劇本，不呼叫 AI、不扣虹幣。</span></li>` +
-      `<li><b>3</b><span>隨時可以跳過，之後在「我的 › 幫助與關於」繼續或重看。</span></li></ol>` +
-      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="chat">先去聊天</button><button type="button" class="wos-inst-btn p" data-b="tour">開始新手引導</button></div>` +   // 「先去聊天」：新手最常找不到的入口，直接帶過去
-      `<button type="button" class="wos-beta-skip" data-b="close">先逛逛，晚點再看</button></section>` : `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
+    let beta=false;
+    try { beta=isBeta() && !localStorage.getItem(BETA_KEY); } catch { return; }
+    el.innerHTML = !beta ? chatWelcome(el) : `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
       `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來試餘溫內測版</h2><p>謝謝你願意先用用看</p></div>` +
       `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
@@ -619,10 +776,12 @@
       `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="report">回報問題</button><button type="button" class="wos-inst-btn" data-b="guide">內測說明</button><button type="button" class="wos-inst-btn p" data-b="tour">新手引導</button></div>` +
       `<button type="button" class="wos-beta-skip" data-b="close">知道了，先逛逛</button></section>`;
     const close = () => {
-      try { if (isBeta()) localStorage.setItem(BETA_KEY, String(Date.now())); localStorage.setItem(GUIDE_KEY, String(Date.now())); } catch { /* 存不了：這次關掉就好 */ }
       if (betaEl !== el) return;
+      try { if (isBeta()) localStorage.setItem(BETA_KEY, String(Date.now())); localStorage.setItem(GUIDE_KEY, String(Date.now())); } catch { /* 存不了：這次關掉就好 */ }
       betaEl = null;
+      offerClosed=true;
       dismissSheet(el);
+      homeHints();
     };
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-b]");
@@ -1423,7 +1582,7 @@
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); syncCrumb(); }
   function begin(backSwipe = false) { if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
-  function end() { busy = Math.max(0, busy - 1); if (!busy) { releaseTap?.(); moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
+  function end() { busy = Math.max(0, busy - 1); if (!busy) { releaseTap?.(); moving(false); armTraversal(); syncDream(); const f = queued; queued = null; if (f) f(); else if (resumeAfterMotion) { resumeAfterMotion=false; homeHints(); } } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
   const LAUNCH = {
@@ -3557,10 +3716,20 @@
     if (traversal) traversal.latest=wins.length-1;
     else writeDepth(wins.length-1);
   }
+  // The browser can queue popstate until after a suspended frame or the
+  // outgoing window has disappeared. Give it time in a visible, idle shell.
+  // The timer only recovers a silently ignored history.go (e.g. rate limit).
+  function armTraversal() {
+    if (!traversal) return;
+    clearTimeout(traversal.timer);
+    if (busy || document.hidden) return;
+    traversal.timer=setTimeout(()=>{ if (!busy && !document.hidden) completeTraversal(true); },4000);
+  }
   function completeTraversal(expired) {
     if (!traversal) return;
     const {latest,timer}=traversal;
     clearTimeout(timer);
+    document.removeEventListener('visibilitychange',armTraversal);
     traversal=null;
     const value=history.state?.wos;
     const depth=Number.isSafeInteger(value) && value>=0 ? value : 0;
@@ -3574,7 +3743,9 @@
     const d = history.state?.wos;
     if (!Number.isSafeInteger(d)) return;
     if (d > want) {
-      traversal={latest:want,timer:setTimeout(()=>completeTraversal(true),1500)};
+      traversal={latest:want,timer:0};
+      document.addEventListener('visibilitychange',armTraversal);
+      armTraversal();
       try { history.go(want - d); } catch { completeTraversal(true); }
     }
   }
@@ -3622,6 +3793,14 @@
     if (reused) window.WarmthFluid?.note('warm',performance.now()-start);
     trimDeep();
   }
+  // Parking follows the animation. Stop pending launches as soon as a
+  // dismissal is committed, never while a swipe or tab change can cancel.
+  function signalClosing(w) {
+    try {
+      const frame=w.frame.contentWindow;
+      frame.dispatchEvent(new frame.CustomEvent("wos:closing"));
+    } catch { /* the frame may have unloaded during Back */ }
+  }
   async function popTo(i, opt = {}) {
     if (i < 0 || i >= wins.length - 1) return;
     begin();
@@ -3651,6 +3830,7 @@
     if (!opt.noHistory) syncHistory(i);
     try {
       cur.closingMotion=true;
+      signalClosing(cur);
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
       else if (i === 0 && cur.page === "Onboarding" && cur.frame.contentWindow?.WOS?.finishGuide) {
         resetWin(target); showWin(target);
@@ -3674,7 +3854,7 @@
       resetWin(target); showWin(target);
       markTop(); relabel();
       end();
-      if (i === 0 && booted) maybeCreate();
+      if (i === 0 && booted) homeHints();
     }
   }
   async function swapTop(page, url) {
@@ -3704,6 +3884,7 @@
       w.origin=old.origin;
       w.motionSource=old.motionSource;
       committed = true;
+      signalClosing(old);
       w.el.classList.add("wos-entering");
       markTop(); relabel();
       if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,automatic ? resumeEase : "ease-out",{},
@@ -3801,7 +3982,7 @@
   }
   function home() { if (busy) { interrupt(home); return; } if (wins.length > 1) popTo(0); }
 
-  window.addEventListener("storage", (e) => { if (e.key === "warmth.ai.rev" && booted) maybeCreate(); });   // 剛把 API 設好：回到主畫面就跳出角色創建
+  window.addEventListener("storage", (e) => { if (e.key === "warmth.ai.rev" && booted) homeHints(); });   // 剛把 API 設好：回到主畫面就跳出角色創建
   window.addEventListener("popstate", (e) => {
     if (ignorePop > 0) { ignorePop--; return; }
     if (traversal) { completeTraversal(false); return; }
@@ -4262,6 +4443,7 @@
     try {
       if (go) {
         // A cancelled or nested swipe never reaches this point.
+        signalClosing(w);
         syncHistory(wins.length - 2);
         setCover(below, false);
         await Promise.all([
@@ -5177,14 +5359,7 @@
       t_story: ["劇情", "剧情", "ストーリー", "스토리", "Story"],
       t_standalone: ["獨立", "独立", "独立", "독립", "Standalone"],
     };
-    const LANGS = ["zh-Hant", "zh-Hans", "ja", "ko", "en"];
-    // 跟 os/i18n.js 同一套：存過的語言 → 瀏覽器的語言 → 繁中
-    const norm = (c) => { c = String(c || "").trim(); if (LANGS.includes(c)) return c; const l = c.toLowerCase(); return /^zh[-_]?(hans|cn|sg)/.test(l) || l === "zh" ? "zh-Hans" : /^zh[-_]?(hant|tw|hk|mo)/.test(l) ? "zh-Hant" : /^ja/.test(l) ? "ja" : /^ko/.test(l) ? "ko" : /^en/.test(l) ? "en" : ""; };
-    const li = () => {
-      let l = ""; try { l = norm(localStorage.getItem("warmth.lang")); } catch { l = ""; }
-      if (!l) { try { for (const c of navigator.languages || [navigator.language || ""]) { l = norm(c); if (l) break; } } catch { l = ""; } }
-      const i = LANGS.indexOf(l); return i < 0 ? 0 : i;
-    };
+    const li = shellLanguageIndex;
     const t = (k, a) => { const e = S[k]; const s = e ? (e[li()] || e[0]) : k; return a == null ? s : s.replace("{0}", a); };
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const st = () => { try { return Y() && Y().state ? Y().state() : null; } catch { return null; } };
@@ -5628,6 +5803,7 @@
     get legacy() { return html.classList.contains("wos-legacy"); },
     get visible() { return visible; },
     get current() { return topW()?.page || homeName(); },
+    get locale() { return shellLanguages[shellLanguageIndex()]; },
     get homePage() { return homeName(); },
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
     pageFile,

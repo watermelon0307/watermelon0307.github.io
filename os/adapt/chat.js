@@ -1948,6 +1948,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     }));
     var styles = [['wx-css', 'wx.css'], ['wxl-css', 'wx-liquid.css']];
     function preload(src, type) {
+      if (document.head.querySelector('link[rel="preload"][href="'+src+'"]')) return;
       var link = document.createElement('link');
       link.rel = 'preload'; link.as = type; link.href = src;
       document.head.appendChild(link);
@@ -1976,9 +1977,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         });
       });
       var ready = Promise.all([Promise.all(scripts.concat(css)), friendsReady]).then(function ([ok]) {
+        // W.adapt attaches the inbox synchronously before the script load event.
         if (ok.every(Boolean)) return loadScript('wx.js');
-      }).then(function () {
-        return new Promise(function (resolve) { setTimeout(resolve, 0); });
       });
       inboxStyle = ready.finally(function () {
         clearTimeout(deadline);
@@ -2010,10 +2010,42 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     }
     if (startThreadTools || document.getElementById('xp-css')) return;
 
+    // One retry for an independent static asset. Never replay a chat,
+    // model request or payment. A hidden frame cannot start the retry.
+    function retryVisible(run) {
+      if (!W.isCurrentProfile()) return;
+      let active=false, timer=0;
+      const online=W.listenHost('online',plan);
+      const owner=W.onOwnerChange(stop);
+      const visibility=W.onVisibility(show=>{
+        active=show;
+        if (!show) { clearTimeout(timer); timer=0; }
+        else plan();
+      });
+      function stop() {
+        clearTimeout(timer);
+        online(); owner(); visibility();
+      }
+      function plan() {
+        if (timer || !active || navigator.onLine===false) return;
+        timer=setTimeout(()=>{
+          timer=0;
+          if (!active || navigator.onLine===false) return;
+          stop();
+          if (W.isCurrentProfile()) run();
+        },350);
+      }
+    }
     function style(href, id) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       if (id) link.id = id;
+      if (href === 'chat-live.css') {
+        link.fetchPriority = 'high';
+        link.onerror = () => retryVisible(() => {
+          if (link.isConnected) link.replaceWith(link.cloneNode());
+        });
+      }
       link.href = href;
       document.head.appendChild(link);
     }
@@ -2111,6 +2143,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       if (threadStarted || !W.isCurrentProfile()) return;
       threadStarted = true;
       document.removeEventListener('pointerdown', onIntent, true);
+      // Burst delivery state, incoming bubbles and task cards are usable
+      // independently of voice, stickers and the photo viewer. async=false
+      // would put them on the same queue as those much heavier modules.
+      const live = () => loadScript('chat-live.js', false, true);
+      live().then(ok=>{ if (!ok) retryVisible(live); });
       const basic = startControls();
       [
         'write-style','chat-live','chat-forms','chat-taisho','chat-call','chat-gift',
@@ -2121,13 +2158,13 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         'chat-topics.js','chat-forms.js','chat-taisho.js','chat-call.js','chat-gift.js',
         'chat-visit.js','chat-whisper.js','screen-chat.js'
       ].forEach(src => loadScript(src));
-      ordered(['chat-live.js', 'chat-memfile.js', 'chat-clip.js']);
+      ordered(['chat-memfile.js', 'chat-clip.js']);
 
       // Files used to wait for a dozen serial network round trips. Fetch
       // together, preserving script order and the voice → singing dependency.
       basic.then(() => ordered([
         'chat-more.js','chat-files.js','chat-docs.js','chat-tidy.js','chat-channels.js',
-        'voice-skin.js','write-style.js','chat-voice.js','vn.js'
+        'voice-skin.js','write-style.js','chat-voice.js','vn-entry.js'
       ])).then(() => ordered(['sing-client.js', 'chat-sing.js']));
     };
     if (inst.state.view === 'chat') startThreadTools();

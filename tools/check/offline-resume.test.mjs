@@ -13,7 +13,7 @@ const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILE
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
-for(const path of accountScripts)
+for(const path of [...accountScripts,'os/vn-entry.js','os/lib/dc-runtime.js'])
   chunks.set(path,await readFile(new URL('../../'+path,import.meta.url)));
 const scope='https://test.invalid/reader/', previous='yw-shell-before-resume';
 const app=scope+'index.app.js', root=scope+'index.html';

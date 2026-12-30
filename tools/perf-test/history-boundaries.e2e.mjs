@@ -51,7 +51,7 @@ try{
   await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
   await page.locator('.wos-win.top.ready iframe[src*="Main.dc.html"]').waitFor({timeout:30000});
   const frame=page.frames().find(f=>f.url().includes('/Main.dc.html'));
-  await frame.waitForFunction(()=>!!window.WOS?.instance()?.__live?.keyOfConv?.room_4&&window.WarmthVN,null,{timeout:30000});
+  await frame.waitForFunction(()=>!!window.WOS?.instance()?.__live?.keyOfConv?.room_4,null,{timeout:30000});
   const select=async n=>{
     await frame.evaluate(n=>WOS.instance().__openConv('room_'+n),n);
     await frame.waitForFunction(n=>{
@@ -68,6 +68,7 @@ try{
     return i.__loadOlder(i.state.who,{rejectOnError:true});
   });
   const openStory=async()=>{
+    await frame.waitForFunction(()=>!!window.WarmthVN && !!WOS.instance()?.__vn);
     await frame.evaluate(()=>WarmthVN.open());
     await frame.waitForFunction(()=>WarmthVN.active&&document.querySelector('[data-a="log"]'));
     await frame.locator('[data-a="log"]').first().click();

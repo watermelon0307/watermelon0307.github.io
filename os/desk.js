@@ -117,24 +117,102 @@
   });
 
   /** 主畫面 A 表新增的內建 App 和功能捷徑（名字用改過的） */
-  function app(id) {
+  function app(id, snapshot) {
     var a = BUILTIN[id] || SC[id]; if (!a || !a.d) return null;
+    var entry=snapshot?describe(id,a,snapshot.labels,snapshot.lang):item(id);
+    if(!entry)return null;
     var c = parseInt(a.c[0].slice(1), 16);
-    return { n: item(id).n, k: a.k, img: a.img || '', href: a.href, g: a.g, glow: 'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',.32)', d: a.d };
+    return { n: entry.n, k:entry.k, img: a.img || '', href: a.href, g: a.g, glow: 'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',.32)', d: a.d };
   }
   // 應用中心裡自己做的 App（勾了「放到主畫面」的）
-  function mine() {
-    var o = get('warmth.myapps');
+  function mine(o) {
+    if (!arguments.length) o=get('warmth.myapps');
     return arr(o && o.list).slice(0, 40).filter(function (m) { return m && m.home && /^[a-z0-9]{4,24}$/i.test(String(m.id || '')); }).map(function (m) {
       return { id: 'my_' + m.id, n: String(m.name || '我的 App').slice(0, 16), k: '我的 App 自訂', c: ['#DCE4FF', '#8C9BD6'], img: /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(String(m.icon || '')) ? m.icon : '', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z' };
     });
   }
   function find(id) { return BUILTIN[id] || SC[id] || icons[id] || (String(id).indexOf('my_') === 0 ? mine().filter(function (m) { return m.id === id; })[0] : null); }
   /** 名字與線稿：捷徑、內建 App、自己做的 App 都查得到（改過的名字優先；n0＝原本的名字） */
-  function item(id) {
-    var a = find(id); if (RETIRED.indexOf(id) >= 0 || !a || !a.d) return null;
-    var l = get(LABELS), n = l && typeof l === 'object' && typeof l[id] === 'string' && l[id].trim();
-    return { id: id, n: n ? n.slice(0, 20) : a.n, n0: a.n, k: a.k || '', d: a.d, c: a.c, img: a.img || '' };
+  // Only system labels have translations. Save files keep stable ids,
+  // original keywords, and the user's own app and folder names.
+  var names={
+    closet:["衣間","衣间","衣装","옷장","Closet"],
+    mood:["心情日曆","心情日历","気分日記","기분 일기","Mood"],
+    me:["我的","我的","マイページ","마이","Me"],
+    chat:["聊天","聊天","チャット","채팅","Chat"],
+    moments:["朋友圈","朋友圈","タイムライン","소식","Feed"],
+    phone:["通信","通信","連絡","연락","Calls"],
+    mail:["信箱","信箱","手紙","편지함","Mail"],
+    photos:["相簿","相册","写真","사진","Photos"],
+    music:["音樂","音乐","音楽","음악","Music"],
+    camera:["相機","相机","カメラ","카메라","Camera"],
+    map:["新霓地圖","新霓地图","新霓マップ","신예 지도","Neon Map"],
+    notes:["備忘錄","备忘录","メモ","메모","Memos"],
+    wallet:["虹幣錢包","虹币钱包","ウォレット","지갑","Wallet"],
+    clock:["時鐘","时钟","時計","시계","Clock"],
+    cycle:["月汐","月汐","月汐","주기","Cycle"],
+    diary:["手帳","手帐","手帳","다이어리","Journal"],
+    neon:["新霓市","新霓市","新霓市","신예시","Neon City"],
+    anima:["次元小窩","次元小窝","次元の家","작은 집","Anima"],
+    memory:["記憶館","记忆馆","記憶館","기억관","Memory"],
+    gallery:["心象美術館","心象美术馆","心象美術館","미술관","Gallery"],
+    debate:["辯論社","辩论社","討論部","토론부","Debate"],
+    library:["角色搜尋","角色搜索","キャラ検索","캐릭터 검색","Characters"],
+    farm:["小小田園","小小田园","小さな農園","작은 농장","Farm"],
+    roundtable:["圓桌會議","圆桌会议","円卓会議","원탁회의","Roundtable"],
+    weather:["天氣瓶","天气瓶","天気の瓶","날씨병","Weather"],
+    market:["應用中心","应用中心","アプリ","앱 센터","Apps"],
+    space:["3D 房間","3D 房间","3D ルーム","3D 방","3D Room"],
+    chizu:["芝芝 AI","芝芝 AI","チーズ AI","치즈 AI","CHIZU AI"],
+    paint:["流光畫室","流光画室","アトリエ","그림방","Studio"],
+    gifts:["禮物商城","礼物商城","ギフト","선물","Gifts"],
+    store:["餘溫商城","余温商城","ストア","스토어","Store"],
+    games:["遊戲","游戏","ゲーム","게임","Games"],
+    travel:["旅行","旅行","旅行","여행","Travel"],
+    academy:["語伴學院","语伴学院","語学","어학","Academy"],
+    dream:["夢境","梦境","夢","꿈","Dreams"],
+    buddy:["遊戲搭子","游戏搭子","ゲーム仲間","게임 친구","Playmate"],
+    sc_manor:["餘溫宅邸","余温宅邸","餘溫の館","저택","Manor"],
+    sc_atlas:["主題地圖","主题地图","テーマ地図","테마 지도","Themes"],
+    sc_widgets:["小組件","小组件","ウィジェット","위젯","Widgets"]
+  };
+  function locale() {
+    return window.WarmthI18n?.lang?.() || window.WarmthTone?.lang?.() || 'zh-Hant';
+  }
+  function languageIndex() {
+    return Math.max(0,['zh-Hant','zh-Hans','ja','ko','en'].indexOf(locale()));
+  }
+  function title(id,original,lang) {
+    return lang && Object.hasOwn(names,id) ? names[id][lang] || original : original;
+  }
+  function describe(id, a, l, lang) {
+    if (RETIRED.indexOf(id) >= 0 || !a || !a.d) return null;
+    var n = l && typeof l === 'object' && typeof l[id] === 'string' && l[id].trim();
+    var label=title(id,a.n,lang);
+    return { id:id, n:n?n.slice(0,20):label, n0:label, k:(a.k||'')+(label===a.n?'':' '+a.n),
+      d:a.d, c:a.c, img:a.img||'' };
+  }
+  function item(id) { return describe(id,find(id),get(LABELS),languageIndex()); }
+
+  // The selector can show forty installed apps, including all their PNGs.
+  // Read the current profile's values once per search, and only parse a
+  // changed list. The cache belongs to this one picker, never to the shell.
+  function createLookup() {
+    var source, custom;
+    return function lookup(ids) {
+      if (window.WOS?.isCurrentProfile?.()===false) { source=custom=null; return []; }
+      var labels=get(LABELS), lang=languageIndex();
+      if (ids.some(id=>id.startsWith('my_'))) {
+        var text=null;
+        try { text=localStorage.getItem('warmth.myapps'); } catch {}
+        if (!custom || text!==source) {
+          source=text;
+          custom=new Map();
+          for (const entry of mine(parse(text))) if (!custom.has(entry.id)) custom.set(entry.id,entry);
+        }
+      }
+      return ids.map(id=>describe(id,id.startsWith('my_') ? custom.get(id) : find(id),labels,lang));
+    };
   }
   /** 要先在應用中心取得的 App；got()＝已經取得的（組合包拆成裡面的 App） */
   function gated() { return Object.keys(PACKS).reduce(function (a, k) { return a.concat(PACKS[k]); }, MARKET); }
@@ -177,7 +255,7 @@
   /** 這台裝置可以放上桌面的，照分類排好：[[鍵, 名稱, [id…]]…] */
   function groups() {
     var g = got(), lock = gated();
-    return GROUPS.map(function (x) { return [x[0], x[1], x[2].filter(function (id) { return !!item(id) && (lock.indexOf(id) < 0 || g.indexOf(id) >= 0); })]; })
+    return GROUPS.map(function (x) { return [x[0], x[1], x[2].filter(function (id) { return RETIRED.indexOf(id)<0 && !!find(id)?.d && (lock.indexOf(id) < 0 || g.indexOf(id) >= 0); })]; })
       .concat([['mine', '我的 App', mine().map(function (m) { return m.id; })]]).filter(function (x) { return x[2].length; });
   }
 
@@ -218,6 +296,6 @@
 
   window.WarmthDesk = {
     KEY: KEY, VER: VER, CORE: CORE, WAS: WAS, PACKS: PACKS, SC: SC, RETIRED: RETIRED, unlocked: unlocked, visibleWidgets: visibleWidgets, gated: gated, got: got, off: off, tidy: tidy,
-    app: app, item: item, groups: groups, has: has, ids: ids, change: change, stored: stored, isShortcut: function (id) { return !!SC[id]; }
+    app: app, shortcuts: function(){ var snap={labels:get(LABELS),lang:languageIndex()};return id=>app(id,snap); }, item: item, createLookup: createLookup, title:title, languageIndex:languageIndex, locale:locale, groups: groups, has: has, ids: ids, change: change, stored: stored, isShortcut: function (id) { return !!SC[id]; }
   };
 })();

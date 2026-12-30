@@ -7,16 +7,25 @@
  *        金色描邊＝收藏、虛線外圈＝推測、玻璃球＝封存。
  */
 import * as T from '../vendor/three/three.min.js';
+import { forceLayout } from './memory-layout.mjs';
 
 const TAU = Math.PI * 2;
-const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const still = () => !!motionQuery?.matches || window.WarmthFluid?.policy?.motion===false;
+function conserve() {
+  const policy=window.WarmthFluid?.policy;
+  return policy?.lowQuality || policy?.lowMemory || policy?.motion===false;
+}
 let R = null, ctx = null;
+// Keep only the view coordinates when the same stage is covered. A new
+// character or screen receives a different element and starts clean.
+const cameras = new WeakMap();
 
 function renderer() {
   if (R) return R;
   try {
-    R = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const light=conserve();
+    R = new T.WebGLRenderer({ antialias: !light, alpha: true, powerPreference: light?'low-power':'default' });
     R.setClearColor(0x000000, 0);
     R.outputColorSpace = T.SRGBColorSpace;
   } catch (e) { R = null; }
@@ -101,33 +110,14 @@ function coreLayout(nodes) {
     return [Math.cos(th) * rad * shell, y * shell * 0.82, Math.sin(th) * rad * shell];
   });
 }
-const CAT_ANCHOR = { core: [0, 0, 0], interest: [2.6, 1.2, 0.6], create: [-2.4, 1.4, -0.8], daily: [0.4, -2.4, 1.6], talk: [-1.6, -1.6, 2.0], pref: [1.8, -0.6, -2.4] };
-function forceLayout(nodes, edges) {
-  const n = nodes.length; if (!n) return [];
-  const P = nodes.map(nd => { const r = rng(hash(nd.id)); const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; return [a[0] + (r() - 0.5) * 2, a[1] + (r() - 0.5) * 2, a[2] + (r() - 0.5) * 2]; });
-  const it = n > 160 ? 120 : 220;
-  for (let k = 0; k < it; k++) {
-    const F = P.map(() => [0, 0, 0]), cool = 1 - k / it;
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      let dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], dz = P[i][2] - P[j][2]; let d2 = dx * dx + dy * dy + dz * dz + 0.01; const f = 0.32 / d2;
-      F[i][0] += dx * f; F[i][1] += dy * f; F[i][2] += dz * f; F[j][0] -= dx * f; F[j][1] -= dy * f; F[j][2] -= dz * f;
-    }
-    edges.forEach(([a, b, w]) => { const dx = P[b][0] - P[a][0], dy = P[b][1] - P[a][1], dz = P[b][2] - P[a][2]; const f = 0.04 * (0.5 + w); F[a][0] += dx * f; F[a][1] += dy * f; F[a][2] += dz * f; F[b][0] -= dx * f; F[b][1] -= dy * f; F[b][2] -= dz * f; });
-    nodes.forEach((nd, i) => { const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; F[i][0] += (a[0] - P[i][0]) * 0.02; F[i][1] += (a[1] - P[i][1]) * 0.02; F[i][2] += (a[2] - P[i][2]) * 0.02; });
-    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) P[i][c] += Math.max(-0.3, Math.min(0.3, F[i][c])) * cool;
-  }
-  // 置中、縮放到半徑 4 左右，少量記憶時也不會擠在一角
-  const c = [0, 0, 0]; P.forEach(p => { c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; });
-  let mx = 0.001; P.forEach(p => { p[0] -= c[0]; p[1] -= c[1]; p[2] -= c[2]; mx = Math.max(mx, Math.hypot(p[0], p[1], p[2])); });
-  const k = Math.min(1.6, (n < 6 ? 1.3 : 2.15) / mx); P.forEach(p => { p[0] *= k; p[1] *= k; p[2] *= k; });
-  return P;
-}
 
 // ---------- 掛載 ----------
 function mount(el, mode, graph, cb) {
   unmount(); clearTimeout(disposeTimer);
   const r = renderer(); if (!r) return false;
   const w = el.clientWidth || 390, h = el.clientHeight || 452;
+  const ratio=Math.min(conserve()?1.25:2, window.devicePixelRatio||1);
+  if (r.getPixelRatio()!==ratio) r.setPixelRatio(ratio);
   r.setSize(w, h, false);
   el.appendChild(r.domElement);
   const scene = new T.Scene();
@@ -150,7 +140,7 @@ function mount(el, mode, graph, cb) {
     pos = coreLayout(nodes);
   } else {
     cam.position.set(0, 0.4, 9); cam.lookAt(0, 0, 0);
-    pos = forceLayout(nodes, graph.edges);
+    pos = graph.positions || forceLayout(nodes, graph.edges, true);
     if (graph.edges.length) {
       const L = new Float32Array(graph.edges.length * 6), Cc = new Float32Array(graph.edges.length * 6), c1 = new T.Color(), c2 = new T.Color();
       graph.edges.forEach(([a, b, wgt], i) => {
@@ -168,6 +158,11 @@ function mount(el, mode, graph, cb) {
 
   // ---------- 互動 ----------
   const st = { rx: mode === 'core' ? 0.18 : 0.15, ry: 0, vx: 0, vy: 0.0022, dist: cam.position.z, minD: mode === 'core' ? 6 : 3.5, maxD: mode === 'core' ? 10 : 18, hi: -1, pulse: 0, fly: null, touched: false };
+  const saved = cameras.get(el);
+  if (saved?.mode === mode) {
+    st.rx = saved.rx; st.ry = saved.ry; st.dist = saved.dist;
+    cam.position.z = st.dist;
+  }
   const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null;
   const proj = new T.Vector3();
   function nearest(cx, cy) {
@@ -185,7 +180,9 @@ function mount(el, mode, graph, cb) {
     return best;
   }
   function highlight(i) {
-    if (!pts) return; const H = pts.geometry.getAttribute('aHi');
+    if (!pts || st.hi===i) return;
+    invalidate();
+    const H = pts.geometry.getAttribute('aHi');
     for (let k = 0; k < H.count; k++) H.array[k] = k === i ? 1 : 0; H.needsUpdate = true; st.hi = i;
   }
   const dom = r.domElement;
@@ -202,6 +199,7 @@ function mount(el, mode, graph, cb) {
   function move(e) {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    invalidate();
     if (ptrs.size === 2 && pinch0) {
       const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0;
       if (mode === 'core' && k > 1.45) { pinch0 = 0; cb.pinch && cb.pinch(); return; }
@@ -227,16 +225,28 @@ function mount(el, mode, graph, cb) {
   dom.addEventListener('pointerdown', down); dom.addEventListener('pointermove', move);
   function cancel() { clearTimeout(longT); drag=null; ptrs.clear(); pinch0=0; highlight(-1); }
   dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', cancel);
-  function wheel(e) { e.preventDefault(); st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist * (1 + e.deltaY * 0.001))); if (mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0) cb.pinch && cb.pinch(); }
+  function wheel(e) { e.preventDefault(); invalidate(); st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist * (1 + e.deltaY * 0.001))); if (mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0) cb.pinch && cb.pinch(); }
   dom.addEventListener('wheel',wheel,{passive:false});
 
-  const ro = new ResizeObserver(() => { const W2 = el.clientWidth, H2 = el.clientHeight; if (!W2 || !H2) return; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); });
+  let width=w,height=h;
+  const ro=new ResizeObserver(()=>{
+    const nextW=el.clientWidth, nextH=el.clientHeight;
+    if (!alive || !nextW || !nextH || width===nextW && height===nextH) return;
+    width=nextW; height=nextH;
+    r.setSize(width,height,false);
+    cam.aspect=width/height;
+    cam.updateProjectionMatrix();
+    invalidate();
+  });
   ro.observe(el);
 
   // ---------- 動畫 ----------
-  // 自己算時間（T.Clock 在新版 three.js 已經不建議使用）
-  const clock = { t0: performance.now(), last: performance.now(), elapsedTime: 0, getDelta() { const n = performance.now(), d = (n - this.last) / 1000; this.last = n; this.elapsedTime = (n - this.t0) / 1000; return d; } };
-  let raf = 0, alive = true;
+  // A still map renders once, then only in response to input or layout.
+  // Track time on the visible surface, independent of the display rate.
+  let raf=0, alive=true, visible=false, previous=null, elapsed=0;
+  function invalidate() {
+    if (alive && visible && !raf) raf=requestAnimationFrame(frame);
+  }
   function dropFly() {
     if (!st.fly) return;
     const m = st.fly.mesh;
@@ -244,28 +254,42 @@ function mount(el, mode, graph, cb) {
   }
   function visibility() {
     if (raf) cancelAnimationFrame(raf);
-    raf = 0;
-    if (!alive || document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) {
-      cancel();
-      return;
-    }
-    clock.last = performance.now();
-    raf=requestAnimationFrame(frame);
+    raf=0;
+    previous=null;
+    visible=alive && el.isConnected && !document.hidden &&
+      !document.documentElement.matches('.wos-parked,.wos-covered');
+    if (!visible) { cancel(); return; }
+    invalidate();
   }
   const events=['visibilitychange','wos:hidden','wos:shown','wos:covered','wos:uncovered'];
-  function frame() {
-    if (!alive || document.hidden || !el.isConnected) return;
-    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
-    if (!drag && !REDUCE && window.WarmthFluid?.policy?.motion!==false) { st.ry += st.vy; st.vy += (0.0022 - st.vy) * 0.02; st.rx += st.vx; st.vx *= 0.92; }
+  function frame(now) {
+    raf=0;
+    if (!visible || !alive || document.hidden || !el.isConnected) return;
+    const fixed=still();
+    const dt=fixed || previous===null ? 0 : Math.min(0.05,Math.max(0,(now-previous)/1000));
+    previous=now;
+    elapsed+=dt;
+    const t=elapsed, steps=dt*60;
+    if (fixed) {
+      if (st.fly) dropFly();
+      st.pulse=0; st.vx=0; st.vy=0.0022;
+    } else if (!ptrs.size) {
+      // Use the original 60 Hz velocity and decay at any frame rate.
+      const ax=Math.pow(0.92,steps), ay=Math.pow(0.98,steps);
+      st.rx+=st.vx*(1-ax)/0.08;
+      st.ry+=0.0022*steps+(st.vy-0.0022)*(1-ay)/0.02;
+      st.vx*=ax;
+      st.vy=0.0022+(st.vy-0.0022)*ay;
+    }
     world.rotation.set(st.rx, st.ry, 0);
-    const z = cam.position.z + (st.dist - cam.position.z) * 0.12; cam.position.z = z;
+    cam.position.z=fixed?st.dist:st.dist+(cam.position.z-st.dist)*Math.pow(0.88,steps);
     if (glass) {
       const br = 1 + 0.025 * Math.sin(t * TAU / 8);
       glass.scale.setScalar(br + st.pulse * 0.08); glass.material.uniforms.uT.value = t; glass.material.uniforms.uPulse.value = st.pulse;
       glass.userData.inner.material.uniforms.uT.value = t * 1.3; glass.userData.inner.rotation.y = -t * 0.2;
       nucleus.rotation.y = t * 0.12; nucleus.rotation.x = Math.sin(t * 0.3) * 0.2;
       rings.forEach((l, i) => { l.rotation.y += dt * (0.05 + i * 0.03) * (i % 2 ? -1 : 1); });
-      st.pulse *= 0.94;
+      st.pulse *= Math.pow(0.94,steps);
     }
     [pts, nucleus, far].forEach(p => { if (p) p.material.uniforms.uT.value = t; });
     if (st.fly) {
@@ -275,14 +299,19 @@ function mount(el, mode, graph, cb) {
       if (k >= 1) { dropFly(); st.pulse = 1; }
     }
     r.render(scene, cam);
-    raf = requestAnimationFrame(frame);
+    if (!fixed) invalidate();
   }
   events.forEach(name=>document.addEventListener(name,visibility));
+  window.addEventListener('wos:fluid',visibility);
+  motionQuery?.addEventListener?.('change',visibility);
   visibility();
   ctx = {
     el, mode, scene, st,
     stop() {
+      cameras.set(el, {mode, rx:st.rx, ry:st.ry, dist:st.dist});
       events.forEach(name=>document.removeEventListener(name,visibility));
+      window.removeEventListener('wos:fluid',visibility);
+      motionQuery?.removeEventListener?.('change',visibility);
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
       dom.removeEventListener('pointerdown', down); dom.removeEventListener('pointermove', move); dom.removeEventListener('pointerup', up); dom.removeEventListener('pointercancel', cancel);
       dom.removeEventListener('wheel', wheel);
@@ -290,13 +319,13 @@ function mount(el, mode, graph, cb) {
       if (dom.parentNode) dom.parentNode.removeChild(dom);
     },
     fly() {
-      if (mode !== 'core' || REDUCE || window.WarmthFluid?.policy?.motion===false) return;
+      if (mode !== 'core' || !visible || still()) return;
       dropFly();
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0]), 3));
       g.setAttribute('aColor', new T.BufferAttribute(new Float32Array([0.9, 0.82, 0.64]), 3)); g.setAttribute('aSize', new T.BufferAttribute(new Float32Array([1.4]), 1));
       g.setAttribute('aAlpha', new T.BufferAttribute(new Float32Array([1]), 1)); g.setAttribute('aRing', new T.BufferAttribute(new Float32Array([0]), 1)); g.setAttribute('aHi', new T.BufferAttribute(new Float32Array([1]), 1));
       const m = new T.Points(g, pointsMat(dpr * 260)); scene.add(m);
-      st.fly = { mesh: m, t0: clock.elapsedTime, from: new T.Vector3(3.2, 3.6, 1.5) };
+      st.fly = { mesh: m, t0: elapsed, from: new T.Vector3(3.2, 3.6, 1.5) };
     }
   };
   return true;

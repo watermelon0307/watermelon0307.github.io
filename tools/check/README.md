@@ -16,6 +16,84 @@
 
 「可以」的那幾種：本來就有的舊問題記在 `baseline.json`，只擋**新出現**的。
 
+## RE:CORE 桌面搜尋與中斷復原
+
+以下測試使用本機網頁和獨立的瀏覽器資料。在指令前加 `CHECK_WEBKIT=1` 可切換到 WebKit。
+
+```sh
+node tools/check/desktop-language.e2e.mjs
+node tools/check/desktop-catalog.e2e.mjs
+node tools/check/desktop-retry.e2e.mjs
+node tools/check/optional-services.e2e.mjs
+node tools/check/desk.e2e.mjs
+```
+
+桌面測試涵蓋五種語言、320px 畫面、輸入法組字、自訂圖示與改名。中斷面板程式和樣式下載後，重試應只開一個面板，離開後不得自動重新開啟。舊的復原按鈕不可覆寫較新的排列。劇場和擴充服務應等到使用時才載入，取消、換帳號及重試時只處理當前要求。
+
+新增或修改桌面文案時，請修改 `os/i18n.js` 裡的 `desk.*`，執行 `node tools/check/offline-carry.mjs --write` 產生桌面文字表及離線版本指紋，再用同一指令去掉 `--write` 確認一致。
+
+## RE:CORE 記憶館與桌面提示
+
+```sh
+node tools/check/memory-projection.e2e.mjs
+node tools/check/memory-sleep.e2e.mjs
+node tools/check/memory-assets.e2e.mjs
+node tools/check/memory-query.e2e.mjs
+node tools/vec-test/recall-history.e2e.mjs
+RECALL_HISTORY_ROWS=100000 node tools/vec-test/recall-history.e2e.mjs
+node tools/vec-test/recall-mark.e2e.mjs
+node tools/perf-test/memory-lifecycle.e2e.mjs
+node tools/vec-test/memory-layout.test.mjs
+node tools/perf-test/memory-layout.e2e.mjs
+node tools/perf-test/memory-idle.e2e.mjs
+node tools/tutorial-test/home-busy.e2e.mjs
+```
+
+以上測試也可在指令前加 `CHECK_WEBKIT=1`。記憶館的完整檔案供本人查看，常駐摘要則依角色、來源、授權和撤回情形篩選。測試以本機資料核對兩者，同時檢查切換角色、輸入法組字、查詢取消、背景合併與前景復原。向量程式下載失敗時仍可閱讀記憶，手動重試要接回主畫面的同一個索引。修改記憶更正文案後，以 `node tools/check/offline-carry.mjs --write` 同步語言表和離線指紋，再跑 `offline-install.test.mjs`、`offline-warm.test.mjs`，確定舊檔與不完整下載不會蓋掉可用版本。
+
+星圖以 96 筆為一頁。比對兩種繪圖模式的座標、文字關聯和時間線後，再測試背景運算取消、返回時重用、無法啟動 Worker 時的分段運算及末頁。輕量版的 WebGL 測試另驗證減少動態效果時，靜置、縮放和恢復繪圖的次數。
+
+首次使用者停在小組件移除確認、拖曳編輯、應用搜尋或長按選單時，教學與安裝邀請都應暫停，回到空閒桌面才依序出現。另以 `node tools/tutorial-test/home-prompts.e2e.mjs` 驗證切換應用、背景執行及系統遮罩。
+
+記憶引用測試使用獨立的本機資料庫。分支各自取最近一頁，再依時間及訊息順序合併。核對大圖、音訊原檔、隱藏版本和隔離頻道均不進入摘要。標記測試涵蓋重送、較新的決定、寫入失敗、儲存空間不足及重開後的結果。記憶館被其他應用蓋住時應卸下星圖，返回後才讀取累積的變更。
+
+## RE:CORE 聊天載入、小說模式與返回
+
+```sh
+node tools/check/chat-locale.test.mjs
+node tools/check/chat-order.e2e.mjs
+node tools/perf-test/chat-multiselect.e2e.mjs
+node tools/perf-test/static-template.mjs
+TEMPLATE_BROWSER=webkit node tools/perf-test/static-template.mjs
+node tools/perf-test/runtime-recovery.e2e.mjs
+node tools/perf-test/page-modules.e2e.mjs
+node tools/cloud-save-test/history-probe.e2e.mjs
+node tools/relay-test/official-auth.e2e.mjs
+node tools/relay-test/quota-lifecycle.test.mjs
+node tools/check/vn-entry.e2e.mjs
+node tools/check/vn-draft.e2e.mjs
+HOME_HOLD_REACT=1 node tools/perf-test/home-parse.e2e.mjs
+node tools/perf-test/history-return.e2e.mjs
+node tools/perf-test/notify-center.e2e.mjs
+```
+
+桌面和單聊把隱藏範本保留為文字，掛載時才建立控制項。修改範本或 `os/lib/dc-runtime.js` 後，執行 `node tools/check/offline-carry.mjs --write`，再核對上面的範本與復原測試。測試應顯示編譯結果與舊版一致，缺檔時只重試一次或提供返回，並保留原本桌面。如果重新生成顯示程式，需一併保留檔內的餘溫修訂。
+
+存檔查詢測試會刻意在取得憑證前和下載中途離頁，確認舊請求不重送、不覆蓋下一個身分，也不會阻止離頁。另以獨立測試帳號執行 `tools/cloud-save-test/quiet-sync.e2e.mjs`，確認斷線編輯在重開後只提交一次。
+
+語言檔由 `os/i18n.js` 產生。只把聊天用的字串與格式規則寫進兩份聊天文件，避免同時載入所有設定與其他應用的字典。更動原始翻譯後執行 `node tools/check/offline-carry.mjs --write`。測試會比對五種語言的文字、跨日時間與搜尋計數。
+
+用獨立測試帳號打開單聊與群聊，核對輸入框在擴充工具仍下載時可用，延遲完成、切換對話、登出與連按都不應蓋掉草稿或誤開小說。再讓瀏覽器延後、忽略或拒絕返回，確認通知中心和下一次返回仍能正確運作。
+
+將 `OFFLINE_BASE` 設為升級前的網站根目錄。在各自的新測試環境依序執行下列指令，驗證 Service Worker 換版後立即斷網的結果。曾開啟小說模式的裝置應能用新版程式重開，僅看過普通聊天的裝置保留輕量入口。首次下載小說資源仍需連線。
+
+```sh
+OFFLINE_STORY=visited node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_STORY=cold node tools/check/offline-upgrade.e2e.mjs
+```
+
+若要測 WebKit，請在指令前加上 `CHECK_WEBKIT=1`，離線換版另加 `OFFLINE_DROP_TEST=1`。修改小說程式與樣式後，請用 `node tools/check/offline-carry.mjs --write` 更新快取指紋。
+
 ## 怎麼跑
 
 ```sh
@@ -300,6 +378,9 @@ node tools/cloud-save-test/content.e2e.mjs
 node tools/cloud-save-test/snapshot.e2e.mjs # 雲端核對中改動主題與聊天，前後兩個版本保留正確配對
 node tools/cloud-save-test/files.e2e.mjs # 同一筆唯讀交易讀取七個範圍，覆蓋並行寫入、關鍵檔案確認失敗
 node tools/check/gift-session.e2e.mjs # 登出、交接、逾期與重按保護，僅接受本帳號的有效領取回執
+node tools/tutorial-test/home-prompts.e2e.mjs # 手機教學邀請、背景暫停與安裝提示
+OFFER_VIEW=320 OFFER_LANG=ja node tools/tutorial-test/home-prompts.e2e.mjs
+FIRST_OFFER=1 FIRST_FOCUS=1 node tools/tutorial-test/first-chat.e2e.mjs
 node tools/check/idle-shell.e2e.mjs # 背景休眠、快速切頁、內嵌頁面輸入與公告延後顯示
 node tools/cloud-save-test/session.e2e.mjs
 PROFILE_CONTENT=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/profiles.e2e.mjs
@@ -402,7 +483,8 @@ node tools/check/burst-recovery.test.mjs
 node tools/check/auto-burst.e2e.mjs
 node tools/relay-test/chat-burst.test.mjs
 node tools/proactive-test/rhythm.test.mjs
-node tools/proactive-test/batch.e2e.mjs
+node tools/proactive-test/life-recovery.e2e.mjs # 未開啟角色不載入頭像，僅更新允許的生活狀態
+node tools/proactive-test/batch.e2e.mjs # 與 321 位角色的完整排程比對，檢查分批中途撤權、安靜時段及提前上限
 node tools/proactive-test/interrupt.e2e.mjs
 node tools/proactive-test/settings.e2e.mjs
 node tools/proactive-test/proactive.e2e.mjs

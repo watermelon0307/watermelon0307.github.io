@@ -223,12 +223,25 @@ await withAngel(
     for (const file of threadTools) assert.ok(files.includes(file), file);
     assert.equal(files.filter((name) => name === 'state-engine.js').length, 1);
     assert.ok(!files.includes('ime.js'));
+    assert.ok(!files.includes('ja-reading.js'));
+    await chat.waitForFunction(()=>typeof window.WarmthReading==='function');
+    let reads=0;
+    await page.route('**/os/ja-reading.js',route=>++reads===1 ?
+      route.fulfill({status:503,headers:{'cache-control':'no-store'}}) : route.continue());
     await chat.evaluate(() => {
       const box = document.createElement('div');
       document.body.append(box);
-      WarmthReading(box, '今日はいい天気です。').open = true;
+      window.readingTest=WarmthReading(box, '今日はいい天気です。');
     });
+    assert.equal(reads,0);
+    await chat.evaluate(()=>{ readingTest.open=true; });
+    await chat.waitForFunction(()=>readingTest.textContent.includes('收合後可重試'));
+    assert.ok(!(await assets(chat)).includes('ime.js'));
+    await chat.evaluate(()=>{ readingTest.open=false; });
+    await chat.evaluate(()=>{ readingTest.open=true; });
     await chat.waitForFunction(() => document.querySelector('body > details [lang=ja]'));
+    assert.equal(reads,2);
+    assert.ok(await chat.evaluate(()=>readingTest.isConnected && !!readingTest.querySelector('[lang=ja]')));
     assert.ok((await assets(chat)).includes('ime.js'));
     console.log('✓ 128 段對話只掛載可見區附近的列，捲動搜尋、開啟指定對話與延遲載入讀音工具');
   },

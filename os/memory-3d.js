@@ -19,6 +19,8 @@
  * 退路：引擎載不起來、沒有 WebGL2、模型載入失敗、或降了解析度還是跑不動 → 改用 memory-3d-lite.js（舊版的點與線）。
  * 模型：assets/models/memory/core.glb、specimens.glb（原始檔在 tools/blender/memory/models.py）。
  */
+import { prepareLayout, forceLayout } from './memory-layout.mjs';
+
 const TAU = Math.PI * 2;
 const MODELS = new URL('../assets/models/memory/', import.meta.url).href;
 const MAT_KEYS = ['crystal', 'amber', 'iris', 'fog', 'film', 'obsidian'];
@@ -28,14 +30,22 @@ const IDLE_MS = 45000;
 let W3D = null, T = null;
 let rt = null;                 // 常駐的執行環境（引擎版）
 let backend = '';              // ''（還沒決定）｜'w3d'｜'lite'
-let seq = 0, last = null, idleT = 0, building = null, offlineLite = false;
+let seq = 0, last = null, idleT = 0, building = null, offlineLite = false, resourceLite = false;
+function limited() {
+  const fluid = window.WarmthFluid;
+  return navigator.connection?.saveData || fluid?.policy?.dataSaver ||
+    fluid?.policy?.lowMemory || fluid?.config?.mode === 'eco' ||
+    (fluid?.policy?.lowQuality && fluid?.policy?.motion === false);
+}
 
 /* ───────────────────────── 小工具 ───────────────────────── */
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
-const sig = (g) => g.nodes.map((n) => [n.id, n.mat, n.size, n.color, n.gold ? 1 : 0, n.dashed ? 1 : 0, n.glass ? 1 : 0, n.alpha].join(',')).join(';') + '|' + g.edges.map((e) => e[0] + '-' + e[1]).join(',');
+// Changes of weight, category or dotted/solid lines need new geometry too.
+const sig = g => JSON.stringify([g.nodes.map(n =>
+  [n.id, n.mat, n.cat, n.size, n.color, n.gold, n.dashed, n.glass, n.alpha]), g.edges]);
 
 /* ───────────────────────── 版面 ───────────────────────── */
 // 核心模式：記憶排在核心外面的三層殼上（越重要越靠近核心）；渾天儀的環掃過的範圍在半徑 1.5 以內，展品都在外面
@@ -47,28 +57,6 @@ function coreLayout(nodes) {
     const y = 1 - (i + 0.5) / Math.max(1, n) * 2, rad = Math.sqrt(1 - y * y), th = i * 2.39996 + r() * 0.4;
     return [Math.cos(th) * rad * shell, y * shell * 0.8, Math.sin(th) * rad * shell];
   });
-}
-// 星圖模式：簡單的 3D 力導向（同分類的靠在一起、有關聯的拉近）
-const CAT_ANCHOR = { core: [0, 0, 0], interest: [2.6, 1.2, 0.6], create: [-2.4, 1.4, -0.8], daily: [0.4, -2.4, 1.6], talk: [-1.6, -1.6, 2.0], pref: [1.8, -0.6, -2.4] };
-function forceLayout(nodes, edges) {
-  const n = nodes.length; if (!n) return [];
-  const P = nodes.map((nd) => { const r = rng(hash(nd.id)); const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; return [a[0] + (r() - 0.5) * 2, a[1] + (r() - 0.5) * 2, a[2] + (r() - 0.5) * 2]; });
-  const it = n > 160 ? 120 : 220;
-  for (let k = 0; k < it; k++) {
-    const F = P.map(() => [0, 0, 0]), cool = 1 - k / it;
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], dz = P[i][2] - P[j][2], d2 = dx * dx + dy * dy + dz * dz + 0.01, f = 0.46 / d2;
-      F[i][0] += dx * f; F[i][1] += dy * f; F[i][2] += dz * f; F[j][0] -= dx * f; F[j][1] -= dy * f; F[j][2] -= dz * f;
-    }
-    edges.forEach(([a, b, w]) => { const dx = P[b][0] - P[a][0], dy = P[b][1] - P[a][1], dz = P[b][2] - P[a][2], f = 0.04 * (0.5 + w); F[a][0] += dx * f; F[a][1] += dy * f; F[a][2] += dz * f; F[b][0] -= dx * f; F[b][1] -= dy * f; F[b][2] -= dz * f; });
-    nodes.forEach((nd, i) => { const a = CAT_ANCHOR[nd.cat] || [0, 0, 0]; F[i][0] += (a[0] - P[i][0]) * 0.02; F[i][1] += (a[1] - P[i][1]) * 0.02; F[i][2] += (a[2] - P[i][2]) * 0.02; });
-    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) P[i][c] += Math.max(-0.3, Math.min(0.3, F[i][c])) * cool;
-  }
-  const c = [0, 0, 0]; P.forEach((p) => { c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; });
-  let mx = 0.001; P.forEach((p) => { p[0] -= c[0]; p[1] -= c[1]; p[2] -= c[2]; mx = Math.max(mx, Math.hypot(p[0], p[1], p[2])); });
-  // 手機是直的：把星座拉高、左右收一點、前後壓扁，整張圖才填得滿畫面、也比較像一張星圖
-  const k = Math.min(1.6, (n < 6 ? 1.3 : 2.15) / mx); P.forEach((p) => { p[0] *= k * 0.84; p[1] *= k * 1.42; p[2] *= k * 0.5; });
-  return P;
 }
 
 /* ───────────────────────── 光暈（沿用原本的視覺編碼） ───────────────────────── */
@@ -148,31 +136,32 @@ function defineEnv() {
 }
 
 /* ───────────────────────── 建立常駐場景（只做一次） ───────────────────────── */
-// A warm browser can lose the origin before navigator.onLine changes.
-// Ask the controlling worker about recent document failures before
-// downloading the renderer and both meshes. Older workers time out once.
-function memoryLinkDown() {
-  let worker;
-  try { worker=navigator.serviceWorker?.controller; } catch { return false; }
-  if (!worker || typeof MessageChannel!=='function') return false;
-  if (navigator.onLine===false) return true;
-  return new Promise(resolve=>{
-    const {port1,port2}=new MessageChannel();
-    const finish=down=>{
-      clearTimeout(timer);
-      port1.close();
-      resolve(down);
-    };
-    const timer=setTimeout(()=>finish(false),160);
-    port1.onmessage=e=>finish(e.data===true);
-    port1.onmessageerror=()=>finish(false);
-    try { worker.postMessage({type:'yw-memory-link'},[port2]); }
-    catch { port2.close(); finish(false); }
-  });
+// The notebook and its source reader share one connection hint.
+function wanted() {
+  return backend !== 'lite' && last?.el.isConnected && window.WOS?.isCurrentProfile?.() !== false;
 }
-async function build(el) {
-  if (await memoryLinkDown()) return null;
+async function build() {
+  const down = await window.WOS?.memoryIntent?.linkDown?.();
+  if (!wanted()) return;
+  // null is an unanswered worker check. Keep the light scene available
+  // rather than allocating a renderer and requesting both models offline.
+  if (down === true || down === null) return null;
+  if (limited()) return 'limited';
+  // Leave the first paint for the navigation controls and text. When the
+  // user goes straight to a notebook the engine need not run at all.
+  if (window.WOS) {
+    await new Promise(resolve => {
+      if (window.requestIdleCallback) window.requestIdleCallback(resolve,{timeout:250});
+      else setTimeout(resolve,64);
+    });
+    if (!wanted()) return;
+    if (limited()) return 'limited';
+  }
+  document.documentElement.removeAttribute('data-mm3d');
   const mod = await import('./w3d.js');
+  if (!wanted()) return;
+  if (limited()) return 'limited';
+  const el = last.el;
   W3D = mod.default; T = W3D.T;
   if (!W3D.supported) throw new Error('no webgl2');
   injectCss(); defineEnv();
@@ -189,6 +178,7 @@ async function build(el) {
       W3D.assets.model(MODELS + 'specimens.glb')
     ]);
     if (stage.disposed) throw new Error('disposed');
+    if (!wanted()) { stage.dispose(); host.remove(); return; }
     assemble(R, core, spec, seedMat);
   } catch (e) { try { stage.dispose(); } catch (e2) { /* 略過 */ } host.remove(); throw e; }
   gestures(R);
@@ -290,7 +280,7 @@ function assemble(R, core, spec, seedMat) {
 /* ───────────────────────── 資料 → 展品 ───────────────────────── */
 function setGraph(R, graph, mode, instant) {
   const old = new Map(R.nodes.map((n) => [n.id, n]));
-  const layout = mode === 'core' ? coreLayout(graph.nodes) : forceLayout(graph.nodes, graph.edges);
+  const layout = mode === 'core' ? coreLayout(graph.nodes) : graph.positions || forceLayout(graph.nodes, graph.edges);
   const tmpQ = new T.Quaternion(), e3 = new T.Euler();
   R.nodes = graph.nodes.map((nd, i) => {
     const o = old.get(nd.id), r = rng(hash(nd.id) ^ 0x9e37);
@@ -606,35 +596,78 @@ function attach(R, el, mode, graph, cb) {
   R.stage.resize(); R.stage.start(); R.boost();
   reveal(R,el);
 }
+
+// Keep a result for this exact page while it is covered. Rendering a
+// different page or changing a record builds a new graph in memory.js.
+const placed = new WeakMap();
+let pending = null;
+function cancelPlacement() {
+  pending?.abort();
+  pending = null;
+}
+function place(my, lite, draw) {
+  if (!last || my !== seq || !last.el.isConnected) return false;
+  const {mode, graph} = last;
+  if (!graph.prepare) return draw(graph);
+  const cached = placed.get(graph);
+  if (cached?.lite === lite) return draw({...graph, ...cached.map});
+  if (lite && mode === 'core') return draw(graph); // orbit layout has no links
+
+  // Stop the detached, previous view while solving the new one.
+  if (lite) window.MM3DLite?.unmount();
+  else if (rt) { clearTimeout(rt.calmT); rt.stage.stop(); }
+  const job = pending = new AbortController();
+  const current = () => pending === job && my === seq && last?.el.isConnected &&
+    window.WOS?.isCurrentProfile?.() !== false;
+  prepareLayout(graph.nodes, mode === 'stars', lite, job.signal).then(map => {
+    if (!map || !current()) return;
+    placed.set(graph, {lite,map});
+    draw({...graph, ...map});
+  }).catch(() => {
+    if (!current()) return;
+    // Keep the underlying list and the CSS placeholder usable.
+    if (!lite) toLite('layout');
+  }).finally(() => { if (pending === job) pending = null; });
+  return 'async';
+}
 function mount(el, mode, graph, cb) {
+  cancelPlacement();
   const my = ++seq; clearTimeout(idleT);
   last = { el, mode, graph, cb };
   // The full scene needs two GLB files outside the offline shell. Do not
   // allocate its renderer only to fail the downloads and start a second one.
   // Leave a running scene alone. Reconsider a network-only fallback on
   // the next mount, never replace a scene in the middle of a gesture.
-  if (offlineLite && navigator.onLine === true) {
+  if ((offlineLite && navigator.onLine === true) || (resourceLite && !limited())) {
     window.MM3DLite?.unmount();
-    offlineLite = false; backend = '';
-    document.documentElement.removeAttribute('data-mm3d');
+    // Keep the last known choice until the worker confirms connectivity.
+    resourceLite = offlineLite = false; backend = '';
   }
   if (!rt && !building && !backend && navigator.onLine === false && navigator.serviceWorker?.controller) {
     toLite('offline');
+    return mode === 'shelf' ? false : 'async';
+  }
+  if (rt && limited()) {
+    toLite('resources');
     return mode === 'shelf' ? false : 'async';
   }
   if (backend === 'lite') {
     if (mode === 'shelf') { window.MM3DLite?.unmount(); return false; }
     return liteMount(my);
   }
-  if (rt) { try { attach(rt, el, mode, graph, cb); return 'async'; } catch (e) { console.warn('[MM3D]', e); return toLite('attach') && 'async'; } }
-  if (!building) building = build(el).then((R) => {
+  if (rt) { try { place(my, false, ready => attach(rt, el, mode, ready, cb)); return 'async'; } catch (e) { console.warn('[MM3D]', e); return toLite('attach') && 'async'; } }
+  if (!building) building = build().then((R) => {
     building=null;
-    if (R) { rt=R; backend='w3d'; }
+    if (R && R !== 'limited') { rt=R; backend='w3d'; }
     return R;
   }, (e) => { building = null; throw e; });
   building.then((R) => {
-    if (!R) {
-      if (my===seq && last?.el.isConnected) toLite('network');
+    if (!R || R === 'limited') {
+      if (my === seq && wanted()) {
+        if (R === null) toLite('network');
+        else if (R === 'limited' && limited()) toLite('resources');
+        else mount(last.el, last.mode, last.graph, last.cb);
+      }
       return;
     }
     // Older awaiters must never dispose a newer active scene.
@@ -644,12 +677,13 @@ function mount(el, mode, graph, cb) {
     }
     if (!last?.el.isConnected) { parkSoon(); return; }
     clearTimeout(idleT);
-    attach(R, last.el, last.mode, last.graph, last.cb);
+    place(my, false, ready => attach(R, last.el, last.mode, ready, last.cb));
   }).catch((e) => { console.warn('[MM3D] 改用輕量版：', e && e.message); if (backend !== 'lite') toLite('build'); });
   return 'async';
 }
 function parkSoon() { clearTimeout(idleT); idleT = setTimeout(destroy, IDLE_MS); }
 function unmount() {
+  cancelPlacement();
   seq++; last = null;
   if (backend === 'lite') { if (window.MM3DLite) window.MM3DLite.unmount(); return; }
   if (!rt) return;
@@ -672,7 +706,9 @@ function fly() {
 
 /* ───────────────────────── 退路：輕量版 ───────────────────────── */
 function toLite(why) {
+  cancelPlacement();
   offlineLite = why === 'offline' || why === 'network';
+  resourceLite = why === 'resources';
   backend = 'lite'; destroy();
   try { document.documentElement.setAttribute('data-mm3d', 'lite:' + why); } catch (e) { /* 略過 */ }
   if (last && last.el && last.el.isConnected) liteMount(seq);
@@ -682,11 +718,13 @@ function liteMount(my) {
   if (last && last.mode === 'shelf') { const sh = last.el.closest && last.el.closest('.mm-shelf'); if (sh) sh.classList.add('no3d'); return false; }   // 輕量版沒有材質展台：收成只剩文字按鈕
   const go = () => {
     if (my !== seq || !last || !last.el.isConnected || !window.MM3DLite) return false;
-    const ok = window.MM3DLite.mount(last.el, last.mode, last.graph, last.cb);
-    if (ok) { const fb = last.el.querySelector('.mm-fallback'); if (fb) fb.remove(); }
-    return ok;
+    return place(my, true, ready => {
+      const ok = window.MM3DLite.mount(last.el, last.mode, ready, last.cb);
+      if (ok) { const fb = last.el.querySelector('.mm-fallback'); if (fb) fb.remove(); }
+      return ok;
+    });
   };
-  if (window.MM3DLite) return go() ? true : false;
+  if (window.MM3DLite) return go();
   import('./memory-3d-lite.js').then(go, (e) => console.warn('[MM3D] 輕量版也載不起來', e));
   return 'async';
 }

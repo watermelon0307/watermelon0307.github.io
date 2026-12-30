@@ -50,8 +50,16 @@ try {
   for(const name of optIn) {
     const stats=await page.evaluate(html=>{
       const doc=new DOMParser().parseFromString(html,'text/html')
-      for(const node of doc.querySelectorAll('sc-if'))node.setAttribute('value','{{testOpen}}')
-      for(const node of doc.querySelectorAll('sc-for'))node.setAttribute('list','{{testRows}}')
+      // An inert script has no element children in the live document.
+      // Expand it in an isolated template to force *all* nested cases,
+      // then put the test markup back through the production parser.
+      const sourceBlock=doc.querySelector('x-dc > script[type="text/x-dc-template"]')
+      const fixture=doc.createElement('template')
+      if(sourceBlock)fixture.innerHTML=sourceBlock.textContent
+      const target=sourceBlock?fixture.content:doc
+      for(const node of target.querySelectorAll('sc-if'))node.setAttribute('value','{{testOpen}}')
+      for(const node of target.querySelectorAll('sc-for'))node.setAttribute('list','{{testRows}}')
+      if(sourceBlock)sourceBlock.textContent=fixture.innerHTML
       const source=doc.documentElement.outerHTML
       const comps=[inspectBlocks(source,false),inspectBlocks(source,true)]
       const [a,b]=comps

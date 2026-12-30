@@ -49,7 +49,7 @@ const games='os/Games.html',gameFiles=[games,...['app.mjs','catalog.mjs','saves.
 const trips='os/Travel.html';
 const tripFiles=[trips,'os/travel-steps.js',...['app','cx','store','engine','ai','geo','styles','globe','map','card','trips','worlds','steps','from-wander','land-110','land-50','places'].map(n=>'os/travel/'+n+'.mjs'),'os/travel/travel.css'];
 const sharedLive='os/shared/live.mjs';
-const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
+const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js","os/memory-layout.mjs"],museum=museumFiles[0];
 const socialApp='os/Social.html', socialFiles=[socialApp,...['style.css','app.mjs','ui.mjs','icons.mjs','model.mjs','feed.mjs','safety.mjs','echo.mjs','echo-keys.mjs','echo-voice.mjs','echo-worklet.js','stars/app.mjs','stars/boards.mjs','stars/planets.mjs','stars/catalog.mjs','stars/cottage.mjs','stars/directory.mjs','stars/duet.mjs','stars/interests-data.mjs','stars/interests.mjs','stars/library.mjs','stars/outfit.mjs','stars/people.mjs','stars/picker.mjs','stars/portrait.mjs','stars/reconcile.mjs','stars/rooms.mjs','stars/service.mjs','stars/stage-voice.mjs','stars/stage.mjs','stars/tag-language.mjs','stars/tag-words.mjs','stars/topics.mjs','stars/ui.mjs','stars/universe.css','stars/work-picker.mjs','stars/workshop.mjs','stars/art/atlas.webp','stars/art/covers.webp','stars/art/extra.webp','stars/art/moments.svg','stars/art/nocturne.webp','stars/art/voyage.webp','radio.svg','cat.svg'].map(n=>'os/social/'+n),'icons/icon-96.png'];
 const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs','os/group-look.css','os/group-look.js'];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/group-look.css','os/group-look.js','os/finder/group.mjs','os/skin/Group.css'];
@@ -108,7 +108,8 @@ const retained={
   'course-outage':[academy,lessons[0]],'course-wrong':[academy,lessons[0]],'course-html':[academy,lessons[0]],
   sdk:[sdkEntries[0]],'sdk-lab':[center],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[0]],'sdk-core-outage':[],
   'live-outage':[air],'air-live-outage':[air],
-  museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],'museum-light':[museum],'museum-lib':[museum],
+  'museum-main':[museum],'museum-index':[museum],'museum-old':[museum],
+  museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],'museum-light':[museum],'museum-layout':[museum],'museum-lib':[museum],
   social:[socialApp],'social-missing':[socialApp],'social-styles':[socialApp],
   link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
   'link-questions':[linkApp],'link-practice':[linkApp],'link-panel':[linkApp],'link-shared':[linkApp],
@@ -149,8 +150,9 @@ const outage={
   'school-outage':'os/academy/exam.mjs','course-outage':lessons[0],
   'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
   'live-outage':sharedLive,'air-live-outage':sharedLive,
+  'museum-main':'os/memory.js','museum-index':'os/memory-vec.js','museum-old':'os/memory-vec.js',
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
-  'museum-light':'os/memory-3d-lite.js','museum-lib':'vendor/three/three.min.js',
+  'museum-light':'os/memory-3d-lite.js','museum-layout':'os/memory-layout.mjs','museum-lib':'vendor/three/three.min.js',
   'social-missing':'os/social/feed.mjs','social-styles':'os/social/style.css',
   'link-script':'os/link.js','link-style':'os/link.css','link-page':linkApp,
   'link-questions':'os/link-questions.mjs','link-practice':'os/link-practice.mjs','link-panel':'os/link-practice-panel.mjs','link-shared':'os/shared/private-model.mjs',
@@ -159,7 +161,7 @@ const outage={
   'link-correction':'os/link-correction.mjs','link-correction-panel':'os/link-correction-panel.mjs',
   'link-book':'os/link-book.mjs','link-topics':'os/link-book-panel.mjs','link-profile':'os/link-profile-review.mjs',
   'link-finder':'os/finder/link.mjs','link-finder-panel':'os/finder/link-panel.mjs',
-  'groups-script':'os/group.js','groups-style':'os/group.css','groups-info':'os/group-info.js','groups-finder':'os/finder/group.mjs','groups-skin':'os/skin/Group.css','groups-vn':'os/vn.js',
+  'groups-script':'os/group.js','groups-style':'os/group.css','groups-info':'os/group-info.js','groups-finder':'os/finder/group.mjs','groups-skin':'os/skin/Group.css','groups-vn':'os/vn-entry.js',
   'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
   'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
   'documents-outage':'os/files.mjs','files-core-outage':'yw-files.js',
@@ -255,12 +257,18 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='reading-stale')body[7]^=1;
       return resource(path,body);
     }
-    if(callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
+    if(path==='os/vn-entry.js'){
+      assert.equal(init.credentials,'omit');
+      assert.equal(init.redirect,'error');
+      if(mode==='groups-vn')return new Response('offline',{status:503});
+      return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
+    }
+    if(callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path.startsWith('os/vn') || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
       const body=readFileSync(new URL('../../'+path,import.meta.url));
-      if(mode==='groups-vn')return new Response('offline',{status:503});
+      if(mode==='scene-cut'&&path==='os/vn-art.js')return new Response('offline',{status:503});
       if(mode==='story-changed' || (mode==='call-cut' && path==='yw-call-l2d.js'))body[17]^=1;
       return resource(path,body);
     }
@@ -376,6 +384,11 @@ function fixture(mode,crypto=webcrypto,source=src){
     }
     if(path==='index.html')return resource(path,mode==='mismatch'?'old build':mode==='mismatch-pack'?document.replace(roster,'other.bin'):document);
     if(mode==='versioned-type'&&path.startsWith('os/proactive.js?'))return resource(path,'error page',{'content-type':'text/html'});
+    if(mode==='museum-old' && path===outage[mode]){
+      const stale=readFileSync(new URL('../../'+path,import.meta.url));
+      stale[17]^=1;
+      return resource(path,stale);
+    }
     if(outage[mode]===path)return new Response('busy',{status:503});
     if(path==='os/chat-tidy.js'&&mode.startsWith('revalidate-')){
       const headers={
@@ -394,7 +407,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
-    if(accountScripts.includes(path)){
+    if(accountScripts.includes(path) || path==='os/lib/dc-runtime.js' || path==='os/memory.js' || path==='os/memory-vec.js'){
       assert.equal(init?.credentials,'omit');
       assert.equal(init?.redirect,'error');
       const bytes=readFileSync(new URL('../../'+path,import.meta.url));
@@ -407,7 +420,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
-  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,LAZY_REOPEN,carryPublic})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,LAZY_REOPEN,carryPublic,ENTRY_ALIASES})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
   async function dispatch(name,data,ports=[]){
     const jobs=[];
     listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
@@ -466,7 +479,7 @@ function fixture(mode,crypto=webcrypto,source=src){
 }
 
 for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-html','unreadable','low','save-data','outage','wrong-type','versioned-type','private','full','cut','mismatch','mismatch-pack']){
-  const t=fixture(mode,mode.startsWith('course')?webcrypto:undefined);
+  const t=fixture(mode,(mode.startsWith('course')||mode.startsWith('museum'))?webcrypto:undefined);
   if(mode==='new'){
     const {REOPEN,SHELL_LIST}=t.required;
     assert.equal(new Set(REOPEN).size,REOPEN.length);
@@ -515,16 +528,14 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       const html=readFileSync(new URL('../../'+path,import.meta.url),'utf8');
       const bundle=new Set([...REOPEN,...Array.from(APP_REOPEN.find(b=>b[0]===path)||[],p=>scope+p)]);
       assert.ok(bundle.has(scope+script)&&listed.has(scope+script),'upgrade '+script);
-      assert.ok(html.includes('<script src="adapt/'+name+'.js"></script>'),script);
+      const mode=page==='Main'?' defer fetchpriority="high"':'';
+      assert.equal(html.split('<script'+mode+' src="adapt/'+name+'.js"></script>').length,2,script);
       if (page==='Music'||page==='Clock'||page==='Letters') assert.ok(!WARM_LIST.includes(scope+script),'lazy '+script);
-      for(const [,ref] of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+\.(?:js|css))"/g)) {
+      for(const [,ref] of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+\.(?:js|css))(?:\?v=[a-f0-9]{20})?"/g)) {
         const url=new URL(ref,scope+path).href;
-        // Main embeds the optional Japanese reading helper. Its carry-over is
-        // verified independently with the boot files and Groups below.
-        if (page==='Main'&&ref==='ja-reading.js') {
-          assert.ok(t.required.STARTUP_COPIES.some(([p])=>scope+p===url));
-          continue;
-        }
+        // Main loads the optional reader only on disclosure. Groups
+        // still carry and pin it as part of their offline bundle.
+        if (page==='Main') assert.notEqual(ref,'ja-reading.js');
         assert.ok(bundle.has(url),path+' needs '+ref);
       }
     }
@@ -581,7 +592,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js','vendor/three/three.min.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),linkClient);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===socialApp)),socialFiles);
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css','os/chat-docs.js']);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/chat-files.js','os/chat-files.css','os/chat-docs.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===art)),artFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===skin)),skinFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
@@ -659,7 +670,8 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       const dependencies=new Set([...REOPEN,...bundle.map(p=>scope+p)]);
       for(const match of doc.matchAll(/<(?:link|script)\b[^>]*?\b(?:src|href)="([^"]+)"/g)){
         const url=new URL(match[1],scope+bundle[0]).href;
-        if(url.startsWith(scope))assert.ok(dependencies.has(url),bundle[0]+' needs '+url);
+        const exact=bundle[0]===museum && t.required.ENTRY_ALIASES.get(url);
+        if(url.startsWith(scope))assert.ok(dependencies.has(exact||url),bundle[0]+' needs '+url);
       }
     }
     for(const url of [...REOPEN,...APP_REOPEN.flat().map(path=>scope+path)]){
@@ -828,7 +840,41 @@ for(const [label,file] of [
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
 }
-for(const path of ['os/stk-plus.js','os/pinch-view.js','os/vn.js','os/vn.css','os/douyin-together.js','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs','yw-pcstudio.js'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
+// An old inbox warmed vn.js and vn.css. Migrate the reader only when
+// a public copy of its art library is present, in either old cache.
+for(const mode of ['inbox','pages','shell','exact','private','changed','cut','skin','pack']){
+  const t=fixture(mode==='changed'?'story-changed':mode==='cut'?'scene-cut':'ok',webcrypto);
+  const {REOPEN,WARM_LIST,SHELL_LIST}=t.required;
+  const scene=['os/vn-art.js','os/vn.js','os/vn.css'], addons=['os/vn-pack.js','os/vn-skin.js'];
+  const assets=[...scene,...addons];
+  for(const name of assets){
+    assert.ok(!REOPEN.includes(scope+name) && !WARM_LIST.includes(scope+name) && SHELL_LIST.includes(scope+name),name);
+  }
+  assert.ok(REOPEN.includes(scope+'os/vn-entry.js'));
+  const files=t.stores.get(mode==='shell'?t.previous:ordinary);
+  for(const name of scene){
+    if(mode==='inbox'&&name===scene[0])continue;
+    files.set(scope+name,resource(name,mode==='exact'?bytesOf(name):'previous chat',
+      mode==='private'?{'cache-control':'private'}:{}));
+  }
+  const extra=addons.find(name=>name==='os/vn-'+mode+'.js');
+  if(extra)files.set(scope+extra,resource(extra,'old optional module'));
+  if(['changed','cut'].includes(mode)){
+    await assert.rejects(t.dispatch('install'),/Incomplete story reader/);
+    assert.ok(t.stores.get(t.previous).has(scope+'index.html'));
+    assert.ok(!t.stores.get(current)?.has(scope+'index.html'));
+  }else{
+    await t.dispatch('install');
+    const expected=['inbox','private'].includes(mode)?[]:extra?[...scene,extra]:scene;
+    const cache=t.stores.get(current);
+    assert.deepEqual(assets.filter(name=>cache.has(scope+name)),expected);
+    for(const name of ['os/vn-entry.js',...expected])
+      assert.deepEqual(Buffer.from(await cache.get(scope+name).arrayBuffer()),bytesOf(name));
+    assert.deepEqual(t.network.filter(p=>assets.includes(p)).sort(),mode==='exact'?[]:expected.slice().sort());
+  }
+  console.log('✓ story reader is tied to a visited public scene',mode);
+}
+for(const path of ['os/stk-plus.js','os/pinch-view.js','os/douyin-together.js','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs','yw-pcstudio.js'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
   const fault=path==='os/pinch-view.js'?'pinch-changed':'story-changed';
   const t=fixture(source==='corrupt'?fault:'ok',webcrypto);
   const cache=t.stores.get(source==='shell'?t.previous:ordinary);
@@ -977,7 +1023,7 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     t.stores.get(ordinary).set(url,outdated);
     if(scenario==='disconnected'){
       const prior=t.stores.get(t.previous);
-      for(const path of accountScripts)
+      for(const path of [...accountScripts,'os/vn-entry.js','os/lib/dc-runtime.js'])
         prior.set(scope+path,resource(path,bytesOf(path)));
       prior.set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
       for(const [path] of JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]))
@@ -1290,8 +1336,8 @@ async function testStartup(){
       assert.ok(document.includes('src="./'+name+'?v='+digest.slice(0,20)+'"'));
     }
     // The boot programs are optional until their user-facing entries were opened.
-    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-audio.js','yw-moss-live.js','yw-stt.js','yw-voice-api.js','yw-voice-out.js']);
-    for(const path of ['os/ja-reading.js','os/vn.js']){
+    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-audio.js','yw-moss-live.js','yw-stt.js','yw-voice-api.js','yw-voice-out.js']);
+    for(const path of ['os/ja-reading.js']){
       assert.ok(!REOPEN.includes(scope+path));
       assert.ok(APP_REOPEN.find(b=>b[0]===groups).includes(path));
       excluded.delete(scope+path);
@@ -1365,19 +1411,22 @@ async function testStartup(){
     }else await checkStartup(t,[]);
     console.log('✓ optional program reuse disabled',reason);
   }
-  // Do not activate a shell that mixes account modules from two builds.
-  for(const path of accountScripts){
+  // A renderer from the previous release cannot read the raw Home and
+  // Main templates. Protect the old shell if the parser or an identity
+  // module is stale, marked private or unavailable.
+  for(const path of [...accountScripts,'os/lib/dc-runtime.js']){
+    const mismatch=path==='os/lib/dc-runtime.js'?/Incomplete display runtime/:/Incomplete entry module/;
     for(const fault of ['stale','private','offline']){
       const t=fixture(fault+':'+path,webcrypto);
       const previous=t.stores.get(t.previous),old=bytesOf(path);
       old[4]^=1;
       previous.set(scope+path,resource(path,old));
-      await assert.rejects(t.dispatch('install'),fault==='offline'?/offline/:/Incomplete entry module/);
+      await assert.rejects(t.dispatch('install'),fault==='offline'?/offline/:mismatch);
       assert.ok(t.stores.get(t.previous).has(scope+'index.html'));
       assert.ok(!t.stores.get(current)?.has(scope+'index.html'));
       assert.deepEqual(t.network.filter(p=>p===path),[path]);
     }
-    console.log('✓ fail closed on a mixed or private account module',path);
+    console.log('✓ fail closed on a mixed or private account or display module',path);
   }
   // The older worker never warmed these three scripts by itself. Reuse
   // previously requested copies and fill gaps only after verifying the parent.

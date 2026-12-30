@@ -5,21 +5,62 @@
 (function () {
   'use strict';
   var MM = window.MM; if (!MM || !MM.VIEWS) return;
-  var V = window.YWVecMem; if (!V) return;
   var S = MM.S, esc = MM.esc, toast = MM.toast;
-
-  var ui = { cid: null, prog: null, res: null, q: '' };
-  let request = null;
-  function reset(cid) {
-    request?.abort();
-    counting?.abort();
-    request=null;
-    ui={cid,prog:null,res:null,q:''};
+  function sharedIndex() {
+    try {
+      const shared=window.top.YWVecMem;
+      if (shared?.v===1) return window.YWVecMem=shared;
+    } catch { /* an isolated frame has no shell index */ }
+    return null;
   }
+  var V = sharedIndex();
+  let opening;
+  function acquire() {
+    const host=document.getElementById('mvec');
+    if (!host || S.revoked || window.WOS?.isCurrentProfile?.()===false) return;
+    if (!visible) { resume=true; return; }
+    host.setAttribute('aria-busy','true');
+    host.innerHTML='<h3>向量記憶</h3><p role="status">正在載入記憶索引…</p>';
+    if (!opening) {
+      opening=Promise.resolve().then(()=>window.top.__ywEnsureVector?.())
+        .catch(()=>null).finally(()=>{opening=null;});
+    }
+    opening.then(()=>{
+      if (!host.isConnected || S.revoked || window.WOS?.isCurrentProfile?.()===false) return;
+      if (!visible) { resume=true; return; }
+      if (!(V=sharedIndex())) {
+        host.removeAttribute('aria-busy');
+        host.innerHTML='<h3>向量記憶</h3><p role="status">記憶索引暫時無法載入。</p><button class="mm-btn" data-vm="retry">重新載入</button>';
+        return;
+      }
+      host.outerHTML=section();
+      fill();
+    });
+  }
+  var ui = { cid:null, q:'' };
+  let request = null;
+  function cancelSearch() {
+    request?.abort();
+    request=null;
+    const box=document.getElementById('mv-res');
+    if (box) { box.removeAttribute('aria-busy'); box.replaceChildren(); }
+  }
+  function reset(cid) {
+    cancelSearch();
+    counting?.abort();
+    ui={cid,q:''};
+  }
+  // Results are private, ephemeral DOM, never reusable markup. A query
+  // draft may survive a repaint for this character only.
+  MM.invalidateVector = function (forget=false) {
+    if (forget) reset(null); else cancelSearch();
+    document.querySelector('#mvec .mv-last')?.remove();
+  };
   window.addEventListener('pagehide',()=>reset(null));
   function fmtD(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); }
 
   function section() {
+    if (!V) return '<section class="mm-panel mv-panel" id="mvec" aria-label="向量記憶"></section>';
     var cid = S.cid, on = V.enabled(cid), pf = MM.prefs ? MM.prefs() : { longTerm: true }, c = V.cfg();
     if (ui.cid!==cid) reset(cid);
     var h = '<section class="mm-panel mv-panel" id="mvec" aria-label="向量記憶"><h3>向量記憶</h3>';
@@ -33,7 +74,7 @@
       [['auto', '能用你的 AI 就用'], ['local', '只用本機']].map(function (o) { return '<button class="mm-chip' + (c.mode === o[0] ? ' on' : '') + '" role="radio" aria-checked="' + (c.mode === o[0]) + '" data-vm="mode" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
     h += '<label class="mm-field mv-model"><span>你的 AI 用的向量模型</span><input id="mv-model" maxlength="80" placeholder="text-embedding-3-small" value="' + esc(c.model) + '"></label>';
     h += '<div class="mv-try"><input id="mv-q" maxlength="200" placeholder="試搜一句，例如：你的喵星人還好嗎" value="' + esc(ui.q) + '" aria-label="試搜一句"><button class="mm-btn sm pri" data-vm="try">搜尋</button></div>';
-    h += '<div id="mv-res" class="mv-res">' + (ui.cid === cid && ui.res ? ui.res : '') + '</div>';
+    h += '<div id="mv-res" class="mv-res" role="status" aria-live="polite" aria-atomic="true"></div>';
     var ln = V.lastNote && V.lastNote(cid);
     if (ln && ln.lines && ln.lines.length) h += '<div class="mv-last"><small>上一句聊天時想起的</small>' + ln.lines.map(function (l) { return '<p>' + esc(l.replace(/^- /, '')) + '</p>'; }).join('') + '</div>';
     h += '<p class="mv-tip">刪掉記憶、封存、刪訊息、清空對話或刪角色時，索引會跟著刪。「清除」只清掉這位角色的索引，記憶和對話都不會動。</p>';
@@ -47,6 +88,7 @@
   let counting, visible=!document.hidden, resume=false;
   function visibility(show) {
     visible=show;
+    if (!show) cancelSearch();
     if (!show && counting && !counting.signal.aborted) {
       resume=true;
       counting.abort();
@@ -64,6 +106,7 @@
   async function fill() {
     counting?.abort();
     resume=false;
+    if (!V) { acquire(); return; }
     const el=document.getElementById('mv-count');
     if (!el || S.revoked) return;
     if (!visible) { resume=true; return; }
@@ -117,6 +160,7 @@
   }
 
   function act(a, b) {
+    if (!V) { if (a==='retry') acquire(); return; }
     var cid = S.cid;
     switch (a) {
       case 'on':
@@ -167,30 +211,51 @@
         reset(cid);
         V.setCfg({ mode: b.getAttribute('data-v') }); MM.render(); toast(b.getAttribute('data-v') === 'local' ? '只用本機的向量' : '能用你的 AI 就用');
         return;
-      case 'try':
-        var q = (document.getElementById('mv-q').value || '').trim();
+      case 'try': {
+        const input=document.getElementById('mv-q'), box=document.getElementById('mv-res');
+        if (!visible || S.revoked || !input || !box || window.WOS?.isCurrentProfile?.()===false) return;
+        const q=input.value.trim();
         if (!q) { toast('先打一句話'); return; }
-        reset(cid);ui.q=q;
+        if (request && cid===ui.cid && ui.q.trim()===q) return;
+        cancelSearch();
+        ui={cid,q:input.value};
         const current=request=new AbortController();
-        var box = document.getElementById('mv-res'); box.innerHTML = '<p class="mv-empty">找找看…</p>';
-        V.search(cid, q, { limit: 6, signal:current.signal }).then(function (r) {
-          if (S.cid!==cid || request!==current || current.signal.aborted) return;
-          ui.res = r.length ? r.map(function (h) {
+        const active=()=>visible && !S.revoked && S.cid===cid && request===current &&
+          !current.signal.aborted && box.isConnected && input.value.trim()===q && window.WOS?.isCurrentProfile?.()!==false;
+        box.setAttribute('aria-busy','true');
+        box.innerHTML='<p class="mv-empty">找找看…</p>';
+        Promise.resolve().then(()=>active()?V.search(cid,q,{limit:6,signal:current.signal}):[]).then(function(r){
+          if (!active()) return;
+          if (!V.allowed(cid)) r=[];
+          box.innerHTML = r.length ? r.map(function (h) {
             return '<div class="mv-hit"><span class="mv-k">' + (h.type === 'mem' ? '記憶' : (h.sender === 'user' ? '你說' : esc(S.ch.name) + '說')) + '</span><span class="tx">' + esc(h.text) + '<small>' + fmtD(h.at) + '・相似度 ' + h.score.toFixed(2) + '・' + (h.via === 'api' ? '你的 AI' : '本機') + '</small></span></div>';
           }).join('') : '<p class="mv-empty">沒有找到意思相近的舊事' + (V.allowed(cid) ? '' : '（向量記憶或長期記憶關著）') + '</p>';
-          if (S.cid === cid && document.getElementById('mv-res')) document.getElementById('mv-res').innerHTML = ui.res;
-        }, function (e) { if(S.cid!==cid || request!==current) return; box.innerHTML = '<p class="mv-empty">' + esc(e && e.message ? e.message : '搜尋失敗') + '</p>'; });
+        }).catch(()=>{
+          if (active()) box.textContent='暫時無法搜尋，請再試一次。';
+        }).finally(()=>{
+          if (request===current) {
+            request=null;
+            box.removeAttribute('aria-busy');
+          }
+        });
         return;
+      }
     }
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-vm]'); if (!b || b.disabled) return;
     act(b.getAttribute('data-vm'), b);
   });
+  document.addEventListener('input', function (e) {
+    if (e.target?.id !== 'mv-q' || S.revoked) return;
+    cancelSearch();
+    ui={cid:S.cid,q:e.target.value};
+  });
   document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode===229 || e.repeat) return;
     if (e.key === 'Enter' && e.target && e.target.id === 'mv-q') { e.preventDefault(); var b = document.querySelector('[data-vm="try"]'); if (b) act('try', b); }
   });
   document.addEventListener('change', function (e) {
-    if (e.target && e.target.id === 'mv-model') { V.setCfg({ model: e.target.value }); toast(e.target.value.trim() ? '向量模型改成 ' + e.target.value.trim() + '，按「重建索引」換新' : '用預設的向量模型'); var s = document.getElementById('mv-src'); if (s) s.textContent = srcText(S.cid); }
+    if (e.target && e.target.id === 'mv-model') { cancelSearch(); V.setCfg({ model: e.target.value }); toast(e.target.value.trim() ? '向量模型改成 ' + e.target.value.trim() + '，按「重建索引」換新' : '用預設的向量模型'); var s = document.getElementById('mv-src'); if (s) s.textContent = srcText(S.cid); }
   });
 })();

@@ -136,6 +136,35 @@ try {
   assert.equal(calls.length, 1);
   console.log('取消等待換證的請求可立即返回，原文沒有重送');
 
+  await start('leave-refresh');
+  await page.evaluate(()=>{ window.result=chat('leave-refresh').catch(error=>error.name); });
+  await refreshing();
+  assert.equal(await page.evaluate(()=>{
+    dispatchEvent(new Event('pagehide'));
+    dispatchEvent(new Event('pageshow'));
+    finishRefresh();
+    return result;
+  }),'AbortError');
+  assert.equal(calls.length,1,'a prior visit must not replay on return');
+
+  await start('leave-token');
+  await page.evaluate(()=>{
+    const original=YowenID.accessToken;
+    YowenID.accessToken=()=>new Promise(resolve=>{
+      window.resumeToken=()=>{ YowenID.accessToken=original; resolve('old-a'); };
+    });
+    window.result=chat('leave-token').catch(error=>error.name);
+  });
+  await page.waitForFunction(()=>typeof window.resumeToken==='function');
+  assert.equal(await page.evaluate(()=>{
+    dispatchEvent(new Event('pagehide'));
+    dispatchEvent(new Event('pageshow'));
+    resumeToken();
+    return result;
+  }),'AbortError');
+  assert.equal(calls.length,0,'a late credential cannot start a new request');
+  console.log('離頁後才完成的憑證查詢與換證都不會送出舊請求');
+
   await start('paid');
   await page.evaluate(() => { window.result = chat('paid'); });
   await refreshing();

@@ -87,21 +87,29 @@
     extra.append(title,romanize(parts.join(''),dict));
     node.replaceChildren(line,extra);
   }
-  window.WarmthReading = function (box,text) {
+  window.WarmthReading = function (box,text,mounted) {
     if (!box || !/[ぁ-ヿ一-鿿]/.test(text)) return;
-    const panel=document.createElement('details'), title=document.createElement('summary'), body=document.createElement('div');
+    const panel=mounted || document.createElement('details');
+    const title=panel.querySelector('summary') || document.createElement('summary');
+    const body=panel.querySelector('div') || document.createElement('div');
     panel.style.cssText='margin:8px 0;overflow-wrap:anywhere;white-space:pre-wrap;max-height:25vh;overflow:auto';
     title.textContent='日文振假名 · 詞典參考';
-    panel.append(title,body);
-    box.after(panel);
+    if (!mounted) {
+      panel.append(title,body);
+      box.after(panel);
+    }
+    let busy=false;
     panel.ontoggle=async () => {
-      if (!panel.open || body.querySelector('details')) return;
+      if (!panel.open || busy || body.querySelector('details')) return;
+      busy=true;
       body.textContent='讀取日文詞典…';
       try {
         const dict=await dictionary();
         if (panel.isConnected) draw(body,text,dict);
       } catch { body.textContent='詞典無法載入，收合後可重試。'; }
+      finally { busy=false; }
     };
+    if (panel.open) panel.ontoggle();
     return panel;
   };
 })();

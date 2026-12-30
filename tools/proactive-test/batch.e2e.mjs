@@ -10,7 +10,7 @@ try {
   assert.equal(source.split(start).length,2);
   await page.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',
     body:source.replace(start,'(window.rhythmLab=e)')+
-      '\nwindow.rhythmProbe={ywCatchups,ywCplTick,zE,EyA,ywRhythmSamples,ywInitSweep,M1,d$,ywQuietHours,ywQuietEnd,KeA,ur,EmA,fc,zA,vnA,MxA,ywScheduleRoster,ywContactMotivation,ywNextContact,ywPerceptWho};'}));
+      '\nwindow.rhythmProbe={Tx,ywCatchups,ywReviewEarlier,ywCplTick,zE,EyA,ywRhythmSamples,ywInitSweep,M1,d$,ywQuietHours,ywQuietEnd,KeA,ur,EmA,fc,zA,vnA,MxA,ywScheduleRoster,ywContactMotivation,ywNextContact,ywPerceptWho};'}));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     if(window!==top)return;
@@ -111,11 +111,129 @@ try {
       (key?current:old)();
       samples[key].push(+(performance.now()-start).toFixed(2));
     }
+    // Compare a full settings sweep with the asynchronous boot path.
+    // Only the schedule is under test. The independent life simulation is
+    // paused through the real resume guard and no provider is contacted.
+    const pendingRoles=()=>db.all("SELECT character_id,status,run_at FROM jobs WHERE type='proactive' AND status IN ('pending','running') ORDER BY character_id");
+    const baseline=pendingRoles();
+    const clearGenerated=()=>db.run("DELETE FROM jobs WHERE type='proactive' AND id NOT IN ('existing','running')");
+    async function recover(afterFirstSlice) {
+      const tasks=window.WarmthTasks;
+      if(!tasks?.run)throw Error('task runner missing');
+      const stats={slices:0,spans:0,unneeded:0,inserts:0,avatars:0};
+      let tracing=false;
+      window.WarmthTasks={...tasks,run(work,options){
+        if(options.key!=='proactive-recovery')return tasks.run(work,options);
+        return tasks.run(signal=>{
+          let result;
+          tracing=true;
+          try {result=work(signal);}
+          finally {tracing=false;}
+          if(++stats.slices===1 && afterFirstSlice)queueMicrotask(afterFirstSlice);
+          return result;
+        },options);
+      }};
+      const restore=[];
+      for(const key of ['all','get','run']){
+        const original=db[key];
+        db[key]=function(sql,...args){
+          if(tracing){
+            if(sql.includes('WITH spans AS'))stats.spans++;
+            if(sql.includes("SET status = 'cancelled'"))stats.unneeded++;
+            if(sql.startsWith('INSERT INTO jobs'))stats.inserts++;
+            if(sql.includes('SELECT * FROM characters'))stats.avatars++;
+          }
+          return original.call(this,sql,...args);
+        };
+        restore.push(()=>db[key]=original);
+      }
+      try {
+        const task=p.Tx(e,true);
+        p.ywCatchups.get(db).resumed(null);
+        await task;
+        return stats;
+      } finally {
+        window.WarmthTasks=tasks;
+        for(const undo of restore)undo();
+      }
+    }
+    clearGenerated();
+    const boot=await recover(), same=()=>JSON.stringify(pendingRoles())===JSON.stringify(baseline);
+    if(!same())throw Error('Boot recovery differs from the complete schedule');
+    const booked=await recover();
+    if(!same())throw Error('Reopening moved a running or pending job');
+    clearGenerated();
+    const recheck=await recover(()=>{
+      db.run("UPDATE characters SET data=json_set(data,'$.proactiveOff',json('true')) WHERE id='r100'");
+      db.run("UPDATE messages SET deleted_at=? WHERE id='m101'",at);
+      db.run("INSERT INTO jobs(id,type,character_id,run_at,payload,status,created_at) VALUES('new_job','proactive','r102',?,'{}','running',?)",at+1,at);
+    });
+    const after=pendingRoles();
+    if(after.length!==baseline.length-2 || after.some(x=>x.character_id==='r100'||x.character_id==='r101') ||
+        after.filter(x=>x.character_id==='r102'&&x.status==='running'&&x.run_at===at+1).length!==1)
+      throw Error('Latest opt-out, removed chat or concurrent job ignored');
+    clearGenerated();
+    const paused=await recover(()=>db.setSetting('yw:initMode','none'));
+    if(pendingRoles().some(x=>Number(x.character_id.slice(1))>=8))
+      throw Error('Scheduling continued after the user paused it');
+    db.setSetting('yw:initMode','chatted');
+    const recovery={boot,booked,recheck,paused};
     db.setSetting('user',{...db.getSetting('user',{}),autoRhythm:false,sleepStart:'23:00',sleepEnd:'06:00'});
     const checks={motivation:map};
     const times=compared.every(item=>p.ywNextContact(e,item.role,item,null,undefined,checks)===p.ywNextContact(e,item.role));
     const manual=p.ywNextContact(e,roster.get('r2').role,null,null,11*60);
     const shifted=new Date(at); shifted.setDate(shifted.getDate()+1); shifted.setHours(7,15,0,0);
+    // A strong motivation and an old conversation make this a real early
+    // candidate. It must not cross either quiet boundary, even at 13:45
+    // when the current minute still permits sending.
+    function checkEarlier(){
+      clearGenerated();
+      const id='r17', key='jump_day:'+id;
+      const state=p.EmA(at,p.zA(db,id).data.personality,e.data.tuning.emotion);
+      state.drives.miss=1; state.drives.worry=1; state.fatigue=0;
+      p.fc(e,id,state);
+      db.run("UPDATE messages SET created_at=? WHERE id='m17'",at-day);
+      const book=(job,status='pending')=>db.run("INSERT INTO jobs(id,type,character_id,run_at,created_at,status) VALUES(?,'proactive','r17',?,?,?)",job,at+3600000,at,status);
+      const test=(job,expected,count,reason)=>{
+        const report=measure(()=>p.ywReviewEarlier(e));
+        const due=db.get("SELECT run_at FROM jobs WHERE id=?",job).run_at;
+        const used=db.getSetting(key,null)?.n??0;
+        if(due!==expected || used!==count)throw Error(reason+' '+JSON.stringify({due,expected,count,used}));
+        return report;
+      };
+      const untouched=why=>test('later',at+3600000,0,why);
+      const data=patch=>db.run("UPDATE characters SET data=json_patch(data,?) WHERE id='r17'",JSON.stringify(patch));
+      const quiet=(enabled,start='13:46',end='16:00')=>db.setSetting('yw:initQuiet',{enabled,start,end});
+      const sleep=(start='13:46',end='15:00')=>db.setSetting('user',{...db.getSetting('user',{}),sleepStart:start,sleepEnd:end});
+      book('later');
+      quiet(true,'25:00'); untouched('invalid');
+      quiet(true); untouched('upcoming quiet');
+      data({quietOff:true}); untouched('global quiet even when role awake');
+      data({quietOff:false}); quiet(false); sleep(); untouched('upcoming sleep');
+      data({quietOff:true,proactiveDailyCap:0}); untouched('zero cap');
+      data({proactiveDailyCap:4,proactiveOff:true}); untouched('off');
+      data({proactiveOff:false,rel:{pause:{at:at-day,autoResume:false}}}); untouched('paused');
+      data({rel:null});
+      book('occupied','running'); untouched('running');
+      db.run("DELETE FROM jobs WHERE id='occupied'");
+      db.setSetting('yw:initMode','none');
+      const idle=untouched('global off');
+      db.setSetting('yw:initMode','chatted');
+      const first=test('later',at+132000,1,'role awake');
+      e.rand=()=>0;
+      const next=test('later',at+132000,1,'same booking');
+      sleep('23:00','06:00'); data({quietOff:false});
+      book('tomorrow');
+      db.run("DELETE FROM jobs WHERE id='later'");
+      test('tomorrow',at+60000,2,'new booking');
+      db.run("DELETE FROM jobs WHERE id='tomorrow'");
+      book('limited');
+      test('limited',at+3600000,2,'daily limit');
+      db.run("UPDATE messages SET created_at=? WHERE id='m17'",at-1);
+      e.rand=()=>.3; quiet(true,'22:00','07:15');
+      return {idle,first,next};
+    }
+    const earlier=checkEarlier();
     db.setSetting('yw:initMode','none');
     const stop=measure(()=>p.ywInitSweep(e));
     const kept=db.all("SELECT id FROM jobs WHERE status='pending' AND character_id LIKE 'r%' ORDER BY id").map(r=>r.id);
@@ -142,11 +260,26 @@ try {
     disabled.push(await checkDisabled());
     db.setSetting('yw:initMode','chatted');
     disabled.push(await checkDisabled());
-    return {disabled,fill,again,stop,choose,selected,none,valid:map.size,parity,times,shifted:manual===shifted.getTime(),count:scheduled.length,invalid:invalid.length,unique:new Set(scheduled.map(x=>x.character_id)).size,
+    return {earlier,recovery,disabled,fill,again,stop,choose,selected,none,valid:map.size,parity,times,shifted:manual===shifted.getTime(),count:scheduled.length,invalid:invalid.length,unique:new Set(scheduled.map(x=>x.character_id)).size,
       correct:scheduled.every(x=>Number(x.character_id.slice(1))<312),kept,hadBoth:['running','existing'].every(id=>scheduled.some(r=>r.id===id)),
       full:a,indexed:b,samples};
   });
   console.log(JSON.stringify(result));
+  const {boot,booked,recheck,paused}=result.recovery;
+  for (const pass of Object.values(result.recovery)){
+    assert.equal(pass.unneeded,0);
+    assert.equal(pass.avatars,0);
+    assert.ok(pass.inserts<=pass.slices);
+  }
+  assert.ok(boot.slices>1 && boot.inserts>0);
+  assert.equal(boot.spans,1);
+  assert.equal(booked.inserts,0);
+  assert.equal(booked.spans,0);
+  assert.equal(recheck.spans,2);
+  assert.ok(paused.slices<=2);
+  assert.ok(result.earlier.idle.reads<=1 && !result.earlier.idle.writes);
+  assert.ok(result.earlier.first.reads<12 && result.earlier.first.writes===2);
+  assert.equal(result.earlier.next.writes,0);
   assert.equal(result.disabled.length,4);
   for(const run of result.disabled)assert.ok(run.reads<=8 && run.writes===0 && run.unchanged);
   assert.equal(result.selected,'r5');

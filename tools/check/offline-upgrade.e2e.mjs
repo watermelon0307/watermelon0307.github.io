@@ -80,6 +80,7 @@ async function visitLink() {
   } finally {await peer.close();}
 }
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
+const storyView=['visited','cold'].includes(process.env.OFFLINE_STORY)?await import('./offline-story.mjs'):null;
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
 const layouts=process.env.OFFLINE_LAYOUTS==='1'?await import('./offline-layouts.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
@@ -838,15 +839,18 @@ async function checkChat(expected) {
     if (memoryReview && expected===build){
       const {prepareAngel}=await import('./angel-fixture.mjs');
       await prepareAngel(page);
+      // WebKit can stay "online" while the local origin is down. Verify
+      // the actual server is stopped and require zero bytes on both paths.
+      if(disconnect)assert.equal(srv.listening,false);
       if(process.env.OFFLINE_MEMORY_COLD){
-        await memoryReview.cold(page);
+        await memoryReview.cold(page,disconnect);
         pass('首次斷網仍可核對原文，沒有下載過記憶館時保留原頁');
       }else{
-        const receipt=await memoryReview.verifyCorrection(page,{offline:true});
+        const receipt=await memoryReview.verifyCorrection(page,{offline:true,disconnect});
         await page.evaluate(()=>__yuwenLocal.flush());
         await boot(build);
         await prepareAngel(page);
-        await memoryReview.reopened(page,receipt);
+        await memoryReview.reopened(page,receipt,disconnect);
         pass('離線核對同名角色的記憶，手動儲存更正後冷啟動，新舊事件只顯示正確的現行版本');
       }
       await boot(build);
@@ -950,6 +954,7 @@ async function checkChat(expected) {
     }
     if(startup && expected===build)await startup.voiceAfterUpgrade(page,auditCache);
     const chat=await openOfflineChat();
+    if(storyView && expected===build)await storyView.after(page,chat,auditCache);
     if(layouts){
       await layouts.verify(chat,expected===build);
       if(expected===build)pass('八套聊天排版可直接切換，保留原本選擇與已用底圖，未載入其他底圖');
@@ -1393,6 +1398,10 @@ try {
   if(dayProfile){
     await dayReview.frame(page,'LifeFile',true);
     await page.waitForFunction(async()=>(await caches.match('/os/LifeFile.html'))?.ok);
+    await boot(old);
+  }
+  if(storyView){
+    await storyView.before(page,openOfflineChat);
     await boot(old);
   }
   if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){

@@ -61,7 +61,7 @@
       return o && o.n != null ? s.split('{n}').join(String(o.n)) : s;
     }
     function greet(d) { var h = (d || new Date()).getHours(); return text(h < 5 || h >= 23 ? 'home.late' : h < 12 ? 'home.am' : h < 18 ? 'home.pm' : 'home.eve'); }
-    root.WarmthTone = { text: text, greet: greet, night: night, dict: dict, label: label };
+    root.WarmthTone = { text: text, greet: greet, night: night, dict: dict, label: label, lang: lang };
     if (root === host) root.WarmthTone.mount = mount;
     if (root.WarmthI18n && root.WarmthI18n.extend) root.WarmthI18n.extend(dict());
 

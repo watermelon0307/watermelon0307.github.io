@@ -45,9 +45,9 @@ export async function layout(dlg) {
   })
   assert.deepEqual(boxes,[])
 }
-export async function verifyCorrection(page,{dir,touch=false,offline=false}={}){
+export async function verifyCorrection(page,{dir,touch=false,offline=false,disconnect=false}={}){
   if(dir)await mkdir(dir,{recursive:true})
-  if(offline)assert.equal(await page.evaluate(()=>navigator.onLine),false)
+  if(offline)assert.equal(await page.evaluate(()=>navigator.onLine),disconnect)
   const shot=async name=>{if(dir)await page.screenshot({path:join(dir,name+'.png'),scale:'css',animations:'disabled'})}
   const click=button=>touch?button.tap():button.click()
   const network=[]
@@ -133,7 +133,7 @@ export async function verifyCorrection(page,{dir,touch=false,offline=false}={}){
     await click(cmd(last,'memoryClose'))
     await last.waitFor({state:'detached'})
     assert.deepEqual(network,[])
-    if(offline)assert.equal(await page.evaluate(()=>navigator.onLine),false)
+    if(offline)assert.equal(await page.evaluate(()=>navigator.onLine),disconnect)
     console.log('✓ Two same-name roles, exact current memory, separate editor, version replacement and audit',page.viewportSize().width)
     return {previous:item.event.id,id:updated.id,revised,other,now:await page.evaluate(()=>sim.now)}
   }catch(e){
@@ -144,7 +144,7 @@ export async function verifyCorrection(page,{dir,touch=false,offline=false}={}){
   }
 }
 
-export async function reopened(page,{previous,id,revised,other,now}){
+export async function reopened(page,{previous,id,revised,other,now},disconnect=false){
   // A fresh fixture starts at 14:00. Preserve elapsed simulated time on reboot.
   await page.evaluate(now=>{sim.now=now+1000},now)
   const source=await page.evaluate(()=>api('core/events?source=memory'))
@@ -160,11 +160,11 @@ export async function reopened(page,{previous,id,revised,other,now}){
     await cmd(panel,'memoryClose').click()
     await panel.waitFor({state:'detached'})
   }
-  assert.deepEqual(await page.evaluate(()=>[sim.calls,navigator.onLine]),[0,false])
+  assert.deepEqual(await page.evaluate(()=>[sim.calls,navigator.onLine]),[0,disconnect])
 }
 
-export async function cold(page){
-  assert.equal(await page.evaluate(()=>navigator.onLine),false)
+export async function cold(page,disconnect=false){
+  assert.equal(await page.evaluate(()=>navigator.onLine),disconnect)
   const [current]=await seed(page,true)
   const log=await frameFor(page,'Universe',true),panel=log.locator('.core-memory')
   await cmd(card(log,current.event),'open').click()

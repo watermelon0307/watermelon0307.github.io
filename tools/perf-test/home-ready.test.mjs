@@ -36,7 +36,19 @@ function scenario({ready=false,boot=true,legacy=false}={}) {
     gF:false,Go:e=>e.epoch,YWIdn:{isCurrent:()=>app.current},ywInitMode:e=>e.mode,
     ywInitOff:(e,ch)=>ch.off,zA:(db,id)=>({id,off:id==='disabled'}),
     LY:async(e,id,active)=>{if(active()) calls.inner.push(id);},
-    ur:(e,id)=>calls.queue.push(id),wq:(e,id)=>calls.boost.push(id)
+    ywScheduleRoster(e,missingOnly,ids){
+      assert.equal(missingOnly,false);
+      const roles=new Map();
+      for(const id of ids){
+        if(id==='disabled')continue;
+        const current=e.db.get('SELECT status FROM jobs',id);
+        roles.set(id,{role:{id},booked:!!current,running:current?.status==='running'});
+      }
+      return roles;
+    },
+    ywContactMotivation:(e,roster)=>roster,
+    M1(e,roster){for(const [id,item] of roster)if(!item.booked)calls.queue.push(id);},
+    wq:(e,role)=>calls.boost.push(role.id)
   };
   const Tx=runInNewContext(code,context);
   const check=(active=true,proactive=true)=>{

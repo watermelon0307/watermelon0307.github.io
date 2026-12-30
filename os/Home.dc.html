@@ -5,8 +5,8 @@
 <title>主畫面</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="bridge.css">
-<script src="lib/react.production.min.js"></script>
-<script src="lib/react-dom.production.min.js"></script>
+<script defer src="lib/react.production.min.js"></script>
+<script defer src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Home"></script>
 <script defer src="icons.js"></script><script defer src="desk.js"></script><!-- 桌面目錄：可以放上桌面的 App 與捷徑、預設排列 -->
 <script defer src="adapters.js"></script><script defer src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
@@ -17,7 +17,7 @@
 <script defer src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
 <script defer src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
 <script defer src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用中心可以裝、自己做；沒開就什麼都不畫） -->
-<script defer src="lib/dc-runtime.js" data-dc-static></script>
+<script defer src="lib/dc-runtime.js?v=f1798ad1781e870e2bbd" data-dc-static></script>
 </head>
 <body>
 <template id="home-phone-row">
@@ -32,7 +32,7 @@
             <button type="button" data-phone-call style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: color-mix(in srgb, var(--wk-ok) 14%, transparent); color: var(--wk-ok); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 25%, transparent)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
           </div>
 </template>
-<x-dc hidden>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <style>
 body{margin:0}
@@ -550,12 +550,12 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
                 <sc-if value="{{x.l}}" hint-placeholder-val="{{false}}"><div class="dmh"><i>日</i><i>一</i><i>二</i><i>三</i><i>四</i><i>五</i><i>六</i></div><div class="dmon"><sc-for list="{{x.dt.days}}" as="q" hint-placeholder-count="35"><span aria-current="{{q.on}}" style="opacity: {{q.op}}">{{q.d}}</span></sc-for></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isWx}}" hint-placeholder-val="{{false}}"><div class="wbody wwx {{x.wx.cls}}">
-                <div class="wxh"><span class="wxct">{{x.wx.city}}<sc-if value="{{x.wx.guess}}" hint-placeholder-val="{{false}}"><i class="wxgs"> · 依時區</i></sc-if></span><sc-if value="{{x.wx.canSync}}" hint-placeholder-val="{{false}}"><button data-nog="1" class="wxs" sc-camel-on-click="{{x.wx.sync}}" aria-label="{{x.wx.syncLabel}}" aria-busy="{{x.wx.busy}}" style="pointer-events: {{x.pe}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: {{x.wx.anim}}"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"></path></svg></button></sc-if></div>
+                <div class="wxh"><span class="wxct">{{x.wx.city}}<sc-if value="{{x.wx.guess}}" hint-placeholder-val="{{false}}"><i class="wxgs"> · {{x.wx.guessLabel}}</i></sc-if></span><sc-if value="{{x.wx.canSync}}" hint-placeholder-val="{{false}}"><button data-nog="1" class="wxs" sc-camel-on-click="{{x.wx.sync}}" aria-label="{{x.wx.syncLabel}}" aria-busy="{{x.wx.busy}}" style="pointer-events: {{x.pe}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: {{x.wx.anim}}"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"></path></svg></button></sc-if></div>
                 <sc-if value="{{x.wx.has}}" hint-placeholder-val="{{false}}"><div class="{{x.wx.bigCls}}">{{x.wx.big}}</div>
-                <sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="不用自動定位，不再提示"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
+                <sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="{{x.wx.dismiss}}"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
                 <div class="wxb"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{x.wx.d}}"></path></svg><div><b>{{x.wx.name}}</b><span class="wsub">{{x.wx.sub}}</span></div></div>
                 <sc-if value="{{x.m}}" hint-placeholder-val="{{false}}"><div class="wxf"><sc-for list="{{x.wx.fc}}" as="q" hint-placeholder-count="4"><span><i class="wsub">{{q.t}}</i><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{q.d}}"></path></svg><b>{{q.n}}</b></span></sc-for><sc-if value="{{x.wx.fcNone}}" hint-placeholder-val="{{false}}"><span class="wsub wxfn">{{x.wx.fcNote}}</span></sc-if></div></sc-if></sc-if>
-                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><svg class="wxei" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.2 2.4"><path d="M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z"></path></svg><b>{{x.wx.et}}</b><sc-if value="{{x.wx.esOn}}" hint-placeholder-val="{{true}}"><span class="wsub">{{x.wx.es}}</span></sc-if><sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="不用自動定位，不再提示"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if></div></sc-if>
+                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><svg class="wxei" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.2 2.4"><path d="M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z"></path></svg><b>{{x.wx.et}}</b><sc-if value="{{x.wx.esOn}}" hint-placeholder-val="{{true}}"><span class="wsub">{{x.wx.es}}</span></sc-if><sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="{{x.wx.dismiss}}"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isMail}}" hint-placeholder-val="{{false}}"><div class="wbody wml">
                 <div class="mlh"><i class="mld"></i></div>
@@ -614,9 +614,9 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       <sc-if value="{{boardLoading}}" hint-placeholder-val="{{false}}"><span role="status" class="board-state">{{boardLoading}}</span></sc-if>
       <sc-if value="{{boardFailed}}" hint-placeholder-val="{{false}}"><button type="button" class="board-state" sc-camel-on-click="{{boardRetry}}">{{boardFailed}}</button></sc-if>
       <sc-for list="{{dots}}" as="d" hint-placeholder-count="2">
-        <button class="pgd" sc-camel-on-click="{{d.go}}" aria-label="第 {{d.n}} 頁" aria-current="{{d.cur}}" style="width: 18px; height: 24px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{d.bg}}; transform: {{d.t}}; transition: background .3s, transform .3s"></span></button>
+        <button class="pgd" sc-camel-on-click="{{d.go}}" aria-label="{{d.pageLabel}}" aria-current="{{d.cur}}" style="width: 18px; height: 24px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{d.bg}}; transform: {{d.t}}; transition: background .3s, transform .3s"></span></button>
       </sc-for>
-      <sc-if value="{{plus.dot}}" hint-placeholder-val="{{false}}"><button class="pgd" sc-camel-on-click="{{openLib}}" aria-label="新增捷徑" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: var(--hink)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></sc-if>
+      <sc-if value="{{plus.dot}}" hint-placeholder-val="{{false}}"><button class="pgd" sc-camel-on-click="{{openLib}}" aria-label="{{addShortcut}}" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: var(--hink)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></sc-if>
     </div>
 
     <sc-for list="{{iconLayers}}" as="layer" hint-placeholder-count="2">
@@ -650,22 +650,22 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       </div>
     </sc-for>
     <sc-if value="{{layer.add}}" hint-placeholder-val="{{false}}"><div style="position: absolute; left: 0; top: 0; width: 88px; height: 90px; transform: translate({{plus.x}}px, {{plus.y}}px); transition: transform .46s cubic-bezier(.2,.9,.2,1), opacity .3s; opacity: {{plus.op}}; pointer-events: {{plus.pe}}">
-      <button class="app addt" sc-camel-on-click="{{openLib}}" aria-label="新增捷徑" style="width: 100%"><span class="tile"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"></path></svg></span><span class="alb" style="opacity: {{plus.lop}}">新增</span></button>
+      <button class="app addt" sc-camel-on-click="{{openLib}}" aria-label="{{addShortcut}}" style="width: 100%"><span class="tile"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"></path></svg></span><span class="alb" style="opacity: {{plus.lop}}">{{addText}}</span></button>
     </div></sc-if>
 
     </div>
     </sc-for>
 
     <div data-nog="1" style="position: absolute; left: 14px; right: 14px; top: 8px; height: 44px; display: flex; align-items: center; gap: 8px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity .3s, transform .45s cubic-bezier(.2,.9,.2,1), visibility .45s">
-      <button sc-camel-on-click="{{openLib}}" class="gls ebb" style="height: 36px; padding: 0 14px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>新增</button>
-      <button sc-camel-on-click="{{openWp}}" class="gls ebb" style="height: 36px; padding: 0 12px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9h.01"></path></svg>桌布</button>
+      <button sc-camel-on-click="{{openLib}}" class="gls ebb" style="height: 36px; padding: 0 14px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{addText}}</button>
+      <button sc-camel-on-click="{{openWp}}" class="gls ebb" style="height: 36px; padding: 0 12px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9h.01"></path></svg>{{wallText}}</button>
       <span style="flex: 1; text-align: center; font-size: 12px; color: var(--hsub); text-shadow: var(--hsh)">{{eb.hint}}</span>
-      <button sc-camel-on-click="{{doneEdit}}" class="pbtn ebb ebd" style="height: 36px; padding: 0 18px; border-radius: 18px; font-size: 14px; font-weight: 600">完成</button>
+      <button sc-camel-on-click="{{doneEdit}}" class="pbtn ebb ebd" style="height: 36px; padding: 0 18px; border-radius: 18px; font-size: 14px; font-weight: 600">{{doneText}}</button>
     </div>
   </div>
 
   <div id="hmfolder" role="dialog" tabindex="-1" aria-modal="true" aria-label="{{fo.aria}}" aria-hidden="{{fo.hidden}}" sc-camel-on-key-down="{{fo.keys}}" style="position: absolute; inset: 0; visibility: {{fo.vis}}; transition: visibility .45s">
-    <button aria-label="關閉資料夾" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(var(--hw-rgb), .3); backdrop-filter: {{fo.bf}}; -webkit-backdrop-filter: {{fo.bf}}; opacity: {{fo.op}}; transition: opacity .4s"></button>
+    <button aria-label="{{folderClose}}" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(var(--hw-rgb), .3); backdrop-filter: {{fo.bf}}; -webkit-backdrop-filter: {{fo.bf}}; opacity: {{fo.op}}; transition: opacity .4s"></button>
     <div style="position: absolute; left: calc(50% - 159px); width: 318px; top: {{fo.ty}}px; opacity: {{fo.op}}; transform: {{fo.tt}}; transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.2,1)">
       <label for="fdname" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">資料夾名稱</label>
       <input id="fdname" class="fdin" maxlength="12" value="{{fo.n}}" sc-camel-on-input="{{fo.onN}}" sc-camel-on-key-down="{{fo.key}}" placeholder="資料夾" autocomplete="off">
@@ -934,7 +934,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
     <span style="flex: 1; min-width: 0">{{toast.text}}</span>
   </div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 // Only the visible phone rows own DOM. Scroll, focus and filtering stay
 // inside this controller so the rest of the Home scene never re-renders.
@@ -1780,12 +1780,12 @@ class Component extends DCLogic {
     } else if (x.k === 'wx') {
       // 天氣瓶的資料（wxRead 算好放在 state.wxv）；右上角的按鈕真的去更新，不會換一個假天氣
       const V = s.wxv || { st: 'load' }, busy = !!s.wxBusy, has = V.st === 'ok';
-      Object.assign(base.wx, { has, none: !has, cls: has ? '' : 'wxz', city: V.city || '天氣', big: V.big || '', bigCls: V.word ? 'wxn wxw' : 'wxn', d: this.WXG[V.glyph] || this.WXG.cloud, name: V.name || '', sub: V.sub || '',
+      Object.assign(base.wx, { has, none: !has, guessLabel:'依時區',dismiss:'不用自動定位，不再提示',cls: has ? '' : 'wxz', city: V.city || '天氣', big: V.big || '', bigCls: V.word ? 'wxn wxw' : 'wxn', d: this.WXG[V.glyph] || this.WXG.cloud, name: V.name || '', sub: V.sub || '',
         fc: V.fc || [], fcNone: has && !(V.fc && V.fc.length), fcNote: V.src === 'neon' ? '新霓市沒有預報' : '還沒有預報資料',
         et: V.et || (V.st === 'load' ? '讀取中…' : '天氣讀不到'), es: V.es || (V.st === 'load' ? '正在讀天氣瓶的資料' : '稍後再試一次'),
         canSync: !!V.canSync, busy: busy ? 'true' : 'false', anim: busy ? 'spin .8s linear infinite' : 'none', syncLabel: busy ? '正在更新天氣' : '重新整理天氣', sync: () => this.wxSync(),
         guess: !!V.guess, hint: !!V.hint && x.id === (s.wl.find((w) => w.k === 'wx') || {}).id, esOn: has || !V.hint, hintText: V.granted ? '用目前城市' : '開自動定位', hintLabel: '現在的城市是用時區猜的。' + (V.granted ? '已經允許定位，按一下就用目前城市' : '按一下打開自動定位'), locOn: () => this.locOn(), locNo: () => this.locNo() });
-      base.aria = '天氣，' + (has ? V.city + ' ' + V.name + (V.temp != null ? ' ' + V.temp + ' 度' : '') + '，' + (V.line || V.sub || '') : base.wx.et + '，' + base.wx.es) + (s.edit ? '，點一下編輯' : '，打開天氣瓶');
+      base.aria = this.homeWeather?.(base.wx,V,s.edit) || '天氣，' + (has ? V.city + ' ' + V.name + (V.temp != null ? ' ' + V.temp + ' 度' : '') + '，' + (V.line || V.sub || '') : base.wx.et + '，' + base.wx.es) + (s.edit ? '，點一下編輯' : '，打開天氣瓶');
     } else if (x.k === 'music' || x.k === 'listen') {
       const np = s.np, age = np ? now - (np.at || 0) : 1e12, fresh = !!(np && np.t && age < 3 * 3600000), Wn = np && np.with ? this.WHO[np.with] : null, li = ext.listen, Lw = li && li.who && this.WHO[li.who] && now - (li.at || 0) < 6 * 3600000 ? this.WHO[li.who] : null;
       if (x.k === 'music') Object.assign(base.mu, { on: fresh, t: fresh ? String(np.t) : '還沒有在播放', a: fresh ? (Wn ? '和' + Wn.who + '一起聽' : String(np.a || '')) + (np.playing ? '' : ' · 已暫停') : '點一下打開音樂', ps: fresh && np.playing ? 'running' : 'paused', c: Wn ? Wn.color : '#9D8CFF' });
@@ -2870,8 +2870,8 @@ class Component extends DCLogic {
 
   CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', weather: 'l', diary: 'l', gifts: 'l', farm: 'p', games: 'p', travel: 'p', space: 'p', notes: 't', clock: 't', map: 't', wallet: 't', market: 't', academy: 't', neon: 'p', sms: 's', couple: 's' };
   FN = { s: '社交', m: '影音', l: '生活', t: '工具', p: '娛樂' };
-  loadLay() {
-    this.myAppsMerge();
+  loadLay(appsReady=false) {
+    if (!appsReady) this.myAppsMerge();
     const D = window.WarmthDesk;
     const W = this.wLoad(), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
     let o = null;
@@ -2901,12 +2901,20 @@ class Component extends DCLogic {
   myAppsMerge() {
     let a = [];
     try { const o = JSON.parse(window.localStorage.getItem('warmth.myapps') || 'null'); a = o && Array.isArray(o.list) ? o.list : []; } catch (e) { a = []; }
-    Object.keys(this.A).forEach((k) => { if (k.indexOf('my_') === 0) delete this.A[k]; });
+    const next = Object.create(null);
     a.slice(0, 40).forEach((m) => {
       if (!m || !m.home || !/^[a-z0-9]{4,24}$/i.test(String(m.id || ''))) return;
       const ic = /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(String(m.icon || '')) ? m.icon : '';
-      this.A['my_' + m.id] = { n: String(m.name || '我的 App').slice(0, 16), k: '我的 App 自訂', href: 'MyApp.html#' + m.id, img: ic, g: 'gForum', glow: 'rgba(170,190,255,.3)', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z' };
+      next['my_' + m.id] = { n: String(m.name || '我的 App').slice(0, 16), k: '我的 App 自訂', href: 'MyApp.html#' + m.id, img: ic, g: 'gForum', glow: 'rgba(170,190,255,.3)', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z' };
     });
+    // A new PNG can have exactly the old byte length. Compare the actual
+    // ordered entries before deciding that the rendered icons are current.
+    const old = Object.keys(this.A).filter(k=>k.startsWith('my_')), ids = Object.keys(next);
+    if (old.length===ids.length && old.every((id,i)=>id===ids[i] &&
+      this.A[id].n===next[id].n && this.A[id].img===next[id].img)) return false;
+    for (const id of old) delete this.A[id];
+    Object.assign(this.A,next);
+    return true;
   }
   // 不放在主畫面的 App（2026-12）：錢包搬進聊天的「我」分頁；遊戲搭子、圓桌會議、流光畫室、桌遊俱樂部搬到應用中心，
   // 在市場按「取得」才會出現在主畫面（清單在 warmth.market.builtin，見 os/market-builtin.js）
@@ -2955,11 +2963,8 @@ class Component extends DCLogic {
       return;
     }
     if (e && e.key !== null && !/(^|:)warmth\.myapps$/.test(String(e.key))) return;   // 小號的鍵會是 idn:<id>:warmth.myapps
-    const before = Object.keys(this.A).filter((k) => k.indexOf('my_') === 0).map((k) => k + '|' + this.A[k].n + '|' + this.A[k].img.length).join(',');
-    this.myAppsMerge();
-    const after = Object.keys(this.A).filter((k) => k.indexOf('my_') === 0).map((k) => k + '|' + this.A[k].n + '|' + this.A[k].img.length).join(',');
-    if (before === after) return;
-    const lay = this.loadLay();
+    if (!this.myAppsMerge()) return;
+    const lay = this.loadLay(true);
     this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
   }
   // 收掉的 App → 接手的 App（2026-12）：「MCP 控制中心」（mcp）併進「萬物互聯」；「外賣」（eats）收掉，外賣改在萬物互聯的「外賣」分頁（Connect.html#food）。
@@ -2994,10 +2999,27 @@ class Component extends DCLogic {
     this.wSave(nl, seq);
     return nl;
   }
-  saveLay(L, F, lib, fseq) {
-    const s = this.state;
-    if (window.WOS?.isCurrentProfile?.()===false) return;
-    try { window.localStorage.setItem('warmth.home.layout', JSON.stringify({ v: 1, sc: window.WarmthDesk ? window.WarmthDesk.VER : 1, L: L || s.L, F: F || s.F, lib: lib || s.lib, fseq: fseq === undefined ? s.fseq : fseq })); } catch (e) { this.flash('桌面無法儲存，請先檢查裝置空間'); }
+  deskImage(s) {
+    return JSON.stringify({ v: 1, sc: window.WarmthDesk ? window.WarmthDesk.VER : 1, L: s.L, F: s.F, lib: s.lib, fseq: s.fseq });
+  }
+  saveLay(L, F, lib, fseq, was) {
+    const s = this.state, W = window.WOS;
+    // A toast can survive another drag, an app switch or a storage event.
+    // Only this change can be reversed. Never persist an undo snapshot.
+    this._deskUndo = null;
+    if (W?.isCurrentProfile?.()===false) return;
+    let after, stored;
+    try {
+      after = this.deskImage({ L: L || s.L, F: F || s.F, lib: lib || s.lib, fseq: fseq === undefined ? s.fseq : fseq });
+      window.localStorage.setItem('warmth.home.layout', after);
+      stored = after;
+    } catch (e) {
+      this.flash('桌面無法儲存，請先檢查裝置空間');
+      if (!was || !after) return;
+      // Quota exceeded: an in-memory change can still be undone.
+      try { stored = window.localStorage.getItem('warmth.home.layout'); } catch (ignored) { return; }
+    }
+    if (was) this._deskUndo = { was, after, stored, owner: W?.draftOwner?.() };
   }
   isF(id) { return !!(id && this.state.F[id]); }
   folderName(target) { return this.FN[this.CATS[target]] || (/^(chizu|sc_)/.test(target) ? '芝芝' : '資料夾'); }
@@ -3203,7 +3225,7 @@ class Component extends DCLogic {
     const s = this.state, lib = id.indexOf('sc_') === 0 ? s.lib : s.lib.concat([id]), was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page };
     const L = this.trim({ pages: s.L.pages.map((p) => p.filter((x) => x !== id)), dock: s.L.dock.filter((x) => x !== id) });
     this.setState({ L, lib, page: Math.min(s.page, L.pages.length - 1) });
-    this.saveLay(L, null, lib);
+    this.saveLay(L, null, lib, undefined, was);
     if (this.removed) this.removed(this.A[id].n, was);   // 底下一行「已移除」＋復原（home-library.js）
   }
   // 「＋」面板按套用：一次加、一次移除。只動圖示，功能和資料都在。先放目前這一頁，放不下往後找，都滿了開新的一頁。回傳套用前的排版（給「復原」）
@@ -3221,7 +3243,7 @@ class Component extends DCLogic {
     });
     const L = this.trim(this.norm(r.L)), at = add.length ? this.where(L, add[0]) : null;
     this.setState({ L, F: r.F, lib: r.lib, nu: add, page: at && at.z === 'grid' ? at.p : Math.min(s.page, L.pages.length - 1) });
-    this.saveLay(L, r.F, r.lib);
+    this.saveLay(L, r.F, r.lib, undefined, was);
     return was;
   }
   // 長按選單「移到上一頁／下一頁」：放到那一頁的最後，滿了就換掉最後一格（後面的往後移）；沒有下一頁就開新的
@@ -3233,14 +3255,25 @@ class Component extends DCLogic {
     this.setState({ L, page: at && at.z === 'grid' ? at.p : s.page });
     this.saveLay(L);
   }
-  deskUndo(w) { this.setState({ L: w.L, F: w.F, lib: w.lib, fseq: w.fseq, nu: [], page: Math.min(w.page, w.L.pages.length - 1) }); this.saveLay(w.L, w.F, w.lib, w.fseq); }
+  deskUndo(w) {
+    const entry = this._deskUndo, W = window.WOS;
+    if (!entry || entry.was !== w || W?.isCurrentProfile?.()===false || W?.draftOwner?.() !== entry.owner) return false;
+    this._deskUndo = null;
+    try {
+      if (this.state.dr || entry.after !== this.deskImage(this.state) ||
+          window.localStorage.getItem('warmth.home.layout') !== entry.stored) return false;
+    } catch (e) { return false; }
+    this.setState({ L: w.L, F: w.F, lib: w.lib, fseq: w.fseq, nu: [], page: Math.min(w.page, w.L.pages.length - 1) });
+    this.saveLay(w.L, w.F, w.lib, w.fseq);
+    return true;
+  }
   // 恢復預設排列：圖示回到核心應用；小組件、改過的名字和圖示都不動
   deskReset() {
     const s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page }, F = {}, num = { seq: s.fseq }, L0 = this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))), F, num), mp = s.wl.reduce((m, w) => Math.max(m, w.p), 0);
     while (L0.pages.length <= mp) L0.pages.push([]);
     const L = this.trim(this.norm(L0)), on = L.pages.concat([L.dock], Object.keys(F).map((k) => F[k].apps)).reduce((a, p) => a.concat(p), []), off = this.offHome(), lib = Object.keys(this.A).filter((x) => x.indexOf('sc_') !== 0 && on.indexOf(x) < 0 && !off[x]);   // 還沒取得的不記進「已移除」，之後取得了才放得上來
     this.setState({ L, F, lib, fseq: num.seq, nu: [], edit: false, fo: null, page: 0 });
-    this.saveLay(L, F, lib, num.seq);
+    this.saveLay(L, F, lib, num.seq, was);
     return was;
   }
   wallInit() { let raw = null, o = null; try { raw = window.localStorage.getItem('warmth.wallpaper'); o = JSON.parse(raw || 'null'); } catch (e) { o = null; } this._wallRaw = raw; this._wallNight = this.wallKey(); return this.wallParse(o); }
@@ -3286,6 +3319,7 @@ class Component extends DCLogic {
   }
   renderVals() { const o = this.renderVals0(); o.np = this.npVals(); return o; }
   renderVals0() {
+    const deskText=this.homeText || (word=>word);
     const s = this.state, d = new Date(s.now), W = this.WHO, IC = this.ICO, c = s.call, A = this.A;
     const nameOf = (r) => (r.k ? this.whoOf(r.k).who : r.num || '未知號碼');
     const phoneMounted = s.phone || !!this._phoneMounted;
@@ -3324,9 +3358,16 @@ class Component extends DCLogic {
     const stripX = -s.page * 390;
     const grid = { id: 'hmgrid', add: true, offset: stripX, transform: 'translateX(' + stripX + 'px)', icons: [], fold: [] };
     const dock = { id: 'hmdock', add: false, offset: 0, transform: 'none', icons: [], fold: [] };
+    // One pass over visible positions. Preserve where()'s dock precedence
+    // and first-match rule even while previewing a drop between pages.
+    const positions = new Map();
+    L.dock.forEach((id,i)=>{if(!positions.has(id))positions.set(id,{z:'dock',i});});
+    L.pages.forEach((page,p)=>page.forEach((id,i)=>{
+      if(!positions.has(id))positions.set(id,{z:'grid',p,i});
+    }));
     const drawn = this._drawn || (this._drawn = {});
     Object.keys(A).forEach((id, k) => {
-      const a = A[id], at = this.where(L, id), drag = !!s.dr && s.dr.id === id, tgt = !!(s.dr && s.dr.tg && s.dr.tg.merge === id), sink = drag && !!(s.dr.tg && s.dr.tg.merge);
+      const a = A[id], at = positions.get(id), drag = !!s.dr && s.dr.id === id, tgt = !!(s.dr && s.dr.tg && s.dr.tg.merge === id), sink = drag && !!(s.dr.tg && s.dr.tg.merge);
       let q;
       if (drag) q = { x: s.dr.x, y: s.dr.y };
       else if (at) q = this.xy(at, L);
@@ -3343,13 +3384,13 @@ class Component extends DCLogic {
         jig: s.edit && !drag ? (k % 2 ? 'jig2' : 'jig') : s.nu && s.nu.indexOf(id) >= 0 ? 'icin' : '', dl: '-' + ((k * 0.07) % 0.3).toFixed(2) + 's',
         ape: s.edit ? 'none' : 'auto', ti: s.edit ? '-1' : '0', isEd: s.edit && !drag && !!at, lop: !s.labels || drag ? 0 : 1,
         hasBadge: id === 'phone' || !!a.badge, badge, bT: badge > 0 ? 'scale(1)' : 'scale(0)',
-        aria: a.n + (badge > 0 ? '，' + badge + ' 則通知' : ''),
+        aria: a.n + (badge > 0 ? '，' + deskText('# 則通知').replace('#',badge) : ''),
         tap: () => this.tapApp(id), rm: () => this.removeApp(id)
       });
     });
 
     Object.keys(s.F).forEach((fid, k) => {
-      const f = s.F[fid], at = this.where(L, fid), drag = !!s.dr && s.dr.id === fid, tgt = !!(s.dr && s.dr.tg && s.dr.tg.merge === fid);
+      const f = s.F[fid], at = positions.get(fid), drag = !!s.dr && s.dr.id === fid, tgt = !!(s.dr && s.dr.tg && s.dr.tg.merge === fid);
       let q;
       if (drag) q = { x: s.dr.x, y: s.dr.y }; else if (at) q = this.xy(at, L); else q = this.lastPos[fid] || { x: 151, y: 380 };
       if (at && !drag) this.lastPos[fid] = q;
@@ -3395,7 +3436,9 @@ class Component extends DCLogic {
     return {
       stars: this.STARS, wp: wpv, par: (stripX * 0.06).toFixed(1),
       time: this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()),
-      dateLine: (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()],
+      addShortcut:deskText('新增捷徑'),addText:deskText('新增'),wallText:deskText('桌布'),
+      doneText:deskText('完成'),folderClose:deskText('關閉資料夾'),
+      dateLine: this.homeDate?.(d) || (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()],
       moodLine: window.WarmthTone ? window.WarmthTone.greet(d) : '',
       hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost,
       boardLoading:s.csLoader==='loading' && (window.WarmthTone?.label?.('desk.boardLoading') || '載入畫板中…'),
@@ -3404,9 +3447,9 @@ class Component extends DCLogic {
       csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX,
       wgs: this.wgsVals(), we: s.wed ? this.weVals() : {on:false}, wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
-      dots: L.pages.map((p, i) => ({ n: i + 1, cur: i === s.page ? 'page' : 'false', bg: i === s.page ? 'var(--hink)' : 'color-mix(in srgb, var(--hink) 30%, transparent)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots()),
+      dots: L.pages.map((p, i) => ({ n: i + 1, pageLabel:deskText('第 # 頁').replace('#',i+1), cur: i === s.page ? 'page' : 'false', bg: i === s.page ? 'var(--hink)' : 'color-mix(in srgb, var(--hink) 30%, transparent)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots().map(dot=>({...dot,pageLabel:deskText('第 # 頁').replace('#',dot.n)}))),
       iconLayers: [grid, dock], fo,
-      eb: { op: s.edit ? 1 : 0, t: s.edit ? 'none' : 'translateY(-14px)', vis: s.edit ? 'visible' : 'hidden', hint: s.dr ? (s.dr.tg && s.dr.tg.merge ? (s.F[s.dr.tg.merge] ? '放開就會放進資料夾' : '放開就會建立資料夾') : '停在另一個 App 上可以建立資料夾') : s.wdr ? '拖到邊緣可以換頁' : '點小組件可以改樣式' },
+      eb: { op: s.edit ? 1 : 0, t: s.edit ? 'none' : 'translateY(-14px)', vis: s.edit ? 'visible' : 'hidden', hint: deskText(s.dr ? (s.dr.tg && s.dr.tg.merge ? (s.F[s.dr.tg.merge] ? '放開就會放進資料夾' : '放開就會建立資料夾') : '停在另一個 App 上可以建立資料夾') : s.wdr ? '拖到邊緣可以換頁' : '點小組件可以改樣式') },
       openLib: () => { if (this.openDesk) this.openDesk('sc'); }, plus, doneEdit: () => this.setState({ edit: false, libOn: false, wed: null }),
       missed: s.missed, missT: s.missed > 0 ? 'scale(1)' : 'scale(0)',
       openPhone: () => this.setState({ phone: true, missed: 0 }),

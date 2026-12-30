@@ -2,49 +2,15 @@
 // profile. No model responses, external audio, network or paid work.
 import assert from 'node:assert/strict';
 import {withAngel} from './angel-fixture.mjs';
+import {makeRooms} from './vn-fixture.mjs';
 
 await withAngel(async (page,base)=>{
   page.setDefaultTimeout(18000);
-  await page.evaluate(async()=>{
-    const db=YWVecMemApp.db;
-    db.setSetting('yw:initMode','none');
-    localStorage.setItem('warmth.vn.v1',JSON.stringify({voice:false,wide:false,hint:true,speed:'now',l2d:false}));
-    for (const id of ['islet','bamboo']) angelAdd(id,{age:24,proactiveOff:true});
-    db.tx(()=>{
-      for(const group of [false,true])for(const n of [1,2]){
-        const kind=group?'group':'direct',id=kind+n,now=Date.now()-n*1000;
-        const members=group?['islet','bamboo']:[n===1?'islet':'bamboo'];
-        db.run('INSERT INTO conversations(id,type,title,members,settings,last_message_at,last_read_at,created_at) VALUES(?,?,?,?,?,?,?,?)',
-          id,kind,group?'本機讀書會 '+n:'',JSON.stringify(members),JSON.stringify({speakMode:'mention',...(n===2?{theme:'sage'}:{})}),now,now,now);
-      }
-    });
-    await __yuwenLocal.flush();
-  });
+  const {open,move}=await makeRooms(page);
   const key=(kind,n)=>'yw.tabDraft.'+JSON.stringify(['u_angel',kind,kind+n]);
   const saved=(kind,n)=>page.evaluate(k=>sessionStorage.getItem(k),key(kind,n));
   const other='第二間的筆記 🌱';
   const text='\n第一行前保留換行\n<這段是草稿> 🌕';
-  const open=async group=>{
-    const name=group?'Group':'Main',url=group?'Group.html':'Main.dc.html';
-    await page.evaluate(url=>WarmthOS.nav(url,{}),url);
-    const win=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');
-    const frame=await (await win.elementHandle({timeout:30000})).contentFrame();
-    await frame.waitForFunction(group=>!!window.WarmthVN && (group?window.GR?.S.groups?.some(g=>g.id==='group1'):WOS.instance()?.__live?.keyOfConv?.direct1),group);
-    return frame;
-  };
-  async function move(frame,group,n){
-    const id=(group?'group':'direct')+n;
-    if(group){
-      await frame.evaluate(id=>GR.openGroup(id,'find'),id);
-      await frame.waitForFunction(id=>GR.S.conv?.id===id && document.querySelector('#gdraft'),id);
-    }else{
-      await frame.evaluate(id=>WOS.instance().__openConv(id),id);
-      await frame.waitForFunction(id=>{
-        const i=WOS.instance();
-        return i.__viewingConv()===id&&i.__threadLoaded(i.state.who)&&document.querySelector('#draft');
-      },id);
-    }
-  }
   async function book(frame){
     await frame.evaluate(()=>WarmthVN.open());
     await frame.waitForFunction(()=>WarmthVN.active && WarmthVN.state.mode==='input');

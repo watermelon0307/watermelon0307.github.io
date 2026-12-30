@@ -23,10 +23,9 @@ await withDevices(async open=>{
   await enter(); // settle one-time migrations before the receipt
   await a.page.evaluate(()=>YWCloud.enable());
   await a.page.waitForFunction(()=>YWCloud.status().cloud?.rev===1&&YWCloud.status().state==='idle',null,{timeout:30000});
-  // Let the previous version’s independent history refresh drain first.
-  // Exercise only the failed version check, not an unrelated background
-  // cleanup request that WebKit can report as an error on navigation.
-  await a.page.waitForLoadState('networkidle');
+  // The receipt and idle state above identify the successful revision.
+  // Do not wait for all background activity on this live desktop to stop.
+  // Navigation during an unrelated history check must also be safe.
   a.intercept=async (route,path)=>{
     if(path!=='/rest/v1/rpc/warmth_save_list')return false;
     await route.abort('failed');

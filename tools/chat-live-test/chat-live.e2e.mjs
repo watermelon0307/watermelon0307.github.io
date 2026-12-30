@@ -177,10 +177,12 @@ async function run() {
   const fr = await quickCreate(p, '小雪', '冷淡但很照顧人的大學學姊。', '今天下班好晚，你呢？');
   await fr.click('.cr-done [data-act="cset"]'); await fr.waitForSelector('.ce-set .ce-head', { timeout: 15000 });
   await fr.click('[data-act="cs-chat"]');
-  const mf = await waitFrame(p, 'Main.dc.html'); await sleep(2000);
+  const mf = await waitFrame(p, 'Main.dc.html');
+  await mf.waitForFunction(()=>window.WOS?.instance()?.__live && !!document.querySelector('#draft'));
   const cid = await convId(p);
   ok(!!cid, '（準備）有一段私聊', cid);
   await waitThread(mf, (t) => t.some((m) => m.from === 'npc' && /下班/.test(m.text) && m.sid), '開場白出現');
+  await mf.waitForFunction(()=>WOS.instance()?.__xl && !!document.querySelector('link[href="chat-live.css"]')?.sheet);
   ok(await mf.evaluate(() => !!document.querySelector('link[href="chat-live.css"]') && !!window.__xlChat), '聊天室載入了 chat-live.js／chat-live.css');
 
   // ---- 1 連發（自動）：三則只回一次 ----

@@ -924,13 +924,20 @@
   // ============================================================
   // 各頁按需載入的擴充腳本
   // ============================================================
-  function loadScript(src, ordered) {
+  function loadScript(src, ordered, urgent) {
     var have = document.querySelector('script[data-wos-src="' + src + '"]');
     if (have) return have.__p || Promise.resolve(true);
     var sc = document.createElement('script'); sc.src = src; sc.setAttribute('data-wos-src', src);
     // 動態 script 仍平行下載，指定有相依性的同組腳本依插入順序執行。
     if (ordered) sc.async = false;
-    sc.__p = new Promise(function (res) { sc.onload = function () { res(true); }; sc.onerror = function () { res(false); }; });
+    if (urgent) sc.fetchPriority = 'high';
+    sc.__p = new Promise(function (res) {
+      sc.onload = function () { res(true); };
+      sc.onerror = function () {
+        if (urgent) sc.remove(); // A failed download can be retried, never execute a successful script twice.
+        res(false);
+      };
+    });
     document.head.appendChild(sc);
     return sc.__p;
   }

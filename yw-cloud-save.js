@@ -227,16 +227,17 @@
     const delay = /^\d+$/.test(value) ? Number(value)*1000 : Date.parse(value)-Date.now();
     return Number.isFinite(delay) ? Math.min(86400000,Math.max(0,delay)) : 0;
   }
-  async function http(method, path, body, headers, read) {
+  async function http(method, path, body, headers, read, probe) {
     const epoch = sessionEpoch;
     const tok = await token();
     assertSession(epoch);
+    if (probe && !probe.accept(uidOf(tok))) throw mkErr('SAVE_SKIP');
     if (!tok || (S.uid && uidOf(tok) !== S.uid)) throw mkErr('SAVE_AUTH');
     const h = Object.assign({ authorization: 'Bearer ' + tok }, headers || {}); if (APIKEY) h.apikey = APIKEY;
     let r;
     // 雲端不回應時不要一直等：查詢最多等 20 秒、下載最多 120 秒、上傳最多 300 秒（很慢的網路也下載得完），到時間就當成連不上。
     // 取回雲端資料時（整個畫面蓋著進度）使用者按了「先不取回」，正在等的請求也一起停。
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null, mine = pullCtl || comparison?.transfer;
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, mine = probe?.controller || pullCtl || comparison?.transfer;
     const tm = ctl ? setTimeout(function () { ctl.abort(); }, !/^\/storage\//.test(path) ? 20000 : method === 'GET' ? 120000 : 300000) : 0;
     const stop = function () { if (ctl) ctl.abort(); };
     if (mine && ctl) { if (mine.signal.aborted) ctl.abort(); else mine.signal.addEventListener('abort', stop, { once: true }); }
@@ -276,7 +277,7 @@
     if (r.status === 401 || r.status === 403) throw mkErr(/^\/storage\//.test(path) && /bucket/i.test(msg) ? 'SAVE_UNAVAILABLE' : 'SAVE_AUTH', msg, r.status);
     throw mkErr(r.status === 404 ? 'SAVE_MISSING' : 'SAVE_HTTP', msg, r.status);
   }
-  function rpc(name, args) { return http('POST', '/rest/v1/rpc/' + name, JSON.stringify(args || {}), { 'content-type': 'application/json' }, 'json'); }
+  function rpc(name, args, probe) { return http('POST', '/rest/v1/rpc/' + name, JSON.stringify(args || {}), { 'content-type': 'application/json' }, 'json', probe); }
   const objPath = function (p) { return p.split('/').map(encodeURIComponent).join('/'); };
   function oldBlob(o, cutoff) {
     const at = Date.parse(o.updated_at || o.created_at || '');
@@ -1909,18 +1910,44 @@
     catch (e) { done({ err: e && e.code === 'SAVE_UNAVAILABLE' ? t('h_old') : e && e.code === 'SAVE_NET' ? t('e_net') : e && e.code === 'SAVE_AUTH' ? t('h_login') : t('e_gen') }); }
   }
   // 最近一份有角色的舊版本（沒登入、伺服器還沒更新、沒有 → null）：給「這台沒有角色」的提示用
+  // Only the empty-profile hint is speculative. Never cancel a backup,
+  // commit, restore, or a history view the user explicitly opened.
+  let historyProbe = null, pageGone = false;
+  function stopHistoryProbe() {
+    const previous = historyProbe;
+    historyProbe = null;
+    if (previous) W.removeEventListener?.('beforeunload',stopHistoryProbe);
+    previous?.controller?.abort();
+  }
+  W.addEventListener('pagehide', () => { pageGone = true; stopHistoryProbe(); });
+  W.addEventListener('pageshow', () => { pageGone = false; });
   async function goodHistory() {
     const epoch = sessionEpoch, sc = scope(), viewer = local();
-    if (!SB || !viewer) return null;
-    const uid = uidOf(await token());
-    const current = () => uid && (!S.uid || S.uid === uid) && epoch === sessionEpoch &&
-      sc === scope() && local() === viewer && W.YWIdn?.isCurrent?.() !== false;
-    if (!current()) return null;
-    try {
-      const rows = await rpc('warmth_save_history_list', { p_scope: sc });
-      if (!current() || !Array.isArray(rows)) return null;
-      return rows.find(row => Number(row?.summary?.chars) > 0) || null;
-    } catch (e) { return null; }
+    if (!SB || !viewer || pageGone) return null;
+    const account = () => W.YowenID?.session?.()?.id || W.YWIdn?.account || S.uid;
+    const owner = account();
+    if (!owner || W.YWIdn?.isCurrent?.() === false) return null;
+    if (historyProbe?.current()) return historyProbe.job;
+    stopHistoryProbe();
+    const probe = historyProbe = {
+      controller: typeof AbortController === 'function' ? new AbortController() : null,
+      current: () => historyProbe === probe && !pageGone && epoch === sessionEpoch &&
+        viewer === local() && sc === scope() && owner === account() && (!S.uid || S.uid === owner) &&
+        W.YWIdn?.isCurrent?.() !== false && W.ywLock?.writable?.() !== false,
+      accept: uid => uid === owner && probe.current()
+    };
+    // WebKit can tear down cross-origin requests before pagehide. Only
+    // listen during this read. A cancelled navigation leaves the page live.
+    W.addEventListener('beforeunload',stopHistoryProbe,{once:true});
+    probe.job = rpc('warmth_save_history_list', { p_scope: sc }, probe).then(rows =>
+      probe.current() && Array.isArray(rows) ? rows.find(row => Number(row?.summary?.chars) > 0) || null : null
+    ).catch(() => null).finally(() => {
+      if (historyProbe === probe) {
+        W.removeEventListener?.('beforeunload',stopHistoryProbe);
+        historyProbe = null;
+      }
+    });
+    return probe.job;
   }
   function enable() {
     if (!S.uid) return;
@@ -1970,6 +1997,7 @@
   document.addEventListener('yowen:authenticated', function () { started = false; S.snooze = false; start(); });
   function invalidate() {
     sessionEpoch++;
+    stopHistoryProbe();
     openingCheck = null;
     compared=null;
     stopComparison();

@@ -99,6 +99,7 @@
     'desk.apply': five("套用桌面捷徑", "应用桌面快捷方式", "ホームに適用", "홈 화면에 적용", "Apply to home"),
     'desk.done': five("桌面已更新", "桌面已更新", "ホームを更新しました", "홈 화면을 바꿨어요", "Home updated"),
     'desk.gone': five("已移除「{n}」", "已移除“{n}”", "「{n}」を外しました", "{n} 아이콘을 뺐어요", "Removed {n}"),
+    'desk.changed': five("桌面已變更，保留目前的排列", "桌面已变更，保留当前排列", "ホームの配置が変わったため、今の配置を保持しました", "홈 화면이 바뀌어 현재 배치를 유지했어요", "Home changed. Your latest layout was kept."),
     'desk.undo': five("復原", "撤销", "元に戻す", "되돌리기", "Undo"),
     'desk.keep': five("移除捷徑不會刪除功能或資料。", "移除快捷方式不会删除功能或数据。", "外しても機能とデータは残ります。", "제거해도 기능과 데이터는 남아요.", "Removing a shortcut keeps its data."),
     'desk.reset': five("恢復預設排列", "恢复默认排列", "配置を初期状態に戻す", "기본 배열로 되돌리기", "Reset layout"),

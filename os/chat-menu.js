@@ -811,6 +811,36 @@
 
 
     // ---------- 翻譯（用預設的 AI；沒有 AI 時說明） ----------
+    // The inbox and normal messages never fetch the Japanese reader.
+    // Keep the same disclosure node when it loads, so switching the
+    // translation can remove it even while the request is still pending.
+    if (!window.WarmthReading) window.WarmthReading = function offer(box,text) {
+      if (!box || !/[ぁ-ヿ一-鿿]/.test(text)) return;
+      const panel=document.createElement('details');
+      panel.style.margin='8px 0';
+      panel.innerHTML='<summary>日文振假名 · 詞典參考</summary><div role="status"></div>';
+      box.after(panel);
+      const note=panel.lastChild;
+      let loading=false;
+      panel.ontoggle=async function () {
+        if (loading || !panel.open || !panel.isConnected || !W.isCurrentProfile()) return;
+        loading=true;
+        note.textContent='讀取日文讀音工具…';
+        if (window.WarmthReading===offer) {
+          const ready=W.loadScript('ja-reading.js');
+          const script=document.querySelector('script[data-wos-src="ja-reading.js"]');
+          if (!await ready) script?.remove();
+        }
+        loading=false;
+        if (!panel.isConnected || !box.isConnected || !W.isCurrentProfile()) return;
+        if (window.WarmthReading===offer) {
+          note.textContent='讀音工具無法載入，收合後可重試。';
+          return;
+        }
+        window.WarmthReading(box,text,panel);
+      };
+      return panel;
+    };
     var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
     function uiLang() { try { return (window.WarmthI18n && window.WarmthI18n.lang()) || localStorage.getItem('warmth.lang') || 'zh-Hant'; } catch (e) { return 'zh-Hant'; } }
     function guessLang(t) { return /[぀-ヿ]/.test(t) ? 'ja' : /[가-힯]/.test(t) ? 'ko' : /[一-鿿]/.test(t) ? 'zh' : 'en'; }

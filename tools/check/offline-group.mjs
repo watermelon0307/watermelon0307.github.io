@@ -13,7 +13,7 @@ const files=new Set(['os/Group.html','os/finder/group.mjs','os/finder/catalog.mj
 
 const oldText='只有本機可讀的語氣回饋';
 for(const file of ['os/Memory.html','os/memory.css','os/memory-tidy.css','os/skin/Memory.css','os/memory.js',
-  'os/memory-shore.js','os/image-memory.js','os/memory-eyes.js','os/memory-vec.js','os/memory-tidy.js','os/memory-3d.js','os/memory-3d-lite.js','vendor/three/three.min.js','os/chat-menu.js'])files.add(file);
+  'os/memory-shore.js','os/image-memory.js','os/memory-eyes.js','os/memory-vec.js','os/memory-tidy.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory-layout.mjs','vendor/three/three.min.js','os/chat-menu.js'])files.add(file);
 
 export async function notebook(page,{offlineMap=false}={}){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
@@ -64,6 +64,10 @@ export async function firstMap(page){
   await back.click();
   await stars.click();
   await frame.locator('#mview.mm-starsv').waitFor();
+  // The DOM switches before the worker has answered its link check.
+  // Verify the actual backend before restoring the network.
+  const doc=await frame.locator('html').elementHandle();
+  await (await doc.ownerFrame()).waitForFunction(()=>window.MM3D?.backend==='lite',null,{timeout:10000});
   assert.equal(await frame.locator('html').getAttribute('data-mm3d'),liteMode);
   // Hardware-free CI still verifies the renderer and the text path.
   if(process.env.OFFLINE_MAP_GL==='1')await frame.locator('#mstage canvas').waitFor({state:'attached',timeout:8000});

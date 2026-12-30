@@ -101,4 +101,52 @@ wrapper.prefs.autoRhythm=false;
 assert.equal(ctx.zE(e).source,'manual');
 assert.equal(queries,0);
 console.log('✓ three index seeks per span, equal timestamps count twice, no private, imported, removed or invalid messages, manual mode performs no message lookup');
+// Exercise the cache in a single boot pass. Actual preferences, message
+// edits and the edges of the rolling window must still be visible.
+db.exec('DELETE FROM messages');
+let gaps=0,at=t;
+const session={};
+wrapper.prefs.autoRhythm=true;
+wrapper.raw={messageRevision:1};
+wrapper.get=(sql,...params)=>{
+  gaps++;
+  const plan=db.prepare('EXPLAIN QUERY PLAN '+sql).all(...params);
+  assert.ok(plan.some(row=>row.detail.includes('idx_messages_rhythm')));
+  return db.prepare(sql).get(...params);
+};
+const read=(expected,clock=at)=>{
+  const now=new Date(clock), e={now:()=>now,db:wrapper};
+  const cached=ctx.zE(e,session);
+  const count=queries;
+  assert.deepEqual(cached,ctx.zE(e));
+  queries=count;
+  assert.equal(queries,expected);
+  return cached;
+};
+const addAt=when=>add.run('user',when,'test','{}',null);
+addAt(t-14*day+50);
+addAt(t+75);
+queries=0;
+read(1);read(1,t+49);
+read(2,t+50);
+read(3,t+75);
+read(4,t+21); // clock moved backwards
+for(const n of [1,2,3,4])for(const h of [0,7])addAt(t-n*day-h*60*minute);
+wrapper.raw.messageRevision++;
+assert.equal(read(5).source,'learned');
+wrapper.prefs.autoRhythm=false;
+assert.equal(read(5).source,'manual');
+wrapper.prefs.sleepStart='23:55';
+assert.equal(read(5).start,'23:55');
+wrapper.prefs.autoRhythm=true;
+db.exec("UPDATE messages SET meta=json_object('noMem',1)");
+wrapper.raw.messageRevision++;
+assert.equal(read(6).source,'manual');
+read(6,t+59999);read(7,t+60000);
+wrapper.raw={messageRevision:wrapper.raw.messageRevision};
+read(8,t+60001);
+wrapper.raw.inTx=true;
+read(9,t+60002);
+assert.equal(gaps,8);
+console.log('✓ recovery reuses only current hours and invalidates on account, message, time or privacy changes');
 db.close();

@@ -573,7 +573,13 @@
       if (!MOVE) return;
       var sc = panes[k].firstChild, kids = sc.querySelector('.wx-ibody') ? [sc.children[0], sc.children[1]].concat(Array.prototype.slice.call(sc.children[2].children)) : sc.children, n = Math.min(kids.length, 12);
       for (var i = 0; i < n; i++) kids[i].style.setProperty('--i', i);
-      sc.classList.remove('wx-enter'); void sc.offsetWidth; sc.classList.add('wx-enter');
+      // A fresh list has no animation to restart. Only a rapid return to
+      // the same view needs a synchronous flush before replaying it.
+      if (sc.classList.contains('wx-enter')) {
+        sc.classList.remove('wx-enter');
+        void sc.offsetWidth;
+      }
+      sc.classList.add('wx-enter');
       clearTimeout(sc.__et); sc.__et = setTimeout(function () { sc.classList.remove('wx-enter'); }, 1000);
     }
     // 當前／全部／未讀：卡片高度平滑變化，新內容淡入

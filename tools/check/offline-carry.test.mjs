@@ -41,10 +41,19 @@ try{
   }
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
   const chunks=JSON.parse(source.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
+  const scene=JSON.parse(source.match(/const VN_FILES = (\[[^\n]+\]);/)[1]);
+  assert.deepEqual(scene.map(row=>row[0]),['os/vn-entry.js','os/vn-art.js','os/vn.js','os/vn.css','os/vn-pack.js','os/vn-skin.js']);
+  for(const [path,size,hash] of scene){
+    const bytes=await readFile(new URL(path,root));
+    assert.equal(size,bytes.length);
+    assert.equal(hash,sha(bytes));
+  }
+  const hall=JSON.parse(source.match(/const MEMORY_VIEW_FILES = (\[[^\n]+\]);/)[1]);
+  assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js']);
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
-  for(const path of [script,'sw.js','index.html','index.app.js','os/preferences.js','os/academy-index.js',...[...files,...patches,...lessons,...chunks,...opening].map(row=>row[0])]){
+  for(const path of [script,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -58,6 +67,16 @@ try{
   run(['--write']);
   assert.equal(await readFile(doc,'utf8'),header);
   assert.equal(await read(),source);
+  for(const frame of ['os/Main.dc.html','os/Group.html']){
+    const path=join(temp,frame), html=await readFile(path,'utf8');
+    const tag='<script data-chat-locale="os/i18n.js">';
+    assert.ok(html.includes(tag));
+    await writeFile(path,html.replace(tag,tag+'/* stale */'));
+    run([],/Refresh os\/(Main.dc.html|Group.html)/);
+    run(['--write']);
+    assert.equal(await readFile(path,'utf8'),html);
+    assert.equal(await read(),source);
+  }
   const idnTag='<script data-account-root data-source="yw-idn.js">';
   await writeFile(doc,header.replace(idnTag,idnTag+'/* stale */'));
   run([],/refresh account isolation/);
@@ -68,6 +87,33 @@ try{
   await writeFile(doc,header);
   run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
+
+  // Raw DC documents and the early script hint must move together,
+  // including when only the parser's bytes (not its length) change.
+  {
+    const name='os/lib/dc-runtime.js', asset=join(temp,name);
+    const before=await readFile(asset), edited=Buffer.from(before);
+    edited[7]^=1;
+    const old='lib/dc-runtime.js?v='+sha(before).slice(0,20);
+    const updated='lib/dc-runtime.js?v='+sha(edited).slice(0,20);
+    const pages=await Promise.all(['os/Home.dc.html','os/Main.dc.html','warmth-os.js'].map(async file=>{
+      const path=join(temp,file), doc=await readFile(path,'utf8');
+      assert.equal(doc.split(old).length,2,file);
+      return {path,doc};
+    }));
+    await writeFile(asset,edited);
+    run([],/Refresh os\/Home\.dc\.html/);
+    run(['--write']);
+    for(const {path,doc} of pages)assert.equal(await readFile(path,'utf8'),doc.replace(old,updated));
+    const row=rows(await read(),'PATCH_FILES','release patches').find(r=>r[0]===name);
+    assert.deepEqual(row,[name,edited.length,sha(edited)]);
+    run();
+    await writeFile(asset,before);
+    run(['--write']);
+    assert.equal(await read(),source);
+    for(const {path,doc} of pages)assert.equal(await readFile(path,'utf8'),doc);
+    console.log('✓ Home, Main, prefetch and the offline worker agree on the renderer');
+  }
 
   for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
@@ -117,6 +163,30 @@ try{
     assert.equal(await read(),source);
     console.log('✓ opening modules participate in the release check, including same-size edits');
   }
+
+  // The Memory viewer stamps its own two dependencies. A stale URL
+  // should fail verification without first editing any deployed file.
+  const viewer=join(temp,'os/Memory.html'), originalPage=await readFile(viewer,'utf8');
+  for(const [name,size,old] of hall){
+    const file=join(temp,name), before=await readFile(file);
+    assert.equal(size,before.length);
+    assert.equal(old,sha(before));
+    const after=Buffer.from(before);
+    after[0]^=1;
+    await writeFile(file,after);
+    run([],/Refresh os\/Memory.html/);
+    assert.equal(await readFile(viewer,'utf8'),originalPage);
+    assert.equal(await read(),source);
+    run(['--write']);
+    assert.equal(await read(),source.replace(old,sha(after)));
+    assert.ok(originalPage.includes(old.slice(0,20)));
+    assert.equal(await readFile(viewer,'utf8'),originalPage.replace(old.slice(0,20),sha(after).slice(0,20)));
+    await writeFile(file,before);
+    run(['--write']);
+    assert.equal(await read(),source);
+    assert.equal(await readFile(viewer,'utf8'),originalPage);
+  }
+  console.log('✓ memory viewer and offline hashes move together, including same-size edits');
 
   const [route,,digest]=chunks[0];
   const file=join(temp,route), original=await readFile(file,'utf8');

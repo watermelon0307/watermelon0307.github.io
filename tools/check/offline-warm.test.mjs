@@ -13,6 +13,12 @@ const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILE
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
+const story=new Map(await Promise.all(JSON.parse(src.match(/const VN_FILES = (\[[^\n]+\]);/)[1])
+  .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
+const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js']
+  .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
+const runtime=scope+'os/lib/dc-runtime.js';
+const renderer=await readFile(new URL('../../os/lib/dc-runtime.js',import.meta.url));
 const accounts=new Map(await Promise.all(accountScripts
   .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
 const js=scope+'os/chat-real.js', css=scope+'os/chat-forms.css';
@@ -57,7 +63,7 @@ function setup(){
   function file(url,headers={}){
     const path=new URL(url).pathname;
     const type=path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':path.endsWith('.wasm')?'application/wasm':'application/javascript';
-    if(chunks.has(url)||accounts.has(url))return tagged(url,chunks.get(url)||accounts.get(url),200,{'Content-Type':type,
+    if(url===runtime||chunks.has(url)||accounts.has(url)||memory.has(url)||story.has(url))return tagged(url,url===runtime?renderer:chunks.get(url)||accounts.get(url)||memory.get(url)||story.get(url),200,{'Content-Type':type,
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
     if(artwork.has(url))return tagged(url,artwork.get(url),200,{'Content-Type':'image/webp',
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
@@ -145,6 +151,27 @@ function setup(){
       await assert.rejects(foreground(other),/no network/);
     }
   }
+  assert.ok(required.includes(runtime),'Home needs its renderer');
+  shell.set(runtime,t.file(runtime));
+  const tag=Buffer.from(await webcrypto.subtle.digest('SHA-256',renderer)).toString('hex').slice(0,20);
+  const alias=runtime+'?v='+tag, before=t.calls.length;
+  assert.deepEqual(Buffer.from(await (await foreground(alias)).arrayBuffer()),renderer);
+  assert.equal(t.calls.length,before);
+  assert.ok(!shell.has(alias));
+  for(const bad of [alias+'&other=1',runtime+'?v=old',alias+'0'])
+    await assert.rejects(foreground(bad),/no network/);
+  const memoryHtml=await readFile(new URL('../../os/Memory.html',import.meta.url),'utf8');
+  for(const [base,bytes] of memory){
+    const tag=memoryHtml.split('src="'+base.split('/').pop()+'?v=')[1].split('"')[0];
+    assert.match(tag,/^[a-f0-9]{20}$/);
+    assert.ok(!required.includes(base),'Opening Home must not force Memory');
+    shell.set(base,t.file(base));
+    const n=t.calls.length, alias=base+'?v='+tag;
+    assert.deepEqual(Buffer.from(await (await foreground(alias)).arrayBuffer()),bytes);
+    assert.equal(t.calls.length,n);
+    for(const bad of [alias+'0',alias+'&user=test',base+'?v=other'])
+      await assert.rejects(foreground(bad),/no network/);
+  }
   console.log('✓ only current public entry aliases can reopen the canonical offline copy');
 }
 {
@@ -158,8 +185,10 @@ function setup(){
   // Verified immutable data is already current regardless of HTTP age.
   assert.equal(artwork.size,3);
   assert.deepEqual([...chunks.keys()],entryFiles.map(path=>scope+path));
-  const pinned=new Set([scope+roster,...artwork.keys(),...chunks.keys(),...accounts.keys()]);
-  assert.equal(pinned.size,1+artwork.size+entryFiles.length+accountScripts.length);
+  const controls=scope+'os/vn-entry.js';
+  for (const path of story.keys()) assert.equal(all.includes(path),path===controls);
+  const pinned=new Set([runtime,scope+roster,...artwork.keys(),...chunks.keys(),...accounts.keys(),controls]);
+  assert.equal(pinned.size,3+artwork.size+entryFiles.length+accountScripts.length);
   for(const url of pinned)assert.ok(all.includes(url));
   assert.equal(first,all.length-pinned.size);
   assert.equal(expired,all.length-pinned.size);

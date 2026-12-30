@@ -191,13 +191,22 @@
   }
   function mark(b, verdict) {
     var id = b.getAttribute('data-id'), r = (rc.list || []).filter(function (x) { return x.id === id; })[0], x = r && r.items[+b.getAttribute('data-v')], cid = S.cid; if (!x || b.disabled) return;
-    b.disabled = true;
-    MM.api('/api/messages/' + encodeURIComponent(r.id) + '/mem-mark', { body: { text: x.text, verdict: verdict } }).then(function (a) {
-      if (cid !== S.cid) return;
+    const here=()=>!S.revoked && S.cid===cid && b.isConnected && MM.ctx().recall===r.id;
+    const row=b.closest('li');
+    function saving(on){
+      row?.setAttribute('aria-busy',String(on));
+      for (const action of row?.querySelectorAll('button[data-id]')||[b]) action.disabled=on;
+    }
+    if (!x.memoryId || !here()) return;
+    saving(true);
+    MM.api('/api/messages/' + encodeURIComponent(r.id) + '/mem-mark', {
+      body: { text:x.text, verdict, previous:x.mark, memoryId:x.memoryId, characterId:cid }
+    }).then(function (a) {
+      if (!here()) return;
       x.mark = (a && a.mark) || ''; MM.toast(verdict === 'undo' ? '復原了' : verdict === 'stale' ? '收回了，不會再提' : '記下了，先不主動想起');
       if (MM.ctx().recall === r.id) sheet(r.id);
       MM.reload();
-    }, function (e) { b.disabled = false; MM.toast('沒有標成功' + (e && e.message ? '：' + e.message : '')); });
+    }, function (e) { if (here()) { saving(false); MM.toast('沒有標成功' + (e && e.message ? '：' + e.message : '')); } });
   }
   function act(a, b) {
     if (a === 'rc-open') sheet(b.getAttribute('data-v'));

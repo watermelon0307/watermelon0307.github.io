@@ -1,10 +1,47 @@
 // 捷徑挑選格（WARMTH DESK）：主畫面「＋」面板與「我的 → 桌面與捷徑」共用。
 // 這裡只負責「想加哪些、想移除哪些」，真正改排版的是用它的那一頁。資料來源只有 os/desk.js。
-import '../i18n.js'
+// Generated from os/i18n.js by tools/check/offline-carry.mjs --write.
+const deskTexts = {
+  "dialog": ["新增到主畫面","添加到主屏幕","ホーム画面に追加","홈 화면에 추가","Add to home"],
+  "title": ["自訂桌面","自定义桌面","ホームをカスタマイズ","홈 화면 꾸미기","Customize home"],
+  "tab.sc": ["捷徑","快捷方式","ショートカット","바로가기","Shortcuts"],
+  "tab.w": ["小組件","小组件","ウィジェット","위젯","Widgets"],
+  "search": ["搜尋功能","搜索功能","機能を検索","기능 검색","Search features"],
+  "none": ["找不到這個功能","找不到这个功能","見つかりませんでした","찾을 수 없어요","Nothing found"],
+  "n": ["已選擇 {n} 個","已选择 {n} 个","{n} 件を選択","{n}개 선택","{n} selected"],
+  "rm": ["移除 {n} 個","移除 {n} 个","{n} 件を外す","{n}개 제거","{n} to remove"],
+  "comma": ["，","，","、",", ",", "],
+  "apply": ["套用桌面捷徑","应用桌面快捷方式","ホームに適用","홈 화면에 적용","Apply to home"],
+  "done": ["桌面已更新","桌面已更新","ホームを更新しました","홈 화면을 바꿨어요","Home updated"],
+  "gone": ["已移除「{n}」","已移除“{n}”","「{n}」を外しました","{n} 아이콘을 뺐어요","Removed {n}"],
+  "changed": ["桌面已變更，保留目前的排列","桌面已变更，保留当前排列","ホームの配置が変わったため、今の配置を保持しました","홈 화면이 바뀌어 현재 배치를 유지했어요","Home changed. Your latest layout was kept."],
+  "undo": ["復原","撤销","元に戻す","되돌리기","Undo"],
+  "keep": ["移除捷徑不會刪除功能或資料。","移除快捷方式不会删除功能或数据。","外しても機能とデータは残ります。","제거해도 기능과 데이터는 남아요.","Removing a shortcut keeps its data."],
+  "reset": ["恢復預設排列","恢复默认排列","配置を初期状態に戻す","기본 배열로 되돌리기","Reset layout"],
+  "reset.ask": ["圖示回到預設排列，功能與資料都會保留。","图标回到默认排列，功能与数据都会保留。","アイコンの配置だけを戻します。機能とデータは残ります。","아이콘 배열만 되돌려요. 기능과 데이터는 그대로예요.","Only the icon layout resets. Features and data stay."],
+  "reset.go": ["恢復","恢复","戻す","되돌리기","Reset"],
+  "reset.done": ["已恢復預設排列","已恢复默认排列","配置を戻しました","기본 배열로 되돌렸어요","Layout reset"],
+  "cancel": ["取消","取消","キャンセル","취소","Cancel"],
+  "close": ["關閉","关闭","閉じる","닫기","Close"],
+  "talkpack": ["聊天組合包","聊天组合包","チャットパック","채팅 팩","Chat pack"],
+  "pack.go": ["去解鎖","去解锁","入手する","받으러 가기","Get it"],
+  "pack.tip": ["情侶空間、信箱和通信在聊天組合包裡","情侣空间、信箱和通信在聊天组合包里","カップル、手紙、通話はチャットパックにあります","커플, 우편함, 통화는 채팅 팩에 있어요","Couple, Letters and Phone come in the chat pack"],
+  "moved": ["信箱、通信收進聊天組合包","信箱、通信收进聊天组合包","手紙と電話はチャットパックへ","우편함·전화는 채팅 팩으로","Mail and Phone: now in Chat pack"],
+  "g.pick": ["常加的","常用","よく使う","자주 추가","Popular"],
+  "g.social": ["聊天與陪伴","聊天与陪伴","会話","대화","Chat"],
+  "g.life": ["生活","生活","暮らし","생활","Life"],
+  "g.world": ["探索與遊戲","探索与游戏","探索とゲーム","탐험·게임","Explore & play"],
+  "g.create": ["創作與學習","创作与学习","創作と学び","창작·학습","Create & learn"],
+  "g.chizu": ["芝芝","芝芝","チーズ","치즈","CHIZU"],
+  "g.system": ["系統","系统","システム","시스템","System"],
+  "g.mine": ["我的 App","我的 App","自作アプリ","내 앱","My apps"]
+}
 
 const D = () => window.WarmthDesk
 export const T = (k, vars) => {
-  const s = window.WarmthI18n.t('desk.' + k)
+  const row = deskTexts[k]
+  const s = window.WarmthI18n?.t('desk.' + k) ||
+    row?.[D()?.languageIndex?.() || 0] || row?.[0] || k
   return vars ? s.replace(/\{(\w+)\}/g, (_, x) => vars[x]) : s
 }
 export function el(tag, cls, text) {
@@ -27,11 +64,30 @@ export function tile(it, size = 26) {
   if (it.img) { const i = new Image(); i.src = it.img; i.alt = ''; i.draggable = false; box.append(i) } else box.append(svg(it.d, size))
   return box
 }
+let pendingStyles
 export function css() {
-  if (document.getElementById('dk-css')) return
-  const l = document.createElement('link')
-  l.id = 'dk-css'; l.rel = 'stylesheet'; l.href = new URL('desk.css', import.meta.url).href
-  document.head.append(l)
+  const old = document.getElementById('dk-css')
+  if (old?.sheet) return Promise.resolve(true)
+  if (pendingStyles) return pendingStyles
+  const link = old || document.createElement('link')
+  pendingStyles = new Promise(resolve => {
+    const timer = setTimeout(() => finish(!!link.sheet), 12000)
+    function finish(ok) {
+      clearTimeout(timer)
+      link.onload = link.onerror = null
+      if (!ok) link.remove()
+      resolve(ok)
+    }
+    link.onload = () => finish(true)
+    link.onerror = () => finish(false)
+    if (!old) {
+      link.id = 'dk-css'
+      link.rel = 'stylesheet'
+      link.href = new URL('desk.css', import.meta.url).href
+      document.head.append(link)
+    }
+  }).finally(() => { pendingStyles = null })
+  return pendingStyles
 }
 export const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; if (run) b.addEventListener('click', run); return b }
 const CHECK = 'M6.5 12.5l3.6 3.6 7.4-8'
@@ -41,6 +97,7 @@ const fold = (s) => (window.top.WarmthSearch?.fold || ((x) => x.normalize('NFKC'
 export function picker(host, on, change) {
   css()
   const now = new Set(on), want = new Set(on)
+  const visible = new Map()
   let group = 'pick', q = ''
   const bar = el('label', 'dk-q'), input = el('input')
   input.type = 'search'; input.placeholder = T('search'); input.setAttribute('aria-label', T('search')); input.autocomplete = 'off'
@@ -48,13 +105,14 @@ export function picker(host, on, change) {
   const chips = el('div', 'dk-chips'), grid = el('div', 'dk-grid'), none = el('p', 'dk-none', T('none'))
   chips.setAttribute('role', 'group')
   const groups = D().groups()
+  const lookup = D().createLookup?.() || (ids=>ids.map(id=>D().item(id)))
   const diff = () => [[...want].filter((x) => !now.has(x)), [...now].filter((x) => !want.has(x))]
   function draw() {
     const seen = new Set(), key = fold(q.trim())
     for (const c of chips.children) c.setAttribute('aria-pressed', String(!key && c.dataset.g === group))
     chips.hidden = !!key
     const ids = key ? groups.flatMap((g) => g[2]) : (groups.find((g) => g[0] === group) || groups[0])[2]
-    const list = ids.filter((id) => !seen.has(id) && seen.add(id)).map((id) => D().item(id)).filter((it) => it && (!key || fold(it.n + ' ' + it.n0 + ' ' + it.k).includes(key)))
+    const list = lookup(ids.filter((id) => !seen.has(id) && seen.add(id))).filter((it) => it && (!key || fold(it.n + ' ' + it.n0 + ' ' + it.k).includes(key)))
     if (key) {
       // 名稱優先，只有關鍵字符合時，直達功能的捷徑排在整個 App 前面。同級保留原本順序。
       const rank = (it) => {
@@ -65,15 +123,35 @@ export function picker(host, on, change) {
       }
       list.sort((a, b) => rank(a) - rank(b))
     }
-    grid.replaceChildren(...list.map((it) => {
-      const b = button('dk-app'), mark = el('i', 'dk-ck')
-      b.dataset.id = it.id
-      b.setAttribute('aria-pressed', String(want.has(it.id)))
-      mark.append(svg(CHECK, 14, 2.6))
-      const box = tile(it); box.append(mark)
-      b.append(box, el('b', '', it.n))
-      return b
-    }))
+    // Move matching buttons in place. A query that narrows the results
+    // should not restart PNG decoding or replace focused controls.
+    const keep = new Set(list.map(it => it.id))
+    for (const [id, old] of visible) if (!keep.has(id)) {
+      old.node.remove()
+      visible.delete(id)
+    }
+    let cursor = grid.firstChild
+    for (const it of list) {
+      const old = visible.get(it.id)
+      let b = old?.node
+      if (!b || old.img !== it.img || old.d !== it.d) {
+        const mark = el('i', 'dk-ck')
+        b = button('dk-app')
+        b.dataset.id = it.id
+        mark.append(svg(CHECK, 14, 2.6))
+        const box = tile(it); box.append(mark)
+        b.append(box, el('b', '', it.n))
+        if (old) {
+          if (cursor === old.node) cursor = cursor.nextSibling
+          old.node.remove()
+        }
+        visible.set(it.id, {node:b,img:it.img,d:it.d})
+      } else if (b.lastChild.textContent !== it.n) b.lastChild.textContent = it.n
+      const pressed = String(want.has(it.id))
+      if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed)
+      if (cursor !== b) grid.insertBefore(b, cursor)
+      else cursor = cursor.nextSibling
+    }
     none.hidden = list.length > 0
   }
   for (const [g, zh] of groups) {
@@ -81,7 +159,17 @@ export function picker(host, on, change) {
     c.dataset.g = g
     chips.append(c)
   }
-  input.addEventListener('input', () => { q = input.value; draw() })
+  input.addEventListener('input', e => {
+    if (e.isComposing) return
+    q = input.value
+    draw()
+  })
+  // Some keyboards omit the last non-composing input event.
+  input.addEventListener('compositionend', () => {
+    queueMicrotask(() => {
+      if (input.isConnected && q !== input.value) { q = input.value; draw() }
+    })
+  })
   grid.addEventListener('click', (e) => {
     const b = e.target.closest('.dk-app')
     if (!b) return
@@ -115,10 +203,25 @@ export function snack(text, label, run, ms) {
   css()
   document.querySelector('.dk-snack')?.remove()
   document.dispatchEvent(new Event('wos:library'))   // 主畫面的「聊天在這裡」會蓋住「復原」，先收起來
-  const s = el('div', 'dk-snack'), bye = () => { s.classList.add('out'); setTimeout(() => s.remove(), 200) }
+  const s = el('div', 'dk-snack')
+  let timer, action
+  const bye = () => {
+    if (s.classList.contains('out')) return
+    clearTimeout(timer)
+    if (action) action.disabled = true
+    s.classList.add('out')
+    setTimeout(() => s.remove(), 200)
+  }
   s.setAttribute('role', 'status')
   s.append(el('span', '', text))
-  if (label) s.append(button('', label, () => { run(); bye() }))
+  if (label) {
+    action = button('', label, () => {
+      if (action.disabled || !s.isConnected) return
+      bye()
+      run()
+    })
+    s.append(action)
+  }
   document.body.append(s)
-  setTimeout(bye, ms || (label ? 6500 : 2600))
+  timer = setTimeout(bye, ms || (label ? 6500 : 2600))
 }

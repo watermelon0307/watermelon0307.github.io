@@ -490,17 +490,6 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
   .vn-wait i { opacity: .6; }
 }
 
-/* 群聊標題列上的切換鈕（一對一的切換在輸入框上面那排快捷鈕）；點擊範圍至少 44px */
-.vn-gtoggle { position: relative; }
-.vn-gtoggle::after { content: ''; position: absolute; inset: -2px; }
-.vn-gtoggle svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.vn-gtoggle[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
-/* 一對一：快捷鈕換成細線圖示，點擊範圍往上下各撐 4px（外觀、版面不變） */
-.vn-chipbtn { position: relative; }
-/* 視覺小說快捷鈕的圖示改由 Main 的快捷鈕自己畫（彩色線條圖示，跟其他快捷鈕一致），這裡不再用 ::before 疊一個 */
-.vn-chipbtn::after { content: ''; position: absolute; left: -2px; right: -2px; top: -4px; bottom: -4px; }
-.ns:has(> .vn-chipbtn) { padding-top: 4px !important; padding-bottom: 4px !important; margin-top: -4px !important; margin-bottom: 4px !important; }
-
 /* 語音：右上角喇叭開關、名牌旁「再聽一次」 */
 .vn-vt[aria-pressed="false"] { opacity: .62; }
 .vn-replay .pill { width: 30px; padding: 0; justify-content: center; }

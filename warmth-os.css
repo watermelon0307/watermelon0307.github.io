@@ -421,8 +421,11 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 @media (prefers-reduced-motion: reduce) { .wos-inst-sheet, .wos-inst-scrim, .wos-inst-card { transition-duration: .01s !important; } }
 
 /* 內測歡迎卡（warmth-os.js 的 betaSheet）：沿用上面「加入主畫面」說明的底板；平板、電腦上不拉滿整個寬度 */
-.wos-beta-acts { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 10px); margin-top: calc(var(--u) * 16px); }
-.wos-beta-acts .wos-inst-btn { margin-top: 0; }
+/* Keep the lesson legible at 320px. The sheet can still scroll in landscape. */
+.wos-beta, .wos-inst-card { --u: max(1, var(--ds, 1)); }
+.wos-beta .wos-inst-sheet :is(h2, p, span, button) { overflow-wrap: anywhere; }
+.wos-beta-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 10px); margin-top: calc(var(--u) * 16px); }
+.wos-beta-acts .wos-inst-btn { margin-top: 0; height: auto; min-height: calc(var(--u) * 48px); padding-block: 6px; }
 .wos-beta-skip { display: block; min-height: calc(var(--u) * 44px); margin: calc(var(--u) * 6px) auto 0; padding: 0 calc(var(--u) * 16px); border: 0; background: none; font: inherit; font-size: calc(var(--u) * 14px); color: var(--wk-ink-2); cursor: pointer; }
 @media (min-width: 600px) { .wos-beta .wos-inst-sheet { left: max(0px, calc(50% - var(--u) * 260px)); right: max(0px, calc(50% - var(--u) * 260px)); } }
 

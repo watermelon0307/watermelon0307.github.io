@@ -95,7 +95,7 @@
             }
           });
         } catch (e) { console.warn('[chat-ops]', e); }
-        if (multi) requestAnimationFrame(paintSel);
+        if (multi) rowsChanged();
         return v;
       };
 
@@ -342,124 +342,236 @@
       }
 
       // ================= 多選 =================
-      var multi = null, bar = null, mo = null;
-      function multiOn() { if (multi && (inst.state.view !== 'chat' || inst.state.who !== multi.who)) endMulti(); return !!multi; }
+      var multi = null, bar = null, mo = null, sizes = null;
+      var pill = null, reachT = 0, reachId = '', activeSelection = true;
+      function multiOn() { if (multi && (inst.state.view!=='chat' || inst.state.who!==multi.who || multi.turn!==X.roomTurn() || X.convOf(multi.who)?.id!==multi.room)) endMulti(); return !!multi; }
       function startMulti(c) {
         X.closeSheet();
-        multi = { who: c.who, sel: [] };
-        root.classList.add('xo-multi'); if (inst.__pics) inst.__pics.redraw();   // 疊著的照片先鋪開，才能一張一張勾
+        if (multi) endMulti();
+        multi = { who:c.who, room:X.convOf(c.who)?.id, turn:X.roomTurn(), sel:new Set(), anchor:null };
+        root.classList.add('xo-multi'); if (inst.__pics) inst.__pics.redraw();
         if (c.m) toggle(String(c.m.id));
         showBar(c.shot);
-        var list = document.getElementById('msglist');
-        if (list) { list.addEventListener('scroll', reach, { passive: true }); multi.list = list; }
-        if (list && window.MutationObserver) { mo = new MutationObserver(function () { requestAnimationFrame(paintSel); reach(); });   // 滑很快時那幾則還沒畫出來，畫好了要再算一次「選到這裡」
-        mo.observe(list, { childList: true, subtree: true }); }
+        if (window.MutationObserver) mo=new MutationObserver(rowsChanged);
+        if (window.ResizeObserver) sizes=new ResizeObserver(reach);
+        trackList();
         tut('multi_select');
       }
+      function trackList() {
+        const list=document.getElementById('msglist');
+        if (!multi || !activeSelection || !list || list===multi.list) return;
+        multi.list?.removeEventListener('scroll',reach);
+        mo?.disconnect();
+        sizes?.disconnect();
+        multi.list=list;
+        list.addEventListener('scroll',reach,{passive:true});
+        mo?.observe(list,{childList:true,subtree:true});
+        sizes?.observe(list);
+        if (bar) sizes?.observe(bar);
+        rowsChanged();
+      }
+      function pauseSelection() {
+        if (multi?.list) {
+          multi.list.removeEventListener('scroll',reach);
+          multi.list=null;
+          multi.index=null;
+          multi.painted=null;
+          multi.rows=null;
+        }
+        mo?.disconnect();
+        sizes?.disconnect();
+        stopReach();
+      }
+      function stopReach() {
+        if (reachT) cancelAnimationFrame(reachT);
+        reachT=0;
+        reachId='';
+        pill?.remove(); pill=null;
+      }
       function endMulti() {
-        if (multi && multi.list) multi.list.removeEventListener('scroll', reach);
-        multi = null; root.classList.remove('xo-multi');
-        if (pill) { pill.remove(); pill = null; }
-        root.querySelectorAll('.xo-sel').forEach(function (x) { x.classList.remove('xo-sel'); });
-        if (mo) { mo.disconnect(); mo = null; }
-        if (bar) { bar.remove(); bar = null; }
+        pauseSelection();
+        multi=null; mo=null; sizes=null;
+        root.classList.remove('xo-multi');
+        root.querySelectorAll('.xo-sel').forEach(x=>x.classList.remove('xo-sel'));
+        bar?.remove(); bar=null;
         if (inst.__pics) inst.__pics.redraw();
       }
       function toggle(id) {
         if (!multi) return;
-        var tm = X.msgById(multi.who, id); if (tm && tm.xk === 'seal') return;   // 封檔線（chat-tidy.js）不是訊息，不能勾
-        var i = multi.sel.indexOf(id);
-        if (i >= 0) multi.sel.splice(i, 1); else multi.sel.push(id);
-        multi.anchor = i < 0 ? id : multi.sel[multi.sel.length - 1] || null;   // 「選到這裡」從最後親手點的那一則算起；取消勾選就退回還勾著的那一則
-        paintSel(); paintBar(); reach();
+        id=String(id);
+        const m=X.msgById(multi.who,id);
+        if (!m || m.xk==='seal' || m.recalled) return;
+        if (multi.sel.delete(id)) {
+          multi.anchor=null;
+          for (const remaining of multi.sel) multi.anchor=remaining;
+        } else {
+          multi.sel.add(id);
+          multi.anchor=id;
+        }
+        changedSelection();
       }
       function canPick(x) { return (x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled; }
-      // 從最後點的那一則，選到指定的那一則（中間的一起；順序照整串訊息，不看畫面上有沒有畫出來）
-      function rangeTo(id) {
-        var l = X.thread(multi.who), at = function (x) { return l.findIndex(function (m) { return String(m.id) === String(x); }); };
-        var i = at(multi.anchor), j = at(id);
-        return i < 0 || j < 0 ? [] : l.slice(Math.min(i, j), Math.max(i, j) + 1).filter(canPick);
+      function changedSelection() {
+        multi.index=null;
+        paintSel();
+        paintBar();
+        reach();
+      }
+      // The adapter replaces the thread on edits and pagination. Index it
+      // once per snapshot, then count an offscreen range in constant time.
+      function selectionIndex() {
+        const list=X.thread(multi.who);
+        if (multi.index?.list===list && multi.index.positions.size===list.length) return multi.index;
+        const positions=new Map(), counts=new Uint32Array(list.length+1);
+        for (let i=0;i<list.length;i++) {
+          const item=list[i], id=String(item.id);
+          positions.set(id,i);
+          counts[i+1]=counts[i]+(canPick(item) && !multi.sel.has(id) ? 1 : 0);
+        }
+        return multi.index={list,positions,counts};
+      }
+      function selectRange(list,a,b) {
+        const before=multi.sel.size;
+        for (let i=Math.min(a,b),end=Math.max(a,b);i<=end;i++) {
+          if (canPick(list[i])) multi.sel.add(String(list[i].id));
+        }
+        return multi.sel.size-before;
       }
       function pickTo(id) {
-        if (!multi) return false;
-        var add = rangeTo(id).filter(function (x) { return multi.sel.indexOf(String(x.id)) < 0; });
-        if (!add.length) return false;
-        add.forEach(function (x) { multi.sel.push(String(x.id)); });
-        multi.anchor = String(id);
-        paintSel(); paintBar(); reach();
-        flash('多選了 ' + add.length + ' 則，一共 ' + multi.sel.length + ' 則');
+        if (!multiOn()) return false;
+        const {list,positions}=selectionIndex();
+        const a=positions.get(multi.anchor), b=positions.get(String(id));
+        if (a==null || b==null) return false;
+        const add=selectRange(list,a,b);
+        if (!add) return false;
+        multi.anchor=String(id);
+        changedSelection();
+        flash('多選了 '+add+' 則，一共 '+multi.sel.size+' 則');
         return true;
       }
-      // ---- 滑遠了浮出「選到這裡 · N 則」：往上滑貼在列表上緣、往下滑貼在下緣；點了從最後點的那一則選到畫面邊緣那一則 ----
-      var pill = null, reachT = 0, reachId = '';
-      function reach() {
-        if (reachT) return;
-        reachT = requestAnimationFrame(function () { reachT = 0; paintReach(); });
+      function rowsChanged() {
+        if (!multi) return;
+        multi.rows=null;
+        multi.newRows=true;
+        reach();
       }
+      function reach() {
+        if (!activeSelection || !multi || reachT) return;
+        reachT=requestAnimationFrame(()=>{
+          reachT=0;
+          if (!multiOn() || !activeSelection) return;
+          if (!multi.list?.isConnected) trackList();
+          if (multi.newRows) {
+            multi.newRows=false;
+            if (bar && multi.painted!==X.thread(multi.who)) {
+              const {list,positions}=selectionIndex();
+              for (const id of multi.sel) {
+                const row=list[positions.get(id)];
+                if (!row || row.recalled || row.xk==='seal') multi.sel.delete(id);
+              }
+              if (!multi.sel.has(multi.anchor)) {
+                multi.anchor=null;
+                for (const id of multi.sel) multi.anchor=id;
+              }
+              paintBar();
+            }
+            paintSel();
+          }
+          paintReach();
+        });
+      }
+      // A virtualized anchor may be only a spacer, or temporarily absent.
+      // Derive the direction from the visible endpoints in message order.
       function paintReach() {
-        var list = document.getElementById('msglist'), found = null, up = false;
-        if (multi && multi.anchor && list && bar) {
-          var box = list.getBoundingClientRect(), foot = Math.min(box.bottom, bar.getBoundingClientRect().top), a = root.querySelector('[data-xmid="' + cssId(multi.anchor) + '"],[data-window-mid="' + cssId(multi.anchor) + '"]');
-          var ar = a && a.getBoundingClientRect();
-          if (ar && ar.height && (ar.bottom < box.top + 8 || ar.top > foot - 8)) {
-            up = ar.top > foot - 8;
-            var l = X.thread(multi.who), row = {}, seen = [];
-            l.forEach(function (m) { if (canPick(m)) row[String(m.id)] = 1; });
-            list.querySelectorAll('.cr-row [data-xmid]').forEach(function (el) {
-              var id = el.getAttribute('data-xmid'); if (!row[id]) return;
-              var r = el.getBoundingClientRect(), k = Math.min(24, r.height);
-              if (r.height && r.bottom >= box.top + k && r.top <= foot - k) seen.push({ id: id, y: r.top });
-            });
-            seen.sort(function (x, y) { return x.y - y.y; });
-            found = seen.length ? (up ? seen[0] : seen[seen.length - 1]).id : null;
+        if (!multi.anchor || !bar || !multi.list?.isConnected) return stopReach();
+        const {list,positions,counts}=selectionIndex();
+        const anchor=positions.get(multi.anchor);
+        if (anchor==null) return stopReach();
+        const box=multi.list.getBoundingClientRect(), foot=Math.min(box.bottom,bar.getBoundingClientRect().top);
+        // A large jump can put both new spacers and old cells in the
+        // viewport for one paint. Don't offer a range from just the old
+        // cells. rowsChanged will run again when the spacers fill in.
+        const rows=multi.rows || (multi.rows=multi.list.querySelectorAll(':scope > .cr-row'));
+        let low=0, high=rows.length, first=Infinity, last=-1;
+        while (low<high) {
+          const mid=(low+high)>>>1;
+          if (rows[mid].getBoundingClientRect().bottom<=box.top) low=mid+1;
+          else high=mid;
+        }
+        for (let row=low;row<rows.length;row++) {
+          const cell=rows[row], rect=cell.getBoundingClientRect();
+          if (rect.top>=foot) break;
+          if (cell.hasAttribute('data-window-mid')) return stopReach();
+          for (const el of cell.querySelectorAll('[data-xmid]:not(.xp-meta)')) {
+            const i=positions.get(el.getAttribute('data-xmid'));
+            if (i==null || !canPick(list[i])) continue;
+            const r=el.getBoundingClientRect(), k=Math.min(24,r.height);
+            if (!k || r.bottom<box.top+k || r.top>foot-k) continue;
+            first=Math.min(first,i); last=Math.max(last,i);
           }
         }
-        var n = found ? rangeTo(found).filter(function (x) { return multi.sel.indexOf(String(x.id)) < 0; }).length : 0;
-        if (!n) { reachId = ''; if (pill) { pill.remove(); pill = null; } return; }
-        reachId = found;
+        if (last<0 || anchor>=first && anchor<=last) return stopReach();
+        const up=anchor>last, dest=up?first:last;
+        const n=counts[Math.max(anchor,dest)+1]-counts[Math.min(anchor,dest)];
+        if (!n) return stopReach();
+        reachId=String(list[dest].id);
         if (!pill) {
-          pill = document.createElement('button'); pill.type = 'button'; pill.className = 'xo-reach';
-          pill.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (reachId) pickTo(reachId); });
+          pill=document.createElement('button');
+          pill.type='button'; pill.className='xo-reach';
+          pill.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span></span>';
+          pill.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if (reachId) pickTo(reachId); });
           root.appendChild(pill);
         }
-        pill.classList.toggle('up', up);
-        pill.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (up ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6') + '"/></svg><span>選到這裡 · ' + n + ' 則</span>';
-        pill.setAttribute('aria-label', '從最後點的那一則選到這裡，再多選 ' + n + ' 則');
-        var pr = (pill.offsetParent || root).getBoundingClientRect(), z = pr.width && pill.offsetParent ? pr.width / (pill.offsetParent.offsetWidth || pr.width) : 1;
-        pill.style.top = Math.round((up ? box.top + 10 - pr.top : foot - 10 - pr.top) / z - (up ? 0 : pill.offsetHeight)) + 'px';
+        if (pill.dataset.range!==String(up?-n:n)) {
+          pill.dataset.range=String(up?-n:n);
+          pill.classList.toggle('up',up);
+          pill.querySelector('path').setAttribute('d',up?'M12 19V5M6 11l6-6 6 6':'M12 5v14M6 13l6 6 6-6');
+          pill.querySelector('span').textContent='選到這裡 · '+n+' 則';
+          pill.setAttribute('aria-label','從最後點的那一則選到這裡，再多選 '+n+' 則');
+        }
+        const pr=(pill.offsetParent||root).getBoundingClientRect();
+        const z=pr.width && pill.offsetParent ? pr.width/(pill.offsetParent.offsetWidth||pr.width) : 1;
+        const top=Math.round((up?box.top+10-pr.top:foot-10-pr.top)/z-(up?0:pill.offsetHeight))+'px';
+        if (pill.style.top!==top) pill.style.top=top;
       }
       function paintSel() {
         if (!multi) return;
-        root.querySelectorAll('.xo-sel').forEach(function (x) { if (multi.sel.indexOf(x.getAttribute('data-xmid')) < 0) x.classList.remove('xo-sel'); });
-        multi.sel.forEach(function (id) { root.querySelectorAll('[data-xmid="' + cssId(id) + '"]').forEach(function (x) { if (!x.classList.contains('xp-meta')) x.classList.add('xo-sel'); }); });
+        // Query the mounted nodes once, independent of the selection size.
+        for (const cell of root.querySelectorAll('[data-xmid]:not(.xp-meta)')) {
+          const on=multi.sel.has(cell.getAttribute('data-xmid'));
+          if (cell.classList.contains('xo-sel')!==on) cell.classList.toggle('xo-sel',on);
+        }
       }
-      // 選到這裡：從長按的那一則一路勾到最新一則（只勾你和 TA 說的話，系統提示、串門、思路不勾）
       function upto(c) {
-        startMulti({ who: c.who });
-        var l = X.thread(c.who), i = l.indexOf(c.m);
-        if (i < 0) i = l.findIndex(function (x) { return String(x.id) === String(c.m && c.m.id); });
-        if (i < 0) return;
-        l.slice(i).forEach(function (x) { if (canPick(x) && multi.sel.indexOf(String(x.id)) < 0) multi.sel.push(String(x.id)); });
-        multi.anchor = String(l[i].id);
-        paintSel(); paintBar(); reach();
-        flash('選了 ' + multi.sel.length + ' 則，可以再點訊息調整；要連上面的一起選，按「↑ 往上」');
+        startMulti({who:c.who});
+        const {list,positions}=selectionIndex(), start=positions.get(String(c.m?.id));
+        if (start==null) return;
+        selectRange(list,start,list.length-1);
+        multi.anchor=String(list[start].id);
+        changedSelection();
+        flash('選了 '+multi.sel.size+' 則，可以再點訊息調整；要連上面的一起選，按「↑ 往上」');
       }
-      // 往上／往下全選（12/13）：從已經選到的最上面（最下面）那一則，一路選到目前載入的第一則（最新一則）
       function extend(dir) {
         if (!multi) return;
-        var l = X.thread(multi.who), idx = [], add = 0;
-        l.forEach(function (x, i) { if (multi.sel.indexOf(String(x.id)) >= 0) idx.push(i); });
-        if (!idx.length) return;
-        var a = dir === 'up' ? 0 : idx[idx.length - 1], b = dir === 'up' ? idx[0] : l.length - 1;
-        for (var i = a; i <= b; i++) { var x = l[i]; if (canPick(x) && multi.sel.indexOf(String(x.id)) < 0) { multi.sel.push(String(x.id)); add++; } }
-        if (add) multi.anchor = String(l[dir === 'up' ? a : b].id);
-        paintSel(); paintBar(); reach();
-        flash(add ? (dir === 'up' ? '往上' : '往下') + '多選了 ' + add + ' 則，一共 ' + multi.sel.length + ' 則' : (dir === 'up' ? '上面' : '下面') + '的都已經選了');
+        const {list,positions}=selectionIndex(), up=dir==='up';
+        let edge;
+        for (const id of multi.sel) {
+          const pos=positions.get(id);
+          if (pos!=null && (edge==null || (up ? pos<edge : pos>edge))) edge=pos;
+        }
+        if (edge==null) return;
+        const add=selectRange(list,edge,up?0:list.length-1);
+        if (add) {
+          let i=up?0:list.length-1;
+          while (!canPick(list[i])) i+=up?1:-1;
+          multi.anchor=String(list[i].id);
+          changedSelection();
+        }
+        flash(add ? (up?'往上':'往下')+'多選了 '+add+' 則，一共 '+multi.sel.size+' 則' : (up?'上面':'下面')+'的都已經選了');
       }
       function picked() {
         if (!multi) return [];
-        var l = X.thread(multi.who);
-        return l.filter(function (m) { return multi.sel.indexOf(String(m.id)) >= 0; });
+        return X.thread(multi.who).filter(m=>!m.recalled && m.xk!=='seal' && multi.sel.has(String(m.id)));
       }
       var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['mem', '生成記憶', 'mem'], ['room', '移到頻道', 'cont'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];   // 生成記憶（12/13）：chat-tidy.js 的 inst.__xzMemorize
       function showBar(shotFirst) {
@@ -472,7 +584,8 @@
         paintBar();
       }
       function paintBar() {
-        if (!bar) return;
+        if (!bar || !multi) return;
+        multi.painted=X.thread(multi.who);
         var ms = picked(), n = ms.length, withSid = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).length;
         bar.querySelector('.xo-bhd i').textContent = n;
         bar.querySelectorAll('[data-xo]').forEach(function (b) {
@@ -483,6 +596,7 @@
         var qb = bar.querySelector('[data-xo="q"] span'); if (qb) qb.textContent = withSid > 5 ? '最多 5 則' : '引用';
       }
       function barAct(k) {
+        if (!multiOn()) return;
         var who = multi && multi.who, ch = X.chOf(who), ms = picked(), nm = (ch && ch.name) || 'TA';
         if (k === 'x') { endMulti(); return; }
         if (!ms.length) return;
@@ -796,7 +910,9 @@
       }
 
       W.onVisibility?.(visible=>{
-        if(!visible){++sequence;return;}
+        activeSelection=visible;
+        if(!visible){++sequence;pauseSelection();return;}
+        if (multiOn()) trackList();
         const request=W.findIntent?.take();
         if(request)visitMessage(request);
       });

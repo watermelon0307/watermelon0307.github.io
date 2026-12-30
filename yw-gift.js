@@ -153,7 +153,7 @@
   function blocked() {
     var h = document.documentElement.classList;
     if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;
-    if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate, .wos-inst-wrap, #ywcl.on, #ywclo.on, .wos-moving, .wos-slash')) return true;
+    if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate, .wos-inst-wrap, .wos-inst-card, #ywcl.on, #ywclo.on, .wos-moving, .wos-slash')) return true;
     if (document.getElementById('ywn') || document.getElementById('ywcn')) return true;    // 官方公告、聊天告知還開著：等它關掉
     var os = W.WarmthOS;
     if (os && h.contains('wos-on') && os.homeReady === false) return true;
@@ -251,9 +251,13 @@
     else check(false);
   });
   W.addEventListener('storage', function () { if (owner && !current(epoch)) reset(); });
-  W.addEventListener('wos:front', function () {
+  function onFront() {
     if (away()) { suspend(); return; }
     if (!askedAt && !checking && !waiting && !claiming && !el && signedIn()) resume();
+  }
+  W.addEventListener('wos:front', onFront);
+  W.addEventListener('yw-tutorial', function (e) {
+    if (['start','finish','pause','stop','skipAll'].includes(e.detail?.type)) onFront();
   });
   W.addEventListener('online', resume);
   W.addEventListener('pagehide', reset);

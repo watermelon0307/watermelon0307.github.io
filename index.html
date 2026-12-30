@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-30-v11024-sora" />
+    <meta name="yw-build" content="2026-12-30-v11025-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=0539d0679cc2c0426d01";
+      entry.href = "./index.app.js?v=2574b87a9e4c9abe4d3e";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1005,7 +1005,7 @@
       });
       // Only use the three exact, root-relative sheets pinned at build time.
       // A failed link may coexist with a complete cache after a worker update.
-      const pinnedSheets={"./index.app.css":[383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],"./warmth-os.css":[81230,"d836b529c3831331540a79bb7c6efba8cf19aada07175a5213713e7dedbccbb9"],"./yowen-id.css":[13654,"4e32a8997663b7da4df8dd3b430bbd99e04a098f26ef5cf5bb547849032c638d"]}; // offline style pins
+      const pinnedSheets={"./index.app.css":[383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],"./warmth-os.css":[81535,"4f7e8eeea2746927feffa8e09070db9579b367c687c755701248a3501d3b1614"],"./yowen-id.css":[13654,"4e32a8997663b7da4df8dd3b430bbd99e04a098f26ef5cf5bb547849032c638d"]}; // offline style pins
       const pending=new Set();
       let expired=false;
       async function cached(file,pin) {
@@ -1454,10 +1454,7 @@
     <script defer src="./yw-events.js"></script>
     <script defer src="./yw-todo.js"></script>
     <script defer src="./yw-files.js"></script>
-    <script defer src="./yw-stage.js"></script>
     <script defer src="./yw-widgets.js"></script>
-    <script defer src="./yw-sdk.js"></script>
-    <script defer src="./yw-extensions.js"></script>
     
     <!-- Let the parser discover all the remaining desktop resources in one pass.
          Keep the styles and lazy-view anchors in cascade order in the head. -->
@@ -1476,7 +1473,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=0539d0679cc2c0426d01"></script>
+    <script type="module" src="./index.app.js?v=2574b87a9e4c9abe4d3e"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=3bbb2e619f84f9d15cb7" defer></script>
@@ -1491,8 +1488,8 @@
     <script src="./os/badge.js?v=2b99b16b69cd5765b00e" defer></script><!-- 新人紀念徽章（教學的見面禮那一列要畫） -->
     <script src="./yw-ads-config.js" defer></script>
     <script src="./yw-ads.js" defer></script>
-    <script src="./yw-notice.js?v=6f9b7dc8ef6a2179373c" defer></script>
-    <script src="./yw-gift.js?v=4c63fa1454c9aa0e2b89" defer></script><!-- 營運方送的禮物：按「收下」才入帳 -->
+    <script src="./yw-notice.js?v=1c516dfacaf5185ae43e" defer></script>
+    <script src="./yw-gift.js?v=9cdcf4cceebbff848112" defer></script><!-- 營運方送的禮物：按「收下」才入帳 -->
     <script src="./yw-chat-sync.js" defer></script><!-- 聊天紀錄存一份到後端（營運後台的聊天監控；告知見 yowen-auth-config.js 的 chatMonitorNotice） -->
       <script src="./yw-music-account.js" defer></script>
       <script src="./yw-ncm.js" defer></script>

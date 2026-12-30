@@ -19,6 +19,11 @@ export function arrange(ctx) {
   ctx.W.host.home();
   setTimeout(() => I.setState({ edit: true }), 420);   // 等回到主畫面的轉場走完，才看得到圖示開始晃
 }
+function undo(ctx, instance, was) {
+  if (home(ctx) !== instance) return;
+  if (instance.deskUndo(was) === false) ctx.W.toast(D('changed'));
+  sync();
+}
 /** 確認寫在列的下面，不另外跳視窗 */
 export function reset(ctx, row) {
   const old = row.parentNode.querySelector('.me-ask');
@@ -30,7 +35,7 @@ export function reset(ctx, row) {
     if (!I) return;
     const was = I.deskReset();
     sync();
-    ctx.snack(D('reset.done'), D('undo'), () => { I.deskUndo(was); sync(); });
+    ctx.snack(D('reset.done'), D('undo'), () => undo(ctx, I, was));
   }));
   box.append(el('p', '', D('reset.ask')), act);
   row.after(box);
@@ -48,7 +53,7 @@ export function mount(host, ctx) {
     if (!I) return;
     const [add, del] = pick.diff(), was = I.deskApply(add, del);
     sync();
-    ctx.snack(D('done'), D('undo'), () => { I.deskUndo(was); sync(); });
+    ctx.snack(D('done'), D('undo'), () => undo(ctx, I, was));
   });
   const quiet = { W: { toast() {} }, H, T };
   const on = () => { const I = home(quiet); return M.ids(I ? I.state : M.stored() || { L: { pages: [], dock: [] }, F: {}, lib: [] }); };

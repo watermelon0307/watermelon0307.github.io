@@ -261,24 +261,34 @@
     catch { return nativeFetch(input, init); }
     if (!is(url.href)) return nativeFetch(input, init);
     checkAccount();
-    var account = storedAuth();
+    var account = storedAuth(), opened = requestEpoch;
     var method = String(init?.method || input?.method || 'GET').toUpperCase();
     if (method === 'POST' && /\/chat\/completions\/?$/.test(url.pathname) && !consented()) {
       return askConsent().then(function (ok) {
-        if (ok) return officialFetch(input, init, url.href, account);
+        if (ok) return officialFetch(input, init, url.href, account, opened);
         return new Response(JSON.stringify({ error: { code: 'consent', message: '已取消傳送這次聊天。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
       });
     }
-    return officialFetch(input, init, url.href, account);
+    return officialFetch(input, init, url.href, account, opened);
   };
+  var requestEpoch = 0;
   function ownsPage() { return window.YWIdn?.isCurrent?.()!==false; }
-  function officialFetch(input, init, url, account) {
-    if (!ownsPage()) return Promise.resolve(sessionChanged());
+  async function officialFetch(input, init, url, account, opened) {
+    // Token lookup, 401 refresh and confirmation may all finish after
+    // navigation. Do not start or replay a request from an earlier visit,
+    // even if the same document has returned from the back-forward cache.
+    function checkVisit(signal) {
+      if (pageAway || opened !== requestEpoch) throw new DOMException('Page closed','AbortError');
+      if (signal?.aborted) throw signal.reason || new DOMException('Request cancelled','AbortError');
+    }
+    checkVisit(init?.signal || input?.signal);
+    if (!ownsPage()) return sessionChanged();
     return token().then(function (t) {
       var current = storedAuth();
       if (!sameSession(account, current) || (current.token && current.token !== t)) return sessionChanged();
       var initial = tune(init), refreshed = false;
       async function send(ini) {
+        checkVisit(ini?.signal || input?.signal);
         var latest = storedAuth();
         if (!ownsPage() || !sameSession(account, latest)) return sessionChanged();
         if (latest.token) t = latest.token;
@@ -290,12 +300,13 @@
         try {
           var response = await nativeFetch(replayable && request.body ? request.clone() : request);
           if (response.status !== 401 || !t || !replayable) return response;
+          checkVisit(request.signal);
           if (refreshed) return authProblem(503, 'gateway_auth', '官方服務未接受更新後的登入憑證，請稍後再試。');
           refreshed = true;
           var now = storedAuth();
           if (!sameSession(account, now)) return sessionChanged();
           var result = now.token && now.token !== t ? { status: 'ready', token: now.token, userId: now.userId } : await waitForRefresh(t, request.signal);
-          request.signal.throwIfAborted();
+          checkVisit(request.signal);
           now = storedAuth();
           if (result.status === 'expired' && (!now.token || sameSession(account, now))) {
             emit('yw-official-auth', { path: url });
@@ -588,7 +599,7 @@
     } catch (e) { return {}; }
   }
   var statusPending = null, statusAt = 0, lastHealth = null;
-  var pageAway = false, probeOnReturn = false, serviceEpoch = 0;
+  var pageAway = false, leavingBoot = false, probeOnReturn = false, serviceEpoch = 0;
   function reportStatus(result) {
     state.ready = result.ready ? result : null;
     statusAt = Date.now();
@@ -611,19 +622,19 @@
     else reportStatus(disconnected());
   }
   function resumeStatus() {
-    if (!probeOnReturn || pageAway || document.hidden || navigator.onLine === false) return;
+    if (!probeOnReturn || pageAway || leavingBoot || document.hidden || navigator.onLine === false) return;
     // This is the public GET only. Never replay a generation or a write.
     status();
   }
   window.addEventListener('offline', invalidateStatus);
   window.addEventListener('online', resumeStatus);
-  window.addEventListener('pagehide', function () { pageAway = true; invalidateStatus(); });
+  window.addEventListener('pagehide', function () { pageAway = true; requestEpoch++; invalidateStatus(); });
   window.addEventListener('pageshow', function () { pageAway = false; resumeStatus(); });
   document.addEventListener('visibilitychange', resumeStatus);
 
   function status(force) {
     if (!BASE) return Promise.resolve({ ready: false, missing: true, problem: 'config' });
-    if (pageAway) return Promise.resolve(disconnected());
+    if (pageAway || (leavingBoot && !force)) return Promise.resolve(disconnected());
     if (statusPending) return statusPending.promise;
     // Connectivity is advisory. A manual recheck can still reach a local
     // service when the browser thinks it is offline.
@@ -738,10 +749,14 @@
         controller.abort();
       }
     };
+    // Keep this listener for the pending read only. Do not ask to stay
+    // or touch generations, purchases and their settlement receipts.
+    window.addEventListener('beforeunload', interruptQuota, {once:true});
     var timer = setTimeout(function () { read.stop('額度查詢逾時，請重新核對。'); }, 15000);
     function release() {
       if (quotaRequest !== read) return false;
       quotaRequest = null;
+      window.removeEventListener?.('beforeunload', interruptQuota);
       if (timer != null) clearTimeout(timer);
       return true;
     }
@@ -783,7 +798,7 @@
     // A list read may finish after a connection change or a cached page
     // returns. Never let the pre-disconnect setup select a new provider.
     const epoch = serviceEpoch;
-    const current = () => !pageAway && epoch === serviceEpoch &&
+    const current = () => !pageAway && !leavingBoot && epoch === serviceEpoch &&
       (firstRoom || foregroundAccount()) && ownsPage() && sameSession(owner, storedAuth()) && !!storedToken();
     // A room may join the regular first-run setup early, never select a
     // different service for a configured user. Check again inside the writer.
@@ -862,7 +877,7 @@
   // Only the foreground account needs speculative health, provider and
   // membership checks. Manual actions keep their own deadlines and guards.
   function foregroundAccount() {
-    if (!BASE || pageAway || document.hidden || navigator.onLine === false || !ownsPage()) return false;
+    if (!BASE || pageAway || leavingBoot || document.hidden || navigator.onLine === false || !ownsPage()) return false;
     const owner = storedAuth();
     if (!owner.token) return false;
     const id = window.YowenID;
@@ -913,9 +928,41 @@
       storageSetup = setTimeout(scheduleSetup, 500);
       storageTier = setTimeout(refreshTier, 800);
     });
-    setTimeout(function () { warmDue = true; runChecks(); }, 1500);
-    setTimeout(refreshTier, 3000);
-    setTimeout(scheduleSetup, 5000);
+    // WebKit can run due timers after navigation starts but before
+    // pagehide. Keep an early exit guard only while boot reads are queued.
+    var startupLeft = 3;
+    function pauseBoot() {
+      leavingBoot = true;
+      pauseChecks();
+      invalidateStatus();
+      window.addEventListener('pageshow', resumeBoot);
+      window.addEventListener('focus', resumeBoot);
+      document.addEventListener('visibilitychange', resumeBoot);
+      document.addEventListener('pointerdown', resumeBoot, true);
+      document.addEventListener('keydown', resumeBoot, true);
+    }
+    function resumeBoot() {
+      if (!leavingBoot || pageAway || document.hidden) return;
+      leavingBoot = false;
+      window.removeEventListener?.('pageshow', resumeBoot);
+      window.removeEventListener?.('focus', resumeBoot);
+      document.removeEventListener?.('visibilitychange', resumeBoot);
+      document.removeEventListener?.('pointerdown', resumeBoot, true);
+      document.removeEventListener?.('keydown', resumeBoot, true);
+      if (startupLeft) window.addEventListener('beforeunload', pauseBoot, {once:true});
+      resumeStatus();
+      runChecks();
+    }
+    function atBoot(task, delay) {
+      setTimeout(function () {
+        if (!--startupLeft) window.removeEventListener?.('beforeunload', pauseBoot);
+        task();
+      }, delay);
+    }
+    window.addEventListener('beforeunload', pauseBoot, {once:true});
+    atBoot(function () { warmDue = true; runChecks(); }, 1500);
+    atBoot(refreshTier, 3000);
+    atBoot(scheduleSetup, 5000);
     runChecks();
   }
 

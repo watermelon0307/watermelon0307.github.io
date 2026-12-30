@@ -1,9 +1,11 @@
 // 主畫面「＋」的面板：捷徑｜小組件。按「＋」才載入（home-library.js 的 openDesk）。
 // 捷徑一次選好再套用，套用後可以復原；移除只拿掉圖示，功能與資料都在。
-import { T, el, svg, button, css, picker, count, snack, packTip } from './picker.mjs'
 
-let live
-export function open(inst, W, tab) {
+let live, serial=0
+export function open(inst, W, tab, ui) {
+  // Accept older cached Home frames too.
+  if (!ui) return import('./picker.mjs').then(kit => open(inst,W,tab,kit))
+  const { T, el, svg, button, css, picker, count, snack, packTip } = ui
   live?.close()
   document.querySelector('.dk-snack')?.remove()
   document.dispatchEvent(new Event('wos:library'))   // 「想和 TA 說說話」先收起來，不蓋在面板上
@@ -23,14 +25,39 @@ export function open(inst, W, tab) {
     const b = button('', n, () => show(k)); b.setAttribute('role', 'tab'); b.dataset.k = k; seg.append(b); return b
   })
   seg.setAttribute('role', 'tablist')
+  seg.setAttribute('aria-label', T('title'))
+  seg.addEventListener('keydown', e => {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+    const i = tabs.indexOf(e.target)
+    if (i < 0 || !['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return
+    e.preventDefault()
+    e.stopPropagation()
+    const target = tabs[e.key === 'Home' ? 0 : e.key === 'End' ? 1 : 1-i]
+    show(target.dataset.k)
+    target.focus({preventScroll:true})
+  })
   const sc = el('div', 'dk-pane'), wg = el('div', 'dk-pane dk-wg'), foot = el('footer', 'dk-foot')
+  const prefix = 'dk-' + (++serial)
+  tabs.forEach((b,i) => {
+    const body = i ? wg : sc
+    b.id = prefix+'-tab'+i
+    body.id = prefix+'-panel'+i
+    b.setAttribute('aria-controls',body.id)
+    body.setAttribute('role','tabpanel')
+    body.setAttribute('aria-labelledby',b.id)
+  })
   body.append(head, seg, sc, wg)
   panel.append(foot)
 
+  function undo(was) {
+    if (inst.deskUndo(was) === false) W.toast(T('changed'))
+  }
   const note = el('span', 'dk-n'), go = button('wk-btn', T('apply'), () => {
+    if (live?.wrap !== wrap || go.disabled) return
+    go.disabled = true
     const [add, del] = pick.diff(), was = inst.deskApply(add, del)
     close()
-    snack(T('done'), T('undo'), () => inst.deskUndo(was))
+    snack(T('done'), T('undo'), () => undo(was))
   })
   const pick = picker(sc, D.ids(inst.state), (add, del) => { note.textContent = count(add, del); go.disabled = !(add.length + del.length) })
   packTip(pick.box, close)
@@ -39,9 +66,10 @@ export function open(inst, W, tab) {
   function ask() {
     foot.classList.add('ask')
     foot.replaceChildren(el('span', 'dk-n', T('reset.ask')), button('wk-btn-ghost', T('cancel'), plain), button('wk-btn', T('reset.go'), () => {
+      if (live?.wrap !== wrap) return
       const was = inst.deskReset()
       close()
-      snack(T('reset.done'), T('undo'), () => inst.deskUndo(was))
+      snack(T('reset.done'), T('undo'), () => undo(was))
     }))
     foot.lastChild.focus({ preventScroll: true })
   }
@@ -62,7 +90,10 @@ export function open(inst, W, tab) {
     }))
   }
   function show(k) {
-    for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.k === k))
+    for (const b of tabs) {
+      b.setAttribute('aria-selected', String(b.dataset.k === k))
+      b.tabIndex = b.dataset.k === k ? 0 : -1
+    }
     sc.hidden = foot.hidden = k === 'w'; wg.hidden = k !== 'w'
     if (k === 'w') widgets()
   }

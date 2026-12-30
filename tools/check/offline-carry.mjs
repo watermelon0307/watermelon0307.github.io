@@ -2,10 +2,114 @@
 // Run from any directory with Node 22+. The default mode checks without writing.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
 import {readFile,writeFile} from 'node:fs/promises';
 const root=new URL('../../',import.meta.url);
 const args=process.argv.slice(2);
 assert.ok(!args.length||args.length===1&&args[0]==='--write','usage: node tools/check/offline-carry.mjs [--write]');
+// The on-demand Home chooser needs only desk.*. Generate the same five
+// translations from the canonical Settings dictionary before hashing.
+const pickerPath = new URL('os/desk/picker.mjs',root);
+const pickerSource = await readFile(pickerPath,'utf8');
+const dictionary = await readFile(new URL('os/i18n.js',root),'utf8');
+const deskRows = [...dictionary.matchAll(/^    'desk\.([^']+)': five\((.*)\),$/gm)].map(([,key,raw])=>{
+  const words=JSON.parse('['+raw+']');
+  assert.ok(words.length===5 && words.every(w=>typeof w==='string' && w.length));
+  return '  '+JSON.stringify(key)+': '+JSON.stringify(words);
+});
+assert.ok(deskRows.length>=33,'Missing launcher translations');
+const deskSource=/^const deskTexts = \{\n[\s\S]+?^\}$/gm;
+assert.equal(pickerSource.match(deskSource)?.length,1,'Missing launcher table');
+const pickerNext=pickerSource.replace(deskSource,()=>'const deskTexts = {\n'+deskRows.join(',\n')+'\n}');
+if (pickerNext!==pickerSource) {
+  assert.equal(args[0],'--write','Refresh launcher labels with node tools/check/offline-carry.mjs --write');
+  await writeFile(pickerPath,pickerNext);
+}
+// Generate the small Memory window's receipt labels from the same
+// dictionary as the source viewer. This context has no browser storage.
+const receiptLocale = {module:{exports:{}}};
+runInNewContext(dictionary,receiptLocale,{filename:'os/i18n.js',timeout:3000});
+const receiptCatalog=receiptLocale.module.exports;
+// Both chat frames only use six translation families. Keep the original
+// runtime and date formatting together with the matching five-language rows.
+const chatDictionary = /^  var DICT = \{\n([\s\S]+?)^  \};$/gm;
+const chatFamilies = ['chat','cv','lib','find','group','gcall'];
+assert.equal(dictionary.match(chatDictionary)?.length,1,'Chat dictionary source changed');
+const chatKeys=[];
+const chatSource = dictionary.slice(dictionary.indexOf('(function (root) {')).replace(chatDictionary,(_,rows)=>{
+    const picked=rows.split('\n').filter(row=>{
+      if(!row.trim()||row.trim().startsWith('//'))return false;
+      const match=/^    '([^']+)':/.exec(row);
+      assert.ok(match,'Chat translation row syntax changed');
+      const key=match[1];
+      if(!chatFamilies.includes(key.split('.')[0]))return false;
+      chatKeys.push(key);
+      return true;
+    });
+    return '  var DICT = {\n'+picked.join('\n')+'\n  };';
+  });
+assert.ok(chatFamilies.every(name=>chatKeys.some(k=>k.startsWith(name+'.'))));
+assert.deepEqual(Array.from(receiptCatalog.missingTranslations(chatKeys)),[]);
+// Ship a complete fallback even on an interrupted update. Both parsers
+// can format dates without waiting for a second dictionary request.
+assert.ok(!/<\/script|<!--/i.test(chatSource),'Unsafe inline locale');
+assert.ok(Buffer.byteLength(chatSource)<=52*1024,'Chat dictionary budget exceeded');
+for(const file of ['os/Main.dc.html','os/Group.html']){
+  const page=await readFile(new URL(file,root),'utf8');
+  const block=/^<script data-chat-locale="os\/i18n\.js">[\s\S]*?<\/script>$/gm;
+  assert.equal(page.match(block)?.length,1,'Missing chat dictionary in '+file);
+  await generated(file,page,page.replace(block,()=>'<script data-chat-locale="os/i18n.js">\n'+chatSource.trimEnd()+'\n</script>'));
+}
+
+const labelKeys=['memoryChecking','memoryGone','memoryInUse','back','error'];
+assert.equal(receiptCatalog.missingTranslations(labelKeys.map(k=>'core.'+k)).length,0);
+const receiptRows=labelKeys.map(key=>{
+  const row={};
+  for(const {code} of receiptCatalog.langs()){
+    receiptCatalog.setLang(code,{reloading:true});
+    row[code]=receiptCatalog.t('core.'+key);
+  }
+  return '    '+JSON.stringify(key)+': '+JSON.stringify(row);
+});
+async function generated(file,before,after){
+  if(before===after)return;
+  assert.equal(args[0],'--write','Refresh '+file+' with node tools/check/offline-carry.mjs --write');
+  await writeFile(new URL(file,root),after);
+}
+// A tab opened before this update may still have the old parser cached.
+// Pin only the two opt-in documents and the shell's matching preload.
+const runtimePath='os/lib/dc-runtime.js';
+const runtimeHash=createHash('sha256').update(await readFile(new URL(runtimePath,root))).digest('hex');
+for (const file of ['os/Home.dc.html','os/Main.dc.html','warmth-os.js']) {
+  const source=await readFile(new URL(file,root),'utf8');
+  if(file!=='warmth-os.js'){
+    const markup=source.match(/<x-dc hidden><script type="text\/x-dc-template">([\s\S]*?)<\/script><\/x-dc>/);
+    assert.ok(markup && !/<\/?script\b/i.test(markup[1]),'Unexpected executable content inside '+file);
+  }
+  const url=/"lib\/dc-runtime\.js(?:\?v=[a-f0-9]{20})?"/g;
+  assert.equal(source.match(url)?.length,1,'Missing runtime in '+file);
+  await generated(file,source,source.replace(url,'"lib/dc-runtime.js?v='+runtimeHash.slice(0,20)+'"'));
+}
+const hallFiles=[];
+const hallPage=await readFile(new URL('os/Memory.html',root),'utf8');
+let hallHtml=hallPage;
+for(const name of ['memory.js','memory-vec.js']){
+  const file='os/'+name, page=await readFile(new URL(file,root),'utf8');
+  let body=page;
+  if(name==='memory.js'){
+    const match=/^  const receiptLabels = \{\n[\s\S]*?^  \};$/gm;
+    assert.equal(page.match(match)?.length,1);
+    body=page.replace(match,()=>'  const receiptLabels = {\n'+receiptRows.join(',\n')+'\n  };');
+    await generated(file,page,body);
+  }
+  const hash=createHash('sha256').update(body).digest('hex');
+  hallFiles.push([file,Buffer.byteLength(body),hash]);
+  const tag=new RegExp('src="'+name.replace('.','\\.')+'(?:\\?v=[a-f0-9]{20})?"','g');
+  assert.equal(hallHtml.match(tag)?.length,1);
+  hallHtml=hallHtml.replace(tag,'src="'+name+'?v='+hash.slice(0,20)+'"');
+}
+await generated('os/Memory.html',hallPage,hallHtml);
+const hallPins=/^const MEMORY_VIEW_FILES = \[[^\n]*\];$/gm;
 const worker=new URL('sw.js',root);
 const src=await readFile(worker,'utf8');
 const themes=['abyss','amethyst','christmas','gothic','valentine','vapor'];
@@ -56,7 +160,7 @@ assert.ok(to>=from);
 // are out of scope. Review additions against the offline browser trace.
 const startup=[
   'os/char-plus.js', 'os/mcp-chat.js', 'os/shop-chat.js', 'os/snoop-chat.js',
-  'os/fx.css', 'os/fx.js', 'os/vn.css', 'os/tutorial.json', 'yw-hans.js',
+  'os/fx.css', 'os/fx.js', 'os/tutorial.json', 'yw-hans.js',
 
   'os/chat-sing.css', 'os/chat-sing.js', 'os/sing-client.js', 'yw-audio.css',
   'yw-audio.js', 'yw-call-avatar.js', 'yw-call-l2d.css', 'yw-call-l2d.js',
@@ -77,7 +181,7 @@ const startup=[
   'os/ja-reading.js', 'os/lumina/lumina-icon-256.webp',
   'os/meituan-agent.js', 'os/pet.js', 'os/pinch-view.js',
   'os/screen-chat.js', 'os/shop-agent.js', 'os/snoop.js', 'os/stk-plus.js',
-  'os/together.js', 'os/vn.js', 'os/w3d-gpu.js', 'os/write-style.css', 'os/write-style.js',
+  'os/together.js', 'os/w3d-gpu.js', 'os/write-style.css', 'os/write-style.js',
   'os/wx-liquid.css', 'os/wx-liquid.js', 'os/wx-manage.js', 'os/wx-themes.js',
   'os/wx.css', 'os/wx.js',
 
@@ -397,7 +501,18 @@ entryHtml=entryHtml.replace(styleSource,'      const pinnedSheets='+JSON.stringi
 const entryRow=['index.html',Buffer.byteLength(entryHtml),createHash('sha256').update(entryHtml).digest('hex')];
 const entryDocument=/^const ENTRY_DOCUMENT = \[[^\n]*\];$/m;
 assert.ok(entryDocument.test(patched),'Missing launch document integrity row');
-const next=patched.replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+assert.equal(patched.match(hallPins)?.length,1);
+// The controls are needed on every chat page. The scene, stylesheet and
+// optional packs remain independent of the first-visit warm-up budget.
+const stageFiles=[];
+for(const path of ['os/vn-entry.js','os/vn-art.js','os/vn.js','os/vn.css','os/vn-pack.js','os/vn-skin.js']){
+  const bytes=await readFile(new URL(path,root));
+  assert.ok(bytes.length>0 && bytes.length<256*1024,path);
+  stageFiles.push([path,bytes.length,createHash('sha256').update(bytes).digest('hex')]);
+}
+const stagePins=/^const VN_FILES = \[[^\n]*\];$/gm;
+assert.equal(patched.match(stagePins)?.length,1);
+const next=patched.replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');

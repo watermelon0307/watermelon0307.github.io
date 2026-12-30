@@ -7,6 +7,154 @@
   var W = window.WOS;
   var D = window.WarmthDesk;   // 桌面目錄：可以放上桌面的 App 與捷徑
   if (!W || !D || typeof W.adapt !== 'function') return;
+  // Home has no dependency on the much larger Settings dictionary.
+  // These strings are for fixed interface copy only, never user content.
+  const copy={
+    "正在載入桌面工具…":["正在加载桌面工具…","デスクトップを読込中…","홈 도구 불러오는 중…","Loading Home tools…"],
+    "桌面工具載入失敗，請點「＋」重試":["桌面工具加载失败，请点「＋」重试","読み込めません。「＋」を押して再試行","불러오지 못했습니다. +로 다시 시도하세요","Home tools couldn’t load. Tap + to retry."],
+    "已移除圖示。可從「＋」加回。":["已移除图标。可用「＋」加回。","削除しました。「＋」で再追加できます。","아이콘을 삭제했습니다. +로 다시 추가할 수 있습니다.","Icon removed. Use + to add it back."],
+    "聊天與陪伴":["聊天与陪伴","会話","대화","Chat"],
+    "生活":["生活","暮らし","생활","Life"],
+    "探索與遊戲":["探索与游戏","探検とゲーム","탐험과 게임","Explore & play"],
+    "芝芝":["芝芝","チーズ","치즈","CHIZU"],
+    "創作與學習":["创作与学习","創作と学習","창작과 학습","Create & learn"],
+    "系統":["系统","システム","시스템","System"],
+    "我的 App":["我的应用","自作アプリ","내 앱","My apps"],
+    "其他":["其他","その他","기타","Other"],
+    "找不到這個 App":["找不到此应用","該当するアプリはありません","앱을 찾을 수 없습니다","No matching apps"],
+    "搜尋 App":["搜索应用","アプリを検索","앱 검색","Search apps"],
+    "搜尋與 App 資料庫":["搜索与应用库","検索とライブラリ","검색 및 앱 보관함","Search and app library"],
+    "宅邸":["宅邸","邸宅","저택","Manor"],
+    "餘溫宅邸地圖":["余温宅邸地图","邸宅マップ","저택 지도","Manor map"],
+    "主題地圖":["主题地图","テーママップ","테마 지도","Theme map"],
+    "搜尋 App、角色、檔案與訊息（App 資料庫）":["搜索应用、角色、文件与消息","アプリ、キャラクター、ファイル、メッセージを検索","앱, 캐릭터, 파일, 메시지 검색","Search apps, characters, files and messages"],
+    "新增":["新增","追加","추가","Add"],
+    "新增捷徑":["添加快捷方式","ショートカットを追加","바로가기 추가","Add shortcut"],
+    "桌布":["壁纸","壁紙","배경","Wallpaper"],
+    "完成":["完成","完了","완료","Done"],
+    "第 # 頁":["第 # 页","# ページ","#페이지","Page #"],
+    "# 則通知":["# 条通知","通知 # 件","알림 #개","Notifications, #"],
+    "資料夾":["文件夹","フォルダ","폴더","Folder"],
+    "關閉資料夾":["关闭文件夹","フォルダを閉じる","폴더 닫기","Close folder"],
+    "點小組件可以改樣式":["点组件更改样式","タップで編集","위젯 편집","Tap a widget"],
+    "放開就會建立資料夾":["松开新建文件夹","離して作成","놓아서 만들기","Create folder"],
+    "放開就會放進資料夾":["松开放入文件夹","離して追加","놓아서 추가","Add to folder"],
+    "停在另一個 App 上可以建立資料夾":["悬停可建文件夹","重ねて作成","겹쳐서 만들기","Hold to group"],
+    "拖到邊緣可以換頁":["拖到边缘换页","端で移動","가장자리로 이동","Drag to edge"],
+    "天氣":["天气","天気","날씨","Weather"],
+    "依時區":["按时区","推定","추정","est."],
+    "目前位置":["当前位置","現在地","현재 위치","Here"],
+    "台北":["台北","台北","타이베이","Taipei"],
+    "北京":["北京","北京","베이징","Beijing"],
+    "上海":["上海","上海","상하이","Shanghai"],
+    "東京":["东京","東京","도쿄","Tokyo"],
+    "首爾":["首尔","ソウル","서울","Seoul"],
+    "香港":["香港","香港","홍콩","Hong Kong"],
+    "新加坡":["新加坡","シンガポール","싱가포르","Singapore"],
+    "還沒有天氣資料":["还没有天气数据","天気情報なし","날씨 정보 없음","No weather yet"],
+    "讀取中…":["读取中…","読込中…","불러오는 중…","Loading…"],
+    "天氣讀不到":["无法读取天气","取得できません","불러오기 실패","Unavailable"],
+    "天氣服務回應逾時，稍後再試":["天气服务超时，稍后再试","応答時間切れ","응답 시간 초과","Timed out"],
+    "天氣服務今天的查詢額度用完了":["今日天气额度已用完","本日の上限です","오늘 한도 도달","Daily limit hit"],
+    "連不上天氣服務":["天气服务离线","接続できません","연결할 수 없음","Offline"],
+    "天氣資料太舊了":["天气数据已过期","更新が必要です","정보 만료","Out of date"],
+    "還沒選城市":["还没选择城市","都市を未選択","도시 미선택","Pick a city"],
+    "打開天氣瓶，選你的城市":["打开天气瓶选择城市","天気の瓶で都市を選択","날씨병에서 도시 선택","Choose a city in Weather"],
+    "正在讀天氣瓶的資料":["正在读取天气","天気を確認中","날씨 확인 중","Checking weather"],
+    "點右上角重新整理，或打開天氣瓶":["点右上角刷新或打开天气瓶","右上で更新するか天気の瓶を開く","새로 고침 또는 날씨병 열기","Refresh or open Weather"],
+    "稍後再試一次":["稍后再试","後でもう一度","나중에 다시 시도","Try again later"],
+    "正在更新天氣":["正在更新天气","天気を更新中","날씨 업데이트 중","Updating weather"],
+    "重新整理天氣":["刷新天气","天気を更新","날씨 새로 고침","Refresh weather"],
+    "用目前城市":["使用当前城市","現在地を使う","현재 도시 사용","Use city"],
+    "開自動定位":["开启定位","位置を使う","자동 위치","Auto-locate"],
+    "不用自動定位，不再提示":["不用定位，不再提示","自動位置情報の案内を非表示","자동 위치 안내 숨기기","Dismiss location suggestion"],
+    "現在的城市是用時區猜的。":["当前城市按时区推测。","タイムゾーンからの推定です。","시간대로 추정한 도시입니다. ","City estimated from your time zone. "],
+    "已經允許定位，按一下就用目前城市":["已允许定位，点按使用当前城市","現在地の使用は許可済みです。タップで適用","위치가 허용되었습니다. 탭하여 현재 도시 사용","Location allowed. Tap to use your city"],
+    "按一下打開自動定位":["点按开启自动定位","タップして自動位置情報を有効にする","탭하여 자동 위치 켜기","Tap to enable automatic location"],
+    "點一下編輯":["点按编辑","タップして編集","탭하여 편집","Tap to edit"],
+    "打開天氣瓶":["打开天气瓶","天気の瓶を開く","날씨병 열기","Open Weather"],
+    "明天":["明天","明日","내일","Tomorrow"],
+    "後天":["后天","明後日","모레","In 2 days"],
+    "還沒有預報資料":["暂无预报","予報なし","예보 없음","No forecast"],
+    "新霓市（虛構）":["新霓市（虚构）","新霓市（架空）","신예시 (가상)","Neon (fiction)"],
+    "新霓市還沒開始":["新霓市尚未开始","新霓市は未開始","신예시 시작 전","City not started"],
+    "先到新霓市入住，或在天氣瓶改看真實天氣":["入住新霓市或改看真实天气","入居するか現実の天気に変更","입주 또는 실제 날씨 선택","Move in or choose real weather"],
+    "新霓市沒有預報":["新霓市暂无预报","新霓市は予報なし","가상 예보 없음","No city forecast"],
+    "晴天":["晴天","晴れ","맑음","Sunny"],
+    "多雲":["多云","曇り","구름","Cloudy"],
+    "陰天":["阴天","曇天","흐림","Overcast"],
+    "小雨":["小雨","小雨","이슬비","Drizzle"],
+    "大雨":["大雨","大雨","비","Rain"],
+    "雷雨":["雷雨","雷雨","뇌우","Storms"],
+    "下雪":["下雪","雪","눈","Snow"],
+    "起霧":["起雾","霧","안개","Fog"],
+    "大風":["大风","強風","강풍","Windy"],
+    "沙塵":["沙尘","黄砂","먼지","Dust"],
+    "日出":["日出","日の出","일출","Sunrise"],
+    "日落":["日落","日の入","일몰","Sunset"],
+    "晴朗夜晚":["晴朗夜晚","快晴の夜","맑은 밤","Clear"],
+    "雨後放晴":["雨后放晴","雨上がり","갬","Clearing"],
+    "新霓市的天氣":["新霓市的天气","新霓市の天気","신예시 날씨","City weather"],
+    "新霓市 · 虛構的城市":["新霓市 · 虚构城市","新霓市（架空）","신예시 (가상)","Neon City (fictional)"],
+    "離線":["离线","オフライン","오프라인","Offline"],
+    "那時的預報":["当时的预报","予報","예보","Forecast"],
+    "昨天":["昨天","昨日","어제","Yesterday"],
+    "更新":["更新","更新","업데이트","Updated"],
+    "高":["高","最高","최고","H"],
+    "低":["低","最低","최저","L"],
+    "小組件":["小组件","ウィジェット","위젯","Widgets"]
+  };
+  let language=-1, dayFormat, lastDay, dayLine;
+  const text=key=>language>0 && Object.hasOwn(copy,key) ? copy[key][language-1] || key : key;
+  function changeLanguage() {
+    const next=D.languageIndex?.()??0;
+    if (language===next) return false;
+    language=next;
+    const code=D.locale?.()||'zh-Hant';
+    document.documentElement.lang=code;
+    lastDay=null;
+    try {
+      dayFormat=language>1 && new Intl.DateTimeFormat(code,{weekday:'short',month:'short',day:'numeric'});
+    } catch {dayFormat=null;}
+    return true;
+  }
+  function dateLine(d) {
+    if(!dayFormat)return '';
+    const day=d.getFullYear()*512+d.getMonth()*32+d.getDate();
+    if(day!==lastDay) {dayLine=dayFormat.format(d);lastDay=day;}
+    return dayLine;
+  }
+  function weather(wx,v,edit) {
+    wx.guessLabel=text('依時區');
+    wx.dismiss=text('不用自動定位，不再提示');
+    if(!language)return;
+    const t=text, T=wx.city;
+    // A typed city keeps its own spelling. Only translate system guesses.
+    if(v.guess || v.src==='neon' || !v.city || T==='目前位置')wx.city=t(T);
+    for(const field of ['et','es','syncLabel','hintText','name','fcNote'])wx[field]=t(wx[field]);
+    if(v.src==='neon')wx.big=t(wx.big);
+    const time=s=>s.replace(/^昨天 /,t('昨天')+' ');
+    function status(s) {
+      const value=t(s||'');
+      return time(value)
+        .replace(/^高 (.+°) 低 (.+°)$/,t('高')+' $1 '+t('低')+' $2')
+        .replace(/^即時天氣 · (.+) 更新$/,(_,at)=>t('更新')+' '+time(at))
+        .replace(/^離線 · (?:最後更新 )?(.+?)(（顯示那時的預報）)?$/,(_,at,fc)=>
+          t('離線')+' · '+time(t(at))+(fc?' · '+t('那時的預報'):''));
+    }
+    wx.sub=status(v.sub);
+    wx.hintLabel=t('現在的城市是用時區猜的。')+t(v.granted?'已經允許定位，按一下就用目前城市':'按一下打開自動定位');
+    if(wx.fc.length){
+      const days=['','日一二三四五六','日月火水木金土','일월화수목금토',['Su','Mo','Tu','We','Th','Fr','Sa']][language];
+      wx.fc=wx.fc.map(row=>{
+        const idx='日一二三四五六'.indexOf(row.t.slice(1));
+        return {...row,t:row.t.startsWith('週')&&idx>=0?days[idx]:t(row.t)};
+      });
+    }
+    return [t('天氣'),wx.has ? [wx.city,wx.name,v.temp!=null?v.temp+'°':'',status(v.line||v.sub)].filter(Boolean).join(' ')
+      : wx.et+', '+wx.es,edit?t('點一下編輯'):wx.has?t('打開天氣瓶'):''].filter(Boolean).join(', ');
+  }
+  changeLanguage();
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function solid(c) { var m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c || '#CFE0FF'; var p = m[1].split(','); return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; }
 
@@ -33,15 +181,111 @@
       }
     }
     refreshWidgets();
-    inst.openDesk = function (tab) { import('./desk/panel.mjs').then(function (m) { m.open(inst, W, tab); }).catch(function () { W.toast('現在打不開，請稍後再試'); }); };
+    // Public modules can outlive a tap. A late download must not open a
+    // picker or restore an old arrangement over another page or account.
+    const requests=new Map(), attempts=new Map();
+    const modules={
+      panel:n=>n?import('./desk/panel.mjs#retry-'+n):import('./desk/panel.mjs'),
+      picker:n=>n?import('./desk/picker.mjs#retry-'+n):import('./desk/picker.mjs'),
+      folders:n=>n?import('./desk/folders.mjs#retry-'+n):import('./desk/folders.mjs')
+    };
+    function part(name) {
+      if(requests.has(name))return requests.get(name);
+      let timer;
+      const n=attempts.get(name)||0;
+      const limit=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('desktop_timeout')),12000);});
+      const task=Promise.race([modules[name](n),limit]).catch(error=>{
+        requests.delete(name);
+        attempts.set(name,n+1);
+        throw error;
+      }).finally(()=>clearTimeout(timer));
+      requests.set(name,task);
+      return task;
+    }
+    let deskActive=true, openingDesk, deskVisit=0;
+    function deskReady(owner,epoch) {
+      return root.isConnected && deskActive && epoch===deskVisit && W.isCurrentProfile?.()!==false && W.draftOwner?.()===owner;
+    }
+    function clearOpening(ticket){
+      if(ticket!==openingDesk||!ticket)return;
+      clearTimeout(ticket.timer);
+      clearTimeout(ticket.wait);
+      ticket.wake?.(false);
+      ticket.note.remove();
+      root.classList.remove('hl-wait');
+      openingDesk=null;
+    }
+    W.onVisibility?.(shown=>{
+      deskActive=shown;
+      if(!shown){deskVisit++;clearOpening(openingDesk);}
+      else openingDesk?.wake?.(true);
+    });
+    function cancelOpening(){
+      if(openingDesk){deskVisit++;clearOpening(openingDesk);}
+    }
+    document.addEventListener('keydown',e=>{
+      if(openingDesk && !e.isComposing && e.key==='Escape'){
+        e.preventDefault();
+        cancelOpening();
+      }
+    });
+    document.addEventListener('wos:home-library',()=>{if(root.hasAttribute('data-wos-home-library'))cancelOpening();});
+    async function chooser(){
+      const ui=await part('picker');
+      if(await ui.css()===false)throw Error('desktop_style');
+      return ui;
+    }
+    // On Back the shell can paint Home two frames before resuming it.
+    // Accept a tap on the revealed surface, never one behind an app.
+    function revealing() {
+      const flags=document.documentElement.classList;
+      return !document.hidden && flags.contains('wos-covered') && !flags.contains('wos-home-obscured');
+    }
+    inst.openDesk=function(tab) {
+      if(openingDesk){openingDesk.tab=tab;return openingDesk.task;}
+      const owner=W.draftOwner?.(), epoch=deskVisit;
+      if(!deskReady(owner,epoch) && !revealing())return;
+      if(document.querySelector('.dk:not(.out):not([hidden])'))return;
+      const ticket={tab,note:document.createElement('div')};
+      openingDesk=ticket;
+      root.classList.add('hl-wait');
+      ticket.timer=setTimeout(()=>{
+        if(!deskReady(owner,epoch) || openingDesk!==ticket)return;
+        ticket.note.setAttribute('role','status');
+        ticket.note.className='hl-loading';
+        ticket.note.textContent=text('正在載入桌面工具…');
+        document.body.appendChild(ticket.note);
+      },350);
+      const ready=deskActive?Promise.resolve(true):new Promise(resolve=>{
+        ticket.wake=resolve;
+        ticket.wait=setTimeout(()=>resolve(false),220);
+      });
+      ticket.task=ready.then(async shown=>{
+        if(!shown || openingDesk!==ticket || !deskReady(owner,epoch))return;
+        const [panel,ui]=await Promise.all([part('panel'),chooser()]);
+        if(openingDesk!==ticket || !deskReady(owner,epoch))return;
+        panel.open(inst,W,ticket.tab,ui);
+      }).catch(()=>{
+        if(openingDesk===ticket && deskReady(owner,epoch))W.toast(text('桌面工具載入失敗，請點「＋」重試'));
+      }).finally(()=>clearOpening(ticket));
+      return ticket.task;
+    };
     // 拿掉一個圖示：底下說一聲，可以復原
-    inst.removed = function (n, was) { import('./desk/picker.mjs').then(function (m) { m.snack(m.T('gone', { n: n }), m.T('undo'), function () { inst.deskUndo(was); }); }).catch(function () { /* 只是少一行提示 */ }); };
+    inst.removed=function(n,was) {
+      const owner=W.draftOwner?.(), epoch=deskVisit;
+      chooser().then(m=>{
+        if(!deskReady(owner,epoch))return;
+        m.snack(m.T('gone',{n}),m.T('undo'),()=>{
+          if(deskReady(owner,deskVisit) && inst.deskUndo(was)===false)W.toast(m.T('changed'));
+        });
+      }).catch(()=>{if(deskReady(owner,epoch))W.toast(text('已移除圖示。可從「＋」加回。'));});
+    };
     // 聊天組合包（2026-12）：原本桌面上有信箱、電話等，第一次打開時說一聲去哪裡取得，只說一次
     try {
       var lay = D.stored(), had = lay && (+lay.sc || 0) < 2 && D.ids(lay).some(function (id) { return D.PACKS.talkpack.indexOf(id) >= 0; });
       if (had && D.got().indexOf('phone') < 0 && !localStorage.getItem('warmth.home.pack')) {
         localStorage.setItem('warmth.home.pack', '1');
-        import('./desk/picker.mjs').then(function (m) { m.snack(m.T('moved'), m.T('pack.go'), function () { W.go('Market.html#talkpack'); }, 9000); }).catch(function () { /* 只是少一行提示 */ });
+        chooser().then(function (m) { m.snack(m.T('moved'), m.T('pack.go'), function () { W.go('Market.html#talkpack'); }, 9000); }).catch(function () { /* 只是少一行提示 */ });
       }
     } catch (e) { /* 讀不到排版 */ }
     // 平板、電腦的虛擬桌面可以放哪些 App：就是這份 A 表裡有自己頁面的那些（不帶 #、? 的入口），交給外殼；
@@ -49,12 +293,12 @@
     // A link can point inside an app. Never add those aliases as separate
     // resident windows. Resolve the current name and availability on demand.
     inst.searchLinks = function () {
-      var entries = [], hidden = inst.offHome();
+      var entries = [], hidden = inst.offHome(), shortcut=D.shortcuts?.()||D.app;
       var ids = new Set(Object.keys(inst.A).concat(Object.keys(D.SC || {})));
       ids.forEach(function (id) {
         var descriptor = inst.A[id] || D.SC[id];
         if (hidden[id] || !descriptor || !String(descriptor.href || '').includes('#')) return;
-        var entry = app(id);
+        var entry = inst.A[id]||shortcut(id);
         if (entry && entry.href) entries.push({id:id, name:entry.n, href:entry.href, keys:[id,descriptor.n,entry.k].join(' ')});
       });
       return entries;
@@ -85,7 +329,7 @@
     let folderPending;
     inst.loadFolderDrag=()=>{
       if(inst.pressFolder || folderPending)return;
-      folderPending=import('./desk/folders.mjs').then(({press})=>{
+      folderPending=part('folders').then(({press})=>{
         if(!root.isConnected)return;
         inst.pressFolder=press;
         if(inst.state.fo)inst.setState({});
@@ -93,37 +337,74 @@
         if(root.isConnected && inst.state.fo)inst.flash('暫時無法拖曳，可點「移出 App」');
       }).finally(()=>{folderPending=null;});
     };
-    import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
-      const key='warmth.home.labels.v1';
-      const read=()=>{
-        try {
-          const value=JSON.parse(localStorage.getItem(key));
-          if(value&&typeof value==='object'&&!Array.isArray(value))return value;
-        }catch{}
-        return {};
-      };
+    inst.homeText=text;
+    inst.homeDate=dateLine;
+    inst.homeWeather=weather;
+    const key='warmth.home.labels.v1';
+    const read=()=>{
+      try {
+        const value=JSON.parse(localStorage.getItem(key));
+        if(value&&typeof value==='object'&&!Array.isArray(value))return value;
+      }catch{}
+      return {};
+    };
+    const names=Object.create(null);
+    function applyNames() {
       const labels=read();
       let changed=false;
-      const names={};   // 原本的名字：改名時留空就用回它
-      for(const id of Object.keys(inst.A))names[id]=inst.A[id].n;
-      for(const [id,name] of Object.entries(labels)){
-        if(Object.hasOwn(inst.A,id)&&typeof name==='string'&&name.trim()&&inst.A[id].n!==name.slice(0,20)){
-          inst.A[id].n=name.slice(0,20);
-          changed=true;
+      for(const id of Object.keys(inst.A)){
+        const app=inst.A[id];
+        if(!Object.hasOwn(names,id)){
+          names[id]=app.n;
+          if(D.title?.(id,'',4))app.k=((app.k||'')+' '+app.n+' '+D.title(id,app.n,4)).trim();
         }
+        const label=labels[id];
+        if(id.startsWith('my_') && !label)continue;
+        const next=typeof label==='string' && label.trim() ? label.slice(0,20)
+          : D.title?.(id,names[id],language)||names[id];
+        if(app.n!==next){app.n=next;changed=true;}
       }
-      // 改過的名稱也告訴外殼：視窗標題、最近使用、拖曳列跟主畫面同一個名字（來源仍只有 warmth.home.labels.v1）
-      const publish=()=>{
-        const map={};
-        for(const [id,name] of Object.entries(read())){
-          const href=Object.hasOwn(inst.A,id)&&inst.A[id].href;
-          const page=typeof href==='string'&&href.split(/[?#]/)[0].replace(/^.*\//,'').replace(/(\.dc)?\.html$/,'');
-          if(page&&typeof name==='string'&&name.trim()&&!map[page])map[page]=name.trim().slice(0,20);
-        }
-        try{window.parent!==window&&window.parent.WarmthOS?.setAppNames?.(map);}catch{}
-      };
+      return changed;
+    }
+    // 改過的名稱也告訴外殼：視窗標題、最近使用、拖曳列跟主畫面同一個名字（來源仍只有 warmth.home.labels.v1）
+    const publish=()=>{
+      if(W.isCurrentProfile?.()===false)return;
+      const map=Object.create(null);
+      for(const [id,name] of Object.entries(read())){
+        const href=Object.hasOwn(inst.A,id)&&inst.A[id].href;
+        const page=typeof href==='string'&&href.split(/[?#]/)[0].replace(/^.*\//,'').replace(/(\.dc)?\.html$/,'');
+        if(page&&typeof name==='string'&&name.trim()&&!map[page])map[page]=name.trim().slice(0,20);
+      }
+      // Subpage shortcuts cannot rename the containing app.
+      if(language)for(const [id,app] of Object.entries(inst.A)){
+        if(id.startsWith('sc_') || !D.title?.(id,'',language))continue;
+        const page=/^([\w-]+)(?:\.dc)?\.html$/.exec(app.href)?.[1];
+        if(page && !map[page])map[page]=app.n;
+      }
+      try{window.parent!==window&&window.parent.WarmthOS?.setAppNames?.(map);}catch{}
+    };
+    const initial=applyNames();
+    publish();
+    if(initial || language)inst.setState({});
+    // Clearing a custom name restores the localized default. Never write
+    // a translation back to the stored layout or a user's folder.
+    function localize(event) {
+      if(W.isCurrentProfile?.()===false)return;
+      const changed=changeLanguage();
+      if(!changed && event?.type!=='storage')return;
+      if(applyNames()||changed)inst.setState({});
+      topLabels();
       publish();
-      if(changed)inst.setState({});
+      catalogSync();
+    }
+    window.addEventListener('storage',event=>{
+      if(!event.key || /(^|:)warmth\.(?:lang|home\.labels\.v1)$/.test(event.key))localize(event);
+    });
+    document.addEventListener('warmth:lang',localize);
+    document.addEventListener('wos:shown',localize);
+    window.addEventListener('languagechange',localize);
+    import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
+
       inst.canHoldMenu=g=>g.node && (g.wid || g.id && (Object.hasOwn(inst.A,g.id)||Object.hasOwn(inst.state.F,g.id)));
       function pressed(node) {
         clearTimeout(inst.lpT);
@@ -178,6 +459,7 @@
             app.n=name||D.item(id)?.n0||names[id]||app.n;
             inst.setState({});
             publish();
+            catalogSync();
           }},
           {label:'更換圖示',icon:'◇',hidden:!window.WarmthIcons?.APPS[id],run:()=>W.go('IconStudio.html?app='+id,node)},
           {label:'移動',children:[
@@ -265,6 +547,14 @@
     function readTops() { try { tops = JSON.parse(localStorage.getItem('warmth.home.top')) || {}; } catch (e) { tops = {}; } }
     readTops();
     window.addEventListener('storage', function (e) { if (!e.key || e.key === 'warmth.home.top') { readTops(); sync(); } });
+    function topLabels(){
+      map.lastChild.data=text('宅邸');
+      map.setAttribute('aria-label',text('餘溫宅邸地圖'));
+      themes.setAttribute('aria-label',text('主題地圖'));
+      btn.setAttribute('aria-label',text('搜尋 App、角色、檔案與訊息（App 資料庫）'));
+      shortcut.setAttribute('aria-label',text('小組件'));
+    }
+    topLabels();
     var pinned=false;
     function pin(){
       try{
@@ -291,23 +581,25 @@
     pane.className = 'hl-pane'; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-modal','true'); pane.setAttribute('aria-label', '搜尋與 App 資料庫'); pane.hidden = true;
     root.appendChild(pane);
 
-    function tile(id) {
-      var a = app(id); if (!a || (!a.href && id !== 'phone') || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用中心取得的）不列出來
+    function tile(id,shortcut) {
+      var a = inst.A[id]||shortcut(id); if (!a || (!a.href && id !== 'phone') || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用中心取得的）不列出來
       var col = solid(a.glow);
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
     var off = {}, lastLayout;
     function build() {
       off = inst.offHome ? inst.offHome() : {};
+      const shortcut=D.shortcuts?.()||D.app;
+      pane.setAttribute('aria-label',text('搜尋與 App 資料庫'));
       var used = {}, html = '', header = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" aria-label="搜尋 App" spellcheck="false" autocorrect="off" autocapitalize="none" maxlength="96" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div>';
       D.groups().forEach(function (g) {
         if (g[0] === 'pick') return;   // 「常加的」是給「＋」用的，這裡照用途分就好
-        var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');
-        if (t) html += '<section class="hl-g" data-g="' + g[0] + '"><h4>' + g[1] + '</h4><div class="hl-grid">' + t + '</div></section>';
+        var t = g[2].map(function (id) { used[id] = 1; return tile(id,shortcut); }).join('');
+        if (t) html += '<section class="hl-g" data-g="' + g[0] + '"><h4>' + esc(text(g[1])) + '</h4><div class="hl-grid">' + t + '</div></section>';
       });
-      var rest = Object.keys(inst.A).filter(function (id) { return !used[id] && inst.A[id] && inst.A[id].href && !/^tel:/.test(inst.A[id].href); }).map(tile).join('');
-      if (rest) html += '<section class="hl-g" data-g="other"><h4>其他</h4><div class="hl-grid">' + rest + '</div></section>';
-      html += '<p class="hl-none">找不到這個 App</p>';
+      var rest = Object.keys(inst.A).filter(function (id) { return !used[id] && inst.A[id] && inst.A[id].href && !/^tel:/.test(inst.A[id].href); }).map(id=>tile(id,shortcut)).join('');
+      if (rest) html += '<section class="hl-g" data-g="other"><h4>' + text('其他') + '</h4><div class="hl-grid">' + rest + '</div></section>';
+      html += '<p class="hl-none">' + text('找不到這個 App') + '</p>';
       const scroll = pane.querySelector('.hl-scroll'), top = pane.querySelector('.hl-top');
       // Reuse only app tiles, after checking every name, icon and visibility
       // rule again. Always replace the search field so a late lookup or
@@ -321,6 +613,9 @@
         lastLayout = html;
       }
       var input = pane.querySelector('input');
+      input.placeholder=text('搜尋 App');
+      input.setAttribute('aria-label',input.placeholder);
+      pane.querySelector('.hl-close').textContent=text('完成');
       var fold = window.top.WarmthSearch?.fold || function(s){return s.normalize('NFKC').toLowerCase();};
       var groups = Array.from(pane.querySelectorAll('.hl-g'),g=>({
         g, tiles:Array.from(g.querySelectorAll('.hl-app'),b=>({b,name:b.textContent,key:fold(b.getAttribute('data-n'))}))
@@ -476,6 +771,8 @@
       '.hl-atlas,.hl-btn{position:absolute;right:18px;top:42px;z-index:30;width:36px;height:36px;border:0;border-radius:18px;display:flex;align-items:center;justify-content:center;color:var(--hw-sub,var(--wk-ink-2));cursor:pointer;',
       ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px var(--hsc,rgba(30,44,62,.4))}',
       '.hl-atlas{right:62px}',
+      'html[lang="en"] .hl-btn.hl-manor{font-size:12px;letter-spacing:.2px}',
+      '.hl-wait .addt{opacity:.58;cursor:progress}.hl-loading{position:fixed;bottom:calc(116px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);max-width:90%;padding:10px 16px;border-radius:20px;background:var(--wk-surface,#fff);color:var(--wk-ink,#223);box-shadow:0 4px 18px #0002;pointer-events:none;z-index:180;white-space:nowrap;font-size:14px}',
       '.hl-btn.hl-manor{left:18px;right:auto;width:78px;gap:5px;font-size:13px;font-weight:600;letter-spacing:1px}',
       '.hl-btn.hl-widgets{left:18px;right:auto;top:102px;width:44px;height:44px;border-radius:50%}',
       '.hl-atlas[hidden],.hl-btn[hidden]{display:none}',

@@ -134,10 +134,32 @@ try {
     db.run("UPDATE memories SET character_id='someone' WHERE id='x10'");
     const after=(await V.search(cid,query,opts)).map(h=>h.id);
     const bulk={reads,before,after};
-    return {bulk,privacy,indexed,indexedRequests,skipped,results,note,used,
+    // One valid memory remains. Automatic recall must observe the same
+    // character-specific cooldown as the keyword path, including a warm index.
+    const key='mem:cool:'+cid;
+    const at=V._app().now().getTime();
+    const read=async()=>{
+      let select;
+      const text=await V.note(V._app(),{id:cid},conv,hist,{onReady:(_,pick)=>{select=pick;}});
+      return [text.includes(phrases[11]),!!V.lastNote(cid)?.lines.some(line=>line.includes(phrases[11])),
+        select?.()?.evidence.some(item=>item.id==='x11')??false];
+    };
+    db.setSetting('mem:cool:another-reader',{x11:at+864e5});
+    const visible=await read();
+    db.setSetting(key,{x11:at+864e5});
+    const muted=await read();
+    const manual=(await V.search(cid,query,opts)).some(h=>h.id==='x11');
+    db.setSetting(key,{x11:at-1});
+    const expired=await read();
+    db.setSetting(key,{});
+    const restoredNote=await read();
+    const cooldown={visible,muted,manual,expired,restoredNote};
+    return {cooldown,bulk,privacy,indexed,indexedRequests,skipped,results,note,used,
       hits:hits.map(h=>[h.via,h.id]),local:second.map(h=>[h.via,h.id]),cancelled,other:calls};
   });
   console.log('Embedding query counts',JSON.stringify(result));
+  const included=[true,true,true];
+  assert.deepEqual(result.cooldown,{visible:included,muted:[false,false,false],manual:true,expired:included,restoredNote:included});
   assert.equal(result.indexed.msg,3);
   assert.equal(result.indexed.api,3);
   assert.deepEqual(result.results,Array(8).fill(0));

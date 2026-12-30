@@ -32,7 +32,308 @@
 <script src="chat-err.js"></script><!-- AI 回覆沒送出時的錯誤卡 -->
 <script src="chat-reveal.js"></script><script src="chat-scroll.js"></script><!-- 自動捲動：送出跳到最新、停在最新就跟著、看舊訊息時「↓ N 則新訊息」 -->
 <link rel="stylesheet" href="chat-locale.css">
-<script src="i18n.js"></script>
+<script data-chat-locale="os/i18n.js">
+(function (root) {
+  'use strict';
+  if (root && root.document && root.WarmthI18n) return;   // 模組也會載這支：留著第一份，頁面自己補的字才不會不見
+  var KEY = 'warmth.lang';
+  var LANGS = [
+    { code: 'zh-Hans', label: '简体中文' },
+    { code: 'zh-Hant', label: '繁體中文' },
+    { code: 'ja', label: '日本語' },
+    { code: 'ko', label: '한국어' },
+    { code: 'en', label: 'English' }
+  ];
+  var CODES = LANGS.map(function (l) { return l.code; });
+
+  // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
+  function five(hant, hans, ja, ko, en) {
+    return { 'zh-Hant': hant, 'zh-Hans': hans, ja: ja, ko: ko, en: en };
+  }
+  var DICT = {
+    'gcall.entry': { 'zh-Hant':"群通話", 'zh-Hans':"群通话", 'ja':"グループ通話", 'ko':"그룹 통화", 'en':"Group call" },
+    'gcall.voice': { 'zh-Hant':"群語音通話", 'zh-Hans':"群语音通话", 'ja':"グループ音声通話", 'ko':"그룹 음성 통화", 'en':"Group voice call" },
+    'gcall.video': { 'zh-Hant':"群視訊通話", 'zh-Hans':"群视频通话", 'ja':"グループビデオ通話", 'ko':"그룹 영상 통화", 'en':"Group video call" },
+    'gcall.start': { 'zh-Hant':"開始通話", 'zh-Hans':"开始通话", 'ja':"通話を始める", 'ko':"통화 시작", 'en':"Start call" },
+    'gcall.hang': { 'zh-Hant':"掛斷", 'zh-Hans':"挂断", 'ja':"終了", 'ko':"끊기", 'en':"Hang up" },
+    'gcall.more': { 'zh-Hant':"繼續聊", 'zh-Hans':"继续聊", 'ja':"続ける", 'ko':"계속", 'en':"Keep going" },
+    'gcall.paused': { 'zh-Hant':"通話暫停中", 'zh-Hans':"通话已暂停", 'ja':"通話を一時停止中", 'ko':"통화 일시 중지", 'en':"Call paused" },
+    'gcall.lines': { 'zh-Hant':"逐字稿", 'zh-Hans':"逐字稿", 'ja':"文字起こし", 'ko':"대화 기록", 'en':"Transcript" },
+    'gcall.usage': { 'zh-Hant':"每一輪會用掉", 'zh-Hans':"每一轮会用掉", 'ja':"1 ラウンドの使用量", 'ko':"한 차례 사용량", 'en':"Used per round" },
+    'gcall.local': { 'zh-Hant':"鏡頭只在這台裝置預覽", 'zh-Hans':"镜头只在这台设备预览", 'ja':"カメラはこの端末のプレビューだけ", 'ko':"카메라는 이 기기에서만 미리보기", 'en':"Your camera stays on this device" },
+    'group.new.quiet': five("直接建立會等你先發言，不會生成開場白。", "直接创建会等你先发言，不会生成开场白。", "すぐに作成すると、自分で話し始めるまで挨拶は生成されません。", "바로 만들면 먼저 말할 때까지 인사말을 생성하지 않습니다.", "Quick start waits for your first message without generating an introduction."),
+    'group.new.title': five("讓一位角色開場", "让一位角色开场", "最初の一言を任せる", "첫마디를 캐릭터에게 맡기기", "Let one character start"),
+    'group.new.cost': five("建群後用目前的群聊模型生成一句，可能用到額度。", "建群后用当前的群聊模型生成一句，可能用到额度。", "作成後、グループのモデルで一言だけ生成します。利用枠を消費する場合があります。", "그룹 생성 후 현재 모델로 한마디를 만듭니다. 사용량이 차감될 수 있습니다.", "After creation the group model writes one line. This may use your quota."),
+    'group.new.demo': five("設定模型後才能用 AI 開場，也可以先自己發言。", "设置模型后才能用 AI 开场，也可以先自己发言。", "AI の挨拶にはモデルの設定が必要です。自分から話し始めることもできます。", "AI 인사말을 쓰려면 모델을 설정하세요. 직접 대화를 시작할 수도 있습니다.", "Select a model for an AI introduction, or start the conversation yourself."),
+    'group.new.mention': five("點名回覆需要你先提到角色，不會自動開場。", "点名回复需要你先提到角色，不会自动开场。", "指名モードでは、相手の名前を呼ぶまで発言しません。", "지목 모드에서는 먼저 이름을 불러야 합니다.", "In mentions mode, characters wait until you name them."),
+    'group.new.first': five("開場角色", "开场角色", "最初に話すメンバー", "먼저 말할 캐릭터", "First speaker"),
+    'group.new.next': five("定時活動從下一個設定時段開始，不補跑。", "定时活动从下一个设置时段开始，不补跑。", "定期活動は次の予定時刻から始まります。過去の分は実行されません。", "정기 활동은 다음 예약 시간부터 시작하며 지난 시간은 건너뜁니다.", "Scheduled activities begin at the next time slot. Earlier slots are skipped."),
+    'group.new.busy': five("正在建立…", "正在创建…", "作成中…", "만드는 중…", "Creating…"),
+    'group.new.fail': five("未確認是否建立。請核對列表，或用原設定重試。", "未确认是否创建。请核对列表，或用原设置重试。", "作成を確認できません。一覧を確認するか、同じ設定で再試行してください。", "생성 여부를 확인할 수 없습니다. 목록을 확인하거나 같은 설정으로 재시도하세요.", "Creation is unconfirmed. Check the list or retry with the same settings."),
+    'group.new.owner': five("帳號已變更，請重新開啟群聊。", "账号已更改，请重新打开群聊。", "アカウントが変更されました。グループを開き直してください。", "계정이 변경되었습니다. 그룹을 다시 여세요.", "Account changed. Reopen group chat."),
+    'group.new.existing': five("已建立這個群組，正在開啟。", "已创建这个群组，正在打开。", "作成済みのグループを開いています。", "이미 만든 그룹을 엽니다.", "Opening the existing group."),
+    'group.new.empty': five("目前沒有能加入群聊的角色。請先新增角色，或到角色頁確認互動權限。", "目前没有能加入群聊的角色。请先添加角色，或到角色页确认互动权限。", "参加できるキャラクターがいません。追加するか、プロフィールで参加設定をご確認ください。", "참여 가능한 캐릭터가 없습니다. 캐릭터를 추가하거나 프로필에서 참여 권한을 확인하세요.", "No characters are available. Add a character or check group permissions on their profile."),
+    'group.new.updating': five("正在更新成員…", "正在更新成员…", "メンバーを更新中…", "참여자를 업데이트하는 중…", "Updating members…"),
+    'group.new.stale': five("成員或權限有變更，請重新選擇。", "成员或权限有变更，请重新选择。", "メンバーまたは権限に変更があります。選び直してください。", "참여자 또는 권한이 변경되었습니다. 다시 선택하세요.", "Members or permissions changed. Select again."),
+    'group.new.unconfirmed': five("未收到更新結果，請先核對群組成員。", "未收到更新结果，请先核对群组成员。", "更新を確認できませんでした。メンバー一覧をご確認ください。", "업데이트를 확인할 수 없습니다. 참여자 목록을 확인하세요.", "Update unconfirmed. Check the member list before retrying."),
+    'group.new.none': five("暫時沒有其他能邀請的角色", "暂时没有其他能邀请的角色", "他に招待できるキャラクターがいません", "초대할 수 있는 다른 캐릭터가 없습니다", "No other characters are available"),
+    'group.new.history': five("邀請不會生成訊息。新成員參與回覆時，只讀取加入後的聊天與記憶。群規、公告與世界設定仍共用。", "邀请不会生成消息。新成员参与回复时，只读取加入后的聊天与记忆。群规、公告与世界设定仍共享。", "招待しても返信は生成されません。新メンバーが参加する返信には、参加後の会話と記憶だけが使われます。ルール、お知らせ、世界設定は共有されます。", "초대만으로 답변을 생성하지 않습니다. 새 참여자가 답할 때는 참여 이후 대화와 기억만 사용합니다. 규칙, 공지 및 세계 설정은 공유됩니다.", "Invites generate no replies. When a new member takes part, only chat and memories from after they joined are used. Group rules, announcements and world settings stay shared."),
+    'group.new.ties': five("群內關係與稱呼", "群内关系与称呼", "グループ内の関係と呼び方", "그룹 관계와 호칭", "Group relationships"),
+    'group.new.local': five("只影響這個群。每次設定一個方向，空白欄位沿用角色原設定。共同生成時，模型會看到參與發言角色的設定。", "只影响这个群。每次设置一个方向，空白字段沿用角色原设置。共同生成时，模型会看到参与发言角色的设置。", "このグループだけの設定です。一方向ずつ設定し、空欄は元の設定を使います。共同生成時は発言キャラの設定をモデルで共有します。", "이 그룹에서만 적용됩니다. 각 방향을 따로 설정하며 빈칸은 기존 설정을 따릅니다. 함께 생성할 때는 모델이 발언 캐릭터의 설정을 봅니다.", "Only this group uses these settings. Set one direction at a time. Blank fields keep the original values. In shared replies the model sees all participating speakers’ settings."),
+    'group.new.add': five("新增關係", "新增关系", "関係を追加", "관계 추가", "Add relationship"),
+    'group.new.person': five("角色", "角色", "キャラクター", "캐릭터", "Speaker"),
+    'group.new.who': five("對象", "对象", "相手", "대상", "To"),
+    'group.new.ownerName': five("我（群主）", "我（群主）", "自分（グループ主）", "나 (그룹 소유자)", "Me (group owner)"),
+    'group.new.about': five("角色眼中的對方", "角色眼中的对方", "相手のことをどう思う？", "이 캐릭터가 본 상대", "How the speaker sees them"),
+    'group.new.nickname': five("角色怎麼稱呼對方", "角色怎么称呼对方", "相手の呼び方", "상대를 부르는 호칭", "How they address them"),
+    'group.new.example': five("例：星圖社的學姐", "例：星图社的学姐", "例：天文部の先輩", "예시 • 천문 동아리 선배", "E.g. my astronomy club mentor"),
+    'group.new.save': five("儲存設定", "保存设置", "設定を保存", "설정 저장", "Save"),
+    'group.new.apply': five("加入群組草稿", "加入群组草稿", "下書きに追加", "그룹 초안에 적용", "Apply to draft"),
+    'group.new.remove': five("移除此設定", "移除此设置", "設定を削除", "설정 지우기", "Remove setting"),
+    'group.new.conflict': five("請選擇不同的人。已有相同方向時，請編輯原本的設定。", "请选择不同的人。已有相同方向时，请编辑原本的设置。", "異なる相手を選択してください。設定済みの関係は一覧から編集できます。", "다른 사람을 선택하세요. 이미 설정했다면 기존 항목을 수정하세요.", "Choose a different person. For an existing pair, edit its entry."),
+    'group.new.missing': five("請填寫關係或稱呼。", "请填写关系或称呼。", "関係または呼び方を入力してください。", "관계 또는 호칭을 입력하세요.", "Enter a relationship or a form of address."),
+    'group.new.saved': five("已儲存群內設定", "已保存群内设置", "グループ設定を保存しました", "그룹 설정을 저장했습니다", "Group settings saved"),
+    'group.new.saving': five("正在儲存…", "正在保存…", "保存中…", "저장 중…", "Saving…"),
+    'group.new.keep': five("儲存失敗，請核對成員和設定後重試。", "保存失败，请核对成员和设置后重试。", "保存できません。メンバーと設定を確認してください。", "저장되지 않았습니다. 참여자와 설정을 확인하세요.", "Couldn’t save. Check the members and settings."),
+    'group.new.blocked': five("已停用群聊或暫停互動的角色不能加入。", "已停用群聊或暂停互动的角色不能加入。", "グループ参加を許可していない、または休止中のキャラクターは参加できません。", "그룹 채팅을 끄거나 일시 정지한 캐릭터는 참여할 수 없습니다.", "Paused characters and those with group access disabled cannot join."),
+    'group.new.setting': five("這是本機角色群的設定，不會公開或邀請真人。", "这是本地角色群的设置，不会公开或邀请真人。", "端末上のグループ設定です。公開も他のユーザーへの招待も行いません。", "로컬 캐릭터 그룹의 설정입니다. 공개되거나 다른 사용자에게 초대가 전송되지 않습니다.", "These are local character group settings. Nothing is published and no people are invited."),
+    'find.apps': { 'zh-Hant':"App", 'zh-Hans':"App", ja:"アプリ", ko:"앱", en:"Apps" },
+    'find.roles': { 'zh-Hant':"角色", 'zh-Hans':"角色", ja:"キャラ", ko:"인물", en:"Roles" },
+    'find.files': { 'zh-Hant':"檔案", 'zh-Hans':"文件", ja:"ファイル", ko:"파일", en:"Files" },
+    'find.messages': { 'zh-Hant':"訊息", 'zh-Hans':"消息", ja:"会話", ko:"메시지", en:"Chats" },
+    'find.tasks': { 'zh-Hant':"待辦", 'zh-Hans':"待办", ja:"タスク", ko:"할 일", en:"Tasks" },
+    'find.taskHint': { 'zh-Hant':"只搜尋你建立或另存的待辦標題。備註不參與搜尋。", 'zh-Hans':"只搜索你创建或另存的待办标题。备注不参与搜索。", ja:"自分で作成またはコピーしたタスクの件名を検索します。メモは対象外です。", ko:"직접 만들거나 복사한 할 일의 제목만 검색해요. 메모는 제외돼요.", en:"Search titles of tasks you added or copied. Notes are excluded." },
+    'find.taskStatus': { 'zh-Hant':"待辦狀態", 'zh-Hans':"待办状态", ja:"タスクの状態", ko:"할 일 상태", en:"Task status" },
+    'find.taskAny': { 'zh-Hant':"不限", 'zh-Hans':"不限", ja:"すべて", ko:"전체", en:"Any" },
+    'find.taskOpen': { 'zh-Hant':"未完成", 'zh-Hans':"未完成", ja:"未完了", ko:"미완료", en:"Open" },
+    'find.taskDone': { 'zh-Hant':"已完成", 'zh-Hans':"已完成", ja:"完了", ko:"완료", en:"Done" },
+    'find.taskDue': { 'zh-Hant':"到期", 'zh-Hans':"到期", ja:"期限", ko:"기한", en:"Due" },
+    'find.taskNone': { 'zh-Hant':"無期限", 'zh-Hans':"无期限", ja:"期限なし", ko:"기한 없음", en:"No due date" },
+    'find.taskAdded': { 'zh-Hant':"建立", 'zh-Hans':"创建", ja:"作成", ko:"등록", en:"Added" },
+    'find.taskDraft': { 'zh-Hant':"工作空間還有視窗開著。請先處理目前的內容，再重新搜尋。", 'zh-Hans':"工作空间中还有窗口打开。请先处理当前内容，再重新搜索。", ja:"ワークスペースで開いている画面を閉じてから、もう一度検索してください。", ko:"작업 공간에 열린 창을 먼저 닫은 후 다시 검색하세요.", en:"Finish the open dialog in Workspace, then search again." },
+    'find.groups': { 'zh-Hant':"群聊", 'zh-Hans':"群聊", ja:"グループ", ko:"그룹", en:"Groups" },
+    'find.groupHint': { 'zh-Hant':"搜尋本機 AI 群名、訊息和語音逐字稿。只列出所有成員都可見且允許群聊的房間。", 'zh-Hans':"搜索本机 AI 群名、消息和语音转写。只列出所有成员都可见且允许群聊的房间。", ja:"端末内の AI グループ名、会話、文字起こしを検索。全員が表示可能でグループ参加を許可している場合のみ表示します。", ko:"이 기기의 AI 그룹 이름, 대화, 음성 기록을 검색해요. 모든 멤버가 표시되고 그룹 대화를 허용한 방만 보여요.", en:"Search local AI group names, messages and voice transcripts. All members must be visible and available for group chats." },
+    'find.members': { 'zh-Hant':"AI 群聊 · {n} 位角色", 'zh-Hans':"AI 群聊 · {n} 位角色", ja:"AI グループ · {n} 人", ko:"AI 그룹 · 캐릭터 {n}명", en:"AI group · {n} characters" },
+    'find.history': { 'zh-Hant':"搜尋群聊紀錄", 'zh-Hans':"搜索群聊记录", ja:"グループ内を検索", ko:"그룹 대화 검색", en:"Search this group" },
+    'find.day': { 'zh-Hant':"日期（可搭配關鍵字）", 'zh-Hans':"日期（可搭配关键词）", ja:"日付（キーワードと併用可）", ko:"날짜 (검색어와 함께 사용 가능)", en:"Date (can be combined with keywords)" },
+    'find.dayHint': { 'zh-Hant':"輸入關鍵字或選擇日期", 'zh-Hans':"输入关键词或选择日期", ja:"キーワードまたは日付を指定", ko:"검색어 또는 날짜를 선택하세요", en:"Enter a keyword or choose a date" },
+    'find.older': { 'zh-Hant':"較早的群聊原文", 'zh-Hans':"较早的群聊原文", ja:"以前のメッセージ", ko:"이전 그룹 메시지", en:"Earlier group message" },
+    'find.all': { 'zh-Hant':"全部", 'zh-Hans':"全部", ja:"すべて", ko:"전체", en:"All" },
+    'find.scope': { 'zh-Hant':"搜尋範圍", 'zh-Hans':"搜索范围", ja:"検索範囲", ko:"검색 범위", en:"Search scope" },
+    'find.search': { 'zh-Hant':"搜尋", 'zh-Hans':"搜索", ja:"検索", ko:"검색", en:"Search" },
+    'find.cancel': { 'zh-Hant':"完成", 'zh-Hans':"完成", ja:"完了", ko:"완료", en:"Done" },
+    'find.empty': { 'zh-Hant':"沒有相符的結果", 'zh-Hans':"没有匹配结果", ja:"一致する結果がありません", ko:"일치하는 결과가 없어요", en:"No matches" },
+    'find.hint': { 'zh-Hant':"輸入關鍵字，搜尋這個身分的本機資料。", 'zh-Hans':"输入关键词，搜索当前身份的本机数据。", ja:"この端末の現在のプロフィールを検索します。", ko:"검색어를 입력해 이 기기의 현재 프로필을 검색하세요.", en:"Type to search this profile on this device." },
+    'find.privacy': { 'zh-Hant':"只查可見私聊的文字和語音逐字稿。略過靜默與封存的訊息。", 'zh-Hans':"只搜索可见私聊的文字和语音转写。跳过静默和已封存的消息。", ja:"表示できる個別チャットと文字起こしのみ。非記録・封印済みは除外します。", ko:"표시되는 개인 대화와 음성 기록만 검색해요. 비공개 및 보관 메시지는 제외해요.", en:"Visible one-to-one texts and voice transcripts only. Quiet and sealed messages are excluded." },
+    'find.titles': { 'zh-Hant':"搜尋檔案和資料夾的名稱。", 'zh-Hans':"搜索文件和文件夹名称。", ja:"ファイル名とフォルダ名で検索します。", ko:"파일 및 폴더 이름으로 검색해요.", en:"Search file and folder names." },
+    'find.people': { 'zh-Hant':"依名稱搜尋，點選後開啟生命檔案。", 'zh-Hans':"按名称搜索，点选后打开生命档案。", ja:"名前で検索し、プロフィールを開きます。", ko:"이름으로 검색하고 인물의 생활 기록을 열어요.", en:"Search by name to open a life profile." },
+    'find.profile': { 'zh-Hant':"生命檔案", 'zh-Hans':"生命档案", ja:"ライフ記録", ko:"생활 기록", en:"Life profile" },
+    'find.you': { 'zh-Hant':"我", 'zh-Hans':"我", ja:"自分", ko:"나", en:"Me" },
+    'find.more': { 'zh-Hant':"顯示更多", 'zh-Hans':"显示更多", ja:"もっと見る", ko:"더 보기", en:"Show more" },
+    'find.next': { 'zh-Hant':"下一頁", 'zh-Hans':"下一页", ja:"次のページ", ko:"다음", en:"Next" },
+    'find.previous': { 'zh-Hant':"上一頁", 'zh-Hans':"上一页", ja:"前のページ", ko:"이전", en:"Previous" },
+    'find.loading': { 'zh-Hant':"正在搜尋…", 'zh-Hans':"正在搜索…", ja:"検索中…", ko:"검색 중…", en:"Searching…" },
+    'find.opening': { 'zh-Hant':"正在開啟…", 'zh-Hans':"正在打开…", ja:"開いています…", ko:"여는 중…", en:"Opening…" },
+    'find.expired': { 'zh-Hant':"結果已變動或過期，請重新搜尋。", 'zh-Hans':"结果已更改或过期，请重新搜索。", ja:"結果が更新されたか期限が切れました。再度検索してください。", ko:"결과가 변경되었거나 만료되었어요. 다시 검색하세요.", en:"Results changed or expired. Search again." },
+    'find.failed': { 'zh-Hant':"暫時無法搜尋，請再試一次。", 'zh-Hans':"暂时无法搜索，请再试一次。", ja:"検索できません。再度お試しください。", ko:"검색할 수 없어요. 다시 시도하세요.", en:"Search is unavailable. Please try again." },
+    'find.editing': { 'zh-Hant':"請先完成或關閉原本的編輯。", 'zh-Hans':"请先完成或关闭之前的编辑。", ja:"先に編集中の内容を保存するか閉じてください。", ko:"편집 중인 내용을 저장하거나 닫아 주세요.", en:"Finish or close your current edit first." },
+    'find.retry': { 'zh-Hant':"重新搜尋", 'zh-Hans':"重新搜索", ja:"再検索", ko:"다시 검색", en:"Search again" },
+    'find.root': { 'zh-Hant':"我的檔案", 'zh-Hans':"我的文件", ja:"マイファイル", ko:"내 파일", en:"My files" },
+    'find.offline': { 'zh-Hant':"這個 App 還不能離線開啟。連網後請再試一次。", 'zh-Hans':"此应用还不能离线打开。联网后请重试。", ja:"まだオフラインで開けません。接続後にもう一度お試しください。", ko:"아직 오프라인으로 열 수 없어요. 연결 후 다시 시도해 주세요.", en:"This app is not available offline yet. Try again when connected." },
+    'find.clear': { 'zh-Hant':"清除關鍵字", 'zh-Hans':"清除关键词", ja:"キーワードを消去", ko:"검색어 지우기", en:"Clear search" },
+    'chat.billing.pending': { 'zh-Hant':'交易結果待確認', 'zh-Hans':'交易结果待确认', ja:'取引の確認が必要です', ko:'거래 확인 필요', en:'Transaction unconfirmed' },
+    'chat.billing.conflict': { 'zh-Hant':'無法沿用這筆請求', 'zh-Hans':'无法沿用这笔请求', ja:'このリクエストは再送できません', ko:'이 요청을 다시 보낼 수 없어요', en:'Request cannot be repeated' },
+    'chat.billing.review': { 'zh-Hant':'請先核對聊天明細，避免重複送出。', 'zh-Hans':'请先核对聊天明细，避免重复发送。', ja:'再送する前にチャットの利用明細をご確認ください。', ko:'중복 전송을 피하려면 먼저 채팅 거래 내역을 확인하세요.', en:'Check the chat statement before sending again.' },
+    'chat.billing.usage': { 'zh-Hant':'請查看用量與最近的扣次紀錄，避免重複送出。', 'zh-Hans':'请查看用量与最近的扣次记录，避免重复发送。', ja:'再送する前に利用状況と最近の利用履歴をご確認ください。', ko:'다시 보내기 전에 사용량과 최근 차감 내역을 확인하세요.', en:'Check recent usage before sending again.' },
+    'chat.billing.reuse': { 'zh-Hant':'請先核對先前的交易紀錄。系統已停止重送。', 'zh-Hans':'请先核对先前的交易记录。系统已停止重发。', ja:'再送を停止しました。以前の取引履歴をご確認ください。', ko:'재전송을 중지했어요. 이전 거래 내역을 확인하세요.', en:'Resending stopped. Check your earlier transactions.' },
+    'chat.billing.ledger': { 'zh-Hant':'核對明細', 'zh-Hans':'核对明细', ja:'明細を確認', ko:'거래 내역 확인', en:'Check statement' },
+    'chat.billing.quota': { 'zh-Hant':'查看額度', 'zh-Hans':'查看额度', ja:'利用状況を確認', ko:'사용량 확인', en:'Check usage' },
+    'chat.billing.more': { 'zh-Hant':'詳細', 'zh-Hans':'详情', ja:'詳細', ko:'자세히', en:'Details' },
+    'chat.billing.less': { 'zh-Hant':'收起', 'zh-Hans':'收起', ja:'閉じる', ko:'접기', en:'Collapse' },
+    'chat.found': { 'zh-Hant':'找到 {n} 則', 'zh-Hans':'找到 {n} 条', ja:'検索結果 {n} 件', ko:'검색 결과 {n}개', en:'Results ({n})' },
+    'cv.play': { 'zh-Hant': '播放這則語音', 'zh-Hans': '播放这条语音', ja: 'このメッセージを再生', ko: '이 메시지 재생', en: 'Play this message' },
+    'cv.playcn': { 'zh-Hant': '播放這則語音（還是中文，照中文唸）', 'zh-Hans': '播放这条语音（还是中文，照中文念）', ja: '再生（中国語のまま読み上げます）', ko: '재생 (중국어 그대로 읽어요)', en: 'Play (still in Chinese, read as is)' },
+    'cv.stop': { 'zh-Hant': '停止播放這則語音', 'zh-Hans': '停止播放这条语音', ja: '再生を停止', ko: '재생 멈추기', en: 'Stop playing' },
+    'cv.cn': { 'zh-Hant': '中', 'zh-Hans': '中', ja: '中', ko: '中', en: 'ZH' },
+    'cv.nobrowser': { 'zh-Hant': '這個瀏覽器不能朗讀，先看文字吧', 'zh-Hans': '这个浏览器不能朗读，先看文字吧', ja: 'このブラウザは読み上げできません', ko: '이 브라우저는 읽어줄 수 없어요', en: 'This browser cannot read aloud' },
+    'cv.cloudfail': { 'zh-Hant': '雲端語音沒有成功，這一則先用瀏覽器朗讀', 'zh-Hans': '云端语音没有成功，这条先用浏览器朗读', ja: 'クラウド音声に失敗したため、ブラウザで読み上げます', ko: '클라우드 음성이 실패해 브라우저로 읽어요', en: 'Cloud voice failed; using the browser voice for this one' },
+    'cv.tapfirst': { 'zh-Hant': '先點一下畫面，之後才能自動播放語音', 'zh-Hans': '先点一下画面，之后才能自动播放语音', ja: '一度画面をタップすると自動再生できます', ko: '화면을 한 번 탭해야 자동 재생돼요', en: 'Tap the screen once to allow auto-play' },
+    'cv.interrupted': { 'zh-Hant': '語音中斷了，點一下可以重新播放', 'zh-Hans': '语音中断了，点一下可以重新播放', ja: '再生が中断されました。タップしてもう一度再生できます。', ko: '재생이 중단됐어요. 탭해서 다시 재생하세요.', en: 'Playback stopped. Tap to play again.' },
+    'cv.badclip': { 'zh-Hant': '語音無法解碼，點一下可重新合成', 'zh-Hans': '语音无法解码，点一下可重新合成', ja: '音声を読み取れません。タップして再生成できます。', ko: '음성을 읽을 수 없어요. 탭해서 다시 생성하세요.', en: 'Audio could not be decoded. Tap to synthesize again.' },
+    'lib.title':           { 'zh-Hant': '角色庫', 'zh-Hans': '角色库', ja: 'キャラクターライブラリ', ko: '캐릭터 라이브러리', en: 'Character Library' },
+    'lib.open':            { 'zh-Hant': '打開角色庫', 'zh-Hans': '打开角色库', ja: 'ライブラリを開く', ko: '라이브러리 열기', en: 'Open library' },
+    'lib.back':            { 'zh-Hant': '返回', 'zh-Hans': '返回', ja: '戻る', ko: '뒤로', en: 'Back' },
+    'lib.create':          { 'zh-Hant': '建立角色', 'zh-Hans': '创建角色', ja: 'キャラを作成', ko: '캐릭터 만들기', en: 'Create character' },
+    'lib.search':          { 'zh-Hant': '搜尋名字、職業、簡介', 'zh-Hans': '搜索名字、职业、简介', ja: '名前・職業・紹介で検索', ko: '이름·직업·소개 검색', en: 'Search name, job, intro' },
+    'lib.tab.all':         { 'zh-Hant': '探索', 'zh-Hans': '探索', ja: '見つける', ko: '둘러보기', en: 'Explore' },
+    'lib.tab.mine':        { 'zh-Hant': '我放上的', 'zh-Hans': '我发布的', ja: '公開したキャラ', ko: '내가 올린 캐릭터', en: 'My uploads' },
+    'lib.loading':         { 'zh-Hant': '載入中', 'zh-Hans': '加载中', ja: '読み込み中', ko: '불러오는 중', en: 'Loading' },
+    'lib.age.unit':        { 'zh-Hant': ' 歲', 'zh-Hans': ' 岁', ja: '歳', ko: '세', en: ' y/o' },
+    'lib.anon':            { 'zh-Hant': '匿名玩家', 'zh-Hans': '匿名玩家', ja: '匿名プレイヤー', ko: '익명 플레이어', en: 'Anonymous player' },
+    'lib.by':              { 'zh-Hant': '來自 {a}', 'zh-Hans': '来自 {a}', ja: '{a} さんより', ko: '{a} 님의 캐릭터', en: 'By {a}' },
+    'lib.adds':            { 'zh-Hant': '加入 {n} 次', 'zh-Hans': '加入 {n} 次', ja: '{n} 回追加', ko: '{n}번 추가됨', en: 'Added {n} times' },
+    'lib.card':            { 'zh-Hant': '資料卡', 'zh-Hans': '资料卡', ja: 'プロフィール', ko: '프로필', en: 'Profile' },
+    'lib.intro':           { 'zh-Hant': '簡介', 'zh-Hans': '简介', ja: '紹介', ko: '소개', en: 'Intro' },
+    'lib.look':            { 'zh-Hant': '外貌', 'zh-Hans': '外貌', ja: '外見', ko: '외모', en: 'Appearance' },
+    'lib.talk':            { 'zh-Hant': '說話方式', 'zh-Hans': '说话方式', ja: '話し方', ko: '말투', en: 'How they talk' },
+    'lib.background':      { 'zh-Hant': '背景', 'zh-Hans': '背景', ja: '経歴', ko: '배경', en: 'Background' },
+    'lib.info':            { 'zh-Hant': '資訊', 'zh-Hans': '信息', ja: '情報', ko: '정보', en: 'Info' },
+    'lib.romance':         { 'zh-Hant': '戀愛向（18+）', 'zh-Hans': '恋爱向（18+）', ja: '恋愛向け（18+）', ko: '연애 (18+)', en: 'Romance (18+)' },
+    'lib.add':             { 'zh-Hant': '加入我的聊天', 'zh-Hans': '加入我的聊天', ja: 'チャットに追加', ko: '내 채팅에 추가', en: 'Add to my chats' },
+    'lib.adding':          { 'zh-Hant': '加入中…', 'zh-Hans': '加入中…', ja: '追加中…', ko: '추가하는 중…', en: 'Adding…' },
+    'lib.added':           { 'zh-Hant': '已加入，去跟 {n} 打個招呼吧', 'zh-Hans': '已加入，去跟 {n} 打个招呼吧', ja: '追加しました。{n} に挨拶してみよう', ko: '추가했어요. {n}에게 인사해 보세요', en: 'Added. Go say hi to {n}' },
+    'lib.add.fail':        { 'zh-Hant': '沒有加入成功', 'zh-Hans': '没有加入成功', ja: '追加できませんでした', ko: '추가하지 못했어요', en: 'Could not add' },
+    'lib.add.note':        { 'zh-Hant': '加入後會在你這邊建立一份 TA 的副本，你們的聊天和記憶只屬於你。', 'zh-Hans': '加入后会在你这边建立一份 TA 的副本，你们的聊天和记忆只属于你。', ja: '追加するとあなた専用のコピーが作られます。会話と記憶はあなただけのものです。', ko: '추가하면 나만의 사본이 만들어져요. 대화와 기억은 나만의 것이에요.', en: 'Adding makes your own copy. Your chats and memories stay yours.' },
+    'lib.need.backend':    { 'zh-Hant': '要連上 WARMTH 的伺服器才能加入聊天（現在是示範模式）', 'zh-Hans': '要连上 WARMTH 的服务器才能加入聊天（现在是演示模式）', ja: 'チャットに追加するには WARMTH のサーバーへの接続が必要です（いまはデモモード）', ko: '채팅에 추가하려면 WARMTH 서버에 연결해야 해요 (지금은 데모 모드)', en: 'Connect to the WARMTH server to add chats (demo mode now)' },
+    'lib.need.login':      { 'zh-Hant': '角色庫需要登入：登入之後才看得到其他玩家開放的角色，也才能放上自己的角色', 'zh-Hans': '角色库需要登录：登录之后才看得到其他玩家开放的角色，也才能发布自己的角色', ja: 'ライブラリにはログインが必要です', ko: '라이브러리는 로그인이 필요해요', en: 'The library needs you to sign in' },
+    'lib.login.t':         { 'zh-Hant': '角色庫需要登入', 'zh-Hans': '角色库需要登录', ja: 'ログインが必要です', ko: '로그인이 필요해요', en: 'Sign in to use the library' },
+    'lib.login.d':         { 'zh-Hant': '登入之後才看得到其他玩家開放的角色，也才能把自己的角色放上來。', 'zh-Hans': '登录之后才看得到其他玩家开放的角色，也才能把自己的角色发布上来。', ja: 'ログインすると、ほかのプレイヤーが公開したキャラを見たり、自分のキャラを公開したりできます。', ko: '로그인하면 다른 플레이어가 공개한 캐릭터를 보고 내 캐릭터도 올릴 수 있어요.', en: 'Sign in to see characters other players shared and to share your own.' },
+    'lib.offline':         { 'zh-Hant': '角色庫尚未連線：連不上伺服器，等一下再試', 'zh-Hans': '角色库尚未连线：连不上服务器，等一下再试', ja: 'ライブラリに接続できません。しばらくしてからお試しください', ko: '라이브러리에 연결할 수 없어요. 잠시 후 다시 시도해 주세요', en: 'Library not connected. Cannot reach the server, try again later' },
+    'lib.offline.t':       { 'zh-Hant': '角色庫尚未連線', 'zh-Hans': '角色库尚未连线', ja: '未接続', ko: '연결되지 않음', en: 'Not connected' },
+    'lib.offline.d':       { 'zh-Hant': '連不上伺服器，等一下再試', 'zh-Hans': '连不上服务器，等一下再试', ja: 'サーバーに接続できません。しばらくしてからお試しください', ko: '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요', en: 'Cannot reach the server, try again later' },
+    'lib.not.ready':       { 'zh-Hant': '角色庫尚未開通：伺服器還沒建好角色庫的資料表', 'zh-Hans': '角色库尚未开通：服务器还没建好角色库的数据表', ja: 'ライブラリはまだ準備中です', ko: '라이브러리가 아직 준비 중이에요', en: 'The library is not set up on the server yet' },
+    'lib.notready.t':      { 'zh-Hant': '角色庫尚未開通', 'zh-Hans': '角色库尚未开通', ja: '準備中', ko: '준비 중', en: 'Not available yet' },
+    'lib.notready.d':      { 'zh-Hant': '伺服器還沒建好角色庫，開通之後這裡就會出現大家開放的角色。', 'zh-Hans': '服务器还没建好角色库，开通之后这里就会出现大家开放的角色。', ja: 'サーバー側の準備ができると、みんなが公開したキャラがここに並びます。', ko: '서버 준비가 끝나면 여기에 모두가 공개한 캐릭터가 표시돼요.', en: 'Once the server is set up, shared characters will appear here.' },
+    'lib.err.t':           { 'zh-Hant': '讀不到角色庫', 'zh-Hans': '读不到角色库', ja: '読み込めませんでした', ko: '불러오지 못했어요', en: 'Could not load the library' },
+    'lib.retry':           { 'zh-Hant': '再試一次', 'zh-Hans': '再试一次', ja: 'もう一度', ko: '다시 시도', en: 'Try again' },
+    'lib.bad':             { 'zh-Hant': '資料不符合角色庫的規則（例如戀愛向角色要填滿 18 歲的年齡）', 'zh-Hans': '资料不符合角色库的规则（例如恋爱向角色要填满 18 岁的年龄）', ja: 'ライブラリのルールに合いません（恋愛向けキャラは 18 歳以上の年齢が必要です）', ko: '라이브러리 규칙에 맞지 않아요 (연애 캐릭터는 18세 이상이어야 해요)', en: 'Does not meet library rules (romance characters must be 18+)' },
+    'lib.need.age':        { 'zh-Hant': '開放的角色要填年齡', 'zh-Hans': '开放的角色要填年龄', ja: '公開するキャラは年齢が必要です', ko: '공개 캐릭터는 나이를 입력해야 해요', en: 'Shared characters need an age' },
+    'lib.need.name':       { 'zh-Hant': '角色要有名字', 'zh-Hans': '角色要有名字', ja: '名前が必要です', ko: '이름이 필요해요', en: 'The character needs a name' },
+    'lib.minor.romance':   { 'zh-Hant': '未滿 18 歲的角色不能標成戀愛向', 'zh-Hans': '未满 18 岁的角色不能标成恋爱向', ja: '18 歳未満のキャラは恋愛向けにできません', ko: '18세 미만 캐릭터는 연애로 설정할 수 없어요', en: 'Characters under 18 cannot be marked as romance' },
+    'lib.none':            { 'zh-Hant': '角色庫還是空的', 'zh-Hans': '角色库还是空的', ja: 'まだキャラがいません', ko: '아직 캐릭터가 없어요', en: 'The library is empty' },
+    'lib.none.d':          { 'zh-Hant': '建立角色時選「開放」，就能當第一個放上來的人。', 'zh-Hans': '创建角色时选「开放」，就能当第一个发布的人。', ja: '作成時に「公開」を選ぶと、最初の一人になれます。', ko: '만들 때 「공개」를 고르면 첫 번째로 올릴 수 있어요.', en: 'Pick Public when creating a character to be the first.' },
+    'lib.none.q':          { 'zh-Hant': '找不到符合的角色', 'zh-Hans': '找不到符合的角色', ja: '見つかりませんでした', ko: '찾는 캐릭터가 없어요', en: 'No matches' },
+    'lib.none.q.d':        { 'zh-Hant': '換個關鍵字試試。', 'zh-Hans': '换个关键字试试。', ja: '別のキーワードで試してください。', ko: '다른 키워드로 검색해 보세요.', en: 'Try another keyword.' },
+    'lib.mine.none':       { 'zh-Hant': '你還沒有開放的角色', 'zh-Hans': '你还没有开放的角色', ja: '公開中のキャラはありません', ko: '공개한 캐릭터가 없어요', en: 'You have not shared any characters' },
+    'lib.mine.how':        { 'zh-Hant': '建立角色時選「開放」，TA 就會出現在這裡。', 'zh-Hans': '创建角色时选「开放」，TA 就会出现在这里。', ja: '作成時に「公開」を選ぶとここに表示されます。', ko: '만들 때 「공개」를 고르면 여기에 표시돼요.', en: 'Pick Public when creating a character and it shows up here.' },
+    'lib.public':          { 'zh-Hant': '開放中', 'zh-Hans': '开放中', ja: '公開中', ko: '공개 중', en: 'Public' },
+    'lib.private':         { 'zh-Hant': '已收回（私人）', 'zh-Hans': '已收回（私人）', ja: '非公開に戻しました', ko: '비공개로 전환됨', en: 'Private' },
+    'lib.unpub':           { 'zh-Hant': '收回', 'zh-Hans': '收回', ja: '非公開にする', ko: '비공개로', en: 'Unshare' },
+    'lib.repub':           { 'zh-Hant': '重新開放', 'zh-Hans': '重新开放', ja: '再公開', ko: '다시 공개', en: 'Share again' },
+    'lib.del':             { 'zh-Hant': '刪除', 'zh-Hans': '删除', ja: '削除', ko: '삭제', en: 'Delete' },
+    'lib.del.confirm':     { 'zh-Hant': '從角色庫刪除「{n}」？已經加入別人聊天的副本不受影響。', 'zh-Hans': '从角色库删除「{n}」？已经加入别人聊天的副本不受影响。', ja: 'ライブラリから「{n}」を削除しますか？すでに追加されたコピーには影響しません。', ko: '라이브러리에서 「{n}」을(를) 삭제할까요? 이미 추가된 사본에는 영향이 없어요.', en: 'Delete {n} from the library? Copies others already added are not affected.' },
+    'lib.deleted':         { 'zh-Hant': '已刪除', 'zh-Hans': '已删除', ja: '削除しました', ko: '삭제했어요', en: 'Deleted' },
+    'lib.saved':           { 'zh-Hant': '已更新', 'zh-Hans': '已更新', ja: '更新しました', ko: '업데이트했어요', en: 'Updated' },
+    'lib.note':            { 'zh-Hant': '角色庫裡是玩家自己建立、選擇開放的角色。戀愛向的角色都滿 18 歲。', 'zh-Hans': '角色库里是玩家自己创建、选择开放的角色。恋爱向的角色都满 18 岁。', ja: 'ライブラリのキャラはプレイヤーが作成・公開したものです。恋愛向けキャラはすべて 18 歳以上です。', ko: '라이브러리의 캐릭터는 플레이어가 직접 만들어 공개한 캐릭터예요. 연애 캐릭터는 모두 18세 이상이에요.', en: 'Characters here were made and shared by players. Romance characters are all 18+.' },
+    'chat.menu.fav':      { 'zh-Hant': '收藏', 'zh-Hans': '收藏', ja: 'お気に入り', ko: '즐겨찾기', en: 'Save' },
+    'chat.menu.copy':     { 'zh-Hant': '複製', 'zh-Hans': '复制', ja: 'コピー', ko: '복사', en: 'Copy' },
+    'chat.menu.copied':   { 'zh-Hant': '已複製', 'zh-Hans': '已复制', ja: 'コピーしました', ko: '복사했어요', en: 'Copied' },
+    'chat.menu.faved':    { 'zh-Hant': '已收藏，在「收藏夾」可以看到', 'zh-Hans': '已收藏，在「收藏夹」可以看到', ja: 'お気に入りに保存しました', ko: '즐겨찾기에 저장했어요', en: 'Saved to Favorites' },
+    'chat.menu.faved.dup':{ 'zh-Hant': '這則已經收藏過了', 'zh-Hans': '这条已经收藏过了', ja: 'すでに保存済みです', ko: '이미 저장된 메시지예요', en: 'Already saved' },
+    'chat.menu.fav.wait': { 'zh-Hant': '收藏夾還沒載入，再試一次', 'zh-Hans': '收藏夹还没加载，再试一次', ja: '読み込み中です。もう一度お試しください', ko: '아직 불러오는 중이에요. 다시 시도해 주세요', en: 'Favorites not loaded yet, try again' },
+  };
+
+  function normalize(c) {
+    c = String(c || '').trim();
+    if (CODES.indexOf(c) >= 0) return c;
+    var lc = c.toLowerCase();
+    if (/^zh[-_]?(hans|cn|sg)/.test(lc) || lc === 'zh') return 'zh-Hans';
+    if (/^zh[-_]?(hant|tw|hk|mo)/.test(lc)) return 'zh-Hant';
+    if (/^ja/.test(lc)) return 'ja';
+    if (/^ko/.test(lc)) return 'ko';
+    if (/^en/.test(lc)) return 'en';
+    return '';
+  }
+  function stored() {
+    try { return normalize(localStorage.getItem(KEY)); } catch (e) { return ''; }
+  }
+  function detect() {
+    try {
+      var list = navigator.languages || [navigator.language || ''];
+      for (var i = 0; i < list.length; i++) { var n = normalize(list[i]); if (n) return n; }
+    } catch (e) { /* 略過 */ }
+    return 'zh-Hant';
+  }
+  var current = stored() || detect();
+
+  function lang() { return current; }
+  function langs() { return LANGS.slice(); }
+  function labelOf(code) { var n = normalize(code); for (var i = 0; i < LANGS.length; i++) if (LANGS[i].code === n) return LANGS[i].label; return n; }
+
+  // 在套用備援文字前檢查，讓缺漏不會被繁中翻譯掩蓋。
+  function missingTranslations(required) {
+    var missing = [];
+    var keys = new Set(Object.keys(DICT).concat(required || []));
+    keys.forEach(function (key) {
+      CODES.forEach(function (code) {
+        var value = DICT[key] && DICT[key][code];
+        if (typeof value !== 'string' || !value.trim()) missing.push({ key: key, code: code });
+      });
+    });
+    return missing;
+  }
+
+  function t(key, fallback) {
+    var row = DICT[key];
+    if (!row) return fallback != null ? fallback : key;
+    var value = row[current];
+    if (typeof value === 'string' && value.trim()) return value;
+    var base = row['zh-Hant'];
+    return typeof base === 'string' && base.trim() ? base : (fallback != null ? fallback : key);
+  }
+
+  function setLang(code, options) {
+    var n = normalize(code);
+    if (!n) return current;
+    // A user can explicitly save a language that was only auto-detected.
+    try { localStorage.setItem(KEY, n); } catch (e) { /* 存不了就只這次有效 */ }
+    if (n === current) return current;
+    current = n;
+    // The outgoing Settings frame will reload its labels. Other open views
+    // still receive storage events. Avoid fetching fonts in a closing frame.
+    if (options?.reloading) return current;
+    try { document.dispatchEvent(new CustomEvent('warmth:lang', { detail: { lang: n } })); } catch (e) { /* 略過 */ }
+    return current;
+  }
+
+  // 讓其他分頁（iframe）切語言時這頁也跟著更新
+  try {
+    window.addEventListener('storage', function (e) {
+      if (e.key === KEY) { var n = normalize(e.newValue); if (n && n !== current) { current = n; try { document.dispatchEvent(new CustomEvent('warmth:lang', { detail: { lang: n } })); } catch (er) {} } }
+    });
+  } catch (e) { /* 略過 */ }
+
+  // 允許別處補字串表（之後逐步擴）：WarmthI18n.extend({ 'key': { 'en': '...', ... } })
+  function extend(more) {
+    if (!more || typeof more !== 'object') return;
+    Object.keys(more).forEach(function (k) { DICT[k] = Object.assign({}, DICT[k] || {}, more[k]); });
+  }
+
+  // 聊天時間使用裝置時區，日期差只比較當地日曆，不受夏令時間影響。
+  var formats = new Map();
+  function formatters() {
+    var locale = current;
+    if (!formats.has(locale)) {
+      formats.set(locale, {
+        time: new Intl.DateTimeFormat(locale, {hour:'numeric', minute:'2-digit'}),
+        date: new Intl.DateTimeFormat(locale, {month:'short', day:'numeric'}),
+        full: new Intl.DateTimeFormat(locale, {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}),
+        relative: new Intl.RelativeTimeFormat(locale, {numeric:'auto'}),
+        number: new Intl.NumberFormat(locale)
+      });
+    }
+    return formats.get(locale);
+  }
+  function chatDate(value, style, now) {
+    var date = new Date(value), ref = new Date(now ?? Date.now());
+    if (!Number.isFinite(date.getTime())) return '';
+    var f = formatters();
+    if (style === 'full' || style === 'date' || style === 'time') return f[style].format(date);
+    function calendar(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+    var diff = (calendar(date) - calendar(ref)) / 86400000;
+    var day = Math.abs(diff) <= 1 ? f.relative.format(diff, 'day') : f.date.format(date);
+    if (style === 'day') return day;
+    if (diff === 0 && (style !== 'detail' || date <= ref)) return f.time.format(date);
+    return style === 'detail' ? day + ' ' + f.time.format(date) : day;
+  }
+  function number(value) { return formatters().number.format(value); }
+  function searchCount(count) { return t('chat.found').replace('{n}',number(count)); }
+  var API = { chatDate: chatDate, number: number, searchCount: searchCount, missingTranslations: missingTranslations, t: t, lang: lang, setLang: setLang, langs: langs, labelOf: labelOf, normalize: normalize, extend: extend, KEY: KEY };
+  root.WarmthI18n = API;
+  if (root.WarmthTone?.dict) extend(root.WarmthTone.dict());
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+</script>
 <script src="chat-search.js"></script>
 <script src="language-prefs.js"></script>
 <script src="ime/ime.js"></script>
@@ -41,6 +342,6 @@
 <script src="group-call-card.js"></script><!-- 群通話：入口、紀錄卡、逐字稿 -->
 <script src="group.js"></script>
 <script src="group-info.js"></script>
-<script src="vn.js"></script>
+<script src="vn-entry.js"></script>
 </body>
 </html>

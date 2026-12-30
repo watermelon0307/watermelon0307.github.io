@@ -29,6 +29,7 @@
 (function (root) {
   'use strict';
   var W = typeof window !== 'undefined' ? window : null;
+  if (W && W.YWVecMem?.v === 1) return; // A timed-out script may complete during a retry.
   // 在 iframe（記憶館）裡：直接用外殼那一份，索引、快取、後端都在那邊
   try {
     if (W && W.top && W.top !== W && W.top.YWVecMem && W.top.YWVecMem.v === 1) { W.YWVecMem = W.top.YWVecMem; return; }
@@ -1858,7 +1859,14 @@
       for (var i = hist.length - 1; i >= 0; i--) if (hist[i] && hist[i].sender === 'user' && msgText(hist[i])) { last = hist[i]; break; }
       if (!last) return Promise.resolve('');
       var recent = hist.slice(-6).filter(function (m) { return m !== last; }).map(function (m) { return msgText(m) || ''; }).join(' ');
-      var ex = {}; hist.forEach(function (m) { if (m && m.id) ex[m.id] = 1; });
+      var ex = Object.create(null); hist.forEach(function (m) { if (m && m.id) ex[m.id] = 1; });
+      // 「跟這句無關」只暫停自動想起。先排除這些項目再排名、判斷是否需要向量請求，
+      // 不改使用者手動搜尋，也不從索引刪除原始記憶。
+      const cool = app.db.getSetting?.('mem:cool:' + cid, null);
+      if (cool && typeof cool === 'object' && !Array.isArray(cool)) {
+        const at = app.now?.().getTime() ?? now();
+        for (const id of Object.keys(cool)) if (cool[id] > at) ex[id] = 1;
+      }
       var oldest = hist.reduce(function (a, m) { var t = Number(m && m.createdAt) || 0; return t && (!a || t < a) ? t : a; }, 0);
       var seenTxt = normDup(hist.map(function (m) { return str(m && m.content); }).join(''));
       // 原本的關鍵字想起（ywMind.rank，系統提示裡「記憶」那段）多半已經挑到的，這裡就不重複塞

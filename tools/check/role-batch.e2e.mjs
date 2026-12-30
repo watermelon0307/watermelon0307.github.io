@@ -54,6 +54,39 @@ try {
       check(results.every((row,i)=>row.data!==list[i].data),'shared settings')
       return {ms,sql}
     }
+    // A profile projection may be reused for permissions. It must never
+    // shadow the full portrait or another database's copy of the role.
+    const profileId='batch7';
+    const portrait='local-preview-'+ 'e'.repeat(70*1024);
+    db.run('UPDATE characters SET avatar=? WHERE id=?',portrait,profileId)
+    const compact=()=>zA(db,profileId,"data"), full=()=>zA(db,profileId)
+    const lite=compact()
+    check(lite.avatar===null && lite.name==='角色7','data projection')
+    const startReads=reads
+    lite.data.tags.core.length=0
+    check(compact().data.tags.core[0]==='幽默' && reads===startReads,'data projection cache')
+    check(full().avatar===portrait && reads===startReads+1,'missing large portrait after background read')
+    check(full().avatar===portrait && reads===startReads+1,'large portrait read twice')
+    await Promise.resolve()
+    check(full().avatar===portrait && reads===startReads+2,'full portrait grant after microtask')
+    db.run('UPDATE characters SET avatar=? WHERE id=?','small',profileId)
+    check(En(db,{fields:'data'}).every(ch=>ch.avatar===null),'roster projection')
+    check(full().avatar==='small','missing portrait after borrowed batch')
+    const beforeCompact=reads
+    compact()
+    check(full().avatar==='small' && reads===beforeCompact,'projection replaced full cache')
+    try {
+      db.tx(()=>{
+        db.run('UPDATE characters SET avatar=?,name=? WHERE id=?','temporary','暫存',profileId)
+        check(compact().name==='暫存' && full().avatar==='temporary','projection in transaction')
+        throw Error('undo')
+      })
+    } catch(e) { if (e.message!=='undo') throw e }
+    check(compact().name==='角色7' && full().avatar==='small','projection rollback')
+    db.run('UPDATE characters SET avatar=NULL WHERE id=?',profileId)
+    check(full().avatar===null,'explicit null portrait')
+    const nullReads=reads
+    check(full().avatar===null && reads===nullReads,'null portrait cache')
     const trials=[]
     for(let i=0;i<3;i++){
       const a=take(i%2===0),b=take(i%2!==0)

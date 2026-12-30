@@ -48,6 +48,10 @@ assert.equal(await get('index.html'),'index.html');
 assert.equal(memoryHint(),true);
 assert.equal(memoryHint(scope+'os/Memory.html?view=map#stars'),true);
 assert.equal(memoryHint(scope+'os/Memory.html','worker'),undefined);
+assert.equal(memoryHint(scope+'os/Universe.html?source=memory'),true);
+assert.equal(memoryHint(scope+'os/Universe.html','worker'),undefined);
+assert.equal(memoryHint(scope+'os/Universe.html.other'),undefined);
+assert.equal(memoryHint('https://other.invalid/os/Universe.html'),undefined);
 assert.equal(memoryHint(scope+'os/Memory.html.other'),undefined);
 assert.equal(memoryHint('https://other.invalid/os/Memory.html'),undefined);
 assert.equal(memoryHint(scope+'os/Notes.html'),undefined);
@@ -110,3 +114,56 @@ assert.equal(memoryHint(),true);
 handlers.message({source:{type:'window',url:scope+'index.html'},data:{type:'yw-online'}});
 assert.equal(memoryHint(),false,'the next mount can try the full renderer');
 console.log('✓ public page fallback, explicit reload, reconnect, stale failures and cache isolation');
+
+// The event reader and the renderer share a hint, with different deadlines.
+// A slow worker must not enable an unreachable editor on the first click.
+{
+  const src=readFileSync(new URL('../../os/bridge.js',import.meta.url),'utf8');
+  const code=src.slice(src.indexOf('  function memoryLinkDown('),src.indexOf('    send(token,until){'));
+  assert(code.includes('const memoryIntent=Object.freeze'));
+  const probes=[];
+  let cached=false,answer=true,success=false,delay=260;
+  const nav={onLine:true,serviceWorker:{controller:{postMessage(data,[port]){
+    assert.equal(data.type,'yw-memory-link');
+    if(answer==='error')throw new Error('old worker');
+    if(answer==='silent'){port.close();return;}
+    const value=answer;
+    setTimeout(()=>{port.postMessage(value);port.close();},delay);
+  }}}};
+  const controls=vm.runInNewContext(code+'}); memoryIntent;',{
+    navigator:nav,MessageChannel,setTimeout,clearTimeout,AbortController,URL,
+    TOP:{document:{querySelector:()=>({content:'correct-build'})}},
+    location:{href:scope+'os/Universe.html?never-send-this'},
+    caches:{async match(url,options){
+      assert.ok(['yw-shell-correct-build','yw-pages-correct-build'].includes(options.cacheName));
+      return cached?{ok:true,type:'basic'}:null;
+    }},
+    async fetch(url,options){
+      assert.equal(url.href,scope+'os/Memory.html');
+      assert.equal(options.method,'HEAD');
+      assert.equal(options.credentials,'omit');
+      assert.equal(options.referrerPolicy,'no-referrer');
+      assert.equal(options.redirect,'error');
+      assert.equal(options.cache,'no-store');
+      probes.push(url.href);
+      return {ok:success};
+    }
+  });
+  assert.equal(await controls.available(),false);
+  delay=0;cached=true;
+  assert.equal(await controls.available(),true);
+  cached=false;answer=false;
+  assert.equal(await controls.available(),true);
+  assert.equal(probes.length,0);
+  answer='silent';
+  assert.equal(await controls.available(),false);
+  assert.equal(probes.length,1);
+  answer='error';success=true;
+  assert.equal(await controls.available(),true);
+  nav.onLine=false;
+  assert.equal(await controls.available(),false);
+  cached=true;
+  assert.equal(await controls.available(),true);
+  assert.equal(probes.length,2);
+  console.log('✓ delayed, unavailable and older workers, isolated memory cache and reconnect');
+}

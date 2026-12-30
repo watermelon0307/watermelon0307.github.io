@@ -78,9 +78,12 @@
           if (vm.xThink && Array.isArray(vm.xtMems) && m.think && m.think.memIds && realSid(m)) {
             var ids = m.think.memIds, marks = m.think.memMark || {};
             vm.xtMems = vm.xtMems.map(function (mm, j) {
-              if (!ids[mm.t]) return mm;
-              var mk = marks[mm.t] || '';
-              return { t: mm.t, plain: false, tap: true, i: j, cls: mk ? 'xz-marked' : '', tagOn: !!mk, tag: MK[mk] || '',
+              if (typeof ids[mm.t] !== 'string' || !ids[mm.t]) return mm;
+              // The displayed list skips empty entries in older imports.
+              var raw = m.think.mems || [], index = raw[j] === mm.t ? j : raw.indexOf(mm.t);
+              if (index < 0) return mm;
+              var mk = MK[marks[mm.t]] ? marks[mm.t] : '';
+              return { t: mm.t, plain: false, tap: true, i: index, cls: mk ? 'xz-marked' : '', tagOn: !!mk, tag: MK[mk] || '',
                 aria: '想起的記憶：' + mm.t + (mk ? '（已標成' + MK[mk] + '）' : '') + '，點一下標記' };
             });
           }
@@ -355,20 +358,38 @@
       var x = X(), sid = realSid(m);
       if (!x || !sid) return;
       var nm = nameOf(who), mk = (m.think.memMark || {})[text] || '', why = String((m.think.memWhy || {})[text] || ''), busy = false;
+      var turn = x.roomTurn?.(), memoryId = m.think.memIds?.[text];
+      function here() {
+        return sheet?.isConnected && sheet.classList.contains('in') && turn === x.roomTurn?.() &&
+          inst.state.who === who && W.isCurrentProfile?.() !== false;
+      }
+      function saving(on) {
+        busy = on;
+        sheet.setAttribute('aria-busy', String(on));
+        sheet.querySelectorAll('[data-xm="stale"],[data-xm="miss"],[data-xm="undo"]').forEach(b => { b.disabled = on; });
+      }
       var send = function (verdict, done) {
-        if (busy) return; busy = true;
-        W.api('/api/messages/' + encodeURIComponent(sid) + '/mem-mark', { body: { text: text, verdict: verdict } }).then(function (r) {
-          // 畫面先跟上（message_update 事件稍後也會送到同樣的內容）
-          var mm = Object.assign({}, m.think.memMark || {});
-          if (r && r.mark) mm[text] = r.mark; else delete mm[text];
-          m.think.memMark = mm;
+        if (busy || !here()) return;
+        saving(true);
+        W.api('/api/messages/' + encodeURIComponent(sid) + '/mem-mark', {
+          body: { text, verdict, previous: mk, memoryId }
+        }).then(function (r) {
+          // The receipt may arrive after closing this sheet or opening a
+          // different conversation. Its message_update already owns the data.
+          if (!here()) return;
+          const current = thread(who).find(item => realSid(item) === sid);
+          if (current?.think?.memIds?.[text] === memoryId && r?.memoryId === memoryId) {
+            var mm = Object.assign(Object.create(null), current.think.memMark);
+            if (r.mark) mm[text] = r.mark; else delete mm[text];
+            current.think.memMark = mm;
+          }
           x.closeSheet(); refresh(); flash(done);
-        }, function (er) { busy = false; flash('沒有標成功：' + er.message); });
+        }, function (er) { if (here()) { saving(false); flash('沒有標成功：' + er.message); } });
       };
       var row = function (k, t, sub, bad) {
         return '<button type="button" class="xz-rc' + (bad ? ' bad' : '') + '" data-xm="' + k + '"><b>' + t + '</b><span>' + sub + '</span></button>';
       };
-      x.openSheet('<div class="xm-peek"><b>' + esc(nm) + ' 想起的這一段</b><p class="xz-rq">' + esc(text) + '</p>' + (why ? '<p class="xz-rw">為什麼想起：' + esc(why) + '</p>' : '') + '</div>' +
+      var sheet = x.openSheet('<div class="xm-peek"><b>' + esc(nm) + ' 想起的這一段</b><p class="xz-rq">' + esc(text) + '</p>' + (why ? '<p class="xz-rw">為什麼想起：' + esc(why) + '</p>' : '') + '</div>' +
         (mk ? '<p class="xm-note xz-rn">已經標成「' + MK[mk] + '」：' + (mk === 'stale' ? '這條記憶收回了，' + esc(nm) + ' 不會再提。' : '這條記憶留著，七天內 ' + esc(nm) + ' 先不主動想起。') + '</p>' +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn p" data-xm="undo">復原</button></div>'
           : '<div class="xz-rcs">' +

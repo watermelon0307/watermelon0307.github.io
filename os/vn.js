@@ -11,8 +11,16 @@
 (function () {
   'use strict';
   var W = window.WOS;
-  if (!W || window.WarmthVN) return;
-  var IS_GROUP = /\/Group\.html(?:$|[?#])/.test(location.pathname + location.search) || !!window.GR;
+  if (!W || window.YWCreateVNStage) return;
+  // With an older cached Main or Group this may still be the first
+  // script requested. Install the same controls in that case.
+  if (!window.WarmthVN) {
+    const controls=document.createElement('script');
+    controls.src='vn-entry.js';
+    controls.onerror=()=>W.toast('視覺小說入口暫時無法載入，請重新開啟聊天');
+    document.head.appendChild(controls);
+  }
+  window.YWCreateVNStage = function ({prefs, setPrefs, syncToggle, host, group, under}) {
   var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   var FINE = (function () { try { return matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) { return false; } })();
 
@@ -40,27 +48,7 @@
   var DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
   var CHEV = '<svg viewBox="0 0 8 12" aria-hidden="true"><path d="M1.5 1.5 6 6l-4.5 4.5"/></svg>';
 
-  // ---------- 偏好（這台裝置） ----------
-  var KEY = 'warmth.vn.v1';
-  function prefs() {
-    var o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
-    o = o && typeof o === 'object' ? o : {};
-    var obj = function (x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
-    return {
-      def: o.def === true, on: obj(o.on), seen: obj(o.seen), tip: obj(o.tip),
-      speed: ['slow', 'mid', 'fast', 'now'].indexOf(o.speed) >= 0 ? o.speed : 'mid',
-      dwell: ['short', 'mid', 'long'].indexOf(o.dwell) >= 0 ? o.dwell : 'mid',
-      box: ['light', 'mid', 'dense'].indexOf(o.box) >= 0 ? o.box : 'mid',
-      scene: ['auto', 'night', 'dusk', 'day', 'dawn'].indexOf(o.scene) >= 0 ? o.scene : 'auto',
-      amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
-      voice: o.voice !== false, lips: o.lips !== false, l2d: o.l2d !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true,
-      // 介面與背景包（vn-skin.js，只存在這台裝置）：skin＝用哪一包；bg[聊天室]＝這段聊天固定用哪張背景（沒有＝依時段）
-      // skin：''＝還沒選過（用內建的空盒子）、'none'＝餘溫原本的樣子、'b:…' 內建、'u:…' 這台裝置匯入的
-      skin: typeof o.skin === 'string' && /^(u:\w+|b:[\w-]+|none)$/.test(o.skin) ? o.skin : '', bg: obj(o.bg)
-    };
-  }
-  function setPrefs(fn) { var p = prefs(); fn(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* 空間不夠就算了 */ } return p; }
-  function isOn(convId) { var p = prefs(); return convId && Object.prototype.hasOwnProperty.call(p.on, convId) ? !!p.on[convId] : p.def; }
+
   var SPEED = { slow: 62, mid: 36, fast: 18, now: 0 }, DWELL = { short: 0.7, mid: 1, long: 1.5 }, BOXA = { light: 0.76, mid: 0.9, dense: 0.96 }, AMB = { off: 0, low: 0.22, mid: 0.45 };
   var MINE_MS = 1600;
   var REPLY_WAIT_MS = 30000;   // 妳說完之後等 TA 回的時間：真的 AI 要先「已讀」一下才開始打字，這段時間不要把框換回輸入   // 自己說的話至少停留這麼久（或等你點一下）
@@ -70,14 +58,21 @@
     if (document.getElementById(id)) return;
     var l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l);
   }
-  loadCss('vn.css', 'vn-css');
+
   var artP = null;
   function loadArt() {
     if (window.VNArt) return Promise.resolve(true);
     if (artP) return artP;
     artP = new Promise(function (res) {
       var s = document.createElement('script'); s.src = 'vn-art.js';
-      s.onload = function () { res(!!window.VNArt); }; s.onerror = function () { artP = null; res(false); };
+      const finish = () => {
+        clearTimeout(limit);
+        s.onload=s.onerror=null;
+        if (!window.VNArt) { s.remove(); artP=null; }
+        res(!!window.VNArt);
+      };
+      const limit=setTimeout(finish,12000);
+      s.onload=s.onerror=finish;
       document.head.appendChild(s);
     });
     // 字：對白用宋體／明體（Noto Serif TC 400、500），裝飾字用書寫體；讀不到就用系統的宋體
@@ -505,12 +500,7 @@
       reload: function () { return inst.__loadThread ? inst.__loadThread(inst.state.who) : Promise.resolve(); },
       // 一般聊天的捲動區：微信風外觀用 .wx-scroll，原型用 #msglist；兩個都捲到底
       toBottom: function () { try { var r = W.root() || document; Array.prototype.forEach.call(r.querySelectorAll('#msglist, .wx-scroll'), function (el) { el.scrollTop = el.scrollHeight; }); if (inst.toBottom) inst.toBottom(); } catch (e) { /* 略過 */ } },
-      under: function () {
-        var s = inst.state || {};
-        if (s.call || s.prof || s.side || s.lkOn || s.stkMgr || s.stkDet || s.rpv || s.tfv || s.pay || s.sheet || s.ctPv) return true;
-        var r = W.root();
-        return !!(r && r.querySelector('.xp-ov, .xm-sheet'));
-      },
+      under: under,
       // 主題換了（聊天背景、配色、深淺）：拿這幾個參照比對，不必每次算樣式
       lookRefs: function () { var s = inst.state || {}; return [s.look, s.theme, document.documentElement.classList.contains('wos-skin')]; },
       openMoney: function (m) { if (typeof inst.openMoney === 'function' && m && m.money) { inst.openMoney(inst.state.who, m.money.mid); return true; } return false; },
@@ -576,7 +566,7 @@
       },
       reload: function () { return GR.loadMsgs().then(function () { GR.repaintMsgs(); }); },
       toBottom: function () { var b = document.getElementById('gmsgs'); if (b) b.scrollTop = b.scrollHeight; },
-      under: function () { var sh = document.getElementById('gsheet'); return !!(sh && !sh.hidden); },
+      under: under,
       lookRefs: function () { var t = null; try { t = GR.theme(S.conv); } catch (e) { t = null; } return [t && t.id]; },
       openMoney: function () { return false; },
       openTools: null,
@@ -595,7 +585,7 @@
   // App 配樂：舞台開著時換成「視覺小說模式」那一首（我的 › 通知與聲音 › App 配樂可以指定，也可以用自己匯入的歌）
   function ostSub(on) { try { var O = window.top.WarmthOST; if (O && O.sub && O.app && O.app('VN')) O.sub(on ? 'VN' : null); } catch (e) { /* 略過 */ } }
 
-  function open(src, opts) {
+  function open(src, opts, current) {
     opts = opts || {};
     if (V) { if (V.src === src && V.conv === src.convId()) return; close({ quick: true }); }
     var conv = src.convId(), owner = W.draftOwner();
@@ -607,9 +597,9 @@
     }), new Promise(function (res) { setTimeout(res, 2500); })]);
     var packs = loadArtMap().then(function () { return Promise.race([packPrep(src.chars()), new Promise(function (res) { setTimeout(res, 2500); })]); });
     var skins = Promise.race([skinPrep(), new Promise(function (res) { setTimeout(res, 2500); })]);
-    Promise.all([loadArt(), packs, badges, stages, skins]).then(function (r) { var ok = r[0];
-      if (!ok) { W.toast('視覺小說模式載入失敗，先用一般聊天'); return; }
-      if (!W.isCurrentProfile() || W.draftOwner() !== owner || !src.active() || src.convId() !== conv || V) return;
+    return Promise.all([loadArt(), packs, badges, stages, skins]).then(function (r) {
+      if (!current() || !W.isCurrentProfile() || W.draftOwner() !== owner || !src.active() || src.convId() !== conv || V) return;
+      if (!r[0]) throw new Error('vn-art');
       build(src, opts);
     });
   }
@@ -3345,128 +3335,16 @@
   }
 
   // ============================================================
-  // 接上聊天室
-  // ============================================================
-  // 群聊：標題列上一顆切換鈕（群聊的標題列有空間）；一對一：輸入框上面那排快捷鈕的第一個、「更多」裡也有
-  var TOGGLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' + IC.story + '"/></svg>';
-  var toggleBtn = null, curSrc = null;
-  function syncToggle() {
-    if (!toggleBtn || !curSrc) return;
-    var on = !!V && V.src === curSrc;
-    toggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    toggleBtn.setAttribute('aria-label', on ? '回到一般聊天' : '切換成視覺小說模式');
-    toggleBtn.title = on ? '回到一般聊天' : '視覺小說模式';
-  }
-  function toggleFor(src) {
-    var id = src.convId(); if (!id) return;
-    if (V && V.src === src) { exitMode(); return; }
-    setPrefs(function (x) { x.on[id] = true; });
-    unlockAudio();
-    open(src);
-  }
-  function makeToggle(src, cls) {
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = cls; b.innerHTML = TOGGLE_ICON;
-    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleFor(src); });
-    toggleBtn = b; curSrc = src; syncToggle();
-    return b;
-  }
-
-  var CHIP_NAME = '視覺小說模式';
-  function mainHook(inst) {
-    if (!W.live || !inst || inst.__vn) return;
-    inst.__vn = true;
-    var src = MainSource(inst), root = null, mo = null;
-    curSrc = src;
-    // 聊天頁的根節點可能比這個掛點晚出現：用到時才拿；一般聊天疊出來的東西（紅包、照片檢視、長按選單）出現時舞台先讓開
-    function rootEl() {
-      var r = W.root();
-      if (r && r !== root) { root = r; if (mo) mo.disconnect(); if (window.MutationObserver) { mo = new MutationObserver(function () { if (V && V.src === src) sync(); }); mo.observe(root, { childList: true }); } }
-      return root;
-    }
-    // 切換放在輸入框上面那排快捷鈕的第一個（聊天室標題列已經很滿，再塞一顆會把名字擠成「沈…」）
-    var autoFor = null, lastCid = '';   // 這次進聊天室已經自動打開過（換了聊天室就重新算）
-    function tick() {
-      var s = inst.state || {}, cid = s.view === 'chat' ? src.convId() : '';
-      if (V && V.src === src) sync();
-      if (cid !== lastCid) { lastCid = cid; autoFor = null; }
-      if (cid && !V && cid !== autoFor && isOn(cid) && !src.under()) { autoFor = cid; open(src); }
-      markChip();
-    }
-    // 快捷鈕：換成細線圖示（和舞台同一套線條），點擊範圍撐到 44px（外觀不變）
-    var chipEl = null, rows = null;
-    function markChip() {
-      if (chipEl && chipEl.isConnected && chipEl.classList.contains('vn-chipbtn') && chipEl.textContent === CHIP_NAME) return;
-      var r = rootEl(); if (!r) return;
-      rows = rows || r.getElementsByClassName('ns');   // 即時集合，不必每次掃整棵樹
-      for (var i = 0; i < rows.length; i++) {
-        var b = rows[i].firstElementChild;
-        if (rows[i].id !== 'msglist' && b && b.tagName === 'BUTTON' && b.textContent.trim() === CHIP_NAME) { chipEl = b; b.classList.add('vn-chipbtn'); b.setAttribute('aria-label', '切換成視覺小說模式'); return; }
-      }
-    }
-    var oCdu = inst.componentDidUpdate;
-    inst.componentDidUpdate = function () { if (oCdu) oCdu.apply(this, arguments); try { tick(); } catch (e) { console.warn('[vn]', e); } };
-    // 「更多」裡也放一個入口
-    var oVals = inst.renderVals;
-    inst.renderVals = function () {
-      var v = oVals.apply(this, arguments);
-      try {
-        if (W.live && src.conv() && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__vn; })) {
-          var hl = v.chips[0];
-          v.chips = [{ __vn: true, name: CHIP_NAME, ic: 'M3.5 5.5h6a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 0-2-2H3.5zM20.5 5.5h-6A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6.5z', icD: 'block', icC: '#8A6BD1', run: function () { toggleFor(src); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
-        }
-        if (v && Array.isArray(v.tools) && !v.tools.some(function (t) { return t && t.__vn; })) v.tools = v.tools.concat([{ __vn: true, n: '視覺小說', icon: IC.story, bg: 'linear-gradient(135deg, rgba(178,190,255,.3), rgba(120,132,200,.22))', ic: '#DCE2FF', btn: true, link: false, href: '', run: function () { inst.setState({ sheet: '' }); setTimeout(function () { toggleFor(src); }, 260); } }]);
-      } catch (e) { /* 略過 */ }
-      return v;
-    };
-    tick();
-  }
-
-  function groupHook() {
-    var GR = window.GR;
-    if (!GR || !GR.S || GR.__vn) return false;
-    GR.__vn = true;
-    var src = GroupSource(GR), view = document.getElementById('gview');
-    function placeToggle() {
-      if (toggleBtn && toggleBtn.isConnected) return;
-      var bar = view && view.querySelector('.g-roombar'); if (!bar) return;
-      if (bar.classList.contains('cr-top')) {   // 跟著聊天主題的群：頂欄跟私聊一樣三顆鈕，入口放在「更多」裡
-        var tray = view.querySelector('#gtools'); if (!tray || tray.querySelector('.vn-gtool')) return;
-        var tile = document.createElement('button'); tile.type = 'button'; tile.className = 'cr-tool vn-gtool';
-        tile.innerHTML = '<span class="cr-tool-ic" style="flex:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.story + '"/></svg></span>視覺小說';
-        tile.addEventListener('click', function () { var plus = view.querySelector('[data-g="tools"]'); if (plus) plus.click(); toggleFor(src); });
-        tray.insertBefore(tile, tray.querySelector('input')); curSrc = src; return;
-      }
-      var anchor = bar.querySelector('[data-g="search"]'); if (!anchor) return;
-      var b = toggleBtn && curSrc === src ? toggleBtn : makeToggle(src, 'g-ic vn-gtoggle');
-      bar.insertBefore(b, anchor);
-      syncToggle();
-    }
-    var autoFor = null, lastCid = '';
-    function tick() {
-      placeToggle();
-      var S = GR.S, cid = S.view === 'room' && S.conv ? S.conv.id : '';
-      if (V && V.src === src) sync();
-      if (cid !== lastCid) { lastCid = cid; autoFor = null; }
-      if (cid && !V && cid !== autoFor && isOn(cid) && !src.under()) { autoFor = cid; open(src); }
-    }
-    // 群組頁換畫面時整個 #gview 重畫：看它的子節點就知道（不輪詢）
-    if (view && window.MutationObserver) new MutationObserver(tick).observe(view, { childList: true });
-    var sh = document.getElementById('gsheet');
-    if (sh && window.MutationObserver) new MutationObserver(function () { if (V && V.src === src) sync(); }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
-    tick();
-    return true;
-  }
-
-  if (IS_GROUP) { if (!groupHook()) { var tries = 0, gt = setInterval(function () { if (groupHook() || ++tries > 40) clearInterval(gt); }, 250); } }
-  else W.adapt('Main', mainHook);
-
-  window.WarmthVN = {
-    open: function () { if (curSrc) { setPrefs(function (x) { x.on[curSrc.convId()] = true; }); open(curSrc); } },
+  // The source and its profile lookup now belong to a requested stage.
+  const room=group ? GroupSource(host) : MainSource(host);
+  return {
+    open: current => open(room, null, current),
+    sync,
     close: function () { exitMode(); },
+    dispose: () => { if (V) close({quick:true}); },
     get active() { return !!V; },
     get state() { return V ? { mode: V.mode, idx: V.idx, lines: V.lines.length, auto: V.auto, skip: V.skip, review: V.review, wide: isWide(), page: V.page, pages: V.pages.length, typed: V.tw.done, kind: (V.lines[V.idx] || {}).kind, scene: V.sceneKind, amb: !!(V.amb && V.amb.running) } : null; },
     advance: function () { advance(); },
-    prefs: prefs
+  };
   };
 })();

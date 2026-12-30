@@ -215,7 +215,7 @@
     async function startEdit(){
       if(!current()||!token||edit.hidden||edit.disabled)return;
       edit.disabled=true;
-      if(navigator.onLine===false && !await W.memoryIntent.available()){
+      if(!await W.memoryIntent.available()){
         if(current()&&token){
           edit.hidden=true;
           body.append(text('p',T('memoryOffline')));

@@ -258,12 +258,51 @@
       return mem;
     }).catch(function () { return null; });
   }
-  function load(cid,prepared) {
-    var sequence = ++loadSequence, owner = W.draftOwner();
-    if (!cid || owner !== S.owner) return Promise.resolve(false);
-    clearTimeout(refreshTimer); refreshPending = false;
+  // A covered window needs just one dirty flag. The next foreground
+  // read obtains the latest records and permissions, never a queued payload.
+  var dirtyAt = null, reading = null;
+  function planRefresh(delay) {
+    if (S.revoked || !S.cid) return;
+    if (delay !== undefined) dirtyAt = Math.min(dirtyAt ?? Infinity, performance.now() + delay);
+    clearTimeout(refreshTimer);
+    if (dirtyAt === null || !receiptVisible || receiptJob || S.loading) return;
+    refreshTimer = setTimeout(function () {
+      if (dirtyAt === null || !receiptVisible || receiptJob || S.loading || S.revoked ||
+          !S.cid || S.owner !== W.draftOwner() || W.isCurrentProfile?.() === false) return;
+      var before = S.active.length;
+      load(S.cid, null, true).then(function (ready) {
+        if (!ready) return;
+        repaint();
+        if (receiptVisible && S.active.length > before && S.view === 'core') window.MM3D?.fly();
+      });
+    }, Math.max(0, dirtyAt - performance.now()));
+  }
+  function parkRefresh() {
+    clearTimeout(refreshTimer);
+    if (reading?.automatic) {
+      ++loadSequence;
+      reading.controller.abort();
+      reading = null;
+      S.loading = false;
+      dirtyAt = performance.now();
+    }
+  }
+  function boundedRead(cid, request) {
+    const ctrl = request.controller;
+    // Local adapters can finish after abort, so also settle our own wait.
+    const stopped = new Promise(resolve => ctrl.signal.addEventListener('abort', () => resolve(null), {once:true}));
+    const limit = setTimeout(() => ctrl.abort(), 20000);
+    return Promise.race([readBundle(cid,ctrl.signal),stopped]).finally(() => clearTimeout(limit));
+  }
+  function load(cid,prepared,automatic=false) {
+    var owner = W.draftOwner();
+    if (S.revoked || !cid || owner !== S.owner || W.isCurrentProfile?.() === false) return Promise.resolve(false);
+    var sequence = ++loadSequence;
+    reading?.controller.abort();
+    const request = reading = prepared ? null : {controller:new AbortController(),automatic};
+    clearTimeout(refreshTimer); dirtyAt = null; refreshPending = false;
     S.loading = true; S.error = '';
-    return (prepared ? Promise.resolve(prepared) : readBundle(cid)).then(function (mem) {
+    return (prepared ? Promise.resolve(prepared) : boundedRead(cid,request)).then(function (mem) {
       if (S.revoked || sequence !== loadSequence || cid !== S.cid || owner !== W.draftOwner()) return false;
       if (!mem?.hall || mem.hall.characterId!==cid) {
         S.loading = false;
@@ -290,12 +329,20 @@
       applyDefaultExpiry();
       expireDue(sequence, cid, owner);
       return true;
+    }).finally(function () {
+      if (sequence !== loadSequence) return;
+      reading = null;
+      planRefresh();
     });
   }
   function split() {
-    S.lookup = new Map(S.list.map(m => [m.id, m]));
+    S.lookup = new Map();
     S.active = []; S.archived = []; S.pending = []; S.history = [];
-    S.list.forEach(function (m) { var st = status(m); (st === 'active' ? S.active : st === 'archived' ? S.archived : st === 'pending' ? S.pending : S.history).push(m); });
+    S.list.forEach(function (m) {
+      S.lookup.set(m.id,m);
+      var st = status(m);
+      (st === 'active' ? S.active : st === 'archived' ? S.archived : st === 'pending' ? S.pending : S.history).push(m);
+    });
     // 被更正過的記憶：新版本 id → 怎麼改的（記錯了／情況變了／你改的）
     S.fixedTo = {};
     S.history.forEach(function (h) { if (h.supersededBy && FIX[h.fixKind] && FIX[h.fixKind].fix) S.fixedTo[h.supersededBy] = h.fixKind; });
@@ -333,12 +380,17 @@
     else if (count) toast(count + ' 段到了保存期限的記憶，已經封存');
   }
   function repaint() {
+    if (!receiptVisible) { refreshPending = true; return; }
     if (sheetWrap.firstChild && !sheetWrap.classList.contains('out')) { refreshPending = true; return; }
-    var q = document.getElementById('mq');
-    if (!S.error && q && q === document.activeElement) { refreshPending = true; return; }
+    if (!S.error && document.activeElement?.matches('#mq,#mv-q,#mv-model')) { refreshPending = true; return; }
     refreshPending = false;
     render();
   }
+  view.addEventListener('focusout', function (e) {
+    if (refreshPending && e.target.matches('#mv-q,#mv-model')) requestAnimationFrame(()=>{
+      if (refreshPending && e.target.isConnected && document.activeElement===document.body) repaint();
+    });
+  });
   function reload() { return load(S.cid).then(function (ready) { if (ready) repaint(); }); }
   function byId(id) { return S.lookup?.get(id) || null; }
 
@@ -425,7 +477,8 @@
     if (S.cid !== c.id) {
       window.MM?.cancelObservations?.();
       closeSheet(true);
-      Object.assign(S,{list:[], facts:[], rules:[], unresolved:[], episodes:[], profile:[], conv:null,
+      window.MM?.invalidateVector?.(true);
+      Object.assign(S,{list:[], resident:[], facts:[], rules:[], unresolved:[], episodes:[], profile:[], conv:null,
         thread:null, rel:null, bond:null, filter:'all', mat:null, q:'', page:0, starPage:0, timePage:0, periodPage:0, pendingPage:0, archivePage:0, tlSel:null});
       split();
       view.replaceChildren();
@@ -471,7 +524,9 @@
   function render(anim) {
     if (S.revoked) return;
     if (S.view !== 'eyes') window.MM?.cancelObservations?.();
-    if (pending3D) { window.removeEventListener('mm3d-ready', pending3D); pending3D = null; }
+    if (view.querySelector('#mvec')) window.MM?.invalidateVector?.();
+    clearStageListener();
+    parkedMode = '';
     var fn = VIEWS[S.view] || VIEWS.core;
     if (window.MM3D && (S.error || S.loading || S.view !== 'core' && S.view !== 'stars' && S.view !== 'gallery')) window.MM3D.unmount();
     view.className = 'mm-view' + (S.view === 'stars' ? ' mm-starsv' : S.view === 'core' ? ' mm-corev' : '');
@@ -1122,64 +1177,46 @@
   VIEWS.starsAfter = function () { mount3D('stars'); };
 
   // 給 3D 用的節點與連線
-  function bigrams(t) { var s = String(t).replace(/[\s，。！？、「」『』：；（）()…~～\-—,.!?:;"'0-9a-zA-Z]/g, ''), out = {}; for (var i = 0; i < s.length - 1; i++) out[s.substr(i, 2)] = 1; return out; }
-  var STOP = { '對方': 1, '他說': 1, '我們': 1, '你們': 1, '今天': 1, '一起': 1, '說：': 1, '喜歡': 0 };
+  var stageGraphs = new WeakMap();
   function graph(withArchived) {
     var first = withArchived ? S.starPage * STARS_PER_PAGE : 0, end = first + STARS_PER_PAGE;
     var nodes = S.active.slice(first, end).map(m => node(m, false));
     if (withArchived && end > S.active.length) {
       nodes.push(...S.archived.slice(Math.max(0, first - S.active.length), end - S.active.length).map(m => node(m, true)));
     }
-    var days = nodes.map(n => new Date(n.m.createdAt).toDateString());
-    var bg = nodes.map(n => new Set(Object.keys(bigrams(n.m.content)).filter(k => !STOP[k])));
-    var edges = [], seen = new Set(), neighbors = nodes.map(() => []);
-    function connect(a, b, w, dotted) {
-      var key = Math.min(a,b) * STARS_PER_PAGE + Math.max(a,b);
-      if (seen.has(key)) return;
-      seen.add(key);
-      edges.push(dotted ? [a,b,w,1] : [a,b,w]);
-    }
-    for (var i = 0; i < nodes.length; i++) {
-      for (var j = i + 1; j < nodes.length; j++) {
-        var a = bg[i], b = bg[j], inter = 0;
-        if (a.size > b.size) { a = bg[j]; b = bg[i]; }
-        for (var k of a) if (b.has(k)) inter++;
-        var uni = a.size + b.size - inter;
-        var sc = (uni ? inter / uni : 0) + (days[i] === days[j] ? .08 : 0);
-        if (sc <= .12) continue;
-        neighbors[i].push([j, sc]);
-        neighbors[j].push([i, sc]);
-      }
-    }
-    neighbors.forEach((best, i) => {
-      // Similar entries can all tie. Prefer adjacent dates over radiating every line from the first three stars.
-      best.sort((x,y) => y[1] - x[1] || Math.abs(x[0] - i) - Math.abs(y[0] - i)).slice(0,3).forEach(([j,score]) => connect(i,j, Math.min(1, score * 2)));
-    });
-    // 星圖：同一個分類的記憶，依時間一顆接一顆連成星座（第四個值 1＝星座線，畫成點線、不代表內容相關）
-    if (withArchived) {
-      var byCat = {}; nodes.forEach(function (n, i) { (byCat[n.cat] = byCat[n.cat] || []).push(i); });
-      Object.keys(byCat).forEach(function (c) {
-        var ix = byCat[c].sort(function (a, b) { return nodes[a].at - nodes[b].at; });
-        for (var q = 1; q < ix.length; q++) connect(ix[q - 1], ix[q], .3, true);
-      });
-    }
-    return { nodes: nodes, edges: edges };
+    return { nodes: nodes, edges: [], prepare: true };
   }
   function node(m, arch) {
     var st = status(m), cat = category(m);
-    return { id: m.id, m: m, mat: material(m), size: 0.5 + (m.importance || 3) * 0.17, color: CAT[cat].c, cat: cat, gold: !!m.pinned, dashed: st === 'pending' || (!confirmed(m) && m.importance <= 2), glass: arch, alpha: confirmed(m) || m.pinned ? 1 : 0.72, text: m.content, at: m.createdAt };
+    return { id: m.id, mat: material(m), size: 0.5 + (m.importance || 3) * 0.17, color: CAT[cat].c, cat: cat, gold: !!m.pinned, dashed: st === 'pending' || (!confirmed(m) && m.importance <= 2), glass: arch, alpha: confirmed(m) || m.pinned ? 1 : 0.72, text: m.content, at: m.createdAt };
   }
-  var pending3D;
+  var pending3D, parkedMode = '';
+  function clearStageListener() {
+    if (!pending3D) return;
+    window.removeEventListener('mm3d-ready', pending3D);
+    pending3D = null;
+  }
+  function parkStage() {
+    clearStageListener();
+    if (!document.getElementById('mstage')) return;
+    parkedMode = S.view === 'gallery' ? 'shelf' : S.view;
+    // Also release the retained renderer after its normal idle timeout.
+    window.MM3D?.unmount();
+  }
   function mount3D(mode) {
-    var el = document.getElementById('mstage'); if (!el) return;
+    var el = document.getElementById('mstage'); if (!el || S.revoked) return;
+    if (!receiptVisible) { parkedMode = mode; return; }
+    parkedMode = '';
     var run = function () {
       pending3D = null;
-      if (!window.MM3D || !el.isConnected || el !== document.getElementById('mstage')) return;
+      if (!receiptVisible || S.revoked || !window.MM3D || !el.isConnected || el !== document.getElementById('mstage')) return;
       if (mode === 'shelf') {                                     // 記憶展廳的材質展台：只負責畫，點選交給上面那排按鈕
         if (!window.MM3D.mount(el, 'shelf', { nodes: [], edges: [], sel: S.mat }, {})) { var sh = el.closest('.mm-shelf'); if (sh) sh.classList.add('no3d'); }
         return;
       }
-      var ok = window.MM3D.mount(el, mode, graph(mode === 'stars'), {
+      var page = stageGraphs.get(el);
+      if (!page) { page = graph(mode === 'stars'); stageGraphs.set(el, page); }
+      var ok = window.MM3D.mount(el, mode, page, {
         pick: function (id) { if (mode === 'core') pop(id); else openMem(id); },
         long: function (id) { openMem(id); },
         flick: function (d) { if (mode === 'core') step(d); },
@@ -2013,12 +2050,28 @@
   // A receipt opens the normal version-checked editor. Receiving it never
   // falls back to the first character or closes an unfinished form.
   var receiptJob=null, receiptVisible=false, started=false;
-  var receiptText=function(k){return window.WarmthI18n.t('core.'+k);};
+  // Generated from os/i18n.js. Receipt messages work offline without
+  // parsing the entire Settings dictionary in a second window.
+  const receiptLabels = {
+    "memoryChecking": {"zh-Hans":"正在核对这条记忆…","zh-Hant":"正在核對這筆記憶…","ja":"この記憶を確認中…","ko":"기억 확인 중…","en":"Checking this memory…"},
+    "memoryGone": {"zh-Hans":"这条记忆已更改、到期或无法查看，请重新核对。","zh-Hant":"這筆記憶已變更、到期或無法查看，請重新核對。","ja":"記憶が変更されたか、期限切れか、表示できません。再度ご確認ください。","ko":"기억이 변경되었거나 만료되어 볼 수 없습니다. 다시 확인하세요.","en":"This memory changed, expired or is unavailable. Review the entry again."},
+    "memoryInUse": {"zh-Hans":"已保留原来的编辑。请先完成或关闭，再返回事件簿打开。","zh-Hant":"已保留原本的編輯。請先完成或關閉，再回事件簿開啟。","ja":"編集中の内容を保持しました。先に編集を終えてからイベント帳に戻ってください。","ko":"기존 편집 내용을 유지했습니다. 먼저 편집을 마친 다음 기록에서 다시 여세요.","en":"Your draft is still here. Finish or close it, then return to the log and try again."},
+    "back": {"zh-Hans":"返回","zh-Hant":"返回","ja":"戻る","ko":"뒤로","en":"Back"},
+    "error": {"zh-Hans":"暂时无法更新，请刷新。","zh-Hant":"暫時無法更新，請重新整理。","ja":"更新できませんでした。再読み込みしてください。","ko":"업데이트할 수 없습니다. 새로고침해 주세요.","en":"Could not update. Refresh to try again."}
+  };
+  function receiptText(k) {
+    if (window.WarmthI18n) return window.WarmthI18n.t('core.'+k);
+    let lang = W.host?.locale;
+    if (!lang) try { lang=localStorage.getItem('warmth.lang'); } catch {}
+    const row = receiptLabels[k] || receiptLabels.error;
+    return Object.hasOwn(row,lang) ? row[lang] : row['zh-Hant'];
+  }
   function stopReceipt() {
     if (!receiptJob) return;
     receiptJob.abort();
     receiptJob=null;
     view.removeAttribute('aria-busy');
+    planRefresh();
   }
   function receiptNotice(key) {
     if (S.revoked || !receiptVisible) return;
@@ -2095,7 +2148,7 @@
   });
   function activateReceipt(show) {
     receiptVisible=show;
-    if(!show){stopReceipt();return;}
+    if(!show){parkRefresh();parkStage();stopReceipt();return;}
     if(S.revoked)return;
     const token=W.memoryIntent?.take()??null;
     if(token!==null){
@@ -2107,19 +2160,30 @@
       start();
     }else if(!S.cid && S.loading && !receiptJob){
       receiptNotice('memoryGone');
+    }else if(dirtyAt!==null){
+      planRefresh(0);
+    }else if(refreshPending){
+      repaint();
     }
+    if (parkedMode && !receiptJob && !S.error && !S.loading && dirtyAt===null) mount3D(parkedMode);
   }
   if (W.onVisibility) W.onVisibility(activateReceipt);
   else activateReceipt(true);
   window.addEventListener('pagehide',stopReceipt);
+  window.addEventListener('pageshow', ev=>{ if(ev.persisted) planRefresh(0); });
   function clearHall() {
+    clearStageListener();
+    parkedMode='';
     stopReceipt();
     window.MM?.cancelObservations?.(true);
     ++loadSequence;
+    reading?.controller.abort();
+    reading = null; dirtyAt = null; refreshPending = false;
     clearTimeout(refreshTimer);
     closeSheet(true);
     window.MM3D?.unmount();
-    Object.assign(S,{cid:null,ch:null,list:[],chars:[],facts:[],rules:[],unresolved:[],episodes:[],profile:[],
+    window.MM?.invalidateVector?.(true);
+    Object.assign(S,{cid:null,ch:null,list:[],resident:[],chars:[],facts:[],rules:[],unresolved:[],episodes:[],profile:[],
       conv:null,rel:null,thread:null,bond:null,tlSel:null,q:'',view:'core',back:[],owner:W.draftOwner()});
     split();
     document.getElementById('mname').textContent = '記憶館';
@@ -2148,18 +2212,15 @@
     if (ev.type==='memory_change' || ev.type==='refresh' &&
         /^(?:core:privacy|character|memories|privacy|pause|all$)/.test(ev.scope||'')) interruptReceipt();
     if (!S.cid) return;
-    if ((ev.type === 'refresh' && (!ev.scope || ev.scope === 'memories' || ev.scope === 'characters')) ||
+    if ((ev.type==='memory_change' && ev.characterId===S.cid) ||
+        (ev.type==='refresh' && (ev.reconnected || !ev.scope ||
+          /^(?:core:privacy|character|memories|privacy|pause|all$|conversation|group_members)/.test(ev.scope)))) {
+      window.MM?.invalidateVector?.();
+    }
+    if ((ev.type === 'refresh' && (ev.reconnected || !ev.scope || ['memories','characters','all','core:privacy','privacy'].includes(ev.scope))) ||
         (ev.type === 'memory_change' && ev.characterId === S.cid) ||
         (ev.type === 'message' && ev.message?.sender === S.cid)) {
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(function () {
-        var before = S.active.length;
-        load(S.cid).then(function (ready) {
-          if (!ready) return;
-          repaint();
-          if (S.active.length > before && S.view === 'core') window.MM3D?.fly();
-        });
-      }, ev.type === 'memory_change' ? 350 : 2500);
+      planRefresh(ev.type === 'message' ? 2500 : 350);
     }
   });
 })();

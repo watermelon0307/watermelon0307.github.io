@@ -723,7 +723,7 @@
     // The DC renderer replaces x-dc with an empty container before it
     // attaches the app. No canvas exists yet. Let the childList observer
     // wake us when it mounts instead of measuring every temporary node.
-    if (!root && document.querySelector('script[src$="lib/dc-runtime.js"]')) {
+    if (!root && document.querySelector('script[data-dc-static],script[src$="lib/dc-runtime.js"]')) {
       var mount = document.getElementById('dc-root');
       if (!mount || !mount.firstElementChild) return null;
     }
@@ -1693,15 +1693,15 @@
       try { fn(inst, window.WOS); } catch (e) { console.warn('[WOS] adapter failed', PAGE, e); }
     });
   }
-  function immediateHome() { return PAGE === 'Home' && typeof queueMicrotask === 'function'; }
+  function immediateMount() { return (PAGE === 'Home' || PAGE === 'Main') && typeof queueMicrotask === 'function'; }
   document.addEventListener('wos:mounted', function () {
-    if (immediateHome()) queueMicrotask(runAdapters);
+    if (immediateMount()) queueMicrotask(runAdapters);
     else setTimeout(runAdapters, 0);
   });
   function afterMounted(next) {
-    // 不必把桌面交給兩個計時器排隊。先讓掛載事件與轉接器套好佈局，
+    // 桌面與聊天不必等待兩個計時器。先讓掛載事件與轉接器套好佈局，
     // 再等一輪微任務，讓轉接器第一個 Promise 回呼也有機會登記 WOS.hold。
-    if (immediateHome()) queueMicrotask(function () { queueMicrotask(next); });
+    if (immediateMount()) queueMicrotask(function () { queueMicrotask(next); });
     else setTimeout(next, 0);
   }
 
@@ -1823,9 +1823,35 @@
   // No character id, search text or memory key in a URL or sessionStorage.
   // Only the active Memory window can consume this one-shot tab handoff.
   const memoryKey=Symbol.for('warmth.core.memory.v1');
+  // A warm browser can lose the origin before navigator.onLine changes.
+  // The worker only returns a recent connection hint, never a failed URL.
+  // Both the source reader and the 3D view use this bounded check.
+  function memoryLinkDown(wait=160) {
+    let worker;
+    try { worker=navigator.serviceWorker?.controller; } catch { return false; }
+    if (!worker || typeof MessageChannel!=='function') return false;
+    if (navigator.onLine===false) return true;
+    return new Promise(resolve=>{
+      const {port1,port2}=new MessageChannel();
+      const finish=down=>{
+        clearTimeout(timer);
+        port1.close();
+        resolve(down);
+      };
+      const timer=setTimeout(()=>finish(null),wait);
+      port1.onmessage=e=>finish(typeof e.data==='boolean'?e.data:null);
+      port1.onmessageerror=()=>finish(null);
+      try { worker.postMessage({type:'yw-memory-link'},[port2]); }
+      catch { port2.close(); finish(null); }
+    });
+  }
   const memoryIntent=Object.freeze({
+    linkDown:memoryLinkDown,
     async available(){
-      if(navigator.onLine!==false)return true;
+      // The text is already visible. A busy worker can take longer than
+      // the 3D frame budget to answer. Silence is not evidence of a link.
+      const down=navigator.onLine===false ? true : await memoryLinkDown(1500);
+      if(down===false)return true;
       try {
         const build=TOP.document.querySelector('meta[name="yw-build"]')?.content;
         if(!build || !navigator.serviceWorker?.controller)return false;
@@ -1837,8 +1863,22 @@
           }
           return false;
         }));
-        return ready.every(Boolean);
+        if(ready.every(Boolean))return true;
+      }catch{ /* A private window may not offer Cache Storage. */ }
+      if(down!==null || navigator.onLine===false)return false;
+      // A previous worker might not know this request. Only on timeout or
+      // message failure, check the public document without a referrer,
+      // credentials, room data or a response body.
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),1500);
+      try{
+        const res=await fetch(new URL('Memory.html',location.href),{
+          method:'HEAD',credentials:'omit',referrerPolicy:'no-referrer',
+          redirect:'error',mode:'same-origin',cache:'no-store',signal:controller.signal
+        });
+        return res.ok;
       }catch{return false;}
+      finally{ clearTimeout(timer); }
     },
     send(token,until){
       const owner=draftOwner(), now=Date.now();
@@ -2418,32 +2458,42 @@
   // Loading errors must not turn a live app into the standalone demo.
   // The DC runtime can create its root before or after DOMContentLoaded.
   // Block access while recovering and exclude this frame from recents.
+  // Several dependencies can fail during the same navigation. A late
+  // success must never expose a demo underneath a different failed load.
+  let waitingForCode = 0, codeFailed = false, codeGuard, blockedRoot;
+  function blockCanvas() {
+    const el = document.getElementById('dc-root');
+    if (el && !el.inert) {
+      blockedRoot = el;
+      el.inert = true;
+    }
+  }
   function waitForPageCode(ready) {
     const W = window.WOS;
     if (!W.live) { W.hold(ready); return; }
     const html = document.documentElement;
-    html.dataset.wosRetry = 'adapter';
-    let blocked;
-    function block() {
-      const el = document.getElementById('dc-root');
-      if (el && !el.inert) {
-        blocked = el;
-        el.inert = true;
-      }
+    waitingForCode++;
+    if (!codeGuard) {
+      html.dataset.wosRetry = 'adapter';
+      blockCanvas();
+      document.addEventListener('wos:mounted', blockCanvas, {once:true});
+      codeGuard = document.createElement('style');
+      codeGuard.textContent = 'html[data-wos-retry="adapter"] #dc-root{visibility:hidden!important;pointer-events:none!important}';
+      document.head.appendChild(codeGuard);
     }
-    block();
-    document.addEventListener('wos:mounted', block, { once: true });
-    const guard = document.createElement('style');
-    guard.textContent = 'html[data-wos-retry="adapter"] #dc-root{visibility:hidden!important;pointer-events:none!important}';
-    document.head.appendChild(guard);
     W.hold(ready.catch(() => false).then(ok => {
+      waitingForCode--;
       if (ok) {
+        if (waitingForCode || codeFailed) return;
         delete html.dataset.wosRetry;
-        document.removeEventListener('wos:mounted', block);
-        if (blocked) blocked.inert = false;
-        guard.remove();
+        document.removeEventListener('wos:mounted', blockCanvas);
+        if (blockedRoot) blockedRoot.inert = false;
+        codeGuard.remove();
+        blockedRoot = codeGuard = null;
         return;
       }
+      if (codeFailed || detached) return;
+      codeFailed = true;
       let lang;
       try { lang = window.WarmthI18n?.lang?.() || localStorage.getItem('warmth.lang'); } catch { /* use default */ }
       // May be reached before the dictionary, theme or controller is available.
@@ -2471,12 +2521,88 @@
         box.appendChild(button);
       }
       document.body.appendChild(box);
+      // No app canvas exists if the renderer itself failed to arrive.
+      // Reveal the recovery actions instead of waiting for a mount event.
+      if (PAGE !== 'Home' && !root) {
+        try { host?.screenReady?.(PAGE, document.title, window); } catch {}
+      }
     }));
   }
   window.WOS.waitForPageCode = waitForPageCode;
+
+  // The local parser registers its API before DOMContentLoaded. A missing
+  // script (including an empty 200) leaves only the hidden template. The
+  // same recovery path can supply one missing local React prerequisite.
+  // Never run a second copy of an already installed parser or use a CDN.
+  let repairingDisplay = false;
+  async function repairDisplay(needParser) {
+    if (repairingDisplay || detached || !host || PAGE === 'Home') return false;
+    repairingDisplay = true;
+    if (!document.body) await new Promise(done =>
+      document.addEventListener('DOMContentLoaded', done, {once:true}));
+    if (detached || !currentDraftProfile()) return false;
+    let canRetry = false;
+    try { canRetry = !navigator.serviceWorker?.controller && navigator.onLine !== false; } catch {}
+    // Home has a boot watchdog. A service worker already retries public
+    // assets and enforces release pins, so it must never be bypassed.
+    if (!canRetry || (!window.WOS.loadScript && document.querySelector('script[src="adapters.js"]'))) {
+      waitForPageCode(Promise.resolve(false));
+      return false;
+    }
+    const status = document.createElement('div');
+    status.className = 'wos-loading';
+    status.setAttribute('role','status');
+    status.textContent = '…';
+    document.body.appendChild(status);
+    let finish;
+    waitForPageCode(new Promise(resolve => {
+      const timeout = setTimeout(() => finish(false), 5500);
+      function mounted() { finish(true); }
+      finish = ok => {
+        clearTimeout(timeout);
+        status.remove();
+        document.removeEventListener('wos:mounted',mounted);
+        resolve(ok);
+      };
+      document.addEventListener('wos:mounted',mounted,{once:true});
+    }));
+    function retry(path) {
+      return new Promise((resolve,reject) => {
+        if (!status.isConnected || detached || !currentDraftProfile()) return reject();
+        const tag = document.querySelector('script[src^="'+path+'"]');
+        if (!tag || !/^lib\/[\w.-]+\.js(?:\?v=[a-f0-9]{20})?$/.test(tag.getAttribute('src'))) return reject();
+        const url = new URL(tag.src);
+        if (url.origin !== location.origin || url.pathname !== new URL(path,location.href).pathname) return reject();
+        url.searchParams.set('recover','1');
+        const script = document.createElement('script');
+        script.src = url.href;
+        if (tag.hasAttribute('data-dc-static')) script.setAttribute('data-dc-static','');
+        if (tag.integrity) script.integrity = tag.integrity;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+    try {
+      if (!window.React?.createElement) await retry('lib/react.production.min.js');
+      if (!window.React?.createElement) throw Error();
+      if (!window.ReactDOM?.createRoot) await retry('lib/react-dom.production.min.js');
+      if (!window.ReactDOM?.createRoot || detached || !currentDraftProfile()) throw Error();
+      if (needParser) await retry('lib/dc-runtime.js');
+      if (needParser && !window.__dcBoot) throw Error();
+      return true;
+    } catch {
+      finish(false);
+      return false;
+    }
+  }
+  window.WOS.recoverReact = () => repairDisplay(false);
   document.addEventListener('DOMContentLoaded', function () {
     if (!window.WOS.loadScript && document.querySelector('script[src="adapters.js"]')) {
       waitForPageCode(Promise.resolve(false));
+    } else if (host && !window.__dcBoot && document.querySelector('script[src^="lib/dc-runtime.js"]') &&
+               document.querySelector('x-dc')) {
+      repairDisplay(true);
     }
   }, { once: true });
   document.dispatchEvent(new CustomEvent('wos:ready'));

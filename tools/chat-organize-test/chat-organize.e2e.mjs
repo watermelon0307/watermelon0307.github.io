@@ -341,7 +341,9 @@ async function run() {
   await mf.evaluate((id) => { const I = WOS.instance(); I.__xops.multi({ who: I.state.who, m: I.__xmApi.msgById(I.state.who, id) }); }, first);
   await mf.waitForSelector('.xo-bar', { timeout: 5000 }); await sleep(400);
   ok(await nSel() === 1 && !(await mf.$('.xo-reach')), '剛開始多選：還看得到那一則，不跳「選到這裡」');
-  await at(await idOf('m_s040'), 'start'); await sleep(500);
+  await at(await idOf('m_s040'), 'start');
+  // A virtual row can be a spacer until the following paint.
+  await mf.waitForFunction(()=>document.querySelector('.xo-reach.up'));
   let pill = await mf.evaluate(() => { const e = document.querySelector('.xo-reach'), l = document.getElementById('msglist').getBoundingClientRect(); if (!e) return null; const r = e.getBoundingClientRect(); return { t: e.innerText.trim(), up: e.classList.contains('up'), top: Math.round(r.top - l.top), h: r.height, blur: getComputedStyle(e).backdropFilter }; });
   ok(pill && pill.up && /^選到這裡 · \d+ 則$/.test(pill.t) && pill.top >= 0 && pill.top < 30 && pill.h >= 40, '往上滑遠：上緣浮出「選到這裡 · N 則」', pill || await mf.evaluate((id) => { const L = document.getElementById('msglist'), r = L.getBoundingClientRect(), B = document.querySelector('.xo-bar').getBoundingClientRect(); return { top: L.scrollTop, h: L.scrollHeight, r: [r.top, r.bottom], bar: B.top, a: [...document.querySelectorAll('[data-xmid="' + id + '"],[data-window-mid="' + id + '"]')].map((e) => [e.className, e.getBoundingClientRect().top, e.getBoundingClientRect().height]), vis: [...L.querySelectorAll('.cr-row [data-xmid]')].filter((e) => { const q = e.getBoundingClientRect(); return q.bottom > r.top && q.top < r.bottom; }).length }; }, first));
   await both(p, mf, 'reach');
@@ -354,7 +356,8 @@ async function run() {
   await mf.click('.xo-reach'); await sleep(300);
   ok(await nSel() === 1 + want, '點了就從那一則選到這裡，數字對得上', [await nSel(), want]);
   ok(!(await mf.$('.xo-reach')), '選完藥丸收起來');
-  await at(await idOf('m_s079'), 'end'); await sleep(500);
+  await at(await idOf('m_s079'), 'end');
+  await mf.waitForFunction(()=>document.querySelector('.xo-reach:not(.up)'));
   pill = await mf.evaluate(() => { const e = document.querySelector('.xo-reach'), b = document.querySelector('.xo-bar').getBoundingClientRect(); return e ? { up: e.classList.contains('up'), gap: Math.round(b.top - e.getBoundingClientRect().bottom), t: e.innerText } : null; });
   ok(pill && !pill.up && pill.gap >= 0 && pill.gap < 40, '往下滑遠：貼著工具列上緣', pill);
   await mf.evaluate((id) => WOS.instance().__xops.pickTo(id), await idOf('m_s000')); await sleep(200);

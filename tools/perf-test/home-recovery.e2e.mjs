@@ -6,14 +6,14 @@ import {localBrowser} from '../check/browser-fixture.mjs';
 const {browser,base,srv}=await localBrowser();
 const results=[];
 try {
-for(const mode of ['empty','abort','hung','permanent','untouched','normal']){
+for(const mode of ['empty','abort','hung','parser','react-dom','permanent','untouched','normal']){
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-TW',serviceWorkers:'block'});
   try{
     const page=await ctx.newPage();
     page.setDefaultTimeout(30000);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message.slice(0,100)));
-    let homes=0,roots=0,switchers=0,release;
+    let homes=0,roots=0,switchers=0,release,blocked=0,external=0;
     const held=new Promise(ok=>release=ok);
     await page.addInitScript(()=>{
       if(window!==top)return;
@@ -31,7 +31,18 @@ for(const mode of ['empty','abort','hung','permanent','untouched','normal']){
     });
     await ctx.route('**/*',async route=>{
       const req=route.request(),u=new URL(req.url());
+      if(u.hostname==='cdn.jsdelivr.net' && /\/react(?:-dom)?@/.test(u.pathname))external++;
       if(u.origin!==base)return route.abort();
+      // No visible controls exist yet. Both an empty 200 and a hard
+      // dependency failure should retry just the untouched home frame.
+      if(homes===1 && (
+        (mode==='parser' && u.pathname==='/os/lib/dc-runtime.js') ||
+        (mode==='react-dom' && u.pathname==='/os/lib/react-dom.production.min.js')
+      )) {
+        blocked++;
+        return route.fulfill({status:mode==='parser'?200:503,contentType:'text/javascript',
+          headers:{'cache-control':'no-store'},body:''});
+      }
       if(u.pathname==='/index.html')roots++;
       if(u.pathname==='/os/app-switcher.js')switchers++;
       if(u.pathname==='/os/Home.dc.html'&&req.isNavigationRequest()){
@@ -53,7 +64,7 @@ for(const mode of ['empty','abort','hung','permanent','untouched','normal']){
         ready:WarmthOS.homeReady,signals,actions:document.querySelectorAll('#wos-stuck button').length,
         usable:!!document.querySelector('.wos-win[data-page="Home"] iframe')?.contentDocument?.querySelector('[data-app=chat] .app')
       }));
-      const sample={mode,roots,homes,switchers,errors,...state};
+      const sample={mode,roots,homes,switchers,blocked,external,errors,...state};
       results.push(sample);
       console.log('Home',JSON.stringify(sample));
       if(state.usable&&state.ready){
@@ -69,6 +80,8 @@ for(const row of results) {
   const editing=row.mode==='untouched',failure=row.mode==='permanent'||editing;
   if(editing)assert.equal(row.editing,'未儲存');
   assert.equal(row.roots,1);
+  assert.equal(row.external,0);
+  if(row.mode==='parser'||row.mode==='react-dom')assert.ok(row.blocked>0,row.mode);
   assert.deepEqual(row.errors,[]);
   assert.equal(row.homes,editing||row.mode==='normal'?1:2,row.mode);
   assert.equal(row.ready,!failure);
