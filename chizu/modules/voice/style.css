@@ -1,0 +1,57 @@
+/* 單欄時先放音訊，再依時間整理原文。寬版可一邊聽一邊改字。 */
+.vs-grid {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--gap,16px);padding-bottom:24px}
+.vs-column,.vs-card,.vs-cues,.vs-markers {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.vs-card {background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-l);padding:18px;gap:16px}
+.vs-line,.vs-convert,.vs-timer,.vs-progress,.vs-title {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.vs-title,.vs-progress {justify-content:space-between}
+.vs-title>b {overflow-wrap:anywhere;min-width:0}
+.vs-title>b[translate=no] {flex:1;min-width:110px}
+.vs-grid small {font-size:var(--fs-s);line-height:1.55;color:var(--ink-2);overflow-wrap:anywhere}
+.vs-help {padding:0 4px}
+.vs-page audio {width:100%;min-height:48px;max-width:100%}
+.vs-sound>.vs-line:only-of-type,.vs-timer,.vs-timer+.vs-line {justify-content:center}
+.vs-timer {gap:14px;padding:20px 0 14px;align-items:center}
+.vs-timer b {display:block;line-height:1.45;font-size:.925rem;color:var(--ink-2);margin-bottom:4px;font-weight:var(--w-m)}
+.vs-timer[data-phase=recording] b {color:var(--bad)}
+.vs-timer[data-phase=recording] b::before {content:"";display:inline-block;width:9px;height:9px;background:currentColor;border-radius:50%;margin-right:6px}
+.vs-clock {font-size:clamp(1.5rem,6.8cqw,2.1rem);font-weight:var(--w-t);font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.2}
+.vs-line>:is(.cz-in,.cz-input,.cz-sel),.vs-grid .cz-sel {max-width:100%;min-width:0}
+.vs-grid .cz-btn.sz-s {min-height:38px}
+.vs-grid .cz-btn {max-width:100%;min-width:0}
+.vs-line>* {min-width:0}
+.vs-grid textarea {font:inherit;padding:12px;border:1px solid var(--line);background:var(--field);border-radius:var(--r-m);color:var(--ink);line-height:1.6;resize:vertical;width:100%;min-width:0;overflow-wrap:anywhere}
+.vs-grid textarea:focus {outline:2px solid var(--accent-line);outline-offset:1px}
+.vs-cue-list {display:grid;gap:4px;max-height:min(58dvh,550px);overflow:auto;padding:4px;margin:-4px}
+.vs-cue-list>div>textarea {grid-column:1 / -1}
+.vs-cue-list>div {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-radius:var(--r-m);padding:4px}
+.vs-cue-list>div[aria-current=true] {background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.vs-cue-list>div>.vs-seek,.vs-markers>div>button:first-child {font-size:.825rem;padding:4px;font-weight:var(--w-m);text-align:start;min-height:40px;justify-self:start;font-variant-numeric:tabular-nums;color:var(--caramel-ink)}
+.vs-cue-list>div>.vs-seek:disabled,.vs-markers>div>button:first-child:disabled {color:var(--ink-2);opacity:1}
+.vs-markers {gap:8px}
+.vs-markers>div {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:4px}
+.vs-markers>div>* {min-width:0}
+.vs-markers>div>button:first-child:enabled,.vs-cue-list .vs-seek:enabled {text-decoration:underline;text-underline-offset:3px}
+.vs-summary {display:grid;gap:8px}
+.vs-summary ul {list-style:disc;margin:0;padding-inline-start:22px;line-height:1.7;overflow-wrap:anywhere}
+.vs-convert>small {min-width:120px;flex:1}
+.vs-convert {border-top:1px solid var(--line);padding-top:12px}
+.vs-error,.vs-progress {border-radius:var(--r-m);padding:12px 14px;line-height:1.6;font-size:var(--fs-s);overflow-wrap:anywhere}
+.vs-progress {background:var(--accent-soft)}
+.vs-error {background:var(--bad-soft);color:var(--bad);margin:0}
+@container pane (min-width:805px) {
+  .vs-grid {grid-template-columns:minmax(310px,.84fr) minmax(0,1.16fr);gap:20px}
+}
+@container pane (max-width:425px) {
+  .vs-card {padding:14px;gap:12px}
+  .vs-timer {padding:12px 0 6px}
+  .vs-line .cz-btn {padding-inline:11px}
+}
+@container pane (max-width:335px) {
+  .vs-markers>div>button:first-child {grid-column:1 / -1}
+  .vs-markers>div {grid-template-columns:minmax(0,1fr) auto}
+  .vs-card {padding:12px}
+}
+@media (pointer:coarse) {
+  .vs-grid textarea {font-size:max(16px,1rem)}
+  .vs-page .vs-grid .cz-btn.sz-s,.vs-cue-list button,.vs-markers button {min-height:44px}
+}

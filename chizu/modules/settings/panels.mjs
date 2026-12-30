@@ -9,7 +9,7 @@ import { kindInfo } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { me } from '../../core/account.mjs';
 import { permission, askPermission, whyNot, push, enablePush, disablePush, show } from '../../core/notify.mjs';
-import { LANGS, voices, speak, stopSpeak, speaking, canSpeak, canListen, localReady } from '../../core/speech.mjs';
+import { LANGS, voices, speak, stopSpeak, speaking, canSpeak, canListen } from '../../core/speech.mjs';
 import { addSamples, hasSamples, removeSamples, samplesOf } from '../../core/samples.mjs';
 import { barItems, setBar } from '../../shell/nav.mjs';
 import { NAV_MODES, navKept, setNav, wide, waysHere, aiWay, setWay, kitOpen, showKit } from '../../shell/state.mjs';
@@ -56,9 +56,18 @@ export function Alerts() {
 }
 
 export function Voice() {
-  const lang = S('voice.lang', 'zh-TW'), [all] = useAsync(() => voices(), []), [local] = useAsync(() => localReady(lang), [lang]), say = speaking.value?.id === 'try', mine = (all || []).filter((v) => v.lang.replace('_', '-').slice(0, 2) === lang.slice(0, 2)), name = S('voice.name', {})[lang] || '';
-  return html`<${Section} title="語音輸入"><${List}><${Field} row label="說話語言"><${Select} size="s" value=${lang} label="說話語言" options=${LANGS.map(([v, label]) => ({ v, label }))} onChange=${set('voice.lang', 'zh-TW')} /></${Field}></${List}><p class="cz-dim">${!canListen() ? '這個瀏覽器不支援語音辨識，可以用鍵盤的聽寫' : local ? '在這台裝置上辨識，聲音不會送出' : '由瀏覽器的服務辨識，聲音會送到那裡；純本機模式會停用'}</p></${Section}>
-  <${Section} title="朗讀">${canSpeak() ? html`<${List}>${mine.length > 0 && html`<${Field} row label="音色"><${Select} size="s" value=${name} label="音色" options=${[{ v: '', label: '自動' }, ...mine.map((v) => ({ v: v.voiceURI, label: v.name.replace(/\s*\(.*\)$/, '') }))]} onChange=${(v) => settings.set('voice.name', (o = {}) => ({ ...o, [lang]: v || undefined }))} /></${Field}>`}<${Field} label="速度"><${Slider} value=${S('voice.rate', 1)} min=${0.5} max=${2} step=${0.1} label="速度" format=${(v) => `${v} 倍`} onChange=${set('voice.rate', 1)} /></${Field}></${List}><${Btn} icon=${say ? 'square' : 'volume-2'} onClick=${() => (say ? stopSpeak() : speak({ ja: 'こんにちは、チズです。', en: 'Hi, this is Chizu.', ko: '안녕하세요, 치즈예요.' }[lang.slice(0, 2)] || '你好，我是芝芝。今天過得怎麼樣？', { id: 'try', lang, voice: name || undefined }))}>${say ? '停止' : '試聽'}</${Btn}>` : html`<p class="se-none">這個瀏覽器不支援朗讀</p>`}</${Section}>`;
+  const lang = S('voice.lang', 'zh-TW'), [all] = useAsync(() => voices(), []), say = speaking.value?.id === 'try', mine = (all || []).filter((v) => v.lang.replace('_', '-').slice(0, 2) === lang.slice(0, 2)), name = S('voice.name', {})[lang] || '';
+  const tryVoice = () => {
+    if (say) return stopSpeak();
+    const text = { ja: 'こんにちは、チズです。', en: 'Hi, this is Chizu.', ko: '안녕하세요, 치즈예요.' }[lang.slice(0, 2)] || '你好，我是芝芝。今天過得怎麼樣？';
+    speak(text, { id: 'try', lang, voice: name || undefined }).catch(e => toast(e.message, { tone: 'warn' }));
+  };
+  return html`<${Section} title="語音輸入"><${List}><${Field} row label="說話語言"><${Select} size="s" value=${lang} label="說話語言" options=${LANGS.map(([v, label]) => ({ v, label }))} onChange=${set('voice.lang', 'zh-TW')} /></${Field}></${List}><p class="cz-dim">${!canListen() ? '這個瀏覽器不支援語音辨識，可以用鍵盤的聽寫' : S('ai.localOnly',false) ? '純本機模式只使用裝置語音。' : '瀏覽器可能使用線上語音服務。'}</p></${Section}>
+  <${Section} title="語音對話"><${List}>
+    <${Field} row label="送出前確認" hint="說完後先核對文字，按送出才會傳送。"><${Toggle} on=${S('voice.review', false)} label="送出前確認" onChange=${set('voice.review', false)}/></${Field}>
+    <${Field} row label="朗讀回覆"><${Toggle} on=${S('voice.chatRead', true)} label="朗讀回覆" onChange=${set('voice.chatRead', true)}/></${Field}>
+  </${List}></${Section}>
+  <${Section} title="朗讀">${canSpeak() ? html`<${List}>${mine.length > 0 && html`<${Field} row label="音色"><${Select} size="s" value=${name} label="音色" options=${[{ v: '', label: '自動' }, ...mine.map((v) => ({ v: v.voiceURI, label: v.name.replace(/\s*\(.*\)$/, '') }))]} onChange=${(v) => settings.set('voice.name', (o = {}) => ({ ...o, [lang]: v || undefined }))} /></${Field}>`}<${Field} label="速度"><${Slider} value=${S('voice.rate', 1)} min=${0.5} max=${2} step=${0.1} label="速度" format=${(v) => `${v} 倍`} onChange=${set('voice.rate', 1)} /></${Field}></${List}><${Btn} icon=${say ? 'square' : 'volume-2'} onClick=${tryVoice}>${say ? '停止' : '試聽'}</${Btn}>` : html`<p class="se-none">這個瀏覽器不支援朗讀</p>`}</${Section}>`;
 }
 
 export function Space() {

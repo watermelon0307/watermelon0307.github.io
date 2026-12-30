@@ -7,6 +7,7 @@
 .ag .cz-sec > .cz-dim, .ag .cz-pb > .cz-dim { margin: 8px 0 0; line-height: 1.6; }
 .ag-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line-2); } .ag-rule:last-child { border: 0; } .ag-rule.is-off > :not(.cz-tg, .cz-ib) { opacity: .5; } .ag-rule .cz-in { flex: 1 1 120px; max-width: 220px; } .ag-rule > .cz-tg { margin-left: auto; }
 .ag-pick { display: grid; } .ag-pick button { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--line-2); color: var(--ink); } .ag-pick button:last-child { border: 0; } .ag-pick b { display: block; font-weight: var(--w-b, 600); } .ag-pick small { color: var(--ink-2); line-height: 1.5; }
+.ag-audio { display:block; margin-top:6px; color:var(--ink-2); overflow-wrap:anywhere; }
 .ag-more summary { min-height: 44px; line-height: 44px; color: var(--ink-2); cursor: pointer; } .ag-more .cz-in { width: 130px; }
 .ag-who { display: flex; align-items: center; gap: 14px; } .ag-who .cz-in { flex: 1; }
 .ag-colors { display: flex; flex-wrap: wrap; gap: 6px; } .ag-colors button { width: 44px; height: 44px; border-radius: 50%; background-clip: content-box !important; padding: 6px; border: 2px solid transparent; } .ag-colors [aria-checked=true] { border-color: var(--ink); }

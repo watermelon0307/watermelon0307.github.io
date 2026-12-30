@@ -79,11 +79,40 @@
 .ch-photo footer {justify-content:space-between}
 .is-bottom.cz-sheet-w > .cz-sheet.is-photo-text {max-height:calc(100dvh - 20px - var(--safe-t) - var(--kb,0px));margin-bottom:var(--kb,0px)}
 .ch-att .cz-chip>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ch-voice {display:grid;justify-items:center;text-align:center;gap:12px}
-.ch-voice canvas {width:min(100%,260px);aspect-ratio:13/11}
-.ch-voice p {max-height:22dvh;overflow:auto;margin:0;font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}
+.ch-voice {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:12px}
+.ch-voice-face {display:grid;grid-template-columns:minmax(0,1fr);place-items:center;inline-size:100%}
+.ch-voice-face>* {grid-area:1/1}
+.ch-voice-face[data-avatar="loading"] canvas {opacity:0}
+.ch-voice canvas {width:min(100%,244px,30dvh);aspect-ratio:13/11}
+.ch-voice.is-editing canvas {width:min(100%,132px,17dvh)}
+.ch-voice p {overflow:auto;max-height:23dvh;margin:0;line-height:1.65;color:var(--ink-2);overflow-wrap:anywhere;white-space:pre-line;overscroll-behavior:contain}
+.ch-voice p[role="alert"] {color:var(--bad)}
 .ch-voice p mark {background:var(--accent);color:var(--accent-ink);border-radius:4px}
-.ch-voice>div {display:flex;gap:8px;align-items:center}
+.ch-voice-text {min-height:1.65em}
+.ch-voice textarea {width:100%;min-width:0;resize:vertical;font:inherit;line-height:1.55;color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m);background:var(--field);padding:12px}
+.ch-voice-actions {display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.ch-voice-options {display:grid;grid-template-columns:minmax(0,1fr);width:100%;text-align:start;border-top:1px solid var(--line);padding:6px 4px 0}
+.ch-voice-options>div {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:14px}
+.ch-voice-options:empty {display:none}
+.ch-voice-options .cz-sel {max-width:70%;flex:none}
+.ch-voice-options span {overflow-wrap:anywhere}
+@media(max-width:374px) {
+  .ch-voice-actions {gap:6px}
+  .ch-voice-actions .cz-btn {padding-inline:9px;gap:4px;font-size:14px}
+  .ch-voice-options>div {font-size:13px}
+}
+@media(max-height:705px) {
+  .ch-voice {gap:9px}
+  .ch-voice canvas {width:min(100%,140px,22dvh)}
+  .ch-voice.is-editing canvas {width:86px}
+  .ch-voice.is-editing textarea {height:6.5em}
+}
+.ch-voice small {color:var(--ink-2);font-size:13px;line-height:1.6}
+@media(max-height:550px) {
+  .ch-voice {gap:8px}
+  .ch-voice canvas,.ch-voice.is-editing canvas {width:84px}
+  .ch-voice.is-editing .ch-voice-face {display:none}
+}
 
 /* 筆記和其他本機搜尋結果 */
 .ch-local-results.is-list { min-width: 0; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }

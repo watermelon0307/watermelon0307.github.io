@@ -1,4 +1,3 @@
-import { articleAt } from '../living/web.mjs';
 import { prompt, confirm, toast } from '../../core/ui.mjs';
 import { localOnly } from '../../ai/providers.mjs';
 
@@ -54,6 +53,8 @@ export async function webPage() {
     if (/^(.*\.)?(youtube\.com|youtu\.be|bilibili\.com|b23\.tv|xiaohongshu\.com|xhslink\.com)$/.test(url.hostname)) {
       toast('請附上影片、字幕、截圖或貼上文字。'); return;
     }
+    const {articleAt}=await import('../living/web.mjs');
+    if(localOnly())return toast('純本機模式請附上已儲存的網頁檔。');
     const article=await articleAt(url);
     return { name: article.title || url.host, text: url.origin + url.pathname + '\n' + article.text };
   } catch { toast('網頁無法直接讀取，請上傳網頁檔、截圖或貼上文字。', { tone: 'warn' }); }

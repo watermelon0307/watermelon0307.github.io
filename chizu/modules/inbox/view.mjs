@@ -6,7 +6,7 @@ import { usePane, link } from '../../core/router.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { settings } from '../../core/settings.mjs';
 import { fmtAgo, fmtRelDay, dateOf, timeOf, addDays, today } from '../../core/time.mjs';
-import { listen, canListen } from '../../core/speech.mjs';
+import { useDictation, canListen } from '../../core/speech.mjs';
 import { Page, Cols, Seg, Icon, IconBtn, Btn, Check, Img, Swipe, Empty, cx, menu, toast, confirm, prompt, pickFiles, copyText, useFileDrop, useMore, useLatest, usePress, isTouch, inField, hasLayer, matchKey } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { usePlace } from '../../ai/context.mjs';
@@ -21,12 +21,15 @@ export const toFiles = async (list) => { const out = []; for (const f of list) o
 
 // ── 隨手丟的地方 ──
 function Drop({ field }) {
-  const [v, set] = useState(() => settings.peek('inbox.draft', '')), [files, setFiles] = useState([]), [many, setMany] = useState(false), [mic, setMic] = useState(null), base = useRef(''), lines = linesOf(v), pane = usePane();
-  useLayoutEffect(() => { const el = field.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 260) + 'px'; } }, [v]); useEffect(() => { settings.set('inbox.draft', v || undefined); }, [v]); useEffect(() => () => mic?.stop(), [mic]);
+  const [v, set] = useState(() => settings.peek('inbox.draft', '')), [files, setFiles] = useState([]), [many, setMany] = useState(false), base = useRef(''), lines = linesOf(v), pane = usePane();
+  useLayoutEffect(() => { const el = field.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 260) + 'px'; } }, [v]); useEffect(() => { settings.set('inbox.draft', v || undefined); }, [v]);
   const add = async (l) => { const f = await toFiles(l); setFiles((x) => [...x, ...f]); field.current?.focus(); };
-  const put = () => { if (!v.trim() && !files.length) return; mic?.stop(); if (many && lines.length > 1 && !files.length) { store.tx(`放進 ${lines.length} 則`, () => lines.slice().reverse().forEach((t) => drop({ text: t }))); toast(`放進 ${lines.length} 則`, { undo: true }); } else drop({ text: v, files, from: base.current ? 'voice' : null }); set(''); setFiles([]); setMany(false); base.current = ''; field.current?.focus(); };
-  const talk = async () => { if (mic) return mic.stop(); const was = v ? v + '\n' : ''; try { const m = await listen({ who: 'inbox', onText: (t) => { base.current = '1'; set(was + t); } }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } setMic(null); };
-  return html`<div class=${cx('ib-in', (v || files.length > 0) && 'has')}><textarea ref=${field} rows="1" value=${v} placeholder="想到什麼，先丟進來" aria-label="放進收件箱的內容" onInput=${(e) => set(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !(isTouch.peek() && pane.size === 'narrow')) { e.preventDefault(); put(); } else if (matchKey(e, 'mod+enter')) { e.preventDefault(); put(); } else if (e.key === 'Escape') e.target.blur(); }} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />
+  const put = () => { if (!v.trim() && !files.length) return; cancelDictation(); if (many && lines.length > 1 && !files.length) { store.tx(`放進 ${lines.length} 則`, () => lines.slice().reverse().forEach((t) => drop({ text: t }))); toast(`放進 ${lines.length} 則`, { undo: true }); } else drop({ text: v, files, from: base.current ? 'voice' : null }); set(''); setFiles([]); setMany(false); base.current = ''; field.current?.focus(); };
+  const { mic, talk, cancelDictation } = useDictation('inbox', t => {
+    if (t) base.current = '1';
+    set([v, t].filter(Boolean).join('\n'));
+  }, e => toast(e.message, { tone: 'bad' }));
+  return html`<div class=${cx('ib-in', (v || files.length > 0) && 'has')}><textarea ref=${field} rows="1" value=${v} placeholder="想到什麼，先丟進來" aria-label="放進收件箱的內容" onInput=${(e) => { cancelDictation(); set(e.target.value); }} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !(isTouch.peek() && pane.size === 'narrow')) { e.preventDefault(); put(); } else if (matchKey(e, 'mod+enter')) { e.preventDefault(); put(); } else if (e.key === 'Escape') e.target.blur(); }} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />
     ${files.length > 0 && html`<div class="ib-fs">${files.map((f) => html`<span key=${f.id} class=${isPic(f) ? 'is-pic' : ''}>${isPic(f) ? html`<${Img} id=${f.id} alt=${f.name} />` : html`<${Icon} n=${isSound(f) ? 'audio-lines' : 'file'} /><small>${f.name}</small>`}<${IconBtn} n="x" size="s" label=${`拿掉「${f.name}」`} onClick=${() => setFiles((l) => l.filter((x) => x.id !== f.id))} /></span>`)}</div>`}
     <div class="ib-in-b"><${IconBtn} n="image" label="圖片" onClick=${async () => add(await pickFiles({ accept: 'image/*', multiple: true }))} /><${IconBtn} n="paperclip" label="檔案" onClick=${async () => add(await pickFiles({ multiple: true }))} />${canListen() && html`<${IconBtn} n="mic" label=${mic ? '停止聽寫' : '用說的'} on=${!!mic} onClick=${talk} />`}<span class="sp" />${lines.length > 1 && !files.length && html`<span class="ib-many"><${Check} size="s" on=${many} onChange=${setMany} label="每一行放成一則" /><span onClick=${() => setMany(!many)}>分成 ${lines.length} 則</span></span>`}${(v.trim() || files.length > 0) && html`<${Btn} size="s" kind="primary" onClick=${put}>放進來</${Btn}>`}</div></div>`;
 }

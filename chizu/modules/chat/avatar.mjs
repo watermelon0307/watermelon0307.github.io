@@ -5,7 +5,7 @@ import {kit} from '../living/toy-kit.mjs';
 import {cheeseCat} from '../living/cheese-cat.mjs';
 import {lips} from './lips.mjs';
 
-export function avatar(canvas,state,cue,fail){
+export function avatar(canvas,state,cue,fail,ready){
   const {renderer,scene,cam,world}=stage(canvas);
   renderer.setSize(278,236,false);
   Object.assign(cam,{left:-3.33,right:3.33,top:2.82,bottom:-2.82});
@@ -79,6 +79,7 @@ export function avatar(canvas,state,cue,fail){
     tail.rotation.z=.106+.127*Math.sin(t*2.09);
     cat.position.y=.022*Math.sin(t*2.5);
     try{renderer.render(scene,cam);}catch{fail();return;}
+    if(ready){ready();ready=null;}
     if(!still)wake();
   }
   const view=new IntersectionObserver(([item])=>{visible=item.isIntersecting;wake();});

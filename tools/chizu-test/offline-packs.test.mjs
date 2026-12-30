@@ -5,6 +5,7 @@ import {createHash,webcrypto} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {tcFaces} from '../chizu-build/offline-fonts.mjs';
 
 const base=new URL('https://local.test/chizu/');
 const file=name=>readFileSync(new URL('../../chizu/'+name,import.meta.url));
@@ -83,6 +84,12 @@ test('芝芝首裝合併小檔，還原每個原始檔案與 MIME，仍可逐檔
   assert.ok(requests.includes('/deploy/chizu/wallet-fonts.bin'));
   assert.ok(requests.includes('/deploy/chizu/app-icons.bin'));
   assert.ok(!requests.some(url=>url.endsWith('.png')||url.endsWith('/noto/67.woff2')||url.endsWith('/noto/48.woff2')||url.endsWith('/mono.woff2')),'整包成功後不要再重抓圖示、卡面和工具箱字型');
+  const voice='語音工作室 聽寫 字幕匯出需要每句的文字和起訖時間 整份校時 撤銷校時 待辦建議 语音工作室 听写 整份校时 撤销校时';
+  for(const {name} of tcFaces(voice))assert.ok(stored.has(absolute('fonts/'+name)),name);
+  // 首頁的常用字型會直接沿用 HTTP 快取。語音頁額外需要的「訖」則從字型包取得。
+  for(const {name} of tcFaces('訖')){
+    assert.ok(!requests.some(url=>url.endsWith('/'+name)),'語音字型缺少分包 '+name);
+  }
   for(const [name,hash] of Object.entries(manifest.list)){
     const item=stored.get(absolute(name));
     assert.equal(item.headers.get('x-chizu-hash'),hash,name);

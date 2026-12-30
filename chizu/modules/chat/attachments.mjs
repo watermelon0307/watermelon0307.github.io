@@ -21,7 +21,7 @@ export async function prepareFiles(files, s, active, left = 6) {
       const doc = await readFile(f, async (...args) => {
         const { consent } = await import('./media.mjs');
         return active() && consent(...args);
-      });
+      }, active);
       if (!active() || !doc) return;
       if (!doc.text) throw new Error('附件沒有可讀取的文字。');
       if (doc.text.length > 500000) throw new Error('文字超過 50 萬字，請先分段。');

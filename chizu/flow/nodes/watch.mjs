@@ -71,13 +71,50 @@ export function webhook({ flow, trigger, signal, fire, report }) {
 // ---------- 這台裝置 ----------
 const plain = (s) => String(s || '').toLowerCase().replace(/[\s,，。.!！?？、：:「」]/g, '');
 export function voice({ trigger, signal, fire, report }) {
-  const phrase = plain(trigger.phrase); let h = null, over = false, timer = 0, heard = '';
+  const phrase = plain(trigger.phrase), ctl = new AbortController();
   if (!canListen()) { report({ ok: false, text: '瀏覽器不支援語音辨識' }); return () => {}; }
-  const start = async () => {
-    if (over || h) return; if (listening.peek() || speaking.peek()) { timer = setTimeout(start, 4000); return; }            // 別人在用麥克風、或芝芝自己在說話，先讓開
-    try { h = await hearVoice({ continuous: true, who: 'flow', onText: (t, final) => { const now = plain(t).slice(heard.length); if (now.includes(phrase)) { heard = plain(t); fire({ text: t.trim().slice(-120) }); } else if (final && heard.length > 4000) heard = ''; } }); report({ ok: true, text: '正在聽' }); h.done.catch((e) => { report(e.code === 'not-allowed' ? { ok: false, text: '還沒有允許麥克風。', need: { label: '允許麥克風', run: start } } : { ok: false, text: e.message }); }).finally(() => { h = null; heard = ''; if (!over) timer = setTimeout(start, 30000); }); } catch (e) { h = null; report({ ok: false, text: e.message, need: { label: '開始聽', run: start } }); }
+  let running = false, timer;
+  const stop = () => {
+    clearTimeout(timer);
+    ctl.abort();
+    signal.removeEventListener('abort', stop);
   };
-  start(); signal.addEventListener('abort', () => { over = true; }, { once: true }); return () => { over = true; clearTimeout(timer); h?.stop(); };
+  const start = async () => {
+    if (ctl.signal.aborted || running) return;
+    clearTimeout(timer);
+    // 前景輸入和芝芝自己朗讀時先讓開。
+    if (document.hidden || listening.peek() || speaking.peek()) { timer = setTimeout(start, 4000); return; }
+    running = true;
+    let retry = true, heard = 0;
+    try {
+      const h = await hearVoice({
+        continuous: true, who: 'flow', signal: ctl.signal,
+        onText: (t, final) => {
+          // 只接受已定稿的口令。暫時文字可能被改寫或撤回。
+          if (!final || !phrase || ctl.signal.aborted) return;
+          const next = plain(t), part = next.slice(heard);
+          // 朗讀期間聽見的字也標為已讀，否則下一個句尾會把自己的聲音當成新口令。
+          heard = next.length;
+          if (document.hidden || speaking.peek() || !part.includes(phrase)) return;
+          fire({ text: t.trim().slice(-120) });
+        }
+      });
+      if (!ctl.signal.aborted) report({ ok: true, text: '正在聽' });
+      await h.done;
+    } catch (e) {
+      if (ctl.signal.aborted) return;
+      if (e.name !== 'AbortError') {
+        retry = false;
+        report(e.code === 'not-allowed' ? { ok: false, text: '還沒有允許麥克風。', need: { label: '允許麥克風', run: start } }
+          : { ok: false, text: e.message, need: { label: '開始聽', run: start } });
+      }
+    } finally {
+      running = false;
+      if (!ctl.signal.aborted && retry) timer = setTimeout(start, 30000);
+    }
+  };
+  if (!signal.aborted) { signal.addEventListener('abort', stop, { once: true }); start(); }
+  return stop;
 }
 export function hotkey({ trigger, fire, report }) {
   const h = (e) => { if (e.repeat || e.isComposing || !matchKey(e, trigger.keys)) return; e.preventDefault(); fire({ text: String(getSelection?.() || '') }); };

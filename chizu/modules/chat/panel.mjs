@@ -28,6 +28,7 @@ export function ChatPanel({ onClose, full, dock, mini, start, head }) {
     { label: s.temporary ? '回到一般對話' : '臨時對話', icon: 'shield-check', run: () => s.temporary ? endTemporary() : newChat(s.persona.peek(), true) },
     { label: '語音對話', icon: 'headphones', run: async () => (await import('./voice.mjs')).openVoice(s) },
     { label: '芝芝的起司罐', icon: 'brain', run: () => go('#/settings/jar') },
+    isOn('voice')&&{label:'語音工作室',icon:'mic',run:()=>go('#/voice')},
     isOn('research')&&{label:'深度研究',icon:'flask',run:()=>go('#/research')},
     { label: '模型中心', icon: 'cpu', run: () => go('#/ai/models') },
     { label: '之前的對話', icon: 'clock-counter-clockwise', run: () => history() }, { label: '跟誰說', icon: 'users-three', sub: whoItems(s) }, '-', ...waysHere().filter((w) => w.v !== way).map((w) => ({ label: w.label, icon: w.icon, hint: w.hint, run: () => callAI(w.v) })), '-', { label: `點芝芝時開${WAYS.find((w) => w.v === way).label}`, icon: 'check', checked: aiWay() === way, run: () => setWay(way) }, dock && wide.peek() && { label: '換成小工具', icon: 'squares-four', run: () => showKit(true) }].filter(Boolean), { title: '芝芝助手', width: 264 });

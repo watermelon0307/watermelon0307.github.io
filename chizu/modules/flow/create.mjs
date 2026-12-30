@@ -5,7 +5,7 @@ import { usePane } from '../../core/router.mjs';
 import { Page, Btn, Icon, Area, Input, Seg, Field, Select, TimeField, DateField, Note, toast, cx } from '../../core/ui.mjs';
 import { generateFlow, editFlow, explainFlow, estimate, validate, neededPermissions, setNode, nodeType, triggerType, MODES, describeTrigger } from '../../flow/index.mjs';
 import { permInfo } from '../../flow/nodes/perms.mjs';
-import { listen, canListen, listening } from '../../core/speech.mjs';
+import { useDictation, canListen } from '../../core/speech.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { Title } from './studio.mjs';
 import { newBlank } from './first.mjs';
@@ -15,12 +15,6 @@ import { turn, launch, coinText } from './parts.mjs';
 
 const IDEAS = ['每天早上七點整理今天的行程和待辦，寫成一份簡報', '新增筆記後自動加上標籤', '會議結束後新增待辦「整理會議記錄」', '每天早上八點看天氣，如果會下雨就提醒我帶傘', '每週日晚上整理這週的花費，先給我看再寫成筆記', '每天晚上備份所有筆記'];
 
-function Speak({ onText }) {
-  const run = useRef(null), on = listening.value === 'flow-new'; useEffect(() => () => run.current?.stop(), []);
-  if (!canListen()) return null;
-  const go = () => { if (on) return run.current?.stop(); run.current = listen({ who: 'flow-new', onText }); run.current.done.catch((e) => toast(e.message, { tone: 'warn' })); };
-  return html`<${Btn} icon=${on ? 'square' : 'mic'} kind="plain" onClick=${go}>${on ? '說完了' : '用說的'}</${Btn}>`;
-}
 // 一個沒說清楚的地方：給常用的選項，也可以自己填
 function Ask({ q, value, onPick }) {
   const v = value ?? q.value, other = q.options.length > 0 && v && !q.options.some((o) => String(o.value) === String(v));
@@ -39,9 +33,11 @@ const costText = (flow) => { const e = estimate(flow); return e.perRun[1] ? `每
 
 export default function Create({ route }) {
   const pane = usePane(), first = String(route.query.text || '').trim(), [text, setText] = useState(first), [got, setGot] = useState(null), [flow, setFlow] = useState(null), [ans, setAns] = useState({}), [step, setStep] = useState(''), [more, setMore] = useState(''), [err, setErr] = useState(null), stop = useRef(null), said = useRef(''), out = useRef();
+  const { mic, talk, cancelDictation } = useDictation('flow-new', setText, e => toast(e.message, { tone: 'warn' }));
   const busy = !!step, narrow = pane.size === 'narrow';
   usePlace({ title: '建立自動化', ids: [], text: () => (flow ? explainFlow(flow) : text) });
   async function run(t = text, answers = {}) {
+    cancelDictation();
     t = t.trim(); if (!t) return; stop.current?.abort(); const c = (stop.current = new AbortController()); setErr(null); setStep('解析時間與步驟'); if (t !== said.current) { setFlow(null); setGot(null); }
     try { const r = await generateFlow(t, { answers, signal: c.signal, onStep: (s) => !c.signal.aborted && setStep(s.text) }); if (c.signal.aborted) return; said.current = t; setGot(r); setFlow(r.flow); if (narrow) setTimeout(() => out.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); } catch (e) { if (!c.signal.aborted) setErr(e); }
     if (!c.signal.aborted) setStep('');
@@ -56,8 +52,8 @@ export default function Create({ route }) {
   return html`<${Page} class="fs-new" wide title=${html`<${Title}>建立自動化</${Title}>`} actions=${html`<${Btn} kind="plain" onClick=${() => newBlank(pane)}>從空白開始</${Btn}>`}>
     <div class=${cx('fs-new-in', flow && 'has-flow')}>
       <div class="fs-new-l"><form class="fs-say" onSubmit=${(e) => { e.preventDefault(); setAns({}); run(); }}><label for="fs-new-t">想自動完成什麼？</label>
-        <${Area} id="fs-new-t" rows=${flow ? 2 : 3} auto=${!first} value=${text} onInput=${setText} onEnter=${() => { setAns({}); run(); }} placeholder="例如：每天 7 點整理行程和待辦，寫成簡報" />
-        <footer><${Speak} onText=${(t) => setText(t)} /><span class="sp" /><${Btn} kind=${flow && text.trim() === said.current ? undefined : 'primary'} type="submit" icon="sparkles" disabled=${!text.trim()} busy=${busy && !flow}>${flow ? '重新生成' : '智慧生成'}</${Btn}></footer></form>
+        <${Area} id="fs-new-t" rows=${flow ? 2 : 3} auto=${!first} value=${text} onInput=${t => { cancelDictation(); setText(t); }} onEnter=${() => { setAns({}); run(); }} placeholder="例如：每天 7 點整理行程和待辦，寫成簡報" />
+        <footer>${canListen() && html`<${Btn} type="button" icon=${mic ? 'square' : 'mic'} kind="plain" onClick=${talk}>${mic === 'waiting' ? '取消聽寫' : mic ? '說完了' : '用說的'}</${Btn}>`}<span class="sp" /><${Btn} kind=${flow && text.trim() === said.current ? undefined : 'primary'} type="submit" icon="sparkles" disabled=${!text.trim()} busy=${busy && !flow}>${flow ? '重新生成' : '智慧生成'}</${Btn}></footer></form>
         ${busy && html`<p class="fs-think" role="status"><i /><i /><i />${step}</p>`}
         ${err && html`<${Note} tone="bad">${err.message}</${Note}>`}
         ${!flow && !busy && html`<div class="fs-ideas is-list" role="group" aria-label="試試這些">${IDEAS.map((t) => html`<button type="button" key=${t} onClick=${() => { setText(t); setAns({}); run(t); }}>${t}<${Icon} n="arrow-right" /></button>`)}</div>`}

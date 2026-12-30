@@ -61,12 +61,26 @@ function prepareWidgets({ currentLayout, miniLayout }) {
   if (firstWidgets.has('health')) preload('modules/health', ['tools', 'widgets', 'parts', 'forms', 'data']);
 }
 // 只提早拿當前頁面會用到的元件。由已知路徑組出網址，不把查詢內容或對話編號送出去。
-const fastViews = new Set(['today','chat','calendar','tasks','agents']);
+const fastViews = new Set(['today','chat','calendar','tasks','agents','voice','settings']);
 function prepareStart(id) {
   if (prepared.has(id) || viewReady(id)) return;
   prepared.add(id);
   loadCSS(new URL(`../modules/${id}/style.css`, import.meta.url).href);
-  if (id === 'agents') {
+  if(id==='voice'){
+    // 讓錄音、聽寫和貼上原稿先可用。檔案辨識和筆記編輯等到使用者操作時再載入。
+    preload('modules/voice',['module','view','draft','editor','player','transcript','recorder','webm']);
+    preload('core',['speech']);
+    preload('ai',['audio','providers','limits']);
+    preload('modules/chat',['media']);
+  } else if(id==='settings'){
+    preload('modules/settings',['module','tools','cats','view']);
+    const section=route.peek().path[0];
+    if(['voice','ai','ui','nav','home','helper','lang','remind','alerts','data','space'].includes(section))preload('modules/settings',['panels']);
+    else if(['privacy','safe'].includes(section))preload('modules/settings',['safe']);
+    else if(section==='keys')preload('modules/settings',['keys']);
+    else if(['account','devices','about'].includes(section))preload('modules/settings',['account']);
+    else if(['you','memory','reply','jar'].includes(section))preload('modules/settings',['jar']);
+  } else if (id === 'agents') {
     const key = route.peek().path[0];
     preload('modules/agents', ['module','view']);
     import('../modules/agents/sections.mjs').then(({ sectionAt }) => {

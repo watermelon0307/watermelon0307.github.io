@@ -57,8 +57,6 @@ export async function withBrowser(fn, { args = [], manifest, respond } = {}) {
       if (language) await page.addInitScript(l=>localStorage.setItem('warmth.lang',l),language);
       if (fixedTime) await page.clock.setFixedTime(new Date(fixedTime));
       else if (clock) await page.clock.install({ time: new Date(`${new Date().toLocaleDateString('sv', { timeZone: 'Asia/Taipei' })}T${clock}:00+08:00`) });
-      // 無畫面的 Chromium 一問「能不能離線辨識語音」整頁就當掉，測試裡拿掉這個問法
-      await page.addInitScript(() => { for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) if (window[k]?.available) Object.defineProperty(window[k], 'available', { value: undefined }); });
       if (init) await page.addInitScript(init);
       await page.goto(site.url + path, { waitUntil: 'load' });
       return page;
