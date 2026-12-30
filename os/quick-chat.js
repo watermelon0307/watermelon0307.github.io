@@ -148,17 +148,44 @@
     })();
     function clock() { if (!pend || !pend.classList.contains('clock')) return; var d = new Date(), m = d.getMinutes(), h = d.getHours() % 12 + m / 60; pend.querySelector('.h').style.transform = 'rotate(' + h * 30 + 'deg)'; pend.querySelector('.m').style.transform = 'rotate(' + m * 6 + 'deg)'; }
     // 長文摺疊：超過 900 字的泡泡先收起來，點一下展開（原文一個字都沒少）
-    var opened = {};
+    // A live answer has already been shown in full. Never shorten it to a
+    // preview on the last frame or when the row returns to the viewport.
+    // Only keep bounded, room-scoped identifiers, not message text or nodes.
+    var opened = new Set();
+    function rememberOpen(key) {
+      if (opened.has(key)) return;
+      if (opened.size >= 512) opened.delete(opened.values().next().value);
+      opened.add(key);
+    }
+    function bubbleKey(b, room, items) {
+      var id = b.getAttribute('data-xmid'), sid = items.get(id);
+      return JSON.stringify([room, sid ? 'saved' : 'local', sid || id]);
+    }
     function fold() {
-      var on = Q.cfg().long !== false;
+      var on = Q.cfg().long !== false, s = S(), room = convId(s.who), items;
+      inst.__textStreams?.forEach(function (stream,sid) {
+        if (stream.id === room && !stream.reveal) rememberOpen(JSON.stringify([room,'saved',sid]));
+      });
       Array.prototype.forEach.call(document.querySelectorAll('#msglist .xp-bub[data-xmid]'), function (b) {
-        var want = on && !opened[b.getAttribute('data-xmid')] && (b.textContent || '').length > 900;
+        var want = on && (b.textContent || '').length > 900;
+        if (want && opened.size) {
+          if (!items) items = rowKeys(s);
+          want = !opened.has(bubbleKey(b, room, items));
+        }
         if (want !== b.hasAttribute('data-yq-fold')) { if (want) b.setAttribute('data-yq-fold', ''); else b.removeAttribute('data-yq-fold'); }
       });
     }
+    function rowKeys(s) {
+      var items = new Map();
+      for (var m of s.threads?.[s.who] || []) if (m.sid) items.set(String(m.id),m.sid);
+      return items;
+    }
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('.xp-bub[data-yq-fold]'); if (!b) return;
-      e.preventDefault(); e.stopPropagation(); opened[b.getAttribute('data-xmid')] = 1; b.removeAttribute('data-yq-fold');
+      e.preventDefault(); e.stopPropagation();
+      var s = S();
+      rememberOpen(bubbleKey(b, convId(s.who), rowKeys(s)));
+      b.removeAttribute('data-yq-fold');
     }, true);
     // 提示音：TA 的新訊息進來、你正看著聊天室時響一聲（Web Audio 現場合成，沒有音檔）
     var ac = null, seenId = {};

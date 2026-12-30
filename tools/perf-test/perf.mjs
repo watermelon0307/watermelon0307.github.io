@@ -25,12 +25,20 @@ const SHOTS = process.env.CHAT_SHOTS ? resolve(process.env.CHAT_SHOTS) : mkdtemp
 mkdirSync(SHOTS, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Select the actual Playwright engine. Never label Chromium metrics as WebKit.
+const engine = process.env.PERF_BROWSER || (process.env.CHECK_WEBKIT==='1' ? 'webkit' : 'chromium');
+const wk = engine==='webkit';
+if (!['webkit','chromium'].includes(engine)) throw Error('Unknown PERF_BROWSER');
+if (wk && (process.env.PERF_SWEEP || !['stream','stream-load','group','memory','park','inbox'].includes(process.env.PERF_ONLY)))
+  throw Error('This performance scenario needs Chromium');
+if (wk && process.env.PERF_ONLY==='stream-load' && (process.env.FLOW_TOUCH==='1' || Number(process.env.PERF_CPU||1)!==1))
+  throw Error('WebKit cannot emulate CDP touch or CPU throttling. Use the wheel without a CPU limit.');
 async function loadPlaywright() {
   for (const p of ['playwright', process.env.PLAYWRIGHT_MODULE, '/opt/node-tools/node_modules/playwright/index.mjs']) {
     if (!p) continue;
-    try { const m = await import(p.startsWith('/') ? pathToFileURL(p).href : p); return m.chromium || (m.default && m.default.chromium); } catch (e) { /* 試下一個 */ }
+    try { const m = await import(p.startsWith('/') ? pathToFileURL(p).href : p); return m[engine] || m.default?.[engine]; } catch (e) { /* 試下一個 */ }
   }
-  console.error('找不到 Playwright。請先執行：npm i --no-save playwright && npx playwright install chromium');
+  console.error('找不到 Playwright。請先執行：npm i --no-save playwright && npx playwright install '+engine);
   process.exit(2);
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
@@ -117,7 +125,7 @@ const PROBE = () => {
 /* ---------- 開瀏覽器、進 App ---------- */
 let BR, BASE;
 async function open(w, h) {
-  const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block' });
+  const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', ...(wk && process.env.PERF_ONLY!=='stream-load' ? {hasTouch:true,isMobile:true,deviceScaleFactor:2} : {}), serviceWorkers: 'block' });
   if (['stream','stream-load'].includes(process.env.PERF_ONLY)) {
     // The mock registered below takes priority. Refuse every other remote resource.
     await ctx.route('**/*',route=>new URL(route.request().url()).origin===BASE?route.continue():route.abort());
@@ -505,7 +513,8 @@ async function openLong(p, c, mf, N) {
 
 async function run() {
   const { ctx, p, errs } = await open(390, 844);
-  const c = await ctx.newCDPSession(p); await c.send('Performance.enable');
+  const c = wk ? null : await ctx.newCDPSession(p);
+  if (c) await c.send('Performance.enable');
   if(process.env.PERF_ONLY==='startup'){
     const report=await (await import('./startup.mjs')).verifyStartup({p,errs});
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(report,null,2)+'\n');
@@ -572,10 +581,13 @@ async function run() {
     if (!Number.isFinite(CPU) || CPU < 1) throw new Error('PERF_CPU must be at least 1');
     // This scenario returns before the normal suite's setCPUThrottlingRate.
     // Apply and record the requested rate here, on the actual page session.
-    await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
-    console.log('stream-load Chromium CPU throttle',CPU);
+    if (c) {
+      await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+      console.log('stream-load Chromium CPU throttle',CPU);
+    }
     const metrics=await (await import('./stream-load.mjs')).verifyLoad({p,mf,cid,ch,api,errs,LLM});
-    metrics.cpuThrottle=CPU;
+    metrics.cpuThrottle=wk?null:CPU;
+    metrics.engine=engine;
     metrics.browser=BR.version();
     metrics.gesturesMode=process.env.FLOW_TOUCH==='1'?'touch':'wheel';
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(metrics,null,2)+'\n');
@@ -680,9 +692,11 @@ async function run() {
   await ctx.close();
 }
 
-const chromium = await loadPlaywright();
+const driver = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] });
+BR = await driver.launch(wk ? {} : { executablePath: process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] });
+if (BR.browserType().name()!==engine) throw Error("Unexpected browser");
+console.log("Browser",engine,BR.version());
 try { await run(); } catch (e) { fail++; failed.push('量測中斷：' + (e && e.message)); console.error(e); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

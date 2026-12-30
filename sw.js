@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-30-v11009-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-30-v11010-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-30-v11009-recore";
+const STARTUP_VERSION = "2026-12-30-v11010-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -856,7 +856,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",94292,"3a718ad65f3c17909bc9fbc0f67e1f07cb0650fd9bdc4d7bfa977348e773f98a"];
+const ENTRY_DOCUMENT = ["index.html",97424,"ed7fbc92571501ae5f76c4d08ca7389badbf42fcaff709f648cfe10981f50a66"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -891,6 +891,8 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
+  // Keep reply folding and interrupted stream recovery on the same release.
+  "os/quick-chat.js",
   // Older WebViews need the gzip fallback before a saved chat can open.
   "vendor/fflate/fflate.umd.js", "yw-tutorial.js",
   // These small public files are referenced directly by index.html.
@@ -930,7 +932,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",4003498,"edb27ce02cf83e5fc0d34dad11241b0a34245ca2cd92ba1b8b3787f59d221e89"],
+  ["index.app.js",4006872,"cf7ef8144f8ff1d4863104b1fc1e1fe2c026f38d136a8e1913946079f4f28265"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",392223,"b6e65731a165851277e76b9eb80c4aed93778a3ff05caf0c8e170c56896bd44a"],
   ["os/Main.dc.html",433819,"edf4d8c0bb03094fff081f0034e62375da8b5f1f2ab501d567e35fb257a92505"],
@@ -1004,6 +1006,7 @@ const PATCH_FILES = [
   ["os/chat-scroll.js",50154,"2f0ba1e018b567318bcb5efcc708c3d992dc8ba689ad7ba8a6a04e346fec112e"],
   ["os/chat-search-index.mjs",17802,"7423c07a2ab655928ea3bc335c55ed3ad86f5036dbfb63cd50b65e0779698f57"],
   ["os/chat-search-worker.js",9121,"729d33fd0245d2a828d7fe7f13c8627960cf2a9b9d336edc9ab869062fef208b"],
+  ["os/quick-chat.js",99076,"e37cc29fe950ebf78d65d88c447b81e5583c97edfc9f020ce0e39242861137a7"],
   ["os/chat-search.js",7700,"f79d7eb2f2d348df2226e65826e7274652ae18a9f848976a3c56ab02e4949862"],
   ["os/chat-styles-art.css",32258,"a76d68c13e64104ba5ce42939ede40a7dc8f062b5bbbf62e06cf5c11fde9b12e"],
   ["os/chat-taisho.css",44540,"af1a7dd4dacd31e8c9fd6f4a9520b07fc05008325c185b9e24b22f54b0557ed7"],

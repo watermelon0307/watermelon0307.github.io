@@ -291,6 +291,7 @@ const smallShell=[
   'os/chat-memfile.css', 'os/chat-memfile.js', 'os/chat-menu.css', 'os/chat-ops.css',
   'os/chat-ops.js', 'os/chat-pics.css', 'os/chat-pics.js', 'os/chat-video-store.mjs', 'os/chat-plus.css', 'os/chat-prose.js',
   'os/chat-reveal.js', 'os/chat-scroll.js', 'os/chat-search-index.mjs', 'os/chat-search-worker.js',
+  'os/quick-chat.js', // Keep long reply presentation in step with the stream reader.
   'os/chat-search.js', 'os/chat-styles-art.css', 'os/chat-taisho.css',
   'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/chat-tools.js',
   'os/daybook.css', 'os/daybook.js', 'os/desk.js', 'os/desk/desk.css', 'os/desk/folders.mjs',
@@ -324,7 +325,7 @@ const smallShell=[
   'yw-shadow.js', 'yw-stage.js', 'yw-taphone.js', 'yw-todo.js', 'yw-tone.js', 'yw-tutorial.js',
   'yw-widgets.js', 'yw-share.js', 'yw-tutorial.css', 'os/music-shelf.js', 'os/music-ta.js', 'os/ws-tools.js'
 ];
-assert.ok(largeShell.length<=24 && smallShell.length<=192,'Patch count exceeded');
+assert.ok(largeShell.length<=24 && smallShell.length<=193,'Patch count exceeded');
 const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];
@@ -371,6 +372,20 @@ assert.equal(layout.split(patchEnd).length,2);
 assert.ok(layout.indexOf(patchStart)<layout.indexOf(patchEnd));
 const patched=layout.slice(0,layout.indexOf(patchStart)+patchStart.length)+patches.join(',\n')+'\n'+layout.slice(layout.indexOf(patchEnd));
 console.log(patches.length+' incremental shell files, '+patchBytes+' bytes');
+// Recovery is only possible for the current build, never the last theme
+// in another shell. Pins are copied from the worker's verified manifests.
+const criticalCSS=['index.app.css','warmth-os.css','yowen-id.css'];
+const styleRows=new Map([...rows,...patches].map(line=>{
+  const [path,len,digest]=JSON.parse(line);
+  return [path,[len,digest]];
+}));
+const pins=Object.fromEntries(criticalCSS.map(path=>{
+  assert.ok(styleRows.has(path),'Critical stylesheet missing from worker '+path);
+  return ['./'+path,styleRows.get(path)];
+}));
+const styleSource=/^      const pinnedSheets=\{[^\n]*\}; \/\/ offline style pins$/gm;
+assert.equal(entryHtml.match(styleSource)?.length,1,'Missing or duplicate offline style pins');
+entryHtml=entryHtml.replace(styleSource,'      const pinnedSheets='+JSON.stringify(pins)+'; // offline style pins');
 const entryRow=['index.html',Buffer.byteLength(entryHtml),createHash('sha256').update(entryHtml).digest('hex')];
 const entryDocument=/^const ENTRY_DOCUMENT = \[[^\n]*\];$/m;
 assert.ok(entryDocument.test(patched),'Missing launch document integrity row');

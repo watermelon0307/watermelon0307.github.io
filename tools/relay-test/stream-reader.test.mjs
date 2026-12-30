@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {ywModelFrames} from '../../supabase/functions/llm/model-frames.mjs';
 
 const source=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
 function block(from,to){
@@ -9,6 +10,8 @@ function block(from,to){
   assert.ok(a>=0 && b>a,from);
   return source.slice(a,b);
 }
+const shared=readFileSync(new URL('../../supabase/functions/llm/model-frames.mjs',import.meta.url),'utf8');
+assert.ok(source.includes(shared.slice(0,shared.indexOf('export { ywModelFrames };')).trim()),'client and gateway readers must stay identical');
 const code=[
   block('class GC extends Error','class QdA {'),
   block('const u3 = [{ start:', 'function ywSx('),
@@ -41,7 +44,8 @@ function run({onRun,control=new AbortController(),idle=null,official=false,tools
     });
     return new Response(body);
   };
-  const result=provider.run({
+  const status={tc:0,rf:''};
+  const result=provider.run({ywP:{D:status},
     messages:[],maxTokens:256,signal:control.signal,
     tools:[{name:'notes',schema:{type:'object'},run:async arg=>{
       actions.push(JSON.stringify(arg));onRun?.(control);return {content:'ok'};
@@ -53,7 +57,7 @@ function run({onRun,control=new AbortController(),idle=null,official=false,tools
     assert.equal(delay,ms);
     return fn;
   };
-  return {result,actions,text,readers,timers,timer,control,first:readers[0]};
+  return {status,result,actions,text,readers,timers,timer,control,first:readers[0]};
 }
 
 {
@@ -124,6 +128,100 @@ for(const official of [true,false]){
   assert.equal(s.text.join(''),'海風');
 }
 console.log('✓ 直連收到結束標記就釋放，官方回覆等候結算，局部錯誤保留已顯示的文字');
+
+
+const multi=event({content:'清晨🌿'},'stop').replace(':[',':\ndata: [').replace(']}',']\n: heartbeat\ndata: }');
+for (const sep of ['\n','\r\n','\r']) {
+  const s=run();
+  s.first.split(('event: message\nid: 5\n'+multi+'data: [DONE]\n\n').replaceAll('\n',sep));
+  s.first.end();
+  assert.deepEqual(await s.result,{value:'清晨🌿'});
+  assert.equal(s.status.fr,'stop');
+  assert.equal(s.text.join(''),'清晨🌿');
+  assert.equal(s.readers.length,1);
+  assert.equal(s.timers.size,0);
+}
+console.log('✓ 多行 SSE、逐位元組分片、混合換行符號與表情符號');
+
+{
+  const s=run();
+  s.first.split('data: ping\r\n\r\n'+event({content:'先'}).trimEnd()+'\r\n');
+  await tick();
+  assert.deepEqual(s.text,['先'],'a single valid data line does not wait for the separator');
+  s.first.split(event({content:'看'}).trimEnd()+'\r'+event({content:'海'},'stop').trimEnd());
+  s.first.end();
+  assert.deepEqual(await s.result,{value:'先看海'});
+  assert.equal(s.status.fr,'stop');
+}
+{
+  const s=run();
+  s.first.split('data: {"choices":\r\n: tick\r\ndata: ['+
+    '{"delta":{"tool_calls":['+JSON.stringify(chunk('{"text":"早安"}'))+']},\r\n'+
+    'data: "finish_reason":"tool_calls"}]}\r\n\r\n');
+  s.first.end();
+  await tick();
+  assert.deepEqual(s.actions,['{"text":"早安"}']);
+  assert.equal(s.readers.length,2);
+  s.readers[1].write(event({content:'已完成'},'stop'));
+  s.readers[1].end();
+  assert.deepEqual(await s.result,{value:'已完成'});
+}
+for (const prefix of ['','保留前段']){
+  const s=run();
+  s.first.split((prefix?event({content:prefix}):'')+'data: {"choices":\r\n\r\n'+
+    'data: [{"delta":{"content":"不可拼接"}}]}\r\n\r\n'+event({tool_calls:[chunk()]},'tool_calls')+'data: [DONE]\n\n');
+  s.first.end();
+  const result=await s.result;
+  if(prefix){
+    assert.deepEqual(result,{value:prefix});
+    assert.equal(s.status.fr,'dropped');
+  }else{
+    assert.equal(result.error.ywWhy,'provider');
+    assert.equal(result.error.ywNoRetry,true);
+  }
+  assert.deepEqual(s.actions,[]);
+  assert.equal(s.readers.length,1);
+}
+console.log('✓ 即時單行與多行工具、結尾無換行、破損資料保留前段並禁止重送');
+
+// The gateway must stop reading at the bound across both lines and chunks.
+// No whitespace-only packet, incomplete object or trailing data can authorize work.
+for (const [first,second] of [
+  ['data: {"a":"'+ 'a'.repeat(1024*1024-21),'b'.repeat(22)],
+  ['data: {"a":[\r\n','data: '+ '2,'.repeat(524285)+'\r\n'],
+  ['data: {"bad":0}\r','\ndata: null\r\n'],
+]) {
+  const records=[];
+  const consume=ywModelFrames((object,marker)=>{records.push(object||marker);},true);
+  assert.equal(consume(first),false);
+  assert.equal(consume(second),true);
+  assert.equal(records.at(-1),'');
+  const count=records.length;
+  assert.equal(consume(event({tool_calls:[chunk()]},'tool_calls')),true);
+  assert.equal(records.length,count);
+}
+{
+  const s=run({official:true});
+  s.first.split('data: {"choices":\r\ndata: [\r\n');
+  await tick();
+  assert.equal(s.text.length,0);
+  const initial=s.timer(60000);
+  s.first.split(': still evaluating\r\ndata: {"delta":{"content":"步道"}}\r\ndata: ]}\r\n');
+  await tick();
+  assert.equal(s.timer(60000),initial);
+  s.first.write('\r\n');
+  await tick();
+  assert.equal(s.text.join(''),'步道');
+  s.first.split('data: {"choices":\r\n\r\n');
+  await tick();
+  assert.equal(s.first.cancelled,undefined,'official account still awaits the settlement trailer');
+  s.first.write(': warmth-pending\n\n');
+  s.first.end();
+  assert.deepEqual(await s.result,{value:'步道'});
+  assert.equal(s.status.fr,'dropped');
+  assert.equal(s.readers.length,1);
+}
+console.log('✓ 限制未結束資料大小、只在完整資料重計等待時間、保留官方結算尾段');
 
 const invalid=[
   ['斷線',event({tool_calls:[chunk()]})],

@@ -1,8 +1,10 @@
 // A stylesheet can stall without failing. Exercise the real HTML parser,
 // local identity, lock and SQLite. No network services or model credentials.
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {localBrowser} from '../check/browser-fixture.mjs';
-const {page,browser,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true});
+// A persistent test profile retains the Cache API across WebKit reloads.
+const {page,browser,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true,persistentWebKit:true});
 const errors=[];
 page.on('pageerror',err=>errors.push(err.name));
 let release,hit,attempts=0,mode='slow';
@@ -55,6 +57,9 @@ try {
     }));
     assert.equal(status,true,'the inline cover must paint while CSS is held');
     await closed();
+    // Without a cache, a late but valid stylesheet must still work.
+    await page.locator('#wos-reload').waitFor({state:'visible',timeout:18000});
+    await closed();
   } finally {clearTimeout(timer);release();}
   await home();
   assert.equal(attempts,1);
@@ -62,6 +67,17 @@ try {
   await page.reload({waitUntil:'domcontentloaded'});
   await home();
   assert.equal(attempts,2);
+  // A full stylesheet in the wrong version or a single corrupt byte in the
+  // active shell must never make it into the document.
+  const css=await readFile(new URL('../../index.app.css',import.meta.url),'utf8');
+  const prime=async invalid=>page.evaluate(async ({invalid,css})=>{
+    const v=document.querySelector('meta[name="yw-build"]').content;
+    const copy=text=>new Response(text,{headers:{'Content-Type':'text/css; charset=UTF-8'}});
+    const name='yw-shell-'+v;
+    if(invalid)await (await caches.open(name+'-other')).put('/index.app.css',copy(css));
+    await (await caches.open(name)).put('/index.app.css',copy(invalid?css.replace(/[a-zA-Z]/,c=>c==='x'?'y':'x'):css));
+  },{invalid,css});
+  await prime(true);
   attempts=0;mode='fail';
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('#wos-reload').waitFor({state:'visible',timeout:6000});
@@ -72,6 +88,30 @@ try {
   await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#wos-reload').click()]);
   await home();
   assert.equal(attempts,1);
+  await prime(false);
+  for (const stuck of [false,true]) {
+    let unstall;
+    const settled=new Promise(resolve=>unstall=resolve);
+    if(stuck)await page.route('**/index.app.css*',async r=>{
+      attempts++;
+      await settled;
+      await r.abort().catch(()=>{});
+    });
+    attempts=0; mode='fail';
+    try {
+      await page.reload({waitUntil:'commit'});
+      await page.waitForFunction(()=>!!document.querySelector('style[data-wos-restored]')?.sheet?.cssRules.length,null,{timeout:18000});
+      await page.waitForFunction(()=>!!window.__yuwenLocal?.ok && window.WarmthOS?.homeReady,null,{timeout:30000});
+      assert.deepEqual(await page.evaluate(()=>[
+        document.querySelectorAll('style[data-wos-restored="./index.app.css"]').length,
+        !!document.querySelector('#wos-reload,#wos-start-wait'),!!window.wosStylesReady,
+        !!(document.querySelector('style[data-wos-restored]').compareDocumentPosition(
+          document.querySelector('link[href="./warmth-os.css"]')) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ]),[1,false,false,true]);
+      assert.equal(attempts,stuck?1:2);
+    } finally { unstall(); }
+  }
+  console.log('PASS keep CSS order on failed or hung links, use only verified bytes from the same shell');
   assert.deepEqual(errors,[]);
   console.log('PASS first paint, gated startup, single CSS request, bounded retry and manual recovery');
 } finally { release();await browser.close();srv.close(); }

@@ -238,5 +238,65 @@ export async function verifyStream({p,mf,cid,api,errs}) {
   assert.equal(ignored.filter(m=>m.content==='風來了'+n).length,1);
   assert.equal(await p.evaluate(()=>__chunks.length),n);
   console.log('✓ 轉接器忽略取消訊號時，按停止仍可釋放讀取並保留文字');
+  await start(++n);
+  await p.evaluate(n=>{
+    const t=__chunks[n-1];
+    t.bytes('id: 1\r\ndata: {"choices":\r');
+    t.bytes('\n: pulse\r\ndata: [{"delta":{"content":"，清晨🌿"},\r\n');
+    t.bytes('data: "finish_reason":"stop"}]}\r\n\r\ndata: [DONE]\r');
+    t.close();
+  },n);
+  const multi=await done();
+  assert.equal(multi.filter(m=>m.content==='風來了'+n+'，清晨🌿').length,1);
+  assert.equal(await p.evaluate(()=>__chunks.length),n);
+  console.log('✓ 跨行資料在聊天記錄只寫入一則，保留表情與標點');
+  for(const broken of [false,true]) {
+    await start(++n);
+    const before=await p.evaluate(()=>WarmthFluid.snapshot().models.failed);
+    await p.evaluate(({n,broken})=>{
+      const t=__chunks[n-1];
+      t.data('，保留前段。');
+      if (broken) t.bytes('data: {"choices":\r\n\r\ndata: [DONE]\n\n');
+      t.close();
+    },{n,broken});
+    const cut=await done();
+    assert.equal(cut.filter(m=>m.content==='風來了'+n+'，保留前段。').length,1);
+    assert.ok(cut.slice(-2).some(m=>m.kind==='system' && m.meta.cut && m.meta.errActs?.includes('continue')));
+    assert.equal(await p.evaluate(()=>__chunks.length),n,'interrupted request must not replay');
+    assert.equal(await p.evaluate(()=>WarmthFluid.snapshot().models.failed),before+1);
+  }
+  console.log('✓ 意外結束和損壞分段都保留前段與手動接續，不會另送請求或列為成功');
+  // A foreground reply that already spans several screens must not be
+  // converted to a folded history preview at a checkpoint or final save.
+  await start(++n);
+  const prose='沿著河岸散步，記下橋旁的白花與樹影。'.repeat(180)+'步道的盡頭';
+  await p.evaluate(({n,prose})=>__chunks[n-1].data(prose),{n,prose});
+  await waitText('步道的盡頭');
+  const viewOfLongReply=async scroll=>{
+    const list=document.querySelector('#msglist');
+    const reply=()=>[...list.querySelectorAll('.cr-their .xp-bub')].find(b=>b.textContent.includes('步道的盡頭'));
+    if(scroll)WOS.instance().setState({});
+    const settle=async()=>{for(let i=0;i<10;i++)await new Promise(requestAnimationFrame);};
+    await settle();
+    if(scroll){
+      if(!reply() || reply().hasAttribute('data-yq-fold'))return {folded:true};
+      list.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:-500}));
+      list.scrollTop=list.scrollHeight-list.clientHeight-1600;
+      await settle();
+    }
+    const b=reply();
+    return {folded:!b || b.hasAttribute('data-yq-fold'),height:b?.clientHeight,
+      top:b?.getBoundingClientRect().top-list.getBoundingClientRect().top,...WOS.chatScroll.state()};
+  };
+  const reading=await mf.evaluate(viewOfLongReply,true);
+  assert.equal(reading.folded,false,'running reply was folded');
+  assert.ok(!reading.stick && reading.gap>1300 && reading.height>2500,JSON.stringify(reading));
+  await p.evaluate(n=>{__chunks[n-1].data('。');__chunks[n-1].end();},n);
+  const saved=await done(),finished=await mf.evaluate(viewOfLongReply,false);
+  assert.equal(saved.filter(m=>m.content==='風來了'+n+prose+'。').length,1);
+  assert.equal(finished.folded,false,'commit folded the reply');
+  assert.ok(!finished.stick && finished.gap>1300 && finished.height>2500,JSON.stringify(finished));
+  assert.ok(Math.abs(finished.top-reading.top)<5,JSON.stringify({reading,finished}));
+  console.log('✓ 長篇回覆途中與落盤都不摺疊，保留讀到的段落', {reading,finished});
   assert.deepEqual(errs,[]);
 }

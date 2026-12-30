@@ -14568,6 +14568,84 @@ async function eJ(e, A, t) {
     return { content: `工具執行失敗：${n.message}`, isError: true, chip: `${ywOpNames[A] || A} 沒成功` };
   }
 }
+// OpenAI-compatible SSE. Also inlined in the classic client (checked by stream-reader.test).
+// A complete JSON line is delivered immediately for proxies without event separators.
+// Incomplete objects wait for the blank line, never crossing an event boundary.
+// receive(object, raw, controller) gets null plus "[DONE]" or "" at the end or on error.
+function ywModelFrames(receive, strict = false) {
+  const limit = strict ? 1024 * 1024 : 8 * 1024 * 1024;
+  const eol = /\r\n?|\n/g;
+  let line = "", pending = "", afterCR = false, ended = false;
+  const stop = (controller, marker = "") => {
+    ended = true;
+    line = pending = "";
+    receive(null, marker, controller);
+    return true;
+  };
+  const deliver = (raw, first, controller) => {
+    let obj;
+    try { obj = JSON.parse(raw); }
+    catch {
+      if (first && raw.startsWith("{")) pending = raw;
+      else stop(controller);
+      return;
+    }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return stop(controller);
+    if (receive(obj, raw, controller) === false) ended = true;
+  };
+  const flush = controller => {
+    if (!pending) return;
+    const raw = pending;
+    pending = "";
+    deliver(raw, false, controller);
+  };
+  const take = (value, controller) => {
+    const field = value.trim();
+    if (!field) return flush(controller);
+    if (field.startsWith(":") || /^(?:id|event|retry)(?::|$)/.test(field)) return;
+    if (field === "data") return;
+    if (!field.startsWith("data:")) {
+      if (strict) stop(controller);
+      return;
+    }
+    read.sse = true;
+    const raw = field.slice(5).trim();
+    if (raw === "[DONE]") {
+      flush(controller);
+      if (!ended) stop(controller, raw);
+    } else if (pending) {
+      if (pending.length + 1 + raw.length > limit) return stop(controller);
+      pending += "\n" + raw;
+    } else if (raw && (strict || !/^(?:ping|keep-alive)$/i.test(raw))) deliver(raw, true, controller);
+  };
+  function read(chunk, controller, eof = false) {
+    if (ended || (!chunk && !eof)) return ended;
+    // Scan each decoded chunk once. A CR and its LF may arrive in separate reads,
+    // even with empty UTF-8 decoder output between them.
+    let from = afterCR && chunk[0] === "\n" ? 1 : 0;
+    afterCR = chunk.endsWith("\r");
+    eol.lastIndex = from;
+    let match;
+    while ((match = eol.exec(chunk))) {
+      if (line.length + match.index - from > limit) return stop(controller);
+      const value = line + chunk.slice(from, match.index);
+      line = "";
+      from = eol.lastIndex;
+      take(value, controller);
+      if (ended) return true;
+    }
+    if (line.length + chunk.length - from > limit) return stop(controller);
+    line += chunk.slice(from);
+    if (eof) {
+      if (line) take(line, controller);
+      if (!ended) flush(controller);
+      line = "";
+    }
+    return ended;
+  }
+  read.sse = false;
+  return read;
+}
 class QdA {
   name = "anthropic";
   model;
@@ -15604,7 +15682,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       }
       let d = "", f = "", m = false, ywRc = "";
       const p = new Map();
-      let y = "", ywBrokenFrame = false;
+      let ywBrokenFrame = false, ywTextSeen = false;
       const invalidTool = () => Object.assign(new GC("工具指令不完整，未執行這批工作", 502), { ywWhy: "provider" });
       const S = new TextDecoder();
       let ywK = 0, ywB = "";
@@ -15654,19 +15732,16 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
           p.set(index, W);
         }
       };
-      const J = (O) => {
-        const P = O.trim();
-        if (ywDn || !P.startsWith("data:")) return;
+      const J = (H, z) => {
         b = true;
-        const z = P.slice(5).trim();
-        if (z === "[DONE]") {
-          ywDn = 1;
-          ywProgress = true;
+        if (!H) {
+          if (z === "[DONE]") ywDn = 1, ywProgress = true;
+          else ywBrokenFrame = true;
           return;
         }
         let q;
         try {
-          const H = JSON.parse(z), ywC = H.choices?.[0];
+          const ywC = H.choices?.[0];
           ywD.n++;
           H.error && (ywD.err = ywEm(z), ywD.ec = +(H.error.code ?? H.error.status) || 0);
           if (ywC?.finish_reason && !ywD.fr) ywD.fr = String(ywC.finish_reason), ywProgress = true;
@@ -15678,10 +15753,11 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         }
         // Comments, empty deltas and usage counters are not new reply text.
         if ([q.content,q.reasoning_content,q.reasoning,q.refusal].some(s => typeof s === "string" && s.trim())) ywProgress = true;
-        typeof q.content == "string" && q.content && (q.content = ywTH(q.content), q.content && (f && !m && (m = true, n?.onThinking?.(f, Date.now() - c)), d += q.content, C(I.push(q.content)))), typeof q.reasoning_content == "string" ? (f += q.reasoning_content, ywRc += q.reasoning_content) : typeof q.reasoning == "string" && (f += q.reasoning);
+        typeof q.content == "string" && q.content && (q.content = ywTH(q.content), q.content && (f && !m && (m = true, n?.onThinking?.(f, Date.now() - c)), ywTextSeen ||= /\S/.test(q.content), d += q.content, C(I.push(q.content)))), typeof q.reasoning_content == "string" ? (f += q.reasoning_content, ywRc += q.reasoning_content) : typeof q.reasoning == "string" && (f += q.reasoning);
         typeof q.refusal == "string" && (ywD.rf += q.refusal);
         readTools(q.tool_calls);
       };
+      const frames = ywModelFrames(J);
       let ywStop = false;
       // 首字前容許 60 秒，開始回覆後 30 秒。逾時留住已收到的文字，交由使用者決定是否接續。
       let ywIdle = 0, ywIt = 0;
@@ -15691,7 +15767,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
           if (Number.isFinite(v) && v >= 10 && v <= 2147483) return v * 1e3;
         } catch {
         }
-        return d.trim() ? 3e4 : 6e4;
+        return ywTextSeen ? 3e4 : 6e4;
       }, ywPing = () => {
         clearTimeout(ywIt), ywIt = setTimeout(() => {
           ywIdle = 1, console.warn("[llm] 串流太久沒有新內容，先斷開"), ywAC.abort();
@@ -15702,16 +15778,13 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         for await (const O of hdA(E.body, ywAC.signal)) {
           if (ywAC.signal.aborted) break;
           const P = S.decode(O, { stream: true });
-          y += P, !b && L.length < 2e5 && (L += P);
           ywProgress = false;
-          let z;
-          while ((z = y.search(/[\r\n]/)) >= 0) {
-            const q = y.slice(0, z);
-            y = y.slice(z + 1), J(q);
-          }
+          const ended = frames(P);
+          if (frames.sse || b) L = "";
+          else if (L.length < 2e5) L += P;
           // The official gateway adds a usage receipt *after* [DONE]. Direct
           // providers have no such trailer and sometimes keep sending pings.
-          if (ywDn && !globalThis.YWOfficial?.is(this.baseUrl)) break;
+          if (ended && !globalThis.YWOfficial?.is(this.baseUrl)) break;
           if (ywProgress) ywPing();
         }
         if (ywAC.signal.aborted && (!ywIdle || ywSg?.aborted)) ywStop = true;
@@ -15722,7 +15795,8 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         clearTimeout(ywIt), ywSg?.removeEventListener("abort", ywAb);
       }
       let jsonTools;
-      if (y.trim() && J(y), !b && L.trim().startsWith("{")) try {
+      if (!ywStop && !ywIdle) frames(S.decode(), null, true);
+      if (!b && L.trim().startsWith("{")) try {
         const O = JSON.parse(L), ywC = O.choices?.[0], P = ywC?.message;
         ywD.n++;
         O.error && (ywD.err = ywEm(L), ywD.ec = +(O.error.code ?? O.error.status) || 0);
@@ -15755,6 +15829,11 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       }
       if (ywD.err && d.trim())
         throw Object.assign(new GC("模型回覆中斷，已保留收到的內容", 502), { ywWhy:"provider" });
+      if (ywBrokenFrame && !p.size) {
+        // Partial replies use the existing Continue action. Do not retry a paid stream.
+        if (!g.trim()) throw Object.assign(new GC("串流資料不完整，無法讀取這則回覆", 502), { ywWhy: "provider", ywNoRetry: true });
+        ywD.fr = "dropped";
+      }
       const R = x;
       R && (R.input || R.output || R.cacheRead) && n?.onUsage?.(R);
       // Validate the entire batch before any tool can change local data. A
@@ -16393,8 +16472,11 @@ class LdA {
       }
     };
     return { name: A.name, model: A.model, vision: A.vision, tools: A.tools, stream: async (i, n, s) => {
-      let a = null;
-      const r = { ...s, onUsage: (g) => {
+      let a = null, interrupted = false;
+      const r = { ...s, onFinish: outcome => {
+        if (outcome?.reason === "dropped") interrupted = true;
+        s?.onFinish?.(outcome);
+      }, onUsage: (g) => {
         a = { input: (a?.input ?? 0) + g.input, output: (a?.output ?? 0) + g.output, cacheRead: (a?.cacheRead ?? 0) + (g.cacheRead ?? 0), cacheWrite: (a?.cacheWrite ?? 0) + (g.cacheWrite ?? 0) }, s?.onUsage?.(g);
       } };
       let first = null, result = "failed";
@@ -16407,7 +16489,7 @@ class LdA {
           }
           return n(part);
         } : n, r);
-        result = "ok";
+        result = interrupted ? "failed" : "ok";
         return t(i, a, g), g;
       } catch (g) {
         if (g?.name==="AbortError") result="cancelled";
@@ -36535,6 +36617,7 @@ function $iA(e, A, t, i, n, s, a = 3, nw = 0, fd) {
 const Eq = "（導演提示，這則不是對方說的話，不要回應這段提示本身）";
 // 回覆被長度上限切斷（finish_reason＝length／max_tokens）：接著寫完（12/8 內測：回覆停在「今天天」）。
 // 接著寫的請求帶同一個 ywWid（這一輪＋版本）：餘溫官方把它當成同一句重送，不會再扣一次虹幣。
+// 意外斷流只留下繼續按鈕。自訂供應商不一定能辨識同一輪的重試。
 const ywContMax = 2;
 function ywContTail(s) { return [...String(s || "").replace(/\s+$/, "")].slice(-14).join(""); }
 function ywContNote(tail, bare) { return `${bare ? "" : Eq}你上一則訊息沒有說完，斷在「${tail}」。直接從斷掉的地方接著說完：第一個字就接在「${tail}」後面，不要重複已經說過的字，不要加開場白或解釋，把這次想說的話說完就停。`; }
@@ -37245,8 +37328,8 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       commitWorld?.();
       ywJoinFeed && ywJoinFeed.end();
       // 被長度上限切斷：接著寫完（最多 2 次）；接上的字直接接在還沒送出的那一行後面，不會變成另一個氣泡
-      for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && String(rA ?? "").trim() && !ywTool; ywK++) {
-        console.warn(`[chat] 回覆沒寫完（${ywFin.reason === "dropped" ? "串流斷了" : "長度上限"}），接著寫完（第 ${ywK + 1} 次）`);
+      for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && ywFin.reason !== "dropped" && String(rA ?? "").trim() && !ywTool; ywK++) {
+        console.warn(`[chat] 回覆沒寫完（長度上限），接著寫完（第 ${ywK + 1} 次）`);
         ywFin = null;
         const ywF = ywContFeed(rA, IA.length > 0, ywOnTxt);
         await transport.stream({ system: ywChatSystem, context: x, messages: [...m, { role: "assistant", content: rA }, { role: "user", content: ywContNote(ywContTail(rA)) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywF.push, { onFinish: (vA) => {
@@ -37256,7 +37339,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       }
       ywCut = ywFin?.truncated ? String(ywFin.reason || "length") : "";
       if (ywHold) {
-        const ywRS = ywRepSaid(d, i.id), ywBadOf = (ywX) => [...ywPMCheck(ywSt, ywX), ...ywRepHit(ywRS, ywX) ? ["repeat"] : []], ywBad = ywTool ? [] : ywBadOf(IA);
+        const ywRS = ywRepSaid(d, i.id), ywBadOf = (ywX) => [...ywPMCheck(ywSt, ywX), ...ywRepHit(ywRS, ywX) ? ["repeat"] : []], ywBad = ywTool || ywCut === "dropped" ? [] : ywBadOf(IA);
         if (ywBad.length) try {
           const ywR = await transport.stream({ system: ywChatSystem, context: x, messages: [...m, { role: "user", content: ywPMRedo(ywBad, ywAn || ywPMAnchor(e, i, { stageLines: QY(e, i), callUser: a }), i.name) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, () => {
           });
@@ -37346,8 +37429,8 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       ywWh && m.push({ role: "user", content: ywWh });
       ywHud?.update("connecting");
       rA = await transport.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywOnAcc, IA);
-      for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && String(rA ?? "").trim(); ywK++) {
-        console.warn(`[chat] 回覆沒寫完（${ywFin.reason === "dropped" ? "串流斷了" : "長度上限"}），接著寫完（第 ${ywK + 1} 次）`);
+      for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && ywFin.reason !== "dropped" && String(rA ?? "").trim(); ywK++) {
+        console.warn(`[chat] 回覆沒寫完（長度上限），接著寫完（第 ${ywK + 1} 次）`);
         ywFin = null;
         const ywF = ywContFeed(rA, !/\n\s*$/.test(rA), ywOnAcc);
         await transport.stream({ system: E, context: x, messages: [...m, { role: "assistant", content: rA }, { role: "user", content: ywContNote(ywContTail(rA)) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywF.push, { onFinish: (cA) => {

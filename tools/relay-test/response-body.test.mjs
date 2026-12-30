@@ -210,6 +210,10 @@ try{
   }
   for(const mode of modes){
     for(const [label,bytes,charged=false,successful=false] of [
+      ['multiline',(text.replace(':[',':\ndata: [').replace(']}',']\n: heartbeat\ndata: }')+done).replaceAll('\n','\r\n'),true,true],
+      ['multiline-eof',text.replace(':[',':\ndata: [')+done.trimEnd(),true,true],
+      ['invalid-continuation',text+'data: {"choices":\ndata: no}\n\n'+done,true],
+      ['ignore-comments',': warmth-rc 999 999\r\n\r\nevent: update\r\nid: 1\r\n'+text+done,true,true],
       ['empty',''],
       ['no-text',': heartbeat\n\ndata: {"choices":[{"delta":{}}]}\n\n'+done],
       ['malformed','data: {"choices":[{"delta":{"reasoning":"'+secret+'"'],

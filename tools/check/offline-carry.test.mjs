@@ -69,19 +69,26 @@ try{
   run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
-  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','os/chat-search-index.mjs']){
+  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);
     const link='./'+name+'?v=';
     const count=header.split(link).length-1;
     if(name==='index.app.js')assert.equal(count,2);
-    run([],count?/refresh the entry URLs/:/Optional offline assets changed/);
+    const pinnedSheet=['index.app.css','warmth-os.css','yowen-id.css'].includes(name);
+    run([],count||pinnedSheet?/refresh the entry URLs/:/Optional offline assets changed/);
     run(['--write']);
-    const after=rows(await read(),'PATCH_FILES','release patches');
-    assert.deepEqual(after,patches.map(row=>row[0]===name?[row[0],row[1],sha(edited)]:row));
-    if(count) assert.equal(await readFile(doc,'utf8'),header.replaceAll(
-      link+sha(bytes).slice(0,20),link+sha(edited).slice(0,20)));
+    const table=name==='yowen-id.css'?['STARTUP_COPIES','startup copies']:['PATCH_FILES','release patches'];
+    const before=rows(source,...table);
+    assert.ok(before.some(row=>row[0]===name),name);
+    assert.deepEqual(rows(await read(),...table),before.map(row=>row[0]===name?[row[0],row[1],sha(edited)]:row));
+    let expected=header.replaceAll(link+sha(bytes).slice(0,20),link+sha(edited).slice(0,20));
+    if(pinnedSheet){
+      assert.equal(expected.split(sha(bytes)).length,2,'one full stylesheet digest in the launcher');
+      expected=expected.replace(sha(bytes),sha(edited));
+    }
+    assert.equal(await readFile(doc,'utf8'),expected,name);
     await writeFile(path,bytes);
     run(['--write']);
     assert.equal(await read(),source);

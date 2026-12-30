@@ -138,6 +138,7 @@
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 import { selectBook } from "./link-book.mjs";
+import { ywModelFrames } from "./model-frames.mjs";
 import { originOk, siteList } from "../_shared/origins.ts";
 import { kit as SDK, release as publisher } from "../_shared/app-release.mjs";
 
@@ -2485,23 +2486,18 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   // The charge stays attached to the exact UTF-8 data handed to the caller.
   function publicFrames(body: ReadableStream<Uint8Array>, pub: string) {
     const dec=new TextDecoder(), te=new TextEncoder();
-    let buf="", usable=false, stopped=false, finished=false, usageSent=false;
+    const frames=ywModelFrames(take,true);
+    let usable=false, stopped=false, finished=false, usageSent=false;
     const invalid = JSON.stringify({error:{code:"upstream_invalid",message:UP_ERR.upstream_invalid[1]}});
     type Ctl = TransformStreamDefaultController<ReplyFrame>;
     function end(ctl:Ctl, failed:boolean) {
       stopped=true;
       ctl.enqueue({bytes:te.encode(`data: ${failed ? invalid : "[DONE]"}\n\n`),chars:0,usable:false,last:true,failed});
+      return false;
     }
-    function take(line:string,ctl:Ctl) {
-      line=line.trim();
-      if (!line || line.startsWith(":") || /^(id|event|retry):/.test(line)) return;
-      if (!line.startsWith("data:")) return end(ctl,true);
-      const data=line.slice(5).trim();
-      if (!data) return;
-      if (data==="[DONE]") return end(ctl,!usable);
-      let j:any;
-      try { j=JSON.parse(data); } catch { return end(ctl,true); }
-      if (!j || typeof j!=="object" || j.error) return end(ctl,true);
+    function take(j:any,data:string,ctl:Ctl) {
+      if (!j) return end(ctl,data!=="[DONE]" || !usable);
+      if (j.error) return end(ctl,true);
       const choice=j.choices?.[0], delta=choice?.delta;
       if (delta?.content != null && typeof delta.content!=="string") return end(ctl,true);
       const chars=replyChars(delta?.content);
@@ -2518,19 +2514,10 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     }
     return body.pipeThrough(new TransformStream<Uint8Array,ReplyFrame>({
       transform(chunk,ctl) {
-        buf+=dec.decode(chunk,{stream:true});
-        const lines=buf.split(/\r\n|\r|\n/);
-        buf=lines.pop()!;
-        for (const line of lines) {
-          take(line,ctl);
-          if (stopped) { ctl.terminate(); return; }
-        }
-        // A stream without line breaks must not grow unbounded between reads.
-        if (buf.length>1024*1024) { end(ctl,true); ctl.terminate(); }
+        if (frames(dec.decode(chunk,{stream:true}),ctl)) ctl.terminate();
       },
       flush(ctl) {
-        buf+=dec.decode();
-        if (buf && !stopped) take(buf,ctl);
+        frames(dec.decode(),ctl,true);
         if (!stopped) end(ctl,!usable || !finished);
       }
     }));
