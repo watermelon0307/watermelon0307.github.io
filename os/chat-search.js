@@ -130,10 +130,24 @@
     }
     return {text:text.slice(start,end),clip:(start?1:0)|(end<text.length?2:0)};
   }
+  // The local keepsakes setting counts Unicode code points. Avoid showing
+  // the results of an invisible prefix after a long phrase is pasted.
+  function limitNotice(q,kind='') {
+    const max=kind?40:60;
+    if (q.length<=max || q.length<=max*2 && Array.from(q).length<=max) return '';
+    const language=globalThis.WarmthI18n?.lang?.();
+    return ({
+      'zh-Hans':'请将关键词缩短到 '+max+' 个字以内。',
+      ja:'検索語は'+max+'文字以内にしてください。',
+      ko:'검색어를 '+max+'자 이내로 줄여 주세요.',
+      en:'Shorten your search to '+max+' characters or fewer.'
+    })[language] || '請將關鍵字縮短到 '+max+' 個字以內。';
+  }
   function bind(input, submit) {
     let composing = false;
     input.addEventListener('compositionstart',()=>{ composing=true; });
     input.addEventListener('compositionend',()=>{ composing=false; });
+    input.addEventListener('blur',()=>{ composing=false; });
     input.addEventListener('keydown',e=>{
       if (e.key !== 'Enter' || composing || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
@@ -185,5 +199,5 @@
     }
     return starting.then(make=>make?make(term):null);
   }
-  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, prepare, catalog, nameMatcher, nextTask, blocks};
+  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, limitNotice, prepare, catalog, nameMatcher, nextTask, blocks};
 })();

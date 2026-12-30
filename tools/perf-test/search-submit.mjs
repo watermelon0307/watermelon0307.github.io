@@ -91,6 +91,12 @@ export async function searchSubmit(frame) {
       release();
       await nap(90);
       const clean=!results().textContent.trim();
+      const limit=calls.length;
+      fill(query(),'光'.repeat(61));submit();
+      if(calls.length!==limit||!results().textContent.includes('60'))throw Error('Long query was truncated');
+      fill(query(),'風'.repeat(41));
+      document.querySelector('.xm-sheet:not(.out) [data-xm=kind][data-v=text]').click();
+      if(calls.length!==limit||!results().textContent.includes('40'))throw Error('Long filtered query was truncated');
       return {initialReads,cancelledEarly,changed,stale,held,valid,dateCleared,one,rerouted,delay,fresh,kind,aborted,clean,
         scoped:calls.every(r=>r.path.startsWith('/api/conversations/room_1/search?q=') && r.path.endsWith('&preview=1'))};
     } finally {release();WOS.api=api;close()}

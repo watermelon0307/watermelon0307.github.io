@@ -14,7 +14,7 @@ assert.equal(bridge.split(fallback).length,2,'Track the actual inbox bridge dead
 const signal='screenReady(page, title, win) {';
 assert.ok(shell.includes(signal));
 
-async function check({delay='',fail='',disabled=false,data=''}={}) {
+async function check({delay='',fail='',disabled=false,data='',preload=true}={}) {
   const context=await browser.newContext({serviceWorkers:'block',locale:'zh-TW',viewport:{width:390,height:844}});
   let release;
   const gate=new Promise(resolve=>{release=resolve;});
@@ -71,7 +71,7 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       }
       return route.continue();
     });
-    await page.addInitScript(disabled=>{
+    await page.addInitScript(({disabled,preload})=>{
       if (top!==window) return;
       window.inboxSignals=[];
       Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
@@ -80,8 +80,11 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       sessionStorage.setItem('warmth.intro.session','1');
       localStorage.setItem('warmth.create.auto','off');
       localStorage.setItem('warmth.fx',JSON.stringify({wxui:!disabled}));
+      // GPU detection can independently disable preload on a CI machine.
+      // Exercise the two policies explicitly against the same adapter.
+      localStorage.setItem('warmth.fluid.v1',JSON.stringify({mode:'fast',preload}));
       localStorage.setItem('yowen_session',JSON.stringify({id:'launch_test',login:'fixture',nick:'聊天載入測試'}));
-    },disabled);
+    },{disabled,preload});
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.WarmthOS?.homeReady);
     if (data) await page.evaluate(mode=>{
@@ -121,7 +124,10 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
     }
     if (delay) {
       await frame.waitForFunction(()=>document.querySelector('.wos-chatnav') && document.querySelector('#wxl-css'));
-      assert.deepEqual([...new Set(requests)].sort(),assets.toSorted());
+      // Without hints the adapter needs the styles and dependencies first.
+      // The renderer must still load exactly once after the gate is released.
+      const expected=preload?assets:assets.filter(name=>name!=='wx.js');
+      assert.deepEqual([...new Set(requests)].sort(),expected.toSorted());
       assert.deepEqual(await page.evaluate(()=>inboxSignals),[]);
       assert.equal(await frame.locator('.wx-on').count(),0);
       if (delay==='wx-themes.js') assert.deepEqual(await frame.evaluate(()=>window.chatOrder||[]),[]);
@@ -162,6 +168,10 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
     if (fail) assert.ok(requests.includes(fail));
     if (signals[0].themed) {
       assert.equal(signals[0].styles,true);
+      if (!preload) {
+        assert.deepEqual([...new Set(requests)].sort(),assets.toSorted());
+        assert.equal(requests.filter(file=>file==='wx.js').length,1);
+      }
       assert.deepEqual(signals[0].order,assets.filter(file=>file.endsWith('.js') && file!==fail));
       if (signals[0].friends) {
         const tabs=frame.locator('.wf-tabs [data-wx="filter"]');
@@ -185,7 +195,7 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       await frame.locator('[data-wos-tab="inbox"].on').waitFor();
     }
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({delay,fail,disabled,data,shellRequests,requests,signal:signals[0]}));
+    console.log(JSON.stringify({delay,fail,disabled,data,preload,shellRequests,requests,signal:signals[0]}));
   } finally { release();await context.close(); }
 }
 try {
@@ -193,6 +203,7 @@ try {
   await check({data:'retry'});
   await check({data:'timeout',disabled:true});
   await check({delay:'wx-themes.js'});
+  await check({delay:'wx-themes.js',preload:false});
   await check({delay:'wx.css'});
   await check({delay:'link-api.js'});
   await check({fail:'link-api.js'});

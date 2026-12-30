@@ -698,8 +698,36 @@
       try { W.go(page, button); }
       finally { close(); }
     }
-    W.onOwnerChange(function () { close(); });
-    W.onVisibility(function (show) { if (!show) close(); });
+    function trimTiles() {
+      // Keep the regular tile cache for quick re-entry. A covered picker
+      // has no user input to preserve and can be rebuilt from the launcher.
+      if (pane.hidden && pane.firstChild &&
+          (window.WarmthFluid?.policy?.lowMemory || navigator.deviceMemory<=2)) {
+        pane.replaceChildren();
+        lastLayout=null;
+      }
+    }
+    function finishClose() {
+      clearTimeout(hideTimer);
+      if (pane.classList.contains('on')) return;
+      pane.hidden=true;
+      coverHome(false);
+      trimTiles();
+    }
+    function suspend() {
+      // An opaque app can cover Home before the fade finishes. Otherwise
+      // a quick return shows the old overlay or leaves widgets paused.
+      close();
+      finishClose();
+    }
+    W.onOwnerChange(function () {
+      suspend();
+      returnFocus=false;
+      pane.replaceChildren();
+      lastLayout=null;
+    });
+    W.onVisibility(function (show) { if (!show) suspend(); });
+    window.addEventListener('wos:fluid',trimTiles);
     W.on(function (event) {
       if (finder && ['refresh','message','message_update','messages_removed'].includes(event.type)) finder.refresh();
     });
@@ -736,7 +764,7 @@
       pane.inert = true;
       btn.setAttribute('aria-expanded', 'false');
       if (focus && !btn.hidden) btn.focus({ preventScroll: true });
-      hideTimer = setTimeout(function () { pane.hidden = true; coverHome(false); }, 320);
+      hideTimer = setTimeout(finishClose, 320);
     }
     btn.addEventListener('click', open);
     document.addEventListener('keydown', function (e) {

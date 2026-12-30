@@ -168,7 +168,49 @@ function feedback() {
     osc.stop(at + 0.2)
   } catch {}
 }
+// A locale may still be loading when another choice is tapped, the
+// sheet is dismissed, or the guide leaves the foreground. Keep the pack
+// in the cache, but only its latest, still-visible selection may commit.
+let languagePick
+function cancelLanguage() {
+  languagePick?.button.removeAttribute('aria-busy')
+  languagePick = null
+}
+function dismiss() {
+  cancelLanguage()
+  closeSheet(sheet)
+}
+async function chooseLanguage(code, button) {
+  if (!Object.hasOwn(languages, code) || !sheet.open || sheet.dataset.closing ||
+      !sheet.contains(button) || languagePick?.button === button) return
+  cancelLanguage()
+  const pick = { button }
+  languagePick = pick
+  button.setAttribute('aria-busy', 'true')
+  const current = () => languagePick === pick && sheet.open && !sheet.dataset.closing &&
+    sheet.contains(button) && window.WOS?.isCurrentProfile?.() !== false
+  let next
+  try {
+    next = await pack(code)
+    if (!current()) return
+  } catch {
+    if (current()) {
+      dismiss()
+      notify(t(navigator.onLine ? 'retryText' : 'offline'))
+    }
+    return
+  } finally {
+    if (languagePick === pick) cancelLanguage()
+  }
+  lang = code
+  strings = next
+  const saved = write('warmth.lang', lang)
+  apply()
+  refresh()
+  if (!saved) notify(t('lost'))
+}
 function dialog(title, html) {
+  cancelLanguage()
   delete sheet.dataset.closing
   sheet.innerHTML = `<div class="band"><h2 id="modalTitle">${title}</h2>${round('close', 'close')}</div>${html}`
   sheet.setAttribute('aria-labelledby', 'modalTitle')
@@ -285,7 +327,7 @@ function show(view, arg = '', direction = 1) {
   cleanup = () => {}
   deck = null
   if (!['desktop', 'exercise'].includes(view)) previousMask = null
-  if (sheet.open) closeSheet(sheet)
+  if (sheet.open) dismiss()
   screen = view
   page = arg
   document.body.dataset.screen = view
@@ -432,7 +474,7 @@ function exit(skipped = false, target = '') {
 }
 async function act(action, el) {
   const [key, value] = action.split(':')
-  if (key === 'close') return closeSheet(sheet)
+  if (key === 'close') return dismiss()
   if (key === 'skip') return exit(true)
   if (key === 'exit') return exit()
   if (key === 'firstChat' && embedded) {
@@ -455,20 +497,7 @@ async function act(action, el) {
         .map(([k, name]) => button('language:' + k, name + (lang === k ? icon('check') : ''), 'choice'))
         .join(''),
     )
-  if (key === 'language') {
-    try {
-      const next = await pack(value)
-      lang = value
-      strings = next
-      write('warmth.lang', lang)
-      apply()
-      refresh()
-    } catch {
-      closeSheet(sheet)
-      notify(t('offline'))
-    }
-    return
-  }
+  if (key === 'language') return chooseLanguage(value, el)
   if (key === 'wall')
     return dialog(
       t('wall'),
@@ -527,7 +556,7 @@ document.addEventListener('click', (e) => {
   if (e.target === sheet) {
     const r = sheet.getBoundingClientRect()
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-      closeSheet(sheet)
+      dismiss()
   }
 })
 sheet.addEventListener('close', () => {
@@ -535,7 +564,7 @@ sheet.addEventListener('close', () => {
 })
 sheet.addEventListener('cancel', (e) => {
   e.preventDefault()
-  closeSheet(sheet)
+  dismiss()
 })
 document.addEventListener('keydown', (e) => {
   if (sheet.open || e.target.matches('input,textarea,select')) return
@@ -857,7 +886,7 @@ if (embedded) {
   window.WOS.hasBack = () => true
   window.WOS.handleBack = () => {
     if (sheet.open) {
-      closeSheet(sheet)
+      dismiss()
       return true
     }
     if (screen === 'center') return false
@@ -865,11 +894,15 @@ if (embedded) {
     return true
   }
 }
+document.addEventListener('wos:covered', cancelLanguage)
+window.addEventListener('wos:park', cancelLanguage)
 window.addEventListener('pagehide', () => {
+  cancelLanguage()
   sample?.pause()
   if (screen === 'exercise' || screen === 'desktop') pause()
 })
 window.addEventListener('wos:discard', () => {
+  cancelLanguage()
   stopReply()
   cleanup()
   clearPractice()
@@ -1044,7 +1077,7 @@ function begin(id, step = 0) {
     esc,
     primary,
     dialog,
-    close: () => closeSheet(sheet),
+    close: dismiss,
     redraw: refresh,
     notify,
     mark: log.mark,

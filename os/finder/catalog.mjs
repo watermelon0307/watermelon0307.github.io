@@ -57,13 +57,14 @@ export function excerpt(text,needle,fold){
 // Compact projections avoid sending character sheets, pictures, messages'
 // metadata or private settings through the page API.
 const ROLE_BATCH=512
-function actorRows(db,one,page=false,cursor){
+function actorRows(db,one,page=false,cursor,selected){
   // Each character sheet can be large. Validate its JSON and top-level
   // shape once, before extracting flags. Keep blocked values in SQL.
   // Quick results take their order from the rooms, not the role index.
   const order=page?' ORDER BY rowid LIMIT '+ROLE_BATCH:
-    !one?" ORDER BY pinned DESC,kind='official',created_at,id":''
-  const where=cursor!=null?' AND rowid>CAST(? AS INTEGER)':one?' AND id=?':''
+    !one&&!selected?" ORDER BY pinned DESC,kind='official',created_at,id":''
+  const where=selected?' AND id IN (SELECT value FROM json_each(?))':
+    cursor!=null?' AND rowid>CAST(? AS INTEGER)':one?' AND id=?':''
   return db.all(`SELECT id,name,created_at,kind,${page?'CAST(rowid AS TEXT) AS atRow,':''}
       json_type(data,'$.blocked') NOT IN ('null','false') AS blocked,
       json_type(data,'$.blockedMe') NOT IN ('null','false') AS blocked_by,
@@ -71,7 +72,7 @@ function actorRows(db,one,page=false,cursor){
         '$.rel.hidden','$.rel.unfriend','$.rel.pause','$.rel.restrict.dm','$.rel.restrict.group') AS flags
     FROM characters WHERE kind<>'npc'${where}
       AND CASE WHEN json_valid(data) THEN json_type(data)='object' ELSE 0 END${order}`,
-    ...(where?[cursor??one]:[]))
+    ...(where?[selected??cursor??one]:[]))
 }
 function addActors(result,rows,now){
   let timed=false
@@ -145,13 +146,19 @@ export function primaryChannels(db,now,only){
   return people.size?rooms(db,people,true,only):new Map()
 }
 
-// Only the chat drawer requests these previews. This never grants Spotlight
-// or a model access to the transcript. Bind results to request positions,
-// not titles, actor IDs or attachment metadata. Keep only the newest 60.
+// Only the chat drawer and the inbox request these previews. This never
+// grants Spotlight or a model access to the transcript. Bind results to
+// request positions, not titles, actor IDs or attachment metadata.
 export async function chatPreviews({db,input,current,now,kinds,read,yieldTask}){
   const bad=()=>denied('invalid_search',400)
-  if(!input||input.v!==1||!Array.isArray(input.rooms)||!input.rooms.length||input.rooms.length>256||
-    Object.keys(input).some(k=>!['v','rooms','q','kind','after','until'].includes(k)))throw bad()
+  // The inbox needs one count and the first few matches per room. It
+  // never accepts caller-supplied visibility, sorting or paging rules.
+  const grouped=input?.v===2
+  const fields=grouped?['v','rooms','q','kind','expand']:['v','rooms','q','kind','after','until']
+  if(!input||(!grouped&&input.v!==1)||!Array.isArray(input.rooms)||!input.rooms.length||
+    input.rooms.length>(grouped?32:256)||Object.keys(input).some(k=>!fields.includes(k)))throw bad()
+  if(grouped&&(input.kind!=='' || input.expand!==undefined &&
+    (input.expand!==true||input.rooms.length!==1)))throw bad()
   const {q,kind,after,until}=input
   const day=after!==undefined||until!==undefined
   if(typeof q!=='string'||q.length>240||typeof kind!=='string'||kind&&!Object.hasOwn(kinds,kind)||
@@ -163,28 +170,38 @@ export async function chatPreviews({db,input,current,now,kinds,read,yieldTask}){
   }
   const guard=()=>{if(!current())throw denied()}
   guard()
+  // Only these actors can match the requested pairs. Still resolve all
+  // their direct rooms together to reject a shadowed primary room.
   const people=new Map()
-  let cursor
-  for(;;){
-    const rows=actorRows(db,null,true,cursor)
-    addActors(people,rows,now)
-    if(rows.length<ROLE_BATCH)break
-    cursor=rows.at(-1).atRow
-    await yieldTask()
-    guard()
-  }
-  const allowed=rooms(db,people,false,null,unique)
+  const selected=JSON.stringify([...new Set(input.rooms.map(pair=>pair[1]))])
+  addActors(people,actorRows(db,null,false,null,selected),now)
+  const allowed=people.size?rooms(db,people,false,null,unique):new Map()
   const options={q,kind,after,until,visibleOnly:'1',preview:'1',indexed:'0'}
   const query=k=>options[k]
-  const hits=[]
+  const hits=[],groups=[]
   let failed=0,since=performance.now()
   for(const [slot,[id,actor]] of input.rooms.entries()){
     if(performance.now()-since>5){await yieldTask();since=performance.now()}
     guard()
     const channel=allowed.get(id)
     if(!channel||channel.actor.id!==actor){++failed;continue}
-    const items=await read(id,{actor,seal:channel.seal},query)
+    // Stable sorting favours every earlier slot at the boundary. A later
+    // room can only displace a result with a strictly newer visible row.
+    const cutoff=hits.length===60 && at(hits[59].createdAt)?hits[59].createdAt:0
+    const items=await read(id,{actor,seal:Math.max(channel.seal,cutoff)},query)
     guard()
+    if(grouped){
+      const {amount,rows}=items
+      if(!Array.isArray(rows)||!Number.isSafeInteger(amount)||amount<0||amount>51||
+         rows.length!==Math.min(amount,input.expand?50:3)||
+         rows.some(item=>!item.text || !validId(item.id) || !at(item.createdAt)))throw bad()
+      if(rows.length)groups.push({
+        slot,total:Math.min(amount,50),capped:amount>50,
+        hits:rows.map(({id,text,clip,sender,createdAt})=>
+          ({id,text,clip,sender:sender==='user'?'user':'role',createdAt}))
+      })
+      continue
+    }
     if(!Array.isArray(items))throw bad()
     for(const {id,text,clip,sender,createdAt} of items){
       if(text)hits.push({slot,id,text,clip,sender:sender==='user'?'user':'role',createdAt})
@@ -196,7 +213,7 @@ export async function chatPreviews({db,input,current,now,kinds,read,yieldTask}){
     }
   }
   guard()
-  return {v:1,hits,failed}
+  return grouped?{v:2,groups,failed}:{v:1,hits,failed}
 }
 
 // Local AI group rooms live in the same SQLite store as direct messages.

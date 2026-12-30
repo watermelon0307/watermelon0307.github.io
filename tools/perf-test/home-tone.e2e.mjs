@@ -5,14 +5,19 @@ import {localBrowser} from '../check/browser-fixture.mjs';
 const {browser,page,srv,base}=await localBrowser();
 page.setDefaultTimeout(45000);
 const errors=[],hits=[];
-let unavailable=false;
+let outage='none';
 page.on('pageerror',e=>errors.push(e.message.slice(0,126)));
 try{
   // Routing disables the browser's HTTP cache. Count actual script requests.
-  await page.route('**/os/tone-text.js',route=>{
-    const outer=route.request().frame()===page.mainFrame();
-    hits.push(outer);
-    return outer && unavailable ? route.fulfill({status:503,body:''}) : route.continue();
+  // Direct desktop loads retry a failed critical tag using its pinned
+  // content key. Cover both a successful repair and loss of both URLs.
+  await page.route(url=>url.pathname==='/os/tone-text.js',route=>{
+    const request=route.request();
+    const source=request.frame()===page.mainFrame()?'shell':'child';
+    const key=new URL(request.url()).search;
+    hits.push({source,key});
+    const drop=source==='shell' && (outage==='both' || outage==='first' && !key);
+    return drop ? route.fulfill({status:503,body:''}) : route.continue();
   });
   await page.addInitScript(()=>{
     if(window!==top)return;
@@ -30,12 +35,14 @@ try{
     }),file);
     return page.frames().find(f=>f.url().includes('/os/'+file));
   }
-  for(const fail of [false,true]){
-    unavailable=fail;
+  for(const mode of ['none','first','both']){
+    outage=mode;
+    const fail=mode==='both';
     hits.length=0;
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.WarmthOS?.homeReady && WarmthOS.visible && !document.querySelector('#wos-splash'));
     const home=await frame('Home.dc.html');
+    if(mode==='first')await page.waitForFunction(()=>!!window.WarmthTone);
     assert.equal(await page.evaluate(()=>!!window.WarmthTone),!fail);
     const palette=await home.evaluate(()=>{
       const t=WarmthTone,topTone=top.WarmthTone,cls=document.documentElement.classList;
@@ -87,7 +94,15 @@ try{
     await page.evaluate(()=>WarmthOS.nav('LockScreen.html'));
     const lock=await frame('LockScreen.html');
     assert.ok(await lock.evaluate(()=>WarmthTone.text('lock')));
-    assert.deepEqual(hits,fail?[true,false,false,false]:[true]);
+    const parent=hits.filter(row=>row.source==='shell').map(row=>row.key);
+    const children=hits.filter(row=>row.source==='child').map(row=>row.key);
+    assert.equal(parent[0],'');
+    assert.equal(parent.length,mode==='none'?1:2);
+    if (mode!=='none') assert.match(parent[1],/^\?v=[0-9a-f]{20}$/);
+    // Home can race a successful repair. Both later windows open only
+    // after the shell has recovered and must share that copy.
+    if(mode==='first')assert.ok(children.length<=1 && children.every(key=>!key));
+    else assert.deepEqual(children,fail?['','','']:[]);
     assert.equal(await home.evaluate(()=>{
       localStorage.setItem('warmth.lang','en');
       try{return WarmthTone.label('desk.boardRetry');}

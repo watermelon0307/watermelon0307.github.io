@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be media, photos, batch, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, oversize, search, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be media, photos, batch, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, oversize, search, many, inbox, inboxMany, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','search','many','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','search','many','inbox','inboxMany','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -57,12 +57,12 @@ async function verify(mode) {
     report.engine=browser.version();
     const lifecycle=mode==='lifecycle'?await import('./chat-lifecycle.mjs'):null;
     const empty=lifecycle?await lifecycle.emptyInbox(page):null;
-    await page.evaluate(async()=>{
+    await page.evaluate(async count=>{
       const {db,now}=YWVecMemApp,at=now().getTime()-120000;
       db.setSetting('yw:initMode','none');
       db.setSetting('angel:sim',false);
       db.tx(()=>{
-        for(let i=1;i<=20;i++){
+        for(let i=1;i<=count;i++){
           const id='reader_'+i,cid='room_'+i;
           db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
             id,'會話角色 '+i,JSON.stringify({proactiveOff:true}),at+i,at+i);
@@ -75,7 +75,7 @@ async function verify(mode) {
         }
       });
       await __yuwenLocal.flush();
-    });
+    },mode==='inboxMany'?70:20);
     if(lifecycle)return await lifecycle.lifecycle(page,empty,select);
     if(mode==='batch')return await (await import('./chat-batch.mjs')).verifyPictureBatch(page);
     async function openMain() {
@@ -305,6 +305,10 @@ async function verify(mode) {
     } else if(mode==='switcher'){
       await select(frame,1);
       report.switcher=await (await import('./switcher-state.mjs')).verifySwitcher(page,frame);
+    } else if(mode==='inboxMany'){
+      report.inboxMany=await (await import('./search-inbox.mjs')).inboxMany(page,frame);
+    } else if(mode==='inbox'){
+      report.inbox=await (await import('./search-inbox.mjs')).inbox(page,frame,baseline);
     } else if(mode==='many'){
       report.many=await (await import('./search-many.mjs')).verifyMany(page,frame,baseline);
     } else if(mode==='submit'){
@@ -420,7 +424,7 @@ async function verify(mode) {
     } else if(mode==='oversize') {
       await select(frame,1);
       const {verifyLargeSearch}=await import('./search-large.mjs');
-      await verifyLargeSearch(page,'room_17',baseline);
+      await verifyLargeSearch(page,'room_17',baseline,frame);
     } else if(mode==='scroll' || mode==='search') {
       await select(frame,1);
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);

@@ -25,7 +25,7 @@ function discard() {
 // hit still needs a full scan of that range and the owner's final SQL check.
 // Work in UTF-16 code units like String.indexOf, including split surrogates.
 const {BLOCK, WORDS, pair, triple}=self.WarmthSearch.blocks || {};
-let directory, range;
+let directory, range, preparing=false, blocksOnly=false;
 function startDirectory({lo,hi}) {
   if (self.WarmthSearch.blocks?.format!==1) return;
   const length=Math.ceil((hi-lo+1)/BLOCK);
@@ -65,6 +65,19 @@ function summarize() {
   }
 }
 function collect() {
+  // A visible picker can finish the same pass even if it hasn't received
+  // a term yet. Once the first text page is dropped, never answer a query
+  // with only the remaining pages. Send the complete directory or nothing.
+  if (blocksOnly || (preparing && !probe && range)) {
+    if (!blocksOnly) {
+      startDirectory(range);
+      range=null;
+      blocksOnly=true;
+    }
+    if (directory) summarize();
+    discard();
+    return !!directory;
+  }
   if (!probe || typeof probe.includeCaption!=='boolean') return false;
   const {needle,includeCaption}=probe;
   const ids=search(needle,includeCaption);
@@ -129,7 +142,7 @@ function append(batch) {
   return true;
 }
 function search(needle,withCaption) {
-  if (overflow || typeof needle!=='string' || !needle) return null;
+  if (overflow || blocksOnly || typeof needle!=='string' || !needle) return null;
   if (partial && (needle!==partial.needle || withCaption!==partial.includeCaption)) return null;
   const result=partial ? partial.ids.concat(outliers) : outliers.slice();
   if (result.length>1500) return null;
@@ -262,6 +275,15 @@ function appendCompact(bytes,keys) {
 }
 onmessage=({data})=>{
   const {id,batch,needle,includeCaption}=data;
+  if (data.finishBlocks===true) {
+    const built=!overflow && blocksOnly && !pages.length && !outliers.length && directory;
+    if (built) postMessage({id,value:built},[built.bits.buffer]);
+    else postMessage({id,value:null});
+    directory=null;
+    discard();
+    overflow=true;
+    return;
+  }
   if (batch || data.packed!=null || data.buffers) {
     let value=false;
     try {
@@ -274,8 +296,10 @@ onmessage=({data})=>{
         const compact=data.keys!==undefined;
         if (compact && (!Array.isArray(data.keys) || data.keys.length!==data.buffers.length)) throw Error('incomplete page');
         probe=compact && data.bounded===true ? data.probe : null;
-        if (data.range && compact && data.bounded && !partial && !pages.length && !directory)
+        if (data.range && compact && data.bounded && !partial && !pages.length && !directory) {
           range=data.range;
+          preparing=data.prepareBlocks===true && !probe && self.WarmthSearch.blocks?.format===1;
+        }
         let visible=0, index=0;
         for(const part of data.buffers) {
           if (!(part instanceof Uint8Array) || !part.length) throw Error('invalid page');
@@ -289,10 +313,11 @@ onmessage=({data})=>{
         // SQLite read. Waiting for a hard overflow would hash up to 24 MiB
         // in one burst while the reader was idle. This estimate only
         // influences retention. All rows still go through search() and SQL.
-        const projected=range && probe && count>=4096 && footprint>=MiB &&
+        const projected=range && (probe || preparing) && count>=4096 && footprint>=MiB &&
           footprint*(range.hi-range.lo+1)>limit*count*1.08;
-        if ((partial || probe?.scanOnly || projected) && !collect()) throw Error('incomplete scan');
+        if ((partial || blocksOnly || probe?.scanOnly || projected) && !collect()) throw Error('incomplete scan');
         value=compact ? {visible,layout:2,limited:!!partial} : {visible};
+        if (blocksOnly) value.blocksOnly=true;
       } else value=batch ? append(batch) : appendPage(data.separated ? data.packed.replaceAll('\x1e',',') : data.packed);
     } catch { /* Reject the entire hint on bad UTF-8. SQL remains authoritative. */ }
     probe=null;

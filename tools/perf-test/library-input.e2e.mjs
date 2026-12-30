@@ -27,6 +27,11 @@ async function verify(touch) {
     await open.waitFor();
     await home.evaluate(()=>{
       window.calls=[];
+      window.coverChecks=[];
+      document.addEventListener('wos:covered',()=>queueMicrotask(()=>{
+        const pane=document.querySelector('.hl-pane');
+        coverChecks.push(pane.hidden && pane.inert && !document.documentElement.hasAttribute('data-wos-home-library'));
+      }));
       const go=WOS.go;
       WOS.go=(href,button)=>{
         const rect=button.getBoundingClientRect();
@@ -57,6 +62,7 @@ async function verify(touch) {
       assert.equal(await page.evaluate(()=>WarmthOS.depth),1);
       assert.equal(await home.evaluate(()=>window.immediate),true);
       assert.equal(await open.getAttribute('aria-expanded'),'false');
+      assert.equal(await home.evaluate(()=>coverChecks.at(-1)),true,'finish hiding under an opaque app');
       await page.evaluate(()=>WarmthOS.home());
       await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving,.wos-slash'));
     };
@@ -139,6 +145,15 @@ async function verify(touch) {
     await opened('Chizu');
     const expected=(touch?['notes']:['me','notes']).map(id=>({id,origin:true}));
     assert.deepEqual(await home.evaluate(()=>window.calls),expected);
+    await page.evaluate(()=>WarmthFluid.save({...WarmthFluid.config,lowMemory:true}));
+    await home.waitForFunction(()=>!document.querySelector('.hl-pane').firstChild);
+    await activate(open);
+    assert.equal(await item('notes').count(),1);
+    await search.fill('備忘錄');
+    await page.evaluate(()=>WarmthFluid.save({...WarmthFluid.config,saveData:true}));
+    assert.equal(await search.inputValue(),'備忘錄','changing resource mode cannot clear a visible search');
+    await activate(close);
+    await home.waitForFunction(()=>!document.querySelector('.hl-pane').firstChild);
     assert.deepEqual(errors,[]);
     console.log(viewport.width,'px, immediate single dispatch, origin, close and re-entry passed');
   } finally { await browser.close();srv.close(); }

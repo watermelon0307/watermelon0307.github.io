@@ -8,6 +8,9 @@ const build=worker.match(/const VERSION = "([^"]+)"/)[1];
 const shell='yw-shell-'+build;
 let mode='ready';
 const paths=['index.html','index.app.js'];
+// Like the real entry page, keep the icon inline. Otherwise Chromium
+// can schedule an unsolicited /favicon.ico during the zero-probe window.
+const inlineIcon='<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201%201%22/%3E">';
 const waiting=Promise.withResolvers(),history=[];
 const late=Promise.withResolvers(), probes=[];
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',
@@ -17,13 +20,13 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWo
       return true;
     }
     if(path==='empty.html'){
-      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><title>Local cache</title>');
+      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html>'+inlineIcon+'<title>Local cache</title>');
       return true;
     }
     const phase=mode;
     const tag=phase==='live'?'fresh':'stored';
     const finish=()=>{
-      const body=path==='index.html'?'<meta name="yw-build" content="'+build+'"><title>'+tag+'</title>':'/* '+tag+' */';
+      const body=path==='index.html'?inlineIcon+'<meta name="yw-build" content="'+build+'"><title>'+tag+'</title>':'/* '+tag+' */';
       res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache',
         ETag:'"'+tag+'"',Date:new Date(Date.now()-7200000).toUTCString()}).end(body);
     };

@@ -3563,6 +3563,34 @@ class RIA {
 function ywSearchFold(value) {
   return window.WarmthSearch?.fold(value) ?? String(value ?? "").toLowerCase();
 }
+// Only user-visible text participates in the inbox match. File paths,
+// images, private notes and tool payloads must not reach its excerpts.
+// SQLite calls this only for rich rows, both before and after an export.
+function ywInboxText(kind,content,raw) {
+  const meta=st(raw,null)||{};
+  const parts=[];
+  const add=value=>{ if (typeof value==="string" && value) parts.push(value); };
+  if (kind==="text" && Array.isArray(meta.files) && meta.files.length) {
+    add(meta.caption);
+    for (const file of meta.files.slice(0,4)) add(file?.name);
+  } else if (kind==="text" || kind==="voice") {
+    add(content);
+    if (kind==="voice" && meta.transcript!==content) add(meta.transcript);
+    add(meta.sub);
+  } else if (kind==="image") add(meta.caption);
+  else if (kind==="sticker") add(meta.sticker?.name);
+  else if (kind==="action") {
+    const a=meta.action;
+    if (!a || typeof a!=="object") return "";
+    if (a.type==="photo") add(a.caption);
+    else if (a.type==="redpacket" || a.type==="transfer") add(a.note);
+    else if (["music","location","order","remind","mtplan","dyfeed","card"].includes(a.type)) {
+      add(a.title); add(a.artist); add(a.place); add(a.note);
+      if (Array.isArray(a.items)) for (const item of a.items) add(item);
+    }
+  }
+  return parts.join(" ");
+}
 // Return one bit to SQLite, not a second copy of the normalized page.
 // A control marker means that a row needs the individual visibility query.
 function ywPageMatch(value,needle) {
@@ -3630,6 +3658,7 @@ class FIA {
     } else if (this.key) DD.add(this);
     this.db.create_function("yw_fold", ywSearchFold);
     this.db.create_function("yw_page_match", ywPageMatch);
+    this.db.create_function("yw_inbox_text", ywInboxText);
   }
   finishOpen(ready) {
     if (!this.opening) return;
@@ -3954,6 +3983,7 @@ class FIA {
     if (this.recallWatch) this.recallWatch.changes=0;
     this.db.create_function("yw_fold", ywSearchFold);
     this.db.create_function("yw_page_match", ywPageMatch);
+    this.db.create_function("yw_inbox_text", ywInboxText);
     return bytes;
   }
   async flush(automatic = false) {
@@ -29414,7 +29444,17 @@ async function nRA(e, A, t) {
     return s ? s.houseStatus === "no_room" ? { content: `家裡放不下${s.name}了（每個房間最多 ${e.data.tuning.home.grid.maxPerRoom} 件），沒有放成`, isError: true } : { content: `已放好：${s.name}`, chip: `在小家放了${s.name}` } : { content: "小家裡沒有這樣東西可以放", isError: true };
   } }, { name: "leave_home_note", description: "在小家的留言匣留一張紙條給對方（對方之後打開小家會看到）。", schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] }, run: async (n) => (qJ(e, A.id, "character", String(n.text ?? "").slice(0, 200)), { content: "紙條已留下", chip: "在留言匣留了紙條" }) }], ...await tRA(e)];
 }
-const eQ = { wait: (e) => new Promise((A) => setTimeout(A, e)) };
+const eQ = { wait: (ms, signal) => new Promise(resolve => {
+  if (!signal) return setTimeout(resolve,ms);
+  if (signal.aborted) return resolve();
+  const timer = setTimeout(finish,ms);
+  function finish() {
+    clearTimeout(timer);
+    signal.removeEventListener("abort",finish);
+    resolve();
+  }
+  signal.addEventListener("abort",finish,{once:true});
+}) };
 // 提示詞裡「回覆哪一句」那一行：說清楚是誰說的；多重引用列出幾則；原訊息撤回了就不放原文
 function ywQLine(meta, from, A, n, t, i) {
   const q = meta.quote, qs = Array.isArray(meta.quotes) && meta.quotes.length > 1 ? meta.quotes : [q];
@@ -31820,7 +31860,25 @@ async function lRA(e,A,t,i,n,s) {
     if (!actor || !ywRelOf(e,actor).dm || ywBlkMsg(e,i) || actor.data?.alive?.recall===false) return null;
     return ywPendingAutoMessage(e,i,recalled);
   }
-  await eQ.wait((a.recallDelayMinSec+e.rand()*(a.recallDelayMaxSec-a.recallDelayMinSec))*1e3);
+  // Do not hold the room's generation lock for a delayed recall that
+  // can no longer run. A bus event is only a wake-up hint. Check the
+  // original message in SQLite and keep the final permission check.
+  async function pending(ms,recalled) {
+    const eligible=()=>current() && ywPendingAutoMessage(e,i,recalled);
+    if (!eligible()) return false;
+    const delay=new AbortController();
+    const off=e.bus.subscribe(event=>{
+      const altered=event.type==="message_update" && event.message?.id===i.id;
+      const answered=event.type==="message" && event.message?.conversationId===A && event.message.sender==="user";
+      const changed=(event.type==="inbox_read"||event.type==="messages_removed") && event.conversationId===A;
+      if ((altered||answered||changed) && !eligible()) delay.abort();
+    });
+    try {
+      await eQ.wait(ms,delay.signal);
+      return !delay.signal.aborted;
+    } finally { off(); }
+  }
+  if (!await pending((a.recallDelayMinSec+e.rand()*(a.recallDelayMaxSec-a.recallDelayMinSec))*1e3,false)) return [];
   const original=source(false);
   if (!original) return [];
   pa(e,i.id,original.content,{...original.meta,recalled:true});
@@ -31832,10 +31890,7 @@ async function lRA(e,A,t,i,n,s) {
   e.bus.publish({...typing,on:true});
   try {
     for(const line of lines) {
-      await eQ.wait(ob(line,r.typingMsPerChar,r.typingMinMs,r.typingMaxMs));
-      // The user can read, answer, switch profiles, erase the chat or
-      // revoke permission even during the follow-up typing animation.
-      if (!source(true)) break;
+      if (!await pending(ob(line,r.typingMsPerChar,r.typingMinMs,r.typingMaxMs),true) || !source(true)) break;
       sent.push(Et(e,{conversationId:A,sender:t,content:line,turnId:n,variant:s}));
     }
     return sent;
@@ -39187,7 +39242,7 @@ async function ywChatPreviews(ctx,c) {
     const result=await catalog.chatPreviews({
       db, input, current, now:ctx.now().getTime(), kinds:ywSearchKinds,
       yieldTask:window.WarmthSearch.nextTask,
-      read:(id,channel,query)=>ywSearchMessages(ctx,id,{raw:c.req.raw,query},null,channel)
+      read:(id,channel,query)=>ywSearchMessages(ctx,id,{raw:c.req.raw,query},null,{...channel,inbox:input.v===2,expanded:input.expand===true})
     });
     return current()?c.json({...result,revision}):changed();
   } catch (error) {
@@ -39219,7 +39274,10 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
     where.push("m.created_at>?", "m.sender IN ('user',?)", "(m.turn_id IS NULL OR t.conversation_id=m.conversation_id)");
     bindings.push(access.seal,access.actor);
   }
-  where.push(filter || (day ? "m.kind IN ('text','voice','image')" : "m.kind IN ('text','voice')"));
+  const inbox=channel?.inbox;
+  const line=inbox && "CASE WHEN m.kind='text' AND (m.meta IS NULL OR m.meta='{}') THEN m.content ELSE yw_inbox_text(m.kind,m.content,m.meta) END";
+  where.push(inbox ? "m.kind IN ('text','voice','image','sticker','action')" :
+    filter || (day ? "m.kind IN ('text','voice','image')" : "m.kind IN ('text','voice')"));
   if (day) {
     where.push("m.created_at>=? AND m.created_at<?");
     bindings.push(after,until);
@@ -39227,10 +39285,13 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
   const includeCaption = !!(filter || day);
   if (needle) {
     const caption = includeCaption ? ` || ' ' || COALESCE(json_extract(${meta},'$.caption'),'')` : "";
-    where.push(`instr(yw_fold(m.content${caption} || ' ' || COALESCE(json_extract(${meta},'$.sub'),'')),?) > 0`);
+    const body=line || `m.content${caption} || ' ' || COALESCE(json_extract(${meta},'$.sub'),'')`;
+    where.push(`instr(yw_fold(${body}),?) > 0`);
     bindings.push(needle);
   }
-  const db = e.db, signal = req.raw.signal, limit = filter || day ? 60 : settings.searchLimit;
+  // A single conversation can supply all 60 drawer results. Preserve the
+  // ordinary per-conversation and private-reader limits.
+  const db = e.db, signal = req.raw.signal, limit = inbox ? 51 : channel || filter || day ? 60 : settings.searchLimit;
   let lookup = '';
   const owner = db.raw, epoch=owner?.chatSearchEpoch, scope=ywEditScope(e);
   // The old document may outlive a profile change or a restore. A revoked
@@ -39241,7 +39302,7 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
   if (expired()) return [];
   // For a short room the final bounded SELECT is already cheaper than
   // materializing a page of rowids and reading the matches a second time.
-  const short=channel && !db.get("SELECT 1 AS more FROM messages WHERE conversation_id=? LIMIT 1 OFFSET 383",conversation);
+  const short=channel && !db.get("SELECT 1 AS more FROM messages WHERE conversation_id=? AND created_at>? LIMIT 1 OFFSET 383",conversation,channel.seal);
   if (!short && owner && !owner.inTx) {
     const revision = owner.messageRevision;
     let ids;
@@ -39249,11 +39310,11 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
       const {findPositions} = await import("./os/chat-search-index.mjs");
       if (expired()) return [];
       ids = await findPositions(db,conversation,{signal,needle,includeCaption,where,bindings,limit,
-        day:day ? [after,until] : null,indexed:req.query("indexed")!=="0"});
+        day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0"});
     } catch { /* Missing, older or unsupported module. SQL remains authoritative. */ }
     if (expired()) return [];
     if (ids && revision === db.raw.messageRevision && !db.raw.inTx) {
-      if (!ids.length) return [];
+      if (!ids.length) return inbox ? {amount:0,rows:[]} : [];
       where.push("m.rowid IN (SELECT value FROM json_each(?))");
       bindings.push(JSON.stringify(ids));
       // Give the tiny candidate list rowid lookups instead of another walk
@@ -39261,7 +39322,26 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
       lookup = ' NOT INDEXED';
     }
   }
-  const columns=reader?`m.sender,m.kind,m.created_at AS createdAt,m.content,json_extract(${meta},'$.sub') AS sub`:"m.*";
+  if (inbox) {
+    // Count a maximum of 51 rowids, not 51 message bodies. Only three
+    // previews per room cross the SQLite bridge until explicitly expanded.
+    const rows=db.all(`WITH matched AS MATERIALIZED (
+      SELECT m.rowid AS pos,m.created_at AS ts
+      FROM messages m${lookup} LEFT JOIN turns t ON t.id=m.turn_id
+      WHERE ${where.join(" AND ")}
+      ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?
+    ), shown AS MATERIALIZED (
+      SELECT * FROM matched ORDER BY ts DESC,pos DESC LIMIT ?
+    )
+    SELECT m.id,m.sender,m.created_at AS createdAt,${line} AS line,
+      (SELECT count(*) FROM matched) AS amount
+    FROM shown CROSS JOIN messages m ON m.rowid=shown.pos
+    ORDER BY shown.ts DESC,shown.pos DESC`,...bindings,limit,channel.expanded?50:3);
+    return {amount:rows[0]?.amount||0,
+      rows:rows.map(({id,sender,createdAt,line})=>({id,sender,createdAt,...window.WarmthSearch.excerpt(line,needle)}))};
+  }
+  const columns=reader?`m.sender,m.kind,m.created_at AS createdAt,m.content,json_extract(${meta},'$.sub') AS sub`:
+    channel?"m.id,m.conversation_id,m.sender,m.kind,m.content,m.meta,m.created_at":"m.*";
   const rows = db.all(`SELECT ${columns} FROM messages m${lookup} LEFT JOIN turns t ON t.id=m.turn_id
      WHERE ${where.join(" AND ")}
      ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`, ...bindings, limit);
@@ -49295,7 +49375,7 @@ function ywMergeAccess() {
   return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,fromLibrary,fromBoards,watchHistory};
 }
 function uKA() {
-  window.__yuwenLocal = { chatPreviews:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { chatPreviews:1, inboxPreviews:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     // Restoring files stops the old writer before its IndexedDB commit.
     // visibilitychange during reload must not push this retired session.
     return ywLoadOk && !ywDisconnected && !gF && !ywRestoreTransaction;

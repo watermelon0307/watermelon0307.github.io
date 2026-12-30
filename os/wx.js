@@ -188,7 +188,7 @@
     }
 
     // ---------- 搜尋：角色（名字、簽名、職業）＋全部角色的聊天記錄（這台裝置載入的＋後端完整記錄） ----------
-    var q = '', qRes = null, qT = 0, qSeq = 0, qMore = {};
+    var q = '', qRes = null, qT = 0;
     function lc(x) { return String(x == null ? '' : x).toLowerCase(); }
     function msgText(m) {
       if (!m) return '';
@@ -208,73 +208,299 @@
       var a = Math.max(0, k - 14), b = Math.min(t.length, a + 44);
       return (a > 0 ? '…' : '') + t.slice(a, b) + (b < t.length ? '…' : '');
     }
-    function search(query) {
-      var qq = query.trim(), lq = lc(qq), list = convs(true), L = inst.__live || {}, res = { q: qq, people: [], hits: {}, busy: !!W.live };
-      var Q=window.YWQuick, entries=Q&&Q.chars();
-      list.forEach(function (c) {
-        var ch = L.charOf && L.charOf[c.key], d = (ch && ch.data) || {}, core = d.tags && d.tags.core ? d.tags.core.join(' ') : '';
-        var why = [c.sig, d.occupation, d.tagline, core, d.district].find(function (x) { return x && lc(x).indexOf(lq) >= 0; });
-        if(!why && Q && c.chId){
-          var fields=Q.haystack(c.chId,ch.name,entries[c.chId]||{});
-          if(lc(fields).includes(lq))why=fields.split('\n').find(function(x){return lc(x).includes(lq);}) || c.sig || ch.name;
+    // One controller per committed query. Keep the input across navigation,
+    // never an old result set or a pending read from a different profile.
+    // This bundle is only needed while the message list is mounted.
+    const labels={
+      field:["搜尋角色、聊天記錄","搜索角色、聊天记录","キャラクター・メッセージを検索","캐릭터와 대화 검색","Search characters and messages"],
+      clear:["清除搜尋","清除搜索","検索をクリア","검색 지우기","Clear search"],
+      roles:["角色","角色","キャラクター","캐릭터","Characters"],
+      history:["聊天記錄","聊天记录","メッセージ","대화 기록","Messages"],
+      matches:["{n} 則相關","{n} 条相关","{n} 件","{n}개","Matches ({n})"],
+      me:["我","我","自分","나","Me"],
+      busy:["搜尋中…","搜索中…","検索中…","검색 중…","Searching…"],
+      entire:["查看全部 {n} 則","查看全部 {n} 条","{n} 件すべてを表示","{n}개 모두 보기","Show all {n}"],
+      latest:["查看最近 50 則","查看最近 50 条","最新の50件を表示","최근 50개 보기","Show the latest 50"],
+      more:["顯示更多結果","显示更多结果","さらに表示","더 보기","Show more results"],
+      retry:["無法讀取聊天記錄，點此重試","无法读取聊天记录，点此重试","読み込めませんでした。タップして再試行","대화를 불러올 수 없어요. 탭하여 다시 시도하세요","Couldn’t load messages. Tap to retry."],
+      none:["找不到與「{q}」相關的角色或聊天記錄","找不到与“{q}”相关的角色或聊天记录","「{q}」に一致する結果はありません","‘{q}’에 대한 검색 결과가 없어요","No characters or messages matched “{q}”."],
+      loading:["正在找更早的聊天記錄…","正在找更早的聊天记录…","以前のメッセージを検索中…","이전 대화 검색 중…","Searching earlier messages…"],
+      missing:["暫時無法定位這則訊息，請稍後再試","暂时无法定位这条消息，请稍后再试","メッセージを開けません。もう一度お試しください","메시지를 열 수 없어요. 잠시 후 다시 시도하세요","Couldn’t open this message. Please try again."],
+      interrupted:["讀取中斷，請重新載入對話","读取中断，请重新加载对话","読み込みが中断されました。チャットを開き直してください","읽기가 중단되었어요. 대화를 다시 여세요","Loading stopped. Reopen this chat."],
+      close:["收起結果","收起结果","折りたたむ","접기","Show fewer results"]
+    };
+    function searchLabel(key,n) {
+      const locale=window.WarmthI18n?.lang?.();
+      const pos=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(locale);
+      return labels[key][Math.max(0,pos)].replace('{n}',()=>String(n));
+    }
+    let qRequest, qOwner, composing=false, opening=0;
+    const liveSearch=()=>foreground!==false && !document.hidden && tab==='inbox' &&
+      inst.state?.view!=='chat' && W.isCurrentProfile?.()!==false;
+    // A covered or parked WebView may never dispatch compositionend.
+    // Keep the last committed text and never search an unfinished candidate.
+    function cancelComposition() {
+      if(!composing)return;
+      composing=false;
+      const field=panes.inbox.querySelector('#wx-q');
+      if(field)field.value=q;
+    }
+    function stopSearch(reset) {
+      clearTimeout(qT); qT=0;
+      qRequest?.abort(); qRequest=null;
+      if(qRes||panes.inbox.firstChild?.children[2]?.querySelector(':scope > p.wx-snote')){
+        const body=panes.inbox.firstChild?.children[2];
+        if(body) body.replaceChildren();
+        delete lastSig.inbox;
+      }
+      qRes=null;
+      if(reset){
+        q=''; qOwner=undefined; composing=false;
+        const input=panes.inbox.querySelector('#wx-q');
+        if(input){
+          input.value='';
+          panes.inbox.querySelector('.wx-search .x').hidden=true;
         }
-        if (lc(c.name).indexOf(lq) >= 0 || why) res.people.push({ c: c, why: lc(c.name).indexOf(lq) >= 0 ? '' : why });
-        c.threads.forEach(function (m) {
-          if (m.from === 'sys') return;
-          var tx = msgText(m); if (!tx || lc(tx).indexOf(lq) < 0) return;
-          (res.hits[c.key] = res.hits[c.key] || {})[m.sid || 'L' + m.id] = { from: m.from, text: tx, ts: m.ts };
+      }
+    }
+    function scheduleSearch(delay=0) {
+      if((qOwner!==undefined && qOwner!==W.draftOwner?.()) || W.isCurrentProfile?.()===false)
+        return stopSearch(true);
+      if(!liveSearch()||composing)return;
+      clearTimeout(qT); qT=0;
+      if(!q.trim()){paint(true);return;}
+      if(qRes?.q===q.trim())return;
+      const submit=()=>{
+        qT=0;
+        if(!liveSearch()||composing||!q.trim()||qOwner!==W.draftOwner?.())return;
+        const request=qRequest=new AbortController();
+        qRes=search(q.trim(),request);
+        paint(true);
+      };
+      if(delay){
+        // Leave the search field and keyboard in place during composition.
+        const body=panes.inbox.firstChild?.children[2];
+        if(body && !body.querySelector('[role=status]')){
+          const pending=document.createElement('p');
+          pending.className='wx-snote';
+          pending.setAttribute('role','status');
+          pending.textContent=searchLabel('busy');
+          body.replaceChildren(pending);
+          delete lastSig.inbox;
+        }
+        qT=setTimeout(submit,delay);
+      }else submit();
+    }
+    function resumeSearch() {
+      if(!qRes && q.trim())scheduleSearch();
+    }
+    function currentQuery(res) {
+      return res===qRes && res.request===qRequest && !res.request.signal.aborted &&
+        liveSearch() && qOwner===W.draftOwner?.() && q.trim()===res.q;
+    }
+    function sameRoom(c) {
+      const room=inst.__live?.convOf?.[c.key];
+      return room?.id===c.id && room.type==='direct' && room.members?.length===1 &&
+        room.members[0]===c.chId;
+    }
+    function rowGroup(group) {
+      return {
+        total:group.total,capped:group.capped,
+        rows:group.hits.map(x=>({sid:x.id,from:x.sender==='user'?'me':'npc',
+          text:String(x.text||''),ts:+x.createdAt||0}))
+      };
+    }
+    async function groupedSearch(res,list,expand=false) {
+      const signal=res.request.signal;
+      const result=await W.api('/api/chat/previews',{signal,body:{
+        v:2,kind:'',q:Array.from(res.q.slice(0,120)).slice(0,60).join(''),
+        rooms:list.map(c=>[c.id,c.chId]),...(expand?{expand:true}:{})
+      }});
+      if(!currentQuery(res))return;
+      if(result?.v!==2 || !Array.isArray(result.groups) || result.groups.length>list.length ||
+         !Number.isSafeInteger(result.revision) || res.revision!==undefined && res.revision!==result.revision ||
+         list.some(c=>!sameRoom(c)))throw Error('Inbox changed');
+      res.revision=result.revision;
+      const batch=new Map();
+      for(const group of result.groups){
+        const c=list[group.slot];
+        if(!Number.isInteger(group.slot)||!c||batch.has(c.key)||!Array.isArray(group.hits)||
+           !Number.isInteger(group.total)||group.total<1||group.total>50||
+           group.hits.length!==Math.min(group.total,expand?50:3))throw Error('Invalid previews');
+        batch.set(c.key,rowGroup(group));
+      }
+      for(const c of list){
+        if(batch.has(c.key))res.hits.set(c.key,batch.get(c.key));
+        else res.hits.delete(c.key);
+      }
+    }
+    // Older local shells only understand per-conversation reads. Bound the
+    // queue and stop it on the first navigation, including an IME change.
+    async function legacySearch(res,list) {
+      let cursor=0;
+      const signal=res.request.signal;
+      async function next(){
+        while(!signal.aborted && cursor<list.length){
+          const c=list[cursor++];
+          const path='/api/conversations/'+encodeURIComponent(c.id)+'/search?q='+
+            encodeURIComponent(res.q)+'&visibleOnly=1&indexed=0&preview=1';
+          const rows=await W.api(path,{signal});
+          if(!currentQuery(res)||!sameRoom(c))return;
+          if(!Array.isArray(rows))throw Error('Search unavailable');
+          if(rows.length)res.hits.set(c.key,rowGroup({total:rows.length,hits:rows}));
+        }
+      }
+      await Promise.all([next(),next()]);
+    }
+    async function findMessages(res,list) {
+      try{
+        if(res.grouped){
+          for(let i=0;i<list.length;i+=32){
+            await groupedSearch(res,list.slice(i,i+32));
+            if(!currentQuery(res))return;
+            if(!i && list.length>32)paint(false);
+          }
+        }else await legacySearch(res,list);
+        if(!currentQuery(res))return;
+        res.busy=false;
+        paint(true);
+        requestAnimationFrame(()=>{
+          if(currentQuery(res))try { top.WarmthFluid?.note?.('search-inbox',performance.now()-res.started); } catch {}
         });
+      }catch{
+        if(!currentQuery(res))return;
+        res.error=true;res.busy=false;res.hits.clear();
+        res.request.abort();
+        paint(true);
+      }
+    }
+    function expandSearch(key) {
+      const res=qRes, group=res?.hits.get(key), c=res?.rooms.get(key);
+      if(!group || !c || !currentQuery(res) || group.loading || !sameRoom(c))return;
+      if(!res.grouped || group.rows.length>=group.total){
+        group.expanded=true;paint(true);return;
+      }
+      group.loading=true;
+      paint(true);
+      groupedSearch(res,[c],true).then(()=>{
+        if(!currentQuery(res))return;
+        const next=res.hits.get(key);
+        if(next)next.expanded=true;
+        paint(true);
+      },()=>{
+        if(currentQuery(res)){stopSearch();scheduleSearch();}
       });
-      if (W.live) {
-        var seq = ++qSeq;
-        Promise.all(list.map(function (c) {
-          return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/search?q=' + encodeURIComponent(qq)).then(function (rows) { return { c: c, rows: Array.isArray(rows) ? rows : [] }; }, function () { return { c: c, rows: [] }; });
-        })).then(function (all) {
-          if (seq !== qSeq) return;
-          all.forEach(function (r) { r.rows.forEach(function (x) { var hs = res.hits[r.c.key] = res.hits[r.c.key] || {}; if (!hs[x.id]) hs[x.id] = { from: x.sender === 'user' ? 'me' : 'npc', text: String(x.text || ''), ts: +x.createdAt || 0 }; }); });
-          res.busy = false;
-          if (tab === 'inbox') paint(true);
+    }
+    function search(qq,request) {
+      const notice=window.WarmthSearch?.limitNotice?.(qq);
+      if(notice)return {q:qq,request,notice};
+      const lq=lc(qq), list=convs(true), L=inst.__live || {};
+      const res={q:qq,request,started:performance.now(),limit:24,people:[],hits:new Map(),rooms:new Map(),busy:!!W.live};
+      try { res.grouped=top.__yuwenLocal?.inboxPreviews===1; } catch { /* standalone */ }
+      const Q=window.YWQuick, entries=Q&&Q.chars();
+      for(const c of list){
+        const ch=L.charOf?.[c.key]||{},d=ch.data||{};
+        const core=Array.isArray(d.tags?.core)?d.tags.core.join(' '):'';
+        let why=[c.sig,d.occupation,d.tagline,core,d.district].find(x=>x && lc(x).includes(lq));
+        if(!why && Q && c.chId){
+          const fields=Q.haystack(c.chId,ch.name,entries[c.chId]||{});
+          if(lc(fields).includes(lq))why=fields.split('\n').find(x=>lc(x).includes(lq)) || c.sig || ch.name;
+        }
+        if(lc(c.name).includes(lq)||why)res.people.push({key:c.key,why:lc(c.name).includes(lq)?'':why});
+        // Do not merge rendered rows with a protected live query. A row
+        // already on screen might have just been hidden or retracted.
+        res.rooms.set(c.key,{key:c.key,id:c.id,chId:c.chId});
+        if(!W.live){
+          const rows=[];
+          for(const m of c.threads){
+            if(m.from==='sys'||m.recalled||m.hidden)continue;
+            const text=msgText(m);
+            if(lc(text).includes(lq))rows.push({sid:m.sid,from:m.from,text,ts:m.ts});
+          }
+          if(rows.length)res.hits.set(c.key,{total:rows.length,rows:rows.sort((a,b)=>b.ts-a.ts)});
+        }
+      }
+      if(W.live){
+        // Only a visible query needs invalidation. Changes to the roster
+        // and completed message edits may revoke a previously shown hit.
+        const off=W.on?.(event=>{
+          if(!currentQuery(res))return;
+          if(event?.type==='messages_removed' ||
+              event?.type==='message_update' && (!event.generation||event.message?.meta?.recalled||event.message?.meta?.edited) ||
+              event?.type==='refresh' && ['conversations','characters','all'].includes(event.scope)){
+            stopSearch();
+            scheduleSearch(120);
+          }
+        });
+        if(off)request.signal.addEventListener('abort',off,{once:true});
+        Promise.resolve().then(()=>{
+          if(currentQuery(res))findMessages(res,[...res.rooms.values()].filter(sameRoom));
         });
       }
       return res;
     }
     function resultsHtml() {
-      var r = qRes, h = '<div class="wx-sres">', list = convs(true);
-      if (r.people.length) h += '<div class="wx-sh">角色<em>' + r.people.length + '</em></div><div class="wx-cur wx-glass"><div class="wx-rows">' + r.people.map(function (p) {
-        return '<button type="button" class="wx-row" data-wx="open" data-k="' + esc(p.c.key) + '">' + avatar(p.c.name, p.c.avatar) + '<span class="tx"><b><span>' + hl(p.c.name, r.q) + '</span></b><small>' + (p.why ? hl(snippet(p.why, r.q), r.q) : esc(preview(p.c).t)) + '</small></span></button>';
-      }).join('') + '</div></div>';
-      var keys = Object.keys(r.hits).filter(function (k) { return Object.keys(r.hits[k]).length && list.some(function (c) { return c.key === k; }); });
-      var arrs = {}, total = 0;
-      keys.forEach(function (k) { arrs[k] = Object.keys(r.hits[k]).map(function (id) { return r.hits[k][id]; }).sort(function (a, b) { return b.ts - a.ts; }); total += arrs[k].length; });
-      keys.sort(function (a, b) { return arrs[b][0].ts - arrs[a][0].ts; });
-      if (keys.length) {
-        h += '<div class="wx-sh">聊天記錄<em>' + total + '</em></div>';
-        keys.forEach(function (k) {
-          var c = list.find(function (x) { return x.key === k; }), arr = arrs[k], show = qMore[k] ? arr : arr.slice(0, 3);
-          h += '<div class="wx-sgrp wx-glass"><div class="wx-sgh">' + avatar(c.name, c.avatar) + '<b>' + esc(c.name) + '</b><small>' + arr.length + ' 則相關</small></div>' +
-            show.map(function (x) { return '<button type="button" class="wx-shit" data-wx="q-open" data-k="' + esc(k) + '" data-t="' + esc(x.text.slice(0, 24)) + '"><span class="who">' + (x.from === 'me' ? '我' : esc(c.name)) + '</span><span class="tx">' + hl(snippet(x.text, r.q), r.q) + '</span><small>' + esc(ago(x.ts)) + '</small></button>'; }).join('') +
-            (arr.length > 3 && !qMore[k] ? '<button type="button" class="wx-smore" data-wx="q-more" data-k="' + esc(k) + '">查看全部 ' + arr.length + ' 則</button>' : '') + '</div>';
-        });
+      const res=qRes,list=new Map(convs(true).map(c=>[c.key,c]));
+      const people=res.people.filter(p=>list.get(p.key)?.id===res.rooms.get(p.key)?.id);
+      let h='<div class="wx-sres" aria-busy="'+res.busy+'">';
+      if(people.length)h+='<div class="wx-sh">'+searchLabel('roles')+'<em>'+people.length+'</em></div><div class="wx-cur wx-glass"><div class="wx-rows">'+people.slice(0,res.limit).map(p=>{
+        const c=list.get(p.key);
+        return '<button type="button" class="wx-row" data-wx="open" data-k="'+esc(c.key)+'">'+avatar(c.name,c.avatar)+
+          '<span class="tx"><b><span>'+hl(c.name,res.q)+'</span></b><small>'+
+          (p.why?hl(snippet(p.why,res.q),res.q):esc(c.sig||''))+'</small></span></button>';
+      }).join('')+'</div></div>';
+      const entries=[...res.hits].filter(([key])=>list.get(key)?.id===res.rooms.get(key)?.id);
+      entries.sort((a,b)=>b[1].rows[0].ts-a[1].rows[0].ts);
+      if(entries.length){
+        const count=entries.reduce((n,[,g])=>n+g.total,0);
+        h+='<div class="wx-sh">'+searchLabel('history')+'<em>'+count+(entries.some(([,g])=>g.capped)?'+':'')+'</em></div>';
+        for(const [key,group] of entries.slice(0,res.limit)){
+          const c=list.get(key);
+          const rows=group.expanded?group.rows:group.rows.slice(0,3);
+          h+='<div class="wx-sgrp wx-glass"><div class="wx-sgh">'+avatar(c.name,c.avatar)+'<b>'+esc(c.name)+
+            '</b><small>'+searchLabel('matches',group.total+(group.capped?'+':''))+'</small></div>';
+          for(const row of rows){
+            const marker=window.WarmthSearch?.mark;
+            const match=marker?marker(row.text,res.q,esc):hl(snippet(row.text,res.q),res.q);
+            h+='<button type="button" class="wx-shit" data-wx="q-open" data-k="'+esc(key)+'" data-sid="'+esc(row.sid||'')+'">'+
+              '<span class="who">'+(row.from==='me'?searchLabel('me'):esc(c.name))+'</span><span class="tx">'+match+
+              '</span><small>'+esc(ago(row.ts))+'</small></button>';
+          }
+          if(group.total>3 && !group.expanded){
+            const label=group.capped?searchLabel('latest'):searchLabel('entire',group.total);
+            h+='<button type="button" class="wx-smore" data-wx="q-more" data-k="'+esc(key)+'"'+
+              (group.loading?' disabled aria-busy="true">'+searchLabel('busy'):('>'+label))+'</button>';
+          }else if(group.expanded)h+='<button type="button" class="wx-smore" data-wx="q-less" data-k="'+esc(key)+'">'+searchLabel('close')+'</button>';
+          h+='</div>';
+        }
       }
-      if (!r.people.length && !keys.length) h += '<div class="wx-cur wx-glass"><div class="wx-empty">' + (r.busy ? '搜尋中…' : '找不到「' + esc(r.q) + '」相關的角色或聊天記錄') + '</div></div>';
-      else if (r.busy) h += '<p class="wx-snote">正在找更早的聊天記錄…</p>';
-      return h + '</div>';
+      if(people.length>res.limit || entries.length>res.limit)
+        h+='<button type="button" class="wx-smore" data-wx="q-next">'+searchLabel('more')+'</button>';
+      if(res.error)h+='<button type="button" class="wx-smore" data-wx="q-retry">'+searchLabel('retry')+'</button>';
+      else if(!people.length && !entries.length)h+='<div class="wx-cur wx-glass"><div class="wx-empty">'+
+        (res.busy?searchLabel('busy'):esc(searchLabel('none')).replace('{q}',()=>'<bdi data-no-hans>'+esc(res.q)+'</bdi>'))+'</div></div>';
+      else if(res.busy)h+='<p class="wx-snote" role="status">'+searchLabel('loading')+'</p>';
+      return h+'</div>';
     }
-    // 從搜尋結果打開聊天：捲到那則訊息、閃一下（太早的訊息聊天室沒有載入，就停在最新）
-    function jumpTo(text) {
-      var t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 14);
-      if (!t) return;
-      setTimeout(function () {
-        var box = document.getElementById('msglist'); if (!box) return;
-        var cand = Array.prototype.filter.call(box.querySelectorAll('button, span'), function (el) { return el.children.length < 4 && (el.textContent || '').replace(/\s+/g, ' ').indexOf(t) >= 0; });
-        var el = cand[cand.length - 1];
-        if (!el) { W.toast('這則訊息比較早，聊天室只載入了最近的對話'); return; }
-        // 只捲聊天列表本身（scrollIntoView 會連外面的頁面一起捲）；先告訴自動捲動（chat-scroll.js）別把畫面拉回最新
-        if (W.chatScroll) W.chatScroll.release();
-        var br = box.getBoundingClientRect(), er = el.getBoundingClientRect(), to = box.scrollTop + (er.top - br.top) - (box.clientHeight - er.height) / 2;
-        try { box.scrollTo({ top: Math.max(0, to), behavior: 'smooth' }); } catch (e) { box.scrollTop = Math.max(0, to); }
-        el.classList.add('wx-hitflash'); setTimeout(function () { el.classList.remove('wx-hitflash'); }, 2200);
-      }, 650);
+    function openResult(key,sid){
+      const res=qRes,c=res?.rooms.get(key);
+      if(!c || !currentQuery(res) || !sameRoom(c) ||
+          !res.hits.get(key)?.rows.some(row=>(row.sid||'')===sid))return;
+      const ticket=++opening, owner=qOwner;
+      inst.openChat(key);
+      if(!sid)return;
+      // Wait for the actual controls and thread, including a cold launch.
+      // A new visit, a different room or a covered app revokes the jump.
+      const active=()=>ticket===opening && foreground!==false && !document.hidden &&
+        W.isCurrentProfile?.()!==false && W.draftOwner?.()===owner && sameRoom(c) &&
+        inst.state.view==='chat' && inst.state.who===key;
+      Promise.all([inst.__inboxControls?.(),inst.__threadReady?.(key)]).then(()=>{
+        requestAnimationFrame(()=>{
+          if(!active())return;
+          if(inst.__xops?.jump)inst.__xops.jump(sid,{who:key,fromSearch:active});
+          else W.toast(searchLabel('missing'));
+        });
+      },()=>{if(active()) W.toast(searchLabel('interrupted'));});
     }
 
     // ---------- 畫面 ----------
@@ -338,6 +564,7 @@
         '<button type="button" data-wx="quick" aria-label="快捷面板">' + svg(I.bolt) + '</button></div>';
     }
     function inboxHtml() {
+      if(qRes?.notice)return '<div class="wx-sres"><div class="wx-empty" role="status">'+esc(qRes.notice)+'</div></div>';
       if (qRes) {
         const found = inboxConvs().filter(c=>(c.remote || c.isGroup) && (c.name+' '+c.sig).toLowerCase().includes(qRes.q.toLowerCase()));
         return (found.length ? '<div class="wx-cur wx-glass">'+found.map(rowHtml).join('')+'</div>' : '') + resultsHtml();
@@ -695,7 +922,7 @@
         try { localStorage.setItem('warmth.wx.tone', document.documentElement.classList.contains('wk-night') ? 'dk' : 'lt'); } catch (e) { /* 略過 */ }
         return;
       }
-      var qi1 = panes.inbox.querySelector('#wx-q'); if (qi1 && qi1.placeholder !== '搜尋角色、聊天記錄') qi1.placeholder = '搜尋角色、聊天記錄';
+      var qi1 = panes.inbox.querySelector('#wx-q'); if (qi1 && qi1.placeholder !== searchLabel('field')) qi1.placeholder = searchLabel('field');
       if (LQ && LQ.on()) {
         var lk2 = 'lq:' + LQ.key();
         LQ.tone();
@@ -745,18 +972,37 @@
       if (sc.__built) return sc;
       sc.__built = true;
       sc.innerHTML = '<div class="wx-ihead"></div><div class="wx-sbox"><label class="wx-search">' + svg('M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20') +
-        '<span class="sr">搜尋角色、聊天記錄</span><input id="wx-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜尋角色、聊天記錄"><button type="button" class="x" data-wx="q-clear" aria-label="清除搜尋" hidden>' + svg('M6 6l12 12M18 6L6 18') + '</button></label><button type="button" class="cs-scan" data-wx="friends" data-f="code" aria-label="掃描好友碼">' + svg('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16') + '</button></div><div class="wx-ibody"></div>';
-      var inp = sc.querySelector('#wx-q'), comp = false;
+        '<span class="sr">'+searchLabel('field')+'</span><input id="wx-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="'+searchLabel('field')+'"><button type="button" class="x" data-wx="q-clear" aria-label="'+searchLabel('clear')+'" hidden>' + svg('M6 6l12 12M18 6L6 18') + '</button></label><button type="button" class="cs-scan" data-wx="friends" data-f="code" aria-label="掃描好友碼">' + svg('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16') + '</button></div><div class="wx-ibody"></div>';
+      var inp = sc.querySelector('#wx-q');
       try { if (CS && canon()) inp.placeholder = CS.t(CS.style().line || CS.style().menu ? 'find' : 'search'); } catch (e) { /* 略過 */ }   // 第一次 tone() 跑的時候搜尋列還沒建好，這裡補上目前語言的提示字
-      function onQ() {
-        q = inp.value; sc.querySelector('.wx-search .x').hidden = !q;
-        clearTimeout(qT);
-        qT = setTimeout(function () { qMore = {}; qRes = q.trim() ? search(q) : null; paint(true); }, q.trim() ? 220 : 0);
+      function onQ(immediate=false) {
+        const next=inp.value;
+        if(qOwner!==undefined && qOwner!==W.draftOwner?.())return stopSearch(true);
+        sc.querySelector('.wx-search .x').hidden=!next;
+        if(qRes && !qRes.error && qRes.q===next.trim()){q=next;return;}
+        stopSearch();
+        q=next; qOwner=W.draftOwner?.();
+        if(!composing)scheduleSearch(immediate?0:120);
       }
-      inp.addEventListener('compositionstart', function () { comp = true; });
-      inp.addEventListener('compositionend', function () { comp = false; onQ(); });
-      inp.addEventListener('input', function (e) { if (!comp && !e.isComposing) onQ(); });
-      inp.addEventListener('keydown', function (e) { if (e.key === 'Escape' && inp.value) { e.stopPropagation(); inp.value = ''; onQ(); } });
+      inp.addEventListener('focus',()=>{
+        try{
+          if(liveSearch() && top.__yuwenLocal?.inboxPreviews===1 && top.WarmthFluid?.policy?.preload)
+            top.WarmthSearch?.catalog?.().catch(()=>{});
+        }catch{ /* An ordinary submit still reports an unavailable catalog. */ }
+      });
+      inp.addEventListener('compositionstart',()=>{composing=true;stopSearch();});
+      inp.addEventListener('compositionend',()=>{if(composing){composing=false;onQ();}});
+      inp.addEventListener('blur',()=>{
+        if(!composing)return;
+        cancelComposition();
+        resumeSearch();
+      });
+      inp.addEventListener('input',e=>{if(!composing&&!e.isComposing)onQ();});
+      inp.addEventListener('keydown',e=>{
+        if(composing||e.isComposing||e.keyCode===229)return;
+        if(e.key==='Escape'&&inp.value){e.stopPropagation();inp.value='';onQ(true);}
+        else if(e.key==='Enter'){e.preventDefault();onQ(true);}
+      });
       return sc;
     }
     function render(k, force) {
@@ -775,10 +1021,18 @@
         if (!force && lastSig.inbox === bh) { friends?.draw(true); return; }
         lastSig.inbox = bh;
         var fa0 = document.activeElement, fs0 = '';
-        if (fa0 && body.contains(fa0) && fa0.getAttribute('data-wx')) fs0 = ['data-wx', 'data-k', 'data-f', 'data-p', 'data-t'].map(function (a) { var v = fa0.getAttribute(a); return v === null ? '' : '[' + a + '="' + String(v).replace(/"/g, '\\"') + '"]'; }).join('');
+        // Restore focus by exact attribute equality. IDs and names may
+        // contain quotes, backslashes or emoji and are never CSS selectors.
+        const focusAttrs=['data-wx','data-k','data-f','data-p','data-t','data-sid'];
+        if (fa0 && body.contains(fa0) && fa0.hasAttribute('data-wx'))
+          fs0=focusAttrs.map(key=>fa0.getAttribute(key));
         body.innerHTML = bh;
         friends?.draw(true);
-        if (fs0) { var ag = body.querySelector(fs0); if (ag) ag.focus({ preventScroll: true }); }
+        if(fs0){
+          const match=[...body.querySelectorAll('[data-wx]')].find(btn=>
+            focusAttrs.every((key,i)=>btn.getAttribute(key)===fs0[i]));
+          match?.focus({preventScroll:true});
+        }
         wear(body);
         if (LQ) LQ.after(k, el);
         return;
@@ -842,7 +1096,9 @@
         panes[tab].style.setProperty('--wx-from', (-dir * 28) + 'px');
       }
       var changed = k !== tab;
+      if(changed && tab==='inbox'){cancelComposition();stopSearch();}
       tab = k;
+      if(changed && tab==='inbox')resumeSearch();
       if (liq) liq.set(to < 0 ? 0 : to);
       Array.prototype.forEach.call(nav.querySelectorAll('[data-wx-tab]'), function (b) { var on = b.getAttribute('data-wx-tab') === k; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       if (k === 'hub' && W.hubTab) W.hubTab(panes.hub, { close: function () { setTab('inbox'); } });
@@ -925,9 +1181,15 @@
         return;
       }
       if (a === 'open') inst.openChat(b.getAttribute('data-k'));
-      else if (a === 'q-open') { inst.openChat(b.getAttribute('data-k')); jumpTo(b.getAttribute('data-t')); }
-      else if (a === 'q-more') { qMore[b.getAttribute('data-k')] = true; paint(true); }
-      else if (a === 'q-clear') { var qi = panes.inbox.querySelector('#wx-q'); if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); } }
+      else if (a === 'q-open') openResult(b.dataset.k,b.dataset.sid);
+      else if (a === 'q-more') expandSearch(b.dataset.k);
+      else if (a === 'q-less') {
+        const group=qRes?.hits.get(b.dataset.k);
+        if(group){group.expanded=false;paint(true);}
+      }
+      else if (a === 'q-next' && qRes) {qRes.limit+=24;paint(true);}
+      else if (a === 'q-retry') { stopSearch(); scheduleSearch(); }
+      else if (a === 'q-clear') { cancelComposition(); var qi = panes.inbox.querySelector('#wx-q'); if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); } }
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
       else if (a === 'groups') { W.go('Group.html', b); }
       else if (a === 'lib') setTab('hub');   // 沒有對話時的「去找角色」：切到角色分頁
@@ -1045,6 +1307,8 @@
       var c = (inst.state || {}).view === 'chat';
       if (c === chatOn) return;
       chatOn = c; clearTimeout(chatT);
+      if(c){cancelComposition();stopSearch();}
+      else { ++opening;resumeSearch(); }
       if (c) { layer.classList.add('wx-chatting'); chatT = setTimeout(function () { if (chatOn) layer.classList.add('wx-chat'); }, 560); }
       else { layer.classList.remove('wx-chat', 'wx-chatting'); if (MOVE) { panes[tab].firstChild.classList.add('wx-back'); setTimeout(function () { panes[tab].firstChild.classList.remove('wx-back'); }, 620); } }
     }
@@ -1054,9 +1318,13 @@
       committed();
       return out;
     };
+    W.onOwnerChange?.(()=>{++opening;stopSearch(true);});
     W.onVisibility(function(show){
       foreground=show;
       if(!show){
+        ++opening;
+        cancelComposition();
+        stopSearch(W.isCurrentProfile?.()===false);
         if(offMusic)offMusic();
         offMusic=null;
         lastModel=lastTone=null;
@@ -1071,6 +1339,7 @@
           if(tab==='inbox')requestList();
         });
       }
+      resumeSearch();
       committed();
     });
     if (MOVE && W.loadFx) W.loadFx().then(function (FX) {

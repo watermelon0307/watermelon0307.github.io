@@ -65,6 +65,9 @@ window.WarmthI18n.extend({
     'fluid.save': {'zh-Hant': '存檔', 'zh-Hans': '存档', 'ja': '保存', 'ko': '저장', 'en': 'Save'},
     'fluid.navigation': {'zh-Hant': '視窗轉場', 'zh-Hans': '窗口转场', 'ja': '画面遷移', 'ko': '창 전환', 'en': 'Window transition'},
     'fluid.warm': {'zh-Hant': '快取頁切換', 'zh-Hans': '缓存页切换', 'ja': 'キャッシュ画面', 'ko': '캐시 전환', 'en': 'Cached switch'},
+    'fluid.app-ready': {'zh-Hant':'新視窗回報就緒','zh-Hans':'新窗口报告就绪',ja:'新規画面の準備',ko:'새 창 준비 완료',en:'New window ready'},
+    'fluid.home-return': {'zh-Hant':'返回桌面','zh-Hans':'返回桌面',ja:'ホームに戻る',ko:'홈 복귀',en:'Return to Home'},
+    'fluid.window-help': {'zh-Hant':'新視窗從開啟指令算到應用回報就緒，略過逾時顯示的畫面。返回桌面從確認返回算到轉場結束。兩項都只計算前景操作。','zh-Hans':'新窗口从打开指令算到应用报告就绪，略过超时显示的画面。返回桌面从确认返回算到转场结束。两项都只计算前台操作。',ja:'新規画面はアプリの準備完了通知まで、ホームに戻る時間は決定から画面遷移の終了までです。タイムアウト表示とバックグラウンドは除きます。',ko:'새 창은 앱이 준비 완료를 알릴 때까지, 홈 복귀는 복귀 확정부터 전환이 끝날 때까지 측정합니다. 시간 초과로 표시한 창과 백그라운드 작업은 제외합니다.',en:'New windows are timed until the app signals readiness. Timeouts are excluded. Returns are timed from confirmation to the end of the transition. Both require an uninterrupted foreground visit.'},
     'fluid.ttft': {'zh-Hant': '模型首字', 'zh-Hans': '模型首字', 'ja': '最初の文字', 'ko': '첫 글자', 'en': 'First text'},
     'fluid.api': {'zh-Hant': '本機 API', 'zh-Hans': '本机 API', 'ja': 'ローカル API', 'ko': '로컬 API', 'en': 'Local API'},
     'fluid.inbox': {'zh-Hant':'對話讀取','zh-Hans':'对话读取','ja':'会話の読込','ko':'대화 읽기','en':'Chats'},
@@ -85,6 +88,7 @@ window.WarmthI18n.extend({
     'fluid.db': {'zh-Hant': '歷史查詢', 'zh-Hans': '历史查询', 'ja': '履歴の検索', 'ko': '기록 조회', 'en': 'History query'},
     'fluid.search-read': {'zh-Hant':'聊天搜尋查詢','zh-Hans':'聊天搜索查询',ja:'チャット検索の処理',ko:'대화 검색 처리',en:'Chat search request'},
     'fluid.search-drawer': {'zh-Hant':'聊天搜尋至顯示','zh-Hans':'聊天搜索至显示',ja:'検索結果の表示まで',ko:'검색 결과 표시까지',en:'Chat search to results'},
+    'fluid.search-inbox': {'zh-Hant':'聊天列表搜尋至顯示','zh-Hans':'聊天列表搜索至显示',ja:'チャット一覧の検索から表示まで',ko:'대화 목록 검색 결과 표시 시간',en:'Inbox search to results'},
     'fluid.search-index': {'zh-Hant':'搜尋建索引','zh-Hans':'建立搜索索引',ja:'検索索引',ko:'검색 색인',en:'Search indexing'},
     'fluid.queue': {'zh-Hant':'排隊時間','zh-Hans':'排队时间',ja:'待ち時間',ko:'대기 시간',en:'Queue delay'},
     'fluid.job': {'zh-Hant':'工作耗時','zh-Hans':'任务用时',ja:'実行時間',ko:'실행 시간',en:'Task duration'},
@@ -364,7 +368,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-batch','reply-prepare','reply-recall-wait','reply-recall-read','reply-recall-rank','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','search-read','search-drawer','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','app-ready','home-return','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-batch','reply-prepare','reply-recall-wait','reply-recall-read','reply-recall-rank','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','search-read','search-drawer','search-inbox','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
@@ -380,6 +384,7 @@ export function openPanel() {
           <div><b>P95 · ${delivery.p95} ms</b><span>&gt;100 ms · ${delivery.over100} / ${delivery.n}</span></div>
           <p>${t('send-help')}</p>
         </section>` : ''}
+        ${data['app-ready'] || data['home-return'] ? `<p>${t('window-help')}</p>` : ''}
         ${data['reply-batch'] ? `<p>${t('batch-help')}</p>` : ''}
         ${data['reply-prepare'] || data['reply-visible'] ? `<p>${t('reply-help')}</p>` : ''}
         ${data['reply-recall-read'] ? `<p>${t('reply-recall-help')}</p>` : ''}

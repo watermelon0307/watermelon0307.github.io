@@ -1531,6 +1531,14 @@
           }
         });
       el.searchWho = who;
+      if (!who) {
+        // Start only the public code on explicit intent. No room or text
+        // is read until the user submits a query.
+        try {
+          if (window.top.__yuwenLocal?.chatPreviews && window.top.WarmthFluid?.policy?.preload)
+            window.top.WarmthSearch?.catalog?.().catch(()=>{});
+        } catch { /* A standalone drawer still supports ordinary search. */ }
+      }
       el.autoSearch = typeof q0 === 'string' && !!q0;
       if (who && !el.autoSearch) {
         const room=convOf(who);
@@ -1575,6 +1583,8 @@
       sheet.searchRequest?.abort();
       sheet.searchRequest = null;
       sheet.searchKey = key;
+      const notice=WarmthSearch.limitNotice?.(q,kind);
+      if (notice) { box.innerHTML = '<p class="xm-wait" role="status">'+esc(notice)+'</p>'; return; }
       if (!q && !d && !kind) { box.innerHTML = '<p class="xm-wait">輸入關鍵字、選一個日期，或選一種訊息類型</p>'; return; }
       box.innerHTML = '<p class="xm-wait">搜尋中…</p>';
       var me = sheet, ks = me.searchWho ? [me.searchWho] : keys(), failed = 0;
@@ -1595,7 +1605,7 @@
       function search(k) {
         var conv = convOf(k); if (!conv) return Promise.resolve([]);
         const path = '/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' +
-          encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '') + dates + scope + '&preview=1';
+          encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '') + dates + scope + '&visibleOnly=1&preview=1';
         return api(path, { signal:request.signal }).then(function (r) {
           var arr = Array.isArray(r) ? r : (r && (r.results || r.messages || r.hits)) || [];
           // 後端搜尋回 { id, sender, text, createdAt }，統一成 content
@@ -1615,7 +1625,7 @@
       // a batch only from the installed local backend, never over HTTP.
       let canBatch=false;
       try {
-        canBatch=!me.searchWho && ks.length>1 && window.top.__yuwenLocal?.chatPreviews===1 &&
+        canBatch=!me.searchWho && ks.length>0 && window.top.__yuwenLocal?.chatPreviews===1 &&
           window.top.WarmthOS && 'chatPreviewsOpen' in window.top.WarmthOS;
       } catch { /* A standalone view has no access to a parent backend. */ }
       async function previews() {

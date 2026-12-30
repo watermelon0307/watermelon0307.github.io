@@ -161,8 +161,8 @@ function large(owner,conversation) {
 // Retain at most one directory. Neither text, query strings nor result IDs
 // survive a large scan. Directory bytes are private to this owner and released
 // on edits, replacement, logout, backgrounding or expiry (whichever is first).
-function rememberBlocks(owner,conversation,directory,range) {
-  if (!range || directory.lo!==range.lo || directory.hi!==range.hi ||
+function rememberBlocks(owner,conversation,directory,range,signal) {
+  if (signal?.aborted || !range || directory?.lo!==range.lo || directory.hi!==range.hi ||
       globalThis.navigator?.deviceMemory<=2 || globalThis.WarmthFluid?.policy?.preload===false ||
       !large(owner,conversation) || !Number.isSafeInteger(owner.messageRevision) || owner.searchClosed || owner.inTx ||
       globalThis.document?.hidden || globalThis.YWIdn?.isCurrent?.()===false) return;
@@ -170,15 +170,25 @@ function rememberBlocks(owner,conversation,directory,range) {
   owner.searchBlocks?.release();
   hint.directory=directory;
   hint.tail=new SearchTail(conversation);
+  // Until the first real query, closing the sheet releases the directory
+  // just like cancelling a speculative text index. Allow a later picker to
+  // try again. Never keep its AbortSignal with a claimed or expired hint.
+  const claim=()=>{
+    signal?.removeEventListener('abort',release);
+    signal=null;
+  };
   const release=()=>{
     clearTimeout(timer);
+    if (signal && largeThreads.get(owner)===hint) largeThreads.delete(owner);
+    claim();
     delete hint.directory;
     delete hint.tail;
     if (owner.searchBlocks?.release===release) delete owner.searchBlocks;
   };
   const timer=setTimeout(release,90000);
+  signal?.addEventListener('abort',release,{once:true});
   owner.searchBlocks={
-    release,
+    release,claim,
     write(sql,values) {
       if (hint.revision+1!==owner.messageRevision || !hint.tail?.noteWrite(sql,values)) {
         release();
@@ -203,6 +213,7 @@ function nearby(db,conversation,needle) {
   if (!large(owner,conversation)) return null;
   const directory=largeThreads.get(owner).directory;
   if (!directory) return null;
+  owner.searchBlocks?.claim?.();
   const skip=excludedPages(directory,needle);
   if (!skip) return null;
   const positions=[];
@@ -282,7 +293,7 @@ class ThreadIndex extends SearchTail {
     if (this.closed || this.count!=null || this.probe) return;
     this.probe={needle,includeCaption,scanOnly:large(this.owner,this.conversation)};
     this.signal=signal;
-    if (this.probe.scanOnly) this.watchScan();
+    if (this.probe.scanOnly || this.blocksOnly) this.watchScan();
   }
   watchScan() {
     const signal=this.signal;
@@ -347,6 +358,7 @@ class ThreadIndex extends SearchTail {
       this.close(); return false;
     }
     const started=performance.now(), inflight=[];
+    const {messageRevision,chatSearchEpoch}=this.owner;
     const pages=new HistoryPages(db,this.conversation);
     const small=globalThis.navigator?.deviceMemory<=2 || globalThis.WarmthFluid?.policy?.preload===false;
     let range;
@@ -368,6 +380,8 @@ class ThreadIndex extends SearchTail {
         }
       }
     }
+    const speculative=!!(this.prepareSignal && range);
+    let readBytes=0;
     const target=(small?128:256)*1024;
     const slots=small?2:3;
     let queued=0;
@@ -377,6 +391,10 @@ class ThreadIndex extends SearchTail {
       const batch=inflight.shift();
       const result=await batch.response;
       queued-=batch.bytes;
+      if (result?.layout===2 && result.blocksOnly && !this.closed) {
+        this.blocksOnly=true;
+        this.watchScan();
+      }
       if (result?.layout===2 && result.limited && !this.closed) {
         if (!large(this.owner,this.conversation)) {
           this.owner.searchBlocks?.release();
@@ -403,6 +421,12 @@ class ThreadIndex extends SearchTail {
           // Only transfer buffers we own in full, never a view onto the heap.
           const owned=packed.byteOffset===0 && packed.byteLength===packed.buffer.byteLength
             ? packed : packed.slice();
+          // A large picker is not a request to scan an unlimited archive.
+          // Stop speculation at 64 MiB of input, or sooner on a slow device.
+          readBytes+=owned.byteLength;
+          if (speculative && this.prepareSignal && (readBytes>64*1024*1024 || performance.now()-started>5000)) {
+            this.close(); return false;
+          }
           keys.push(ids);
           buffers.push(owned);
           bytes+=owned.byteLength;
@@ -412,6 +436,7 @@ class ThreadIndex extends SearchTail {
         if (buffers.length && (!pages.more || buffers.length===4 || bytes>=target)) {
           queued+=bytes;
           inflight.push({bytes,response:this.send({buffers,keys,bounded:true,probe:this.probe,range,
+            prepareBlocks:speculative,
             lowMemory:globalThis.WarmthFluid?.policy?.lowMemory===true})});
           range=undefined;
           buffers=[];
@@ -437,6 +462,20 @@ class ThreadIndex extends SearchTail {
     } finally { pages.release(); }
     while (inflight.length && !this.closed) await consume();
     if (this.closed) return false;
+    if (this.blocksOnly) {
+      const directory=await this.send({finishBlocks:true});
+      const owner=this.owner;
+      if (!this.closed && owner===db.raw && owner.chatIndex===this && !this.retiring && directory &&
+          owner.messageRevision===messageRevision && owner.chatSearchEpoch===chatSearchEpoch &&
+          !owner.inTx && !owner.searchClosed && !this.signal?.aborted && this.range && speculative) {
+        owner.searchBlocks?.release();
+        largeThreads.set(owner,{conversation:this.conversation,revision:owner.messageRevision,epoch:owner.chatSearchEpoch});
+        rememberBlocks(owner,this.conversation,directory,this.range,this.prepareSignal);
+        this.prepared=!!owner.searchBlocks;
+      }
+      this.close();
+      return false;
+    }
     if (!this.limited) this.releaseQuery();
     this.count=count;
     if (this.retiring) this.retireAfterAnswer();
@@ -459,10 +498,11 @@ export function prepare(db,conversation,signal) {
   if (!exists || !db.get('SELECT 1 AS present FROM conversations WHERE id=?',conversation)) return;
   const index=owner.chatIndex=new ThreadIndex(db,conversation);
   const close=()=>index.close();
+  index.prepareSignal=signal;
   signal.addEventListener('abort',close,{once:true});
   index.unwatch=()=>{
     signal.removeEventListener('abort',close);
-    index.unwatch=null;
+    index.unwatch=index.prepareSignal=null;
   };
 }
 export async function candidates(db, conversation, needle, includeCaption, signal) {
@@ -553,6 +593,9 @@ export async function findPositions(db, conversation, plan) {
       if (ids.length===limit) return ids;
     }
     const last = rows[rows.length-1];
+    // The drawer already enforced this exclusive boundary in SQL. Every
+    // subsequent page is at least as old, even across a timestamp tie.
+    if (last?.last && Number.isSafeInteger(plan.stopAt) && last.ts<=plan.stopAt) return ids;
     if (!cursor.advance(last?.last && last)) return ids;
     // Recent/common terms can finish immediately. For rare queries share
     // the build already in progress instead of scanning the thread twice.
@@ -564,9 +607,21 @@ export async function findPositions(db, conversation, plan) {
         index.watchQuery(needle,includeCaption,signal);
       } catch { /* A missing Worker must not prevent a search. */ }
     }
-    if (index) {
+    while (index) {
       const ready = await untilAborted(index.ready,signal);
       if (signal.aborted || expired()) return [];
+      if (revision!==owner.messageRevision || owner.inTx) return null;
+      // A query may arrive after the picker has dropped its first text
+      // page. Reuse the completed directory, even for a multi-range scan.
+      if (index.prepared && !owner.chatIndex && large(owner,conversation)) {
+        const positions=nearby(db,conversation,needle);
+        if (positions) return positions;
+        try {
+          index=owner.chatIndex=new ThreadIndex(db,conversation);
+          index.watchQuery(needle,includeCaption,signal);
+          continue;
+        } catch { break; }
+      }
       if (ready && index===owner.chatIndex) {
         const answer = await untilAborted(index.send({needle,includeCaption,takeDirectory:index.limited}),signal);
         if (signal.aborted || expired()) return [];

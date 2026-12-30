@@ -12,7 +12,8 @@ const inspected = source.replace(
   'bg = (++window.__sideReads, getComputedStyle(root).backgroundColor)',
 );
 const phone = { width: 390, height: 844 };
-await withAngel(
+// Pin the policy so GPU detection cannot choose which branch gets exercised.
+for (const preload of [true, false]) await withAngel(
   async (page) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => {
@@ -38,6 +39,14 @@ await withAngel(
         .filter((link) => /^(?:wx[.-]|link-api\.js$|friends\.js$)/.test(link.getAttribute('href')))
         .map((link) => ({ path: link.getAttribute('href'), priority: link.fetchPriority })),
     );
+    if (!preload) {
+      assert.deepEqual(hints, [], 'Disabling preloading must also silence the late adapter');
+      assert.equal(await search.inputValue(), 'wind');
+      assert.equal(await page.evaluate(() => sim.calls), 0);
+      console.log('PASS inbox usable without speculative hints');
+      return;
+    }
+    assert.equal(hints.length, 8);
     assert.ok(hints.some((link) => link.path === 'wx.js'));
     assert.equal(new Set(hints.map((link) => link.path)).size, hints.length);
     for (const hint of hints) assert.equal(hint.priority, 'low', hint.path);
@@ -97,10 +106,13 @@ await withAngel(
   },
   phone,
   async (page) =>
-    page.addInitScript(() => {
+    page.addInitScript((enabled) => {
       window.__sideReads = 0;
-      if (window === top) localStorage.setItem('warmth.ui.tone', 'mist');
-    }),
+      if (window === top) {
+        localStorage.setItem('warmth.ui.tone', 'mist');
+        localStorage.setItem('warmth.fluid.v1', JSON.stringify({ mode: 'fast', preload: enabled }));
+      }
+    }, preload),
   {
     mobileTouch: true,
     async serve(req, res, file, type) {

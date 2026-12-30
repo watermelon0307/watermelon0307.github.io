@@ -236,7 +236,9 @@ try {
     }
     const sample={opens:nav.length,sec:+((Date.now()-started)/1000).toFixed(1),
       frames:page.frames().length, wallpaper:await page.evaluate(()=>document.querySelector('.wos-stillwall:not(.gone)') ? 'still' :
-        document.querySelector('.wos-dream iframe') ? 'scene' : 'other'),
+        // html.wos-dream is a theme class. Its descendants also include
+        // ordinary apps such as Home, even with all live scenes disabled.
+        document.querySelector('.wos-opening iframe') ? 'scene' : 'other'),
       heapMiB:m?+(m.JSHeapUsedSize/1048576).toFixed(2):null,
       documents:dom?.documents??null,nodes:dom?.nodes??null,listeners:dom?.jsEventListeners??null,
       taskSeconds:m?+m.TaskDuration.toFixed(2):null,...connected};

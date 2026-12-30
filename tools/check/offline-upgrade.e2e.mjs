@@ -837,7 +837,9 @@ async function checkChat(expected) {
       pass('舊版主題草稿離線換版，新增桌布畫板並套用，重開後原配色及畫板完整');
     }
     if (finder && expected===build) {
+      if(disconnect)assert.equal(srv.listening,false);
       report.finder=await finder.verify(page,build,()=>boot(build));
+      if(disconnect)assert.equal(srv.listening,false);
       pass('離線升級後能從搜尋開啟生命檔案、虛擬文件和私聊原文，改過的待辦重開仍在，不留查詢');
     }
     if (stage && expected===build) {

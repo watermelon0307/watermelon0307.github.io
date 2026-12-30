@@ -2,9 +2,9 @@
 // A first search that cannot keep every normalized page in memory.
 // Fixture creation, SQLite flushes and UI startup stay outside the timings.
 import assert from 'node:assert/strict';
-export async function verifyLargeSearch(page,cid,baseline) {
+export async function verifyLargeSearch(page,cid,baseline,frame) {
   const variant=process.env.SEARCH_VARIANT || 'dense';
-  assert.ok(['dense','sparse','small'].includes(variant));
+  assert.ok(['dense','sparse','small','picker','handoff'].includes(variant));
   await page.evaluate(async ({cid,variant})=>{
     if (variant==='small') {
       if (!WarmthFluid.save({...WarmthFluid.config,lowMemory:true}) || WarmthFluid.policy.preload)
@@ -29,6 +29,8 @@ export async function verifyLargeSearch(page,cid,baseline) {
     });
     await __yuwenLocal.flush();
   },{cid,variant});
+  if (variant==='handoff') return verifyPickerHandoff(page,cid);
+  if (variant==='picker') return verifyWarmPicker(page,frame,cid,baseline);
   const result=await page.evaluate(async ({cid,baseline,variant})=>{
     const db=YWVecMemApp.db, raw=db.raw;
     const saved=db.all;
@@ -137,4 +139,150 @@ export async function verifyLargeSearch(page,cid,baseline) {
     assert.equal(run.active,false,'discard consumed large pages and query terms');
     assert.ok(run.direct<=1,'do not repeat the worker scan on the UI thread');
   }
+}
+
+// Open the actual per-room picker, wait for preparation, then look for
+// the oldest row. Keep opening and typing clocks separate. Also exercise
+// queue handoff, expiry and invalidation with real SQLite writes.
+async function verifyWarmPicker(page,frame,cid,baseline) {
+  await frame.waitForFunction(()=>typeof WOS.instance()?.__findInChat==='function');
+  await frame.evaluate(id=>WOS.instance().__openConv(id),cid);
+  await frame.waitForFunction(id=>WOS.instance().__viewingConv?.()===id,cid);
+  await page.evaluate(()=>{
+    const post=Worker.prototype.postMessage;
+    const probe=window.__pickerBench={pages:0,bytes:0,post};
+    Worker.prototype.postMessage=function(payload,...rest){
+      if(payload?.bounded && payload.buffers){
+        probe.pages+=payload.buffers.length;
+        for(const part of payload.buffers)probe.bytes+=part.byteLength;
+      }
+      return post.call(this,payload,...rest);
+    };
+  });
+  const open=async()=>{
+    await page.evaluate(()=>Object.assign(window.__pickerBench,{pages:0,bytes:0,start:performance.now()}));
+    await frame.evaluate(()=>WOS.instance().__findInChat());
+    await page.waitForFunction(()=>!!window.__pickerBench?.pages);
+    await page.waitForFunction(()=>!YWVecMemApp.db.raw.chatIndex);
+    return page.evaluate(()=>{
+      const raw=YWVecMemApp.db.raw, {pages,bytes,start}=__pickerBench;
+      return {ms:Math.round(performance.now()-start),pages,bytes,ready:!!raw.searchBlocks};
+    });
+  };
+  const close=()=>frame.evaluate(()=>WOS.instance().__xmApi.closeSheet());
+  try{
+    assert.equal(await page.evaluate(()=>WarmthFluid.policy.preload),true);
+    const first=await open();
+    let prepared=first;
+    if(!baseline) {
+      await close();
+      assert.equal(await page.evaluate(()=>!!YWVecMemApp.db.raw.searchBlocks),false,'closed unused picker');
+      prepared=await open();
+    }
+    const typed=await frame.evaluate(async()=>{
+      const el=WOS.instance().__xmApi.sheet(), input=el.querySelector('[data-in="q"]');
+      input.value='第1則';
+      const t=performance.now();
+      el.querySelector('[data-xm="go"]').click();
+      while(!el.querySelector('[data-xm="hit"]') && performance.now()-t<12000)
+        await new Promise(done=>requestAnimationFrame(done));
+      const hit=el.querySelector('[data-xm="hit"]');
+      return {ms:Math.round(performance.now()-t),id:hit?.dataset.sid,highlight:hit?.querySelector('mark')?.textContent};
+    });
+    await close();
+    const after=await page.evaluate(()=>{
+      const {pages,bytes}=__pickerBench;
+      return {pages,bytes,ready:!!YWVecMemApp.db.raw.searchBlocks};
+    });
+    console.log('Warm picker',JSON.stringify({first,prepared,typed,after}));
+    assert.equal(typed.id,'large_1');
+    assert.equal(typed.highlight,'第1則');
+    if(baseline)return;
+    assert.ok(first.ready && prepared.ready && after.ready,'dense run should prepare compact hints');
+    assert.ok(first.pages>=190 && prepared.pages>=190);
+    assert.equal(after.pages,prepared.pages,'no second scan after preparation');
+    assert.equal(after.bytes,prepared.bytes);
+  } finally {
+    await page.evaluate(()=>{
+      Worker.prototype.postMessage=__pickerBench.post;
+      delete window.__pickerBench;
+      const raw=YWVecMemApp.db.raw;
+      raw.chatIndex?.close();
+      raw.searchBlocks?.release();
+    });
+  }
+}
+
+// Submit while the final directory transfer is held. All pages come from
+// real SQLite and are processed by the same dedicated worker as the UI.
+async function verifyPickerHandoff(page,cid) {
+  const result=await page.evaluate(async cid=>{
+    const db=YWVecMemApp.db, raw=db.raw;
+    const post=Worker.prototype.postMessage, read=db.all;
+    const log=[];
+    for(const mode of ['single','several','cancel','edit','cover']) {
+      // Each observed revision must be independent.
+      db.run("UPDATE messages SET content=? WHERE id='large_55555'","準備 "+mode);
+      const prep=new AbortController(), query=new AbortController();
+      let resume,waiting,hold=true,selects=0;
+      const gate=new Promise(resolve=>waiting=resolve);
+      Worker.prototype.postMessage=function(payload,...rest){
+        if(hold && payload?.finishBlocks) {
+          hold=false;
+          resume=()=>{ if(!resume)return;resume=null;post.call(this,payload,...rest); };
+          waiting(true);
+          return;
+        }
+        return post.call(this,payload,...rest);
+      };
+      try {
+        await WarmthSearch.prepare(cid,prep.signal);
+        const index=raw.chatIndex;
+        if (!index || !await Promise.race([gate,index.ready.then(()=>false)]))
+          throw Error(mode+' did not reach the directory handoff');
+        if(mode==='edit' || mode==='cover') {
+          if(mode==='edit') db.run("UPDATE messages SET content=? WHERE id='large_55555'",'新版本關鍵字');
+          else prep.abort();
+          if(await index.ready || !index.closed || raw.chatIndex || raw.searchBlocks || index.pending.size)
+            throw Error(mode+' held a stale directory');
+          log.push(mode);
+          continue;
+        }
+        db.all=function(sql,...values) {
+          const rows=read.call(this,sql,...values);
+          if(sql.includes('WITH page AS MATERIALIZED')) {
+            ++selects;
+            if(mode==='cancel')query.abort();
+            else resume?.();
+          }
+          return rows;
+        };
+        const many=mode==='several';
+        const params=new URLSearchParams({q:many?'四處都在':'第1則',indexed:'1'});
+        if(many)params.set('kind','text');
+        const res=await fetch('/api/conversations/'+encodeURIComponent(cid)+'/search?'+params,{signal:query.signal})
+          .catch(err=>{if(!query.signal.aborted || err.name!=='AbortError')throw err;});
+        if(mode==='cancel') {
+          if(!query.signal.aborted || res?.ok && (await res.json()).length)
+            throw Error('cancelled handoff returned rows');
+        } else {
+          if(!res.ok || !raw.searchBlocks)throw Error('handoff lost prepared data');
+          const ids=(await res.json()).map(row=>row.id).join();
+          if(ids!==(many?'large_98000,large_65655,large_44004,large_12098':'large_1'))
+            throw Error(mode+' incomplete handoff');
+        }
+        if(selects!==1 || raw.chatIndex || !index.closed || index.pending.size || index.probe)
+          throw Error(mode+' stale worker or duplicate full read');
+        log.push(mode);
+      } finally {
+        db.all=read;
+        Worker.prototype.postMessage=post;
+        query.abort();prep.abort();
+        raw.chatIndex?.close();raw.searchBlocks?.release();
+      }
+    }
+    return log;
+  },cid);
+  assert.deepEqual(result,['single','several','cancel','edit','cover']);
+  console.log('✓ Prepared room search while typing, cancelling, editing and leaving the picker');
 }

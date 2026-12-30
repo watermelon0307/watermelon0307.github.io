@@ -15,7 +15,7 @@ const pick=async data=>{
 }
 const fit=async()=>{
   const overflow=await page.evaluate(()=>{
-    const elems=[...document.querySelectorAll('body,header,nav,.sheet,.summary-block,.actions,.row,.copy,.hero,.line,.drag,.metrics,.lab-method,.lab-method table')]
+    const elems=[...document.querySelectorAll('body,header,nav,.sheet,.summary-block,.actions,.row,.copy,.hero,.line,.drag,.metrics,.lab-method,.lab-method table,.lab-search,.lab-search table')]
     return elems.filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.className||x.tagName)
   })
   assert.deepEqual(overflow,[])
@@ -36,9 +36,9 @@ try {
   assert.equal(ids.length,24)
   assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
   assert.deepEqual(await checked(),['folders','tasks'])
-  assert.equal(await el('.sheet').count(),14)
+  assert.equal(await el('.sheet').count(),16)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:14},(_,i)=>String(i+1).padStart(2,'0')+' / 14'))
+    Array.from({length:16},(_,i)=>String(i+1).padStart(2,'0')+' / 16'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -78,12 +78,12 @@ try {
   await page.evaluate(()=>localStorage.setItem('other.test','keep'))
   await context.setOffline(true)
   const [samples]=await Promise.all([page.waitForEvent('download'),el('#sample-csv').tap()])
-  assert.equal(samples.suggestedFilename(),'WARMTH-RECORE-home-20261229.csv')
+  assert.equal(samples.suggestedFilename(),'WARMTH-RECORE-home-20261230.csv')
   const [header,...opened]=(await readFile(await samples.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
   assert.equal(opened.length,64)
   assert.equal(header.length,18)
   const timing=metric=>header.indexOf(metric)
-  const versions=['1.7.46','1.9.98']
+  const versions=['1.7.46','1.10.29']
   const medians=await el('#numbers .metrics .bar b').allTextContents()
   assert.equal(medians.length,4)
   for (const [index,version] of versions.entries()) {
@@ -105,6 +105,106 @@ try {
   }
   await method.locator('summary').tap()
   assert.equal(await method.locator('table').isVisible(),false)
+  const search=el('#lab-search')
+  await search.locator('summary').tap()
+  const tables=search.locator('table:visible')
+  assert.equal(await tables.count(),4)
+  const [measurements]=await Promise.all([page.waitForEvent('download'),el('#search-csv').tap()])
+  assert.equal(measurements.suggestedFilename(),'WARMTH-RECORE-search-20261230-v11031.csv')
+  const [labels,...rows]=(await readFile(await measurements.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
+  assert.equal(labels.length,9)
+  assert.equal(rows.length,556)
+  assert.ok(rows.every(row=>row.length===9 && +row[6]>=0 && +row[7]>0))
+  const compare=async(index,engine,keys,versions)=>{
+    const observed=await tables.nth(index).locator('tbody tr').evaluateAll(items=>
+      items.map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent)))
+    assert.equal(observed.length,keys.length)
+    for(const [i,[category,pct,mode]] of keys.entries()){
+      for(const [col,version] of versions.entries()){
+        const group=rows.filter(r=>r[0]===category && r[1]===engine && r[2]===version && (!mode||r[5]===mode))
+        assert.equal(group.length,mode==='首次'?7:mode==='後續'?42:45)
+        const values=group.map(r=>+r[6]).sort((a,b)=>a-b)
+        assert.equal(values[Math.ceil(values.length*pct/100)-1],numeric(observed[i][col]))
+        const requests=category==='聊天首頁' && col===0 ? 20:1
+        assert.ok(group.every(r=>+r[7]===requests))
+      }
+    }
+  }
+  for(const [i,engine] of ['Chromium','WebKit'].entries()){
+    await compare(i,engine,[['聊天首頁',50],['聊天首頁',95],['全聊天搜尋',50],['全聊天搜尋',95]],['1.10.29','1.10.31'])
+    await compare(i+2,engine,[['大型對話',50,'首次'],['大型對話',50,'後續'],['大型對話',95,'後續']],['1.10.28','1.10.29'])
+  }
+  await page.evaluate(()=>document.documentElement.style.fontSize='125%')
+  await fit()
+  await page.evaluate(()=>document.documentElement.style.fontSize='')
+  await search.locator('summary').tap()
+  const apps=el('#lab-apps')
+  await apps.locator('summary').tap()
+  const [tapData]=await Promise.all([page.waitForEvent('download'),el('#app-csv').tap()])
+  assert.equal(tapData.suggestedFilename(),'WARMTH-RECORE-apps-20261230-v11031.csv')
+  const [tapKeys,...taps]=(await readFile(await tapData.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
+  assert.equal(taps.length,320)
+  assert.equal(tapKeys.length,10)
+  assert.ok(taps.every(r=>r.length===10 && +r[6]>=+r[7] && +r[7]>0 && +r[8]>0))
+  const bars=(await el('#switch .bar b').allTextContents()).map(numeric)
+  assert.equal(bars.length,4)
+  for(const [i,engine] of ['Chromium','WebKit'].entries()){
+    const grid=await apps.locator('table:visible').nth(i).locator('tbody tr').evaluateAll(items=>
+      items.map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent)))
+    assert.equal(grid.length,8)
+    for(const [j,v] of ['1.10.28','1.10.31'].entries()){
+      const all=taps.filter(row=>row[0]===engine && row[1]===v)
+      assert.equal(all.length,80)
+      let n=0
+      for(const mode of ['重用','新開','返回']){
+        const returning=mode==='返回'
+        const times=all.filter(r=>returning||r[5]===mode).map(r=>Number(r[returning?8:6])).sort((a,b)=>a-b)
+        assert.ok(times.length)
+        if(!returning)assert.equal(times.length,numeric(grid[n++][j]))
+        for(const p of [50,95]){
+          const observed=times[Math.ceil(times.length*p/100)-1]
+          assert.equal(numeric(grid[n++][j]),observed)
+          if(j===1 && mode==='重用')assert.equal(bars[i+(p===95?2:0)],observed)
+        }
+      }
+    }
+  }
+  await page.evaluate(()=>document.documentElement.style.fontSize='125%')
+  await fit()
+  await page.evaluate(()=>document.documentElement.style.fontSize='')
+  await apps.locator('summary').tap()
+  const picker=el('#lab-picker')
+  await picker.locator('summary').tap()
+  assert.equal(await picker.locator('table:visible').count(),2)
+  const [pickerfile]=await Promise.all([page.waitForEvent('download'),el('#picker-csv').tap()])
+  assert.equal(pickerfile.suggestedFilename(),'WARMTH-RECORE-picker-20261230-v11031.csv')
+  const [picklabels,...pickdata]=(await readFile(await pickerfile.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
+  assert.equal(picklabels.length,12)
+  assert.equal(pickdata.length,20)
+  const pickvals=(await el('#room-search .bar b').allTextContents()).map(numeric)
+  const roomvals=(await el('#inbox-search .bar b').allTextContents()).map(numeric)
+  for(const [i,engine] of ['Chromium','WebKit'].entries()){
+    const cells=await picker.locator('table tbody').nth(i).locator('tr').evaluateAll(items=>
+      items.map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent)))
+    assert.equal(cells.length,5)
+    for(const [j,v] of ['1.10.30','1.10.31'].entries()){
+      const samples=pickdata.filter(r=>r[0]===engine && r[1]===v)
+      assert.equal(samples.length,5)
+      assert.ok(samples.every(r=>r.length===12 && +r[5]+ +r[6]===+r[7] && +r[8]+ +r[9]===+r[10] &&
+        +r[11]===j && (j ? +r[6]===0 && +r[9]===0 : +r[6]>0 && +r[9]>0)))
+      for(const [n,col] of [3,4,6,7,10].entries()){
+        const median=samples.map(r=>+r[col]).sort((a,b)=>a-b)[2]
+        assert.equal(numeric(cells[n][j]),col===10 ? Number((median/1e6).toFixed(2)) : median)
+        if(col===4)assert.equal(pickvals[i*2+j],median)
+      }
+      const inbox=rows.filter(r=>r[0]==='聊天首頁' && r[1]===engine && r[2]===(j?v:'1.10.29'))
+      assert.equal(roomvals[i*2+j],inbox.map(r=>+r[6]).sort((a,b)=>a-b)[22])
+    }
+  }
+  await page.evaluate(()=>document.documentElement.style.fontSize='125%')
+  await fit()
+  await page.evaluate(()=>document.documentElement.style.fontSize='')
+  await picker.locator('summary').tap()
   await el('a[href="#list"]').tap()
   await fields.nth(ids.indexOf('folders')).uncheck()
   await fields.nth(ids.indexOf('tasks')).uncheck()

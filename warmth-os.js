@@ -1563,7 +1563,7 @@
       try { animation.finish(); } catch { animation.cancel(); }
     }
   }
-  function frames(el, kf, dur, easing, final, start, resuming = false) {
+  function frames(el, kf, dur, easing, final, start, resuming = false, shortFade = false) {
     for (const k in final || {}) el.style[k] = final[k];
     if (reduced() || !el.animate) return Promise.resolve();
     try {
@@ -1582,13 +1582,39 @@
         try { a.startTime=begin; } catch { /* keep the default pending start */ }
       }
       if (busy) transitions.add(a);
+      // WebKit can composite the final opacity but delay the finished
+      // callback until another expensive frame. Only a committed automatic
+      // fade has a fixed endpoint and no geometry or gesture to preserve.
+      const anchor=a.startTime;
+      if (shortFade && duration>0 && duration<=100 && Number.isFinite(anchor) &&
+          a.timeline===document.timeline) {
+        return new Promise(resolve=>{
+          let timer;
+          const release=()=>{ clearTimeout(timer); transitions.delete(a); resolve(); };
+          a.finished.then(release,release);
+          const deadline=anchor+duration;
+          timer=setTimeout(()=>{
+            if (document.hidden || !transitions.has(a) || a.pending || a.startTime!==anchor ||
+                a.playbackRate!==1 || a.playState==='paused' || performance.now()<deadline) return;
+            // The resting styles are already on the element. Finish only
+            // this animation. A paused, reversed or replaced one owns its clock.
+            try {
+              if (a.playState==='running') a.finish();
+              if (a.playState==='finished') release();
+            } catch { /* the native promise remains authoritative */ }
+          },Math.ceil(deadline-performance.now())+2);
+        });
+      }
       const release = () => { transitions.delete(a); };
       return a.finished.then(release,release);
     } catch { return Promise.resolve(); }
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); syncCrumb(); }
-  function begin(backSwipe = false) { if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
+  // Only measure an uninterrupted foreground visit. Use one counter, not
+  // frame references, route names or per-window visibility listeners.
+  let viewEpoch=0;
+  function begin(backSwipe = false) { ++viewEpoch; if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
   function end() { busy = Math.max(0, busy - 1); if (!busy) { releaseTap?.(); moving(false); armTraversal(); syncDream(); const f = queued; queued = null; if (f) f(); else if (resumeAfterMotion) { resumeAfterMotion=false; homeHints(); } } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
@@ -1729,7 +1755,9 @@
     fr.src = url;
     return w;
   }
-  function ready(w) {
+  function ready(w, reported=false) {
+    const mark=w.openMark;
+    w.openMark=null;
     if (w.ready) return;
     w.ready = true;
     w.readyAt = Date.now();
@@ -1737,6 +1765,9 @@
     w.loadStarted = null;
     w.measured = false;
     w.el.classList.add("ready");
+    if (reported && mark?.epoch===viewEpoch && w===topW() && !w.closingMotion &&
+        !document.hidden && !needsRetry(w))
+      window.WarmthFluid?.note?.("app-ready",performance.now()-mark.start);
     watchTaps(w);
     // The document load event can precede a deferred adapter's ready signal.
     if (w === topW()) frontChanged();
@@ -2370,6 +2401,7 @@
     desktopTimer=setTimeout(checkpointDesktop,450);
   }
   function suspendDesktop(){
+    ++viewEpoch;
     for(const win of tiles)win.finishGesture?.(true);
     checkpointDesktop();
   }
@@ -3703,7 +3735,7 @@
     const fx = accent ? slashFx("", 1, dur, true) : null;
     try {
       await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
-        dur, !target && automatic ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, start ?? performance.now(),resuming);
+        dur, !target && automatic ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, start ?? performance.now(),resuming,automatic && (!!target || resuming));
     } finally { fx?.remove(); }
   }
 
@@ -3766,6 +3798,7 @@
     if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
     else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
+    if (!reused && !document.hidden) w.openMark={start,epoch:viewEpoch};
     const resume=reversing?.w===w ? reversing : null;
     if (resume) {
       w.el.style.transform=resume.transform;
@@ -3814,8 +3847,11 @@
   }
   async function popTo(i, opt = {}) {
     if (i < 0 || i >= wins.length - 1) return;
+    const start=performance.now();
     begin();
+    const epoch=viewEpoch;
     const cur = topW(), target = wins[i];
+    const returning=i===0 && !opt.instant && target.ready && !document.hidden && !cur.closingMotion;
     // Home from a detail view belongs to the app that opened the stack.
     // Read it before parking the intermediate windows.
     const launch = i===0 ? wins[1] : null, origin = launch?.origin;
@@ -3865,6 +3901,8 @@
       resetWin(target); showWin(target);
       markTop(); relabel();
       end();
+      if (returning && !busy && epoch===viewEpoch && !document.hidden && target===topW())
+        window.WarmthFluid?.note?.("home-return",performance.now()-start);
       if (i === 0 && booted) homeHints();
     }
   }
@@ -5977,7 +6015,7 @@
       const w = win ? windowForFrame(win) : topW();
       if (!w) return;
       clearTimeout(w.loadT);
-      ready(w);
+      ready(w,!!win);
     },
     /** 畫面裡疊開了一層、那一層自己沒有返回鍵（bridge 呼叫）：左上角補「‹ 這個畫面」，按了收起那一層 */
     subCrumb(win, on, childOpen = on) {

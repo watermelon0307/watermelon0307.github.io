@@ -37,6 +37,20 @@ export async function dormantDraftTests(first,second){
     },n);
   }
   await rowCount(0);
+  // A 320px viewport scales the 390px canvas. A keyboard or a browser
+  // locating the first row must not scroll the shell under the sticky bar
+  // and reset it between pointerdown and pointerup. Only the list scrolls.
+  const stationary=await toggle.evaluate(async row=>{
+    const root=document.querySelector('#stroot'),body=document.body;
+    const offsets=()=>[body.scrollTop,body.scrollLeft,root.scrollTop,root.scrollLeft];
+    row.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+    const before=offsets();
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const r=row.getBoundingClientRect();
+    const bar=document.querySelector('.sh-bar').getBoundingClientRect();
+    return [...before,...offsets(),r.top>=bar.bottom-1,row.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))];
+  });
+  assert.deepEqual(stationary,[0,0,0,0,0,0,0,0,true,true]);
   await second.evaluate(()=>{
     const get=Storage.prototype.getItem;
     window.recordReads=0;

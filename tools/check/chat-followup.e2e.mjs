@@ -21,10 +21,91 @@ try {
   });
   const src=await readFile(new URL('../../index.app.js',import.meta.url),'utf8');
   await page.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',
-    body:src+'\nwindow.recallFixture={eQ,lRA,ea,UhA};'}));
+    body:src+'\nwindow.recallFixture={eQ,lRA,ea,UhA,Et,pa,ywBurstState,ywBurstRun,ywRoomBusy};'}));
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.WarmthOS?.homeReady && window.__yuwenLocal?.ok && window.YWVecMemApp?.db &&
     window.WarmthExtras?.local);
+
+  // A reply is durable before its optional recall delay is over. Exercise
+  // the same live room lock and move/undo APIs as the channel picker.
+  const locked=await page.evaluate(async()=>{
+    const e=YWVecMemApp, {db}=e, {eQ,lRA,Et,pa,ywBurstRun,ywRoomBusy}=recallFixture
+    const local=(path,body={})=>WarmthExtras.local(path,body)
+    const actor=await local('/api/characters',{name:'林雨',data:{
+      persona:'喜歡散步。',alive:{recall:true},opening:'',proactiveOff:true
+    }})
+    const room=actor.conversationId,speaker=actor.character.id
+    const add=(sender,content)=>Et(e,{conversationId:room,sender,content})
+    // Warm up the one permanent per-database queue observer before
+    // accounting for temporary listeners installed during each turn.
+    recallFixture.ywBurstState(e)
+    const wait=eQ.wait,rand=e.rand,report={}
+    try {
+      e.rand=()=>.48
+      for(const task of ['read','before','reply','edit','delete','second','parallel']){
+        const msg=add('user','書單 '+task)
+        const move=await local('/api/conversations/'+room+'/move',{ids:[msg.id],title:'閱讀',memory:'off'})
+        const item=add(speaker,'週末去圖書館。')
+        const read=()=>local('/api/conversations/'+room+'/read')
+        if(task==='before')await read()
+        let waits=0,abortCount=0,release,otherFinish,until,expired
+        const start=new Promise(r=>{release=r})
+        const other=new Promise(r=>{otherFinish=r})
+        const ready=new Promise(r=>{until=r})
+        const unexpected=[]
+        const before=e.bus.connected
+        eQ.wait=(ms,signal)=>{
+          ++waits
+          if(task==='second' && waits===1)return Promise.resolve()
+          until()
+          signal?.addEventListener('abort',()=>abortCount++,{once:true})
+          return wait(15000,signal)
+        }
+        const run=()=>lRA(e,room,speaker,item,item.turnId,item.variant)
+          .catch(err=>unexpected.push(String(err)))
+        ywBurstRun(e,room,run,release)
+        const deadline=new Promise((_,reject)=>{
+          expired=setTimeout(()=>reject(Error(task+': room stayed busy during cancelled recall')),3500)
+        })
+        try {
+          if(task!=='before'){
+            await Promise.race([ready,deadline])
+            if(task==='parallel')ywBurstRun(e,room,()=>other)
+            // Other rooms and unrelated events do not release a live turn.
+            e.bus.publish({type:'inbox_read',conversationId:move.to})
+            e.bus.publish({type:'inbox_read',conversationId:room})
+            if(!ywRoomBusy(e,room)||abortCount)throw Error('released a live generation')
+            if(task==='reply')add('user','好')
+            else if(task==='edit')pa(e,item.id,'改到下午',{edited:true})
+            else if(task==='delete'){
+              const res=await fetch('/api/messages/'+encodeURIComponent(item.id),{method:'DELETE'})
+              if(!res.ok || !db.get("SELECT deleted_at FROM messages WHERE id=?",item.id).deleted_at)
+                throw Error('fixture deletion did not commit')
+            }
+            else await read()
+          }
+          await Promise.race([start,deadline])
+          if(task==='parallel'){
+            if(!ywRoomBusy(e,room))throw Error('cancelled an unrelated generation')
+            otherFinish()
+            await other
+          }
+        } finally { clearTimeout(expired);otherFinish() }
+        if(unexpected.length)throw Error(unexpected[0])
+        const remaining=ywRoomBusy(e,room)
+        const restored=await local('/api/messages/'+move.note+'/unmove')
+        const n=db.get('SELECT COUNT(*) AS n FROM messages WHERE id=? AND conversation_id=?',msg.id,room).n
+        const recalled=!!JSON.parse(db.get('SELECT meta FROM messages WHERE id=?',item.id).meta).recalled
+        report[task]={waits,abortCount,remaining,restored:!!restored.ok,n,recalled,subscriptions:e.bus.connected-before}
+      }
+    } finally {eQ.wait=wait;e.rand=rand}
+    return report
+  })
+  for(const [task,entry] of Object.entries(locked)){
+    assert.deepEqual(entry,{waits:task==='before'?0:task==='second'?2:1,abortCount:task==='before'?0:1,
+      remaining:false,restored:true,n:1,recalled:task==='second',subscriptions:0},task)
+  }
+  console.log('✓ ended obsolete timers without unlocking another reply, restored messages via the channel API')
 
   const results=await page.evaluate(async()=>{
     const e=YWVecMemApp, {db}=e, {eQ,lRA,ea,UhA}=recallFixture;

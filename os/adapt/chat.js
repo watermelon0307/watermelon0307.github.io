@@ -1980,11 +1980,15 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     function preload(src, type) {
       if (document.head.querySelector('link[rel="preload"][href="'+src+'"]')) return;
       var link = document.createElement('link');
-      link.rel = 'preload'; link.as = type; link.href = src;
+      link.rel = 'preload'; link.as = type; link.fetchPriority = 'low'; link.href = src;
       document.head.appendChild(link);
     }
-    preload('wx.js', 'script');
-    styles.forEach(function (pair) { preload(pair[1], 'style'); });
+    // A disabled Home hint must not reappear here. The mount below
+    // requests the styles and renderer when the inbox actually needs them.
+    if (window.WarmthFluid?.policy?.preload !== false && !navigator.connection?.saveData) {
+      preload('wx.js', 'script');
+      styles.forEach(function (pair) { preload(pair[1], 'style'); });
+    }
     W.adapt('Main', function (inst) {
       // The shell waits up to 1.5s for the enhanced inbox. Don't create a
       // second copy of every row behind that splash. Restore the classic
@@ -2184,6 +2188,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       kit.then(() => { if (inst.__xpKit) root?.removeEventListener('click', earlyPhoto); });
       return controls;
     }
+
+    inst.__inboxControls=startControls;
 
     function scheduleVideoSweep() {
       const key='warmth.chat.vidsweep', owner=W.draftOwner();

@@ -365,3 +365,41 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   assert.deepEqual(broken({...probe,takeDirectory:true}),[lo+512]);
   console.log('✓ Dense page exclusions never hide matches, including captions and Unicode:',checks);
 }
+
+// A large dense import can reach the memory limit before the user types.
+// Only a complete, compatible directory may leave a speculative worker.
+// Never use a later batch as if the text from the first batch were present.
+{
+  const range={lo:1,hi:100000};
+  const first=worker();
+  const setup=engine=>{
+    let status;
+    for (let page=0;page<8;page++) {
+      const rows=Array.from({length:512},(_,j)=>'T'+(page===0 && !j ? '最早一則' : '甲乙丙丁')+'a'.repeat(142));
+      status=engine({...compact(rows,rows.map((_,i)=>1+page*512+i)),bounded:true,
+        prepareBlocks:true,range:page===0?range:undefined});
+      assert.equal(status.visible,512);
+    }
+    assert.equal(status.blocksOnly,true);
+    assert.equal(status.limited,false);
+  };
+  setup(first);
+  const query={needle:'最早一則',includeCaption:false};
+  const next=first({...compact(['T第九頁','L'],[4097,4098]),bounded:true,probe:query});
+  assert.equal(next.blocksOnly,true);
+  assert.equal(first(query),null);
+  const directory=structuredClone(first({finishBlocks:true}));
+  assert.deepEqual(Object.keys(directory).sort(),['bits','format','hi','lo']);
+  assert.equal(directory.bits.byteLength,4096*Math.ceil(range.hi/512));
+  const filtered=blocks.exclusions(directory,query.needle);
+  assert.equal(filtered[0],0);
+  assert.equal(filtered[5],1);
+  assert.equal(filtered[8],0);
+  assert.equal(first({finishBlocks:true}),null);
+  const failed=worker();
+  setup(failed);
+  assert.equal(failed({...compact(['Tbad'],[4097,4098]),bounded:true}),false);
+  assert.equal(failed({finishBlocks:true}),null);
+  assert.equal(failed(query),null);
+  console.log('✓ A worker preparing a large picker never returns partial text, rowids or a failed directory');
+}

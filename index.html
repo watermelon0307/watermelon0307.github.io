@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-30-v11030-sora" />
+    <meta name="yw-build" content="2026-12-30-v11031-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=e8a3c4340fbe885a96ef";
+      entry.href = "./index.app.js?v=8a25ad10baacbfdd9205";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1124,7 +1124,7 @@
     // file is already in Cache Storage. Only repair failed, public desktop
     // tags. No reload, replay of application requests or new writer.
     (function () {
-      const desktopPins={"./os/tasks.js":"f8defa9958da5eb0121b14a58b408c76a716504298a1777d9ca23e8e5ab79adb","./os/fluid.js":"320f2212e04994728bd2b459351de9898a57f78473723ed0d708370c0c2cc9b2","./os/motion-engine.js":"b0172aba5a784218528b989d19a8dc5c95439218236e17da40c53568d8cb7488","./warmth-os.js":"944441e0cca0be91f9bcee0bddebcce6653f28a905a2f96f4f0fa1f5efe5fbb4","./os/link-api.js":"8b6c8410781f0bcb4c27aff512b4badcaffeed39ae0f5230fb5dc1d7a1632979","./os/link-guests.js":"f8f3dae9771503385243a245e93f29cb51207bc79395dc73a00b8af3f12ceac1","./os/chat-hud.js":"67f7b247b5703ba14b74aadc58781a220b603ba1b3eb5b012cb1e4f6b4ce7aca","./os/chat-tools.js":"255ae74a013859a80a05d178cb843d5332de4a7d9980ab43df6d069066154ee8","./yw-tutorial.js":"688ff7d593e16392e4b009babf1e7678e59544d1cffcf72088e745569da4a687","./os/island.js":"5e0ff8ac2f5cd4aa750d3c58614aa9a87ec14d8fcc0077f9251f798eb5c71fe9","./yw-quick-core.js":"811e7b65103d47977aec200f4ab39b968ad541424dff9d4184064868125835ee","./yw-quick.js":"59c243cc85746ad9210e82c7aff235f9c109631062015cdde87bac8d17399724","./os/island-skins.js":"e0e31ba9936737b86146ff520214a66097c3a89df8a638d913175719d0b764dd","./os/music-mini.js":"48c5e9d3669df5e7debc6c3055a2b474c39fa96f4ca9b5124f8719f1d1bee121","./os/tone-text.js":"87defdd6c8cff03e0027750e2704d5026547cec8a600ceab3e49350e9221181b","./os/notify-center.js":"d42d5cf7220d007c06d95236f79e28ae120fe63db56c73ae436d6bd7896d4dc6","./os/call-pill.js":"bb9ca1958bf6ac1352335ee2e8478de94efaeb32fd154504cb7c9c490365e233","./os/remote-link.js":"33f4039a25a55a226ce6970a82e266808a53588524e0a1660849b624a1084016","./os/phone-agent.js":"d3b1b05b3c8f47eded99dae7789eada6ad077f785d38a51427c406abded9080f"}; // offline desktop scripts
+      const desktopPins={"./os/tasks.js":"f8defa9958da5eb0121b14a58b408c76a716504298a1777d9ca23e8e5ab79adb","./os/fluid.js":"2df7e63eec32364985435cc4bf8103840a52488a880a36ca945032fd09b7f1bf","./os/motion-engine.js":"b0172aba5a784218528b989d19a8dc5c95439218236e17da40c53568d8cb7488","./warmth-os.js":"235f5e9e0f63a72836096f1612d4c1528be9da66ac22e0b0e667af5bbb6d8c01","./os/link-api.js":"8b6c8410781f0bcb4c27aff512b4badcaffeed39ae0f5230fb5dc1d7a1632979","./os/link-guests.js":"f8f3dae9771503385243a245e93f29cb51207bc79395dc73a00b8af3f12ceac1","./os/chat-hud.js":"67f7b247b5703ba14b74aadc58781a220b603ba1b3eb5b012cb1e4f6b4ce7aca","./os/chat-tools.js":"255ae74a013859a80a05d178cb843d5332de4a7d9980ab43df6d069066154ee8","./yw-tutorial.js":"688ff7d593e16392e4b009babf1e7678e59544d1cffcf72088e745569da4a687","./os/island.js":"5e0ff8ac2f5cd4aa750d3c58614aa9a87ec14d8fcc0077f9251f798eb5c71fe9","./yw-quick-core.js":"811e7b65103d47977aec200f4ab39b968ad541424dff9d4184064868125835ee","./yw-quick.js":"59c243cc85746ad9210e82c7aff235f9c109631062015cdde87bac8d17399724","./os/island-skins.js":"e0e31ba9936737b86146ff520214a66097c3a89df8a638d913175719d0b764dd","./os/music-mini.js":"48c5e9d3669df5e7debc6c3055a2b474c39fa96f4ca9b5124f8719f1d1bee121","./os/tone-text.js":"87defdd6c8cff03e0027750e2704d5026547cec8a600ceab3e49350e9221181b","./os/notify-center.js":"d42d5cf7220d007c06d95236f79e28ae120fe63db56c73ae436d6bd7896d4dc6","./os/call-pill.js":"bb9ca1958bf6ac1352335ee2e8478de94efaeb32fd154504cb7c9c490365e233","./os/remote-link.js":"33f4039a25a55a226ce6970a82e266808a53588524e0a1660849b624a1084016","./os/phone-agent.js":"d3b1b05b3c8f47eded99dae7789eada6ad077f785d38a51427c406abded9080f"}; // offline desktop scripts
       const lost=new Set();
       function failed(event) {
         const tag=event.target;
@@ -1534,7 +1534,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=e8a3c4340fbe885a96ef"></script>
+    <script type="module" src="./index.app.js?v=8a25ad10baacbfdd9205"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=3bbb2e619f84f9d15cb7" defer></script>

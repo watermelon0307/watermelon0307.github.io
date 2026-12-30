@@ -102,7 +102,46 @@ export async function verifyMany(page,frame,baseline){
     const rooms=Array.from({length:20},(_,i)=>pair(i+1));
     const request={v:1,rooms,q:'僅測試',kind:''};
     const state=WarmthFluid.snapshot();
+    // A single room can own the whole top 60. The normal conversation
+    // API has its own 50-line limit. SQL must not apply that here.
+    const [same,one]=await call({...request,q:'第 1 間 · '});
+    if(same!==200 || one.failed || one.hits.length!==60 ||
+        one.hits.some((h,i)=>h.slot!==0 || h.id!=='read_1_'+(150-i)))
+      throw Error('One room should supply all sixty previews');
     const stamp=db.get('SELECT created_at FROM messages WHERE id=?','read_1_150').created_at+50;
+    // Compare against a stable sort over visible fixture rows. Exercise
+    // a buried cutoff, a 384-row tie, a newer item in the last slot,
+    // reversal of slot order, a seal and an ineligible primary room.
+    const choices=[];
+    db.tx(()=>{
+      for(let n=1;n<=4;n++){
+        for(let i=0;i<870;i++){
+          const at=stamp-2000+(n===1?100:n===2?i<450?90:100:n===3?i<399?101:50:i===869?120:100);
+          const id='limit_'+n+'_'+i;
+          const hidden=n===3&&i<366;
+          const text=i%4!==0?'邊界樣本':'略過這行';
+          db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,meta) VALUES(?,?,?,'text',?,?,?)",
+            id,'room_'+n,'reader_'+n,text,at,hidden?'{"hidden":true}':'{}');
+          if(!hidden&&i%4!==0&&!(n===4&&i!==869))choices.push({n,at,i,id});
+        }
+      }
+      db.run("UPDATE conversations SET settings=? WHERE id='room_4'",JSON.stringify({sealAt:stamp-1900}));
+    });
+    for(const order of [[1,2,3,4],[4,3,2,1],[2,1,4,3]]){
+      const expected=choices.slice().sort((a,b)=>b.at-a.at||order.indexOf(a.n)-order.indexOf(b.n)||b.i-a.i).slice(0,60);
+      const [code,found]=await call({...request,rooms:order.map(pair),q:'邊界樣本'});
+      if(code!==200||found.failed||found.hits.length!==expected.length||
+         found.hits.some((h,i)=>h.id!==expected[i].id||order[h.slot]!==expected[i].n))
+        throw Error('Incorrect time or room boundary');
+    }
+    db.tx(()=>{
+      db.run("UPDATE conversations SET settings='{}' WHERE id='room_4'");
+      db.run("INSERT INTO conversations(id,type,title,members,settings,last_message_at,created_at) VALUES('covered','direct','',?,'{}',?,?)",
+        JSON.stringify(['reader_1']),stamp-5000,stamp-5000);
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES('covered_line','covered','reader_1','text','蓋住的對話',?)",stamp-5000);
+    });
+    const [seen,shadow]=await call({...request,rooms:[['covered','reader_1']],q:'蓋住'});
+    if(seen!==200 || shadow.failed!==1 || shadow.hits.length) throw Error('Shadowed room exposed');
     db.tx(()=>{
       for(let i=1;i<=20;i++) {
         db.run('INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,?,?,?,?,?)',
@@ -176,6 +215,6 @@ export async function verifyMany(page,frame,baseline){
   assert.deepEqual(result.epoch,result.stale);
   assert.deepEqual([result.fresh,result.revoked],[200,0]);
   assert.ok(result.reads>=10 && result.results>0 && result.clean);
-  console.log('✓ Read-only, newest-first, dates, captions, rejected rooms, hidden and recalled lines, profile and edit guards, private metrics');
+  console.log('✓ Read-only, top 60 in one room, long-room ties, seals and older rooms, newest-first, dates, captions, rejected rooms, hidden and recalled lines, profile and edit guards, private metrics');
   return timing;
 }

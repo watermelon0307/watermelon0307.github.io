@@ -89,6 +89,9 @@ export async function verify(page,build,restart){
   assert.equal(await picker.locator('.hl-pane input').inputValue(),'')
   assert.equal(await picker.locator('.hl-hit').count(),0)
   await picker.locator('.hl-close').click()
-  assert.equal(await page.evaluate(()=>navigator.onLine),false)
+  // WebKit's socket-drop fixture shuts down the entire loopback server
+  // while the system network indicator stays on. A browser-offline run
+  // must still report false. The driver separately checks the listener.
+  assert.equal(await page.evaluate(()=>navigator.onLine),process.env.OFFLINE_DROP_TEST==='1')
   return {verified:files.length}
 }

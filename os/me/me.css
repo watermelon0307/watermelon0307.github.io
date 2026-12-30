@@ -1,6 +1,14 @@
 /* 「我的」（os/Settings.dc.html）的外框：#sthub 首頁、#stmain 各分類。
    手機與直向平板：分類從右邊推進來蓋住首頁。橫向平板（#stroot.me-wide）：左邊清單、右邊內容。
    顏色一律用 kit.css 的變數，明暗與每種配色都成立。 */
+/* 只有「我的」載入這份樣式。縮小畫布後，瀏覽器仍會把外框
+   當作可捲動範圍。讓鍵盤焦點、搜尋定位只捲內容欄，不在點按途中
+   移動整張畫布。舊版不支援 clip 時仍沿用 bridge 的歸位處理。 */
+@supports (overflow: clip) {
+  body { overflow: clip; }
+  #stroot.wos-fit { overflow: clip !important; }
+}
+#stroot:not(.me-wide) #stmain { scroll-padding-block-start: 66px; }
 #stlayer { isolation: isolate; }
 #sthub, #stmain { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden auto; }
 #sthub { padding: 20px 16px 40px; }

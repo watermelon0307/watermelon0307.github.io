@@ -106,6 +106,29 @@ try {
   assert.equal(await search.inputValue(),'');
   assert.equal(await settings.evaluate(()=>reads.bodies),0);
   assert.equal(await voice(),2);
+  // On narrow phones a scroll-to-result must not shift the scaled canvas
+  // or move the sticky title over the recovery button.
+  await page.setViewportSize({width:320,height:686});
+  await settings.waitForFunction(()=>Math.abs(document.querySelector('#stroot').getBoundingClientRect().width-320)<1);
+  const draft=settings.locator('[data-wos=localdraft]');
+  const fixed=await draft.evaluate(async el=>{
+    const root=document.querySelector('#stroot');
+    el.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+    const top=el.getBoundingClientRect().top;
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const bar=document.querySelector('.sh-bar').getBoundingClientRect(),r=el.getBoundingClientRect();
+    return [root.scrollTop,root.scrollLeft,document.body.scrollTop,document.body.scrollLeft,
+      Math.abs(top-r.top)<1,r.top>=bar.bottom-1,bar.top>=-1];
+  });
+  assert.deepEqual(fixed,[0,0,0,0,true,true,true]);
+  await draft.tap();
+  const dialog=settings.locator('dialog.yw-recovery[open]');
+  await dialog.waitFor();
+  await dialog.getByRole('button',{name:'關閉',exact:true}).tap();
+  await dialog.waitFor({state:'detached'});
+  assert.equal(await settings.evaluate(()=>reads.bodies),0);
+  await settings.locator('.sh-back').tap();
+  await hub.locator('input').waitFor({state:'visible'});
   assert.deepEqual(errors,[]);
   console.log('Settings resume, section links, search, old draft isolation and scroll passed');
 } finally {

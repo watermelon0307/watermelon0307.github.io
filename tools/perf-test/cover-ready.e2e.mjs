@@ -47,7 +47,14 @@ try {
     },when);
     assert.ok(step.gap,'Reached deferred uncover while Home was being shown');
     await stable(0);
-    await page.waitForTimeout(350);
+    // Wait for the actual reveal and two paint opportunities in Home. A
+    // software compositor can deliver even a native frame after 350 ms.
+    // Don't wait for framesRun itself: loss or duplication must fail below.
+    await home.waitForFunction(n=>reveals>n,step.counts[0],{polling:50,timeout:5000});
+    await home.evaluate(()=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Home frame queue did not resume')),5000);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{ clearTimeout(timer); resolve(); }));
+    }));
     const result=await home.evaluate(when=>{
       if(when==='after')frameElement.dispatchEvent(new top.Event('load'));
       const cls=document.documentElement.classList;
