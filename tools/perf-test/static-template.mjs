@@ -4,7 +4,7 @@ import { readFileSync,readdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 const files = readdirSync('os').filter(f=>f.endsWith('.dc.html') &&
-  readFileSync('os/'+f,'utf8').includes('<script src="lib/dc-runtime.js" data-dc-static>')).map(f=>f.split('.')[0])
+  /<script(?: defer)? src="lib\/dc-runtime\.js" data-dc-static>/.test(readFileSync('os/'+f,'utf8'))).map(f=>f.split('.')[0])
 assert.ok(['Home','Main','Settings','FirstChat'].every(app=>files.includes(app)))
 const runtime = readFileSync('os/lib/dc-runtime.js','utf8')
 const marker = 'Vn(),Kn().then(Xn)'

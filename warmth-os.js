@@ -5627,6 +5627,13 @@
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
     pageFile,
     pageName: (p) => nameOf(p, String(p || "")),
+    // Only an actual app window may enter a user-initiated local sample.
+    // Never put a custom label, frame title or URL in the results.
+    diagnosticApp(frame) {
+      const w = wins.find(x=>x.frame===frame) || warm.get(frame.closest('.wos-win')?.dataset.page);
+      if (!w || w.frame!==frame || w.unloaded) return null;
+      return Object.prototype.hasOwnProperty.call(NAMES,w.page) ? NAMES[w.page] : '其他應用';
+    },
     // 主畫面的 App 清單（A 表：[{page, file, name, keys}]）：決定哪些 App 可以放進虛擬桌面、工作區、啟動還原（os/home-library.js 交過來）
     setAppCatalog: (list) => setAppCatalog(list),
     // Use the launcher's visible catalog, including local renames. Neither

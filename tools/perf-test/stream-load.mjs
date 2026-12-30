@@ -321,7 +321,30 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   assert.ok(cached, "offscreen stream did not retain the latest preview");
   const region=await mf.locator('#msglist').boundingBox();
   const x=region.x+region.width/2,y=region.y+region.height/2;
-  if(!touch)await p.mouse.move(x,y);
+  if(!touch){
+    // Input may target a covering layer, or scroll may have reached the
+    // element and then snapped back. Diagnose those failures separately.
+    await mf.evaluate(()=>{
+      const el=document.getElementById('msglist');
+      const counts=loadStats.wheel={received:0,inList:0,up:0,scrolls:0};
+      function observe(event){
+        if(!event.isTrusted)return;
+        counts.received++;
+        if(!el.contains(event.target))return;
+        counts.inList++;
+        if(event.deltaY<0)counts.up++;
+      }
+      const scroll=()=>counts.scrolls++;
+      window.addEventListener('wheel',observe,{capture:true,passive:true});
+      el.addEventListener('scroll',scroll,{passive:true});
+      window.stopWheelProbe=()=>{
+        window.removeEventListener('wheel',observe,true);
+        el.removeEventListener('scroll',scroll);
+        delete window.stopWheelProbe;
+      };
+    });
+    await p.mouse.move(x,y);
+  }
   else await mf.evaluate(()=>{
     const el=document.getElementById('msglist');
     loadStats.gestures={starts:0,ends:0,moves:0,scrolls:0,furthest:0,stops:0,completed:0};
@@ -357,7 +380,16 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     await p.waitForTimeout(24);
   }
   await mark('settling');
-  await mf.waitForFunction(()=>!WOS.chatScroll.atLatest()&&WOS.chatScroll.state().gap>250);
+  try{
+    await mf.waitForFunction(()=>!WOS.chatScroll.atLatest()&&WOS.chatScroll.state().gap>250);
+  }catch(error){
+    console.error('Scroll input at timeout',await mf.evaluate(()=>({
+      input:loadStats.wheel||loadStats.gestures,scroll:WOS.chatScroll.state()
+    })).catch(()=>null));
+    throw error;
+  }finally{
+    if(!touch)await mf.evaluate(()=>window.stopWheelProbe?.()).catch(()=>{});
+  }
   const anchor=await mf.evaluate(async()=>{
     // A flick can coast for longer than 60 frames. A moving row must
     // never be silently accepted as the fixed point for later app updates.

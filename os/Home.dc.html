@@ -8,16 +8,16 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Home"></script>
-<script src="icons.js"></script><script src="desk.js"></script><!-- 桌面目錄：可以放上桌面的 App 與捷徑、預設排列 -->
-<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
-<script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
-<script src="home-library.js"></script>
-<script src="home-sticky.js"></script>
+<script defer src="icons.js"></script><script defer src="desk.js"></script><!-- 桌面目錄：可以放上桌面的 App 與捷徑、預設排列 -->
+<script defer src="adapters.js"></script><script defer src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
+<script defer src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
+<script defer src="home-library.js"></script>
+<script defer src="home-sticky.js"></script>
 <!-- 日程和琴譜由 syncWidgetModules 依實際佈局載入。 -->
-<script src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
-<script src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
-<script src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用中心可以裝、自己做；沒開就什麼都不畫） -->
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script defer src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
+<script defer src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
+<script defer src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用中心可以裝、自己做；沒開就什麼都不畫） -->
+<script defer src="lib/dc-runtime.js" data-dc-static></script>
 </head>
 <body>
 <template id="home-phone-row">
@@ -32,7 +32,7 @@
             <button type="button" data-phone-call style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: color-mix(in srgb, var(--wk-ok) 14%, transparent); color: var(--wk-ok); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 25%, transparent)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
           </div>
 </template>
-<x-dc>
+<x-dc hidden>
 <helmet>
 <style>
 body{margin:0}
