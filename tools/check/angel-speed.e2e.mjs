@@ -172,8 +172,29 @@ await withAngel(
     assert.ok((await assets(stars)).includes('picker.mjs'));
     await page.evaluate(() => WarmthOS.back());
     await stars.locator('.st-hero').waitFor();
+    // Sheet teardown removes its children. The next toast must reuse the
+    // original live region, and a late dismiss must not clear the new alert.
+    assert.ok(
+      await stars.evaluate(async () => {
+        const { toast } = await import('./social/ui.mjs');
+        const dialog = document.querySelector('dialog');
+        const region = document.getElementById('toast');
+        dialog.showModal();
+        const dismiss = toast('已複製');
+        const inside = dialog.contains(region);
+        const closed = new Promise((done) => dialog.addEventListener('close', done, { once: true }));
+        dialog.close();
+        await closed;
+        const clear = toast('已儲存');
+        dismiss();
+        const visible =
+          region.isConnected && region.classList.contains('show') && region.textContent === '已儲存';
+        clear();
+        return inside && visible && !region.classList.contains('show');
+      }),
+    );
     await back();
-    console.log('✓ 興趣星球不預載編輯器，字典下載中斷後可重試並保留原有聊天頁');
+    console.log('✓ 興趣星球按需載入編輯器，字典中斷後可重試，關閉面板後仍能顯示通知');
 
     await list.locator('.wx-scroll').evaluate((el) => {
       el.scrollTop = el.scrollHeight;

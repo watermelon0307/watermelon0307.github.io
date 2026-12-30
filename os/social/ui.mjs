@@ -95,9 +95,11 @@ export function form(field, label, fn) {
   };
   return f;
 }
-let timer;
+// Modules can load before the DOM. Keep the same notification even after
+// closing a sheet detaches all of its children, including the live region.
+let timer, toastBox;
 export function toast(message) {
-  const toastBox = document.querySelector('#toast');
+  toastBox ??= document.querySelector('#toast');
   const dlg = document.querySelector('dialog');
   (dlg.open ? dlg : document.querySelector('#social')).append(toastBox);
   toastBox.textContent = message;
