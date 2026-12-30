@@ -37,6 +37,9 @@ try{
   // 程式啟動後只會傳回清單裡的靜態檔案，不讀使用者放在同一資料夾的備份。
   writeFileSync(join(cwd,'chizu','local.json'),'{}');
   server=spawn(process.execPath,['start.mjs','0'],{cwd,stdio:['ignore','pipe','inherit']});
+  let terminal='';
+  server.stdout.setEncoding('utf8');
+  server.stdout.on('data',line=>{terminal+=line;});
   const first=await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('無法啟動');})]);
   const base=String(first[0]).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
   assert.ok(base);
@@ -168,6 +171,17 @@ try{
     await p.locator('html[data-ready]').waitFor({state:'attached'});
     await p.goto(base+'/chizu/#/ledger');
     await p.locator('.le-balance').getByText(/¥270/).first().waitFor();
+    // 在關閉伺服器或離線後，從啟動器列出的兩個網址分別冷啟動。
+    const scan=base+'/chizu/?sw#/scan',stitch=scan+'?tool=stitch';
+    const lines=terminal.split(/\r?\n/);
+    assert.ok(lines.some(s=>s.includes('影像工具')&&s.endsWith(scan)));
+    assert.ok(lines.some(s=>s.includes('長圖拼接')&&s.endsWith(stitch)));
+    for(const [address,selector] of [[scan,'.im-stitch'],[stitch,'.ls-start']]){
+      await p.goto('about:blank');
+      await p.goto(address);
+      await p.locator(selector).waitFor();
+    }
+    console.log('✓ 影像工具與長圖拼接兩個本機網址均可離線直接開啟');
     assert.deepEqual(foreign,[]);assert.deepEqual(errors,[]);
     await ctx.close();
   });

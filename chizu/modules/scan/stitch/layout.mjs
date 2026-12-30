@@ -147,6 +147,22 @@ export function dimensions(doc){
   return {...art,items:doc.items,free:doc.mode==='free',left,top,width,height,space,rim,style:doc.style};
 }
 
+// 遮罩、底色、銳化不改變切點對應的像素。即使輸出尺寸相同，換圖、改裁切、
+// 排序或改接縫後也要逐層核對。只比對座標和 Blob 引用，不讀取圖片。
+export function sameLayout(before,after){
+  if(before.items.length!==after.items.length||!before.items.every((item,i)=>{
+    const next=after.items[i];
+    return item===next||item.blob===next.blob&&imageKey(item)===imageKey(next);
+  }))return false;
+  const a=dimensions(before),b=dimensions(after);
+  const same=(r,s)=>r.x===s.x&&r.y===s.y&&r.w===s.w&&r.h===s.h;
+  return a.width===b.width&&a.height===b.height&&a.left===b.left&&a.top===b.top&&
+    a.layers.length===b.layers.length&&a.layers.every(({index,full,clip},i)=>{
+      const layer=b.layers[i];
+      return layer.index===index&&same(full,layer.full)&&same(clip,layer.clip);
+    });
+}
+
 // 每一步只儲存幾何狀態和不可變 Blob 的引用，不複製圖片、不把每一幀拖曳加入歷史。
 export const history=(doc=blank(),saved=null)=>({doc,past:null,future:null,saved,dirty:false});
 export function move(state,op){

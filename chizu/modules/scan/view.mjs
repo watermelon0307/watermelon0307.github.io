@@ -1,6 +1,6 @@
 import {html,useState,useRef,useMemo,useLayoutEffect,useEffect} from '../../core/lib.mjs';
 import {lang} from '../../core/lang.mjs';
-import {Page,Btn,Icon,IconBtn,confirm,pickFiles,sheet,hasLayer,inField,loadCSS} from '../../core/ui.mjs';
+import {Page,Btn,Icon,IconBtn,ReloadBtn,confirm,pickFiles,sheet,hasLayer,inField,loadCSS} from '../../core/ui.mjs';
 import {me} from '../../core/account.mjs';
 import {usePane,useBare,split} from '../../core/router.mjs';
 import {draftKey} from '../../core/workspace.mjs';
@@ -19,17 +19,34 @@ export default function Scan({query={}}){
   return query.tool==='stitch'?html`<${LongStitch} token=${query.from}/>`:html`<${ScanPage} output=${query.tool==='pages'}/>`;
 }
 
+// 載入重試只改靜態模組的版本參數。成功前不取用一次性交接的圖片。
+let editor,attempt=0;
+function loadEditor(){
+  if(!editor){
+    const url=new URL('./stitch/view.mjs',import.meta.url);
+    if(attempt)url.searchParams.set('retry',attempt);
+    editor=import(url.href).catch(e=>{editor=null;attempt++;throw e;});
+  }
+  return Promise.all([editor,loadCSS(new URL('./stitch/style.css',import.meta.url).href)]);
+}
 function LongStitch({token}){
-  const pane=usePane(),[page,show]=useState(null),[issue,warn]=useState('');
+  const pane=usePane(),[page,show]=useState(null),[issue,warn]=useState(false),[tries,retry]=useState(0);
   useEffect(()=>{
     let live=true;
-    Promise.all([import('./stitch/view.mjs'),loadCSS(new URL('./stitch/style.css',import.meta.url).href)])
-      .then(([module])=>{if(live)show(module);},()=>{if(live)warn('無法打開長圖拼接，請重新整理。');});
+    loadEditor().then(([module,style])=>{
+      if(!live)return;
+      if(style?.type==='error')warn(true);
+      else show(module);
+    },()=>{if(live)warn(true);});
     return ()=>{live=false;};
-  },[]);
+  },[tries]);
   if(page)return html`<${page.default} token=${token}/>`;
   return html`<${Page} title="長圖拼接" back=${()=>pane.go('#/scan')}>
-    <small role="status">${issue||'載入中…'}</small>
+    ${issue?html`<div class="im-line">
+      <small role="alert">無法打開長圖拼接。</small>
+      <${Btn} icon="arrow-clockwise" onClick=${()=>{warn(false);retry(n=>n+1);}}>再試一次</${Btn}>
+      ${tries>0&&html`<${ReloadBtn} kind="plain">重新載入整頁</${ReloadBtn}>`}
+    </div>`:html`<small role="status">載入中…</small>`}
   </${Page}>`;
 }
 function ScanPage({output}){

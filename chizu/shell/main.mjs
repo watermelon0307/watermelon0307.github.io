@@ -144,7 +144,16 @@ effect(() => {
   const { id, path, query } = route.value;
   if (fastViews.has(id)) return prepareStart(id);
   // 從餘溫開備忘錄時只需便箋，等到查看筆記清單或內文才下載編輯工具。
-  if (id === 'notes' && !path.length && query.view === 'memo') return;
+  if (id === 'notes' && !path.length && query.view === 'memo') {
+    if (prepared.has('memo') || prepared.has('notes')) return;
+    prepared.add('memo');
+    // 便箋的樣式和資料轉換本來就要載入。趁讀取資料庫時先取得，
+    // 模組註冊和資料讀寫仍由原本的啟動流程管理。
+    loadCSS(new URL('../modules/notes/style.css', import.meta.url).href);
+    preload('modules/notes', ['module', 'changes']);
+    preload('fmt', ['md', 'md-read', 'md-write', 'blocks', 'inline']);
+    return;
+  }
   if (id === 'notes' && path[0] && path[0] !== 'folder' && !prepared.has('editor')) {
     prepared.add('editor');
     preload('modules/notes', ['page']);

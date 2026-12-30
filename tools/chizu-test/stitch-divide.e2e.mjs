@@ -11,9 +11,9 @@ await withBrowser(async({open})=>{
   const tap=(name,from)=>button(name,from).click();
   const input=(label,from=view)=>from.getByRole('spinbutton',{name:label,exact:true});
   const set=async n=>{
-    const at=input('位置');await at.fill(String(n));await at.press('Enter');
+    const at=input('切點');await at.fill(String(n));await at.press('Enter');
   };
-  const pos=async()=>Number(await input('位置').inputValue());
+  const pos=async()=>Number(await input('切點').inputValue());
   const ready=async()=>desk.locator('.ls-art canvas:not([hidden])').first().waitFor();
   const split=async()=>{
     await tap('分段預覽',form);
@@ -44,12 +44,37 @@ await withBrowser(async({open})=>{
   await p.locator('.im-stitch').click();
   await desk.locator('.ls-start,.ls-stage').first().waitFor();
   assert.equal(await p.evaluate(()=>window.pasteHandled),true);
+  // 自由排版時先看整體，進分段編輯則應對準第一個切點，不能把整張縮成一條。
+  await ready();await tap('自由',desk);await ready();await tap('儲存',desk);
+  await input('分段高度',form).fill('15');
+  await split();
+  assert.ok(parseFloat(await button('符合視窗').innerText())>50);
+  assert.equal(await view.locator('.ls-joint').count(),123);
+  assert.equal(await view.locator('.ls-joint span:visible').count(),1);
+  const portrait=p.viewportSize();
+  await p.setViewportSize({width:667,height:375});
+  // 橫放時讓分段控制和圖並排。旋轉不能重設草稿或分界。
+  await p.waitForFunction(()=>{
+    const box=s=>document.querySelector(s)?.getBoundingClientRect();
+    const stage=box('.ls-divide .ls-stage'),keys=box('.ls-divide-keys');
+    return stage?.height>120&&keys?.left>=stage.right;
+  });
+  assert.deepEqual(await overflow(p),[]);
+  await tap('下一個');assert.equal(await pos(),30);
+  await tap('取消');await view.waitFor({state:'detached'});
+  await p.keyboard.press('Escape');await form.waitFor({state:'detached'});
+  const stage=await desk.locator('.ls-stage').boundingBox(),params=await desk.locator('.ls-drawer').boundingBox();
+  assert.ok(stage.height>170&&stage.x+stage.width<=params.x+1,JSON.stringify({stage,params}));
+  await p.setViewportSize(portrait);
+  await p.waitForFunction(()=>document.querySelector('.ls-page .ls-drawer')?.getBoundingClientRect().y>
+    document.querySelector('.ls-page .ls-stage')?.getBoundingClientRect().y);
+  await tap('復原',desk);
   await ready();await tap('隱私',desk);await tap('套用',desk);await ready();
   await tap('儲存',desk);
   const source=await download('PNG');
   await split();
   await tap('新增分界');assert.ok(await pos()>0);
-  await tap('移除分界');await input('位置').waitFor({state:'hidden'});
+  await tap('移除分界');await input('切點').waitFor({state:'hidden'});
   await tap('取消');await view.waitFor({state:'detached'});
   assert.equal(await input('分段高度',form).inputValue(),'');
   await input('分段高度',form).fill('260');
@@ -65,6 +90,11 @@ await withBrowser(async({open})=>{
   assert.ok(changed>260&&changed<520,String(changed));
   await tap('復原');assert.equal(await pos(),260);
   await tap('重做');assert.equal(await pos(),changed);
+  const row=button('上下分界 1');
+  await row.press('Shift+ArrowDown');assert.equal(await pos(),changed+10);
+  await row.press('Control+z');assert.equal(await pos(),changed);
+  await row.press('Meta+Shift+z');assert.equal(await pos(),changed+10);
+  await row.press('Meta+z');assert.equal(await pos(),changed);
   await tap('吸附留白');
   await button('套用分段').click({trial:true});
   assert.ok(Math.abs(await pos()-changed)<=60);
@@ -119,7 +149,19 @@ await withBrowser(async({open})=>{
   await tap('高清',form);await split();assert.equal(await pos(),432);
   await tap('取消');await view.waitFor({state:'detached'});
   await tap('原始畫質',form);
-  await p.keyboard.press('Escape');await form.waitFor({state:'detached'});
+  const back=async()=>{await p.keyboard.press('Escape');await form.waitFor({state:'detached'});};
+  await back();
+  // 最後才補遮罩和外觀，先前選的切點不能消失。分段結果可獨立撤銷，不重置原圖。
+  await tap('隱私',desk);await tap('套用',desk);await ready();
+  await tap('外觀',desk);
+  const appearance=p.locator('.ls-form').filter({has:p.locator('.ls-colors')});
+  await tap('文字銳化',appearance);await tap('套用',appearance);
+  await appearance.waitFor({state:'detached'});
+  await tap('儲存',desk);await button('重設分段',form).waitFor();
+  assert.match(await form.innerText(),/10 段 · ZIP/);
+  await split();assert.equal(await pos(),288);
+  await tap('取消');await view.waitFor({state:'detached'});
+  await tap('重設分段',form);await back();await tap('復原',desk);
   await tap('儲存',desk);await button('重設分段',form).waitFor();
   await tap('PDF',form);
   const pdf=await download('PDF');
@@ -132,6 +174,11 @@ await withBrowser(async({open})=>{
   await tap('儲存草稿',form);await tap('儲存草稿',p.locator('.cz-ask'));
   await form.getByText('已儲存草稿',{exact:true}).waitFor();
   await tap('重設分段',form);
+  assert.equal(await input('分段高度',form).inputValue(),'');
+  await back();await tap('復原',desk);await tap('儲存',desk);
+  await button('重設分段',form).waitFor();
+  assert.match(await form.innerText(),/10 段 · PDF/);
+  await back();await tap('重做',desk);await tap('儲存',desk);
   assert.equal(await input('分段高度',form).inputValue(),'');
   await p.reload();await desk.locator('.ls-start').waitFor();
   await tap('草稿與相簿',desk);
@@ -146,5 +193,5 @@ await withBrowser(async({open})=>{
   await p.locator('.im-thumb').nth(9).waitFor();
   assert.equal(await p.locator('.im-thumb').count(),10);
   assert.deepEqual(requests,[]);assert.deepEqual(p.errors,[]);
-  console.log('✓ 首幀貼上、分段預覽、拖動、手動切點、吸附留白、復原、取消、縮放、草稿還原、兩欄五列每個像素吻合、PDF 10 頁及讀字交接');
+  console.log('✓ 首幀貼上、分段預覽、拖動、手動切點、吸附留白、鍵盤微調、橫直切換、復原、取消、縮放、遮罩保留分段、草稿還原、兩欄五列每個像素吻合、PDF 10 頁及讀字交接');
 });

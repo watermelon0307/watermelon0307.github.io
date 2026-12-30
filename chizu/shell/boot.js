@@ -78,33 +78,67 @@
       else { link.rel = 'preload'; link.as = 'image'; }
       document.head.appendChild(link);
     });
-    // WebKit 重新整理後可能沿用失敗的模組預載。重試時先更新同源入口的快取，
-    // 成功後再從原網址重建模組圖，保留捷徑、分享參數與分頁。
-    window.addEventListener('error', function (e) {
-      if (e.target?.tagName !== 'SCRIPT' || e.target.src !== new URL('shell/main.mjs', location.href).href) return;
-      var view = document.querySelector('#app > .le-start');
-      if (!view) return;
-      var entry = e.target.src;
-      view.textContent = '小金庫尚未載入，請確認連線。';
-      var again = document.createElement('button');
-      again.type = 'button'; again.textContent = '重新載入';
-      again.onclick = async function () {
-        if (again.disabled) return;
-        again.disabled = true; again.textContent = '正在重新連線…';
-        var controller = new AbortController();
-        var timeout = setTimeout(function () { controller.abort(); }, 15000);
-        try {
-          var response = await fetch(entry, { cache: 'reload', signal: controller.signal });
+  }
+  // 只有入口的整份模組圖載入失敗才會走到這裡。功能頁已開啟後不重載，以免覆蓋正在編輯的內容。
+  window.addEventListener('error', function (e) {
+    if (e.target?.tagName !== 'SCRIPT' || e.target.src !== new URL('shell/main.mjs', location.href).href) return;
+    var view = document.querySelector('#app > .le-start');
+    if (!view || d.hasAttribute('data-old') || view.hasAttribute('data-failed')) return;
+    view.dataset.failed = '';
+    var entry = e.target.src, root = new URL('../', entry).href;
+    var key = /^(ja|ko|en)\b/i.exec(l || navigator.language || '')?.[1].toLowerCase();
+    var wallet = d.hasAttribute('data-ledger-launch');
+    var labels = {
+      en: ["Couldn't open Chizu.", "Couldn't open Cheese Money.", 'Reload', 'Reconnecting…'],
+      ja: ['チーズーを開けませんでした。', 'お財布を開けませんでした。', '再読み込み', '再接続中…'],
+      ko: ['치즈를 열 수 없어요.', '지갑을 열 수 없어요.', '새로고침', '다시 연결 중…']
+    }[key] || (d.lang === 'zh-Hans' ?
+      ['芝芝尚未载入，请确认连接。', '小金库尚未载入，请确认连接。', '重新载入', '正在重新连接…'] :
+      ['芝芝尚未載入，請確認連線。', '小金庫尚未載入，請確認連線。', '重新載入', '正在重新連線…']);
+    view.textContent = labels[wallet ? 1 : 0];
+    var again = document.createElement('button'), auto;
+    again.type = 'button'; again.textContent = labels[2];
+    view.appendChild(again);
+    // 只重取這次載入時已經請求、確知暫時失敗的本站程式，不參考路由參數或使用者輸入。
+    function missing() {
+      var broken = new Set();
+      for (var r of performance.getEntriesByType('resource')) {
+        if (broken.size >= 4) break;
+        if (![500,502,503,504].includes(r.responseStatus) || !r.name.startsWith(root)) continue;
+        if (/^(?:vendor|core|shell|lang|modules)\/[\w/-]+\.mjs$/.test(r.name.slice(root.length))) broken.add(r.name);
+      }
+      return broken;
+    }
+    var visible = function () { return view.isConnected && !d.hasAttribute('data-ready'); };
+    // WebKit 重新整理時可能沿用失敗的預載。先更新快取，取回後再從原網址載入。
+    async function retry() {
+      clearTimeout(auto);
+      if (again.disabled || !visible()) return;
+      again.disabled = true; again.textContent = labels[3];
+      var controller = new AbortController();
+      var timeout = setTimeout(function () { controller.abort(); }, 15000);
+      try {
+        var files = missing();
+        files.add(entry);
+        await Promise.all(Array.from(files, async function (url) {
+          var response = await fetch(url, { cache: 'reload', signal: controller.signal, mode: 'same-origin' });
           if (!response.ok) throw Error();
           await response.arrayBuffer();
-          location.reload();
-        } catch (err) {
-          again.disabled = false; again.textContent = '重新載入'; again.focus();
-        } finally { clearTimeout(timeout); }
-      };
-      view.appendChild(again);
-    }, true);
-  }
+        }));
+        if (visible()) location.reload();
+      } catch (err) {
+        controller.abort();
+        again.disabled = false; again.textContent = labels[2]; again.focus();
+      } finally { clearTimeout(timeout); }
+    }
+    again.onclick = retry;
+    // 只在新開啟的頁面嘗試一次。重新整理、返回和離線都由使用者決定。
+    if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+      auto = setTimeout(function () {
+        if (visible() && navigator.onLine && missing().size) retry();
+      }, 800);
+    }
+  }, true);
   try { if (window.top !== window) d.dataset.framed = ''; } catch (e) { d.dataset.framed = ''; }
   // 太舊的瀏覽器：照實說，不要留一片空白
   if (!('noModule' in document.createElement('script')) || !window.indexedDB || !CSS.supports('color', 'color-mix(in srgb, red, blue)') || !CSS.supports('container-type', 'inline-size')) d.dataset.old = '';

@@ -1,5 +1,5 @@
 import {html,useRef,useState,useLayoutEffect} from '../../../core/lib.mjs';
-import {Btn,IconBtn,sheet} from '../../../core/ui.mjs';
+import {Btn,IconBtn,inField,sheet} from '../../../core/ui.mjs';
 import {ArrowSet,Step} from './tools.mjs';
 import {Preview,Handle} from './viewport.mjs';
 import {guard} from './analyse.mjs';
@@ -44,6 +44,12 @@ function Editor({art,out,initial,live,close}){
     to.push(state);
     go(from.pop());
   }
+  function hotkey(e){
+    if(busy||e.defaultPrevented||e.isComposing||e.altKey||inField(e.target))return;
+    if(!(e.ctrlKey||e.metaKey)||!/^[zy]$/i.test(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    undo(e.shiftKey||e.key.toLowerCase()==='y');
+  }
   function add(){
     const point=center.current?.();
     try{
@@ -72,6 +78,10 @@ function Editor({art,out,initial,live,close}){
       const position=y?{top:at*k}:{left:at*k};
       if(a!==axis||pan)return html`<i key=${a+i} class=${'ls-guide '+(y?'v':'h')}
         style=${y?{top:at*k+'px'}:{left:at*k+'px'}}></i>`;
+      // 切點太密時只讓選中、拖曳或鍵盤聚焦的一條顯示數字，保留其他切點的操作。
+      const lines=grid[a];
+      const gap=Math.min(i>1?at-lines[i-1]:Infinity,i<lines.length-2?lines[i+1]-at:Infinity);
+      const tight=!on&&(gap*k<40||(y?art.width:art.height)*scale<64);
       const select=()=>go(pick(grid,a,i));
       const nudge=e=>{
         if(busy||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -83,7 +93,7 @@ function Editor({art,out,initial,live,close}){
       };
       return html`<${Handle} key=${a+i} kind=${a} position=${position} interaction=${interaction}
         label=${(y?'上下分界 ':'左右分界 ')+i} disabled=${busy}
-        name=${'ls-joint '+(y?'v':'h')+(on?' on':'')}
+        name=${'ls-joint '+(y?'v':'h')+(on?' on':tight?' tight':'')}
         onKeyDown=${nudge} onPick=${select} onDrop=${(dx,dy)=>commit(pick(moved(grid,a,i,at+(y?dy:dx)/k),a,i),false)}>
         <span>${i}</span>
       </${Handle}>`;
@@ -94,28 +104,30 @@ function Editor({art,out,initial,live,close}){
     <${IconBtn} size="s" n="undo-2" label="復原" disabled=${busy||!past.length} onClick=${()=>undo(false)}/>
     <${IconBtn} size="s" n="redo-2" label="重做" disabled=${busy||!future.length} onClick=${()=>undo(true)}/>
   </div>`;
-  return html`<div class="ls-form ls-divide">
+  return html`<div class="ls-form ls-divide" onKeyDown=${hotkey}>
     <${Preview} art=${art} live=${active} warn=${warn} aim=${aim} center=${center}
       header=${header} tool="parts" layer=${layer}/>
-    <div class="ls-line">
-      ${['y','x'].map(a=>html`<button type="button" class="ls-option" disabled=${busy} aria-pressed=${a===axis}
-        onClick=${()=>go(pick(grid,a,1))}>${a==='y'?'上下分割':'左右分割'}</button>`)}
-      <span class="ls-fill"></span>
-      <${IconBtn} size="s" n="plus" label="新增分界" disabled=${busy} onClick=${add}/>
-      <${IconBtn} size="s" n="trash" label="移除分界" disabled=${busy||!bound} onClick=${remove}/>
-    </div>
-    ${bound?html`<div class="ls-line">
-      <${ArrowSet} label="分界" i=${index-1} last=${line.length-3} busy=${busy}
-        prev=${()=>go(pick(grid,axis,index-1))} next=${()=>go(pick(grid,axis,index+1))}/>
-      <${Step} label="位置" value=${value} min=${bound.min} max=${bound.max} change=${shift} busy=${busy}/>
-      ${(vertical?out.width:out.height)<=SIDE&&html`<${Btn} size="s" disabled=${busy} onClick=${align}>吸附留白</${Btn}>`}
-    </div>`:html`<small>點 ＋ 在畫面中央分割</small>`}
-    ${error&&html`<small role="alert">${error}</small>`}
-    <div class="ls-line">
-      <small>${count(grid)} 段</small>
-      <span class="ls-fill"></span>
-      <${Btn} size="s" kind="ghost" onClick=${()=>close()}>取消</${Btn}>
-      <${Btn} size="s" kind="primary" disabled=${busy} onClick=${()=>close(grid)}>套用分段</${Btn}>
+    <div class="ls-divide-keys">
+      <div class="ls-line">
+        ${['y','x'].map(a=>html`<button type="button" class="ls-option" disabled=${busy} aria-pressed=${a===axis}
+          onClick=${()=>go(pick(grid,a,1))}>${a==='y'?'上下分割':'左右分割'}</button>`)}
+        <span class="ls-fill"></span>
+        <${IconBtn} size="s" n="plus" label="新增分界" disabled=${busy} onClick=${add}/>
+        <${IconBtn} size="s" n="trash" label="移除分界" disabled=${busy||!bound} onClick=${remove}/>
+      </div>
+      ${bound?html`<div class="ls-line">
+        <${ArrowSet} label="分界" i=${index-1} last=${line.length-3} busy=${busy}
+          prev=${()=>go(pick(grid,axis,index-1))} next=${()=>go(pick(grid,axis,index+1))}/>
+        <${Step} label="切點" value=${value} min=${bound.min} max=${bound.max} change=${shift} busy=${busy}/>
+        ${(vertical?out.width:out.height)<=SIDE&&html`<${Btn} size="s" disabled=${busy} onClick=${align}>吸附留白</${Btn}>`}
+      </div>`:html`<small>點 ＋ 在畫面中央分割</small>`}
+      ${error&&html`<small role="alert">${error}</small>`}
+      <div class="ls-line">
+        <small>共 ${count(grid)} 段</small>
+        <span class="ls-fill"></span>
+        <${Btn} size="s" kind="ghost" onClick=${()=>close()}>取消</${Btn}>
+        <${Btn} size="s" kind="primary" disabled=${busy} onClick=${()=>close(grid)}>套用分段</${Btn}>
+      </div>
     </div>
   </div>`;
 }
@@ -131,7 +143,7 @@ export async function divide(art,out,live,progress,register){
   const initial=gridFor(out,parts);
   const panel=sheet(({close})=>{
     if(!live()){queueMicrotask(()=>close());return null;}
-    return html`<${Editor} art=${art} out=${out} initial=${initial} live=${live} close=${close}/>`;
+    return html`<div class="ls-cut-box"><${Editor} art=${art} out=${out} initial=${initial} live=${live} close=${close}/></div>`;
   },{title:'分段預覽',size:'m',privateArea:'know'});
   register(panel);
   try{return await panel.done;}
