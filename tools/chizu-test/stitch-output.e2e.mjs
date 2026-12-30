@@ -101,6 +101,29 @@ await withBrowser(async({open})=>{
     }
     stats.linked=safe;
     stats.restored=dimensions(changeJoin(withDuplicate,0,{tail:0,head:0})).height;
+    const {slices}=await import('/chizu/modules/scan/stitch/breaks.mjs');
+    const {readerPlan}=await import('/chizu/modules/scan/stitch/output.mjs');
+    const {pagesFor}=await import('/chizu/modules/scan/stitch/reader.mjs');
+    // 故意讓置中分頁點穿過一段密集的黑色直畫。分頁後，每一列都要能拼回原圖。
+    const page=canvas(240,3000),pg=page.getContext('2d');
+    pg.fillStyle='#fff';pg.fillRect(0,0,240,3000);
+    pg.fillStyle='#202020';
+    for(let i=10;i<=222;i+=6)pg.fillRect(i,1420,2,106);
+    pg.fillStyle='#3c768a';pg.fillRect(4,1650,211,56);
+    const src=dimensions(await read([new File([await stitchScene.png(page)],'test.png',{type:'image/png'})]));
+    const auto=readerPlan(src,defaults()),fixed=readerPlan(src,{...defaults(),split:'1500'});
+    const autoParts=[],fixedParts=[];
+    for await(const part of slices(src,auto,()=>true))autoParts.push(part);
+    for await(const part of slices(src,fixed,()=>true))fixedParts.push(part);
+    const pieces=await pagesFor(src,auto,()=>true,()=>{});
+    const target=canvas(240,3000).getContext('2d');
+    let y=0;
+    for(const piece of pieces){
+      await decode(piece.blob,image=>target.drawImage(image,0,y));
+      y+=piece.height;
+    }
+    const all=pg.getImageData(0,0,240,3000).data,after=target.getImageData(0,0,240,3000).data;
+    stats.pages=[fixedParts[0].h,autoParts[0].h,autoParts[1].top,y,all.every((v,i)=>v===after[i])];
     stats.formats=[];
     for(const format of ['jpg','webp','pdf']){
       if(format==='webp'&&!canvas(1,1).toDataURL('image/webp').startsWith('data:image/webp'))continue;
@@ -120,6 +143,10 @@ await withBrowser(async({open})=>{
   assert.deepEqual(metrics.size,[366,1294]);
   assert.deepEqual(metrics.joins.sort((a,b)=>a-b),[331,343]);
   assert.equal(metrics.name,'long-stitch.png');
+  const [manual,first,next,total,accurate]=metrics.pages;
+  assert.equal(manual,1500);
+  assert.ok(first>1526&&first<1540);
+  assert.deepEqual([next,total,accurate],[first,3000,true]);
   assert.equal(metrics.mismatch,0);
   assert.deepEqual(metrics.segments,[true,6,0]);
   assert.deepEqual(metrics.wide,['x',1294,366]);

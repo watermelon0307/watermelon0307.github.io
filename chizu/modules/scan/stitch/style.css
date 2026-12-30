@@ -65,6 +65,8 @@
   border:1px solid var(--ls-stroke);box-shadow:0 2px 6px #00000005;font-size:var(--fs-s);font-weight:550}
 .ls-scroller,.ls-scroll-photo {position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--ls-stroke) transparent;touch-action:pan-x pan-y}
+/* 縮放後立即依新尺寸定位。即使系統設了 1ms 的過場，也不能讀到舊捲動範圍。 */
+.ls-space,.ls-region,.ls-art,.ls-art canvas,.ls-box,.ls-covered {transition-property:none}
 .ls-space {position:relative;isolation:isolate;min-height:100%;min-width:100%}
 .ls-art {position:absolute;box-shadow:0 3px 16px #2b1e120d,0 1px 6px #0000000d}
 .ls-art canvas {position:absolute;max-width:none;max-height:none;pointer-events:none}
@@ -148,6 +150,7 @@
 .ls-region>img {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;max-width:none}
 .ls-covered,.ls-box {display:block;position:absolute;background:#1b1e23;pointer-events:none}
 .ls-box {pointer-events:auto;z-index:2;cursor:move;outline:2px solid var(--ls-line);background:#397dee33;box-shadow:0 0 0 1px white inset}
+.ls-box:focus-visible {outline:3px solid var(--ls-line);outline-offset:3px}
 .ls-box.cut {background:transparent;box-shadow:0 0 0 100vmax #080a104f}
 .ls-box i {display:grid;place-items:center;position:absolute;width:35px;height:35px;z-index:3;cursor:crosshair}
 .ls-box i:after {content:"";display:block;width:12px;height:12px;background:#fff;box-shadow:0 1px 5px #0004;

@@ -205,6 +205,7 @@ export function Controls(props){
         <${IconBtn} n="arrow-left" label="往前移" disabled=${busy||idx===0} onClick=${()=>apply(reorder(doc,idx,idx-1))}/>
         <${IconBtn} n="arrow-right" label="往後移" disabled=${busy||idx===items.length-1} onClick=${()=>apply(reorder(doc,idx,idx+1))}/>
         <${Btn} size="s" disabled=${busy||items.length<2} onClick=${()=>apply({...doc,items:[...items].reverse()})}>反轉順序</${Btn}>
+        ${doc.mode!=='free'&&html`<${Btn} size="s" disabled=${busy||items.length<2} onClick=${props.smartOrder}>智能排序</${Btn}>`}
         <span class="ls-fill"></span>
         <${IconBtn} n="trash" label="移除圖片" disabled=${busy} onClick=${drop}/>
       </div>`}

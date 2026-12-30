@@ -2,7 +2,26 @@
 export default `
 智能拼接|Smart|自動|스마트
 拼接方式|Stitch mode|連結方法|연결 방식
+智能排序|Auto sort|自動整列|자동 정렬
+比對順序|Checking order|順序を確認中|순서 대조 중
+比對順序 {n} / {n}|Checking order {n} / {n}|順序を確認中 {n} / {n}|순서 대조 중 {n} / {n}
+已依內容排序|Sorted by content|内容に沿って並べ替えました|내용에 따라 정렬했어요
+順序已符合內容|Already in order|順序は合っています|이미 순서가 맞아요
+順序不明，請拖曳圖片調整。|Order unclear. Drag to rearrange.|順序を判断できません。ドラッグして並べ替えてください。|순서를 알 수 없어요. 드래그해서 정렬하세요.
 拼接預覽|Preview|プレビュー|미리보기
+在影像工具開啟|Open in Image Tools|画像ツールで開く|이미지 도구로 열기
+拼接成品|Stitched image|連結した画像|이어 붙인 이미지
+優先沿留白分段|Prefer breaks in blank areas|余白で優先的に分割|여백에서 우선 분할
+拼接成品 {n}|Stitched image {n}|連結した画像 {n}|이어 붙인 이미지 {n}
+{n} 張 · {n} px|{n} pages · {n} px|{n} 枚 · {n} px|{n}장 · {n}px
+目前沒有拼接成品|No stitched image here|連結した画像はありません|이어 붙인 이미지가 없어요
+回長圖拼接|Back to Long Stitch|画像連結に戻る|긴 이미지로 돌아가기
+長圖過長，請分批拼接。|Stitch fewer images at a time.|画像をいくつかに分けて連結してください。|나눠서 이어 붙여 주세요.
+成品超過 24 張，請加大分段高度或縮小寬度。|More than 24 pages. Increase the segment height or reduce the width.|24 枚を超えます。分割の高さを増やすか幅を小さくしてください。|24장이 넘어요. 분할 높이를 늘리거나 너비를 줄이세요.
+影像工具已有上一份拼接成品。|Image Tools already has a stitched image.|画像ツールには前の連結画像が残っています。|이미지 도구에 이전 결과물이 남아 있어요.
+取代後會清除該份成品的暫存編輯與文字。|Replacing it clears its unsaved edits and text.|置き換えると、前の画像の未保存の編集と文字は削除されます。|교체하면 이전 결과물의 임시 편집과 텍스트가 사라져요.
+查看上一份|Open previous|前の画像を開く|이전 결과 보기
+取代上一份|Replace previous|前の画像を置き換える|이전 결과 교체
 垂直|Vertical|縦|세로
 水平|Horizontal|横|가로
 拼接匯入|Add|追加|추가
@@ -56,10 +75,32 @@ export default `
 遮蔽全部圖片？|Mask all images?|すべての画像をマスクしますか？|모든 이미지를 가릴까요?
 同一相對位置會套用到每張圖片。|Each image will use the same relative area.|各画像の同じ相対位置に適用されます。|각 이미지에서 같은 비율의 위치에 적용돼요.
 核對遮罩|Review masks|マスクを確認|가림 확인
+找相同圖案|Find copies|同じ絵柄を探す|같은 무늬 찾기
+選取範圍|Selection|選択範囲|선택 영역
+相同圖案|Match|一致する絵柄|같은 무늬
+比對圖案|Checking pattern|絵柄を照合中|무늬 대조 중
+比對圖案 {n} / {n}|Matching {n} / {n}|照合中 {n} / {n}|대조 중 {n} / {n}
+調整遮罩 · {n}|Edit masks · {n}|マスクを調整 · {n}|가림 편집 · {n}
+遮罩|Mask|マスク|가림
+移除遮罩|Remove mask|マスクを削除|가림 삭제
+更新遮罩|Update mask|マスクを更新|가림 갱신
+連動 {n} 處|{n} linked areas|{n} か所に連動|연결 영역 {n}개
+移除整組遮罩？|Remove all linked masks?|連動するマスクを削除しますか？|연결된 가림을 모두 지울까요?
+重疊圖片上的關聯遮罩也會移除。|This also removes matching masks on overlapping images.|重なる画像の対応するマスクも削除されます。|겹친 이미지의 연결된 가림도 지워져요.
+請框選 8 至 512 像素的頭像、名稱或圖案。|Select a name, icon or pattern between 8 and 512 pixels on each side.|一辺が 8～512 ピクセルのアイコン、名前や絵柄を囲んでください。|각 변이 8~512픽셀인 프로필 사진, 이름 또는 무늬를 선택하세요.
+這一區太接近單色，請連同圖案的邊緣一起框選。|Not enough detail. Include the edges of the pattern.|単色に近すぎます。絵柄の端まで囲んでください。|단색에 가까워요. 무늬 가장자리까지 선택하세요.
+相近的圖案太多，請改框更有特色的範圍。|Too many matches. Select a more distinctive area.|候補が多すぎます。特徴のある範囲を選んでください。|같은 무늬가 너무 많아요. 더 뚜렷한 부분을 선택하세요.
+請在已裁切的範圍內框選圖案。|Select a pattern inside the crop.|切り抜いた部分の中から選んでください。|자른 범위 안에서 무늬를 선택하세요.
+請選擇還沒遮蔽的圖案。|Select an unmasked pattern.|隠れていない絵柄を選んでください。|가리지 않은 무늬를 선택하세요.
+找不到其他相同大小的圖案，請貼近圖案邊緣框選。|No other matches at this size. Select closer to the edges.|同じ大きさの絵柄が見つかりません。絵柄の端に沿って選んでください。|같은 크기의 무늬가 없어요. 가장자리에 맞춰 선택하세요.
 全圖|Full image|全体|전체
 移除上一個|Remove|戻す|제거
 批次偵測|Detect all|一括検出|일괄 감지
 敏感文字建議使用實色。|Use a solid mask for sensitive text.|機密情報には塗りつぶしをお勧めします。|민감한 텍스트는 단색으로 가리세요.
+選取範圍|Selected area|選択範囲|선택 영역
+聚焦選區|Focus selection|選択範囲を表示|선택 영역 보기
+放棄遮罩調整？|Discard mask edits?|マスクの調整を破棄しますか？|가림 변경 사항을 버릴까요?
+更新遮罩後才能保留這次修改。|Update the mask to keep your changes.|変更を残すにはマスクを更新してください。|변경 사항을 저장하려면 가림을 업데이트하세요.
 微調範圍|Fine-tune|範囲を調整|범위 조정
 套用全部圖片|Apply to all|すべてに適用|모두 적용
 電話或號碼|Phone or number|電話・番号|전화번호 또는 숫자
@@ -206,6 +247,8 @@ export default `
 匯入螢幕截圖|Import a screenshot|スクリーンショットを追加|스크린샷 가져오기
 支援拖放或貼上圖片|Drop or paste images|画像のドロップ・貼り付けも可能|이미지를 놓거나 붙여넣으세요
 長圖拼接|Long Stitch|画像の連結|긴 이미지 연결
+裝置記憶體不足，請先縮小影片。|Not enough memory. Try a smaller video.|メモリが不足しています。動画を小さくしてください。|메모리가 부족해요. 작은 동영상으로 시도하세요.
+影片尺寸有變化，請分段匯入。|Video dimensions change. Import separate clips.|動画のサイズが変わるため、分けて読み込んでください。|영상 크기가 달라져요. 구간을 나눠 가져오세요.
 滾動錄影轉長圖|Stitch a scrolling video|スクロール録画を連結|스크롤 녹화 연결
 準備拼接|Preparing images|画像を準備中|이미지 준비 중
 無法打開長圖拼接，請重新整理。|Could not open Long Stitch. Reload and try again.|画像の連結を開けません。再読み込みしてください。|긴 이미지 연결을 열 수 없어요. 새로 고침해 주세요.

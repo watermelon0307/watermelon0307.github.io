@@ -49,11 +49,18 @@ await withBrowser(async({browser,url})=>{
     await batch.waitFor();
     assert.equal(await batch.locator('li').count(),3);
     assert.deepEqual(await counts(),zero);
-    await page.evaluate(()=>history.back());
+    // 第一層剛退場就再返回一次，不等退場動畫，以免慢速裝置掩蓋問題。
+    const draft=await page.evaluate(()=>new Promise(resolve=>{
+      addEventListener('popstate',()=>setTimeout(()=>{
+        resolve(document.querySelector('.sh-cap textarea')?.value);
+        history.back();
+      },0),{once:true});
+      history.back();
+    }));
+    assert.equal(draft,day);
     await batch.waitFor({state:'detached'});
-    assert.equal(await input.inputValue(),day);
-    await page.evaluate(()=>history.back());
-    await cap.waitFor({state:'detached'});
+    await page.waitForFunction(()=>!history.state?.ov);
+    await cap.waitFor({state:'detached',timeout:5000});
     assert.ok(await cleaned());
     assert.ok(await page.evaluate(()=>!history.state?.ov));
     inbox.allow();

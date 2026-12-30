@@ -1,11 +1,12 @@
 import {html,useEffect,useRef,useState,useLayoutEffect} from '../../../core/lib.mjs';
-import {Btn,IconBtn,Input,Field,confirm,download} from '../../../core/ui.mjs';
+import {Btn,IconBtn,Input,Field,Check,confirm,download} from '../../../core/ui.mjs';
 import {usePreviewImage} from '../../../core/blobs.mjs';
 import {locale} from '../../../core/lang.mjs';
 import {blank,FRAMES,dimensions} from './layout.mjs';
 import {versions,save,read,remove} from './library.mjs';
-import {defaults,plan,render} from './output.mjs';
+import {defaults,plan,readerPlan,render} from './output.mjs';
 import {Preview} from './viewport.mjs';
+import {prepare} from './reader.mjs';
 
 const styles=[['#ffffff','白色'],['#fff5d9','奶油'],['#dbe9e4','薄荷'],['#e6e6fb','薰衣草'],['#2a2a30','石墨']];
 const frameNames=['無','手機','平板','桌面'];
@@ -84,13 +85,14 @@ async function copyPng(ready,cached){
     throw copy.reason;
   }
 }
-export function Save({room,doc,art,live,close}){
+export function Save({room,doc,art,live,close,inspect}){
   const [config,set]=useState(defaults),[error,warn]=useState(''),[state,status]=useState(''),[msg,show]=useState('');
   const [file,hold]=useState(null),[name,label]=useState(room.data.peek().name||'');
   const mounted=useRef(true),operation=useRef(0),[webp]=useState(supportsWebp);
   useLayoutEffect(()=>()=>{mounted.current=false;operation.current++;},[]);
-  let out,issue;
+  let out,issue,pages,pageIssue;
   try{out=plan(art,config);}catch(e){issue=e.message;}
+  if(out)try{pages=readerPlan(art,config);}catch(e){pageIssue=e.message;}
   const ready=!!out&&out.parts.length===1&&out.format!=='pdf',busy=!!state;
   const change=patch=>{if(!busy){set({...config,...patch});hold(null);warn('');show('');}};
   const allowed=formats.filter(f=>f!=='webp'||webp);
@@ -106,6 +108,13 @@ export function Save({room,doc,art,live,close}){
     const progress=s=>{if(ok())status(s);};
     warn('');show('');
     try{
+      if(action==='inspect'){
+        progress('製作圖片');
+        if(!pages)throw Error(pageIssue);
+        const prepared=await prepare(room,art,pages,ok,progress);
+        if(ok()&&prepared){close();inspect();}
+        return;
+      }
       if(action==='draft'){
         progress('儲存草稿');
         const confirmed=await confirm({title:'儲存可編輯草稿？',text:'草稿會在這台裝置保留未裁切、未遮蔽的原圖。',ok:'儲存草稿'});
@@ -158,6 +167,10 @@ export function Save({room,doc,art,live,close}){
       ${out.parts.length>1&&html`<small>${out.parts.length} 段 · ${out.ext.toUpperCase()}</small>`}
       ${file&&html`<small translate="no">${size(file.size)}</small>`}
     </div>`}
+    ${config.split===''&&out&&(out.rows>1&&out.cols===1||pages?.rows>1)&&html`<div class="ls-line">
+      <${Check} label="優先沿留白分段" disabled=${busy} on=${config.flow!==false} onChange=${flow=>change({flow})}/>
+      <span>優先沿留白分段</span>
+    </div>`}
     ${(issue||error)&&html`<small role="alert">${issue||error}</small>`}
     ${busy&&html`<div class="ls-line" role="status"><span>${state}</span>
       ${state!=='儲存草稿'&&html`<${Btn} size="s" onClick=${cancel}>停止</${Btn}>`}</div>`}
@@ -174,6 +187,10 @@ export function Save({room,doc,art,live,close}){
       </${Btn}>`}
     </div>
     <div class="ls-rule"></div>
+    <div class="ls-line">
+      <${Btn} disabled=${busy||!out} icon="scan" onClick=${()=>execute('inspect')}>在影像工具開啟</${Btn}>
+      ${pages&&html`<small>${pages.parts.length} 張 · ${pages.width} px</small>`}
+    </div>
     <div class="ls-line ls-draft-name">
       <${Input} disabled=${busy} placeholder="草稿名稱" aria-label="草稿名稱" maxlength="96" value=${name} onInput=${label}/>
       <${Btn} disabled=${busy} icon="save" onClick=${()=>execute('draft')}>儲存草稿</${Btn}>
