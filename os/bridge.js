@@ -665,9 +665,9 @@
   function setVar(style, key, value) {
     if (style.getPropertyValue(key) !== value) style.setProperty(key, value);
   }
-  // A full-width Home has no side margins to sample. A shorter screen,
-  // rotation or split view can expose them later, so recompute on entry.
-  var homeMargins = false;
+  // A full-width Home or inbox has no margins. Don't force a style read
+  // during mount. Rotation or split view can expose the sides later.
+  var trackMargins = PAGED || PAGE === 'Main', hasMargins = false;
   function fit() {
     var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, g;
     // 螢幕屬於哪一類：頁面可以用 html[data-wos-size="desk"] 這樣寫自己的版面
@@ -684,16 +684,16 @@
     setVar(st, '--wos-vh', g.h.toFixed(2));
     setVar(st, '--wos-dw', g.dw.toFixed(2) + 'px');
     document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1 && W >= 600);
-    if (PAGED) {
-      var before = homeMargins;
-      homeMargins = g.x > 0;
-      if (root && homeMargins && !before) sideBg(true);
+    if (trackMargins) {
+      var before = hasMargins;
+      hasMargins = g.x > 0;
+      if (root && hasMargins && !before) sideBg(true);
     }
   }
   // 平板兩旁露出來的底：跟畫面同一個顏色。開場主題的材質、換配色是後來才到的，到了要再量一次，不然兩邊會停在舊的顏色
   var sideWas = '';
   function sideBg(again) {
-    if (!root || (PAGED && !homeMargins)) return;
+    if (!root || (trackMargins && !hasMargins)) return;
     try {
       var H = document.documentElement, bg = getComputedStyle(root).backgroundColor, m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(bg);
       var none = !bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent';

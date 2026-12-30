@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-30-v11029-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-30-v11030-sora";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -88,7 +88,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",172470,"d051e344977cef6616fa6f480cc5c618f9a281765fc83c3fb00651db47707fa2"],
+  ["os/bridge.js",172517,"a578fd1418bf1107e31dcdc930bfe8b9bc0787e242613c1564f37ab9416321cd"],
   ["os/bridge.css",28909,"16ff31539ff6593d1063894ca40ed07a1c49f1c091eeb5d3880968a0aecff7f4"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -739,7 +739,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-30-v11029-recore";
+const STARTUP_VERSION = "2026-12-30-v11030-sora";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -860,7 +860,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"abb9a01648792d0649bc00c758d71dc0a6e347b747b0c3c4db29711ff2c8881e"];
+const ENTRY_DOCUMENT = ["index.html",102968,"d922f21941497d0c780ae4903bb4dacce33385d2d81c5a4afa367e87692e49e1"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -940,14 +940,14 @@ const PATCH_FILES = [
   ["index.app.js",3553104,"e8a3c4340fbe885a96ef5cbe67ccc661a2cba5140f65e207720d721fa0d73013"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",395267,"be4f62a25044c91379cf1904cbb9c2021b1edfe94ef8df2542bc4bb5e7543e7c"],
-  ["os/Main.dc.html",482783,"d2370c13b865e9544b5a75e8abd77f648b12d4f07b087af20fdb7e5c1067a091"],
+  ["os/Main.dc.html",483250,"8a2b9ecbf91ad3783c259e94b1cda7df2a76e6474179c3636090f93a90ef874c"],
   ["index.app.css",122475,"a88cb8e80de2e120589641058a14421fa91993b062f26e84e67fb90d79722a9d"],
   ["index.classic.css",261497,"1e6d78f0482be7751249c4320ce11487901d2297b00960a692b6c271d392c048"],
   ["warmth-os.js",372938,"944441e0cca0be91f9bcee0bddebcce6653f28a905a2f96f4f0fa1f5efe5fbb4"],
   ["os/i18n.js",256803,"f2ffeefaf561e4af05aa2a0c7c011efa35f707e46b47647f5962fc925c56638c"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185748,"53a07366127ce246c7b964c6fa143db54312e2478d1864b833e551ad5ec74359"],
-  ["os/bridge.js",172470,"d051e344977cef6616fa6f480cc5c618f9a281765fc83c3fb00651db47707fa2"],
+  ["os/bridge.js",172517,"a578fd1418bf1107e31dcdc930bfe8b9bc0787e242613c1564f37ab9416321cd"],
   ["yw-cloud-save.js",140259,"3be044b52a8e5e13eee7168d7de342af63f715169c64cf5f65e662f7535db283"],
   ["os/chat-menu.js",141538,"2f5b94dd16e69194e1a9a56b6b5e0bb17ce466dae97640cf62667854e4705ff4"],
   ["os/adapt/chat.js",150794,"79da20e460e1f070834049f663d5b8da8b8f7a889e72c8714147acdb56a9f6c9"],
