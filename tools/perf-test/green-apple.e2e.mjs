@@ -29,7 +29,8 @@ const files=[
     "height": 853
   }
 ];
-const css=await readFile(new URL('index.app.css',root),'utf8');
+const css=await readFile(new URL('index.classic.css',root),'utf8');
+assert.ok(!(await readFile(new URL('index.app.css',root),'utf8')).includes('os/skin/green-apple/'));
 assert.ok(!css.includes('data:image/webp;base64,'));
 const manifest=Object.fromEntries(files.map(row=>[row.path,row]));
 for(const {path,len,digest} of files){
@@ -60,6 +61,10 @@ try{
   await page.goto(base+'/index.html?from=intro');
   await page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.WarmthOS?.homeReady);
   assert.deepEqual(seen,[],'home must not request hidden chat themes');
+  assert.equal(await page.locator('link[href*="index.classic.css"]').count(),0);
+  assert.equal(await page.evaluate(()=>WarmthOS.openApp('#/me/diagnostics')),true);
+  await page.locator('#root .topbar').filter({hasText:'連線診斷'}).first().waitFor();
+  assert.deepEqual(seen,[],'loading the view sheet must not fetch unused images');
   const [wall,apple,header]=files;
   const loaded=Promise.all(files.map(({path})=>page.waitForResponse(r=>r.url()===base+'/'+path&&r.ok())));
   const result=await page.evaluate(()=>{

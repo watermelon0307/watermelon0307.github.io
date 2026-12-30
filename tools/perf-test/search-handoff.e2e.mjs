@@ -9,6 +9,7 @@ try {
   await page.addInitScript(()=>{
     if(window!==top)return;
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+    localStorage.setItem('warmth.fluid.v1',JSON.stringify({mode:'fast',preload:true}));
     sessionStorage.setItem('warmth.intro.session','1');
     for(const [k,v] of Object.entries({
       'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1',
@@ -112,6 +113,30 @@ try {
   assert.equal(report.open+report.stale,0);
   assert.equal(report.includesPrivate,false);
   console.log('PASS ordered tied and untied pages, full SQL parity, outlier, labels, cursor release');
+  // Drop an idle index immediately. With a request in flight keep only
+  // the time needed to deliver the answer, even if the policy changes.
+  await page.evaluate(async()=>{
+    const raw=YWVecMemApp.db.raw, index=raw.chatIndex;
+    if(!index || !WarmthFluid.save({...WarmthFluid.config,lowMemory:true}) ||
+        raw.chatIndex || !index.closed) throw Error('idle search survived memory pressure');
+    WarmthFluid.save({...WarmthFluid.config,lowMemory:false});
+    await queryIds('最舊消息');
+    const active=raw.chatIndex, deliver=active.worker.onmessage;
+    active.worker.onmessage=event=>{
+      active.worker.onmessage=deliver;
+      if(!WarmthFluid.save({...WarmthFluid.config,lowMemory:true}) ||
+         active.closed || !active.pending.size) throw Error('active search lost');
+      deliver(event);
+    };
+    const result=await queryIds('最舊消息');
+    if (result.join()!=='h_1') throw Error('result lost while trimming');
+  });
+  await page.waitForFunction(()=>!YWVecMemApp.db.raw.chatIndex,null,{timeout:6000});
+  assert.deepEqual(await page.evaluate(async()=>{
+    WarmthFluid.save({...WarmthFluid.config,lowMemory:false});
+    return queryIds('最舊消息');
+  }),['h_1']);
+  console.log('PASS memory pressure drops idle and speculative state without losing a requested answer');
   await page.evaluate(()=>{
     const index=YWVecMemApp.db.raw.chatIndex, got=index.worker.onmessage;
     index.worker.onmessage=e=>{window.deliver=()=>got(e)};

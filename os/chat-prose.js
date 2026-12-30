@@ -24,6 +24,9 @@
 
   /** 行內：引號、**強調**、*動作*、（旁白）。live＝字還在一個一個出來：還沒收尾的先當作有收，不會閃出星號。回傳 [類, 子陣列] 與 ['', 文字] */
   function inline(s, live, depth) {
+    if (!s.length) return [];
+    if (!/[*＊「『“〝"（(]/.test(s)) return [['',s]];
+    let hasCJK, ends, lastHalf, lastFull;
     var out = [], buf = '', i = 0;
     function flush() { if (buf) { out.push(['', buf]); buf = ''; } }
     function push(cls, open, body, close) {
@@ -47,14 +50,37 @@
         // 星號剛出來，後面還沒有字：先藏著
         if (live && i + mk.length >= s.length) { flush(); out.push(['k', s.slice(i)]); i = s.length; continue; }
       } else if (PAIR[c]) {
-        var n = 1, j = i + 1;
-        for (; j < s.length; j++) { if (s[j] === c) n++; else if (s[j] === PAIR[c] && !--n) break; }
+        // Repeated unmatched opening quotes in pasted text used to rescan
+        // the rest of a line for every character. Match long lines just once.
+        let j = i + 1;
+        if (!live && s.length > 512) {
+          if (!ends) {
+            ends = new Map();
+            const stack = new Map(Object.entries(PAIR).map(([open,close]) => [close,[]]));
+            for (let at = 0; at < s.length; at++) {
+              const ch = s[at], seen = stack.get(ch);
+              if (PAIR[ch]) stack.get(PAIR[ch]).push(at);
+              else if (seen?.length) ends.set(seen.pop(),at);
+            }
+          }
+          j = ends.get(i) ?? s.length;
+        } else {
+          let n = 1;
+          for (; j < s.length; j++) {
+            if (s[j] === c) n++;
+            else if (s[j] === PAIR[c] && !--n) break;
+          }
+        }
         if (j < s.length || live) { quote(c, s.slice(i + 1, j), j < s.length ? PAIR[c] : ''); continue; }
       } else if (c === '"') {
         end = s.indexOf('"', i + 1);
         if (end > i + 1 || end < 0 && live && !/\w/.test(s[i - 1] || '')) { quote(c, end < 0 ? s.slice(i + 1) : s.slice(i + 1, end), end < 0 ? '' : '"'); continue; }
-      } else if (c === '（' || c === '(' && CJK.test(s)) {
-        end = s.indexOf(c === '（' ? '）' : ')', i + 1);
+      } else if (c === '（' || c === '(' && (hasCJK ??= CJK.test(s))) {
+        // Pasted transcripts may contain many unclosed asides. A failed
+        // search can skip all subsequent openers of the same width.
+        const full = c === '（';
+        const last = full ? (lastFull ??= s.lastIndexOf('）')) : (lastHalf ??= s.lastIndexOf(')'));
+        end = i < last ? s.indexOf(full ? '）' : ')', i + 1) : -1;
         if (end > i + 2) { note(s.slice(i, end + 1)); continue; }
       }
       buf += c; i++;
@@ -67,30 +93,59 @@
   }
 
   /** 整則：回傳 { long, tiny, plain, blocks: [{ t: 'p'|'h'|'hr', pre, kids, post, cls }] }；pre／post 是看不見的記號（換行、# 、行首空白） */
-  function parse(text, live) {
-    var parts = text.split(/(\n+)/), blocks = [], marks = false, paras = 0, pre = '', i;
-    for (i = 0; i < parts.length; i++) {
+  function padding(ch) {
+    return ch === ' ' || ch === '\t' || ch === '　';
+  }
+  function parse(text, live, memo) {
+    // Only a complete line has stable inline marks. A translation, correction
+    // or replacement can change earlier text. Never assume a delta is an append.
+    const saved = memo?.sealed;
+    const before = saved && text.startsWith(saved.source) ? saved : null;
+    const parts = text.slice(before?.source.length || 0).split(/(\n+)/);
+    const blocks = before ? before.blocks.slice() : [];
+    let marks = before?.marks || false, paras = before?.paras || 0, pre = before?.pre || '';
+    function space(s) {
+      if (!blocks.length) { pre += s; return; }
+      const index = blocks.length - 1, line = blocks[index];
+      // New blank lines can extend a separator in the cached prefix.
+      if (line === memo?.sealed?.blocks[index]) blocks[index] = { ...line, post:line.post+s };
+      else line.post += s;
+    }
+    for (let i = 0; i < parts.length; i++) {
+      if (memo && i === parts.length - 1 && (i || !before)) {
+        memo.sealed = i ? {
+          source: text.slice(0, text.length - parts[i].length),
+          blocks: blocks.slice(), marks, paras, pre
+        } : null;
+      }
       var s = parts[i]; if (!s) continue;
-      if (s[0] === '\n') { if (blocks.length) blocks[blocks.length - 1].post += s; else pre += s; continue; }
+      if (s[0] === '\n') { space(s); continue; }
       var last = i >= parts.length - 2 && live, m, b;
       if (HR.test(s)) { b = { t: 'hr', pre: pre + s, kids: [], post: '' }; marks = true; }
-      else if ((m = /^([ \t　]*#{1,4}[ \t]+)(.+)$/.exec(s)) || (m = /^([ \t　]*【)([^【】]{1,28})(】[ \t　]*)$/.exec(s)) || (m = /^([ \t　]*\*\*)([^*]{1,28})(\*\*[ \t　]*[:：]?[ \t　]*)$/.exec(s))) {
+      else if ((!/[\r\u2028\u2029]/.test(s) && (m = /^([ \t　]*#{1,4}[ \t]+)(.+)$/.exec(s))) || (m = /^([ \t　]*【)([^【】]{1,28})(】[ \t　]*)$/.exec(s)) || (m = /^([ \t　]*\*\*)([^*]{1,28})(\*\*[ \t　]*(?:[:：][ \t　]*)?)$/.exec(s))) {
         b = { t: 'h', pre: pre + m[1], kids: m[3] ? [['', m[2]]] : inline(m[2], last, 0), post: m[3] || '' }; marks = true;
       } else {
-        m = /^([ \t　]*)([\s\S]*?)([ \t　]*)$/.exec(s);
-        if (!m[2]) { if (blocks.length) blocks[blocks.length - 1].post += s; else pre += s; continue; }
-        b = { t: 'p', pre: pre + m[1], kids: inline(m[2], last, 0), post: m[3], n: m[2].length, li: LI.test(m[2]) };
+        // Do not backtrack over long runs of spaces inside a message.
+        // trim() also strips newlines and non-breaking spaces that the
+        // original formatter intentionally leaves inside the paragraph.
+        let from = 0, to = s.length;
+        while (from < to && padding(s[from])) from++;
+        if (from === to) { space(s); continue; }
+        while (to > from && padding(s[to - 1])) to--;
+        const body = s.slice(from, to);
+        b = { t: 'p', pre: pre + s.slice(0, from), kids: inline(body, last, 0),
+          post: s.slice(to), n: body.length, li: LI.test(body) };
         if (b.kids.length > 1 || b.kids[0][0]) marks = true;
         if (b.kids.length === 1 && b.kids[0][0] === 'q') b.say = true;
         paras++;
       }
       pre = ''; blocks.push(b);
     }
-    if (pre && blocks.length) blocks[blocks.length - 1].post += pre;
+    if (pre && blocks.length) space(pre);
     var len = text.length, cjk = CJK.test(text);
     var long = len >= (cjk ? 72 : 180) || paras > 1 && len >= (cjk ? 36 : 90) || blocks.length > paras && paras > 0;
     var tiny = !long && blocks.length === 1 && blocks[0].t === 'p' && len <= (cjk ? 9 : 18) && cjk;
-    if (long) blocks.forEach(function (b, k) { if (b.t === 'p' && blocks.length > 2 && b.n <= (cjk ? 14 : 32) && !b.say && !b.li && k) b.key = true; });
+    if (long) blocks.forEach(function (b, k) { if (b.t === 'p' && blocks.length > 2 && b.n <= (cjk ? 14 : 32) && !b.say && !b.li && k) blocks[k] = { ...b, key:true }; });
     return { long: long, tiny: tiny, plain: !long && !tiny && !marks && blocks.length < 2, blocks: blocks };
   }
 
@@ -107,13 +162,31 @@
     return out;
   }
   /** 給 dc-runtime：回 React 元素；不需要排的（短的、沒有記號的）回 null，照原本畫 */
-  function view(text, how, key, live) {
+  // One cache per mounted message. Nothing is written to the transcript.
+  function stream() {
+    const memo = { nodes:[], sealed:null };
+    return (text, how, key) => view(text, how, key, true, memo);
+  }
+  function view(text, how, key, live, memo) {
     if (!window.React || typeof text !== 'string' || !text) return null;
-    var d = parse(text, !!live); if (d.plain || !d.blocks.length) return null;
-    var h = H(), cls = 'sc-interp cp' + (d.long ? ' cp-long' : d.tiny ? ' cp-tiny' : ' cp-in') + (CJK.test(text) ? '' : ' cp-lat');
+    const d = parse(text, !!live, memo);
+    if (d.plain || !d.blocks.length) {
+      if (memo) memo.nodes.length = 0;
+      return null;
+    }
+    if (memo) memo.nodes.length = d.blocks.length;
+    const h = H(), cls = 'sc-interp cp' + (d.long ? ' cp-long' : d.tiny ? ' cp-tiny' : ' cp-in') + (CJK.test(text) ? '' : ' cp-lat');
     return h('span', { key: key, className: cls }, d.blocks.map(function (b, i) {
-      return h('span', { key: i, className: b.t === 'p' ? 'cp-p' + (b.li ? ' cp-li' : '') + (b.say ? ' cp-say' : '') + (b.key ? ' cp-key' : '') : 'cp-' + b.t },
+      // Length, script and surrounding lines can change the style of a
+      // completed paragraph. Reuse only the exact same text and appearance.
+      const classes = b.t === 'p' ? 'cp-p' + (b.li ? ' cp-li' : '') + (b.say ? ' cp-say' : '') + (b.key ? ' cp-key' : '') : 'cp-' + b.t;
+      const old = memo?.nodes[i];
+      if (old && old.kids === b.kids && old.pre === b.pre && old.post === b.post &&
+          old.classes === classes && old.indexKey === key) return old.node;
+      const node = h('span', { key: i, className: classes },
         b.pre ? h('span', { key: 'a', className: 'cp-k' }, b.pre) : null, kidsOf(b.kids, h), b.post ? h('span', { key: 'z', className: 'cp-k' }, b.post) : null);
+      if (memo) memo.nodes[i] = { kids:b.kids, pre:b.pre, post:b.post, classes, indexKey:key, node };
+      return node;
     }));
   }
   /** 信頭 */
@@ -168,7 +241,7 @@
     if (!yes && tag) { tag.remove(); tag = null; }
   }
 
-  window.YWProse = { view: view, head: head, parse: parse, on: on, sky: sky };
+  window.YWProse = { view: view, stream: stream, head: head, parse: parse, on: on, sky: sky };
 
   // ---------- 五、接到一對一聊天 ----------
   function hook(inst) {

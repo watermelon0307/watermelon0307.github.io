@@ -37,7 +37,8 @@ await withAngel(async page=>{
     }
   })
   const home=await (await page.locator('.wos-win[data-page=Home] iframe').elementHandle()).contentFrame()
-  const show=()=>home.locator('.hl-btn[aria-label*="App"]').click()
+  const opener=home.locator('.hl-btn[aria-haspopup="dialog"]')
+  const show=()=>opener.click()
   const choose=scope=>home.locator('.hl-choice[data-find='+scope+']').click()
   const input=home.locator('.hl-pane.on input')
   const close=()=>home.locator('.hl-close').click()
@@ -93,6 +94,8 @@ await withAngel(async page=>{
   // All five language packs use the same scope choices and the same SQLite rows.
   for(const lang of ['en','ja','ko','zh-Hans','zh-Hant']){
     await home.evaluate(lang=>WarmthI18n.setLang(lang),lang)
+    const label=await opener.getAttribute('aria-label')
+    assert.match(label||'',{en:/^Search apps/,ja:/アプリ.*検索/,ko:/앱.*검색/,'zh-Hans':/^搜索应用/,'zh-Hant':/^搜尋 App/}[lang])
     await show()
     await choose('roles')
     await input.fill('PRIVATE-430')

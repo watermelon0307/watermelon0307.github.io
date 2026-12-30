@@ -6,10 +6,10 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const source=file=>readFileSync(new URL('../../os/'+file,import.meta.url),'utf8');
 const ui=source('chat-search.js'), script=source('chat-search-worker.js');
-const {fold}=runInNewContext(ui+'\nself.WarmthSearch',{self:{}});
+const {fold,blocks}=runInNewContext(ui+'\nself.WarmthSearch',{self:{},Uint32Array,Uint8Array});
 function worker(memory=4) {
   let ret,id=0;
-  const context={TextDecoder,Uint8Array,onmessage:null,navigator:{deviceMemory:memory},postMessage:data=>ret=data};
+  const context={TextDecoder,Uint8Array,Uint32Array,onmessage:null,navigator:{deviceMemory:memory},postMessage:data=>ret=data};
   context.self=context;
   context.importScripts=path=>{
     assert.equal(path,'./chat-search.js');
@@ -272,10 +272,14 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   }
   const scan=worker(2);
   const background=worker(2);
+  const manual=worker(8);
   let firstLimit;
   for (let i=0;i<48;i++) {
     const page=scan({...plainPage(i,i===0||i===46),probe});
     assert.equal(page.visible,512);
+    const reduced=manual({...plainPage(i,i===0||i===46),probe,lowMemory:i===0});
+    assert.equal(reduced.visible,page.visible);
+    assert.equal(reduced.limited,page.limited,'manual limit should match 2 GiB even if later batches omit the setting');
     if (!firstLimit) {
       const passive=background(plainPage(i));
       if (page.limited) {
@@ -306,4 +310,58 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   }
   assert.equal(broad(common),null);
   console.log('✓ Fixed-space scans, hidden rows, caption isolation, speculative and invalid batches');
+}
+
+// A directory is a negative filter only. Exercise worker output, including
+// sparse rowid holes inside a dense import and literal control characters.
+{
+  const producer=worker();
+  const probe={needle:'設計圖',includeCaption:false,scanOnly:true};
+  const lo=-122, range={lo,hi:lo+512*9-1};
+  const fixtures=[
+    ['T散歩 カタカナ','T點一下','D'],
+    ['D','D'],
+    ['T設計圖',JSON.stringify(['語音','文字稿','ＡＢＣＤ'])],
+    ['T長文\u001e\u0000尾端','TÅngström 🧸','T𠮷野家'],
+    ['L'],
+    ['T'+'x'.repeat(210)+'雲朵'],
+    ['T包含 👩🏽‍🔧、ß、İ、ＡＢＣ 和 e\u0301','T踏雪。'],
+    ['TＡΣ','Tカ\u3099 𠮷','T全角／半角'],
+  ];
+  const encode=(lines,page)=>compact(lines,lines.map((_,i)=>lo+512*page+i));
+  for (const [page,rows] of fixtures.entries()) {
+    const status=producer({...encode(rows,page),probe,range:page===0?range:undefined,bounded:true});
+    assert.equal(status.limited,true);
+  }
+  const {directory,ids}=producer({...probe,takeDirectory:true});
+  assert.deepEqual([...ids],[lo+2*512,lo+4*512]);
+  assert.deepEqual(Object.keys(directory).sort(),['bits','format','hi','lo']);
+  assert.equal(directory.bits.byteLength,4096*9);
+  // Model the structured clone of a worker-to-host transfer.
+  const copy=structuredClone(directory);
+  const rule=needle=>blocks.exclusions(copy,needle);
+  for (const term of ['','本','𠮷'.slice(0,1)]) assert.equal(rule(term),null);
+  for (const fault of [{format:0},{hi:NaN},{lo:1.5},{bits:new Uint32Array(1)}])
+    assert.equal(blocks.exclusions({...copy,...fault},'設計圖'),null);
+  const missing=rule('無法出現的詞句');
+  assert.deepEqual([...missing],[1,1,1,1,0,1,1,1,1]);
+  let checks=0;
+  for (const [i,rows] of fixtures.entries()) for (const line of rows) {
+    if (line==='D'||line==='L') continue;
+    const [body,sub='',caption='']=line.startsWith('T')?[line.slice(1)]:JSON.parse(line);
+    for (const text of [fold(body+' '+sub),fold(body+' '+caption+' '+sub)]) {
+      for (let at=0;at<text.length-1;at++) {
+        for (const len of [2,3,70,200]) {
+          const term=text.slice(at,at+len);
+          assert.equal(rule(term)[i],0,JSON.stringify(term));
+          checks++;
+        }
+      }
+    }
+  }
+  // If a caller sends a page that straddles ranges, never save a directory.
+  const broken=worker();
+  broken({...compact(['T分開','T設計圖'],[lo,lo+512]),bounded:true,probe,range});
+  assert.deepEqual(broken({...probe,takeDirectory:true}),[lo+512]);
+  console.log('✓ Dense page exclusions never hide matches, including captions and Unicode:',checks);
 }

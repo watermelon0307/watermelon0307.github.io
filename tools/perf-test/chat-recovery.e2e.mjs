@@ -9,7 +9,7 @@ const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','search','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','search','many','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -305,6 +305,8 @@ async function verify(mode) {
     } else if(mode==='switcher'){
       await select(frame,1);
       report.switcher=await (await import('./switcher-state.mjs')).verifySwitcher(page,frame);
+    } else if(mode==='many'){
+      report.many=await (await import('./search-many.mjs')).verifyMany(page,frame,baseline);
     } else if(mode==='submit'){
       await select(frame,1);
       report.submit=await (await import('./search-submit.mjs')).searchSubmit(frame);

@@ -11,7 +11,7 @@
   if (!W || !W.adapt || window.__pkPics) return;
   window.__pkPics = true;
 
-  var MAX = 9, FRAMES = 4, DAY = 86400000, BODY_MAX = 500 * 1048576;
+  var MAX = 9, FRAMES = 4, BODY_MAX = 500 * 1048576;
   var ICON = {
     pic: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8',
     cam: 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z',
@@ -49,75 +49,8 @@
         const record = await videoTransaction('readonly', s => s.get(key), () => belongsTo(owner));
         return belongsTo(owner) ? videoBlob(record) : null;
       } catch { return null; }
-    },
-    // 影片留在身分專用的 IndexedDB。沒有過期影片，不必讀取整份聊天庫。
-    sweep: async function (current) {
-      if (typeof indexedDB.databases==='function' &&
-          !(await indexedDB.databases()).some(d=>d.name==='warmth-chat-video')) return true;
-      if (!current()) return false;
-      const cutoff=Date.now()-30*DAY, candidates=new Map();
-      const { videoTransaction } = await videoStore();
-      const vtx = (mode, fn) => videoTransaction(mode, fn, current);
-      await vtx('readonly',s=>{
-        const cursor=s.openCursor();
-        cursor.onsuccess=()=>{
-          const x=cursor.result;
-          if (!x || !current()) return;
-          const at=x.value?.at;
-          if (typeof x.key==='string' && Number.isFinite(at) && at>0 && at<cutoff) candidates.set(x.key,at);
-          x.continue();
-        };
-      });
-      if (!current()) return false;
-      if (!candidates.size) return true;
-
-      // 軟刪除的訊息仍算引用。切換帳戶、更換存檔、還原或收到訊息都放棄本輪。
-      const raw=window.top.YWVecMemApp?.db?.raw, revision=raw?.messageRevision;
-      const stable=()=>current() && window.top.YWVecMemApp?.db?.raw===raw && !raw.inTx && raw.messageRevision===revision;
-      if (!Number.isSafeInteger(revision) || !stable()) return false;
-      const r=await W.api('/api/chat-videos');
-      if (!stable() || !Array.isArray(r?.keys) || r.keys.some(k=>typeof k!=='string')) return false;
-      for (const key of r.keys) candidates.delete(key);
-      if (candidates.size) await vtx('readwrite',s=>{
-        if (!stable()) return;
-        // 讀回時間再刪，避免在核對引用期間以同一把 key 重送。
-        for (const [key,at] of candidates) {
-          const get=s.get(key);
-          get.onsuccess=()=>{
-            if (!stable()) { s.transaction.abort(); return; }
-            if (get.result?.at===at) s.delete(key);
-          };
-        }
-      });
-      return stable();
     }
   };
-
-  function scheduleVideoSweep() {
-    const key='warmth.chat.vidsweep', owner=W.draftOwner();
-    let timer, visible=false, started=false;
-    const current=()=>visible && W.isCurrentProfile() && W.draftOwner()===owner;
-    function due() {
-      try {
-        const last=Number(localStorage.getItem(key)), now=Date.now();
-        return !last || last>now || now-last>=DAY;
-      } catch { return false; }
-    }
-    if (!due()) return;
-    const stop=W.onVisibility(on=>{
-      visible=on;
-      clearTimeout(timer);
-      if (on && !started) timer=setTimeout(sweepVideos,20000);
-    });
-    async function sweepVideos() {
-      if (!current() || started) return;
-      started=true;
-      try {
-        if (due() && await VID.sweep(current) && current()) localStorage.setItem(key,String(Date.now()));
-      } catch { /* 未完成不留標記，重開時可再核對 */ }
-      finally { stop(); }
-    }
-  }
 
   // ---------- 在這台裝置取影片的畫面 ----------
   function once(v, ev, ms) {
@@ -181,8 +114,15 @@
   // 相簿「傳給 TA」也用同一套（os/album.js）
   window.WarmthChatPics = { MAX: MAX, FRAMES: FRAMES, grab: grab, keep: function (blob, name) { var k = rid('v_'); return VID.put(k, blob, name).then(function () { return k; }); }, record: record, rid: rid };
 
-  W.adapt('Main', function (inst) {
-    if (!inst || typeof inst.renderVals !== 'function' || inst.__pics || !inst.__xpKit) return;
+  W.adapt('Main', function attach(inst) {
+    if (!inst || typeof inst.renderVals !== 'function' || inst.__pics) return;
+    // The picker may have downloaded successfully while its dependency
+    // failed. Keep the installer, not the user's tap or its recipient.
+    if (!inst.__xpKit) {
+      inst.__attachPicker = () => attach(inst);
+      return;
+    }
+    delete inst.__attachPicker;
     var root = W.root(), K = inst.__xpKit;
     if (!root) return;
     var esc = K.esc, svgI = K.svgI, flash = K.flash;
@@ -723,6 +663,14 @@
       });
       if (a.length) bits.push('附上' + (a.some(function (b) { return b.name; }) ? '名字、' : '') + '時間' + (n ? '和 ' + n + ' 句當時的對話' : ''));
       vm.pkMeta = bits.join(' · ');
+      // The inbox menu can be installed before the media picker. In that
+      // order its labels are already formatted. A stack replaces its
+      // last picture's metadata, so merge with the original labels once.
+      if (typeof vm.xMeta === 'string') {
+        vm.pkBase ??= vm.xMeta;
+        vm.xMeta = [vm.pkBase, vm.pkMeta].filter(Boolean).join(' · ');
+        vm.xMetaOn = !!vm.xMeta;
+      }
     }
     function stackVM(list, vms, a, b, who, map) {
       var n = b - a + 1, last = vms[b], first = vms[a], key = keyOf(list[a]), S = view[key] || (view[key] = { cur: 0, open: false }), open = S.open || multiOn();
@@ -921,7 +869,6 @@
     }
 
     inst.__pics = { open: openSheet, holdPreviews: holdPreviews, redraw: function () { K.refresh(); }, resend: resend, match: match, tap: tap, rowOf: function (who, id) { return who === inst.state.who && rowMap[String(id)] || String(id); } };
-    scheduleVideoSweep();
     K.refresh();
   });
 })();

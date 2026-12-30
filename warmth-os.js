@@ -53,7 +53,7 @@
     for (const path of [
       "../yw-idn.js", "bridge.css", "lib/react.production.min.js", "lib/react-dom.production.min.js",
       "bridge.js", "icons.js", "desk.js", "adapters.js", "home-chat.js", "home-library.js",
-      "statusbar.js", "lib/dc-runtime.js?v=f1798ad1781e870e2bbd", "skin/kit.css", "skin/Home.css"
+      "statusbar.js", "lib/dc-runtime.js?v=881189532e782dcdcf6c", "skin/kit.css", "skin/Home.css"
     ]) {
       const file = document.createElement("link");
       file.rel = "prefetch";
@@ -87,8 +87,15 @@
   };
   // 使用者自訂的 App 名稱（主畫面長按「重新命名」）：唯一來源是 Home 的 warmth.home.labels.v1，
   // Home 載入與改名時用 WarmthOS.setAppNames({頁面: 名稱}) 告訴外殼；視窗標題、最近使用、麵包屑都從 nameOf 拿。
-  const CUSTOM_NAMES = Object.create(null);
-  const nameOf = (p, fb) => CUSTOM_NAMES[p] || NAMES[p] || (fb === undefined ? p : fb);
+  const CUSTOM_NAMES = Object.create(null), LOCAL_NAMES = Object.create(null);
+  const nameOf = (p, fb) => CUSTOM_NAMES[p] || LOCAL_NAMES[p] || NAMES[p] || (fb === undefined ? p : fb);
+  function replaceNames(target, map) {
+    for (const k of Object.keys(target)) delete target[k];
+    if (!map || typeof map !== "object") return;
+    for (const [k, v] of Object.entries(map)) {
+      if (typeof v === "string" && v.trim() && /^[\w-]{1,40}$/.test(k)) target[k] = v.trim().slice(0, 20);
+    }
+  }
   NAMES.Gifts = "禮物商城";   // 五檔心意禮物＋商城全部商品＋我的物品（os/Gifts.html）
   NAMES.Amethyst = "開場";   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
   NAMES.Device = "這台手機"; NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
@@ -3796,6 +3803,10 @@
   // Parking follows the animation. Stop pending launches as soon as a
   // dismissal is committed, never while a swipe or tab change can cancel.
   function signalClosing(w) {
+    // A live room must stop scheduling and abort active work at commit.
+    // The outgoing frame may paint for several more frames and park later.
+    // A cancelled swipe never commits; normal activation uncovers the room.
+    if (w.page === "Angel") setCover(w, true);
     try {
       const frame=w.frame.contentWindow;
       frame.dispatchEvent(new frame.CustomEvent("wos:closing"));
@@ -3866,11 +3877,37 @@
     w.el.classList.add("pre");
     const controller = new AbortController();
     pendingTab = { target: w, controller };
-    let accent, committed = false;
+    let accent, committed = false, failed = false;
+    const priorInert=w.el.inert;
+    const finishWait=()=>{
+      old.el.classList.remove("wos-tab-pending");
+      w.el.inert=priorInert;
+    };
     try {
-      if (!cached) layer.appendChild(w.el);
-      await waitReady(w,900,controller.signal);
+      if (!cached) {
+        // A slow or cancelled target must not own input or replace a
+        // working document with its launch cover. Other tabs can interrupt.
+        old.el.classList.add("wos-tab-pending");
+        w.el.inert=true;
+        layer.appendChild(w.el);
+      }
+      const loaded=await waitReady(w,8000,controller.signal);
       if (controller.signal.aborted) return;
+      if (!cached) {
+        // iframe.load also fires for an error document or an empty 200.
+        // The ordinary ready fallback still accepts bridge-free content.
+        try {
+          const doc=w.frame.contentDocument;
+          failed=!loaded || !doc?.body || doc.URL==="about:blank" ||
+            !(doc.body.childElementCount || doc.body.textContent.trim());
+        } catch { failed=true; }
+        if (failed) {
+          toast(["這個分頁未能開啟，請再試一次。","此页面未能打开，请重试。","タブを開けません。もう一度お試しください。",
+            "탭을 열 수 없습니다. 다시 시도해 주세요.","Couldn’t open this tab. Try again."][shellLanguageIndex()]);
+          return;
+        }
+        finishWait();
+      }
       pendingTab = null;
       const automatic = autoTransition();
       const duration = cached ? (automatic ? resumeDuration : fadeDuration) : (automatic ? fadeDuration : 220);
@@ -3891,9 +3928,11 @@
         cached ? start : automatic ? performance.now() : undefined,!!cached && automatic);
     } finally {
       pendingTab = null;
+      if (!committed && !cached) finishWait();
       accent?.remove();
       w.el.classList.remove("wos-entering");
-      park(committed ? old : w);
+      if (failed) removeWin(w);
+      else park(committed ? old : w);
       end();
     }
   }
@@ -3909,7 +3948,12 @@
     if (!page) return false;
     if (GONE.has(page)) { toast("這個功能已移除"); return false; }
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
-    if (busy) { interrupt(() => nav(url, opts),page); return true; }
+    if (busy) {
+      if (opts.mode==="tab" && pendingTab && !pendingTab.controller.signal.aborted &&
+          pendingTab.target.url===new URL(url,OS_BASE).href) return true;
+      interrupt(() => nav(url, opts),page);
+      return true;
+    }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice" || page === "Games" || page === "Chizu" || page === "Bluu" || page === "Agent") into = new URL(url, OS_BASE).hash;
     // Match the standalone Wallet.dc.html redirect before checking the
     // existing windows. The local life wallet is a separate app.
@@ -5803,6 +5847,11 @@
     get legacy() { return html.classList.contains("wos-legacy"); },
     get visible() { return visible; },
     get current() { return topW()?.page || homeName(); },
+    // Includes a visible split pane, never a parked tab or a preview.
+    get chatPreviewsOpen() {
+      return !!visible && wins.some(w=>w.page==="Main" && w.ready && !w.unloaded && !w.cov &&
+        !w.el.inert && w.el.matches(".top:not(.hid,.pre,.warm),.wos-tiled:not(.hid,.pre,.warm)"));
+    },
     get locale() { return shellLanguages[shellLanguageIndex()]; },
     get homePage() { return homeName(); },
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
@@ -5838,12 +5887,11 @@
     /** 這一頁（Main、Notes…）能不能放進虛擬桌面、工作區、啟動還原：主畫面 A 表裡的、不是遊戲或 3D 頁 */
     canPlaceOnDesktop: (page) => deskable(String(page || "")),
     // 主畫面改名後同步：只收字串、最多 20 字；已開的視窗標題、拖曳列、無障礙名稱立即更新
-    setAppNames: (map) => {
-      for (const k of Object.keys(CUSTOM_NAMES)) delete CUSTOM_NAMES[k];
-      if (map && typeof map === "object") for (const [k, v] of Object.entries(map)) {
-        if (typeof v === "string" && v.trim() && /^[\w-]{1,40}$/.test(k)) CUSTOM_NAMES[k] = v.trim().slice(0, 20);
-      }
-      for (const w of wins) {
+    setAppNames: (map, defaults) => {
+      replaceNames(CUSTOM_NAMES, map);
+      if (defaults !== undefined) replaceNames(LOCAL_NAMES, defaults);
+      // A parked iframe may return without mounting again.
+      for (const w of recentWindows()) {
         if (w.page === "Home" || !w.frame) continue;
         const t = nameOf(w.page);
         if (w.frame.title !== t) { w.frame.title = t; (w.relabelers || []).forEach((f) => f()); labelWindow(w); }

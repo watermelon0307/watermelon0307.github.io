@@ -342,9 +342,19 @@ async function phone() {
   await f.click('#anmain [data-a=lv-open][data-id="' + rid + '"]');
   await f.waitForSelector('#ansheet .an-lv-stage');
   await until(async () => (await roomState(f))?.timer, '回到直播間又排了下一段');
-  await p.evaluate(() => WarmthOS.home()); await sleep(400);
-  const tHide = Date.now();
-  ok((await roomState(f))?.stopped && !(await roomState(f))?.timer, '回主畫面：直播間的計時馬上停掉');
+  // Capture the state in the actual commit event. A fixed delay can hide a
+  // late stop on a fast device, or read the frame midway through animation.
+  await f.evaluate(() => {
+    window.addEventListener('wos:closing', () => {
+      const state = AN.room.state();
+      window.__liveExit = { time: Date.now(), stopped: state?.stopped, timer: !!state?.timer };
+    }, { once: true });
+  });
+  await p.evaluate(() => WarmthOS.home());
+  await f.waitForFunction(() => !!window.__liveExit);
+  const exit = await f.evaluate(() => window.__liveExit);
+  const tHide = exit.time;
+  ok(exit.stopped && !exit.timer, '回主畫面：直播間的計時馬上停掉', exit);
   await sleep(7000);
   ok((await liveCalls(f, tHide)).length === 0 && LLM.calls.filter((c) => c.at > tHide).length === 0, '在背景 7 秒：沒有 /live 請求、沒有呼叫模型', await reqs(f, tHide));
   const tBack = Date.now();

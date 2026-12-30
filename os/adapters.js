@@ -924,10 +924,26 @@
   // ============================================================
   // 各頁按需載入的擴充腳本
   // ============================================================
-  function loadScript(src, ordered, urgent) {
+  // Keep the canonical asset name as the deduplication key. A cached 404
+  // can otherwise fail a second time without reaching the static host.
+  // A controlling worker already owns the pinned offline URL.
+  function repairAsset(node, src, sum) {
+    if (typeof sum !== 'string' || !/^[a-f0-9]{64}$/.test(sum) ||
+        !/^[a-z0-9-]+\.(?:js|css)$/.test(src) || !('integrity' in node)) return src;
+    node.integrity = 'sha256-' + btoa(sum.match(/../g).map(x=>String.fromCharCode(parseInt(x,16))).join(''));
+    node.referrerPolicy = 'no-referrer';
+    try {
+      if (/^https?:$/.test(location.protocol) && navigator.onLine !== false &&
+          !navigator.serviceWorker?.controller) return src + '?v=' + sum.slice(0,20);
+    } catch { /* A restricted browser may not expose serviceWorker. */ }
+    return src;
+  }
+  function loadScript(src, ordered, urgent, digest) {
     var have = document.querySelector('script[data-wos-src="' + src + '"]');
     if (have) return have.__p || Promise.resolve(true);
-    var sc = document.createElement('script'); sc.src = src; sc.setAttribute('data-wos-src', src);
+    var sc = document.createElement('script');
+    sc.src = digest ? repairAsset(sc, src, digest) : src;
+    sc.setAttribute('data-wos-src', src);
     // 動態 script 仍平行下載，指定有相依性的同組腳本依插入順序執行。
     if (ordered) sc.async = false;
     if (urgent) sc.fetchPriority = 'high';
@@ -1009,7 +1025,7 @@
     if (page !== W.page || started || typeof install !== 'function') return;
     started = true;
     install({
-      W, LIVE, loadScript, slotKey, hashHue, hsl, lastChar, demoSafe,
+      W, LIVE, loadScript, repairAsset, slotKey, hashHue, hsl, lastChar, demoSafe,
       getAff, saveAff, checkedAff, checkAff, affStorage, unsavedAff,
       ringOut, keepLine, localMap, localMapPut, dreamVapor, reloadOnFlag, fxFlag, loadFx
     });

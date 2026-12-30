@@ -118,7 +118,7 @@ try {
   const requested=page.waitForRequest('**/os/classic/personal.mjs')
   await page.goto(url+'#/me/about',{waitUntil:'domcontentloaded'})
   await requested
-  assert.equal(requests.shift(),'renderer.mjs','standalone classic view loads its renderer first')
+  assert.deepEqual(requests.splice(0,2).sort(),['renderer.mjs','shell.mjs'],'standalone shell and renderer load before the requested route')
   await page.waitForSelector('#root .yw-view-state[aria-busy=true]')
   await go('/character/new')
   await page.waitForSelector('#root .yw-view-state[role=alert]')

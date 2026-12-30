@@ -10,7 +10,8 @@ function pause(){
   return {ready,release:proceed};
 }
 const gate=pause(),more=pause(),voice=pause();
-const failures=new Set(['os/chat-live.js','os/chat-live.css']);
+const cached=process.env.CHAT_CACHED_MISS==='1', repairs=[];
+const failures=new Set(['os/chat-live.js','os/chat-live.css','os/chat-voice.js']);
 let voicePending=false;
 let docs=false,arrived=false;
 async function serve(req,res,path){
@@ -20,7 +21,19 @@ async function serve(req,res,path){
     await voice.ready;
     voicePending=false;
   }
+  if(/^os\/chat-(live|voice|docs)\.(js|css)$/.test(path) && req.url.includes('?')){
+    repairs.push({path,query:new URL(req.url,'http://localhost').search,ref:req.headers.referer});
+    if(cached && path==='os/chat-docs.js'){
+      res.writeHead(200,{'content-type':'text/javascript'}).end('window.unverifiedTool=true');
+      return true;
+    }
+  }
   if(failures.delete(path)){
+    // A stale negative HTTP cache entry can survive a real 404.
+    if(cached){
+      res.writeHead(404,{'cache-control':'public, max-age=120'}).end();
+      return true;
+    }
     res.writeHead(503,{'cache-control':'no-store'}).end();
     return true;
   }
@@ -58,10 +71,10 @@ await withAngel(async page=>{
     assert.equal(requested.includes('chat-live.js'),false);
     await move(inbox,false,1,false);
     await f.locator('#draft').fill('較慢的語音不該阻擋輸入');
-    await f.waitForFunction(()=>WOS.instance()?.__xl && !!document.querySelector('link[href="chat-live.css"]')?.sheet);
+    await f.waitForFunction(()=>WOS.instance()?.__xl && !!document.querySelector('link[href^="chat-live.css"]')?.sheet);
     assert.equal(voicePending,true);
     assert.deepEqual(await f.evaluate(()=>[
-      document.querySelectorAll('link[href="chat-live.css"]').length,
+      document.querySelectorAll('link[href^="chat-live.css"]').length,
       document.querySelectorAll('script[data-wos-src="chat-live.js"]').length
     ]),[1,1]);
     for(const name of ['chat-live.js','chat-live.css'])assert.equal(requested.filter(n=>n===name).length,2,name);
@@ -86,8 +99,27 @@ await withAngel(async page=>{
   await chat.locator('.vn-chipbtn').waitFor({state:'visible'});
   assert.equal(await chat.locator('#draft').inputValue(),'還在載入工具的時候寫的');
   assert.equal(await chat.evaluate(()=>!!window.WarmthState),true);
-  for(const name of ['chat-more.js','chat-files.js','chat-docs.js','chat-voice.js','vn-entry.js','state-engine.js']){
+  await chat.waitForFunction(()=>!!WOS.instance()?.__ywcv);
+  assert.equal(await chat.evaluate(()=>!!WOS.instance()?.__xdoc),false);
+  assert.equal(requested.filter(path=>path==='chat-voice.js').length,2);
+  // A permanently missing optional tool has a bounded retry budget.
+  const until=Date.now()+6000;
+  while(requested.filter(path=>path==='chat-docs.js').length<2 && Date.now()<until)
+    await new Promise(done=>setTimeout(done,25));
+  assert.equal(requested.filter(path=>path==='chat-docs.js').length,2);
+  for(const name of ['chat-more.js','chat-files.js','vn-entry.js','state-engine.js']){
     assert.equal(requested.filter(path=>path===name).length,1,name);
+  }
+  const pins=await chat.evaluate(()=>JSON.parse(document.querySelector('script[data-chat-repair]').textContent));
+  assert.deepEqual(repairs.map(r=>r.path).sort(),['os/chat-docs.js','os/chat-live.css','os/chat-live.js','os/chat-voice.js']);
+  for(const {path,query,ref} of repairs){
+    assert.equal(query,'?v='+pins[path.slice(3)].slice(0,20));
+    assert.equal(ref,undefined);
+  }
+  if(cached){
+    await chat.waitForFunction(()=>document.querySelector('script[data-wos-src="chat-docs.js"]')?.__p?.then(ok=>!ok));
+    assert.equal(await chat.evaluate(()=>!!window.unverifiedTool),false);
+    console.log('✓ Cached misses bypassed once, mismatched repair rejected');
   }
   assert.equal(requested.includes('vn.js'),false);
   assert.equal(await page.evaluate(()=>sim.calls),0);

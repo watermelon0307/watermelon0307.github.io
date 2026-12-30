@@ -9,7 +9,7 @@ const pages=[];
 let footprint=0, count=0, overflow=false;
 const MAX_ROWS=128000;
 const MiB=1024*1024;
-const limit=(self.navigator?.deviceMemory<=2?12:24)*MiB;
+let limit=(self.navigator?.deviceMemory<=2?12:24)*MiB;
 const normalText=/^[\t\n\r\x20-\x40\x5b-\x7e\u3001\u3002\u3041-\u3096\u3400-\u9fff]*$/;
 
 // A picker may prepare an index before there is a search term. Never turn
@@ -19,11 +19,58 @@ let probe=null, partial=null, capacity=false;
 function discard() {
   pages.length=outliers.length=footprint=count=0;
 }
+// A dense history that spills out of the text cache may retain a short-lived
+// directory. Each 512-row range gets 4 KiB (at most 1.2 MiB per database).
+// Hash collisions, joins across rows and captions can only add work. Every
+// hit still needs a full scan of that range and the owner's final SQL check.
+// Work in UTF-16 code units like String.indexOf, including split surrogates.
+const {BLOCK, WORDS, pair, triple}=self.WarmthSearch.blocks || {};
+let directory, range;
+function startDirectory({lo,hi}) {
+  if (self.WarmthSearch.blocks?.format!==1) return;
+  const length=Math.ceil((hi-lo+1)/BLOCK);
+  if (Number.isSafeInteger(lo) && Number.isSafeInteger(hi) && length>0 && length<=300)
+    directory={format:1,lo,hi,bits:new Uint32Array(length*WORDS)};
+}
+function summarize() {
+  const {lo,hi,bits}=directory;
+  for (const pos of outliers) {
+    // No searchable text was transferred for an outlier. Always read it.
+    if (pos<lo || pos>hi) { directory=null; return; }
+    const at=Math.floor((pos-lo)/BLOCK)*WORDS;
+    bits.fill(0xffffffff,at,at+WORDS);
+  }
+  for (const {ids,text} of pages) {
+    const slot=Math.floor((ids[0]-lo)/BLOCK);
+    for (const pos of ids) {
+      if (pos<lo || pos>hi || Math.floor((pos-lo)/BLOCK)!==slot) {
+        directory=null;
+        return;
+      }
+    }
+    const at=slot*WORDS;
+    // Carry the pair forward. Read each UTF-16 unit once, without a
+    // lookahead branch on every position in a multi-megabyte archive.
+    if (text.length<2) continue;
+    let b=text.charCodeAt(1), ab=pair(text.charCodeAt(0),b);
+    for (let i=2;i<text.length;i++) {
+      const c=text.charCodeAt(i), p=ab>>>17, t=triple(ab,c);
+      bits[at+(p>>>5)]|=1<<(p&31);
+      bits[at+(t>>>5)]|=1<<(t&31);
+      ab=pair(b,c);
+      b=c;
+    }
+    const last=ab>>>17;
+    bits[at+(last>>>5)]|=1<<(last&31);
+  }
+}
 function collect() {
   if (!probe || typeof probe.includeCaption!=='boolean') return false;
   const {needle,includeCaption}=probe;
   const ids=search(needle,includeCaption);
   if (!ids) return false;
+  if (range) { startDirectory(range); range=null; }
+  if (directory) summarize();
   partial={needle,includeCaption,ids};
   discard();
   return true;
@@ -221,9 +268,14 @@ onmessage=({data})=>{
       if (data.buffers) {
         if (!Array.isArray(data.buffers) || !data.buffers.length || data.buffers.length>4)
           throw Error('invalid page count');
+        // Hosts without deviceMemory (including WebKit) can still request
+        // the small budget. Only ever lower it during this worker's life.
+        if (data.lowMemory===true) limit=12*MiB;
         const compact=data.keys!==undefined;
         if (compact && (!Array.isArray(data.keys) || data.keys.length!==data.buffers.length)) throw Error('incomplete page');
         probe=compact && data.bounded===true ? data.probe : null;
+        if (data.range && compact && data.bounded && !partial && !pages.length && !directory)
+          range=data.range;
         let visible=0, index=0;
         for(const part of data.buffers) {
           if (!(part instanceof Uint8Array) || !part.length) throw Error('invalid page');
@@ -233,7 +285,13 @@ onmessage=({data})=>{
         }
         // After spilling, release every subsequent batch before replying.
         // A mismatched request or a broad result must fall back to SQL.
-        if ((partial || probe?.scanOnly) && !collect()) throw Error('incomplete scan');
+        // For dense, long imports collect each batch alongside the next
+        // SQLite read. Waiting for a hard overflow would hash up to 24 MiB
+        // in one burst while the reader was idle. This estimate only
+        // influences retention. All rows still go through search() and SQL.
+        const projected=range && probe && count>=4096 && footprint>=MiB &&
+          footprint*(range.hi-range.lo+1)>limit*count*1.08;
+        if ((partial || probe?.scanOnly || projected) && !collect()) throw Error('incomplete scan');
         value=compact ? {visible,layout:2,limited:!!partial} : {visible};
       } else value=batch ? append(batch) : appendPage(data.separated ? data.packed.replaceAll('\x1e',',') : data.packed);
     } catch { /* Reject the entire hint on bad UTF-8. SQL remains authoritative. */ }
@@ -241,9 +299,15 @@ onmessage=({data})=>{
     if (!value) {
       overflow=true;
       discard();
-      partial=null;
+      directory=partial=null;
       if (data.bounded===true && capacity) value={layout:2,limited:true};
     }
     postMessage({id,value});
-  } else postMessage({id,value:search(needle,includeCaption)});
+  } else {
+    const ids=search(needle,includeCaption);
+    if (ids && partial && directory && data.takeDirectory) {
+      postMessage({id,value:{ids,directory}},[directory.bits.buffer]);
+      directory=null;
+    } else postMessage({id,value:ids});
+  }
 };

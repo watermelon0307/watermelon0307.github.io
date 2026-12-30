@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-30-v11028-sora" />
+    <meta name="yw-build" content="2026-12-30-v11029-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=2a5f3780ba28ad058896";
+      entry.href = "./index.app.js?v=e8a3c4340fbe885a96ef";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1003,9 +1003,9 @@
           clearTimeout(timer);resolve();
         }));
       });
-      // Only use the three exact, root-relative sheets pinned at build time.
+      // Only use the exact root-relative sheets pinned at build time.
       // A failed link may coexist with a complete cache after a worker update.
-      const pinnedSheets={"./index.app.css":[383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],"./warmth-os.css":[81535,"4f7e8eeea2746927feffa8e09070db9579b367c687c755701248a3501d3b1614"],"./yowen-id.css":[13654,"4e32a8997663b7da4df8dd3b430bbd99e04a098f26ef5cf5bb547849032c638d"]}; // offline style pins
+      const pinnedSheets={"./index.app.css":[122475,"a88cb8e80de2e120589641058a14421fa91993b062f26e84e67fb90d79722a9d"],"./index.classic.css":[261497,"1e6d78f0482be7751249c4320ce11487901d2297b00960a692b6c271d392c048"],"./warmth-os.css":[82230,"47d52959ee60129d840ecf230ade05972929f371dd131badd217048923b102ab"],"./yowen-id.css":[13654,"4e32a8997663b7da4df8dd3b430bbd99e04a098f26ef5cf5bb547849032c638d"]}; // offline style pins
       const pending=new Set();
       let expired=false;
       async function cached(file,pin) {
@@ -1043,6 +1043,15 @@
         style?.remove();
         return false;
       }
+      // The view stylesheet isn't part of the initial render. Give its
+      // anchor the same exact-release recovery path without starting a GET.
+      const classic=document.head.querySelector('meta[name="yw-classic-styles"]');
+      const file="./index.classic.css", digest=pinnedSheets[file]?.[1];
+      if (classic && digest) classic.wosSheetPin={
+        file, key:digest.slice(0,20),
+        integrity:"sha256-"+btoa(digest.match(/../g).map(x=>String.fromCharCode(parseInt(x,16))).join("")),
+        restore:link=>recover(link,file)
+      };
       function load(node) {
         const file=node.dataset.wosSheet;
         node.removeAttribute("data-wos-sheet");
@@ -1111,6 +1120,56 @@
         return true;
       });
     }
+    // A navigation can interrupt a run of parser requests even when every
+    // file is already in Cache Storage. Only repair failed, public desktop
+    // tags. No reload, replay of application requests or new writer.
+    (function () {
+      const desktopPins={"./os/tasks.js":"f8defa9958da5eb0121b14a58b408c76a716504298a1777d9ca23e8e5ab79adb","./os/fluid.js":"320f2212e04994728bd2b459351de9898a57f78473723ed0d708370c0c2cc9b2","./os/motion-engine.js":"b0172aba5a784218528b989d19a8dc5c95439218236e17da40c53568d8cb7488","./warmth-os.js":"944441e0cca0be91f9bcee0bddebcce6653f28a905a2f96f4f0fa1f5efe5fbb4","./os/link-api.js":"8b6c8410781f0bcb4c27aff512b4badcaffeed39ae0f5230fb5dc1d7a1632979","./os/link-guests.js":"f8f3dae9771503385243a245e93f29cb51207bc79395dc73a00b8af3f12ceac1","./os/chat-hud.js":"67f7b247b5703ba14b74aadc58781a220b603ba1b3eb5b012cb1e4f6b4ce7aca","./os/chat-tools.js":"255ae74a013859a80a05d178cb843d5332de4a7d9980ab43df6d069066154ee8","./yw-tutorial.js":"688ff7d593e16392e4b009babf1e7678e59544d1cffcf72088e745569da4a687","./os/island.js":"5e0ff8ac2f5cd4aa750d3c58614aa9a87ec14d8fcc0077f9251f798eb5c71fe9","./yw-quick-core.js":"811e7b65103d47977aec200f4ab39b968ad541424dff9d4184064868125835ee","./yw-quick.js":"59c243cc85746ad9210e82c7aff235f9c109631062015cdde87bac8d17399724","./os/island-skins.js":"e0e31ba9936737b86146ff520214a66097c3a89df8a638d913175719d0b764dd","./os/music-mini.js":"48c5e9d3669df5e7debc6c3055a2b474c39fa96f4ca9b5124f8719f1d1bee121","./os/tone-text.js":"87defdd6c8cff03e0027750e2704d5026547cec8a600ceab3e49350e9221181b","./os/notify-center.js":"d42d5cf7220d007c06d95236f79e28ae120fe63db56c73ae436d6bd7896d4dc6","./os/call-pill.js":"bb9ca1958bf6ac1352335ee2e8478de94efaeb32fd154504cb7c9c490365e233","./os/remote-link.js":"33f4039a25a55a226ce6970a82e266808a53588524e0a1660849b624a1084016","./os/phone-agent.js":"d3b1b05b3c8f47eded99dae7789eada6ad077f785d38a51427c406abded9080f"}; // offline desktop scripts
+      const lost=new Set();
+      function failed(event) {
+        const tag=event.target;
+        if (!event.isTrusted || tag?.localName!=="script" || tag.parentNode!==document.head ||
+            !tag.defer || tag.type) return;
+        const path=tag.getAttribute("src")?.split("?")[0];
+        if (Object.prototype.hasOwnProperty.call(desktopPins,path)) lost.add(path);
+      }
+      window.addEventListener("error",failed,true);
+      document.addEventListener("DOMContentLoaded",()=>{
+        window.removeEventListener("error",failed,true);
+        if (!lost.size || window!==window.top || !/^https?:$/.test(location.protocol) ||
+            window.YWIdn?.isCurrent?.()===false) return;
+        const shell="./warmth-os.js";
+        if (window.WarmthOS) lost.delete(shell);
+        if (lost.has(shell)) {
+          // These two initializers explicitly exit before registration
+          // when WarmthOS has not loaded yet. They need the same order.
+          if (!window.WarmthChatHUD) lost.add("./os/chat-hud.js");
+          if (!window.WarmthExtras) lost.add("./os/chat-tools.js");
+        }
+        let versioned=false;
+        try { versioned=!navigator.serviceWorker?.controller && navigator.onLine!==false; } catch {}
+        for (const [path,sum] of Object.entries(desktopPins)) {
+          if (!lost.has(path)) continue;
+          const url=new URL(path,document.baseURI);
+          if (url.origin!==location.origin) continue;
+          const tag=document.createElement("script");
+          if (!("integrity" in tag)) break;
+          // Keep canonical paths for the active service worker. A direct
+          // retry uses a content key to bypass a failed HTTP cache entry.
+          if (versioned) url.searchParams.set("v",sum.slice(0,20));
+          tag.async=false;
+          tag.integrity="sha256-"+btoa(sum.match(/../g).map(x=>String.fromCharCode(parseInt(x,16))).join(""));
+          tag.referrerPolicy="no-referrer";
+          tag.onload=tag.onerror=()=>{
+            tag.onload=tag.onerror=null;
+            tag.remove();
+            if (path===shell && !window.WarmthOS) document.dispatchEvent(new Event("wos:desktop-missing"));
+          };
+          tag.src=url.href;
+          document.head.append(tag);
+        }
+      },{once:true});
+    })();
     const installWarmthTags = () => {
       const t = document.currentScript.previousElementSibling;
       if (document.readyState !== "loading" || !t?.matches("template[data-wos-launch]")) return;
@@ -1273,6 +1332,7 @@
     (document.body || d).appendChild(b);
   }
   document.addEventListener("wos:styles-missing",reloadButton,{once:true});
+  document.addEventListener("wos:desktop-missing",reloadButton,{once:true});
   setTimeout(function () {
     if (!window.WarmthOS || window.wosStylesReady) reloadButton();
   }, 12e3);
@@ -1459,6 +1519,7 @@
     <!-- Let the parser discover all the remaining desktop resources in one pass.
          Keep the styles and lazy-view anchors in cascade order in the head. -->
     <link rel="stylesheet" href="./os/character-theme.css">
+    <meta name="yw-classic-styles" content="lazy" />
     <link rel="stylesheet" crossorigin href="./index.app.css" />
         <link rel="stylesheet" href="./neon-upgrade.css" />
     <meta name="yw-city-styles" content="lazy" />
@@ -1473,7 +1534,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=2a5f3780ba28ad058896"></script>
+    <script type="module" src="./index.app.js?v=e8a3c4340fbe885a96ef"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=3bbb2e619f84f9d15cb7" defer></script>

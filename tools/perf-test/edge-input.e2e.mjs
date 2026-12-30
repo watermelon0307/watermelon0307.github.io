@@ -158,6 +158,34 @@ try{
   }else await swipe(edge,commit);
   await settle();
   assert.equal(await top(),'Home');
+  // The live-room background gate runs at a committed exit. A cancelled
+  // gesture must not suspend a visible room or generate a second join.
+  await launch('Angel.html');
+  const angel=()=>page.locator('.wos-win.top[data-page=Angel] iframe').evaluate(frame=>{
+    const w=frame.contentWindow;
+    return {covered:w.document.documentElement.classList.contains('wos-covered'),
+      commits:w.__commits};
+  });
+  await page.locator('.wos-win.top[data-page=Angel] iframe').evaluate(frame=>{
+    const w=frame.contentWindow;
+    w.__commits=[];
+    w.addEventListener('wos:closing',()=>{
+      w.__commits.push(w.document.documentElement.classList.contains('wos-covered'));
+    });
+  });
+  await swipe(edge,cancel[0]);
+  await settle();
+  assert.equal(await top(),'Angel');
+  assert.deepEqual(await angel(),{covered:false,commits:[]});
+  await swipe(edge,commit);
+  await settle();
+  assert.equal(await top(),'Home');
+  await launch('Angel.html');
+  await page.waitForFunction(()=>{
+    const el=document.querySelector('.wos-win.top[data-page=Angel] iframe');
+    return el && !el.contentDocument.documentElement.classList.contains('wos-covered');
+  });
+  assert.deepEqual(await angel(),{covered:false,commits:[true]});
   assert.deepEqual(errors,[]);
   console.log('✓ Edge tracking follows a real pointer, cancels interruptions, and returns exactly one layer');
 }finally{

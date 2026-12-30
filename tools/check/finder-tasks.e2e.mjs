@@ -43,7 +43,7 @@ await withAngel(async page=>{
   })
   const top=name=>page.frameLocator('.wos-win.top[data-page="'+name+'"] iframe').first()
   const home=top('Home'),space=top('Workspace')
-  const lens=home.locator('.hl-btn[aria-label*="App"]')
+  const lens=home.locator('.hl-btn[aria-haspopup="dialog"]')
   const input=home.locator('.hl-pane.on input')
   const choose=group=>home.locator('.hl-choice[data-find='+group+']').click()
   const state=code=>home.locator('.hl-status[data-status='+code+']').click()

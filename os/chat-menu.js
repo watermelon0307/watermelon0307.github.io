@@ -301,6 +301,17 @@
     W.onOwnerChange?.(discardRoom);
     window.addEventListener('wos:discard', discardRoom, { once: true });
     window.addEventListener('pagehide', invalidateRoom);
+    // A parked drawer can outlive the role permissions it was opened with.
+    // Keep its form and filters, drop private matches and cancel the read.
+    function pauseSearch(){
+      if (!sheet || typeof sheet.searchWho!=='string') return;
+      sheet.searchRequest?.abort();
+      sheet.searchWarmup?.abort();
+      sheet.searchRequest=sheet.searchWarmup=sheet.searchKey=null;
+      sheet.autoSearch=false;
+      sheet.querySelector('.xm-results')?.replaceChildren();
+    }
+    for (const type of ['wos:park','wos:cover','pagehide']) window.addEventListener(type,pauseSearch);
     var sheetOwner = inst.state.view === 'chat' ? inst.state.who : null;
     function syncSheetOwner() {
       var next = inst.state.view === 'chat' ? inst.state.who : null;
@@ -1568,6 +1579,8 @@
       box.innerHTML = '<p class="xm-wait">搜尋中…</p>';
       var me = sheet, ks = me.searchWho ? [me.searchWho] : keys(), failed = 0;
       const request = me.searchRequest = new AbortController();
+      const started=performance.now(),owner=W.draftOwner?.();
+      const dayBounds={};
       const scope = ks.length > 1 ? '&indexed=0' : '';
       let cursor = 0, dates = '';
       if (d) {
@@ -1575,7 +1588,9 @@
         // before applying the result limit, even with identical timestamps.
         const start = new Date(d + 'T00:00:00'), end = new Date(start);
         end.setDate(end.getDate()+1);
-        dates = '&after=' + start.getTime() + '&until=' + end.getTime();
+        dayBounds.after=start.getTime();
+        dayBounds.until=end.getTime();
+        dates = '&after=' + dayBounds.after + '&until=' + dayBounds.until;
       }
       function search(k) {
         var conv = convOf(k); if (!conv) return Promise.resolve([]);
@@ -1596,10 +1611,60 @@
         }
         return hits;
       }
-      Promise.all(Array.from({length:Math.min(3,ks.length)}, run)).then(function (all) {
+      // Old cached shells only understand the per-room route. Advertise
+      // a batch only from the installed local backend, never over HTTP.
+      let canBatch=false;
+      try {
+        canBatch=!me.searchWho && ks.length>1 && window.top.__yuwenLocal?.chatPreviews===1 &&
+          window.top.WarmthOS && 'chatPreviewsOpen' in window.top.WarmthOS;
+      } catch { /* A standalone view has no access to a parent backend. */ }
+      async function previews() {
+        const hits=[];
+        let revision;
+        for (let start=0;start<ks.length;start+=256) {
+          if (request.signal.aborted || W.isCurrentProfile?.()===false) return [];
+          const rooms=[], slots=[];
+          for (const key of ks.slice(start,start+256)) {
+            const room=convOf(key);
+            if (room?.type!=='direct' || room.members?.length!==1) continue;
+            rooms.push([room.id,room.members[0]]);
+            slots.push(key);
+          }
+          if (!rooms.length) continue;
+          const result=await api('/api/chat/previews',{signal:request.signal,
+            body:{v:1,rooms,q:Array.from(q.slice(0,120)).slice(0,60).join(''),kind,...dayBounds}});
+          if (request.signal.aborted) return [];
+          if (result?.v!==1 || !Array.isArray(result.hits) || result.hits.length>60 ||
+              !Number.isInteger(result.failed) || !Number.isSafeInteger(result.revision) ||
+              revision!==undefined && revision!==result.revision) throw Error('Search changed');
+          revision=result.revision;
+          failed+=result.failed;
+          for (const {slot,id,text,sender,clip,createdAt} of result.hits) {
+            if (!Number.isInteger(slot) || slot<0 || slot>=slots.length) throw Error('Invalid room');
+            const k=slots[slot];
+            if (convOf(k)?.id!==rooms[slot][0]) throw Error('Room changed');
+            hits.push({k,m:{id,content:text,sender,clip,createdAt}});
+          }
+          hits.sort((a,b)=>b.m.createdAt-a.m.createdAt);
+          if (hits.length>60) hits.length=60;
+        }
+        return [hits];
+      }
+      const job=canBatch ? previews().catch(()=>{
+        if (!request.signal.aborted) failed=ks.length;
+        return [];
+      }) : Promise.all(Array.from({length:Math.min(3,ks.length)}, run));
+      job.then(function (all) {
         if (sheet !== me || me.searchRequest !== request || request.signal.aborted) return;
         me.searchRequest = null;
-        if (W.isCurrentProfile?.() === false) return;
+        if (W.isCurrentProfile?.() === false || W.draftOwner?.()!==owner) return;
+        // One bounded, local timing sample per submitted search. It never
+        // includes the query, an account, a room or the matched content.
+        requestAnimationFrame(()=>{
+          if (me===sheet && !request.signal.aborted && me.searchKey===key && !failed &&
+              box.isConnected && W.isCurrentProfile?.()!==false && W.draftOwner?.()===owner)
+            try { window.top.WarmthFluid?.note?.('search-drawer',performance.now()-started); } catch {}
+        });
         var hits = [].concat.apply([], all).filter(function (h) { return h.m && h.m.content; }).sort(function (a, b) { return (b.m.createdAt || 0) - (a.m.createdAt || 0); }).slice(0, 60);
         // 搜尋失敗和「沒有找到」分開說；失敗的可以重試
         if (!hits.length && failed) { box.innerHTML = '<p class="xm-wait">' + (!navigator.onLine ? '這台裝置現在沒有網路，' : '') + '搜尋沒有完成（' + failed + ' 段對話讀取失敗）。<button type="button" class="xm-retry" data-xm="research">重試</button></p>'; var rb = box.querySelector('[data-xm="research"]'); if (rb) rb.onclick = function (e) { e.stopPropagation(); if (sheet === me && box.contains(rb)) doSearch(); }; return; }

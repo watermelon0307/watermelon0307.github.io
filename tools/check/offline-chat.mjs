@@ -65,7 +65,7 @@ export async function prepare(page,old){
   return {scripts:scripts.length,library:await cached(library)};
 }
 
-export async function inspect(chat,old){
+export async function inspect(chat,old,originStopped=false){
   const flags=Object.values(features);
   await chat.waitForFunction(names=>{
     const item=window.WOS?.instance?.();
@@ -78,7 +78,8 @@ export async function inspect(chat,old){
       ready:names.filter(key=>i[key]).length,room:i.__live?.convOf?.[i.state.who]?.id};
   },flags);
   assert.equal(new Set(flags).size,9,'exercise all distinct chat extensions');
-  assert.deepEqual(state,{online:false,previous:old,ready:flags.length,room:'offline_room'});
+  // A stopped loopback server does not change WebKit's navigator.onLine.
+  assert.deepEqual(state,{online:originStopped,previous:old,ready:flags.length,room:'offline_room'});
   if(topics){
     await chat.evaluate(()=>WOS.instance().__topics.open());
     try {

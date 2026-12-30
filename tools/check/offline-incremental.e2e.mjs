@@ -15,7 +15,7 @@ const digest=data=>createHash('sha256').update(data).digest('hex');
 const pins=JSON.parse(worker.split('const PATCH_FILES = ')[1].split('; // release patches')[0]);
 const tracked=pins.map(([path])=>path);
 assert.equal(new Set(tracked).size,tracked.length);
-for(const file of ['index.app.js','yw-sqlite.wasm','os/bridge.js','os/chat-search-worker.js',
+for(const file of ['index.app.js','index.classic.css','yw-sqlite.wasm','os/bridge.js','os/chat-search-worker.js',
   'os/chat-search-index.mjs','os/tone-text.js','os/todo-editor.css','yw-tutorial.js']){
   assert.ok(tracked.includes(file),file);
 }

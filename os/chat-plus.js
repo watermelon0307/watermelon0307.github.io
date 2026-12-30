@@ -756,6 +756,7 @@
     // 傳照片的面板、一次好幾張、影片、疊成一疊都在 chat-pics.js；這裡只留共用的工具
     inst.__xpKit = { overlay: overlay, closeOv: closeOv, esc: esc, svgI: svgI, cssURL: cssURL, flash: flash, nameOf: nameOf, chOf: chOf, convOf: convOf, watchMedia: watchMedia,
       refresh: refresh, seeLib: seeLib, prepPic: prepPic, sees: sees, upload: upload, stopVoice: function () { stopVoice(); }, REDUCE: REDUCE };
+    if (inst.__attachPicker) queueMicrotask(inst.__attachPicker);
     window.ywDraftImage?.('draft', function (image) {
       picSheet(inst.state.who, '', image);
     }, flash, function (files) { picSheet(inst.state.who, '', files); });

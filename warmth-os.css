@@ -184,8 +184,20 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 .wos-win:not(.top) .wos-frame, .wos-moving .wos-frame, .wos-moving .wos-crumb, .wos-moving .wos-homebar { pointer-events: none; }
 /* Only ready, revealed content takes input. A swipe preview has no return class. */
 .wos-moving .wos-win.wos-returning.ready:not(.pre,.hid,.warm) .wos-frame { pointer-events:auto; }
+/* The current tab is still foreground while a replacement is loading. */
+.wos-moving .wos-win.wos-tab-pending.top.ready:not(.pre,.hid) :is(.wos-frame,.wos-crumb,.wos-homebar),
 .wos-moving .wos-win.wos-entering.top.ready:not(.pre,.hid) :is(.wos-frame,.wos-crumb,.wos-homebar),
 .wos-moving .wos-win.wos-settling.top .wos-homebar { pointer-events:auto; }
+.wos-tab-pending::after {
+  content: ""; position: absolute; pointer-events: none; z-index: 7;
+  top: env(safe-area-inset-top, 0px); left: 0; width: 38%; height: 3px; border-radius: 4px;
+  background: var(--wk-ink-2); opacity: 0;
+  animation: wosBarIn .16s ease-out .22s forwards, wosBar 1.4s ease-in-out .22s infinite;
+}
+.wos-tab-pending.still::after { animation: none; width: 100%; opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  .wos-tab-pending::after { animation: none; width: 100%; opacity: .55; }
+}
 .wos-shade { position: absolute; inset: 0; z-index: 5; background: rgb(var(--wos-ink-rgb)); opacity: 0; pointer-events: none; }
 
 /* 左上「‹ 上一頁」：畫面自己沒有返回鍵時才出現，蓋在設計稿的假狀態列上 */

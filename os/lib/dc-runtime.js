@@ -191,12 +191,14 @@ function WarmthChatRow({build,source,watch,mid,text,group}){
   return build(ref,mid,S("span",{},text));
 }
 function WarmthStreamText({field,store,prose}){
+  // Discard all formatting state when this bubble unmounts or changes streams.
+  const rich=window.YWProse, draw=L().useMemo(()=>prose&&rich?.stream?.(),[store,prose,rich]);
   const chunk=L().useSyncExternalStore(store.subscribe,store.read);
   L().useLayoutEffect(()=>{
     if(!chunk?.at || document.hidden)return;
     try{window.top.WarmthFluid?.note("stream",performance.timeOrigin+performance.now()-chunk.at)}catch{}
   },[chunk]);
-  return chunk?L().cloneElement(field,{},prose&&window.YWProse?.view(chunk.text,prose,"p",1)||chunk.text):field;
+  return chunk?L().cloneElement(field,{},prose&&(draw||rich?.view)?.(chunk.text,prose,"p",1)||chunk.text):field;
 }
 // Typing renders the controlled textarea. Crossing the empty/non-empty boundary
 // updates the small composer and its microphone without revisiting the thread.

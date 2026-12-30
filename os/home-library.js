@@ -380,13 +380,17 @@
         const page=typeof href==='string'&&href.split(/[?#]/)[0].replace(/^.*\//,'').replace(/(\.dc)?\.html$/,'');
         if(page&&typeof name==='string'&&name.trim()&&!map[page])map[page]=name.trim().slice(0,20);
       }
-      // Subpage shortcuts cannot rename the containing app.
-      if(language)for(const [id,app] of Object.entries(inst.A)){
-        if(id.startsWith('sc_') || !D.title?.(id,'',language))continue;
+      // The localized default must remain available even while a user
+      // label overrides it. Never send a translated name as a user edit.
+      const defaults=Object.create(null);
+      if(language)for(const id of Object.keys(inst.A)){
+        if(id.startsWith('sc_'))continue;
+        const label=D.title?.(id,'',language);
+        if(!label)continue;
         const page=/^([\w-]+)(?:\.dc)?\.html$/.exec(windowHref(id))?.[1];
-        if(page && !map[page])map[page]=app.n;
+        if(page && !defaults[page])defaults[page]=label;
       }
-      try{window.parent!==window&&window.parent.WarmthOS?.setAppNames?.(map);}catch{}
+      try{window.parent!==window&&window.parent.WarmthOS?.setAppNames?.(map,defaults);}catch{}
     };
     const initial=applyNames();
     publish();

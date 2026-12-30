@@ -136,6 +136,18 @@ async function serve(req,res,path,type){
   // The connection can disappear during the asynchronous disk read.
   // A response from a pending GET cannot cross the simulated disconnect.
   if(offline){req.socket.destroy();return true;}
+  // WPE promotes a rejected service-worker fetch to two page errors.
+  // Fail only the marked parser requests with an HTTP status instead.
+  // All real shell requests (including repairs) use the unmodified handler.
+  if (disconnect && version===build && path==='sw.js' && process.env.OFFLINE_DESKTOP_RETRY==='1'){
+    body=Buffer.concat([Buffer.from(`self.addEventListener("fetch",event=>{
+      const url=new URL(event.request.url);
+      if(url.origin===self.location.origin && url.search==="?interrupted=1" && event.request.destination==="script"){
+        event.stopImmediatePropagation();
+        event.respondWith(new Response(null,{status:503,headers:{"Cache-Control":"no-store"}}));
+      }
+    });\n`),body]);
+  }
   if (startup && version===old) body=startup.oldVersion(path,body);
   if (layouts && version===old) body=layouts.previous(path,body);
   if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
@@ -421,7 +433,13 @@ async function sendWhileOffline(chat){
   await chat.evaluate(async()=>{
     await WOS.api('/api/conversations/offline_room',{method:'PUT',body:{settings:{burst:'manual'}}});
   });
-  assert.equal(await chat.evaluate(()=>navigator.onLine),false);
+  const checkOffline=async room=>{
+    // A disconnected context and a connected WebKit device with the
+    // origin shut down have different reachability events.
+    if(disconnect)assert.equal(srv.listening,false);
+    assert.equal(await room.evaluate(()=>navigator.onLine),disconnect);
+  };
+  await checkOffline(chat);
   await chat.locator('.cr-send').click();
   await chat.waitForFunction(()=>document.querySelector('.xl-burst.on .xl-bt')?.textContent.includes('已傳 1 則'));
   const before=await localSendState(chat);
@@ -429,12 +447,57 @@ async function sendWhileOffline(chat){
   // Wait for the test data to reach IndexedDB. This checks persistence
   // across a reload, not what happens during an unfinished disk write.
   await page.evaluate(()=>__yuwenLocal.flush());
+  // Lose just the parser requests, not the real files in Cache Storage.
+  // The synthetic query has no worker alias. A fresh canonical script
+  // element must recover from the active worker without re-opening SQLite.
+  const torn=process.env.OFFLINE_DESKTOP_RETRY==='1';
+  const group=['warmth-os.js','os/link-api.js','os/link-guests.js','os/chat-hud.js','os/chat-tools.js',
+    'yw-tutorial.js','yw-quick-core.js','yw-quick.js','os/island-skins.js','os/music-mini.js',
+    'os/tone-text.js','os/notify-center.js','os/call-pill.js','os/remote-link.js','os/phone-agent.js'];
+  if(torn){
+    assert.deepEqual((await shell(build,group)).missing,[]);
+    await page.evaluate(()=>sessionStorage.setItem('interrupt-desktop','yes'));
+    await page.addInitScript(files=>{
+      if(window!==top || !sessionStorage.getItem('interrupt-desktop'))return;
+      sessionStorage.removeItem('interrupt-desktop');
+      const send=Document.prototype.write;
+      const mark=window.__testDesktop={ready:0,restored:[]};
+      window.addEventListener('warmth:startup-ready',()=>mark.ready++);
+      document.addEventListener('load',e=>{
+        const tag=e.target;
+        if(tag?.localName==='script' && tag.integrity)
+          mark.restored.push(new URL(tag.src).pathname.slice(1));
+      },true);
+      Document.prototype.write=function(value,...rest){
+        if(typeof value==='string' && value.includes('warmth-os.js')){
+          for(const f of files)value=value.replace('src="./'+f+'"','src="./'+f+'?interrupted=1"');
+          Document.prototype.write=send;
+        }
+        return send.call(this,value,...rest);
+      };
+    },group);
+  }
   await boot(build);
+  if(torn){
+    await page.waitForLoadState('load');
+    const result=await page.evaluate(()=>({
+      mark:window.__testDesktop,failures:window.__offlineScriptFailures,
+      usable:!!(WarmthOS?.visible && window.WarmthLink && window.WarmthGuests && window.WarmthChatHUD &&
+        window.WarmthExtras && window.YWTutorial && window.YWQuickHub && window.WarmthIslandSkins &&
+        window.WarmthMini && window.WarmthNotify && window.WarmthCallPill && window.YWPhoneAgent),
+      reload:!!document.querySelector('#wos-reload')
+    }));
+    assert.deepEqual(result.failures.sort(),group.map(f=>'/'+f).sort());
+    assert.deepEqual(result.mark,{ready:1,restored:group});
+    assert.equal(result.usable,true);
+    assert.equal(result.reload,false);
+    pass('送出後斷網重開，桌面與 14 支附屬程式中斷，僅從同版快取依序恢復一次');
+  }
   const next=await openOfflineChat();
   if(chatApps)assert.deepEqual(await chatApps.inspect(next,false),report.chatActive);
   await next.locator('.xl-burst.on .xl-bgo').waitFor({state:'visible'});
   assert.equal(await next.locator('.xl-burst.on .xl-bgo').innerText(),'說完了');
-  assert.equal(await next.evaluate(()=>navigator.onLine),false);
+  await checkOffline(next);
   const reopened=await localSendState(next);
   assert.deepEqual(reopened,before);
   assert.equal(loaded,0,'未連線重開應只用本機資料');
@@ -698,6 +761,18 @@ async function checkChat(expected) {
       assert.deepEqual(classicFiles,entryFiles);
       assert.deepEqual(loaded,entryFiles.map(()=>true));
       pass('升級後離線載入角色、生活、個人頁、ANGEL.NET 房間及模型連線元件');
+      const sheets=await auditCache(['/index.app.css','/index.classic.css']);
+      assert.deepEqual(sheets.absent,[]);
+      assert.deepEqual(sheets.skipped,[]);
+      assert.equal(await page.locator('link[href*="index.classic.css"]').count(),0);
+      const style=page.waitForResponse(r=>new URL(r.url()).pathname==='/index.classic.css');
+      assert.equal(await page.evaluate(()=>WarmthOS.openApp('#/me/diagnostics')),true);
+      await page.locator('#root .topbar').filter({hasText:'連線診斷'}).first().waitFor();
+      assert.ok((await style).fromServiceWorker());
+      assert.equal(await page.evaluate(()=>!!document.querySelector('link[href*="index.classic.css"]')?.sheet),true);
+      await page.evaluate(()=>history.back());
+      await page.waitForFunction(()=>WarmthOS.visible&&!document.documentElement.classList.contains('wos-legacy'));
+      pass('離線更新後桌面不預載舊版樣式，開啟連線診斷時從本版快取載入');
     }
     if (recoverPlan && expected===build) {
       const state=await page.evaluate(()=>{
@@ -977,7 +1052,8 @@ async function checkChat(expected) {
       pass('離線開啟角色資料卡程式，逐檔核對啟動資源，未沿用已變更的檔案');
     }
     if(chatApps){
-      const loadedApps=await chatApps.inspect(chat,expected===old);
+      if(disconnect)assert.equal(srv.listening,false,'chat cannot reach the origin');
+      const loadedApps=await chatApps.inspect(chat,expected===old,disconnect);
       if(expected===old)report.chatPrevious=loadedApps;
       else {
         report.chatActive=loadedApps;
@@ -1507,6 +1583,15 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('更新時模型連線元件下載失敗，仍可離線開啟舊版本與原聊天');
+  }
+  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"index.classic.css"')){
+    await page.goto(base+'/check.html');
+    drop='index.classic.css';
+    assert.equal(await update(),'redundant','missing view styles must not replace a working offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('舊版畫面樣式下載中斷時，仍能離線讀取原對話');
   }
   if(classicFiles.includes('os/classic/renderer.mjs') &&
       !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/renderer.mjs"')){
@@ -2084,7 +2169,7 @@ try {
     pass('六個畫面與所需程式均已換版，逐檔比對內容一致');
   }
   if(art){
-    const check=await auditCache(['index.app.css',...styleFiles].map(p=>'/'+p));
+    const check=await auditCache(['index.app.css','index.classic.css',...styleFiles].map(p=>'/'+p));
     assert.deepEqual(check.absent,[]);
     assert.deepEqual(check.skipped,[]);
     const downloaded=chatRequests.filter(r=>styleFiles.includes(r.name));

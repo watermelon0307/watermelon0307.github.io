@@ -2,7 +2,7 @@
 'use strict';
 window.WOS?.bindPageAdapter?.('Main', function ({
   W, LIVE, localMap, localMapPut, slotKey, hashHue, hsl, lastChar,
-    getAff, saveAff, checkedAff, checkAff, affStorage, unsavedAff, ringOut, keepLine, loadScript, dreamVapor
+    getAff, saveAff, checkedAff, checkAff, affStorage, unsavedAff, ringOut, keepLine, loadScript, repairAsset, dreamVapor
 }) {
   // TA 回覆最後的手機動作標記 [[手機 …]]：外殼的 phone-agent.js 負責執行，聊天畫面只顯示其餘的文字
   // 記帳標記 [[記帳 …]]（舊訊息裡的，功能已收掉）、[[查崗 …]]（snoop.js 跳卡片問你）、[[代購 …]]（shop-agent.js 跳確認卡）：聊天畫面都不顯示
@@ -775,6 +775,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       var state = inst.state;
       if (patch && typeof patch === 'object') {
         var who = patch.who || state.who;
+        if (patch.view === 'chat' && state.view !== 'chat') startThreadTools?.();
         var restart = (patch.view && patch.view !== state.view) ||
           ('call' in patch && !!patch.call !== !!state.call);
         // A notification or a shortcut can switch rooms before scrollend.
@@ -1742,6 +1743,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     let affPanel=null;
     inst.renderVals = function () {
       var v = faceRV.apply(this, arguments);
+      if (inst.state.view === 'chat') checkRoomSkin?.(inst.state.who);
       const panel=inst.state.side ? inst.state.who : null;
       if (affPanel!==panel) {
         affPanel=panel;
@@ -1954,7 +1956,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
   // ============================================================
   // 聊天：微信風格（參考 LiquidUI 的單色玻璃）。我的 → 外觀與主題 → 動效與靈動島 可以關
   // ============================================================
-  var inboxStyle, startThreadTools, cancelPicture;
+  var inboxStyle, startThreadTools, cancelPicture, checkRoomSkin;
   if (LIVE && W.page === 'Main') prepareChatStyle();
   function prepareChatStyle() {
     function enabled(value) {
@@ -2040,8 +2042,21 @@ window.WOS?.bindPageAdapter?.('Main', function ({
 
     // One retry for an independent static asset. Never replay a chat,
     // model request or payment. A hidden frame cannot start the retry.
+    // An offline launch can miss several files together. Share one set
+    // of lifecycle listeners; unmount or account change abandons the queue.
+    let retries;
+    let repairPins;
+    function chatPin(file) {
+      if (!repairPins) {
+        try { repairPins = JSON.parse(document.querySelector('script[data-chat-repair]').textContent); }
+        catch { repairPins = {}; } // Earlier offline frame.
+      }
+      return repairPins?.[file];
+    }
     function retryVisible(run) {
       if (!W.isCurrentProfile()) return;
+      if (retries) { retries.push(run); return; }
+      const pending = retries = [run];
       let active=false, timer=0;
       const online=W.listenHost('online',plan);
       const owner=W.onOwnerChange(stop);
@@ -2051,6 +2066,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         else plan();
       });
       function stop() {
+        if (pending !== retries) return;
+        retries = null;
         clearTimeout(timer);
         online(); owner(); visibility();
       }
@@ -2059,8 +2076,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         timer=setTimeout(()=>{
           timer=0;
           if (!active || navigator.onLine===false) return;
-          stop();
-          if (W.isCurrentProfile()) run();
+          if (pending !== retries || !W.isCurrentProfile()) return stop();
+          const batch = pending.splice(0, 4);
+          if (pending.length) plan();
+          else stop();
+          for (const recoverFile of batch) recoverFile();
         },350);
       }
     }
@@ -2068,18 +2088,61 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       if (id) link.id = id;
-      if (href === 'chat-live.css') {
-        link.fetchPriority = 'high';
+      if (href === 'chat-live.css') link.fetchPriority = 'high';
+      if (/^chat-(?:live|plus|pics|menu|taisho)\.css$/.test(href)) {
         link.onerror = () => retryVisible(() => {
-          if (link.isConnected) link.replaceWith(link.cloneNode());
+          if (!link.isConnected) return;
+          const next = link.cloneNode();
+          if (repairAsset) next.href = repairAsset(next, href, chatPin(href));
+          link.replaceWith(next);
         });
       }
       link.href = href;
       document.head.appendChild(link);
     }
-    function ordered(sources) {
-      return Promise.all(sources.map(function (src) { return loadScript(src, true); }));
+    // A rejected static download stays in loadScript's lookup table.
+    // Replace only that exact failure. A tap and a reconnect may race
+    // to recover it, and both must join the same subsequent attempt.
+    async function recover(src, task, ordered) {
+      if (await task) return true;
+      if (!W.isCurrentProfile()) return false;
+      const failed = document.querySelector('script[data-wos-src="' + src + '"]');
+      if (failed?.__p === task) failed.remove();
+      return loadScript(src, ordered, false, chatPin(src));
     }
+    function tool(src, ordered) {
+      const task = loadScript(src, ordered);
+      task.then(ok => {
+        if (!ok) retryVisible(() => recover(src, task, ordered));
+      });
+      return task;
+    }
+    // Only independently mountable extensions can run out of order on
+    // recovery. Do not hold the rest of the group for a second download.
+    const recoverable = new Set([
+      'chat-plus.js', 'chat-menu.js', 'chat-ops.js', 'chat-voice.js',
+      'chat-more.js', 'chat-docs.js', 'chat-files.js', 'chat-tidy.js'
+    ]);
+    function ordered(sources) {
+      return Promise.all(sources.map(src => recoverable.has(src) ? tool(src, true) : loadScript(src, true)));
+    }
+
+    // Keep the optional room skin (including its clock and observers)
+    // out of ordinary chats. The id may arrive after the initial render.
+    const specialRooms = /^official_(?:tanjiro|nezuko|zenitsu|inosuke|kanao|genya|giyu|shinobu|rengoku|tengen|muichiro|mitsuri|obanai|sanemi|gyomei|muzan|kokushibo|doma|akaza|daki|gyutaro|kaigaku|nakime)$/;
+    let lastSkinId;
+    checkRoomSkin = function (who) {
+      const id = inst.__live?.charOf?.[who]?.id || who;
+      if (!id || id === lastSkinId) return;
+      lastSkinId = id;
+      if (!specialRooms.test(id)) return;
+      checkRoomSkin = null;
+      queueMicrotask(() => {
+        if (!W.isCurrentProfile()) return;
+        style('chat-taisho.css');
+        tool('chat-taisho.js');
+      });
+    };
 
     // The inbox uses signatures, notes and swipe gestures. Keep them live
     // even when a user never opens a one-to-one conversation.
@@ -2096,7 +2159,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
 
     // Start basic message controls after the first inbox paint, or on
     // intent if sooner. An immediate deep link must not wait for an idle slot.
-    let controls, pictures, offVisibility;
+    let controls, kit, pictures, offVisibility;
     function startControls() {
       if (controls || !W.isCurrentProfile()) return controls;
       offVisibility?.();
@@ -2104,23 +2167,67 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       style('chat-menu.css');
       style('chat-err.css');
       style('chat-ops.css');
-      style('chat-pics.css');
+      scheduleVideoSweep();
       loadScript('chat-err.js');
-      loadScript('chat-travel.js');
       const ready = loadScript('wx-themes.js').then(function () {
         if (window.WXT && window.WXT.guard) window.WXT.guard(W);
       });
       // Both batches download together and execute in insertion order.
       // The photo picker need not wait for stickers, favourites or menus.
-      pictures = ready.then(() => ordered([
-        'voice-stream.js','bond.js','emoji-art.js','emoji.js','pinch-view.js','chat-plus.js','chat-pics.js'
+      kit = ready.then(() => ordered([
+        'voice-stream.js','bond.js','emoji-art.js','emoji.js','chat-plus.js'
       ]));
       controls = Promise.all([
-        pictures,
+        kit,
         ready.then(() => ordered(['stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js']))
       ]);
-      pictures.then(() => { if (inst.__xpKit) root?.removeEventListener('click', earlyPhoto); });
+      kit.then(() => { if (inst.__xpKit) root?.removeEventListener('click', earlyPhoto); });
       return controls;
+    }
+
+    function scheduleVideoSweep() {
+      const key='warmth.chat.vidsweep', owner=W.draftOwner();
+      let timer, visible=false, started=false;
+      const current=()=>visible && W.isCurrentProfile() && W.draftOwner()===owner;
+      function due() {
+        try {
+          const last=Number(localStorage.getItem(key)), now=Date.now();
+          return !last || last>now || now-last>=86400000;
+        } catch { return false; }
+      }
+      if (!due()) return;
+      const stop=W.onVisibility(on=>{
+        visible=on;
+        clearTimeout(timer);
+        if (on && !started) timer=setTimeout(sweepVideos,20000);
+      });
+      async function sweepVideos() {
+        if (!current() || started) return;
+        started=true;
+        try {
+          if (!due()) return;
+          let cleared = true;
+          if (typeof indexedDB.databases !== 'function' ||
+              (await indexedDB.databases()).some(d => d.name === 'warmth-chat-video')) {
+            if (!current()) return;
+            const { sweepChatVideos } = await import('../chat-video-store.mjs');
+            cleared = await sweepChatVideos(W, current);
+          }
+          if (cleared && current()) localStorage.setItem(key,String(Date.now()));
+        } catch { /* 未完成不留標記，重開時可再核對 */ }
+        finally { stop(); }
+      }
+    }
+
+    // Keep the inbox free of the photo panel, gesture listeners and
+    // media UI. Download in parallel on intent. The picker joins its kit
+    // whichever script finishes first, even on a direct conversation link.
+    function startPictures() {
+      if (pictures || !W.isCurrentProfile()) return;
+      startControls();
+      style('chat-pics.css');
+      tool('pinch-view.js');
+      pictures = Promise.all([kit, loadScript('chat-pics.js')]);
     }
 
     // The composer can be ready before the media panel. Bind the first
@@ -2130,7 +2237,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       if (!room || inst.state.who !== who || !W.isCurrentProfile()) return;
       cancelPicture?.();
       if (inst.__pics) return inst.__pics.open(who, src, image);
-      startControls();
+      startPictures();
       function cancel() {
         clearTimeout(timer);
         if (cancelPicture === cancel) cancelPicture = null;
@@ -2142,9 +2249,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       pictures.then(async () => {
         // A failed script is normally cached by the loader. Retry the
         // missing picker once on an explicit request, never in the inbox.
+        if (!active()) return;
+        if (!inst.__xpKit) await recover('chat-plus.js', loadScript('chat-plus.js', true), true);
         if (!active() || !inst.__xpKit || window.__pkPics) return;
-        document.querySelector('script[data-wos-src="chat-pics.js"]')?.remove();
-        await (pictures = loadScript('chat-pics.js', true));
+        await (pictures = recover('chat-pics.js', loadScript('chat-pics.js', true), true));
       }).then(() => {
         if (!active()) return;
         cancel();
@@ -2174,16 +2282,20 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       // Burst delivery state, incoming bubbles and task cards are usable
       // independently of voice, stickers and the photo viewer. async=false
       // would put them on the same queue as those much heavier modules.
-      const live = () => loadScript('chat-live.js', false, true);
-      live().then(ok=>{ if (!ok) retryVisible(live); });
+      const live = 'chat-live.js';
+      loadScript(live, false, true).then(ok=>{
+        if (!ok) retryVisible(() => loadScript(live, false, true, chatPin(live)));
+      });
       const basic = startControls();
+      startPictures();
+      tool('chat-travel.js');
       [
-        'write-style','chat-live','chat-forms','chat-taisho','chat-call','chat-gift',
+        'write-style','chat-live','chat-forms','chat-call','chat-gift',
         'chat-memfile','chat-visit','chat-more','chat-files','voice-skin','chat-tidy',
         'chat-channels','chat-sing'
       ].forEach(name => style(name + '.css'));
       [
-        'chat-topics.js','chat-forms.js','chat-taisho.js','chat-call.js','chat-gift.js',
+        'chat-topics.js','chat-forms.js','chat-call.js','chat-gift.js',
         'chat-visit.js','chat-whisper.js','screen-chat.js'
       ].forEach(src => loadScript(src));
       ordered(['chat-memfile.js', 'chat-clip.js']);
@@ -2195,7 +2307,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         'voice-skin.js','write-style.js','chat-voice.js','vn-entry.js'
       ])).then(() => ordered(['sing-client.js', 'chat-sing.js']));
     };
-    if (inst.state.view === 'chat') startThreadTools();
+    if (inst.state.view === 'chat') {
+      checkRoomSkin?.(inst.state.who);
+      startThreadTools();
+    }
     else {
       document.addEventListener('pointerdown', onIntent, { capture: true, passive: true });
       Promise.resolve(inboxStyle).then(function () {

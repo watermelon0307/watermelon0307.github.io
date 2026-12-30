@@ -85,3 +85,43 @@ export function videoBlob(record) {
       typeof record.type !== 'string') return null;
   return new Blob([record.bytes], { type: record.type });
 }
+
+// Owned by the inbox. Loading the full picker is unnecessary for a
+// scheduled sweep. Verify references and identity again before deletion.
+export async function sweepChatVideos(W, current) {
+  if (!current()) return false;
+  const cutoff=Date.now()-30*86400000, candidates=new Map();
+  const vtx = (mode, fn) => videoTransaction(mode, fn, current);
+  await vtx('readonly',s=>{
+    const cursor=s.openCursor();
+    cursor.onsuccess=()=>{
+      const x=cursor.result;
+      if (!x || !current()) return;
+      const at=x.value?.at;
+      if (typeof x.key==='string' && Number.isFinite(at) && at>0 && at<cutoff) candidates.set(x.key,at);
+      x.continue();
+    };
+  });
+  if (!current()) return false;
+  if (!candidates.size) return true;
+
+  // 軟刪除的訊息仍算引用。切換帳戶、更換存檔、還原或收到訊息都放棄本輪。
+  const raw=window.top.YWVecMemApp?.db?.raw, revision=raw?.messageRevision;
+  const stable=()=>current() && window.top.YWVecMemApp?.db?.raw===raw && !raw.inTx && raw.messageRevision===revision;
+  if (!Number.isSafeInteger(revision) || !stable()) return false;
+  const r=await W.api('/api/chat-videos');
+  if (!stable() || !Array.isArray(r?.keys) || r.keys.some(k=>typeof k!=='string')) return false;
+  for (const key of r.keys) candidates.delete(key);
+  if (candidates.size) await vtx('readwrite',s=>{
+    if (!stable()) return;
+    // 讀回時間再刪，避免在核對引用期間以同一把 key 重送。
+    for (const [key,at] of candidates) {
+      const get=s.get(key);
+      get.onsuccess=()=>{
+        if (!stable()) { s.transaction.abort(); return; }
+        if (get.result?.at===at) s.delete(key);
+      };
+    }
+  });
+  return stable();
+}

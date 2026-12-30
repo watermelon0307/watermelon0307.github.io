@@ -242,8 +242,15 @@ async function run() {
 
   console.log('\n重新載入之後');
   await sleep(2500); await boot(p); await page(p, 'Main.dc.html'); mf = await waitFrame(p, 'Main.dc.html');
-  await mf.waitForFunction(() => window.WOS && WOS.instance() && WOS.instance().__pics && WOS.instance().__live, null, { timeout: 30000 }); await sleep(1500);
-  const enter = async () => { await mf.evaluate((cid) => { const i = WOS.instance(), k = Object.keys(i.__live.convOf).find((k) => i.__live.convOf[k].id === cid); i.openChat(k); }, cid); await mf.waitForSelector('.pk-stack', { timeout: 15000 }); await sleep(800); };
+  // Returning to the inbox doesn't need a picker. Open the persisted
+  // conversation and wait for its actual media instead of a prefetch.
+  const enter = async () => {
+    await mf.waitForFunction(id => !!window.WOS?.instance()?.__live?.keyOfConv[id], cid, {timeout:30000});
+    await mf.evaluate(id => WOS.instance().__openConv(id), cid);
+    await mf.waitForFunction(id => WOS.instance().__viewingConv()===id && !!WOS.instance().__pics, cid);
+    await mf.waitForSelector('.pk-stack', { timeout: 15000 });
+    await sleep(800);
+  };
   await enter();
   eq(await mf.$$eval('.pk-card', (a) => a.length), 6, '重開後還是一疊六張');
   await mf.click('[data-pk="toggle"]'); await sleep(300); await mf.click('.pk-open .pk-card:nth-child(6)');

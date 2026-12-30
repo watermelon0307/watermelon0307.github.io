@@ -47,6 +47,9 @@ await withAngel(async page=>{
     assert.equal(view.item,'My album ✦');
     assert.equal(view.label,view.item);
     assert.equal(view.fallback,album);
+    const memo={en:'Memos',ja:'メモ',ko:'메모','zh-Hans':'备忘录','zh-Hant':'備忘錄'};
+    assert.deepEqual(await page.evaluate(()=>['Main','Notes','Album'].map(p=>WarmthOS.pageName(p))),
+      [chat,memo[code],view.label]);
     assert.equal(view.customCity,'台北');
     if(!code.startsWith('zh')){
       assert.notEqual(view.next[0],view.next[1]);
@@ -59,6 +62,9 @@ await withAngel(async page=>{
   }
   await page.evaluate(key=>localStorage.removeItem(key),selected);
   await home.waitForFunction(()=>document.querySelector('[data-app=photos] .app > span:last-child')?.textContent==='Photos');
+  await page.evaluate(()=>WarmthOS.setAppNames({}));
+  assert.deepEqual(await page.evaluate(()=>['Album','Main','Notes'].map(p=>WarmthOS.pageName(p))),
+    ['Photos','Chat','Memos']);
   assert.equal(await page.evaluate(()=>sim.calls),0);
 },{width:320,height:720},async page=>{
   await page.addInitScript(([key,value])=>{

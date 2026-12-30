@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 
 // Both entry points write to the real scoped video DB in an isolated browser context.
 // WebKit may reject Blob values here while accepting plain ArrayBuffers.
-export async function verifyLocalVideo(page,frame,openMain) {
-  // Rows are now interactive before the idle media controls are installed.
-  // Wait only in this direct storage probe, never in the inbox timing tests.
-  const mediaReady=f=>f.waitForFunction(()=>typeof window.WarmthChatPics?.keep==='function',null,{timeout:10000});
+export async function verifyLocalVideo(page,frame,openMain,select) {
+  // Only a conversation needs the media picker. Exercise its real entry
+  // point before writing a video, also on the second visit after reload.
+  const mediaReady=async f=>{
+    await select(f,1);
+    await f.waitForFunction(()=>typeof window.WarmthChatPics?.keep==='function',null,{timeout:10000});
+  };
   await mediaReady(frame);
   const expected=[0,255,63,0,17,21];
   const key=await frame.evaluate(async bytes=>{

@@ -664,6 +664,10 @@ async function phoneSwitcher(base){
     if(page!=='Album')await swipeHome()
   }
   const notesDoc=await frameOf('Notes').evaluateHandle(el=>el.contentDocument)
+  await phone.evaluate(()=>WarmthOS.setAppNames({Notes:'旅途筆記'}))
+  assert.equal(await frameOf('Notes').getAttribute('title'),'旅途筆記')
+  await phone.evaluate(()=>WarmthOS.setAppNames({}))
+  assert.equal(await frameOf('Notes').getAttribute('title'),'備忘錄')
   const recents=phone.locator('.wos-win.top .wos-recents')
   await recents.waitFor()
   assert.equal(await recents.innerText(),'3')

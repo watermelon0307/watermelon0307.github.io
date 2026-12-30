@@ -328,6 +328,20 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
     assert.equal(await (await current).text(),'fresh');
     assert.equal(await (await also).text(),'fresh');
   }
+  // Preview bodies stay independent and do not break an unrelated shared
+  // read. A duplicate private body is never a candidate for a shared GET.
+  {
+    const i=pending.length;
+    const first=read(path,{},'GET');
+    const query={method:'POST',body:'{}'};
+    const left=read('/api/chat/previews',query,'POST');
+    const right=read('/api/chat/previews',query,'POST');
+    const second=read(path,{},'GET');
+    assert.equal(pending.length,i+3);
+    for(let j=0;j<3;++j)pending[i+j].ok(new Response(String(j)));
+    assert.deepEqual(await Promise.all([first,left,right,second].map(async p=>(await p).text())),['0','1','2','0']);
+    assert.equal(values.filter(v=>v==='search-read').length,2);
+  }
   // Optional profiling cannot prevent a request or a coalesced result.
   const measured=vm.runInNewContext(section('function ywLocalReads(', 'function lKA(')+'ywLocalReads',
     {window:{WarmthFluid:{note(){throw Error('metrics');},read(){throw Error('counter');}}},performance,Request,rKA:'https://example.invalid'})(backend);
@@ -456,7 +470,10 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
 {
   const pending=[];
   let refreshes=0,parked=false;
-  const handle=vm.runInNewContext('let Hv=null;'+section('function Zq()', 'function KsA(')+'UjA',{
+  // The following view helpers load on demand. Use the handler's own
+  // closing brace as the boundary, independent of their location.
+  const updates=section('function Zq()', 'function UjA(')+section('function UjA(', '\n}')+'\n}';
+  const handle=vm.runInNewContext('let Hv=null;'+updates+';UjA',{
     window:{setTimeout(fn){pending.push(fn);return pending.length;}},
     ywDeferParkedLists:()=>parked,
     _A:{refreshLists(){refreshes++;}}

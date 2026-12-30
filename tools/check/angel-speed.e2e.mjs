@@ -71,8 +71,10 @@ await withAngel(
       f.evaluate(() =>
         performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname.split('/').at(-1)),
       );
-    const threadTools = ['chat-files.js', 'chat-forms.js', 'chat-taisho.js', 'chat-sing.js', 'chat-call.js'];
-    const optional = [...threadTools, 'ime.js', 'chat-cover.js', 'chat-glass.js'];
+    const threadTools = ['chat-files.js', 'chat-forms.js', 'chat-sing.js', 'chat-call.js',
+      'chat-pics.js', 'chat-pics.css', 'pinch-view.js', 'chat-travel.js'];
+    const special = ['chat-taisho.js', 'chat-taisho.css'];
+    const optional = [...threadTools, ...special, 'ime.js', 'chat-cover.js', 'chat-glass.js'];
     // The calendar needs to observe incoming role replies even if a thread
     // has never been opened. Only the per-thread tools may wait for intent.
     await chat.waitForFunction(() => window.WarmthState?.watch?.on && !!window.YWMoodStore);
@@ -221,6 +223,7 @@ await withAngel(
     );
     const files = await assets(chat);
     for (const file of threadTools) assert.ok(files.includes(file), file);
+    assert.deepEqual(files.filter(name => special.includes(name)), []);
     assert.equal(files.filter((name) => name === 'state-engine.js').length, 1);
     assert.ok(!files.includes('ime.js'));
     assert.ok(!files.includes('ja-reading.js'));
@@ -243,6 +246,26 @@ await withAngel(
     assert.equal(reads,2);
     assert.ok(await chat.evaluate(()=>readingTest.isConnected && !!readingTest.querySelector('[lang=ja]')));
     assert.ok((await assets(chat)).includes('ime.js'));
+    // A room's metadata can arrive after the first render. Every skin
+    // in the catalog must still be reachable through the lazy entry.
+    await chat.evaluate(() => {
+      const i = WOS.instance();
+      i.__live.charOf[i.state.who].id = 'official_tanjiro';
+      i.setState({});
+    });
+    await chat.waitForFunction(() => !!window.YWTaisho && !!document.querySelector('.cr-room.ts-on') &&
+      !!document.querySelector('link[href="chat-taisho.css"]')?.sheet);
+    await chat.evaluate(() => WOS.instance().__openConv('thread_1'));
+    await chat.waitForFunction(() => document.querySelector('.cr-room:not(.ts-on)'));
+    for (const file of special) assert.equal((await assets(chat)).filter(f => f === file).length, 1, file);
+    const selector = await chat.evaluate(async () => {
+      const adapter = await (await fetch('adapt/chat.js')).text();
+      return [adapter.match(/const specialRooms = \/(.*)\//)?.[1], Object.keys(YWTaisho.chars)];
+    });
+    const pattern = new RegExp(selector[0]);
+    for (const key of selector[1]) assert.ok(pattern.test('official_' + key), key);
+    assert.ok(!pattern.test('official_other'));
+    assert.equal(await page.evaluate(() => sim.calls), 0);
     console.log('✓ 128 段對話只掛載可見區附近的列，捲動搜尋、開啟指定對話與延遲載入讀音工具');
   },
   screen,
@@ -250,16 +273,18 @@ await withAngel(
   touch,
 );
 
-for (const mode of ['panel', 'switch', 'shortcut', 'retry']) {
+for (const mode of ['panel', 'switch', 'shortcut', 'retry', 'kit-retry', 'kit-switch']) {
   await withAngel(
     async (page) => {
       let release;
       const gate = new Promise((resolve) => (release = resolve));
-      const loadingPanel = mode === 'panel' || mode === 'shortcut';
+      const loadingPanel = mode === 'panel' || mode === 'shortcut' || mode.startsWith('kit-');
+      const switched = mode.endsWith('switch');
+      const failed = mode === 'retry' || mode.startsWith('kit-');
       let requests = 0;
       await page.route(loadingPanel ? '**/chat-plus.js*' : '**/chat-pics.js*', async (route) => {
         await gate;
-        if (++requests === 1 && mode === 'retry') return route.abort();
+        if (++requests === 1 && failed) return route.abort();
         await route.continue();
       });
       try {
@@ -285,21 +310,43 @@ for (const mode of ['panel', 'switch', 'shortcut', 'retry']) {
           }),
           [false, 1, ''],
         );
-        if (mode === 'switch') {
+        if (switched) {
           await chat.evaluate(() => {
             const i = WOS.instance();
             i.__openConv('thread_2');
             i.__openConv('thread_1');
           });
         }
+        if (mode === 'retry') await chat.waitForFunction(() => !!WOS.instance().__xm);
         release();
         await chat.waitForFunction(() => !!WOS.instance()?.__pics);
-        if (mode !== 'switch') {
+        if (!switched) {
           await chat.waitForSelector('.pk-sheet.xp-in');
           assert.match(await chat.locator('.pk-sheet h3').innerText(), /樣本1/);
         }
-        assert.equal(await chat.locator('.pk-sheet').count(), mode === 'switch' ? 0 : 1);
-        assert.equal(requests, mode === 'retry' ? 2 : 1);
+        assert.equal(await chat.locator('.pk-sheet').count(), switched ? 0 : 1);
+        assert.equal(requests, failed ? 2 : 1);
+        assert.equal(await chat.evaluate(() => [!!WOS.instance().__attachPicker,
+          document.querySelectorAll('[data-wos-src="chat-plus.js"]').length,
+          document.querySelectorAll('[data-wos-src="chat-pics.js"]').length].join(',')), 'false,1,1');
+        assert.equal(await page.evaluate(() => sim.calls), 0);
+        await chat.waitForFunction(() => !!WOS.instance().__xm);
+        const labels = await chat.evaluate(() => {
+          const i = WOS.instance(), key = i.state.who, original = i.state.threads[key];
+          // Render a group, including reactions from the collapsed image.
+          // Only the disposable in-memory view changes, not the database.
+          const image = { ...original.at(-1), from:'me', text:'', pic:'./icon.png',
+            alb:{ctx:['已選的原文']}, grp:{id:'one-group'} };
+          try {
+            i.state.threads[key] = [
+              { ...image, id:'picture1',sid:'picture1',reacts:{one:'☀'} },
+              { ...image, id:'picture2',sid:'picture2',edited:true }
+            ];
+            const m = i.renderVals().msgs.at(-1);
+            return [m.pkOn,m.xMetaOn,m.xMeta];
+          } finally { i.state.threads[key] = original; }
+        });
+        assert.deepEqual(labels,[true,true,'已編輯 · ☀ · 附上時間和 2 句當時的對話']);
         console.log('✓ 延遲載入照片工具期間保留第一次操作，切換對話時取消', mode);
       } finally {
         release();

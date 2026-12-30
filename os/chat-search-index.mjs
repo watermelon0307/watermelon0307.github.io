@@ -113,6 +113,14 @@ class HistoryPages {
             CAST(COALESCE(json_extract(m.meta,'$.caption'),'') AS TEXT))
           END`;
     if (this.span) {
+      if (this.skip) {
+        while (this.span.lo<=this.span.hi && this.skip[(this.span.lo-this.start)/size]===1)
+          this.span.lo+=size;
+        if (this.span.lo>this.span.hi) {
+          this.more=false;
+          return {n:0};
+        }
+      }
       const {lo,hi}=this.span;
       const end=Math.min(lo+size-1,hi);
       const page=this.read(`SELECT count(*) AS n,json_group_array(m.rowid) AS ids,
@@ -150,50 +158,73 @@ function large(owner,conversation) {
     saved.epoch===owner.chatSearchEpoch;
 }
 
-class ThreadIndex {
-  constructor(db, conversation) {
-    this.owner = db.raw;
-    this.conversation = conversation;
-    this.next = 0;
-    this.pending = new Map();
-    this.worker = new Worker(new URL('./chat-search-worker.js', import.meta.url));
-    this.worker.onmessage = ({data}) => {
-      this.received=(this.received||0)+1;
-      const task = this.pending.get(data.id);
-      if (task) task(data.value);
-    };
-    this.worker.onerror = event => { event.preventDefault(); this.close(); };
-    this.worker.onmessageerror = () => this.close();
-    this.touch();
-    // Leave the caller a turn before starting the first SQLite batch.
-    this.ready = new Promise(done => setTimeout(done,0)).then(() => this.build(db))
-      .catch(() => { this.close(); return false; });
+// Retain at most one directory. Neither text, query strings nor result IDs
+// survive a large scan. Directory bytes are private to this owner and released
+// on edits, replacement, logout, backgrounding or expiry (whichever is first).
+function rememberBlocks(owner,conversation,directory,range) {
+  if (!range || directory.lo!==range.lo || directory.hi!==range.hi ||
+      globalThis.navigator?.deviceMemory<=2 || globalThis.WarmthFluid?.policy?.preload===false ||
+      !large(owner,conversation) || !Number.isSafeInteger(owner.messageRevision) || owner.searchClosed || owner.inTx ||
+      globalThis.document?.hidden || globalThis.YWIdn?.isCurrent?.()===false) return;
+  const hint=largeThreads.get(owner);
+  owner.searchBlocks?.release();
+  hint.directory=directory;
+  hint.tail=new SearchTail(conversation);
+  const release=()=>{
+    clearTimeout(timer);
+    delete hint.directory;
+    delete hint.tail;
+    if (owner.searchBlocks?.release===release) delete owner.searchBlocks;
+  };
+  const timer=setTimeout(release,90000);
+  owner.searchBlocks={
+    release,
+    write(sql,values) {
+      if (hint.revision+1!==owner.messageRevision || !hint.tail?.noteWrite(sql,values)) {
+        release();
+        return;
+      }
+      hint.revision=owner.messageRevision;
+    }
+  };
+}
+
+function excludedPages(directory,needle) {
+  const blocks=globalThis.WarmthSearch?.blocks;
+  if (blocks?.format!==1 || blocks.BLOCK!==512) return null;
+  return blocks.exclusions(directory,needle);
+}
+
+// For up to two possible ranges let SQLite check the rowids directly. No
+// worker startup or buffer copy is needed. Neither the directory nor the
+// ranges can grant visibility: these hints go through the exact SQL below.
+function nearby(db,conversation,needle) {
+  const owner=db.raw;
+  if (!large(owner,conversation)) return null;
+  const directory=largeThreads.get(owner).directory;
+  if (!directory) return null;
+  const skip=excludedPages(directory,needle);
+  if (!skip) return null;
+  const positions=[];
+  for (let i=0;i<skip.length;i++) {
+    if (skip[i]) continue;
+    if (positions.length>=1024) return null;
+    const lo=directory.lo+i*512;
+    const size=Math.min(512,directory.hi-lo+1);
+    for (let j=0;j<size;j++) positions.push(lo+j);
   }
-  watchQuery(needle,includeCaption,signal) {
-    if (this.closed || this.count!=null || this.probe) return;
-    this.probe={needle,includeCaption,scanOnly:large(this.owner,this.conversation)};
-    this.signal=signal;
-    if (this.probe.scanOnly) this.watchScan();
-  }
-  watchScan() {
-    const signal=this.signal;
-    if (!signal || this.stopScan) return;
-    if (signal.aborted) { this.close(); return; }
-    const cancel=()=>this.close();
-    signal.addEventListener('abort',cancel,{once:true});
-    this.stopScan=()=>signal.removeEventListener('abort',cancel);
-  }
-  releaseQuery() {
-    this.stopScan?.();
-    this.signal=this.stopScan=this.probe=null;
-  }
+  return largeThreads.get(owner).tail.withTail(db,positions);
+}
+
+class SearchTail {
+  constructor(conversation) { this.conversation=conversation; }
   // Keep at most one short tail of *IDs* next to an immutable index. New
   // text, including streaming checkpoints, stays in SQLite. Unknown writes,
-  // edits to indexed history and undo always discard the worker.
+  // edits to indexed history and undo always discard the index.
   added = new Set();
   turns = new Set();
   noteWrite(sql,values) {
-    if (this.closed || this.count==null || !values || !sql || sql.length>512) return false;
+    if (!values || !sql || sql.length>512) return false;
     const insert=/^INSERT\s+INTO\s+(messages|turns)\s*\(\s*id\s*,\s*conversation_id(?:\s*,\s*\w+)*\s*\)\s*VALUES\s*\(\s*\?\s*,\s*\?(?:\s*,\s*(?:\?|'system'))*\s*\)\s*;?\s*$/i.exec(sql.trim());
     if (insert) {
       const [id,conversation] = values;
@@ -222,6 +253,66 @@ class ThreadIndex {
       return true;
     };
     return append('id',this.added) && append('turn_id',this.turns) ? [...result] : null;
+  }
+}
+
+class ThreadIndex extends SearchTail {
+  constructor(db, conversation) {
+    super(conversation);
+    this.owner = db.raw;
+    this.next = 0;
+    this.pending = new Map();
+    this.worker = new Worker(new URL('./chat-search-worker.js', import.meta.url));
+    this.worker.onmessage = ({data}) => {
+      this.received=(this.received||0)+1;
+      const task = this.pending.get(data.id);
+      if (task) {
+        task(data.value);
+        if (this.retiring) this.retireAfterAnswer();
+      }
+    };
+    this.worker.onerror = event => { event.preventDefault(); this.close(); };
+    this.worker.onmessageerror = () => this.close();
+    this.touch();
+    // Leave the caller a turn before starting the first SQLite batch.
+    this.ready = new Promise(done => setTimeout(done,0)).then(() => this.build(db))
+      .catch(() => { this.close(); return false; });
+  }
+  watchQuery(needle,includeCaption,signal) {
+    if (this.closed || this.count!=null || this.probe) return;
+    this.probe={needle,includeCaption,scanOnly:large(this.owner,this.conversation)};
+    this.signal=signal;
+    if (this.probe.scanOnly) this.watchScan();
+  }
+  watchScan() {
+    const signal=this.signal;
+    if (!signal || this.stopScan) return;
+    if (signal.aborted) { this.close(); return; }
+    const cancel=()=>this.close();
+    signal.addEventListener('abort',cancel,{once:true});
+    this.stopScan=()=>signal.removeEventListener('abort',cancel);
+  }
+  releaseQuery() {
+    this.stopScan?.();
+    this.signal=this.stopScan=this.probe=null;
+  }
+  noteWrite(sql,values) {
+    return !this.closed && this.count!=null && super.noteWrite(sql,values);
+  }
+  // On memory pressure stop speculative work and drop idle indexes now.
+  // A requested search can still use its answer. Let the promise chain
+  // finish before terminating so it doesn't start another scan in SQL.
+  trim() {
+    if (this.closed) return;
+    if (this.unwatch || (this.count!=null && !this.pending.size)) return this.close();
+    this.retiring=true;
+  }
+  retireAfterAnswer() {
+    if (this.closed || this.count==null || this.pending.size) return;
+    clearTimeout(this.timer);
+    this.timer=setTimeout(()=>{
+      if (!this.pending.size) this.close();
+    },0);
   }
   touch() {
     clearTimeout(this.timer);
@@ -258,6 +349,25 @@ class ThreadIndex {
     const started=performance.now(), inflight=[];
     const pages=new HistoryPages(db,this.conversation);
     const small=globalThis.navigator?.deviceMemory<=2 || globalThis.WarmthFluid?.policy?.preload===false;
+    let range;
+    if (!small && !globalThis.document?.hidden && pages.span) {
+      const hint=large(this.owner,this.conversation) && largeThreads.get(this.owner);
+      const prior=hint?.directory;
+      if (!prior) this.range=range={...pages.span};
+      // All appended IDs are rechecked by nearby(). For broader searches
+      // with a tail, use the full bounded worker so no new row is skipped.
+      else if (this.probe?.scanOnly && !hint.tail.added.size && !hint.tail.turns.size &&
+          prior.lo===pages.span.lo && prior.hi===pages.span.hi) {
+        const skip=excludedPages(prior,this.probe.needle);
+        if (skip) {
+          pages.start=prior.lo;
+          pages.skip=skip;
+          // Even if every page was ruled out this worker only answers
+          // this request. Never promote it to a complete text index.
+          this.limited=true;
+        }
+      }
+    }
     const target=(small?128:256)*1024;
     const slots=small?2:3;
     let queued=0;
@@ -268,8 +378,11 @@ class ThreadIndex {
       const result=await batch.response;
       queued-=batch.bytes;
       if (result?.layout===2 && result.limited && !this.closed) {
-        largeThreads.set(this.owner,{conversation:this.conversation,
-          revision:this.owner.messageRevision,epoch:this.owner.chatSearchEpoch});
+        if (!large(this.owner,this.conversation)) {
+          this.owner.searchBlocks?.release();
+          largeThreads.set(this.owner,{conversation:this.conversation,
+            revision:this.owner.messageRevision,epoch:this.owner.chatSearchEpoch});
+        }
         this.limited=true;
         this.watchScan();
       }
@@ -298,7 +411,9 @@ class ThreadIndex {
         // buffers or hold extra large pages while the worker is behind.
         if (buffers.length && (!pages.more || buffers.length===4 || bytes>=target)) {
           queued+=bytes;
-          inflight.push({bytes,response:this.send({buffers,keys,bounded:true,probe:this.probe})});
+          inflight.push({bytes,response:this.send({buffers,keys,bounded:true,probe:this.probe,range,
+            lowMemory:globalThis.WarmthFluid?.policy?.lowMemory===true})});
+          range=undefined;
           buffers=[];
           keys=[];
           bytes=0;
@@ -324,6 +439,7 @@ class ThreadIndex {
     if (this.closed) return false;
     if (!this.limited) this.releaseQuery();
     this.count=count;
+    if (this.retiring) this.retireAfterAnswer();
     this.buildMs=performance.now()-started;
     globalThis.WarmthFluid?.note?.('search-index',this.buildMs);
     return true;
@@ -394,6 +510,10 @@ export async function findPositions(db, conversation, plan) {
       if (active.probe?.needle!==needle || active.probe?.includeCaption!==includeCaption)
         active.close();
     }
+    if (!owner.chatIndex) {
+      const positions=nearby(db,conversation,needle);
+      if (positions) return positions;
+    }
     if (owner.chatIndex?.conversation === conversation) {
       try {
         const ids = await candidates(db,conversation,needle,includeCaption,signal);
@@ -448,12 +568,19 @@ export async function findPositions(db, conversation, plan) {
       const ready = await untilAborted(index.ready,signal);
       if (signal.aborted || expired()) return [];
       if (ready && index===owner.chatIndex) {
-        const hits = await untilAborted(index.send({needle,includeCaption}),signal);
+        const answer = await untilAborted(index.send({needle,includeCaption,takeDirectory:index.limited}),signal);
         if (signal.aborted || expired()) return [];
         if (index===owner.chatIndex) {
           // A streaming search is valid for exactly one query. Terminate
           // the worker instead of keeping that query or its candidates.
-          try { if (hits) return index.withTail(db,hits); }
+          try {
+            if (answer?.directory && Array.isArray(answer.ids)) {
+              if (revision===owner.messageRevision && index.limited && !index.retiring)
+                rememberBlocks(owner,conversation,answer.directory,index.range);
+              return index.withTail(db,answer.ids);
+            }
+            if (Array.isArray(answer)) return index.withTail(db,answer);
+          }
           finally { if (index.limited) index.close(); }
         }
       }

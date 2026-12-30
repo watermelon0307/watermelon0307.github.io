@@ -69,6 +69,9 @@ export async function verifySweep(page,frame,openMain) {
         return r;
       };
       await window.nextSweep();
+      if (window.WarmthChatPics || document.querySelector('[data-wos-src="chat-pics.js"]')) {
+        throw Error('Opening the inbox or maintaining video storage loaded the entire picker');
+      }
       WOS.api=call;
       const marked=!!localStorage.getItem(marker);
       localStorage.removeItem(marker);

@@ -5,9 +5,10 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {getEventListeners} from 'node:events';
 const src=await readFile(new URL('../../index.app.js',import.meta.url),'utf8');
-const start=src.indexOf('let ywWorkerTask ='),end=src.indexOf('function lQ()',start);
-assert.ok(start>0 && end>start);
-const code=src.slice(start,end);
+const start=src.indexOf('let ywWorkerTask ='),registration=src.indexOf('function moA() {',start);
+const end=src.indexOf('\n}',registration);
+assert.ok(start>0 && registration>start && end>registration);
+const code=src.slice(start,end+2);
 const tick=()=>new Promise(r=>setImmediate(r));
 function page(online=true) {
   const timers=new Map(),requests=[],window=new EventTarget();

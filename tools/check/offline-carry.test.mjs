@@ -27,6 +27,23 @@ const sha=buffer=>createHash('sha256').update(buffer).digest('hex');
 try{
   const source=await readFile(new URL('sw.js',root),'utf8');
   const header=await readFile(new URL('index.html',root),'utf8');
+  const desktop=JSON.parse(header.match(/const desktopPins=(\{[^\n]*\}); \/\/ offline desktop scripts/)[1]);
+  assert.ok(Object.hasOwn(desktop,'./os/motion-engine.js'));
+  const desktopPaths=[];
+  for(const [src,digest] of Object.entries(desktop)){
+    assert.match(src,/^\.\/(?:os\/)?[a-z0-9-]+\.js$/);
+    assert.equal(sha(await readFile(new URL(src,root))),digest,src);
+    assert.ok(header.includes('<script src="'+src),src);
+    desktopPaths.push(src.slice(2));
+  }
+  const main=await readFile(new URL('os/Main.dc.html',root),'utf8');
+  const chatPins=JSON.parse(main.match(/<script type="application\/json" data-chat-repair>(\{[^\n]*\})<\/script>/)[1]);
+  assert.ok(chatPins['chat-live.js'] && chatPins['chat-live.css'] && chatPins['chat-voice.js']);
+  for(const [name,sum] of Object.entries(chatPins)){
+    assert.match(name,/^[a-z0-9-]+\.(?:js|css)$/);
+    assert.equal(sha(await readFile(new URL('os/'+name,root))),sum,name);
+    desktopPaths.push('os/'+name);
+  }
   const build=source.match(/^const VERSION = "([^"]+)"/m)[1];
   const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies'),
     ...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
@@ -53,7 +70,7 @@ try{
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
-  for(const path of [script,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0])]){
+  for(const path of [script,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -62,11 +79,46 @@ try{
   }
   run();
   assert.equal(await read(),source);
+  {
+    // The low-cost motion shim is served from the warm set. Its digest
+    // must still move with the launch document after a same-size edit.
+    const name='os/motion-engine.js', path=join(temp,name);
+    const before=await readFile(path), after=Buffer.from(before);
+    after[0]^=1;
+    await writeFile(path,after);
+    run([],/refresh the entry URLs/);
+    assert.equal(await readFile(doc,'utf8'),header);
+    assert.equal(await read(),source);
+    run(['--write']);
+    assert.equal(await readFile(doc,'utf8'),header.replace(sha(before),sha(after)));
+    run();
+    await writeFile(path,before);
+    run(['--write']);
+    assert.equal(await readFile(doc,'utf8'),header);
+    assert.equal(await read(),source);
+    console.log('✓ desktop retry pins match the entry and follow same-size edits');
+  }
   await writeFile(doc,header.replace('<script data-source="os/preferences.js">','<script data-source="os/preferences.js">/* stale */'));
   run([],/refresh preferences/);
   run(['--write']);
   assert.equal(await readFile(doc,'utf8'),header);
   assert.equal(await read(),source);
+  {
+    const file=join(temp,'os/chat-docs.js'), path=join(temp,'os/Main.dc.html');
+    const bytes=await readFile(file), after=Buffer.from(bytes);
+    after[0]^=1;
+    await writeFile(file,after);
+    run([],/Refresh os\/Main.dc.html/);
+    assert.equal(await readFile(path,'utf8'),main);
+    run(['--write']);
+    assert.equal(await readFile(path,'utf8'),main.replace(sha(bytes),sha(after)));
+    run();
+    await writeFile(file,bytes);
+    run(['--write']);
+    assert.equal(await readFile(path,'utf8'),main);
+    assert.equal(await read(),source);
+    console.log('✓ Same-sized extension change updates its single repair digest');
+  }
   for(const frame of ['os/Main.dc.html','os/Group.html']){
     const path=join(temp,frame), html=await readFile(path,'utf8');
     const tag='<script data-chat-locale="os/i18n.js">';
@@ -115,14 +167,14 @@ try{
     console.log('✓ Home, Main, prefetch and the offline worker agree on the renderer');
   }
 
-  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
+  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','index.classic.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);
     const link='./'+name+'?v=';
     const count=header.split(link).length-1;
     if(name==='index.app.js')assert.equal(count,2);
-    const pinnedSheet=['index.app.css','warmth-os.css','yowen-id.css'].includes(name);
+    const pinnedSheet=['index.app.css','index.classic.css','warmth-os.css','yowen-id.css'].includes(name);
     run([],count||pinnedSheet?/refresh the entry URLs/:/Optional offline assets changed/);
     run(['--write']);
     const table=name==='yowen-id.css'?['STARTUP_COPIES','startup copies']:['PATCH_FILES','release patches'];

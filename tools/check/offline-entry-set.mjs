@@ -21,5 +21,6 @@ export const entryFiles = Object.freeze([
   'yw-angel-social.mjs',
   'os/douyin-player.mjs',
   'os/models/anthropic.mjs',
-  'os/classic/renderer.mjs'
+  'os/classic/renderer.mjs',
+  'os/classic/shell.mjs'
 ]);

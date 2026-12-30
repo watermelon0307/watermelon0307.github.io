@@ -3,8 +3,14 @@
 import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 import {readFile} from 'node:fs/promises';
-const assets=[], errors=[];
-let fail=false, blocked=null;
+import {createHash} from 'node:crypto';
+const assets=[], sibling=[], errors=[];
+const modules=['os/classic/renderer.mjs','os/classic/shell.mjs','index.classic.css'];
+const selected=modules[process.env.CLASSIC_STYLE==='1'?2:process.env.CLASSIC_SHELL==='1'?1:0];
+const cssMode=selected==='index.classic.css';
+const bytes=cssMode ? await readFile(new URL('../../index.classic.css',import.meta.url)) : null;
+const afterRetry=['',cssMode?'?v='+createHash('sha256').update(bytes).digest('hex').slice(0,20):''];
+let fail=false, damaged=false, blocked=null;
 function delayRenderer(){
   let resolve;
   blocked=new Promise(ok=>{resolve=ok;});
@@ -21,9 +27,19 @@ const {page,browser,base,srv}=await localBrowser({width:390,height:844},[],{mobi
       res.writeHead(200,{'content-type':type}).end(src.replace(point,line=>line+'\n      queueMicrotask(()=>window.onScheduled?.());'));
       return true;
     }
-    if (path!=='os/classic/renderer.mjs') return;
+    if (path!==selected) {
+      if (modules.includes(path)) sibling.push(path);
+      return;
+    }
     assets.push(new URL(req.url,'http://localhost').search);
     if(blocked) await blocked;
+    if(damaged){
+      damaged=false;
+      const body=Buffer.from(bytes);
+      body[0]^=1;
+      res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'}).end(body);
+      return true;
+    }
     if(fail){
       fail=false;
       res.writeHead(503,{'Content-Type':'text/plain','Cache-Control':'no-store'}).end('offline');
@@ -65,6 +81,7 @@ try{
   await home();
   assert.equal(await page.locator('#root canvas').count(),0);
   assert.deepEqual(assets,[]);
+  assert.deepEqual(sibling,[]);
   await page.evaluate(()=>{YWVecMemApp.db.setSetting('rendererProof','kept');});
   const route=()=>page.evaluate(()=>WarmthOS.openApp('#/me/diagnostics'));
   const loaded=()=>page.locator('#root .topbar').filter({hasText:'連線診斷'}).first().waitFor();
@@ -77,14 +94,21 @@ try{
   assert.deepEqual(assets,['']);
   await page.locator('#root .yw-view-state button').first().click();
   await loaded();
-  assert.deepEqual(assets,['','']);
+  assert.deepEqual(assets,afterRetry);
   assert.equal(await page.evaluate(()=>YWVecMemApp.db.getSetting('rendererProof')),'kept');
   await page.evaluate(()=>history.back());
   await page.waitForFunction(()=>WarmthOS.visible&&!document.documentElement.classList.contains('wos-legacy'));
   await route();await loaded();
-  assert.deepEqual(assets,['','']);
+  assert.deepEqual(assets,afterRetry);
   assert.equal(await page.evaluate(()=>requests.length),bootReads,'promotion must reuse the desktop account load');
-  console.log('✓ Desktop, renderer retry, state retention and second open');
+  assert.deepEqual(sibling.slice().sort(),modules.filter(file=>file!==selected).sort(),'do not replay companion downloads');
+  assert.deepEqual(await page.evaluate(()=>{
+    const links=[...document.head.querySelectorAll('link[rel=stylesheet]')];
+    const classic=links.filter(link=>link.href.includes('/index.classic.css'));
+    const base=links.find(link=>link.href.endsWith('/index.app.css'));
+    return [classic.length,!!classic[0]?.sheet,!!base?.sheet,links.indexOf(classic[0])<links.indexOf(base)];
+  }),[1,true,true,true]);
+  console.log('✓ Desktop, retry, state retention and second open',selected);
   await home();
   const release=delayRenderer();
   const count=assets.length;
@@ -136,10 +160,42 @@ try{
   assert.equal(await page.evaluate(()=>prompts),0);
   assert.deepEqual(errors,[]);
   console.log('✓ Incoming call reached the real call view and was declined without device access');
+  if(cssMode){
+    // Inspect a same-length wrong response with both a stale shell and
+    // a corrupt current shell. Only bytes matching this build may recover.
+    for (const valid of [false,true]) {
+      await home();
+      const name=await page.evaluate(async({text,valid})=>{
+        const version=document.querySelector('meta[name="yw-build"]').content;
+        const key='yw-shell-'+version;
+        const store=async (k,v)=>(await caches.open(k)).put('/index.classic.css',
+          new Response(v,{headers:{'Content-Type':'text/css'}}));
+        await store(key+'-previous',text);
+        await store(key,valid?text:'x'+text.slice(1));
+        return key;
+      },{text:bytes.toString(),valid});
+      damaged=true;
+      await route();
+      if (valid) {
+        await loaded();
+        const restored=page.locator('style[data-wos-restored="./index.classic.css"]');
+        assert.equal(await restored.count(),1);
+        assert.equal(await restored.evaluate(el=>el.textContent.length),bytes.toString().length);
+        assert.ok(await restored.evaluate(el=>el.sheet.cssRules.length>100 &&
+          !!(el.compareDocumentPosition(document.querySelector('link[href="./index.app.css"]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+      } else {
+        await page.locator('#root .yw-view-state[role=alert]').waitFor();
+        assert.equal(await page.locator('style[data-wos-restored="./index.classic.css"]').count(),0);
+      }
+      assert.equal(await page.locator('link[href*="index.classic.css"]').count(),0);
+      await page.evaluate(async key=>Promise.all([caches.delete(key),caches.delete(key+'-previous')]),name);
+    }
+    console.log('✓ Damaged styles rejected. Recovery requires an intact stylesheet in this release.');
+  }
   await home();
   const finish=delayRenderer();
   await page.evaluate(()=>{window.mounts=0;window.onScheduled=()=>mounts++;});
-  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/os/classic/renderer.mjs');
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/'+selected);
   try{
     await route();
     await page.locator('#root .yw-view-state[role=status]').waitFor();
@@ -148,7 +204,7 @@ try{
   await (await response).finished();
   // Await the same module evaluation and the bridge microtasks.
   assert.equal(await page.evaluate(async()=>{
-    await import('./os/classic/renderer.mjs');
+    await Promise.all([import('./os/classic/renderer.mjs'),import('./os/classic/shell.mjs')]);
     await new Promise(ok=>requestAnimationFrame(ok));
     return mounts;
   }),0);

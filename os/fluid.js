@@ -73,7 +73,7 @@
   let merged=0, reads=0;
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
-    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|stt|tts|callReply|messageWrite|call-spoken|call-typed|call-first|call-prepare|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible|send-entry|reply-batch|reply-prepare|reply-recall-wait|reply-recall-read|reply-recall-rank|reply-visible|home)$/.test(metric)) return;
+    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|stt|tts|callReply|messageWrite|call-spoken|call-typed|call-first|call-prepare|queue|job|search-index|search-read|search-drawer|chat-render|stream|navigation|warm|save|input|send-visible|send-entry|reply-batch|reply-prepare|reply-recall-wait|reply-recall-read|reply-recall-rank|reply-visible|home)$/.test(metric)) return;
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);
@@ -114,6 +114,7 @@
   // The matchers substitute complete literal route templates. Never include
   // a captured string, dynamic id, search text, query, or request body.
   const routes=[
+    [/^\/api\/chat\/previews$/,'chat/previews'],
     [/^\/api\/conversations$/,'conversations'],
     [/^\/api\/conversations\/[^/]+\/messages$/,'conversations/*/messages'],
     [/^\/api\/conversations\/[^/]+\/read$/,'conversations/*/read'],
@@ -220,7 +221,7 @@
   // name, request, identity or exception survives the call. Assign an opaque
   // number to a cached adapter, never a stable cross-session fingerprint.
   const apiRows=[], modelRows=[], ordinals=new WeakMap();
-  const buckets=['inbox','roles','memories','social','stt','tts','callReply','messageWrite'];
+  const buckets=['inbox','roles','memories','social','stt','tts','callReply','messageWrite','search-read'];
   let nextOrdinal=1;
   function addResult(rows,ms,state) {
     if (!Number.isFinite(ms) || ms<0 || !['ok','failed','cancelled'].includes(state)) return;

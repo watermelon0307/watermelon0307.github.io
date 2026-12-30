@@ -108,11 +108,11 @@ function numberDuplicates(entries,title){
     last.set(name,item)
   }
 }
-function rooms(db,people,primaryOnly=false,only){
+function rooms(db,people,primaryOnly=false,only,requested){
   const where=only?" AND CASE WHEN json_valid(members) THEN json_extract(members,'$[0]')=? ELSE 0 END":''
   const found=new Map(),main=new Set()
   // Primary-room history checks do not need conversation titles, including hidden ones.
-  for(const row of db.all(`SELECT id,members,created_at,${primaryOnly?'NULL':'title'} AS title,
+  for(const row of db.all(`SELECT id,members,created_at,${primaryOnly||requested?'NULL':'title'} AS title,
       CASE WHEN settings='{}' THEN '' WHEN json_type(CASE WHEN json_valid(settings) THEN settings END)='object' THEN
         json_extract(settings,'$.branchOf','$.quiet','$.sealAt','$.hidden','$.locked','$.archived','$.deleted','$.mode')
       END AS flags
@@ -129,6 +129,7 @@ function rooms(db,people,primaryOnly=false,only){
       if(main.has(actor.id))continue
       main.add(actor.id)
     }
+    if(requested&&(!requested.has(row.id)||archived||deleted))continue
     if(primaryOnly&&(archived||deleted||mode==='novel'))continue
     if(quiet||hidden||locked||seal!=null&&!at(seal))continue
     found.set(row.id,{id:row.id,actor,born:row.created_at,seal:seal??0,
@@ -142,6 +143,60 @@ function rooms(db,people,primaryOnly=false,only){
 export function primaryChannels(db,now,only){
   const people=actors(db,now,only)
   return people.size?rooms(db,people,true,only):new Map()
+}
+
+// Only the chat drawer requests these previews. This never grants Spotlight
+// or a model access to the transcript. Bind results to request positions,
+// not titles, actor IDs or attachment metadata. Keep only the newest 60.
+export async function chatPreviews({db,input,current,now,kinds,read,yieldTask}){
+  const bad=()=>denied('invalid_search',400)
+  if(!input||input.v!==1||!Array.isArray(input.rooms)||!input.rooms.length||input.rooms.length>256||
+    Object.keys(input).some(k=>!['v','rooms','q','kind','after','until'].includes(k)))throw bad()
+  const {q,kind,after,until}=input
+  const day=after!==undefined||until!==undefined
+  if(typeof q!=='string'||q.length>240||typeof kind!=='string'||kind&&!Object.hasOwn(kinds,kind)||
+    !kind&&!q.trim()&&!day||day&&(!Number.isSafeInteger(after)||!Number.isSafeInteger(until)||after>=until))throw bad()
+  const unique=new Set()
+  for(const pair of input.rooms){
+    if(!Array.isArray(pair)||pair.length!==2||!pair.every(validId)||unique.has(pair[0]))throw bad()
+    unique.add(pair[0])
+  }
+  const guard=()=>{if(!current())throw denied()}
+  guard()
+  const people=new Map()
+  let cursor
+  for(;;){
+    const rows=actorRows(db,null,true,cursor)
+    addActors(people,rows,now)
+    if(rows.length<ROLE_BATCH)break
+    cursor=rows.at(-1).atRow
+    await yieldTask()
+    guard()
+  }
+  const allowed=rooms(db,people,false,null,unique)
+  const options={q,kind,after,until,visibleOnly:'1',preview:'1',indexed:'0'}
+  const query=k=>options[k]
+  const hits=[]
+  let failed=0,since=performance.now()
+  for(const [slot,[id,actor]] of input.rooms.entries()){
+    if(performance.now()-since>5){await yieldTask();since=performance.now()}
+    guard()
+    const channel=allowed.get(id)
+    if(!channel||channel.actor.id!==actor){++failed;continue}
+    const items=await read(id,{actor,seal:channel.seal},query)
+    guard()
+    if(!Array.isArray(items))throw bad()
+    for(const {id,text,clip,sender,createdAt} of items){
+      if(text)hits.push({slot,id,text,clip,sender:sender==='user'?'user':'role',createdAt})
+    }
+    if(items.length){
+      // Stable ties retain room order, then the original SQLite rowid order.
+      hits.sort((a,b)=>b.createdAt-a.createdAt)
+      if(hits.length>60)hits.length=60
+    }
+  }
+  guard()
+  return {v:1,hits,failed}
 }
 
 // Local AI group rooms live in the same SQLite store as direct messages.

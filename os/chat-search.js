@@ -24,6 +24,30 @@
       }catch{setTimeout(resolve,0);}
     });
   }
+  // One versioned definition serves both the lazy search module and its
+  // classic worker. This object never owns rows, lookups or user state.
+  const BLOCK=512, WORDS=1024;
+  function pair(a,b) { return Math.imul((a<<16)|b,0x9e3779b1); }
+  function triple(ab,c) { return (ab+Math.imul(c,0x85ebca77))>>>17; }
+  // Return only confirmed misses. A stale or unsupported worker returns null
+  // so the caller falls back to the ordinary bounded scan.
+  function exclusions({format,lo,hi,bits},needle) {
+    const length=Math.ceil((hi-lo+1)/BLOCK);
+    if (format!==1 || !Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) ||
+        !(bits instanceof Uint32Array) || length<1 || length>300 || bits.length!==length*WORDS ||
+        typeof needle!=='string' || needle.length<2) return null;
+    const skip=new Uint8Array(length);
+    // A prefix is sufficient to prove absence, not presence.
+    for (let i=1;i<Math.min(needle.length,65);i++) {
+      const ab=pair(needle.charCodeAt(i-1),needle.charCodeAt(i));
+      const p=ab>>>17;
+      const t=i+1<needle.length ? triple(ab,needle.charCodeAt(i+1)) : p;
+      for (let j=0,at=0;j<length;j++,at+=WORDS)
+        if (!(bits[at+(p>>>5)]&(1<<(p&31))) || !(bits[at+(t>>>5)]&(1<<(t&31)))) skip[j]=1;
+    }
+    return skip;
+  }
+  const blocks=Object.freeze({format:1, BLOCK, WORDS, pair, triple, exclusions});
   let segmenter;
   function fold(value) {
     return String(value ?? '').normalize('NFKC').toLowerCase()
@@ -161,5 +185,5 @@
     }
     return starting.then(make=>make?make(term):null);
   }
-  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, prepare, catalog, nameMatcher, nextTask};
+  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, prepare, catalog, nameMatcher, nextTask, blocks};
 })();

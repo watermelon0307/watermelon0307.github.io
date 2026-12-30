@@ -99,6 +99,43 @@ async function run(width) {
     assert.equal(await frame('Settings'),me);
     await swap('Forum.dc.html');await active('Forum');
     assert.equal(await frame('Forum'),forum);
+    // Keep an old, usable tab alive beyond the former 900 ms cutoff.
+    // Use a real pointer on the source document to change our mind.
+    let release,requests=0,started;
+    const gate=new Promise(resolve=>{release=resolve;});
+    const hit=new Promise(resolve=>{started=resolve;});
+    await page.route('**/os/Album.html?slow',async route=>{
+      ++requests;started();
+      await gate;
+      await route.fulfill({contentType:'text/html',body:'<p>Late document</p>'}).catch(()=>{});
+    });
+    await forum.evaluate(()=>{
+      const b=document.createElement('button');
+      b.id='cancel-swap';
+      b.textContent='取消切換';
+      b.style.cssText='position:fixed;z-index:2147483646;top:50%;left:40px;padding:12px';
+      b.onclick=()=>{b.remove();top.WarmthOS.nav('Forum.dc.html',{mode:'tab'});};
+      document.body.appendChild(b);
+    });
+    try {
+      await swap('Album.html?slow');await hit;
+      await swap('Album.html?slow');
+      await page.waitForFunction(t=>performance.now()-t>1050,await page.evaluate(()=>performance.now()));
+      assert.deepEqual(await page.evaluate(()=>[
+        !!document.querySelector('.wos-tab-pending.top[data-page="Forum"]'),
+        !!document.querySelector('.wos-win.pre[inert][data-page="Album"]')
+      ]),[true,true]);
+      await forum.locator('#cancel-swap').click();
+      await active('Forum');
+      assert.equal((await frame('Forum')),forum);
+      assert.equal(await page.locator('.wos-tab-pending,.wos-win[data-page="Album"]').count(),0);
+      assert.equal(requests,1);
+    } finally {release();}
+    await page.route('**/os/Album.html?empty',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+    await swap('Album.html?empty');
+    await active('Forum');
+    assert.equal((await frame('Forum')),forum);
+    assert.equal(await page.locator('.wos-tab-pending,.wos-win[data-page="Album"]').count(),0);
     // Hold a real read, cancel this swap, then deliver a stale signal.
     await swap('WorldBook.html');
     const pending=await frame('WorldBook');

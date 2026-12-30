@@ -8,6 +8,7 @@ import {lifecycle} from './scene-lifecycle.mjs';
 import * as runtimeModule from '../../os/scenes/runtime.mjs';
 const read=name=>readFile(new URL('../../'+name,import.meta.url),'utf8');
 const main=await read('index.app.js');
+const shell=await read('os/classic/shell.mjs');
 const engine='vendor/three/warmth-r186.mjs';
 const paths=[engine,'os/scenes/views.mjs','os/scenes/coin.mjs','os/scenes/runtime.mjs'];
 const runtime=await read(paths[3]);
@@ -18,6 +19,7 @@ lifecycle(new Function('document','window','IntersectionObserver',
 assert.ok(!main.includes('data:model/gltf-binary;base64,'));
 assert.ok(!main.includes('Multiple instances of Three.js being imported'));
 assert.ok(!main.includes('OrbitControls:'));
+assert.ok(!/data:model\/gltf-binary;base64,|Multiple instances of Three\.js being imported|OrbitControls:/.test(shell));
 // Measure only the entry script. The on-demand bytes are reported separately.
 const sizes=async (name,content)=>[name,Buffer.byteLength(content),gzipSync(content,{level:6}).length];
 console.log('入口與延遲載入的場景（檔案、原始、gzip 位元組）',JSON.stringify([
@@ -39,11 +41,16 @@ const emptyProfile=()=>{
 const {page,browser,srv,base}=await localBrowser({width:390,height:844},
   ['--use-gl=swiftshader','--enable-unsafe-swiftshader'],{
     async serve(req,res,path,type){
+      if(path==='os/classic/shell.mjs'){
+        res.writeHead(200,{'content-type':type});
+        res.end(shell.replace('return TWA;', 'return Object.assign(TWA,{deferredScene,zI});'));
+        return true;
+      }
       if(path!=='index.app.js')return false;
       // Add test exports to the original page module. The production entry
       // exposes no React or GL globals for the test to attach to.
       res.writeHead(200,{'content-type':type});
-      res.end(main+'\nexport {M,ywGetRenderer,wjA,deferredScene,zI};\n');
+      res.end(main+'\nexport {M,ywGetRenderer,wjA,ywGetViews};\n');
       return true;
     }
   });
@@ -69,8 +76,8 @@ try {
   });
   if(!capable)assert.equal(process.env.CHECK_WEBKIT,'1','Chromium should exercise real GL');
   await page.evaluate(async ()=>{
-    const {M,ywGetRenderer,wjA,deferredScene,zI}=await import('/index.app.js');
-    const OIA=await ywGetRenderer();
+    const {M,ywGetRenderer,wjA,ywGetViews}=await import('/index.app.js');
+    const [OIA,{deferredScene,zI}]=await Promise.all([ywGetRenderer(),ywGetViews()]);
     // The city route is now lazy. Use its production factory without pulling
     // the full city UI and profile data into the isolated WebGL fixture.
     const City=deferredScene('city'), Room=deferredScene('home');

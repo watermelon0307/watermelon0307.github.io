@@ -23,7 +23,7 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   LLM.day=JSON.stringify(['00:00','08:00','12:00','14:00','18:00','21:00'].map((time,i)=>({
     time,activity:'觀測時段'+i,place:'河堤',mood:'平靜',busy:false,inner:'當日私密資料'
   })));
-  const rooms=await p.evaluate(async({cid,who,count})=>{
+  const rooms=await p.evaluate(async({cid,who,count,baseline,existing})=>{
     const {db,now}=YWVecMemApp;
     const start=now().getTime()-count-10000;
     const send=window.fetch;
@@ -32,6 +32,19 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
       if(String(url?.url||url).includes('/chat/completions') && typeof options?.body==='string' &&
           options.body.includes('你負責替小說角色安排真實')) dayCalls++;
       return send.apply(this,arguments);
+    };
+    // Track planner calls independently of HTTP and of prompt wording.
+    // A local fallback that rewrites daily would also violate this check.
+    window.planStarts=[];
+    const get=YWVecMemApp.llm.get.bind(YWVecMemApp.llm);
+    YWVecMemApp.llm.get=options=>{
+      const original=get(options);
+      const wrapped=Object.create(original);
+      wrapped.stream=(request,...args)=>{
+        if(request.mock?.kind==='schedule') planStarts.push(options?.characterId);
+        return original.stream(request,...args);
+      };
+      return wrapped;
     };
     const ids=[{cid,who}];
     db.setSetting('yw:initMode','none');
@@ -43,16 +56,18 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
       }
       for(let n=1;n<=4;n++){
         const id='load_person_'+n,conv='load_room_'+n;
-        db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) SELECT ?,?,'custom',json_set(data,'$.persona',?,'$.growth.enabled',json('false')),?,? FROM characters WHERE id=?",
+        db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) SELECT ?,?,'custom',json_set(data,'$.persona',?,'$.growth.enabled',json('false'),'$.timezone','UTC'),?,? FROM characters WHERE id=?",
           id,'測試人物'+n,'識別標記_'+n,start,start,who);
         db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES(?,'direct','',?,?,?,?)",
           conv,JSON.stringify([id]),start+n,start+n,start+n);
         ids.push({cid:conv,who:id});
+        if(!baseline && n===2) db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?)",
+          now().toISOString().slice(0,10),id,existing);
       }
     });
     await __yuwenLocal.flush();
     return ids;
-  },{cid,who:ch.id,count});
+  },{cid,who:ch.id,count,baseline,existing:LLM.day});
   for(const room of rooms) {
     const r=await api(p,'/api/conversations/'+room.cid,{method:'PUT',body:{settings:{mode:'novel',burst:'off'}}});
     assert.equal(r.status,200);
@@ -175,18 +190,22 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   const openTimes=[],submitted=[];
   for(const [n,room] of rooms.entries()){
     if(join && n===4) {
-      // Open the daily schedule while four unrelated responses are still
-      // streaming. The next conversation should reuse the queued generation.
-      await p.evaluate(who=>{
+      // Hold an explicit planner request while four unrelated replies
+      // stream. Chat five must open without waiting for the planner.
+      await p.evaluate(({who,baseline})=>{
         const {llm}=YWVecMemApp;
         const get=llm.get.bind(llm);
         window.joinStarted=0;
+        const hold=new Promise(done=>{ window.releasePlan=done; });
         llm.get=function(opts) {
           const provider=get(opts);
           if(opts?.characterId!==who)return provider;
           const model=Object.create(provider);
           model.stream=(request,...args)=>{
-            if(request.mock?.kind==='schedule')joinStarted++;
+            if(request.mock?.kind==='schedule'){
+              joinStarted++;
+              if(!baseline)return hold.then(()=>provider.stream(request,...args));
+            }
             return provider.stream(request,...args);
           };
           return model;
@@ -196,7 +215,7 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
           window.joinStatus={status:r.status,locked:!!view?.locked,rows:view?.today?.length};
           return view;
         });
-      },room.who);
+      },{who:room.who,baseline});
       await p.waitForFunction(()=>window.joinStarted===1||window.joinStatus,undefined,{timeout:6000});
       const result=await p.evaluate(()=>[joinStarted,window.joinStatus]);
       assert.equal(result[0],1,JSON.stringify(result));
@@ -209,16 +228,21 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     openTimes.push(Date.now()-started);
   }
   if(join) {
+    if(!baseline) assert.equal(await p.evaluate(()=>!!window.joinStatus),false);
+    await p.evaluate(()=>releasePlan());
     const joined=await p.evaluate(async()=>({calls:joinStarted,rows:(await joinedSchedule).today.length}));
     assert.equal(joined.calls,1);
     assert.ok(joined.rows>0);
   }
   const dayCalls=LLM.calls.filter(c=>c.sys.includes('你負責替小說角色安排真實')).length;
-  assert.equal(dayCalls,5);
-  assert.ok(await p.evaluate(list=>list.every(({who})=>{
+  assert.equal(dayCalls,baseline?5:Number(join));
+  if(!baseline)assert.deepEqual(await p.evaluate(()=>planStarts),join?[rooms[4].who]:[]);
+  assert.ok(await p.evaluate(({rooms,join,baseline,existing})=>rooms.every(({who},n)=>{
     const rows=YWVecMemApp.db.all("SELECT data FROM daily WHERE kind='schedule' AND ref=?",who);
-    return rows.length===1&&JSON.parse(rows[0].data).every(x=>x.activity.startsWith('觀測時段'));
-  }),rooms));
+    if(!baseline && n===2)return rows.length===1 && rows[0].data===existing;
+    if(!baseline && !(join && n===4))return rows.length===0;
+    return rows.length===1 && JSON.parse(rows[0].data).every(x=>x.activity.startsWith('觀測時段'));
+  }),{rooms,join,baseline,existing:LLM.day}));
   const pending=await mf.evaluate(()=>{
     const i=WOS.instance(),s=i.state;
     return {visible:s.typing===s.who,
@@ -234,17 +258,19 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     assert.equal(pending.waiting,5);
   }
   console.log('all five request streams are open');
-  const initial=await p.evaluate(()=>{
+  const initial=await p.evaluate(baseline=>{
     const jobs=__chunks.map((c,n)=>{
       if(!JSON.stringify(c.messages).includes('記錄'+n))throw Error('wrong stream order '+n);
-      if(!JSON.stringify(c.messages).includes('觀測時段'))throw Error('missing activity '+n);
+      const prompt=JSON.stringify(c.messages);
+      if(prompt.includes('觀測時段')!==(baseline || n===2))throw Error('wrong schedule scope '+n);
+      if(!baseline && prompt.includes('當日私密資料'))throw Error('private plan in prompt '+n);
       const head='開頭'+n+'。';
       c.data(head);
       return {n,text:head};
     });
     window.streamWork=jobs;
     return jobs.length;
-  });
+  },baseline);
   assert.equal(initial,5);
   await mf.waitForFunction(()=>WOS.instance().__textStreams.size>=5,null,{timeout:14000}).catch(async e=>{
     console.log(await mf.evaluate(()=>[WOS.instance().__textStreams.size,WOS.instance().ORDER.length]));

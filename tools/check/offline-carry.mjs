@@ -61,6 +61,26 @@ for(const file of ['os/Main.dc.html','os/Group.html']){
   await generated(file,page,page.replace(block,()=>'<script data-chat-locale="os/i18n.js">\n'+chatSource.trimEnd()+'\n</script>'));
 }
 
+// Only failed, independent, same-origin chat assets can use this table.
+// Put the digests on Main, not on the signed-out or desktop entry paths.
+{
+  const file='os/Main.dc.html', page=await readFile(new URL(file,root),'utf8');
+  const assets=[
+    ...['live','plus','menu','ops','voice','more','docs','files','tidy',
+      'pics','travel','taisho'].map(key=>'chat-'+key+'.js'),'pinch-view.js',
+    ...['live','plus','pics','menu','taisho'].map(key=>'chat-'+key+'.css')
+  ];
+  const record={};
+  for(const asset of assets){
+    const data=await readFile(new URL('os/'+asset,root));
+    assert.ok(data.length>0 && data.length<=512*1024,asset);
+    record[asset]=createHash('sha256').update(data).digest('hex');
+  }
+  const pin=/<script type="application\/json" data-chat-repair>\{[^\n]*\}<\/script>/g;
+  assert.equal(page.match(pin)?.length,1,'Missing chat recovery pins');
+  await generated(file,page,page.replace(pin,()=>'<script type="application/json" data-chat-repair>'+JSON.stringify(record)+'</script>'));
+}
+
 const labelKeys=['memoryChecking','memoryGone','memoryInUse','back','error'];
 assert.equal(receiptCatalog.missingTranslations(labelKeys.map(k=>'core.'+k)).length,0);
 const receiptRows=labelKeys.map(key=>{
@@ -315,7 +335,9 @@ const layout=developer.slice(0,developer.indexOf(lookStart)+lookStart.length)+lo
 // Keep previously bundled modules available after upgrade, including
 // when the old app never opened these screens or used this provider.
 const script=await readFile(new URL('index.app.js',root),'utf8');
-const routes=[...script.matchAll(/= ywViewGroup\("\.\/(os\/classic\/[a-z-]+\.mjs)", \(\) => \(\{([^}]+)\}\)\);/g)];
+const classicPath='os/classic/shell.mjs';
+const classic=await readFile(new URL(classicPath,root),'utf8');
+const routes=[...classic.matchAll(/= ywViewGroup\("\.\/(os\/classic\/[a-z-]+\.mjs)", \(\) => \(\{([^}]+)\}\)\);/g)];
 assert.deepEqual(routes.map(m=>m[1]),['os/classic/characters.mjs','os/classic/daily.mjs','os/classic/personal.mjs','os/classic/city.mjs','os/classic/social.mjs','os/classic/chat.mjs','os/classic/profile.mjs','os/classic/residence.mjs','os/classic/pet.mjs','os/classic/market.mjs','os/classic/services.mjs']);
 const uiFiles=[];
 for(const [,path,vars] of routes){
@@ -365,6 +387,18 @@ const renderer=await readFile(new URL(rendererPath,root));
 assert.ok(renderer.length>0 && renderer.length<=384*1024,rendererPath);
 assert.ok(renderer.toString('utf8').includes('export function create({M,fU,UIA,JIA})'));
 uiFiles.push([rendererPath,renderer.length,createHash('sha256').update(renderer).digest('hex')]);
+// Classic routes and the renderer share a host. An out-of-date shell
+// must never be paired with a different set of host bindings.
+assert.ok(script.includes('new URL("./'+classicPath+'", import.meta.url)'));
+const hostNames=script.match(/const classicBindings=\{([^}]+)\};/)?.[1];
+assert.ok(hostNames);
+const names=hostNames.split(', ');
+assert.deepEqual(names,[...new Set(names)].sort());
+assert.ok(classic.includes('export function create({'+hostNames+'}) {'));
+assert.ok(classic.includes('export const inputs = '+JSON.stringify(names.join(' '))+';'));
+const shellBytes=Buffer.byteLength(classic);
+assert.ok(shellBytes>0 && shellBytes<=256*1024,classicPath);
+uiFiles.push([classicPath,shellBytes,createHash('sha256').update(classic).digest('hex')]);
 const marker=/^const ENTRY_MODULE_FILES = \[[^\n]+\];$/m;
 assert.match(layout,marker);
 const opening=[];
@@ -381,7 +415,7 @@ assert.match(layout,scenePins);
 // shell. A new Pages deploy can change all ETags even for identical bytes.
 const largeShell=[
   'index.app.js', 'yw-sqlite.wasm', 'os/Home.dc.html',
-  'os/Main.dc.html', 'index.app.css', 'warmth-os.js',
+  'os/Main.dc.html', 'index.app.css', 'index.classic.css', 'warmth-os.js',
   'os/i18n.js', 'vendor/supabase-js.2.119.2.js', 'os/Settings.dc.html',
   'os/bridge.js', 'yw-cloud-save.js', 'os/chat-menu.js',
   'os/adapt/chat.js', 'os/lib/react-dom.production.min.js', 'os/phone-agent.js',
@@ -437,7 +471,8 @@ const smallShell=[
   'yw-shadow.js', 'yw-stage.js', 'yw-taphone.js', 'yw-todo.js', 'yw-tone.js', 'yw-tutorial.js',
   'yw-widgets.js', 'yw-share.js', 'yw-tutorial.css', 'os/music-shelf.js', 'os/music-ta.js', 'os/ws-tools.js'
 ];
-assert.ok(largeShell.length<=24 && smallShell.length<=193,'Patch count exceeded');
+// Classic view CSS and the entry palette share the original byte budget.
+assert.ok(largeShell.length<=25 && smallShell.length<=193,'Patch count exceeded');
 const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];
@@ -486,7 +521,7 @@ const patched=layout.slice(0,layout.indexOf(patchStart)+patchStart.length)+patch
 console.log(patches.length+' incremental shell files, '+patchBytes+' bytes');
 // Recovery is only possible for the current build, never the last theme
 // in another shell. Pins are copied from the worker's verified manifests.
-const criticalCSS=['index.app.css','warmth-os.css','yowen-id.css'];
+const criticalCSS=['index.app.css','index.classic.css','warmth-os.css','yowen-id.css'];
 const styleRows=new Map([...rows,...patches].map(line=>{
   const [path,len,digest]=JSON.parse(line);
   return [path,[len,digest]];
@@ -498,6 +533,27 @@ const pins=Object.fromEntries(criticalCSS.map(path=>{
 const styleSource=/^      const pinnedSheets=\{[^\n]*\}; \/\/ offline style pins$/gm;
 assert.equal(entryHtml.match(styleSource)?.length,1,'Missing or duplicate offline style pins');
 entryHtml=entryHtml.replace(styleSource,'      const pinnedSheets='+JSON.stringify(pins)+'; // offline style pins');
+// Preserve script execution order on the one repair pass. This is a closed
+// list of public desktop files, never login, database, model or wallet code.
+const repairable=[
+  'os/tasks.js','os/fluid.js','os/motion-engine.js','warmth-os.js',
+  'os/link-api.js','os/link-guests.js','os/chat-hud.js','os/chat-tools.js',
+  'yw-tutorial.js','os/island.js','yw-quick-core.js','yw-quick.js','os/island-skins.js',
+  'os/music-mini.js','os/tone-text.js','os/notify-center.js','os/call-pill.js',
+  'os/remote-link.js','os/phone-agent.js'
+];
+const desktopPins={};
+let priorPosition=-1;
+for (const file of repairable) {
+  const pos=entryHtml.indexOf('<script src="./'+file);
+  assert.ok(pos>priorPosition,'Check desktop retry order for '+file);
+  priorPosition=pos;
+  desktopPins['./'+file]=styleRows.get(file)?.[1] ||
+    createHash('sha256').update(await readFile(new URL(file,root))).digest('hex');
+}
+const pinLine=/^      const desktopPins=\{[^\n]*\}; \/\/ offline desktop scripts$/gm;
+assert.equal(entryHtml.match(pinLine)?.length,1,'Missing or duplicate desktop retry pins');
+entryHtml=entryHtml.replace(pinLine,'      const desktopPins='+JSON.stringify(desktopPins)+'; // offline desktop scripts');
 const entryRow=['index.html',Buffer.byteLength(entryHtml),createHash('sha256').update(entryHtml).digest('hex')];
 const entryDocument=/^const ENTRY_DOCUMENT = \[[^\n]*\];$/m;
 assert.ok(entryDocument.test(patched),'Missing launch document integrity row');

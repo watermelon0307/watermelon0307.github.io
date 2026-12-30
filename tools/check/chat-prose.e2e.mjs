@@ -1,12 +1,13 @@
 /* 長文排版（瀏覽器裡開真的一對一聊天）：node tools/check/chat-prose.e2e.mjs
    訊息一個字都不可以變：畫面上的 textContent、存著的 text（長按複製、搜尋、朗讀讀的都是它）都等於原文；訊息裡的 HTML 只能是字；
    逐字顯示時每一步都和目前的字一樣、版面不閃出星號；信頭只有真的資料（沒有就沒有那一行）；換到別的排版要拿得乾乾淨淨。 */
+import './chat-prose-stream.test.mjs';
 import { strict as assert } from 'node:assert';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
 const srv = createServer((q, r) => {
@@ -14,7 +15,7 @@ const srv = createServer((q, r) => {
   try { const b = readFileSync(join(ROOT, p)); r.writeHead(200, { 'content-type': TYPE[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
 }).listen(0, '127.0.0.1');
 await new Promise((ok) => srv.once('listening', ok));
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const browser = process.env.CHECK_WEBKIT==='1' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const LONG = '## 信的第一頁\n\n她把傘收起來，水珠沿著傘骨滑到木地板上。「你走得*很慢*。」她沒有回頭，只是把燈轉亮了一點，**剛好照得到你**。\n\n***\n\n*她把椅子挪開半步。*\n　　第七次掃過來時（我數過），牆上有兩個影子。';
 const EVIL = '<img src=x onerror="window.pwned=1"><b>粗</b> & <script>window.pwned=1</scr' + 'ipt>\n\n「<i>斜</i>」*<u>動</u>*';
 const MATH = '2*3*4 還有 a*b*c，單獨一個 * 也不能不見';
@@ -100,9 +101,38 @@ try {
       chunk = { text: LONG.slice(0, i), at: 0 }; subs.forEach((f) => f()); await new Promise((r) => (i % 8 ? queueMicrotask(r) : requestAnimationFrame(r)));
       const e = q(); if (e.textContent !== chunk.text) out.push(i + '：' + e.textContent.slice(-20)); else if (/\*/.test(e.innerText)) out.push(i + ' 露出星號：' + e.innerText.slice(-20));
     }
+    // Count actual format elements in React, not tokens. Check that a stream
+    // can grow, shrink and replace earlier lines in the same mounted bubble.
+    const savedReact = window.React, prefix = '「看，窗外在下雨。」 *她說* **記得帶傘**。\n'.repeat(96);
+    let paragraphs = 0;
+    try {
+      window.React = { ...savedReact, createElement(tag, props, ...args) {
+        if (props?.className?.split(' ').includes('cp-p')) paragraphs++;
+        return savedReact.createElement(tag, props, ...args);
+      }};
+      const step = async text => {
+        chunk = {text,at:0};
+        subs.forEach(f=>f());
+        await new Promise(done=>queueMicrotask(done));
+        if (q().textContent!==text) throw Error('visible stream mismatch');
+      };
+      await step(prefix+'一');
+      const line = q().querySelector('.cp-p');
+      const first = paragraphs;
+      for (let n=2; n<=81; n++) await step(prefix+'一'.repeat(n));
+      if (!line || line!==q().querySelector('.cp-p')) throw Error('first paragraph lost');
+      window.proseWork = {first,updates:80,rebuilt:paragraphs-first};
+      await step(prefix.slice(0,-28));
+      await step('【修正】\n前一句改成「明天見」。');
+    } finally { window.React = savedReact; }
     window.stop = () => { live = false; I.__textStreams.delete('pzlive'); I.setState((s) => ({ threads: Object.assign({}, s.threads, { [who]: src }) })); }; return out.slice(0, 4);
   }, LONG);
-  assert.deepEqual(bad, [], '逐字顯示'); await page.evaluate(() => stop()); await page.waitForTimeout(300);
+  assert.deepEqual(bad, [], '逐字顯示');
+  const work = await page.evaluate(()=>window.proseWork);
+  console.log(browser.browserType().name(), work);
+  assert.ok(work.first>=97);
+  assert.ok(work.rebuilt<=work.updates+2);
+  await page.evaluate(() => stop()); await page.waitForTimeout(300);
 
   // 六、三種長文排版都用得上；換走之後節點、樣式都不留，字還是原文
   for (const id of ['bluefly', 'jadedesk']) {
