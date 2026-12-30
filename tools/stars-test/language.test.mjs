@@ -7,6 +7,7 @@ import {
   selectionKey,
   official,
   searchTags,
+  warmSearch,
   tagKey,
   maxInterests,
 } from '../../os/social/stars/catalog.mjs';
@@ -17,6 +18,31 @@ const terms = [...new Set([...tags.values()].map((t) => t.label).concat(headings
 assert.equal(maxInterests, 50);
 assert.equal(languages.length, 4);
 assert(terms.length >= 5000);
+
+// Browsing must not do all 5,000+ rows at once. Stop work when the picker
+// closes. A search made before the next idle slot must still be complete.
+const idle = [];
+let visible = true;
+const previousIdle = globalThis.requestIdleCallback;
+try {
+  globalThis.requestIdleCallback = (fn) => idle.push(fn);
+  warmSearch(() => visible);
+  warmSearch(() => visible);
+  assert.equal(idle.length, 1);
+  idle.shift()({ timeRemaining: () => 0 });
+  const indexed = () => [...tags.values()].filter((t) => t.q).length;
+  const first = indexed();
+  assert(first > 0 && first < tags.size);
+  visible = false;
+  idle.shift()({ timeRemaining: () => 50 });
+  assert.equal(indexed(), first);
+  assert.equal(idle.length, 0);
+  assert.equal(searchTags('drawing')[0].id, 'art/素描');
+  assert.equal(indexed(), tags.size);
+} finally {
+  if (previousIdle) globalThis.requestIdleCallback = previousIdle;
+  else delete globalThis.requestIdleCallback;
+}
 for (const [locale] of languages) {
   setLanguage(locale);
   assert.equal(language(), locale);

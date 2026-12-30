@@ -94,7 +94,7 @@ const privateView = (t) => (t.friends ? '雙向好友' : t.show ? '星友卡訪�
 const canMatch = (t) => !personal(t.id) && t.phase !== 2 && !t.friends;
 
 export function renderPicker(ctx, options = {}, pending, saveProfile) {
-  warmSearch();
+  warmSearch(() => ctx.valid() && !document.hidden);
   const { main, workspace, api, preview, close } = ctx;
   const base = api.profile;
   const draft = pending || structuredClone(base);

@@ -232,6 +232,67 @@ await withAngel(
   touch,
 );
 
+for (const mode of ['panel', 'switch', 'shortcut', 'retry']) {
+  await withAngel(
+    async (page) => {
+      let release;
+      const gate = new Promise((resolve) => (release = resolve));
+      const loadingPanel = mode === 'panel' || mode === 'shortcut';
+      let requests = 0;
+      await page.route(loadingPanel ? '**/chat-plus.js*' : '**/chat-pics.js*', async (route) => {
+        await gate;
+        if (++requests === 1 && mode === 'retry') return route.abort();
+        await route.continue();
+      });
+      try {
+        page.setDefaultTimeout(15000);
+        await page.evaluate(seed, 3);
+        const chat = await (await page.waitForSelector(chatFrame)).contentFrame();
+        await chat.waitForFunction(() => WOS.instance()?.__live?.keyOfConv.thread_1);
+        await chat.evaluate(() => WOS.instance().__openConv('thread_1'));
+        const photo = chat.locator('.cr-inbar [data-xpq="photo"]');
+        if (mode === 'shortcut') {
+          await chat.evaluate(() => WCS.set('lime'));
+          await photo.tap();
+          await photo.tap();
+        } else {
+          if (!loadingPanel) await chat.waitForFunction(() => !!WOS.instance().__xpKit);
+          await chat.locator('.cr-inbar button.cr-plus').first().tap();
+          await chat.locator('.cr-tool:visible').filter({ hasText: '照片' }).first().tap();
+        }
+        assert.deepEqual(
+          await chat.evaluate(() => {
+            const i = WOS.instance();
+            return [!!i.__pics, i.state.threads[i.state.who].length, i.state.sheet];
+          }),
+          [false, 1, ''],
+        );
+        if (mode === 'switch') {
+          await chat.evaluate(() => {
+            const i = WOS.instance();
+            i.__openConv('thread_2');
+            i.__openConv('thread_1');
+          });
+        }
+        release();
+        await chat.waitForFunction(() => !!WOS.instance()?.__pics);
+        if (mode !== 'switch') {
+          await chat.waitForSelector('.pk-sheet.xp-in');
+          assert.match(await chat.locator('.pk-sheet h3').innerText(), /樣本1/);
+        }
+        assert.equal(await chat.locator('.pk-sheet').count(), mode === 'switch' ? 0 : 1);
+        assert.equal(requests, mode === 'retry' ? 2 : 1);
+        console.log('✓ 延遲載入照片工具期間保留第一次操作，切換對話時取消', mode);
+      } finally {
+        release();
+      }
+    },
+    screen,
+    undefined,
+    touch,
+  );
+}
+
 await withAngel(
   async (page) => {
     await page.route('**/wx.css*', (route) => route.abort());

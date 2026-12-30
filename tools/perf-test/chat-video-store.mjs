@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 // Both entry points write to the real scoped video DB in an isolated browser context.
 // WebKit may reject Blob values here while accepting plain ArrayBuffers.
 export async function verifyLocalVideo(page,frame,openMain) {
+  // Rows are now interactive before the idle media controls are installed.
+  // Wait only in this direct storage probe, never in the inbox timing tests.
+  const mediaReady=f=>f.waitForFunction(()=>typeof window.WarmthChatPics?.keep==='function',null,{timeout:10000});
+  await mediaReady(frame);
   const expected=[0,255,63,0,17,21];
   const key=await frame.evaluate(async bytes=>{
     const input=new File([new Uint8Array(bytes)], '我的影片.mp4', {type:'video/mp4'});
@@ -28,6 +32,7 @@ export async function verifyLocalVideo(page,frame,openMain) {
   await page.goto(new URL('/index.html?from=intro',page.url()).href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.WarmthOS?.homeReady && WarmthOS.visible,null,{timeout:45000});
   frame=await openMain();
+  await mediaReady(frame);
   assert.deepEqual([await verify(frame,key,'我的影片.mp4'),await verify(frame,'v_sample','')],formats);
 
   const result=await frame.evaluate(async expected=>{

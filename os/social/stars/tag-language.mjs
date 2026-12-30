@@ -37,14 +37,21 @@ export function setLanguage(code) {
     // Preferences still work in this window when storage is unavailable.
   }
 }
-const dictionary = new Map(
-  words.split('\n').map((line) => {
-    const row = line.split('|');
-    return [row[0], row];
-  }),
-);
-export const names = (key) => dictionary.get(key) || [key];
+// The Traditional Chinese labels are the keys themselves. Parse the full
+// table only when another locale or the multilingual search index needs it.
+let dictionary;
+function rowFor(key) {
+  if (!dictionary) {
+    dictionary = new Map();
+    for (const line of words.split('\n')) {
+      const row = line.split('|');
+      dictionary.set(row[0], row);
+    }
+  }
+  return dictionary.get(key);
+}
+export const names = (key) => rowFor(key) || [key];
 export function tr(key, n) {
-  const label = dictionary.get(key)?.[column] || key;
+  const label = column ? rowFor(key)?.[column] || key : key;
   return n === undefined ? label : label.replace('{n}', () => String(n));
 }

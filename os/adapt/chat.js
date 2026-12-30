@@ -780,8 +780,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         // A notification or a shortcut can switch rooms before scrollend.
         // Capture while the old thread and its measured DOM are still paired.
         if (state.view === 'chat' && (who !== state.who || (patch.view && patch.view !== 'chat'))) {
+          cancelPicture?.();
           W.chatScroll?.capture?.();
         }
+        if (patch.sheet || patch.call || patch.side) cancelPicture?.();
         var conv = convOf[who];
         if (who !== state.who || (patch.view === 'chat' && state.view !== 'chat')) {
           arguments[0] = Object.assign({}, patch, { draft: drafts.get(conv && conv.id), replyTo: null,
@@ -920,6 +922,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     }
     let groupsTimer, groupsRead, groupsDirty=false, groupsLoading=false, preempted=false;
     W.onVisibility(on=>{
+      if (!on) cancelPicture?.();
       if (!on && affVisible) {
         groupsDirty=true;
         cancelGroups();
@@ -1923,7 +1926,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
   // ============================================================
   // 聊天：微信風格（參考 LiquidUI 的單色玻璃）。我的 → 外觀與主題 → 動效與靈動島 可以關
   // ============================================================
-  var inboxStyle, startThreadTools;
+  var inboxStyle, startThreadTools, cancelPicture;
   if (LIVE && W.page === 'Main') prepareChatStyle();
   function prepareChatStyle() {
     function enabled(value) {
@@ -2028,7 +2031,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
 
     // Start basic message controls after the first inbox paint, or on
     // intent if sooner. An immediate deep link must not wait for an idle slot.
-    let controls, offVisibility;
+    let controls, pictures, offVisibility;
     function startControls() {
       if (controls || !W.isCurrentProfile()) return controls;
       offVisibility?.();
@@ -2039,15 +2042,59 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       style('chat-pics.css');
       loadScript('chat-err.js');
       loadScript('chat-travel.js');
-      controls = loadScript('wx-themes.js').then(function () {
+      const ready = loadScript('wx-themes.js').then(function () {
         if (window.WXT && window.WXT.guard) window.WXT.guard(W);
-        return ordered([
-          'voice-stream.js','bond.js','emoji-art.js','emoji.js','pinch-view.js',
-          'chat-plus.js','chat-pics.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
-        ]);
       });
+      // Both batches download together and execute in insertion order.
+      // The photo picker need not wait for stickers, favourites or menus.
+      pictures = ready.then(() => ordered([
+        'voice-stream.js','bond.js','emoji-art.js','emoji.js','pinch-view.js','chat-plus.js','chat-pics.js'
+      ]));
+      controls = Promise.all([
+        pictures,
+        ready.then(() => ordered(['stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js']))
+      ]);
+      pictures.then(() => { if (inst.__xpKit) root?.removeEventListener('click', earlyPhoto); });
       return controls;
     }
+
+    // The composer can be ready before the media panel. Bind the first
+    // request to the original recipient, even if the user switches back.
+    inst.__openPictures = function (who, src, image) {
+      const room = inst.__viewingConv?.(), owner = W.draftOwner();
+      if (!room || inst.state.who !== who || !W.isCurrentProfile()) return;
+      cancelPicture?.();
+      if (inst.__pics) return inst.__pics.open(who, src, image);
+      startControls();
+      function cancel() {
+        clearTimeout(timer);
+        if (cancelPicture === cancel) cancelPicture = null;
+      }
+      const active = () => cancelPicture === cancel && W.isCurrentProfile() && W.draftOwner() === owner &&
+        inst.__viewingConv?.() === room && inst.state.who === who && !document.hidden;
+      const timer = setTimeout(() => { if (active()) W.toast('正在開啟照片工具…', 900); }, 300);
+      cancelPicture = cancel;
+      pictures.then(async () => {
+        // A failed script is normally cached by the loader. Retry the
+        // missing picker once on an explicit request, never in the inbox.
+        if (!active() || !inst.__xpKit || window.__pkPics) return;
+        document.querySelector('script[data-wos-src="chat-pics.js"]')?.remove();
+        await (pictures = loadScript('chat-pics.js', true));
+      }).then(() => {
+        if (!active()) return;
+        cancel();
+        if (!inst.__pics) return W.toast('照片工具未能載入，請重新開啟聊天');
+        // Do not try to open the camera after the tap has expired.
+        const camera = src === 'camera' && navigator.userActivation?.isActive;
+        inst.__pics.open(who, camera ? 'camera' : '', image);
+      }).finally(cancel);
+    };
+    function earlyPhoto(e) {
+      const button = e.target.closest?.('.cr-inbar [data-xpq]');
+      if (button && !inst.__xpKit) inst.__openPictures(inst.state.who, button.dataset.xpq);
+    }
+    const root = W.root();
+    root?.addEventListener('click', earlyPhoto);
 
     // No need to install render hooks, media tools and character-specific
     // styles when the user only wants to read the inbox or visit ANGEL.NET.

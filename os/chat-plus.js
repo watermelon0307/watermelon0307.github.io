@@ -760,7 +760,8 @@
       picSheet(inst.state.who, '', image);
     }, flash, function (files) { picSheet(inst.state.who, '', files); });
     function picSheet(who, src, image) {
-      if (inst.__pics) inst.__pics.open(who, src, image);
+      if (inst.__openPictures) inst.__openPictures(who, src, image);
+      else if (inst.__pics) inst.__pics.open(who, src, image);
       else flash('傳照片的畫面還在載入，等一下再按一次');
     }
 

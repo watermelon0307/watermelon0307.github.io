@@ -66,23 +66,27 @@ const searchKey = (s) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .normalize('NFC');
-const normalizeNames = (text) => {
+function normalizeNames(text, translated) {
   const words = names(text);
-  return [...words.slice(0, 4), ...(words[4] || '').split(' '), ...(synonyms[text] || '').split(' ')]
-    .filter(Boolean)
-    .map(searchKey);
-};
+  const titles = words.slice(0, 4).filter(Boolean).map(searchKey);
+  translated?.set(text, titles);
+  if (!words[4] && !synonyms[text]) return titles;
+  const extra = ((words[4] || '') + ' ' + (synonyms[text] || '')).split(' ');
+  return titles.concat(extra.filter(Boolean).map(searchKey));
+}
 const allTags = Array.from(tags.values());
 // Browsing a planet or editing a selection needs no multilingual search index.
 // Index in small batches when the editor is idle. An early query finishes the
 // same iterator synchronously, so rankings are independent of timing.
 function* buildIndex() {
+  // Reuse each spelling for the exact lookup, then drop this temporary map.
+  const translated = new Map();
   for (const planet of planets) {
     const suffix = [...normalizeNames(planet.title), tagKey(planet.name)];
     for (const section of planet.sections) {
       const context = [...normalizeNames(section.title), ...suffix].join('\0');
       for (const item of section.tags) {
-        item.aliases = [...new Set(normalizeNames(item.label))];
+        item.aliases = [...new Set(normalizeNames(item.label, translated))];
         item.q = item.aliases.join('\0') + '\0' + context;
         if (!exact.has(item.key) || item.primary) exact.set(item.key, item);
       }
@@ -94,30 +98,37 @@ function* buildIndex() {
   const ordered = allTags.filter((t) => t.primary).concat(allTags);
   let count = 0;
   for (const item of ordered) {
-    for (const key of names(item.label).slice(0, 4).filter(Boolean).map(searchKey))
-      if (!exact.has(key)) exact.set(key, item);
+    for (const key of translated.get(item.label)) if (!exact.has(key)) exact.set(key, item);
     if (++count % 128 === 0) yield;
   }
   for (const item of ordered) {
     for (const key of item.aliases) if (!exact.has(key)) exact.set(key, item);
+    if (++count % 128 === 0) yield;
   }
 }
 let index = buildIndex();
 let scheduled = false;
-function prepare(deadline) {
+function prepare(yieldNow) {
   while (index) {
     if (index.next().done) index = null;
-    else if (deadline && deadline.timeRemaining() < 3) break;
+    else if (yieldNow?.()) break;
   }
 }
-export function warmSearch() {
-  if (!index || scheduled || typeof requestIdleCallback !== 'function') return;
-  scheduled = true;
-  requestIdleCallback((deadline) => {
+export function warmSearch(active) {
+  if (!index || scheduled) return;
+  // Leave time for taps, scrolling and animation even on a long idle
+  // deadline. Browsers without idle callbacks can warm up after paint.
+  function slice(deadline) {
     scheduled = false;
-    prepare(deadline);
-    warmSearch();
-  });
+    if (!index || (active && !active())) return;
+    const until = performance.now() + 5;
+    prepare(() => performance.now() >= until || (deadline && deadline.timeRemaining() < 3));
+    warmSearch(active);
+  }
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(slice);
+  else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(slice, 0));
+  else return;
+  scheduled = true;
 }
 export const official = (label) => {
   prepare();
@@ -129,12 +140,13 @@ export function searchTags(term, group = '') {
   if (!tokens.length) return source;
   prepare();
   const query = tokens.join('');
+  const best = exact.get(query);
   const rank = [[], [], [], [], [], []];
   for (const t of source) {
-    if (!tokens.every((k) => t.q.includes(k))) continue;
+    if (tokens.length === 1 ? !t.q.includes(query) : !tokens.every((k) => t.q.includes(k))) continue;
     const direct = t.aliases.includes(query);
     const hit = direct
-      ? t === exact.get(query)
+      ? t === best
         ? 0
         : t.primary
           ? 1
@@ -147,12 +159,16 @@ export function searchTags(term, group = '') {
     rank[hit].push(t);
   }
   const seen = new Set();
-  return rank.flat().filter((t) => {
-    const key = selectionKey(t.id);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const result = [];
+  for (const matches of rank) {
+    for (const t of matches) {
+      const key = selectionKey(t.id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(t);
+    }
+  }
+  return result;
 }
 export const displayTag = (id) => (tags.has(id) ? tr(tags.get(id).label) : titleOf(id));
 export function selectionKey(id) {
