@@ -153,7 +153,7 @@ export function Preview(props){
   const {art,aim,live,warn,header,tool,layer,center}=props;
   const output=useRef();
   const {host,w,h,scale,left,top,controls,space,plane,events,pan,interaction}=useMagnifier(
-    art.width,art.height,{free:art.free,resetKey:art.free,canPan:tool==='parts'||tool==='seams'||(art.free&&tool!=='sample')});
+    art.width,art.height,{free:art.free&&tool!=='parts',resetKey:art.free,canPan:tool==='parts'||tool==='seams'||(art.free&&tool!=='sample')});
   useLayoutEffect(()=>{
     if(!aim||!w||!h)return;
     const p=aim.at(art);

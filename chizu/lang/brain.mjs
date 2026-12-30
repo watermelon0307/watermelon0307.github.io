@@ -6,7 +6,7 @@ export default `
 想查什麼？|What would you like to find?|何を探しますか？|무엇을 찾으세요?
 例如，期末成果什麼時候交？|When is my final project due?|例　期末課題の締め切りはいつ？|예를 들어 기말 과제 마감일이 언제인가요?
 在本機找原文。用「」框住完整關鍵字。|Search on this device. Use quotes for exact phrases.|端末内で検索。「」で完全一致。|이 기기에서 검색해요. 정확한 문구는 따옴표로 묶으세요.
-查找中 {n} / {n}|Searching {n} / {n}|検索中 {n} / {n}|검색 중 {n} / {n}
+查找中 {n} / {o}|Searching {n} / {o}|検索中 {n} / {o}|검색 중 {n} / {o}
 使用全部|Use all|すべて使う|전체 사용
 已選 {n} 份|{n} selected|{n} 件を選択|{n}건 선택됨
 套用 {n} 份|Use {n}|{n} 件を使う|{n}건 적용

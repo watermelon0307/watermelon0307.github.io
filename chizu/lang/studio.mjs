@@ -4,7 +4,7 @@ export default `
 拼接方式|Stitch mode|連結方法|연결 방식
 智能排序|Auto sort|自動整列|자동 정렬
 比對順序|Checking order|順序を確認中|순서 대조 중
-比對順序 {n} / {n}|Checking order {n} / {n}|順序を確認中 {n} / {n}|순서 대조 중 {n} / {n}
+比對順序 {n} / {o}|Checking order {n} / {o}|順序を確認中 {n} / {o}|순서 대조 중 {n} / {o}
 已依內容排序|Sorted by content|内容に沿って並べ替えました|내용에 따라 정렬했어요
 順序已符合內容|Already in order|順序は合っています|이미 순서가 맞아요
 順序不明，請拖曳圖片調整。|Order unclear. Drag to rearrange.|順序を判断できません。ドラッグして並べ替えてください。|순서를 알 수 없어요. 드래그해서 정렬하세요.
@@ -13,14 +13,14 @@ export default `
 拼接成品|Stitched image|連結した画像|이어 붙인 이미지
 分段預覽|Preview splits|分割プレビュー|분할 미리보기
 重設分段|Reset splits|分割をリセット|분할 초기화
-準備分段 {n} / {n}|Finding breaks {n} / {n}|分割を準備中 {n} / {n}|분할 준비 중 {n} / {n}
+準備分段 {n} / {o}|Finding breaks {n} / {o}|分割を準備中 {n} / {o}|분할 준비 중 {n} / {o}
 上下分割|Rows|上下に分割|위아래
 左右分割|Columns|左右に分割|좌우
 上下分界 {n}|Row break {n}|行の境界 {n}|행 경계 {n}
 左右分界 {n}|Column break {n}|列の境界 {n}|열 경계 {n}
 分界|Break|境界|경계
-位置|Position|位置|위치
-{n} 段|{n} part[s]|{n} 分割|{n}개
+切點|Position|位置|위치
+共 {n} 段|{n} part[s]|全{n}枚|총 {n}개
 新增分界|Add break|境界を追加|경계 추가
 移除分界|Remove break|境界を削除|경계 삭제
 吸附留白|Snap to gap|余白に合わせる|여백 맞춤
@@ -34,7 +34,7 @@ export default `
 影像工具最多放 24 張，單邊最多 2,400 像素。請調整分段。|Image tools accepts up to 24 parts, each side up to 2,400 px. Adjust the breaks.|画像ツールは最大24枚、各辺2,400pxまでです。分割を調整してください。|이미지 도구는 각 변이 2,400픽셀 이하인 이미지 24장까지 지원합니다. 분할을 조정하세요.
 優先沿留白分段|Prefer breaks in blank areas|余白で優先的に分割|여백에서 우선 분할
 拼接成品 {n}|Stitched image {n}|連結した画像 {n}|이어 붙인 이미지 {n}
-{n} 張 · {n} px|{n} pages · {n} px|{n} 枚 · {n} px|{n}장 · {n}px
+{n} 張 · {o} px|{n} image[s] · {o} px|{n} 枚 · {o} px|{n}장 · {o}px
 目前沒有拼接成品|No stitched image here|連結した画像はありません|이어 붙인 이미지가 없어요
 回長圖拼接|Back to Long Stitch|画像連結に戻る|긴 이미지로 돌아가기
 長圖過長，請分批拼接。|Stitch fewer images at a time.|画像をいくつかに分けて連結してください。|나눠서 이어 붙여 주세요.
@@ -100,7 +100,7 @@ export default `
 選取範圍|Selection|選択範囲|선택 영역
 相同圖案|Match|一致する絵柄|같은 무늬
 比對圖案|Checking pattern|絵柄を照合中|무늬 대조 중
-比對圖案 {n} / {n}|Matching {n} / {n}|照合中 {n} / {n}|대조 중 {n} / {n}
+比對圖案 {n} / {o}|Matching {n} / {o}|照合中 {n} / {o}|대조 중 {n} / {o}
 調整遮罩 · {n}|Edit masks · {n}|マスクを調整 · {n}|가림 편집 · {n}
 遮罩|Mask|マスク|가림
 移除遮罩|Remove mask|マスクを削除|가림 삭제
@@ -272,7 +272,8 @@ export default `
 影片尺寸有變化，請分段匯入。|Video dimensions change. Import separate clips.|動画のサイズが変わるため、分けて読み込んでください。|영상 크기가 달라져요. 구간을 나눠 가져오세요.
 滾動錄影轉長圖|Stitch a scrolling video|スクロール録画を連結|스크롤 녹화 연결
 準備拼接|Preparing images|画像を準備中|이미지 준비 중
-無法打開長圖拼接，請重新整理。|Could not open Long Stitch. Reload and try again.|画像の連結を開けません。再読み込みしてください。|긴 이미지 연결을 열 수 없어요. 새로 고침해 주세요.
+無法打開長圖拼接。|Could not open Long Stitch.|画像の連結を開けませんでした。|긴 이미지 연결을 열지 못했어요.
+請回影像工具重新選取圖片。|Select the images again in Image Tools.|画像ツールで画像を選び直してください。|이미지 도구에서 이미지를 다시 선택해 주세요.
 清空畫面|Clear images|画像をすべて消去|이미지 지우기
 清空畫面？|Clear images?|画像をすべて消去しますか？|이미지를 지울까요?
 重新整理或離開 15 分鐘後清除暫存，請先儲存。|Save your work. Reloading or leaving for 15 minutes clears this draft.|再読み込み時、または退出から15分後に下書きが消えるので先に保存してください。|새로 고치거나 15분간 자리를 비우면 임시 내용이 지워져요. 먼저 저장하세요.

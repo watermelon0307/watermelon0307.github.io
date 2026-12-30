@@ -94,5 +94,7 @@ app.listen(port,host,()=>{
   local=host+':'+app.address().port;
   console.log('小金庫   http://'+local+wallet);
   console.log('芝芝     http://'+local+'/chizu/?sw#/today');
+  console.log('影像工具 http://'+local+'/chizu/?sw#/scan');
+  console.log('長圖拼接 http://'+local+'/chizu/?sw#/scan?tool=stitch');
   console.log('資料保存在這個瀏覽器。關閉此視窗前請先儲存。按 Ctrl+C 結束。');
 });

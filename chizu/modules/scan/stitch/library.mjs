@@ -4,7 +4,7 @@ import {db,isTemporary} from '../../../core/db.mjs';
 import {me} from '../../../core/account.mjs';
 import {isOn} from '../../../core/registry.mjs';
 import {shortId} from '../../../core/id.mjs';
-import {ensure} from './layout.mjs';
+import {ensure,sameLayout,move} from './layout.mjs';
 import {guard} from './analyse.mjs';
 
 // 分界只屬於這個編輯版本，換圖或換帳號不沿用。明確另存可編輯草稿才會一起寫入本機。
@@ -14,6 +14,31 @@ export function rememberCuts(doc,config){
   if(!config?.grid){choices.delete(doc);return;}
   const {format,quality,width,grid}=config;
   choices.set(doc,{format,quality,width,grid,split:'',flow:false});
+}
+
+// 開啟面板、取消預覽和輸入尚未成立的寬度都不改歷史。套用與重設可獨立復原。
+// 同一次開啟面板內連續改寬度、格式等，合併為一步。已另存的版本永遠不再修改。
+export function reviseCuts(room,initial,doc,config){
+  const state=room.data.peek(),prev=cutsFor(doc);
+  if(state.doc!==doc||!prev&&!config.grid)return doc;
+  const match=prev&&config.grid&&['x','y'].every(k=>{
+    const a=prev.grid[k],b=config.grid[k];
+    return a===b||Array.isArray(a)&&a.length===b.length&&a.every((n,i)=>b[i]===n);
+  });
+  if(match&&prev.format===config.format&&prev.width===config.width&&prev.quality===config.quality)return doc;
+  if(!match||initial===doc||state.saved===doc){
+    const next={...doc};
+    rememberCuts(next,config);
+    room.update(move(state,next));
+    return next;
+  }
+  rememberCuts(doc,config);
+  return doc;
+}
+
+export function carryCuts(before,after){
+  const prev=cutsFor(before);
+  if(prev&&sameLayout(before,after))rememberCuts(after,prev);
 }
 
 function base(room){

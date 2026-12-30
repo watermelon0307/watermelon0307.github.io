@@ -1,10 +1,30 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {blank,history,move,connection,changeJoin,dimensions,pairKey,replace,reorder,arrange} from '../../chizu/modules/scan/stitch/layout.mjs';
+import {blank,history,move,connection,changeJoin,dimensions,sameLayout,pairKey,replace,reorder,arrange} from '../../chizu/modules/scan/stitch/layout.mjs';
 import {defaults,plan,readerPlan} from '../../chizu/modules/scan/stitch/output.mjs';
 
 import {added,removed,moved,range,gridFor,withGrid,count} from '../../chizu/modules/scan/stitch/partitions.mjs';
 import {addMasks,removeMask} from '../../chizu/modules/scan/stitch/masks.mjs';
+
+test('套用遮罩、銳化和底色後仍能沿用分段。換圖、排序或等大但內容移位時不可沿用',()=>{
+  const d=doc();
+  const style=patch=>({...d,style:{...d.style,...patch}});
+  assert.ok(sameLayout(d,style({bg:'#fedcba',sharp:true,radius:9})));
+  assert.ok(sameLayout(d,replace(d,'b',f=>({...f,masks:[{x:45,y:65,w:20,h:20}]}))));
+  assert.ok(!sameLayout(d,style({pad:2})));
+  assert.ok(!sameLayout(d,style({gap:4})));
+  assert.ok(!sameLayout(d,replace(d,'a',f=>({...f,blob:new Blob(['replacement'])}))));
+  const plain={...d,mode:'vertical'};
+  assert.ok(!sameLayout(plain,reorder(plain,0,1)));
+  const free=arrange(plain),offset=replace(free,'b',f=>({...f,free:{...f.free,y:f.free.y+30}}));
+  assert.equal(dimensions(free).height,dimensions(offset).height);
+  assert.ok(!sameLayout(free,offset));
+  const shift=changeJoin(d,0,{tail:90,head:60});
+  assert.equal(dimensions(d).height,dimensions(shift).height);
+  assert.ok(!sameLayout(d,shift));
+  const crop=x=>replace(plain,'a',f=>({...f,crop:{x,y:0,w:200,h:300}}));
+  assert.ok(!sameLayout(crop(0),crop(20)));
+});
 
 function doc(width=350,height=530){
   const d=blank();

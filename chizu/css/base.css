@@ -76,7 +76,8 @@ html[data-motion=off] *, html[data-motion=off] *::before, html[data-motion=off] 
 
 /* 啟動期間只顯示應用圖示與名稱，不呈現金額、帳戶或舊資料。 */
 #app > .le-start { display:none; }
-html[data-ledger-launch]:not([data-old]) #app > .le-start, .sh-pane .le-start {
+html[data-ledger-launch]:not([data-old]) #app > .le-start,
+html:not([data-old]) #app > .le-start[data-failed], .sh-pane .le-start {
   width:100%; height:100%; min-height:min(240px,75dvh); display:flex; flex-direction:column;
   align-items:center; justify-content:center; gap:15px; padding:16px; text-align:center;
   font-size:var(--fs-s); font-weight:var(--w-m); color:var(--ink-2);
@@ -84,6 +85,8 @@ html[data-ledger-launch]:not([data-old]) #app > .le-start, .sh-pane .le-start {
 .le-start::before { content:''; width:80px; height:80px; border-radius:24px;
   background:#ffd273 url('../icons/money-192.png') center / cover;
   box-shadow:0 1px 2px #82460420,0 10px 28px #bc740b1c; }
+html:not([data-ledger-launch]) #app > .le-start[data-failed]::before { background-image:url('../icons/icon-192.png'); }
+#app > .le-start[data-failed]::before { animation:none; }
 .le-start button { border-radius:20px; min-height:44px; color:#492804; background:#ffce64; padding:8px 20px; }
 @media (prefers-reduced-motion:no-preference) {
   .le-start::before { animation:le-wake 1.8s ease-in-out infinite alternate; }

@@ -3,7 +3,7 @@ import {Btn,IconBtn,Input,Field,Check,confirm,download} from '../../../core/ui.m
 import {usePreviewImage} from '../../../core/blobs.mjs';
 import {locale} from '../../../core/lang.mjs';
 import {blank,FRAMES,dimensions} from './layout.mjs';
-import {versions,save,read,remove,cutsFor,rememberCuts} from './library.mjs';
+import {versions,save,read,remove,cutsFor,reviseCuts} from './library.mjs';
 import {defaults,plan,readerPlan,render} from './output.mjs';
 import {Preview} from './viewport.mjs';
 import {prepare} from './reader.mjs';
@@ -103,7 +103,10 @@ export function Save({room,doc,art,live,close,inspect}){
   useLayoutEffect(()=>()=>{mounted.current=false;operation.current++;partition.current?.close();},[]);
   let out,issue,pages,pageIssue;
   try{out=plan(art,config);}catch(e){issue=e.message;}
-  useLayoutEffect(()=>{if(out||!config.grid)rememberCuts(doc,config);},[doc,config]);
+  const edition=useRef(doc);
+  useLayoutEffect(()=>{
+    if(live()&&(out||!config.grid))edition.current=reviseCuts(room,doc,edition.current,config);
+  },[doc,config]);
   if(out)try{pages=readerPlan(art,config);}catch(e){pageIssue=e.message;}
   const ready=!!out&&out.parts.length===1&&out.format!=='pdf',busy=!!state;
   function change(patch){
@@ -120,7 +123,7 @@ export function Save({room,doc,art,live,close,inspect}){
   async function execute(action){
     if(busy||!live()||!mounted.current||!out&&action!=='draft')return;
     const n=++operation.current;
-    const ok=()=>n===operation.current&&mounted.current&&live()&&room.data.peek().doc===doc;
+    const ok=()=>n===operation.current&&mounted.current&&live()&&room.data.peek().doc===edition.current;
     const progress=s=>{if(ok())status(s);};
     warn('');show('');
     try{
@@ -143,9 +146,9 @@ export function Save({room,doc,art,live,close,inspect}){
         progress('儲存草稿');
         const confirmed=await confirm({title:'儲存可編輯草稿？',text:'草稿會在這台裝置保留未裁切、未遮蔽的原圖。',ok:'儲存草稿'});
         if(!ok()||!confirmed)return;
-        await save(room,{name,doc,width:art.width,height:art.height},ok);
+        await save(room,{name,doc:edition.current,width:art.width,height:art.height},ok);
         if(ok()){
-          room.update({saved:doc,dirty:false,name:name.trim()});
+          room.update({saved:edition.current,dirty:false,name:name.trim()});
           show('已儲存草稿');
         }
         return;

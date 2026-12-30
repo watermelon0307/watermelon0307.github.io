@@ -73,7 +73,9 @@ export const loadCSS = (() => {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = href;
-        link.onload = link.onerror = ok;
+        link.onload = ok;
+        // 失敗的樣式不能永遠被視為已載入。仍讓原有呼叫者自行決定是否需要攔下畫面。
+        link.onerror = e => { done.delete(href); link.remove(); ok(e); };
         document.head.append(link);
       };
       const early = document.head.querySelector?.('link[data-cz-style]');

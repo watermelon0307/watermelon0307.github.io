@@ -9,6 +9,7 @@ import {analyse} from './analyse.mjs';
 import {intake} from './input.mjs';
 import {leave,sessionFor,collect} from './draft.mjs';
 import {history,move,dimensions,arrange,connection,axisOf} from './layout.mjs';
+import {carryCuts} from './library.mjs';
 import {Preview} from './viewport.mjs';
 import {Tray,Controls,Modes} from './tools.mjs';
 import {Region} from './region.mjs';
@@ -75,6 +76,7 @@ function Desk({room,pane,token}){
     if(!live())return;
     const now=room.data.peek(),after=move(now,next);
     if(after.doc===now.doc)return;
+    carryCuts(now.doc,after.doc);
     room.update({...after,...(selected?{picked:selected}:{})});
     warn('');
     if(after.doc.items.length<2&&tool==='seams'||after.doc.mode!=='free'&&tool==='arrange'||!after.doc.items.length)show('');
@@ -148,6 +150,7 @@ function Desk({room,pane,token}){
   useEffect(()=>{
     if(!token)return;
     const files=collect(token);
+    if(!files&&!room.data.peek().doc.items.length)warn('請回影像工具重新選取圖片。');
     // 同一影像頁回到已編輯的拼接時，保留既有裁切並只加入新來源。
     if(files)receive(files.filter(f=>!f.blob||!items.some(it=>it.blob===f.blob)));
   },[token]);
@@ -215,7 +218,7 @@ function Desk({room,pane,token}){
   const actions=html`<${IconBtn} n="history" label="草稿與相簿" disabled=${busy} onClick=${()=>open('library')}/>
     <${Btn} kind="primary" size="s" disabled=${busy||!items.length||editing} onClick=${()=>open('save')}>儲存</${Btn}>`;
   return html`<${Page} title="長圖拼接" class="ls-page" wide flush back=${()=>pane.go('#/scan')} end=${false} actions=${actions}>
-    <section class=${'ls-desk'+(over?' dropping':'')} ref=${root} data-own-undo="" aria-label="長圖拼接" tabindex="-1"
+    <section class=${'ls-desk'+(tool&&items.length?' ls-has-panel':'')+(over?' dropping':'')} ref=${root} data-own-undo="" aria-label="長圖拼接" tabindex="-1"
       onDragEnter=${e=>{e.preventDefault();drag.current++;highlight(true);}} onDragOver=${e=>e.preventDefault()}
       onDragLeave=${()=>{if(--drag.current<=0){drag.current=0;highlight(false);}}}
       onKeyDown=${hotkey} onPaste=${paste} onDrop=${drop}>
