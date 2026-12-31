@@ -16,12 +16,13 @@ const playback='yw-voice-out.js';
 const sound=['yw-voice-api.js','yw-stt.js','yw-audio.js'];
 const inbox=['os/wx.js','os/wx.css','os/wx-manage.js','os/friends.js'];
 const panel=['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'];
+const identitySheet='yowen-id.css';
 const outdated='os/fx.css';
 const stale=mode==='stale';
 const changed=stale?[outdated,panel[0]]:[];
 export const unavailable=stale?panel[0]:null;
 export function oldVersion(path,bytes){
-  return (changed.includes(path) || mode==='voice' && (path===playback||path===sound[0]||path==='yw-stt.js'||path==='yw-audio.js') ||
+  return (changed.includes(path) || stale && path===identitySheet || mode==='voice' && (path===playback||path===sound[0]||path==='yw-stt.js'||path==='yw-audio.js') ||
     mode==='inbox' && (path==='os/stk-plus.js'||path==='os/douyin-together.js') ||
     mode==='inbox' && inbox.includes(path) && path.endsWith('.js'))?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
 }
@@ -128,8 +129,10 @@ export async function prepare(page,open,old,files){
       }
     }
     return out;
-  },{old,paths:[playback,...sound,...inbox,...city,pet,...viewers]});
+  },{old,paths:[identitySheet,playback,...sound,...inbox,...city,pet,...viewers]});
   for(const path of [playback,...sound,...inbox])assert.match(previous[path],/^[0-9a-f]{64}$/);
+  const replaceIdentity=previous[identitySheet]!==files.hashes[identitySheet];
+  if(stale)assert.ok(replaceIdentity);
   const replacePlayback=previous[playback]!==files.hashes[playback];
   const replaceInbox=inbox.filter(path=>previous[path]!==files.hashes[path]);
   // Reading from both of the old caches makes the expected list independent
@@ -146,7 +149,7 @@ export async function prepare(page,open,old,files){
     assert.ok(replaceSound.includes('yw-audio.js'));
   }
   if(mode==='inbox')assert.equal(replaceInbox.filter(path=>path.endsWith('.js')).length,3);
-  return {mode,cached,files:known.length,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
+  return {mode,cached,files:known.length,replaceIdentity,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
 }
 export function requests(log,files,before){
   // If the full topic library was used, yw-hans.js is a required request
@@ -157,6 +160,7 @@ export function requests(log,files,before){
   const hits=log.filter(r=>files.paths.includes(r.name));
   const wanted=panel.filter(path=>!before.cached.includes(path)||path===unavailable);
   if(topics)wanted.push('yw-hans.js');
+  if(before.replaceIdentity)wanted.push(identitySheet);
   if(before.replacePet) wanted.push(pet);
   wanted.push(...before.replaceViewers);
   wanted.push(...before.replaceInbox,...before.replaceSound,...before.replaceCity);
@@ -165,7 +169,7 @@ export function requests(log,files,before){
   assert.deepEqual(hits.map(r=>r.name).sort(),wanted.sort());
   for(const hit of hits){
     if(hit.name===unavailable)assert.equal(hit.status,503);
-    else if(hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
+    else if(hit.name===identitySheet || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
     else assert.ok([200,304].includes(hit.status));
   }
   return hits;

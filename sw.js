@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11039-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11040-desktop";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -739,7 +739,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11039-recore";
+const STARTUP_VERSION = "2026-12-31-v11040-desktop";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -860,7 +860,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"8ebb5065e9c1afab5240e887ad0479cc7492b5bc504f0c5460e23c772c92a962"];
+const ENTRY_DOCUMENT = ["index.html",102971,"4d3397cb3dbd6eaacd0c8e1730e480de6c42aa875faa3dbe47d4a4db0d56582f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -922,7 +922,9 @@ const REOPEN = [
   "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "os/chat-plus.js", "os/chat-plus.css", "os/chat-pics.js", "os/chat-pics.css", "os/chat-video-store.mjs", "os/voice-stream.js", "os/statusbar.js", "os/ime/ime.js",
   "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-clip.js", "yw-pay-ask.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
-  "yowen-id.js", "yowen-auth-config.js", "yowen-supabase.js", "yw-profile-sync.js", "vendor/supabase-js.2.119.2.js",
+  // The desktop waits for this stylesheet before opening the local database.
+  // Verify it before switching workers, even when the previous cache lacks it.
+  "yowen-id.css", "yowen-id.js", "yowen-auth-config.js", "yowen-supabase.js", "yw-profile-sync.js", "vendor/supabase-js.2.119.2.js",
   "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/adapt/chat.js", "os/bridge.js", "os/bridge.css",
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/studio-draft.js", "os/adapters.js", "os/art/bluu-192.webp", "os/i18n.js",
@@ -1344,7 +1346,7 @@ async function installShell() {
   const startupPins=new Map();
   if (VERSION===STARTUP_VERSION && self.crypto?.subtle) {
     for (const row of STARTUP_COPIES) {
-      if (row[0]==="os/tutorial.json" || row[0]==="os/ja-reading.js" || row[0]==="os/wx-themes.js" || row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || row[0]==="os/pet.js" || CHAT_EXTRAS.includes(row[0]) || SHELL_EXTRAS.includes(row[0]) || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
+      if (row[0]==="yowen-id.css" || row[0]==="os/tutorial.json" || row[0]==="os/ja-reading.js" || row[0]==="os/wx-themes.js" || row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || row[0]==="os/pet.js" || CHAT_EXTRAS.includes(row[0]) || SHELL_EXTRAS.includes(row[0]) || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
         startupPins.set(new URL(row[0],SCOPE).href,row);
     }
   }

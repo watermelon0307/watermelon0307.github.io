@@ -734,8 +734,9 @@ async function checkChat(expected) {
       pass('換版立即離線可用同版本的診斷、公告與禮物程式');
       // The first edit, folder or switcher hint can be requested before any
       // background warm-up. Exercise the actual guide while disconnected.
-      const guide=await auditCache(['/os/tutorial.json']);
-      assert.deepEqual(guide.absent,[],'first-use guide must ship with the launcher');
+      const guide=await auditCache(['/os/tutorial.json','/yowen-id.css']);
+      assert.deepEqual(guide.absent,[],'first-use guide and sign-in stylesheet must ship with the launcher');
+      assert.deepEqual(guide.skipped,[]);
       assert.equal(await page.evaluate(()=>window.YWTutorial?.ready),true);
       pass('換版後立即斷網，首次桌面提示與教學共用同版劇本');
     }
@@ -1582,6 +1583,17 @@ try {
   assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
+  if(report.startupBefore?.mode==='stale'){
+    // The old stylesheet works with the old desktop, but its bytes cannot
+    // satisfy this release. Fail the replacement before the successful retry.
+    await page.goto(base+'/check.html');
+    drop='yowen-id.css';
+    assert.equal(await update(),'redundant','missing sign-in stylesheet');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old,[drop])).missing,[]);
+    await checkChat(old);
+    pass('登入樣式無法更新時，舊版桌面與聊天仍可離線開啟');
+  }
   if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('const ENTRY_MODULE_FILES =')){
     await page.goto(base+'/check.html');
     drop='os/models/anthropic.mjs';
