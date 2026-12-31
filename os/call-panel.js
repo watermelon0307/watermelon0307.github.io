@@ -277,8 +277,16 @@
     if (data.length) h+=title("這次使用的本機數據","毫秒")+block(data.map(([key,t])=>{
       const m=metrics[key];
       return '<div class="wcp-row">'+lead(t,m.n+" 筆")+`<small>P50 ${m.p50} · P95 ${m.p95}</small></div>`;
-    }).join(""))+note("依瀏覽器事件計時，不含裝置播放硬體的延遲。");
+    }).join("")+latencyView(get()?.latency))+note("依瀏覽器事件計時，不含裝置播放硬體的延遲。");
     return h;
+  }
+  function latencyView(span) {
+    const rows=!span?"":'<b>最近一次語音發言 · '+span.total+' ms</b>'+
+      span.parts.map(({label,ms})=>'<div class="wcp-tick"><span>'+esc(label)+'</span>'+
+        '<i aria-hidden="true"><i style="width:'+(ms/span.total*100).toFixed(2)+'%"></i></i>'+
+        '<output>'+ms+' ms</output></div>').join("");
+    return '<details class="wcp-latency"><summary>'+(span?"首段聲音明細":"計時資料")+'</summary>'+rows+
+      '<small>只保留這次使用的計時資料，切換帳號時清除。</small>'+button("clear-metrics","清除計時資料")+'</details>';
   }
   function sensePage() {
     const p=view.p, controls=Object.entries(V().controls);
@@ -969,6 +977,7 @@
     if(d.audition)return audition(d.audition);
     stopSolo();
     if(d.action?.startsWith("pack-"))return packAction(d.action.slice(5));
+    if(d.action==="clear-metrics"){get()?.clearMetrics?.();draw();say("計時資料已清除");return;}
     if(d.action==="notes") return notes();
     if(d.action==="study") return study();
     if(d.action==="display")return share();

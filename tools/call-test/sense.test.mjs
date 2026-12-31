@@ -82,12 +82,12 @@ for (const t of ['嗯嗯','對啊','原來如此','係呀','OK','Yeah','I see','
   assert.equal(V.decide(t,{}, {speaking:true}).kind,'feedback',t);
 }
 {
-  const plan=(tail,config={},mode="natural",quiet=0)=>{
+  const plan=(tail,config={},mode="natural",quiet=0,duration=680)=>{
     const s=new V.Session({},{simulate:true,prefs:{...prefs,...config}});
     const say=(t,a,b)=>s.plan(t,{voicedMs:b-a,startAt:a,endAt:b},{mode,quiet});
     say("我計畫週五出門。",1000,2400);
     say("會先去看看海。",2960,4530);
-    const result=say(tail,5470,6150);
+    const result=say(tail,5470,5470+duration);
     s.commit("我計畫週五出門。會先去看看海。"+tail);
     const isolated=say(tail,6400,7080);
     assert.ok(isolated.wait<350||isolated.wait===null);
@@ -100,6 +100,12 @@ for (const t of ['嗯嗯','對啊','原來如此','係呀','OK','Yeah','I see','
   assert.ok(plan("花園也去。",{patience:false}).wait<350);
   assert.ok(plan("花園也去。",{},"flash").wait<1000);
   assert.ok(plan("你覺得呢？").wait<110);
+  const gaps=ms=>plan("植物から作ります。",{},"natural",1000,ms).wait;
+  assert.equal(gaps(1100),260);
+  assert.ok(gaps(1200)>0);
+  assert.ok(gaps(1260)<gaps(1200)&&gaps(1260)>gaps(1370));
+  assert.equal(gaps(2350),0);
+  assert.ok(plan("どう思う？",{},"natural",0,1200).wait<110);
   assert.equal(plan("我還沒說完。").action,"hold");
 }
 const opts={...prefs,learn:true};

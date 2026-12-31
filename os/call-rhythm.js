@@ -158,8 +158,36 @@
     }
     return result;
   }
+  // One real spoken turn, not the sum of unrelated percentiles. Some
+  // engines give only a playback callback. Merge unobserved spans instead
+  // of inventing a synthesis or buffer time for them. No timestamps leave.
+  function latency(t) {
+    if(!t||![t.speechEnd,t.sttBack,t.sent,t.audio1].every(Number.isFinite)||
+        t.sttBack<t.speechEnd||t.sent<t.sttBack||t.audio1<t.sent||
+        t.audio1-t.speechEnd>300000||t.audio1<=t.speechEnd)return null;
+    const total=Math.round(t.audio1-t.speechEnd);
+    const parts=[];
+    let elapsed=0;
+    const add=(label,to)=>{
+      const end=Math.round(to-t.speechEnd);
+      parts.push({label,ms:end-elapsed});elapsed=end;
+    };
+    add("辨識與停頓",t.sttBack);
+    add("等候接話",t.sent);
+    const valid=(v,from)=>Number.isFinite(v)&&v>=from&&v<=t.audio1;
+    const first=valid(t.first,t.sent);
+    if(first)add("等候第一個字",t.first);
+    const seg=valid(t.seg1,first?t.first:t.sent);
+    if(seg)add(first?"組成首句":"生成首句",t.seg1);
+    const start=valid(t.tts1Req,seg?t.seg1:first?t.first:t.sent);
+    const ready=start&&valid(t.tts1Back,t.tts1Req);
+    if(start&&(!seg||t.tts1Req>t.seg1))add(seg?"準備合成":"準備首句",t.tts1Req);
+    if(ready)add("取得語音",t.tts1Back);
+    add(ready?"開始播放":start||seg?"合成與播放":"其餘時間",t.audio1);
+    return total>0?{total,parts}:null;
+  }
   const clear=()=>samples.clear();
   document.addEventListener("yw:owner-leaving",clear);
   window.WarmthRhythm=Object.freeze({profile,mode,modes,resolve,setMode,engines,engine,setEngine,route,defaults,styles,lengths,dna,save,
-    validate,dictionary,pronounce,classify,timing,gap,rules,stats,note,clear});
+    validate,dictionary,pronounce,classify,timing,gap,rules,stats,note,clear,latency});
 })();

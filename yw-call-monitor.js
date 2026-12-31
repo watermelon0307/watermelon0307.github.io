@@ -2553,7 +2553,11 @@
     stop();
   }
   document.addEventListener("visibilitychange", syncVisibility);
-  document.addEventListener("yw:owner-leaving", () => { leaving = true; closeView(); }, {once:true});
+  function clearMetrics() {
+    turns.length=0;
+    rhythm()?.clear?.();
+  }
+  document.addEventListener("yw:owner-leaving", () => { leaving = true; closeView(); clearMetrics(); }, {once:true});
   window.addEventListener("pagehide", closeView);
   window.addEventListener("pageshow", e => {
     if (!e.persisted || leaving || window.YWIdn?.isCurrent?.() === false) return;
@@ -2601,6 +2605,14 @@
     get perception() { return S.sense?.state||null; },
     get turnPrediction() { return S.stopListen?.prediction??null; },
     get metrics() { return rhythm()?.stats() || {}; },
+    get latency() {
+      for(let i=turns.length-1;i>=0;i--){
+        const span=rhythm()?.latency?.(turns[i].t);
+        if(span)return span;
+      }
+      return null;
+    },
+    clearMetrics,
     get viewHidden() { return viewHidden; },
     get viewNode() { return callView; },
     get turns() { return turns; }, get last() { return turns[turns.length - 1] || null; },

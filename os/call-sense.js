@@ -421,12 +421,13 @@
     const uncertainty=p.patience&&!isQuestion?Math.max(0,(.79-score)*650):0;
     const slow=p.patience&&!isQuestion?Math.max(gap*.5,clamp(cues.pause,0,1200)*.48,(personalized.correction||0)*370):0;
     const sustain=p.prosody&&!isQuestion&&rising>.14?135:0;
-    // Repeated gaps followed by a short clause can be a list or an
-    // aside. Preserve this speaker's current cadence for one beat.
-    // No additional delay on a question, a correction or a single turn.
-    const spacing=kind==="complete"&&p.patience&&ctx.clauses>=2&&
-      meta.voicedMs>0&&meta.voicedMs<=1100&&ctx.spacing>=350
-      ?Math.min(1450,ctx.spacing+320)*(m==="flash"?.7:1):0;
+    // A sequence of short clauses separated by pauses can be a list or
+    // an aside. Taper the grace period over the next second of speech
+    // instead of losing the entire allowance on a single extra VAD frame.
+    // A question, correction or isolated statement still bypasses this.
+    const phrase=meta.voicedMs>0?clamp((2200-meta.voicedMs)/1000,0,1):0;
+    const spacing=kind==="complete"&&p.patience&&ctx.clauses>=2&&ctx.spacing>=350
+      ?Math.min(1450,ctx.spacing+320)*phrase*(m==="flash"?.7:1):0;
     // In isolation the Japanese topic marker は can be punctuated as
     // a question by the recognizer. It is often followed by a predicate.
     // Give the speaker one beat, then allow a genuine short question.

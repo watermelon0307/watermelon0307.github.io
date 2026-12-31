@@ -52,6 +52,22 @@ export async function exercise(p,shot) {
   await click(".wcp [data-switch=learn]");
   await p.keyboard.press("Escape");
   assert.deepEqual(await read(),begin);
+  // Use a synthetic timestamp trace only for the layout and clear action.
+  await p.evaluate(()=>{
+    window.WarmthRhythm.note("spoken",820);
+    window.YWCall.turns.push({t:{speechEnd:100000,sttBack:100211,sent:100246,first:100421,seg1:100633,
+      tts1Req:100633,tts1Back:100788,audio1:100820}});
+    window.YWCall.turns.push({t:{sent:110000,audio1:110276}});
+  });
+  await click("[data-wcp=call]");
+  await click(".wcp-latency summary");
+  assert.equal(await p.locator(".wcp-tick").count(),6);
+  assert.match(await p.locator(".wcp-latency").innerText(),/820 ms/);
+  assert.ok(await p.locator(".wcp-latency").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await click(".wcp [data-action=clear-metrics]");
+  assert.deepEqual(await p.evaluate(()=>[YWCall.latency,YWCall.metrics,YWCall.turns.length]),[null,{},0]);
+  await p.keyboard.press("Escape");
+  assert.deepEqual(await read(),begin);
   await click("[data-wcp=language]");
   await shot(p,"language");
   assert.ok(await p.locator(pref("mode")+" option").count()>=20);

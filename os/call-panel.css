@@ -181,6 +181,13 @@ dialog.wcp .wcp-roll{position:relative;padding-top:19px;--tick:max(32px, min(6vw
 dialog.wcp .wcp-roll button{flex:0 0 calc(var(--ticks)*var(--tick));background-image:linear-gradient(to top,var(--rule) 1px,transparent 1px),linear-gradient(to right,var(--rule) 1px,transparent 1px);background-size:100% 20%,var(--tick) 100%;background-position:0 0,-1px 0}
 dialog.wcp .wcp-roll button i{left:2px;width:calc(100% - 4px)}
 dialog.wcp .wcp-roll button span{position:absolute;top:-18px;left:4px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--primary)}
+dialog.wcp .wcp-latency{border-top:1px solid var(--rule);font-size:14px;padding-bottom:4px}
+dialog.wcp .wcp-latency summary{color:var(--primary);padding:14px 0;cursor:pointer}
+dialog.wcp .wcp-latency small,dialog.wcp .wcp-latency b{display:block;margin:4px 0 12px}
+dialog.wcp .wcp-tick{display:grid;grid-template-columns:6em 1fr 5.5em;gap:6px;align-items:center;margin:11px 0;font-size:13px}
+dialog.wcp .wcp-tick i{display:block;height:5px;border-radius:10px;background:var(--rule)}
+dialog.wcp .wcp-tick i i{background:var(--primary)}
+dialog.wcp .wcp-tick output{text-align:end;color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
 dialog.wcp .wcp-roll.with-cues{padding-bottom:23px}
 dialog.wcp .wcp-roll button b{position:absolute;bottom:-21px;left:0;width:100%;text-align:center;font-size:13px;color:var(--mute)}
 dialog.wcp .wcp-roll button:is([aria-pressed=true],[aria-current=step]) b{color:var(--primary);font-weight:650}

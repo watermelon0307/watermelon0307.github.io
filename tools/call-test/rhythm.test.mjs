@@ -45,6 +45,21 @@ assert.equal(r.save('A',p),false);
 for(let i=1;i<=300;i++)r.note('spoken',i);
 r.note('spoken',-1);r.note('caption',NaN);r.note('real words',1);
 assert.deepEqual(JSON.parse(JSON.stringify(r.stats())),{spoken:{n:256,p50:172,p95:288}});
+{
+  const t={speechEnd:100000,sttBack:100221,sent:100226,first:100422,seg1:100616,tts1Req:100619,tts1Back:100883,audio1:100909};
+  const result=r.latency(t);
+  assert.equal(result.total,909);
+  assert.deepEqual(Array.from(result.parts,o=>o.ms),[221,5,196,194,3,264,26]);
+  assert.equal(JSON.stringify(result).includes("100000"),false);
+  for(const missing of [{tts1Back:undefined},{tts1Req:undefined,seg1:null},{first:NaN},{seg1:120000},{tts1Req:100111},{tts1Back:100900.9999}]){
+    const {total,parts}=r.latency({...t,...missing});
+    assert.ok(parts.every(o=>o.ms>=0));
+    assert.equal(parts.reduce((n,p)=>n+p.ms,0),total);
+  }
+  assert.equal(r.latency({...t,speechEnd:undefined}),null);
+  assert.equal(r.latency({...t,sttBack:100997}),null);
+  assert.equal(r.latency({...t,audio1:Infinity}),null);
+}
 doc.dispatchEvent(new Event('yw:owner-leaving'));
 assert.equal(Object.keys(r.stats()).length,0);
 console.log('✓ 3-language turn control, mode resolution, profile isolation, pronunciation and bounded metrics');
