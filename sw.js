@@ -763,7 +763,7 @@ const CALL_COPIES = [
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",23970,"55d4f4482d81d85c6aa0e0e1cfa765eb3c5894c84b069f474c7ba1004548ad6f"],
   ["os/call-rhythm.js",15726,"775ff72d50b5094445d5d164ab5b0de53baa0433d17c71740858d737ef54795a"],
-  ["os/call-sense.js",50794,"ab25a49b424bded2bd71c73446431f733d908459e55694b09e6e7a105ad364bc"],
+  ["os/call-sense.js",51208,"6c9ce93c52c0899e3a7b4722cdd3853282dc9c4236ca7db81f1f32249898d897"],
   ["os/call-language.js",46883,"d6ef20102635441e3828e287ed54eb58b90879789fbdf5e0e1c9ef28b25ca07d"],
   ["os/call-stream.js",17292,"556454b0bd1dd53aa2a2cceb774b5bab00f21654a49f07e0c05b2fc29cc25d4e"],
   ["os/call-capture.js",6207,"af610160fd745eb584fe122c50a1adabf5d2e1b8bb35169767b489a66525aad5"],

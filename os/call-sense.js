@@ -826,6 +826,11 @@
           (cue.language===info.language||info.languageConfidence<.9||info.voicedMs<700)) {
         info.language=cue.language;
         info.languageConfidence=cue.prob;
+      }else if(!typed&&cue&&info.localModel&&cue.language===info.language&&cue.ms>info.voicedMs&&
+               info.voicedMs>0&&cue.prob>info.languageConfidence) {
+        // Two agreeing sections of one utterance. A quieter final
+        // clause contributes in proportion to its length, not 100%.
+        info.languageConfidence=(cue.prob*cue.ms+info.languageConfidence*info.voicedMs)/(cue.ms+info.voicedMs);
       }
       const d=this.router.commit(text,this.meta(text,info));
       this.lastInfo=info;

@@ -198,6 +198,19 @@ assert.equal(storage.has('warmth.local.call.pacing'),false);
   call.plan(last,{language:"yue",languageConfidence:.67,localModel:true,voicedMs:1100});
   assert.equal(call.commit(first+last).reply,"yue-HK");
   assert.equal(call.chunkCue,null);
+  // One long, clear Cantonese phrase is followed by a quieter clause
+  // with the same recognizer vote. The text alone is ambiguous.
+  call.commit("Can we talk about this?",{},true);
+  call.plan(first,{language:"yue",languageConfidence:.98,localModel:true,voicedMs:4800,continues:true});
+  call.plan(last,{language:"yue",languageConfidence:.85,localModel:true,voicedMs:2100});
+  assert.equal(call.commit(first+last).reply,"yue-HK");
+  assert.ok(call.lastInfo.languageConfidence>.9&&call.lastInfo.languageConfidence<.98);
+  // A substantial new ending in another language still switches.
+  const next="What should we do next?";
+  call.plan(first,{language:"yue",languageConfidence:.98,localModel:true,voicedMs:4800,continues:true});
+  call.plan(next,{language:"en",languageConfidence:.98,localModel:true,voicedMs:3500});
+  call.commit(first+next);
+  assert.equal(call.lastInfo.language,"en");
   call.plan(first,{language:"zh",languageConfidence:.95,localModel:true,voicedMs:1400});
   assert.equal(call.commit(first).reply,"zh-TW");
   call.plan(first,{language:"yue",languageConfidence:.994,localModel:true,voicedMs:7500,continues:true});
