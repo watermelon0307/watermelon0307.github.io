@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 import {pathToFileURL} from 'node:url';
 
-export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false,both=false}={}) {
+export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false,both=false,search=false}={}) {
   const {page,browser,context,base,srv}=await localBrowser({width,height:844},[],{mobileTouch:touch});
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -101,6 +101,12 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     };
     const stop=()=>wait(()=>{const i=WOS.instance();return !i.g&&!i.state.dr&&!i.state.wdr&&!document.querySelector('[data-hm-drag],[data-hm-lift]');});
     await open();
+    if (search) {
+      await returned();
+      const {verifySearchPull}=await import('./home-search.mjs');
+      await verifySearchPull({page,frame,width,stored,point,input,tick,stop,snapshot,errors});
+      return;
+    }
     if (onlyFolders) {
       const {verifyFolders}=await import('./home-folders.mjs');
       await verifyFolders({assert,open,home:()=>frame,snapshot,wait,input,move,point,hold,stored,stop,box,tick,errors});
@@ -338,5 +344,5 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  await verifyHomeDrag({touch:process.env.DRAG_TOUCH==='1',width:Number(process.env.DRAG_WIDTH||390),folder:process.env.DRAG_FOLDER==='1',both:process.env.DRAG_BOTH==='1'});
+  await verifyHomeDrag({touch:process.env.DRAG_TOUCH==='1',width:Number(process.env.DRAG_WIDTH||390),folder:process.env.DRAG_FOLDER==='1',both:process.env.DRAG_BOTH==='1',search:process.env.DRAG_SEARCH==='1'});
 }

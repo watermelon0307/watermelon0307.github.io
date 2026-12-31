@@ -13,9 +13,9 @@ const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILE
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
-// Account styles and first-use gesture hints are checked before the main script.
+// The Device preview, account styles and first-use hints are checked before the main script.
 // Use the shipped files and their MIME types so the interruption reaches that script.
-for(const path of [...accountScripts,'yowen-id.css','os/vn-entry.js','os/lib/dc-runtime.js','os/tutorial.json'])
+for(const path of [...accountScripts,'icons/icon-96.png','yowen-id.css','os/vn-entry.js','os/lib/dc-runtime.js','os/tutorial.json'])
   chunks.set(path,await readFile(new URL('../../'+path,import.meta.url)));
 const scope='https://test.invalid/reader/', previous='yw-shell-before-resume';
 const app=scope+'index.app.js', root=scope+'index.html';
@@ -23,7 +23,8 @@ const old='"installed"', current='"retry"', replaced='"replaced"';
 function resource(url,tag=current,headers={},body='asset') {
   const path=new URL(url).pathname;
   const type=path.endsWith('.wasm')?'application/wasm':path.endsWith('.html')?'text/html':
-    path.endsWith('.css')?'text/css':path.endsWith('.json')?'application/json':'application/javascript; charset=utf-8';
+    path.endsWith('.png')?'image/png':path.endsWith('.css')?'text/css':
+    path.endsWith('.json')?'application/json':'application/javascript; charset=utf-8';
   const file=new Response(body,{headers:{'Content-Type':type,...tag&&{ETag:tag},...headers}});
   return Object.defineProperties(file,{type:{value:'basic'},url:{value:url}});
 }

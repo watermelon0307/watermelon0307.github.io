@@ -759,6 +759,7 @@
         clearTiles();
       }
     }
+    let returning;
     function finishClose() {
       clearTimeout(hideTimer);
       if (pane.classList.contains('on')) return;
@@ -767,6 +768,9 @@
       trimTiles();
     }
     function suspend() {
+      if (inst.g?.mode==='search') inst.cancelHomePointer();
+      returning?.cancel();
+      returning=null;
       // An opaque app can cover Home before the fade finishes. Otherwise
       // a quick return shows the old overlay or leaves widgets paused.
       close();
@@ -817,6 +821,57 @@
       if (focus && !btn.hidden) btn.focus({ preventScroll: true });
       hideTimer = setTimeout(finishClose, 320);
     }
+    // Reuse the desktop's press, pointer capture, direction lock and cancel
+    // paths. The status area owns top-edge pulls. Do not build or query
+    // anything until a deliberate release on the active desktop.
+    inst.startLibraryPull = function(g) {
+      const motion=window.WarmthMotion;
+      if (g.y0<96 || g.sy<92 || g.sy>=680 || !motion?.gestures()) return;
+      const owner=W.draftOwner?.(), epoch=deskVisit, page=inst.state.page;
+      const available=()=>inst.homeVisible() && deskReady(owner,epoch) &&
+        !openingDesk && !btn.hidden && pane.hidden && inst.state.page===page &&
+        !inst.state.edit && !inst.state.call && !inst.state.phone && inst.state.fo==null &&
+        !document.querySelector('dialog[open],.dk:not(.out):not([hidden])');
+      if (!available()) return;
+      returning?.cancel();
+      returning=null;
+      const cancel=()=>{ if (inst.g===g) inst.cancelHomePointer(); };
+      const check=()=>{ if (!motion.gestures()) cancel(); };
+      window.addEventListener('wos:motion',check);
+      window.addEventListener('wos:fluid',check);
+      document.addEventListener('wos:library',cancel);
+      g.untie=()=>{
+        window.removeEventListener('wos:motion',check);
+        window.removeEventListener('wos:fluid',check);
+        document.removeEventListener('wos:library',cancel);
+        const transform=btn.style.transform;
+        btn.style.transform='';
+        if (transform && motion.gestures() && inst.homeVisible()) {
+          const animation=returning=motion.animate(btn,[{transform},{transform:'none'}],'page');
+          const done=()=>{ if (returning===animation) returning=null; };
+          animation?.finished.then(done,done);
+        }
+      };
+      return {
+        move() {
+          if (g.drawFrame!=null) return;
+          g.drawFrame=requestAnimationFrame(()=>{
+            g.drawFrame=null;
+            if (inst.g!==g) return;
+            const dy=Math.max(0,g.ly-g.sy), ratio=dy/(dy+75);
+            btn.style.transform='translate3d(0,'+(ratio*58).toFixed(1)+'px,0) scale('+(1+ratio*.36).toFixed(3)+')';
+          });
+        },
+        release(e) {
+          const dy=(e.clientY-g.y0)/g.scale;
+          const vy=(g.input?.speed(e).vy || 0)/g.scale;
+          if (!e.defaultPrevented && dy>Math.abs(e.clientX-g.x0)*1.25/g.scale &&
+              (dy>=76 || dy>=42 && vy>.55) && vy>-.4 && motion.gestures() && available()) {
+            open({detail:0});
+          }
+        }
+      };
+    };
     btn.addEventListener('click', open);
     document.addEventListener('keydown', function (e) {
       if (!pane.classList.contains('on') || e.isComposing || e.keyCode === 229) return;

@@ -172,10 +172,14 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     await touchDrag(env,[90,24],[90,60],3);
     await page.waitForTimeout(600);
     assert.equal(await ncOpen(page),false,'拉太短不打開');
-    // 頂端以外的地方往下滑不打開（主畫面自己的手勢不受影響）
+    // 中間下拉交給桌面搜尋，不能同時打開通知。收起搜尋再檢查新通知。
     await touchDrag(env,[200,520],[200,800]);
-    await page.waitForTimeout(400);
-    assert.equal(await ncOpen(page),false,'從中間往下滑不打開');
+    const library=f.locator('.hl-pane');
+    await library.locator('input').waitFor();
+    assert.equal(await ncOpen(page),false,'從中間下滑只打開搜尋');
+    await library.locator('.hl-close').click();
+    await library.waitFor({state:'hidden'});
+    await pillReady(page);
 
     // 3. 真的事件：TA 傳了三則訊息（兩段聊天）、TA 在聊天裡加了一個待辦
     await seed(page);

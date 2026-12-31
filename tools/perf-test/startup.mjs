@@ -215,7 +215,8 @@ async function verifyFields(p,result){
   assert.ok(result.boots.every(b=>b.calls['/api/bootstrap?view=desktop']===1 && b.calls['/api/home/summary?view=start']===1));
   assert.ok(result.boots.every(b=>!b.calls['/api/bootstrap'] && !b.calls['/api/characters'] && !b.calls['/api/conversations']));
   assert.ok(result.boots.every(b=>!b.calls['/api/characters?view=island']));
-  passed('one desktop bootstrap, no full list reads on behalf of hidden clients or the idle island');
+  assert.ok(result.boots.every(b=>!b.calls['/api/home/catalogs']));
+  passed('one desktop bootstrap, no full list or classic catalog reads on behalf of hidden clients or the idle island');
   // The old build also supports the summary endpoints. Permit pre-ready
   // work only for an explicit before/after measurement of that build.
   if (process.env.START_PHASES==='1' && process.env.START_ALLOW_EARLY!=='1') {

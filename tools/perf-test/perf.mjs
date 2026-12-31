@@ -29,7 +29,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const engine = process.env.PERF_BROWSER || (process.env.CHECK_WEBKIT==='1' ? 'webkit' : 'chromium');
 const wk = engine==='webkit';
 if (!['webkit','chromium'].includes(engine)) throw Error('Unknown PERF_BROWSER');
-if (wk && (process.env.PERF_SWEEP || !['stream','stream-load','group','memory','park','inbox'].includes(process.env.PERF_ONLY)))
+// The startup read counts and desktop assertions use the live page.
+// Only its optional Chromium CPU profile still requires a CDP session.
+if (wk && (process.env.PERF_SWEEP || process.env.PERF_ONLY==='startup' && process.env.START_DIAGNOSTICS ||
+    !['stream','stream-load','group','memory','park','inbox','startup'].includes(process.env.PERF_ONLY)))
   throw Error('This performance scenario needs Chromium');
 if (wk && process.env.PERF_ONLY==='stream-load' && (process.env.FLOW_TOUCH==='1' || Number(process.env.PERF_CPU||1)!==1))
   throw Error('WebKit cannot emulate CDP touch or CPU throttling. Use the wheel without a CPU limit.');

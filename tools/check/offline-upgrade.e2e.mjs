@@ -1132,11 +1132,14 @@ async function checkChat(expected) {
       await openOfflineChat();
     }
     if (applications) {
-      const result=await applications.checkApps(page,expected,expected===build);
+      if(disconnect)assert.equal(srv.listening,false,'offline apps cannot reach the origin');
+      const result=await applications.checkApps(page,expected,expected===build,disconnect);
+      if(disconnect)assert.equal(srv.listening,false,'offline apps did not reconnect');
       (report.applications??=[]).push({expected,...result});
       if(expected===build){
         pass('換版即刻斷網，從主畫面開啟設定、世界書與相簿，私密照片保持上鎖，'+result.filesVerified+' 個程式檔內容相符');
-        report.privacy=await applications.revokeOffline(page,()=>boot(build));
+        report.privacy=await applications.revokeOffline(page,()=>boot(build),disconnect);
+        if(disconnect)assert.equal(srv.listening,false,'offline privacy changes survived a cold restart');
         pass('從設定離線停用主動聯絡與感知、全部暫停裝置權限，斷網重開後仍生效');
       }
       await openOfflineChat();

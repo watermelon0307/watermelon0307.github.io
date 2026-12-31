@@ -250,9 +250,9 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if((path==='os/tutorial.json'||path==='yowen-id.css') && init?.credentials==='omit'){
+    if((path==='os/tutorial.json'||path==='yowen-id.css'||path==='icons/icon-96.png') && init?.credentials==='omit'){
       assert.equal(init.redirect,'error');
-      const type=path.endsWith('.css')?'text/css':'application/json';
+      const type=path.endsWith('.css')?'text/css':path.endsWith('.png')?'image/png':'application/json';
       if(mode==='offline:'+path)return new Response('offline',{status:503});
       const body=readFileSync(new URL('../../'+path,import.meta.url));
       if(mode==='stale:'+path)body[1]^=1;
@@ -609,7 +609,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
     for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...gameFiles,...hubFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...radioFiles,...museumFiles,...groupFiles,...linkClient,...socialFiles,...render2D,...render3D,viewer,stage,avatar,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
-      if(path!==pickerHelper)assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
+      if(path!==pickerHelper && path!=='icons/icon-96.png')assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
     for(const entry of [stage,avatar]) {
@@ -645,7 +645,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const path of [...dedicated,'os/album-store.js','os/mood-store.js'])
       assert.ok(angelReceipt.includes(path),'offline social receipt needs '+path);
     for(const path of ['os/todo-core.js','os/todo-editor.css','yw-todo.js','os/agenda-sheet.mjs','os/agenda-export.mjs','os/agenda-availability.mjs','os/agenda-holds.mjs','os/agenda-browser.mjs','os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs','os/flow/calendar-file.mjs'])assert.ok(REOPEN.includes(scope+path),path);
-    const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
+    const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html','icons/icon-96.png',
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/soul-day.js','os/soul-day.css'];
     for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
       'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
@@ -758,7 +758,7 @@ const keepGroups=async(t,groups)=>{
 };
 // When a public image or 3D resource already matches this release byte for byte,
 // preserve it locally. No arbitrary URLs are copied or sent to the network.
-const imagePath='icons/icon-96.png', w3='os/weather-bottle/wb-3d.js', pages='yw-pages-'+version;
+const imagePath='icons/apple-touch-icon.png', w3='os/weather-bottle/wb-3d.js', pages='yw-pages-'+version;
 const bytesOf=path=>readFileSync(new URL('../../'+path,import.meta.url));
 // Only reuse visited, public sample portraits. The client must still
 // update when images are missing, stale, private or from another site.
@@ -1034,6 +1034,7 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     if(scenario==='disconnected'){
       const prior=t.stores.get(t.previous);
       prior.set(scope+'yowen-id.css',resource('yowen-id.css',bytesOf('yowen-id.css')));
+      prior.set(scope+'icons/icon-96.png',resource('icons/icon-96.png',bytesOf('icons/icon-96.png'),{'content-type':'image/png'}));
       prior.set(scope+'os/tutorial.json',resource('os/tutorial.json',bytesOf('os/tutorial.json'),{'content-type':'application/json'}));
       for(const path of [...accountScripts,'os/vn-entry.js','os/lib/dc-runtime.js'])
         prior.set(scope+path,resource(path,bytesOf(path)));
@@ -1308,8 +1309,8 @@ async function testPlayback(){
 async function testStartup(){
   // The login stylesheet gates desktop startup. Like the first-use guide,
   // it must be complete even if a previous warm-up missed it entirely.
-  for(const path of ['os/tutorial.json','yowen-id.css']){
-    const type=path.endsWith('.css')?'text/css':'application/json';
+  for(const path of ['os/tutorial.json','yowen-id.css','icons/icon-96.png']){
+    const type=path.endsWith('.css')?'text/css':path.endsWith('.png')?'image/png':'application/json';
     for(const scenario of ['exact','missing','updated','stale','html','private','offline']){
       const url=scope+path,t=fixture(scenario+':'+path,webcrypto);
       const body=bytesOf(path);
@@ -1318,6 +1319,7 @@ async function testStartup(){
       if(['exact','missing','updated'].includes(scenario)){
         await t.dispatch('install');
         assert.deepEqual(Buffer.from(await t.stores.get(current).get(url).arrayBuffer()),bytesOf(path));
+        assert.ok(!t.stores.get(pages)?.has(url),'no duplicate page copy');
       }else{
         await assert.rejects(t.dispatch('install'),/Shared startup update incomplete/);
         assert.ok(!t.stores.has(current));

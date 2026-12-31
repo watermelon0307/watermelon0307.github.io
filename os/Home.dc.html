@@ -2814,8 +2814,9 @@ class Component extends DCLogic {
     // force a layout read for every coalesced move.
     const p={ x:g.sx+(e.clientX-g.x0)/g.scale, y:g.sy+(e.clientY-g.y0)/g.scale };
     const dx = p.x - g.sx, dy = p.y - g.sy, now = Date.now();
-    if (g.mode==='press' || g.mode==='held' || g.mode==='swipe') g.input?.move(e);
+    if (g.mode==='press' || g.mode==='held' || g.mode==='swipe' || g.mode==='search') g.input?.move(e);
     g.lx = p.x; g.ly = p.y; g.lt = now;
+    if (g.mode==='search') { g.search.move(); return; }
     if (g.mode === 'press' || g.mode === 'held' || g.mode === 'lift') {
       if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
       clearTimeout(this.lpT);
@@ -2826,6 +2827,14 @@ class Component extends DCLogic {
         this.capture(g.pid);
         this.startSwipe(g);
         this.followSwipe(g);
+        return;
+      }
+      else if (g.mode==='press' && !e.defaultPrevented && dy>Math.abs(dx)*1.35 &&
+          !g.wid && !this.state.edit && this.state.page<this.state.L.pages.length &&
+          (g.search=this.startLibraryPull?.(g))) {
+        this.capture(g.pid);
+        g.mode='search';
+        g.search.move();
         return;
       }
       else { g.mode = 'none'; return; }
@@ -2849,6 +2858,11 @@ class Component extends DCLogic {
     if (!g || e.pointerId !== g.pid) return;
     if (e.type!=='pointerup') { this.cancelHomePointer(); return; }
     clearTimeout(this.lpT);
+    if (g.mode==='search') {
+      this.finishPointer(g);
+      g.search.release(e);
+      return;
+    }
     if (g.mode === 'swipe') {
       let pg = this.state.page;
       const dx=(e.clientX-g.x0)/g.scale, last=this.state.L.pages.length-1+this.csHomeN();

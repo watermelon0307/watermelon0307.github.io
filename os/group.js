@@ -1953,6 +1953,7 @@
     S: S, TYPES: TYPES, THEMES: THEMES, MODES: MODES, PRIVACY: PRIVACY, EMO: EMO, I: I,
     $: $, $$: $$, esc: esc, api: api, toast: toast, ico: ico, av: av, gIcon: gIcon, st: st, theme: ownTheme, tint: theme, lookPick: lookPick, owns: g => !follows(g), typeOf: typeOf, groupNo: groupNo,
     nameOf: nameOf, realName: realName, render: render, bar: bar, backBtn: backBtn, sw: sw, sheet: sheet, closeSheet: closeSheet, sheetHead: sheetHead,
+    onSheetDismiss:cleanup=>{ dismissLookup=cleanup; },
     groupTurns:()=>import('./group-turns.mjs'), editTies:()=>editTies(false), saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, findRow: findRow, repaintMsgs: repaintMsgs,
     docHost: docHost, sendFiles: sendFiles, uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, editDraft: editDraft, refreshDraft: function () { autosize($('#gdraft')); }, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
   });

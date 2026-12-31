@@ -43,16 +43,17 @@
     let bubble = null, lastHeight = 0, offPrefs, offOwner, offMotion;
     let pin = true, from = null, move = null, exampleRun = false;
     let announcement = '', protect = 0, focused = false, synced = false;
-    let localReplay = false;
+    let replayBase;
     const redraw = () => { if (!dead) view.setState({ tick: ++tick }); };
     const busy = () => stage === 'typing' || stage === 'writing';
     const fresh = () => ({ version: script.version, attempt: newRun(), done: 0 });
     // null is an empty or malformed record. undefined means we can't safely
     // replace what's there (an I/O error or a script newer than this page).
-    function read() {
+    function read(snapshot) {
       let raw;
       try { raw = localStorage.getItem(KEY); }
       catch { return undefined; }
+      if (snapshot) snapshot.raw = raw;
       try {
         const obj = JSON.parse(raw || 'null');
         if (obj && Number.isInteger(obj.version) && obj.version > script.version) return undefined;
@@ -92,16 +93,17 @@
     }
     function save(skipped = false, reset = false) {
       if (dead || window.WOS?.isCurrentProfile?.() === false) return;
-      if (reset) localReplay = true;
-      const other = read();
+      const snapshot = {};
+      const other = read(snapshot);
+      // A replay can start while offline storage is full. Retry replacing
+      // exactly the cursor that the user chose to restart. A later send,
+      // restart or deletion in another tab wins even before its event arrives.
+      if (reset) replayBase = other === undefined ? undefined : snapshot.raw;
       if (other === undefined) { notice = true; return; }
-      if (!reset && other && (!synced || attempt !== other.attempt ||
-          accepted(other) > progress() || other.done > done)) {
-        // A delayed storage event must not be needed to protect the newer
-        // checkpoint, including a replay that began while we were hidden.
-        // If a replay could not be saved, keep the new session usable in
-        // memory without erasing or restoring its previous checkpoint.
-        if (localReplay) return;
+      const retry = replayBase !== undefined && snapshot.raw === replayBase;
+      const conflict = other ? !synced || attempt !== other.attempt ||
+        accepted(other) > progress() || other.done > done : synced || replayBase !== undefined;
+      if (!reset && !retry && conflict) {
         if (!exiting) followRecord(other);
         return false;
       }
@@ -109,10 +111,13 @@
         pending: busy(), skipped };
       try {
         const encoded = JSON.stringify(record);
-        localStorage.setItem(KEY, encoded);
-        if (localStorage.getItem(KEY) !== encoded) { notice = true; return; }
+        if (snapshot.raw !== encoded) {
+          localStorage.setItem(KEY, encoded);
+          if (localStorage.getItem(KEY) !== encoded) { notice = true; return; }
+        }
         synced = true;
-        localReplay = notice = false;
+        replayBase = undefined;
+        notice = false;
       } catch { notice = true; }
     }
     function stopMotion() {
@@ -127,8 +132,10 @@
     function onStorage(e) {
       if (e.key === 'warmth.cores.v1') { preference(); return; }
       if (e.key !== KEY || dead || exiting) return;
-      const other = read();
+      const snapshot = {};
+      const other = read(snapshot);
       if (other === undefined) { notice = true; redraw(); return; }
+      if (snapshot.raw === replayBase) return;
       if (other && other.attempt === attempt && (other.done < done ||
           accepted(other) < progress() || (other.done === done && !!other.pending === busy()))) return;
       followRecord(other);
@@ -139,7 +146,8 @@
       if (restarting) { cancelDemo(); exampleRun = false; protect = 0; pin = true; }
       adopt(other || fresh());
       synced = !!other;
-      localReplay = notice = false;
+      replayBase = undefined;
+      notice = false;
       announcement = '';
       redraw();
     }
@@ -323,7 +331,7 @@
     function leave(skip) {
       if (exiting || dead) return;
       exiting = true;
-      if (skip) save(true);
+      if (skip || notice) save(skip);
       stopMotion();
       window.WOS.home();
     }
@@ -349,6 +357,9 @@
     function suspend() {
       cancelDemo();
       if (busy()) finish(true);
+      else if (notice && !dead && !exiting) {
+        if (save() !== false && !notice) redraw();
+      }
     }
     function preference() { if (!dead && !exiting && reduced()) suspend(); }
     function onVisibility() {

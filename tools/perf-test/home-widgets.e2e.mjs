@@ -294,7 +294,7 @@ if (!SHOTS) {
   const {verifyHomeDrag}=await import('./home-drag.e2e.mjs');
   const touch=process.env.CHECK_WEBKIT!=='1';
   const failures=[];
-  for (const options of [{},{touch},{touch,folder:true}]) {
+  for (const options of [{},{touch},{touch,folder:true},{touch,search:true}]) {
     try { await verifyHomeDrag(options); }
     catch (error) {
       console.error('Desktop gesture case',options,error);

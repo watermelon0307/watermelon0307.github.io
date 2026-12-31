@@ -51,39 +51,85 @@
   const heading = () => T(C?.video ? 'video' : 'voice', C?.video ? '群視訊通話' : '群語音通話');
 
   // ---------- 讀資料 ----------
+  let visible=false, loading=null;
+  function cancelRead() {
+    const previous=loading;
+    loading=null;
+    previous?.abort();
+  }
+  function target() {
+    try { return sessionStorage.getItem(WANT) || read(OPEN)?.conv || ''; }
+    catch { return read(OPEN)?.conv || ''; }
+  }
+  async function roster(want,signal) {
+    if (!want) return {};
+    if (TOP.__yuwenLocal?.groupCallLobby===1)
+      return W.api('/api/conversations/'+encodeURIComponent(want)+'?view=call-lobby',{signal});
+    // A cached call page can still be running in an earlier desktop. Use
+    // its existing reads only if that host lacks the narrow view.
+    const [list,convs]=await Promise.all([
+      W.api('/api/characters?view=group',{signal}),W.api('/api/conversations',{signal})
+    ]);
+    const room=(convs || []).find(c=>c.type==='group' && c.id===want);
+    if (!room) return {};
+    const people=(list || []).filter(c=>c.available && room.members.includes(c.id));
+    const art=Object.create(null), allowed=new Set(people.map(c=>c.id));
+    for (const c of convs) {
+      if (c.type!=='direct' || c.members?.length!==1 || !allowed.has(c.members[0]) || c.settings?.branchOf) continue;
+      const url=c.settings?.vnArt?.normal;
+      if (typeof url==='string' && url) art[c.members[0]]=url;
+    }
+    return {room,people,art};
+  }
   async function load() {
-    STATE = 'loading'; view.innerHTML = '<p class="gc-empty" role="status">正在接上群組…</p>';
-    let want = '';
-    try { want = sessionStorage.getItem(WANT) || ''; } catch { want = ''; }
-    const left = read(OPEN);
-    if (!want) want = left?.conv || '';
+    if (!visible || retired || C || !W.isCurrentProfile()) return;
+    cancelStart();
+    cancelRead();
+    lastCall=null;
+    const ctrl=loading=new AbortController(), {signal}=ctrl, want=target();
+    const current=()=>loading===ctrl && visible && !retired && W.isCurrentProfile();
+    STATE='loading';
+    G=null; chars={}; art={};
+    view.innerHTML='<p class="gc-empty" role="status">正在接上群組…</p>';
     try {
-      const [list, convs, prov, user, r, t] = await Promise.all([W.api('/api/characters?view=group'), W.api('/api/conversations'), W.api('/api/providers').catch(() => null),
-        W.api('/api/home/summary?view=avatar').catch(() => null), import('./group-call.mjs'), import('./group-turns.mjs')]);
-      if (retired || !W.isCurrentProfile()) return;
-      rules = r; turns = t;
-      chars = Object.fromEntries((list || []).map(c => [c.id, c]));
-      G = (convs || []).find(c => c.type === 'group' && c.id === want) || null;
-      own = prov?.groupIndependent === true;
-      mock = !prov?.active?.provider || ['mock', 'sandbox'].includes(prov.active.provider);
-      const u = user?.user || user || {};
-      me = { name: cfg().myNick || u.nickname || u.name || '我', avatar: u.avatar || '' };
-      // 立繪：劇情模式存在那位角色自己的一對一聊天裡，沒有的話用頭像
-      const local = read('warmth.vn.art') || {};
-      art = {};
-      for (const id of G?.members || []) { const a = local[id]?.normal; if (typeof a === 'string' && a) art[id] = a; }
-      for (const c of convs || []) if (c.type === 'direct' && c.members?.length === 1 && G?.members.includes(c.members[0]) && !c.settings?.branchOf) {
-        const a = c.settings?.vnArt?.normal;
-        if (typeof a === 'string' && a) art[c.members[0]] = a;
+      const [result,prov,user,r,t]=await Promise.all([
+        roster(want,signal), W.api('/api/providers',{signal}).catch(()=>null),
+        W.api('/api/home/summary?view=avatar',{signal}).catch(()=>null),
+        import('./group-call.mjs'), import('./group-turns.mjs')
+      ]);
+      if (!current()) return;
+      if (target()!==want) return load();
+      if (result?.room?.type!=='group' || result.room.id!==want || !Array.isArray(result.people))
+        throw Error('找不到這個群組，它可能已經刪除。');
+      rules=r; turns=t;
+      G=result.room;
+      chars=Object.fromEntries(result.people.map(c=>[c.id,c]));
+      own=prov?.groupIndependent===true;
+      mock=!prov?.active?.provider || ['mock','sandbox'].includes(prov.active.provider);
+      const u=user?.user || user || {};
+      me={name:cfg().myNick || u.nickname || u.name || '我',avatar:u.avatar || ''};
+      art=Object.assign(Object.create(null),result.art);
+      const missing=result.people.filter(c=>!art[c.id]);
+      if (missing.length) {
+        const local=read('warmth.vn.art');
+        for (const {id} of missing) {
+          const url=local?.[id]?.normal;
+          if (typeof url==='string' && url) art[id]=url;
+        }
       }
     } catch (e) {
-      STATE = 'error';
-      view.innerHTML = `<div class="gc-empty"><p>讀不到這個群組：${esc(e?.message || '連線失敗')}</p><button type="button" class="wk-btn" data-c="reload">再試一次</button></div>`;
+      if (!current()) return;
+      ctrl.abort();
+      STATE='error';
+      const why=e?.status===404 ? '找不到這個群組，它可能已經刪除。' : e?.message || '連線失敗';
+      view.innerHTML=`<div class="gc-empty"><p>讀不到這個群組：${esc(why)}</p><button type="button" class="wk-btn" data-c="reload">再試一次</button><button type="button" class="wk-round" data-c="leave">返回</button></div>`;
       return;
+    } finally {
+      if (loading===ctrl) loading=null;
     }
-    if (!G) { STATE = 'error'; view.innerHTML = `<div class="gc-empty"><p>找不到這個群組，它可能已經刪除。</p><button type="button" class="wk-btn" data-c="leave">回群聊</button></div>`; return; }
-    TOP.YWSTT?.check?.().then(() => { if (STATE === 'lobby') lobby(); });
-    if (left && left.conv === G.id && !C) return reopen(left);
+    const room=G, left=read(OPEN);
+    TOP.YWSTT?.check?.().then(()=>{ if (visible && !retired && room===G && STATE==='lobby') lobby(); }).catch(()=>{});
+    if (left?.conv===G.id && !C) return reopen(left);
     lobby();
   }
 
@@ -327,9 +373,12 @@
   }
 
   // ---------- 話輪 ----------
-  const halt = () => { W.api('/api/generation/stop', { method: 'POST', body: { conversationId: G.id } }).catch(() => {}); };
-  /** 這一通已經掛斷或暫停，而且沒有另一通接著開始 */
-  const away = call => call.phase !== 'live' && (!C || C === call);
+  function halt(call) {
+    if (retired || !W.isCurrentProfile()) return;
+    W.api('/api/generation/stop',{method:'POST',body:{conversationId:call.conv,groupCallId:call.id}}).catch(()=>{});
+  }
+  // A late acknowledgement for a paused turn must not stop a new call.
+  const away=call=>call.phase==='held' && C===call;
   function director() {
     const D = C.dir;
     return { id: C.id, max: pref.max, hold: D.hold, next: D.next || '', order: D.manual ? D.order : null, scene: D.scene, video: C.video };
@@ -342,10 +391,15 @@
     C.autoLeft = pref.auto; C.round = 0; C.failed = null; C.fail = null; C.sending = true; C.rested = false; C.asked = null; paintState();
     if (C.cutting) await C.cutting;
     if (C !== mine) return;
+    if (mine.phase!=='live') {
+      mine.sending=false;
+      mine.draft=[item.text,mine.draft].filter(Boolean).join(' ');
+      return;
+    }
     const call = director(); C.dir.next = '';
     try {
       const m = await (mine.job = post('/messages', { text: item.text, operationId: item.op, call }));
-      if (away(mine)) halt();   // 送出的同時離開或掛斷了：這一輪也停
+      if (away(mine)) halt(mine);
       if (C !== mine) return;
       addLine(m); C.used.model += costText().model;
       if (m.meta?.crisis) care();
@@ -363,8 +417,9 @@
     const mine = C, call = { ...director(), auto: true, ...(next ? { next } : {}) }; C.dir.next = '';
     paintState();
     if (C.cutting) await C.cutting;
-    if (C !== mine || C.phase !== 'live') return;
-    try { await post('/group-call/round', { call }); if (away(mine)) halt(); if (C === mine) C.used.model += next ? 1 : costText().model; }
+    if (C!==mine) return;
+    if (mine.phase!=='live') { mine.sending=false; return; }
+    try { await post('/group-call/round', { call }); if (away(mine)) halt(mine); if (C === mine) C.used.model += next ? 1 : costText().model; }
     catch (e) { if (C === mine) { C.rested = true; toast('沒有接上：' + (e?.message || '連線失敗')); } }
     if (C !== mine) return;
     C.sending = false; paintState(); settle();
@@ -386,7 +441,8 @@
   }
   function care() {
     C.crisis = C.crisis || { help: [] }; C.autoLeft = 0;
-    W.api(`/api/conversations/${encodeURIComponent(G.id)}/group-call/${C.id}`).then(r => { if (C && r.crisis) { C.crisis = r.crisis; paint(); } }, () => {});
+    const mine=C;
+    W.api(`/api/conversations/${encodeURIComponent(G.id)}/group-call/${C.id}`).then(r => { if (C===mine && r.crisis) { C.crisis = r.crisis; paint(); } }, () => {});
     paint();
   }
   function addLine(m) { if (!C.lines.some(x => x.id === m.id)) C.lines.push(m); }
@@ -394,7 +450,7 @@
     if (!C || !ev || (ev.conversationId || ev.message?.conversationId) !== G.id) return;
     if (ev.type === 'group_generation') {
       C.gen = !!ev.on; C.started = true;
-      if (!C.gen) { C.thinking.clear(); setTimeout(() => { if (C && !C.gen) pump(); }, 60); }
+      if (!C.gen) { const mine=C; C.thinking.clear(); setTimeout(() => { if (C===mine && !C.gen) pump(); }, 60); }
       return paintState();
     }
     if (ev.type === 'typing' && ev.sender !== 'user') { ev.on ? C.thinking.add(ev.sender) : C.thinking.delete(ev.sender); return paintState(); }
@@ -454,7 +510,7 @@
   const secs = () => Math.round((C.active + (C.phase === 'live' ? Date.now() - C.since : 0)) / 1000);
   function keep() { if (C && C.phase !== 'over' && !retired) C.kept = write(OPEN, { conv: G.id, id: C.id, seconds: secs(), video: C.video, held: C.phase !== 'live', at: Date.now(), tab: TAB, title: G.title || '群組' }); }
   function fresh(video, id) {
-    return { id: id || uid('gc_').slice(0, 40), video, phase: 'live', active: 0, since: Date.now(), queue: [], cur: null, lines: [], done: new Set(), thinking: new Set(), who: {}, acc: '', live: '',
+    return { conv:G.id, id: id || uid('gc_').slice(0, 40), video, phase: 'live', active: 0, since: Date.now(), queue: [], cur: null, lines: [], done: new Set(), thinking: new Set(), who: {}, acc: '', live: '',
       sound: pref.sound, wantMic: true, wantCam: video && pref.camera, typing: false, engine: '', autoLeft: 0, round: 0, rested: true, none: false, used: { model: 0, voice: 0 }, lastEnd: 0, lastText: '',
       dir: { next: '', hold: [], manual: false, order: speakers(), scene: '' } };
   }
@@ -468,6 +524,7 @@
   }
   const otherCall = () => { try { return !!TOP.YWCall?.state?.id; } catch { return false; } };
   function begin(call) {
+    if (!canOpen(G) || G.id!==call.conv) return;
     if (otherCall()) return toast('你正在另一通電話裡，先掛斷再打。');
     C = call; C.phase = 'live'; C.since = Date.now();
     try { TOP.YWVoiceOut?.unlock?.(); } catch { /* 下一次點擊再試 */ }
@@ -488,22 +545,69 @@
   /** 別的群留著一通沒掛斷（最近還在另一個分頁進行的，另外算） */
   const other = () => { const o = read(OPEN); return o?.id && o.conv !== G?.id ? o : null; };
   const elsewhere = o => o.tab !== TAB && !o.held && Date.now() - o.at < 9000;
+  let starting=null;
+  function cancelStart() {
+    if (starting?.button?.isConnected) starting.button.disabled=false;
+    starting=null;
+  }
+  const canOpen=room=>visible && room===G && room && !retired && W.isCurrentProfile() && target()===room.id;
+  // A successful save belongs to one call. A later tab or another room
+  // may already have replaced the recovery pointer by the time it returns.
+  function forget(o) {
+    if (retired || !W.isCurrentProfile()) return;
+    const saved=read(OPEN);
+    if (saved?.id===o.id && saved.conv===o.conv) write(OPEN,null);
+  }
+  const endings=new Map();
+  function finish(o, pending) {
+    const key=JSON.stringify([o.conv,o.id]);
+    if (endings.has(key)) return endings.get(key);
+    const wait=async()=>{
+      // Let the final message reach SQLite before writing the call card.
+      if (pending) {
+        let timer;
+        try { await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(resolve,4000);})]); }
+        catch { /* a failed message can still leave a card */ }
+        finally { clearTimeout(timer); }
+      }
+      if (retired || !W.isCurrentProfile()) return;
+      await W.api('/api/conversations/'+encodeURIComponent(o.conv)+'/group-call/end',{
+        method:'POST',body:{id:o.id,seconds:o.seconds || 1,video:!!o.video}
+      });
+      forget(o);
+    };
+    const work=wait().finally(()=>endings.delete(key));
+    endings.set(key,work);
+    return work;
+  }
   async function start(b) {
-    write(PREF, pref);
-    const o = other();
+    const room=G;
+    if (starting || STATE!=='lobby' || !canOpen(room) || C) return;
+    write(PREF,pref);
+    const o=other();
     if (o && elsewhere(o)) return toast(`「${o.title || '另一個群'}」正在另一個分頁通話，先掛斷再打。`);
-    if (o) {   // 先替那一通留卡，不然會被這一通蓋掉
-      if (b) b.disabled = true;
-      try { TOP.YWVoiceOut?.unlock?.(); } catch { /* 等一下接通時再試 */ }   // iPhone：要在這一次點擊裡
-      try { await W.api('/api/conversations/' + encodeURIComponent(o.conv) + '/group-call/end', { method: 'POST', body: { id: o.id, seconds: o.seconds || 1, video: !!o.video } }); }
-      catch (e) { if (e?.status !== 404) { if (b) b.disabled = false; return toast('上一通還沒掛好：' + (e?.message || '連線失敗') + '。再按一次試試。'); } }
-      if (retired || STATE !== 'lobby') return;
-      write(OPEN, null);
-    }
+    if (o) {
+      const ticket=starting={button:b};
+      if (b) b.disabled=true;
+      try { TOP.YWVoiceOut?.unlock?.(); } catch { /* iOS requires a tap */ }
+      let failure;
+      try { await finish(o); }
+      catch (e) {
+        if (e?.status===404) forget(o);
+        else failure=e;
+      }
+      // Leaving, even briefly, invalidates the tap. No automatic mic or
+      // camera restart on uncover, a delayed card, or a different group.
+      if (starting!==ticket) return;
+      cancelStart();
+      if (STATE!=='lobby' || !canOpen(room) || C) return;
+      if (failure) return toast('上一通還沒掛好：'+(failure.message || '連線失敗')+'。再按一次試試。');
+      if (read(OPEN)) return load();
+    } else if (read(OPEN)?.id) return load();
     begin(fresh(!!pref.video));
     if (!C) return;
-    C.autoLeft = pref.auto;
-    if (pref.first === 'them' && cfg().speakMode !== 'mention') round();
+    C.autoLeft=pref.auto;
+    if (pref.first==='them' && cfg().speakMode!=='mention') round();
   }
   /** 停掉所有會用到裝置與用量的東西 */
   function quiet() {
@@ -519,25 +623,37 @@
     const mine = C.gen || C.sending;
     if (C.acc) { C.draft = [C.draft, C.acc].filter(Boolean).join(' '); C.acc = ''; }
     quiet(); C.gen = false; C.thinking.clear(); keep();
-    if (mine) halt();
+    if (mine) halt(C);
     closeSheet(); paint();
   }
   function back() { if (C?.phase === 'held') begin(C); }
-  async function hang() {
-    if (!C) return;
-    if (C.phase === 'live') { C.active += Date.now() - C.since; }
-    const call = C, seconds = Math.max(1, Math.round(call.active / 1000));
-    call.phase = 'over'; C.queue = []; quiet(); C = null;
-    write(OPEN, { conv: G.id, id: call.id, seconds, video: call.video, held: true, at: Date.now(), tab: TAB, title: G.title || '群組' });
-    closeSheet(); STATE = 'over'; over(call, seconds, 'busy');
-    try {
-      if (call.sending) await Promise.race([call.job, new Promise(r => setTimeout(r, 4000))]).catch(() => {});   // 最後一句先存好，通話卡才會排在它後面
-      await post('/group-call/end', { id: call.id, seconds, video: call.video });
-      write(OPEN, null); if (STATE === 'over') over(call, seconds, 'done');
-    } catch (e) { if (STATE === 'over') over(call, seconds, 'fail', e?.message); }
-    lastCall = { call, seconds };
+  let lastCall=null;
+  async function saveCard() {
+    const last=lastCall;
+    if (!last || last.busy || last.room!==G || STATE!=='over' || retired || !W.isCurrentProfile()) return;
+    last.busy=true;
+    const {call,receipt}=last;
+    over(call,receipt.seconds,'busy');
+    let error;
+    try { await finish(receipt,call.sending && call.job); }
+    catch (e) { error=e; }
+    last.busy=false;
+    if (lastCall!==last || last.room!==G || STATE!=='over' || retired || !W.isCurrentProfile()) return;
+    over(call,receipt.seconds,error ? 'fail' : 'done',error?.message);
+    if (!error) lastCall=null;
   }
-  let lastCall = null;
+  function hang() {
+    if (!C || retired || !W.isCurrentProfile()) return;
+    if (C.phase==='live') C.active+=Date.now()-C.since;
+    const call=C, seconds=Math.max(1,Math.round(call.active/1000));
+    call.phase='over'; call.queue=[]; quiet(); C=null;
+    const receipt={conv:G.id,id:call.id,seconds,video:call.video,held:true,ending:true,
+      at:Date.now(),tab:TAB,title:G.title || '群組'};
+    write(OPEN,receipt);
+    closeSheet(); STATE='over';
+    lastCall={room:G,call,receipt};
+    return saveCard();
+  }
   function over(call, seconds, st, why) {
     const n = call.lines.filter(m => m.sender !== 'system').length;
     view.innerHTML = `<header class="gc-top"><button type="button" class="wk-round" data-c="leave" aria-label="返回">${ico('back')}</button><span></span><span></span></header>
@@ -550,11 +666,23 @@
   async function reopen(left) {
     if (elsewhere(left)) { STATE = 'error'; view.innerHTML = '<div class="gc-empty"><p>這通電話正在另一個分頁進行。</p><button type="button" class="wk-btn" data-c="leave">回群聊</button></div>'; return; }
     C = fresh(!!left.video, left.id); C.phase = 'held'; C.active = (left.seconds || 0) * 1000; C.why = ''; C.kept = true;
+    const held=C;
     try {
       const r = await W.api(`/api/conversations/${encodeURIComponent(G.id)}/group-call/${left.id}`);
-      if (!C) return;
+      if (C!==held || retired) return;
       C.lines = r.lines.map(l => ({ id: l.id, sender: l.sender, content: l.text, meta: { sub: l.sub, cut: l.cut } })); C.crisis = r.crisis;
     } catch { /* 逐字稿晚一點在群聊裡看得到 */ }
+    if (C!==held || retired) return;
+    if (read(OPEN)?.id!==held.id) {
+      C=null;
+      if (visible) return load();
+      return;
+    }
+    if (left.ending) {
+      C=null; STATE='over';
+      lastCall={room:G,call:held,receipt:left};
+      return saveCard();
+    }
     STATE = 'call'; paint();
   }
 
@@ -729,10 +857,10 @@
     resend() { const f = C.failed; C.failed = null; say(f.text, f); },
     unsend() { C.draft = C.failed.text; C.failed = null; C.typing = true; paint(); $('#gc-text')?.focus(); },
     retry() {
-      const m = C.fail; if (!m) return; C.fail = null; C.sending = true; C.round = 0; C.rested = false; paintState();
-      W.api('/api/turns/' + encodeURIComponent(m.turnId) + '/retry-group', { method: 'POST', body: { messageId: m.id } })
-        .then(() => { if (C) C.used.model += costText().model; }, e => { if (C) { C.fail = m; toast('沒辦法重試：' + (e?.message || '連線失敗')); } })
-        .finally(() => { if (C) { C.sending = false; paintState(); settle(); } });
+      const mine=C, m = C.fail; if (!m) return; C.fail = null; C.sending = true; C.round = 0; C.rested = false; paintState();
+      mine.job=W.api('/api/turns/' + encodeURIComponent(m.turnId) + '/retry-group', { method: 'POST', body: { messageId: m.id } })
+        .then(() => { if (C===mine) C.used.model += costText().model; }, e => { if (C===mine) { C.fail = m; toast('沒辦法重試：' + (e?.message || '連線失敗')); } })
+        .finally(() => { if (C===mine) { C.sending = false; paintState(); settle(); } });
     },
     hold(b) { const id = b.dataset.id, D = C.dir; D.hold = D.hold.includes(id) ? D.hold.filter(x => x !== id) : [...D.hold, id]; if (D.next === id) D.next = ''; $('.gc-dir').innerHTML = dirRows(); dirState(); paintState(); $(`[data-c="hold"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); },
     ask(b) { ask(b.dataset.id); },
@@ -741,7 +869,7 @@
       if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; D.order = list; $('.gc-dir').innerHTML = dirRows(); dirState();
       const same = $(`[data-c="mv"][data-id="${CSS.escape(id)}"][data-v="${v}"]`); (same?.disabled ? $(`[data-c="mv"][data-id="${CSS.escape(id)}"][data-v="${-v}"]`) : same)?.focus({ preventScroll: true });
     },
-    save() { const l = lastCall; if (!l) return; over(l.call, l.seconds, 'busy'); post('/group-call/end', { id: l.call.id, seconds: l.seconds, video: l.call.video }).then(() => { write(OPEN, null); over(l.call, l.seconds, 'done'); }, e => over(l.call, l.seconds, 'fail', e?.message)); }
+    save: saveCard
   };
   document.addEventListener('click', e => {
     if (e.target.id === 'gc-scrim') return closeSheet();
@@ -765,19 +893,31 @@
 
   // ---------- 看不到就停 ----------
   W.onVisibility(show => {
-    if (!show) return pause();
-    let want = ''; try { want = sessionStorage.getItem(WANT) || ''; } catch { want = ''; }
-    // 暫停的這一通已經在群聊裡掛斷了，或你是從另一個群打來的：照現在的情形重新讀
-    if (C?.phase === 'held' && C.kept && (read(OPEN)?.id !== C.id || want && want !== G?.id)) { C = null; parked = false; return load(); }
-    if (!C && STATE !== 'loading' && (parked || want && want !== G?.id)) load();   // 同一頁再被打開：重新讀群組
-    parked = false;
+    visible=show;
+    if (!show) { cancelStart(); cancelRead(); pause(); return; }
+    if (retired) return;
+    const want=target(), refresh=parked || want && want!==G?.id;
+    parked=false;
+    if (C?.phase==='held' && C.kept && (read(OPEN)?.id!==C.id || refresh && want!==G?.id)) {
+      C=null;
+      return load();
+    }
+    if (!C && (STATE==='loading' || refresh)) load();
   });
-  for (const type of ['pagehide', 'wos:park', 'wos:discard']) window.addEventListener(type, () => { parked = type === 'wos:park'; pause(); });
-  document.addEventListener('wos:discard', () => pause());
+  const suspend=()=>{cancelStart();cancelRead();pause();};
+  for (const type of ['pagehide','wos:park','wos:discard']) window.addEventListener(type,()=>{
+    parked=type==='wos:park';
+    suspend();
+  });
+  document.addEventListener('wos:discard',suspend);
   W.onOwnerChange(() => {
-    retired = true; if (C) { C.phase = 'over'; quiet(); C = null; } closeSheet(); STATE = 'retired';
-    view.innerHTML = '<p class="gc-empty">帳號已變更，請重新打開群聊。</p>';
+    retired=true;
+    cancelStart(); cancelRead(); lastCall=null;
+    clearTimeout(toastT); $('#gc-toast').textContent=''; $('#gc-sheet-b').replaceChildren();
+    if (C) { C.phase='over'; quiet(); C=null; }
+    G=null; chars={}; art={}; me={};
+    closeSheet(); STATE='retired';
+    view.innerHTML='<p class="gc-empty">帳號已變更，請重新打開群聊。</p>';
   });
-  document.addEventListener('warmth:lang', () => { if (STATE === 'lobby') lobby(); else paint(); });
-  load();
+  document.addEventListener('warmth:lang', () => { if (STATE==='lobby') lobby(); else paint(); });
 })();

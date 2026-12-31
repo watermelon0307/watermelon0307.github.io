@@ -152,6 +152,26 @@ try{
   rows=await ev(()=>T.rows()); const card=rows.at(-1); assert.match(card.content,/^群語音通話 · /); assert.equal(card.meta.groupCall.lines,mine(rows).length); assert.equal(await ev(()=>localStorage.getItem('warmth.gcall.open')),null);
   const id=card.meta.groupCall.id, twice=await ev(i=>T.api('conversations/g_all/group-call/end',{id:i,seconds:9}),id); assert.equal(twice.duplicate,true); assert.equal((await ev(()=>T.rows())).filter(m=>m.meta.groupCall).length,1);
   await f.locator('.gc-over .wk-btn').click(); g=await frame('Group.html'); const gc=g.locator('.g-call button'); await gc.waitFor(); await gc.scrollIntoViewIfNeeded(); assert.equal(await g.locator('.g-callbar').count(),0); await shot('14-card-phone-day'); await night(true); await shot('15-card-phone-night'); await night(false);
+  // Close a transcript before the local response returns. It must not
+  // reopen over the conversation or a later sheet.
+  await ev(()=>{
+    const original=window.fetch;
+    window.fetch=async function(path,init){
+      const response=await original.apply(this,arguments);
+      if(!String(path).includes('/group-call/gc_'))return response;
+      window.fetch=original;
+      T.transcript=init?.signal;
+      await new Promise(resolve=>T.releaseTranscript=resolve);
+      return response;
+    };
+  });
+  await gc.click();
+  await until(()=>ev(()=>!!T.releaseTranscript),'逐字稿回應暫留');
+  await g.locator('#gsheet [data-sx="close"]').last().click();
+  await ev(()=>T.releaseTranscript());
+  await g.locator('#gsheet').waitFor({state:'hidden'});
+  assert.ok(await ev(()=>T.transcript?.aborted),'關閉逐字稿會取消舊請求');
+  assert.equal(await g.locator('.g-calls').count(),0);
   await gc.click(); await g.locator('.g-calls li').first().waitFor(); assert.equal(await g.locator('.g-calls li').count(),mine(rows).length); await shot('16-transcript-phone-day');
   const gone=mine(rows)[0].id; await ev(i=>fetch('/api/messages/'+i,{method:'DELETE'}),gone); assert.ok(!(await ev(i=>T.api('conversations/g_all/group-call/'+i),id)).lines.some(l=>l.id===gone),'群裡刪掉的逐字稿也沒有'); await g.locator('#gsheet [data-sx="close"]').last().click(); step('掛斷只留一張卡、逐字稿');
 

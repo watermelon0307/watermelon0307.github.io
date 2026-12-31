@@ -8359,11 +8359,15 @@ const ywGate = {
 // A conversation can have more than one provider request during a turn.
 // Keep cancellation local to its conversation. Calls and background jobs have no chat scope.
 const ywScopes = new WeakMap();
-function ywStopConversation(id) {
+// Group-call controls are narrower than a chat's explicit "stop all".
+// Cancelling its parent also cancels provider requests via the parent signal.
+function ywStopConversation(id,groupCallId) {
   if (typeof id !== "string" || !id) return 0;
   let stopped = 0;
   for (const ac of [...globalThis.__ywGen || []]) {
-    if (ac.signal.aborted || ywScopes.get(ac)?.id !== id) continue;
+    const scope=ywScopes.get(ac);
+    if (ac.signal.aborted || scope?.id!==id) continue;
+    if (groupCallId!==undefined && scope.groupCallId!==groupCallId) continue;
     ac.abort();
     stopped++;
   }
@@ -8372,12 +8376,12 @@ function ywStopConversation(id) {
 // Both adapters can resolve with a partial string after a room-level stop.
 // Identify only that invocation. No controller or conversation is retained.
 const ywStoppedAttempts = new WeakSet();
-const ywReg = (sg2, id) => {
+const ywReg = (sg2, id, groupCallId) => {
   const ac2 = new AbortController();
   (globalThis.__ywGen ??= /* @__PURE__ */ new Set()).add(ac2);
   const abort = () => ac2.abort();
   const release = id && globalThis.WarmthTasks?.foreground();
-  ywScopes.set(ac2, { id, detach: () => { sg2?.removeEventListener("abort",abort); if (release) release(); } });
+  ywScopes.set(ac2, { id, groupCallId, detach: () => { sg2?.removeEventListener("abort",abort); if (release) release(); } });
   if (sg2?.aborted) abort();
   else sg2?.addEventListener("abort", abort, { once: true });
   return ac2;
@@ -9842,7 +9846,44 @@ function ywIndexFanCards(officials){
 function shA(officials = Bn("official-characters.json")) {
   if (!Array.isArray(officials)) throw new Error("Role library is not ready");
   ywIndexFanCards(officials);
-  return { tuning: Bn("tuning.json"), officials, story: Bn("story.json"), netizens: Bn("netizens.json"), life: Bn("life.json"), dressup: Bn("dressup.json"), relationshipEvents: Bn("relationship-events.json"), dates: Bn("dates.json"), shops: Bn("shops.json"), mall: Bn("shop.json"), prices: Bn("providers.json").prices, world: Bn("world-neon.json"), npcs: Bn("npcs.json").npcs, news: Bn("news.json"), stocks: Bn("stocks.json"), angel: Bn("angel.json"), sound: Bn("sound.json"), reading: Bn("reading.json"), health: Bn("health.json"), neonActions: Bn("neon-actions.json").actions, jobs: Bn("jobs.json").jobs };
+  // Keep the public object and property order. The phone desktop shouldn't
+  // materialize every application's editable copy of local JSON. Each app
+  // instance owns its first read, and a direct write can skip decoding.
+  const data={tuning:Bn("tuning.json"),officials};
+  function local(key,file=key,part) {
+    const install=value=>{
+      Object.defineProperty(data,key,{value,enumerable:true,writable:true,configurable:true});
+      return value;
+    };
+    Object.defineProperty(data,key,{
+      enumerable:true,configurable:true,
+      get() {
+        const pack=Bn(file+".json");
+        return install(part ? pack[part] : pack);
+      },
+      set:install
+    });
+  }
+  local("story");
+  local("netizens");
+  local("life");
+  local("dressup");
+  local("relationshipEvents","relationship-events");
+  local("dates");
+  local("shops");
+  local("mall","shop");
+  local("prices","providers","prices");
+  local("world","world-neon");
+  local("npcs","npcs","npcs");
+  local("news");
+  local("stocks");
+  local("angel");
+  local("sound");
+  local("reading");
+  local("health");
+  local("neonActions","neon-actions","actions");
+  local("jobs","jobs","jobs");
+  return data;
 }
 const Va = { scaleMin: 100, scaleMax: 220, dyMin: -40, dyMax: 40, default: { scale: 140, dy: 0 } };
 function CS(e) {
@@ -12422,12 +12463,14 @@ function ywRecipient(fields) {
   const [at,other,until,rel,sandbox]=fields;
   return {blocked:ywBlkN({at}),blockedMe:ywBlkN({at:other,until}),rel:ywRelN(rel),sandbox:sandbox===true};
 }
-function ywGroupRoles(ctx) {
+function ywGroupRoles(ctx, ids) {
+  const only=ids ? " WHERE id IN (SELECT value FROM json_each(?))" : "";
   return ctx.db.all(`SELECT id,name,kind,avatar,created_at,
       CASE WHEN json_valid(data) THEN CASE WHEN json_type(data)='object' THEN
         json_extract(data,${ywRecipientPaths},'$.occupation','$.relation','$.nativeLang','$.familyLock')
       END END AS fields
-    FROM characters ORDER BY pinned DESC,kind='official',created_at`).map(row=>{
+    FROM characters${only} ORDER BY pinned DESC,kind='official',created_at`,
+    ...(ids ? [JSON.stringify(ids)] : [])).map(row=>{
     const {id,kind,name,avatar}=row, fields=st(row.fields,null);
     const available=!!fields && ywStageAvailable(ctx,{kind,data:ywRecipient(fields)});
     const actor={id:String(id),name:String(name),avatar:avatar??null,createdAt:Number(row.created_at),available,data:{}};
@@ -12439,6 +12482,41 @@ function ywGroupRoles(ctx) {
     }
     return actor;
   });
+}
+// The lobby shows the active group's members, voice rules and video
+// portraits. Avoid building an inbox (last messages, unread counts, private
+// settings) or sending the full list of characters to an embedded window.
+function ywGroupCallLobby(ctx,c) {
+  c.header("Cache-Control","private, no-store");
+  if (!ywRoleRequest(ctx,c.req.raw)() || globalThis.YWIdn?.isCurrent?.()===false ||
+      globalThis.YWPhoneAgent?.locked) return c.json({error:"請重新確認帳號"},409);
+  const source=Xn(ctx.db,c.req.param("id"),"route");
+  if (source?.type!=="group" || !Array.isArray(source.members)) return c.json({error:"找不到這個群組"},404);
+  const people=ywGroupRoles(ctx,source.members).filter(row=>row.available)
+    .map(({id,name,avatar,available})=>({id,name,avatar,available}));
+  const ids=new Set(people.map(row=>row.id));
+  const members=source.members.filter(id=>ids.has(id));
+  const {myNick,nicknames,muted,quietMembers,speakMode,speakerOrder,parallelism,quiet}=source.settings||{};
+  const included=list=>Array.isArray(list) ? list.filter(id=>ids.has(id)) : [];
+  const names=Object.fromEntries(members.filter(id=>typeof nicknames?.[id]==="string").map(id=>[id,nicknames[id]]));
+  const settings={myNick,nicknames:names,muted:included(muted),quietMembers:included(quietMembers),
+    speakMode,speakerOrder,parallelism,quiet};
+  const art=Object.create(null);
+  if (members.length) {
+    // Legacy saves can contain whitespace around member IDs. Keep the old
+    // inbox order for duplicate main threads, and never use branch artwork.
+    const images=ctx.db.all(`SELECT json_extract(members,'$[0]') AS actor,
+        CASE WHEN json_valid(settings) THEN json_extract(settings,'$.vnArt.normal','$.branchOf') END AS pair
+      FROM conversations WHERE type='direct' AND CASE WHEN json_valid(members)
+        THEN json_array_length(members)=1 AND json_extract(members,'$[0]') IN (SELECT value FROM json_each(?))
+        ELSE 0 END
+      ORDER BY pinned DESC,last_message_at DESC`,JSON.stringify(members));
+    for (const row of images) {
+      const [url,branch]=st(row.pair,[]);
+      if (!branch && typeof url==="string" && url) art[row.actor]=url;
+    }
+  }
+  return c.json({room:{id:source.id,type:source.type,title:source.title,members,settings},people,art});
 }
 function ywPrivateLabels(e,c) {
   c.header("Cache-Control","private, no-store");
@@ -20012,6 +20090,7 @@ function HAA(e,actor,items) {
     "WHERE ((from_id=? AND to_id='user') OR (from_id='user' AND to_id IN ('user',?))) "+
     (items ? "AND item IN (SELECT value FROM json_each(?)) " : "")+"ORDER BY rowid",
     actor,actor,...items ? [JSON.stringify(items)] : []);
+  if (!rows.length) return [];
   const A = new Map(e.data.mall.items.map((t) => [t.id, t]));
   return rows.flatMap((t) => {
     const i = st(t.data, {}) ?? {}, n = A.get(t.item), s = i.homeSlot ?? n?.homeSlot;
@@ -35739,7 +35818,7 @@ function ywSessionOwner(){
 async function bQ(e,A,t,i={}) {
   let queues=ywGroupQueues.get(e);
   if(!queues)ywGroupQueues.set(e,queues=new Map());
-  const previous=queues.get(A.id),ctrl=ywReg(null,A.id),owner=ywSessionOwner(),epoch=Go(e),file=ywFileEpoch;
+  const previous=queues.get(A.id),ctrl=ywReg(null,A.id,i.call?.id),owner=ywSessionOwner(),epoch=Go(e),file=ywFileEpoch;
   const pending=(async()=>{
     if(previous)await previous.catch(()=>{});
     if(ctrl.signal.aborted||owner!==ywSessionOwner()||epoch!==Go(e)||file!==ywFileEpoch)return [];
@@ -43846,6 +43925,17 @@ async function ywDreamSharing(A,c,op) {
   }
 }
 
+// The classic shell doesn't render a routed view until its inbox is ready.
+// Its furniture, themes, profiles and journal stickers can travel with that
+// first read. A full bootstrap and older desktop clients retain all fields.
+function ywClassicCatalogs(ctx) {
+  return {
+    homeCatalog:{...OAA(),items:ZJ(ctx,"_")},
+    dressup:ctx.data.dressup,
+    netizens:ctx.data.netizens,
+    stickers:ctx.data.life.stickers
+  };
+}
 function zUA(e) {
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
   const ywPaRoute=c=>globalThis.YWPayAsk?globalThis.YWPayAsk.handle(e.ctx,c,ywPaDeps):c.json({error:"付款單的功能沒有載入，重新打開餘溫再試。沒有扣款"},503);
@@ -43872,11 +43962,34 @@ function zUA(e) {
   }), i.get("/api/home/badges", c=>c.json(ywHomeBadges(A.db))),
     i.get("/api/home/summary", c=>ywHomeSummary(A,c)),
     i.get("/api/home/pair", c=>c.json(ywHomePair(A.db,c.req.query("who")))),
+    i.get("/api/home/catalogs",c=>{
+      c.header("Cache-Control","private, no-store");
+      if (!ywRoleRequest(A,c.req.raw)() || globalThis.YWIdn?.isCurrent?.()===false || globalThis.YWPhoneAgent?.locked)
+        return c.json({error:"請重新確認帳號"},409);
+      return c.json(ywClassicCatalogs(A));
+    }),
     i.get("/api/bootstrap", (c) => {
-    const E = zE(A), d = ot(A.db);
-    const desktop = d.onboarded && c.req.query("view")==="desktop";
+    const E=zE(A), d=ot(A.db);
+    // The OS can finish onboarding while this first read is in flight.
+    // An opted-in shell waits for the lists before entering any classic tab.
+    const thin=c.req.query("view")==="desktop" && c.req.query("catalogs")==="defer";
+    const desktop=thin || (d.onboarded && c.req.query("view")==="desktop");
     c.header("Cache-Control","private, no-store");
-    return d.onboarded && ptA(A), Tx(A), ZZ(A).catch((f) => console.error("[pet] diary", f)), c.json({ user: { ...d, speechStyle: DE(d.speechStyle, A.data.tuning.speech.default) }, ownedDressup: mx(A), signin: zf(A), listRevision:A.db.raw?.listRevision, ...(desktop ? { listsDeferred:true } : { characters:En(A.db,{includeNpc:true}), conversations:p3(A.db) }), ...A.llm.providerStatus("bootstrap", t), rhythm: E.rhythm ? { ...E.rhythm, text: rZ(E.rhythm) } : null, homeCatalog: gE(A, "_").catalog, vapidPublicKey: A.push?.publicKey ?? null, dressup: A.data.dressup, modes: Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f, m]) => [f, { label: m.label, range: m.range }])), netizens: A.data.netizens, stickers: A.data.life.stickers, crisisResources: ceA, ywCrisisRes: { abuse: ywCrisisRes("abuse"), both: ywCrisisRes("both") }, pendingCall: mAA(A), authRequired: !!a });
+    if (d.onboarded) ptA(A);
+    Tx(A);
+    ZZ(A).catch(f=>console.error("[pet] diary",f));
+    return c.json({
+      user:{...d,speechStyle:DE(d.speechStyle,A.data.tuning.speech.default)},
+      ownedDressup:mx(A), signin:zf(A), listRevision:A.db.raw?.listRevision,
+      ...(desktop ? {listsDeferred:true} : {characters:En(A.db,{includeNpc:true}),conversations:p3(A.db)}),
+      ...A.llm.providerStatus("bootstrap",t),
+      rhythm:E.rhythm ? {...E.rhythm,text:rZ(E.rhythm)} : null,
+      ...(thin ? {catalogsDeferred:true} : ywClassicCatalogs(A)),
+      vapidPublicKey:A.push?.publicKey ?? null,
+      modes:Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f,m])=>[f,{label:m.label,range:m.range}])),
+      crisisResources:ceA, ywCrisisRes:{abuse:ywCrisisRes("abuse"),both:ywCrisisRes("both")},
+      pendingCall:mAA(A), authRequired:!!a
+    });
   }), i.put("/api/user", async (c) => {
     const owner=ywSessionOwner(), file=ywFileEpoch;
     const E=await c.req.json();
@@ -44975,6 +45088,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   i.post("/api/conversations",c=>ywCreateGroup(A,c)),
   i.post("/api/core/groups/create",c=>ywCreateGroup(A,c,true)),
   i.get("/api/conversations/:id", (c) => {
+    if(c.req.query("view")==="call-lobby")return ywGroupCallLobby(A,c);
     const E = Xn(A.db, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.get("/api/conversations/:id/compare/:other", c => {
@@ -45418,10 +45532,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json({ok:true});
   }), i.post("/api/conversations/:id/group-call/:act", async (c) => {
     // 群通話：round 沒有新的話、請大家接著聊｜cut 使用者插話｜end 掛斷留卡（os/group-call.mjs）
-    const cv = Xn(A.db, c.req.param("id")), act = c.req.param("act"), body = await c.req.json().catch(() => null);
-    if (cv?.type !== "group") return c.json({ error: "找不到這個群組" }, 404);
-    if (act === "cut" || act === "end") ywStopConversation(cv.id);   // 先停再處理，中間不會又多存一句
-    const rules = await import("./os/group-call.mjs");
+    const current=ywRoleRequest(A,c.req.raw), act=c.req.param("act");
+    const [body,rules]=await Promise.all([c.req.json().catch(()=>null),import("./os/group-call.mjs")]);
+    if (!current() || globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"請重新確認帳號"},409);
+    const cv=Xn(A.db,c.req.param("id"),"route");
+    if (cv?.type!=="group") return c.json({error:"找不到這個群組"},404);
     if (act === "round") {
       const call = rules.callOf(body?.call, cv.members);
       if (!call) return c.json({ error: "這通群通話的資料不對" }, 400);
@@ -45430,11 +45545,16 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({ ok: true });
     }
     if (!rules.validId(body?.id)) return c.json({ error: "這通群通話的資料不對" }, 400);
+    if (act==="cut" || act==="end") ywStopConversation(cv.id,body.id);
     if (act === "cut") return c.json({ ok: true, ...rules.cut(A, cv.id, body.id, body, { pa, pY, changed: ywSourceChanged }) });
     if (act === "end") return c.json({ ok: true, ...rules.finish(A, cv, body.id, body, { Et, ea }) });
     return c.json({ error: "not found" }, 404);
   }), i.get("/api/conversations/:id/group-call/:call", async (c) => {
-    const cv = Xn(A.db, c.req.param("id")), id = c.req.param("call"), rules = await import("./os/group-call.mjs");
+    c.header("Cache-Control","private, no-store");
+    const current=ywRoleRequest(A,c.req.raw), id=c.req.param("call"), rules=await import("./os/group-call.mjs");
+    if (!current() || globalThis.YWIdn?.isCurrent?.()===false || globalThis.YWPhoneAgent?.locked)
+      return c.json({error:"請重新確認帳號"},409);
+    const cv=Xn(A.db,c.req.param("id"),"route");
     if (cv?.type !== "group" || !rules.validId(id)) return c.json({ error: "找不到這通電話" }, 404);
     const kind = rules.crisisIn(A, cv.id, id);
     return c.json({ lines: rules.transcript(A, cv.id, id), crisis: kind ? { kind, help: ywCrisisRes(kind) } : null });
@@ -46426,7 +46546,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/generation/stop", async (c) => {
     const request = await c.req.json().catch(() => null);
     if (!request?.conversationId || typeof request.conversationId !== "string") return c.json({ error: "請指定要停止的對話" }, 400);
-    return c.json({ ok: true, stopped: ywStopConversation(request.conversationId) });
+    if (request.groupCallId!==undefined && (typeof request.groupCallId!=="string" || !request.groupCallId))
+      return c.json({error:"請指定要停止的通話"},400);
+    return c.json({ ok: true, stopped: ywStopConversation(request.conversationId,request.groupCallId) });
   }), i.get("/api/generation", (c) => {
     const id=c.req.query("conversationId");
     if(!id)return c.json({active:globalThis.__ywGen?.size||0});
@@ -48265,17 +48387,31 @@ window.addEventListener("wos:front",()=>{
 
 function ywReadLists() {
   const scope=ywEditScope(), revision=globalThis.YWVecMemApp?.db?.raw?.listRevision;
-  if (ywListsJob && ywListsJob.scope===scope && ywListsJob.revision===revision) return ywListsJob.promise;
+  const needCatalogs=Cs.boot?.catalogsDeferred===true;
+  if (ywListsJob && ywListsJob.scope===scope && ywListsJob.revision===revision &&
+      ywListsJob.needCatalogs===needCatalogs) return ywListsJob.promise;
   ywDropListRead();
-  const ctrl=new AbortController(), job={scope,revision,ctrl};
+  const ctrl=new AbortController(), job={scope,revision,ctrl,needCatalogs};
   ywListsJob=job;
-  job.promise=Promise.all([oA.read("/api/characters",ctrl.signal),oA.read("/api/conversations",ctrl.signal)])
-    .then(([characters,conversations])=>{
+  job.promise=Promise.all([
+    oA.read("/api/characters",ctrl.signal),
+    oA.read("/api/conversations",ctrl.signal),
+    needCatalogs ? oA.read("/api/home/catalogs",ctrl.signal) : null
+  ]).then(([characters,conversations,catalogs])=>{
       if (ywListsJob!==job) return ywListsJob?.promise;
       if (scope!==ywEditScope() || globalThis.YWIdn?.isCurrent?.()===false ||
           gF || ywRestoreTransaction || !Cs.boot || Cs.needLogin) throw Error("conversation_scope_changed");
       if (!Array.isArray(characters) || !Array.isArray(conversations)) throw Error("invalid_conversation_index");
-      gr({boot:{...Cs.boot,characters,conversations,listsDeferred:false,listRevision:revision}});
+      const {catalogsDeferred,...boot}=Cs.boot;
+      if (catalogsDeferred) {
+        if (!Array.isArray(catalogs?.homeCatalog?.items) || !Array.isArray(catalogs?.dressup?.frames) ||
+            !Array.isArray(catalogs?.dressup?.bubbles) || !Array.isArray(catalogs?.dressup?.backgrounds) ||
+            !Array.isArray(catalogs?.netizens) || !catalogs?.stickers || typeof catalogs.stickers!=="object" ||
+            Array.isArray(catalogs.stickers)) throw Error("invalid_classic_catalogs");
+        const {homeCatalog,dressup,netizens,stickers}=catalogs;
+        Object.assign(boot,{homeCatalog,dressup,netizens,stickers});
+      }
+      gr({boot:{...boot,characters,conversations,listsDeferred:false,listRevision:revision}});
     }).catch(error=>{
       if (ywListsJob!==job) return ywListsJob?.promise;
       ctrl.abort();
@@ -48293,7 +48429,7 @@ const _A = { get: () => Cs, set: gr, async load(keepLocal=false) {
   const current=()=>serial===ywBootSerial && file===ywFileEpoch && ywBootOwnerMatches(owner);
   try {
     const rev = ywProfileRevision, version=ywLocalProfileVersion;
-    const data=await oA.get(ywDesktopBoot()?"/api/bootstrap?view=desktop":"/api/bootstrap");
+    const data=await oA.get(ywDesktopBoot()?"/api/bootstrap?view=desktop&catalogs=defer":"/api/bootstrap");
     if (!current()) return;
     const e = keepLocal===true ? data : await ywProfPull(data,current,version);
     if (!current()) return;
@@ -50012,7 +50148,7 @@ async function ywPrepareUpdate(current) {
   return null;
 }
 function uKA() {
-  window.__yuwenLocal = { prepareUpdate: ywPrepareUpdate, prepareInbox:ywPrepareInbox, watchInbox:ywWatchInbox, chatPreviews:1, inboxPreviews:1, noticeRooms:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { prepareUpdate: ywPrepareUpdate, prepareInbox:ywPrepareInbox, watchInbox:ywWatchInbox, chatPreviews:1, inboxPreviews:1, noticeRooms:1, groupCallLobby:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     // Restoring files stops the old writer before its IndexedDB commit.
     // visibilitychange during reload must not push this retired session.
     return ywLoadOk && !ywDisconnected && !gF && !ywRestoreTransaction;

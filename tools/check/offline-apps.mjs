@@ -13,7 +13,7 @@ const files=[
   'os/Identity.html','os/identity.css?v=20261207b','os/identity.js?v=20261208a',
   'os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
   'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/me/me.css','os/me/text.js','os/me/hub.js','os/me/profile.mjs','os/me/friends.mjs','os/me/desk.mjs','os/me/wallet.mjs','os/fluid-panel.js','os/fluid-panel.css',
-  'os/Device.html','os/device-page.js','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
+  'os/Device.html','os/device-page.js','icons/icon-96.png','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
   'yw-percept.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',
   'yw-device-android.js','yw-device-ios.js','os/island.js','os/island-skins.js','os/call-pill.js',
   'os/WorldBook.html','os/world-studio.css','os/vecmem.js','os/context-menu.js','os/world-studio.js','os/world-engine.js',
@@ -54,7 +54,9 @@ async function openControl(page,id,name){
 }
 // Only this temporary browser profile is used. No device permission, signal source,
 // real account, network push or external app is requested by this fixture.
-export async function revokeOffline(page,restart){
+// A disconnected origin leaves the device online. The caller separately
+// checks the listening socket and the response byte count in that mode.
+export async function revokeOffline(page,restart,disconnect=false){
   const read=()=>page.evaluate(async()=>{
     const p=await (await fetch('/api/proactive')).json();
     return {mode:p.mode,percept:YWPercept.settings().on,paused:YWDevice.privacy.paused,
@@ -64,7 +66,7 @@ export async function revokeOffline(page,restart){
     YWPercept.configure({on:true});
     YWDevice.privacy.set('apps.open',true);
   });
-  assert.deepEqual(await read(),{mode:'none',percept:true,paused:false,chosen:true,enabled:true,offline:true});
+  assert.deepEqual(await read(),{mode:'none',percept:true,paused:false,chosen:true,enabled:true,offline:!disconnect});
   const policy=await openControl(page,'initpolicy','Proactive');
   // The single synthetic actor is opted out throughout, independently of the global setting.
   await policy.locator('[data-b="mode"][data-v="chatted"]').click();
@@ -76,10 +78,14 @@ export async function revokeOffline(page,restart){
   await perception.locator('#master').click();
   await page.waitForFunction(()=>!YWPercept.settings().on);
   const device=await openControl(page,'device','Device');
+  await device.waitForFunction(()=>{
+    const icon=document.querySelector('#push .dv-ban img');
+    return icon?.complete && icon.naturalWidth===96;
+  },null,{timeout:12000});
   await device.locator('[data-pause]').click();
   await page.waitForFunction(()=>YWDevice.privacy.paused);
   const saved=await read();
-  assert.deepEqual(saved,{mode:'none',percept:false,paused:true,chosen:true,enabled:false,offline:true});
+  assert.deepEqual(saved,{mode:'none',percept:false,paused:true,chosen:true,enabled:false,offline:!disconnect});
   await page.evaluate(()=>__yuwenLocal.flush());
   await restart();
   const reopened=await read();
@@ -126,7 +132,7 @@ export async function prepareApps(page,previousKey){
   },previousKey);
   await home(page);
 }
-export async function checkApps(page,activeKey,verifyCode){
+export async function checkApps(page,activeKey,verifyCode,disconnect=false){
   await settings(page);
   const world=await enter(page,'sc_book','WorldBook');
   await world.locator('#query').fill(title);
@@ -143,7 +149,7 @@ export async function checkApps(page,activeKey,verifyCode){
     const rows=await WarmthAlbum.all();
     return {public:rows.filter(r=>!r.priv).length,private:rows.filter(r=>r.priv).length,offline:!navigator.onLine};
   });
-  assert.deepEqual(counts,{public:1,private:1,offline:true});
+  assert.deepEqual(counts,{public:1,private:1,offline:!disconnect});
   await album.locator('button[data-a="search"]').first().click();
   await album.locator('#al-q').fill('公開範例');
   await album.locator('.pg.on .th[data-id="sample"]').first().waitFor();

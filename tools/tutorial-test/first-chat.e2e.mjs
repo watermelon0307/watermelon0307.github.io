@@ -702,6 +702,74 @@ async function recovery(){
     assert.deepEqual(errors,[])
     assert.equal(requests.filter(([method])=>method!=='GET').length,0)
     console.log('PASS unreadable checkpoints protected, in-memory sends resaved after quota recovery')
+
+    // Restarting must not depend on quota being available on the exact tap.
+    // Give the lesson a real completed cursor without waiting eight more turns.
+    async function blockedReplay(){
+      const previous={...await checkpoint(p),pending:false,done:intro.ids.length,last:intro.ids.at(-1)}
+      await p.evaluate(([key,obj])=>{
+        const newValue=JSON.stringify(obj)
+        localStorage.setItem(key,newValue)
+        window.dispatchEvent(new StorageEvent('storage',{key,newValue}))
+        learnIO.write=true
+      },[KEY,previous])
+      await p.locator('.fc-again').click()
+      await at(p,ui,0)
+      await p.locator('#draft').press('Enter')
+      await at(p,ui,1)
+      await p.locator('.fc-notice').waitFor()
+      assert.deepEqual(await checkpoint(p),previous)
+      await p.evaluate(()=>{learnIO.write=false})
+      return previous
+    }
+    const old=await blockedReplay()
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,2)
+    const newer=await checkpoint(p)
+    assert.equal(newer.done,2,'Save the replay when quota returns during the next turn')
+    assert.notEqual(newer.attempt,old.attempt)
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+
+    const stale=await blockedReplay()
+    // Simulate a newer replay winning the race with a delayed storage event.
+    const remote={...stale,attempt:'othertab',done:5,last:intro.ids[4]}
+    await p.evaluate(([key,obj])=>localStorage.setItem(key,JSON.stringify(obj)),[KEY,remote])
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,5)
+    assert.deepEqual(await checkpoint(p),remote)
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+
+    await blockedReplay()
+    await p.evaluate(key=>localStorage.removeItem(key),KEY)
+    await p.evaluate(()=>document.dispatchEvent(new Event('wos:covered')))
+    await at(p,ui,0)
+    assert.equal(await checkpoint(p),null,'A deleted checkpoint must not be recreated')
+
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,1)
+    const beforeHide=await blockedReplay()
+    await p.evaluate(()=>document.dispatchEvent(new Event('wos:covered')))
+    const afterHide=await checkpoint(p)
+    assert.notEqual(afterHide.attempt,beforeHide.attempt)
+    assert.equal(afterHide.done,1,'Save on leaving even without a new tap')
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+
+    const older=await blockedReplay()
+    const future={...older,version:intro.version+1}
+    await p.evaluate(([key,obj])=>localStorage.setItem(key,JSON.stringify(obj)),[KEY,future])
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,2)
+    await p.locator('.fc-notice').waitFor()
+    assert.deepEqual(await checkpoint(p),future)
+    await p.evaluate(([key,obj])=>{
+      localStorage.setItem(key,JSON.stringify(obj))
+      window.dispatchEvent(new StorageEvent('storage',{key}))
+    },[KEY,remote])
+    await at(p,ui,5)
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+    assert.deepEqual(errors,[])
+    assert.equal(requests.filter(([method])=>method!=='GET').length,0)
+    console.log('PASS offline replay quota recovery, concurrent restart guard and suspend flush')
   }finally{await ctx.close()}
 }
 async function revealEdges(){

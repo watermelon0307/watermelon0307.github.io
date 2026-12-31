@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11043-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11044-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -39,6 +39,8 @@ const SETTINGS_BUNDLE = [
   "os/skin/Settings.css", "os/sing-settings.js"
 ];
 // 更新完成後即使馬上斷線，也必須能從設定撤回權限，不依賴曾經開過這些頁面。
+// Also used by the Device notification preview before Social has ever opened.
+const DEVICE_ICON = "icons/icon-96.png";
 const PRIVACY_BUNDLE = [
   "os/Universe.html", "os/universe.js", "os/universe.css", "os/soul-day.js", "os/soul-day.css",
   "os/Proactive.html", "os/proactive.css?v=20261217b", "os/proactive.js?v=20261217b",
@@ -609,6 +611,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (NOTE_REVIEW.includes(path) || path===SHARED_REVIEW) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
   if (SDK_BUNDLE.includes(path) || MARKET_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || GAMES_BUNDLE.includes(path) || HUB_BUNDLE.includes(path) || CITY_TABLE.includes(path)) return false;
+  if (path===DEVICE_ICON) return true;
   if (SOCIAL_BUNDLE.includes(path) || LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
   if (ISLAND_SKINS.includes(path)) return false;
@@ -739,7 +742,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11043-recore";
+const STARTUP_VERSION = "2026-12-31-v11044-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -860,7 +863,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"0128243655adfe70ea322ed1f3e98f9e6d0aa42d8cbeb041643566403c0ba1a9"];
+const ENTRY_DOCUMENT = ["index.html",102970,"c83f62590c4e4870e1c852991bfbadb7eae3a1b163409aa2ba1cbaefaf98b19d"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -904,7 +907,7 @@ const REOPEN = [
   // These small public files are referenced directly by index.html.
   "manifest.webmanifest", "yw-share.js", "yw-tutorial.css",
   "os/music-shelf.js", "os/music-ta.js", "os/ws-tools.js",
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/nocturne-widget.js", "os/agenda-widget.js", "os/weather-bottle/home-widget.js", "os/ost.js",
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, DEVICE_ICON, "os/phone-theme.css", "os/nocturne-widget.js", "os/agenda-widget.js", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-locate.js", "os/locate-panel.js", "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
   "os/island.css", "os/island.js", "os/island-skins.js", "os/call-pill.js", "os/app-switcher.js", "os/app-switcher.css", "os/notify-center.js", "os/music-mini.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
@@ -941,9 +944,9 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3591302,"c1030dba59d98787d90ce72871897ba39f585258b8c4897e4f24583f718cc427"],
+  ["index.app.js",3597070,"6170cd83f7e5b60b9152474f9b5055a380f48b92932811b78387d3cacbaaee0f"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
-  ["os/Home.dc.html",397838,"0b2bb239daefcc27278978a7e3d06b751bf0de5dea8da36b1e492c46f872f059"],
+  ["os/Home.dc.html",398341,"5527e5902b0b78c1eb23e595efd7712a0c7bd1c20ff8bc9458c4790d6e1fb019"],
   ["os/Main.dc.html",483250,"aada6c24ac894a0520aa0a2782054d47c9e86f428a70c972323476c63cfaf493"],
   ["index.app.css",122475,"a88cb8e80de2e120589641058a14421fa91993b062f26e84e67fb90d79722a9d"],
   ["index.classic.css",261497,"1e6d78f0482be7751249c4320ce11487901d2297b00960a692b6c271d392c048"],
@@ -1042,7 +1045,7 @@ const PATCH_FILES = [
   ["os/fluid.js",23382,"cc57ae768e946095c3c294407b3afe22a2910bf74b21d62c7d977eec9e0a8f14"],
   ["os/group-turns.mjs",15880,"e840f7117c449d7e8520ad498f2c7c81640aba3239018a20e9adf6eb0d8357aa"],
   ["os/home-chat.js",16576,"eee912560d48ee11c013e6374cb1d9f2d260bae7d86729c8d1c9268d30af185e"],
-  ["os/home-library.js",57975,"c303899547bd2277ab17127d6da9066c3948c005d659d79716870ab8a0219dce"],
+  ["os/home-library.js",60569,"7bf622f5f5f4c4782d7a5b05ebbe03a946d75fab2fe5aeb658582a8be9c19cd1"],
   ["os/home-sticky.js",30035,"5633223808fca6c8fbae1928acee512fc9b0ff1ee3588ee26e3196b4dedc21e1"],
   ["os/icons.js",81297,"ccf0c03d5eb14a9e9fd53966557ddedb959f679cc49952448cfce4daec200782"],
   ["os/ime/ime.js",59779,"2ecee82f1a46367cf9fb295c4a22f746d1f3d8d5cd2cf1c1923af1487fd6c707"],
@@ -1345,6 +1348,8 @@ async function installShell() {
   // their consumers is restored. Reuse only the exact public bytes.
   const startupPins=new Map();
   if (VERSION===STARTUP_VERSION && self.crypto?.subtle) {
+    const icon=PUBLIC_COPIES.find(([path])=>path===DEVICE_ICON);
+    startupPins.set(new URL(DEVICE_ICON,SCOPE).href,icon);
     for (const row of STARTUP_COPIES) {
       if (row[0]==="yowen-id.css" || row[0]==="os/tutorial.json" || row[0]==="os/ja-reading.js" || row[0]==="os/wx-themes.js" || row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || row[0]==="os/pet.js" || CHAT_EXTRAS.includes(row[0]) || SHELL_EXTRAS.includes(row[0]) || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
         startupPins.set(new URL(row[0],SCOPE).href,row);
@@ -1520,7 +1525,8 @@ async function copyIfPresent(read,signal,selected) {
   // Reuse verified public demo portraits only if this device opened Social.
   // Missing pictures are optional and never cause a download during install.
   const social=selected.has(new URL(SOCIAL_BUNDLE[0],SCOPE).href);
-  const images=PUBLIC_COPIES.filter(row=>!row[3] || (social && row[3]==="social"));
+  const images=PUBLIC_COPIES.filter(([path,,,group])=>
+    path!==DEVICE_ICON && (!group || (social && group==="social")));
   const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
   const pick=row=>pinnedFile(row,read,signal).catch(()=>null);
   // Check the weather entry before loading the shared 3D library. Publish

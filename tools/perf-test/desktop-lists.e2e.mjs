@@ -66,9 +66,10 @@ try {
   await page.evaluate(()=>{
     if(document.querySelector('#root .tabbar'))throw Error('hidden inbox navigation remained mounted')
     const raw=window.fetch
-    const q=window.readsQA={characters:0,conversations:0,labels:0}
+    const q=window.readsQA={characters:0,conversations:0,labels:0,catalogs:0}
     window.fetch=async(path,init)=>{
       const url=String(path)
+      if(url==='/api/home/catalogs')q.catalogs++
       if(url==='/api/characters?view=labels')q.labels++
       if(url==='/api/conversations')q.conversations++
       if(url==='/api/characters'){
@@ -94,6 +95,7 @@ try {
   }),['晴日',1])
   assert.deepEqual(await reads(),[0,0])
   console.log('✓ 角色名稱按需共用單次精簡查詢，桌面不重讀完整對話與角色')
+  assert.equal(await page.evaluate(()=>readsQA.catalogs),0,'inactive views defer room and theme data')
   await page.evaluate(()=>{readsQA.fail=true})
   await launch()
   const retry=page.locator('#root [role=alert] button').first()
@@ -107,6 +109,7 @@ try {
   await close()
   await refresh()
   assert.deepEqual(await reads(),[3,3])
+  assert.equal(await page.evaluate(()=>readsQA.catalogs),2,'one failed batch, one retry, no extra catalog on refresh')
   console.log('✓ 第一次查詢中斷可直接重試，前景合併一輪更新，收起後停止')
   await page.evaluate(()=>{readsQA.hold=true})
   await launch()
