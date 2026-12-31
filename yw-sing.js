@@ -278,6 +278,28 @@
   function hasAI() { return apiJson('/api/providers').then(function (j) { return !j || !Array.isArray(j.providers) || j.providers.length > 0; }, function () { return true; }); }
   function hasKey() { return apiJson('/api/sing/status').then(function (j) { return !!(j && j.key); }, function () { return true; }); }
   /** 把寫好的詞整理成一首歌：{ title, style, mood, bpm, sections:[{ name, lines }], lines:[{ text, syl, sec }] } */
+  // The confirmed text is the entire lyric. Keep line breaks, punctuation,
+  // and script. Never infer missing words or route a draft to a lyric model.
+  function draft(lyrics="",mode="song",topic="") {
+    if(typeof lyrics!=="string"||lyrics.length>390||!["song","voice"].includes(mode))
+      return {error:"請檢查歌詞長度和演唱方式。"};
+    const lines=lyrics.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    if(lines.length<2||lines.length>4)return {error:"請寫 2 至 4 行原創歌詞。"};
+    const parts=[];
+    for (const text of lines) {
+      if(text.length>96 || /[\p{Cc}\p{Cf}\[\]{}<>]|https?:\/\/|www\./iu.test(text))
+        return {error:"請移除標記、連結或過長的字句。"};
+      const syl=syllables(text);
+      if(syl.length<2||syl.length>16)
+        return {error:"每行請寫 2 至 16 個字或單詞。"};
+      parts.push({text,syl});
+    }
+    const verse=mode==="voice"?0:Math.ceil(lines.length/2);
+    const sections=verse?[{name:"Verse",lines:lines.slice(0,verse)}]:[];
+    sections.push({name:"Chorus",lines:lines.slice(verse)});
+    const title=String(topic||"").replace(/[\p{Cc}\p{Cf}\[\]{}<>《》「」"']/gu,"").trim().slice(0,20)||"我的原創";
+    return {song:{title,authored:true,sections,lines:parts.map((line,i)=>({...line,sec:+!!(verse&&i>=verse)}))}};
+  }
   function shape(raw, quick) {
     var vMax = quick ? 2 : 4, cMax = quick ? 2 : 4;
     // 句子可以是字串，或 { text, zh }（只說原文的角色）；中文另外記在 zhm（原句 → 中文）
@@ -416,6 +438,7 @@
     server: ['ElevenLabs 那邊暫時出錯了', '等一下再錄一次。', '錄音那邊出了點狀況，這次沒唱成。歌詞先寫給你看。'],
     novoice: ['TA 的聲音不是 ElevenLabs 的聲音，沒辦法用 TA 自己的聲音唱', '到「我的 → 通知與聲音 → 聲音與通話」點 TA，換成 ElevenLabs 的聲音，或把唱法改回「完整歌曲」。', '我現在的聲音沒辦法唱歌……歌詞先寫給你看。'],
     model: ['歌唱換聲未完成', '請確認 Eleven Music 與 Voice Changer v2 權限，作曲部分可能已計費。', '換聲這一步沒有成功。歌詞先給你看。'],
+    lyricRights: ['需要有效的歌詞授權', '請檢查原創歌詞和授權。', '請先確認歌詞授權。'],
     rights: ['需要確認這個音色的歌唱授權', '僅使用本人或已取得授權的角色音色。', '音色還沒有取得演唱授權。'],
     nolyrics: ['TA 這次沒寫出歌詞（模型沒有回應，或回得不完整）', '再試一次；一直這樣的話，到「我的 → 連線與服務 → AI 設定」看看模型的狀態。這次沒有作曲，沒有用到 ElevenLabs 的額度。', '我一時寫不出詞來……等一下再唱給你聽，好不好？'],
     cancelled: ['取消了', '', ''],
@@ -539,6 +562,13 @@
     if(mode==='voice'&&!auth) return Promise.reject(singError('rights'));
     const dna=opt.dna&&window.WarmthSinging?.validate(opt.dna);
     var quick = !!opt.quick, totalMs = (quick ? cfg.callSec : cfg.chatSec) * 1000;
+    if(opt.written!=null) {
+      const own=draft(opt.written.text,mode,opt.theme);
+      if (!own.song||opt.written.authorized!==true) throw singError('lyricRights');
+      opt.song=own.song;
+      opt.source='author';
+      opt.approvedAt=Date.now();
+    }
     // opt.song：同一份歌詞再錄一次（「再錄一次」「改用 TA 的聲音清唱」），不重寫詞
     var lyr = opt.song ? Promise.resolve({ song: opt.song, source: opt.source || 'ai', why: '', note: '' }) : (on('write'), compose({ character: c, theme: opt.theme, extra: opt.extra, quick: quick, language:opt.language, signal: opt.signal }));
     return lyr.then(function (r) {
@@ -564,7 +594,7 @@
           var dur = m.dur;
           var tl = mode === 'voice' ? timelineOf([{ ms: dur * 1000, lines: got.part }], dur) : timelineOf(got.plan || got.guess, dur);
           return { character: c, song: song, source: r.source, note: r.note, why: r.why,
-            rights:{origin:'eleven-music',vocal:auth?'singing-v2':'music',share:'private',generatedAt:Date.now(),authorizedAt:auth?.at||null},
+            rights:{origin:'eleven-music',lyrics:opt.approvedAt?'author':'generated',lyricsApprovedAt:opt.approvedAt||null,vocal:auth?'singing-v2':'music',share:'private',generatedAt:Date.now(),authorizedAt:auth?.at||null},
             res: { timeline: tl, mode: mode,prefs:dna,locale:opt.language, why: '', warn: '', env: m.env, takes: got.takes || null, part: got.part || null, fmt: got.fmt || '', singer: mode === 'song' ? (cfg.singer || cfg.singerAuto) : '' },
             blob: blob, seconds: dur };
         });
@@ -616,7 +646,7 @@
         const s=cur.value;
         if(s.characterId===charId) list.push(full?s:{
           id:s.id,title:s.title,mode:s.mode,createdAt:s.createdAt,seconds:s.seconds,
-          original:s.rights?.origin||'',vocal:s.rights?.vocal||'',editable:!!s.score,locale:s.locale||''
+          original:s.rights?.origin||'',vocal:s.rights?.vocal||'',lyrics:s.rights?.lyrics||'',editable:!!s.score,locale:s.locale||''
         });
         cur.continue();
       };
@@ -1184,7 +1214,7 @@
     var ac = null; try { ac = window.AbortController ? new AbortController() : null; } catch (e) { ac = null; }
     var pc = opt.character ? Promise.resolve(opt.character) : opt.characterId ? apiJson('/api/characters/' + encodeURIComponent(opt.characterId)).catch(function () { return null; }) : Promise.resolve(null);
     ctl.promise = pc.then(function (c) {
-      return make({ character: c, language:opt.language,mode:opt.mode,dna:opt.dna,theme: opt.theme, extra: opt.extra, quick: opt.quick !== false, timeoutMs: opt.timeoutMs, signal: ac ? ac.signal : undefined, on: function (k, d) {
+      return make({ character: c, written:opt.written, language:opt.language,mode:opt.mode,dna:opt.dna,theme: opt.theme, extra: opt.extra, quick: opt.quick !== false, timeoutMs: opt.timeoutMs, signal: ac ? ac.signal : undefined, on: function (k, d) {
         if (ctl.cancelled) return;
         if (k === 'song') ctl.song = d.song;
         try { on(k, d); } catch (e) { /* 略過 */ }
@@ -1211,7 +1241,7 @@
   window.YWSing = {
     open: open, close: close, wants: wants, perform: perform, keep: keep, toPlaylist: toPlaylist,
     library:library, recall:recall,forget:forgetSong,
-    rights:rights,authorize:authorize,settings: settings, saveSettings: saveSettings, autoSinger: autoSinger, canVoice: canVoice, CHAT_SECS: CHAT_SECS, CALL_SECS: CALL_SECS,
+    draft:draft,rights:rights,authorize:authorize,settings: settings, saveSettings: saveSettings, autoSinger: autoSinger, canVoice: canVoice, CHAT_SECS: CHAT_SECS, CALL_SECS: CALL_SECS,
     syllables: syllables, lrc: lrc, zhOf: zhOf, why: function (code) { var w = WHY[code]; return w ? { plain: w[0], fix: w[1], say: w[2] } : null; },
     get state() { return S ? { state: S.state, playing: !!S.playing, needTap: !!S.needTap, mode: S.res ? S.res.mode : S.mode, source: S.source || '', note: S.note || '', time: S.off || 0, title: S.song ? S.song.title : '', take: S.take || 0, takes: S.res && S.res.takes ? S.res.takes.length : 0, fail: S.fail ? { code: S.fail.code, plain: S.fail.plain, fix: S.fail.fix, say: S.fail.say } : null, reading: !!(S.reading || S.readSys), calls: S.calls, ask: S.askText || '' } : null; },
     get jobs() { return JOBS.map(function (j) { return { id: j.id, step: j.step, mode: j.mode, title: j.song ? j.song.title : '', charId: j.c && j.c.id }; }); },

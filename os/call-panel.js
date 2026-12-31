@@ -500,7 +500,7 @@
     return '<div class="wcp-works">'+items.map(item=>{
       const key=esc(item.id),label=esc(item.title),confirm=v.removing===item.id;
       const type=item.editable?"本機哼唱":item.vocal==="singing-v2"?"授權清唱":item.mode==="song"?"原創歌曲":"舊版作品";
-      const info=type+" · "+new Date(item.createdAt).toLocaleDateString("zh-TW");
+      const info=type+(item.lyrics==="author"?" · 自填詞":"")+" · "+new Date(item.createdAt).toLocaleDateString("zh-TW");
       return '<div><button type="button" data-recall="'+key+'" '+(!item.original?'disabled':'')+' aria-label="重播 '+label+'">'+
         icon("play",18)+lead(item.title,info)+'</button>'+
         '<button type="button" data-remove="'+key+'" aria-label="'+(confirm?'確定刪除':'刪除')+label+'">'+
@@ -573,8 +573,14 @@
         check("handsFree","語音直接點歌","明確要求演唱時直接使用付費服務。關閉時先確認。",p.handsFree));
       if(["nan-TW","yue-HK"].includes(p.songLanguage)) h+=note("此語言的生成屬實驗功能，實際發音需試聽確認。");
     }
-    if(view.inCall) h+=block(stack('<label for="wcp-topic">'+(local?"作品名稱":"原創主題")+'</label>'+
+    const writing=!local&&view.inCall&&view.writer==="author";
+    if(!local&&view.inCall) h+=block(seg("writer","歌詞",{generate:"AI 填詞",author:"自己寫"},view.writer));
+    if(view.inCall) h+=block(stack('<label for="wcp-topic">'+(local||writing?"作品名稱":"原創主題")+'</label>'+
       '<input type="text" id="wcp-topic" data-pref="topic" maxlength="50" placeholder="'+(local?"星光小調":"雨後的海邊")+'" value="'+esc(view.topic)+'">'));
+    if(writing) h+=block(stack('<label for="wcp-lyrics">原創歌詞</label>'+
+      '<textarea id="wcp-lyrics" data-pref="lyrics" maxlength="390" autocomplete="off" rows="4" spellcheck="false" placeholder="每行 2 至 16 個字或單詞，共 2 至 4 行">'+esc(view.lyrics)+'</textarea>'+
+      '<small>確認後僅交給 ElevenLabs 演唱，成品存入本機歌本。關閉面板會清除草稿。</small>')+
+      check("lyricRights","這是我的原創歌詞，且有權用於演唱","只授權這一次。",view.lyricRights));
     if(canSing) h+=button("sing",local?"生成並播放":"確認使用額度並演唱","music",true);
     else if(view.inCall&&!track?.available) h+=note("這個引擎目前不支援通話內演唱，仍可調整偏好。");
     h+=title("演唱設定",local?"SINGING DNA":"風格偏好")+block(choose("singStyle","演唱風格",api.styles,p.singStyle)+
@@ -638,6 +644,12 @@
     }
     const opt=engine&&["sing","mix"].includes(action)?engine.request({...songPreferences(),topic:v.topic},get()?.perception?.reply_language):null;
     if(opt?.error) return say(opt.error);
+    if(opt&&opt.prefs.singMode!=="hum"&&v.writer==="author"){
+      const result=singer()?.draft?.(v.lyrics,opt.prefs.singMode,opt.topic);
+      if(!result?.song)return say(result?.error||"請確認原創演唱工具已載入。");
+      if(!v.lyricRights)return say("請確認這次演唱的歌詞授權。");
+      opt.written={text:v.lyrics,authorized:true};
+    }
     if(action==="mix"&&(!v.edit||v.origin!==get()?.music?.score||opt?.prefs?.singMode!=="hum"))
       return say("請重新選擇要編輯的本機作品。");
     if(action==="mix"&&!engine.audible(v.edit,opt.prefs))return say("請至少保留一個有聲的音符。");
@@ -700,10 +712,16 @@
       v[key]=value;v.dirty.add(key);
     } else if (["sample","previous","activity","topic","output","microphone"].includes(key)) {
       v[key]=value;
+    } else if(key==="lyrics"||key==="writer"){
+      v[key]=value;v.lyricRights=false;
+      panel?.querySelector('[data-switch="lyricRights"]')?.setAttribute("aria-checked","false");
+    } else if(key==="lyricRights"){
+      v.lyricRights=!!value;
     } else if (key==="license") {
       const c=cast();
       v.licenses.set(c.id,{character:{id:c.id,data:{voice:{...c.data.voice}}},granted:value});
     } else if (music()&&Object.hasOwn(music().defaults,key)) {
+      if (key==="singMode") v.lyricRights=false;
       v.songs.set(v.charId,{...songPreferences(),[key]:value});
     } else if (Object.hasOwn(v.dna,key)) {
       v.dna[key]=value;v.voices.set(v.charId,v.dna);v.dirty.add("voice");
@@ -716,6 +734,7 @@
   function reset() {
     if(view.tab==="music") {
       view.songs.set(view.charId,{...music().defaults});
+      view.writer="generate";view.lyricRights=false;
     } else if (view.tab==="voice") {
       for (const [key,t] of Object.entries(R().defaults)) change(key,t);
     } else {
@@ -796,7 +815,7 @@
     view={tab:Object.hasOwn(tabs,tab)?tab:"call",charId,inCall,id:state?.id,p,roles,onSave:options.onSave,
       speedMode:R().mode(),engine:R().engine(),previous:get()?.perception?.primary_language||"zh-TW",sample:cases[3][1],activity:"idle",
       voices:new Map(),dirty:new Set(),dna:R().dna(charId),topic:options.topic||"",realtime:!!options.realtime,scribe:!!options.scribe,
-      songs:new Map(),licenses:new Map()};
+      songs:new Map(),licenses:new Map(),writer:"generate",lyricRights:false,lyrics:""};
     if(inCall&&get()?.music?.name&&get().music.prefs)view.currentPrefs=get().music.prefs;
     if(options.singing&&music()) view.songs.set(charId,music().validate(options.singing));
     const node=panel=document.createElement("dialog");

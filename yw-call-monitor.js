@@ -1876,17 +1876,17 @@
       entered:false,needTap:false,started:w.started||0,li:-2,t:0,fills:0,waitAt:0,askAt:Date.now(),readyAt:0,
       duck:false,options:w,seek:w.at||0,rate:1,take:null});
     const job=G.job=local?mv.perform(S.ch,w):Y.perform({
-      characterId:S.ch.id,theme:w.theme,extra:"",quick:true,
+      characterId:S.ch.id,theme:w.theme,extra:"",quick:true,written:w.written,
       dna:w.prefs,language:w.language,mode:w.prefs.singMode,timeoutMs:SING_MAX_MS-4000,
       on:(k,d)=>{
-        if(tok===G.tok&&k==="song") {G.song=d.song;songPanel();if(!S.live)songZh(d.song);}
+        if(tok===G.tok&&k==="song") {G.song=d.song;songPanel();if(!S.live&&!d.song.authored)songZh(d.song);}
       }
     });
     job.promise.then((p) => {
       if (tok!==G.tok || window.YWIdn?.isCurrent?.()===false || G.st!=="prep") {dropUrl(p);return;}
       if(!local) songKeep(p);
       G.perf = p; G.song = p.song; G.st = "ready"; G.readyAt = Date.now(); clearTimeout(G.prepT); clearTimeout(G.fillT);
-      dbg("sing ready", p.song.title, p.res.mode, p.res.fmt || "", p.source, G.readyAt - G.askAt + "ms");
+      dbg("sing ready", p.res.mode, p.res.fmt || "", p.source, G.readyAt - G.askAt + "ms");
       if (G.entered) songPlay(); else songPanel();
     }, (e) => {
       if (tok !== G.tok || (e && e.code === "cancelled" && G.st !== "prep")) return;
@@ -1949,7 +1949,7 @@
     S.lineAll = p.song.lines.map((l) => l.text).join("，");      // 喇叭傳回來的歌詞：當成 TA 自己的聲音，不算你在說話
     playback(true);
     const a = player();
-    a.onplaying = () => { if (tok !== G.tok) return; unlocked = true; G.needTap = false; if (!G.started) { G.started = Date.now(); songLog(false); dbg("sing start", p.song.title); } songPanel(); paint(); };
+    a.onplaying = () => { if (tok !== G.tok) return; unlocked = true; G.needTap = false; if (!G.started) { G.started = Date.now(); songLog(false); dbg("sing start", p.res.mode); } songPanel(); paint(); };
     a.onended = () => { if (tok === G.tok) songDone(); };
     a.onerror = () => { if (tok !== G.tok || G.st !== "play") return; if (G.started) songStop(); else songTap(); };
     try {
@@ -1983,7 +1983,7 @@
   function songDone() {
     const p = G.perf; if (!G.on || !p) return;
     songTake(p);G.duck=false;
-    dbg("sing done", p.song.title);
+    dbg("sing done", p.res.mode);
     const a = player(); a.onended = null; a.onerror = null; a.onplaying = null;
     clearTimeout(G.prepT); clearTimeout(G.fillT); G.tok++; G.on = false; G.st = ""; G.job = null; G.perf = null; G.entered = false; G.doneAt = Date.now();
     playback(false); S.lineAll = "";
@@ -2011,8 +2011,9 @@
   }
   /** 沒唱成（沒有金鑰、方案、額度、被拒絕、連不上、等太久）：TA 用自己的話老實說為什麼；說完歌詞留在畫面上（可以請 TA 念），通話紀錄記一筆 */
   function songFail() {
-    const e = G.fail || {}, song = G.song;
+    const e = G.fail || {}, song = G.song, privateLyrics=!!(song?.authored||G.options?.written);
     songStop();
+    if (privateLyrics) {songMessage(e.plain||"這次未能演唱，請檢查音樂服務。");return;}
     if (S.live||G.options?.prefs.singMode==="hum") {
       songMessage(e.plain||e.say||"無法完成演唱。");
       if(song) songLyrics({song,fail:e});
@@ -2050,7 +2051,7 @@
   const songLinesLog = (song) => song.lines.map((l) => l.text + (l.zh ? "「" + l.zh + "」" : ""));
   /** 通話紀錄：開始唱的時候記一筆（歌名與歌詞）；唱到一半停了再補註 */
   function songLog(partial) {
-    const p = G.perf; if (!p || !S.id) return;
+    const p = G.perf; if (!p || !S.id || p.song?.authored) return;
     fetch("/api/calls/" + encodeURIComponent(S.id) + "/sang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: songTitleLog(p.song), lines: songLinesLog(p.song), mode: p.res.mode, source: p.source, note: (songWhy(p) || {}).note || "", partial: !!partial }) }).catch(() => {});
   }
   function songLevel() {
