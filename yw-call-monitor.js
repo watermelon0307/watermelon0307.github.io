@@ -1378,6 +1378,7 @@
   }
   function callStatus() {
     if (S.live) return S.live.phase;
+    if (S.micOn&&S.engine==="scribe"&&!S.stopListen?.connected)return "connecting";
     if (S.leaving) return "leaving";
     if (S.held || S.gate) return "interrupted";
     if (S.userVoice) return "hearing";
@@ -1492,8 +1493,11 @@
   }
   function startHybridInput(x) {
     const Y = window.YWSTT;
-    if (!Y || !Y.auto || !Y.canListen) { x.toast(hint("unsupported")); x.typing(true); return; }
-    S.micOn = true; x.mic(true); S.engine = Y.engine || "";
+    const scribe=rhythm()?.engine()==="scribe";
+    if (scribe?(!window.WarmthScribe||!window.WarmthVoiceLink):(!Y||!Y.auto||!Y.canListen)) {
+      x.toast(hint("unsupported")); x.typing(true); return;
+    }
+    S.micOn = true; S.engine = scribe?"scribe":Y.engine||""; x.mic(true);
     const token = S.micToken = {};
     const live = fn => (...args) => { if (token === S.micToken && S.micOn) return fn(...args); };
     const onError = live(code => {
@@ -1506,14 +1510,15 @@
       if (!talking()) armIdle();
     });
     try {
-      const off = Y.auto(live(onFinal), live(onInterim), true, {
-        hints, onState: live(onState), onError, sense:S.sense,
+      const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
+      const off = listen(live(onFinal), live(onInterim), true, {
+        id:S.id,cid:S.ch.id,hints, onState: live(onState), onError, sense:S.sense,
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
       });
       if (token !== S.micToken) { if (off?.abort) off.abort(); else if (off) off(); return; }
       S.stopListen = off;
     } catch { onError("unsupported"); return; }
-    startMeter(); paint(); ensureLoop();
+    if(!scribe)startMeter(); paint(); ensureLoop();
     if (!talking()) armIdle();
   }
   function stop(id) {
@@ -2209,6 +2214,7 @@
   }
   function micLevel() {
     if (S.live) return S.live.inLevel||0;
+    if (S.engine==="scribe")return S.stopListen?.level||0;
     const Y = window.YWSTT;
     if (Y && Y.stream && Y.level) return Y.level();
     if (mAn && mBuf) { try { mAn.getFloatTimeDomainData(mBuf); S.sense?.sample(mBuf,mCtx.sampleRate); } catch { return 0; } let s = 0; for (let i = 0; i < mBuf.length; i++) s += mBuf[i] * mBuf[i]; return Math.sqrt(s / mBuf.length); }
@@ -2377,7 +2383,7 @@
   }
   function deviceInfo() {
     const active=S.micOn;
-    const stream=S.live?.local||S.live?.mic||(active?window.YWSTT?.stream:null);
+    const stream=S.live?.local||S.live?.mic||S.stopListen?.stream||(active?window.YWSTT?.stream:null);
     const input=stream?.getAudioTracks?.()[0];
     const output=(S.live?.socket?S.live.ac:S.live?.remote||S.live?.ac)||(!S.live&&cloudVoice()?player():null);
     return {
@@ -2479,6 +2485,7 @@
     get phrases(){ return window.YWIdn?.isCurrent?.()===false?[]:(S.study||[]).map(v=>({...v})); },
     get voice() { return voiceOf(); },
     get perception() { return S.sense?.state||null; },
+    get turnPrediction() { return S.stopListen?.prediction??null; },
     get metrics() { return rhythm()?.stats() || {}; },
     get viewHidden() { return viewHidden; },
     get viewNode() { return callView; },

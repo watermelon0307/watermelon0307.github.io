@@ -133,8 +133,9 @@
     language:["語言與聲音","LANGUAGE"],voice:["角色聲音","VOICE DNA"],
     music:["原創演唱","SINGING"],preview:["聆聽預覽","VOICE SENSE"]
   };
-  const engines={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",smart:"自動選擇",moss:"MOSS · Live"};
+  const engines={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"};
   const engineInfo={
+    scribe:"收音時連續傳送到 ElevenLabs Scribe v3 Live，依語意斷句，沿用角色的對話模型與音色。需個人金鑰，按用量計費。錄音保留依服務商設定。",
     hybrid:"沿用角色的辨識、對話與音色服務。實際收音與回覆速度視供應商而定。",
     webrtc:"開啟麥克風後，音訊和角色設定透過 WebRTC 送至 OpenAI。需自備官方 API 金鑰，按用量計費。使用 Realtime 內建音色。",
     socket:"開啟麥克風後，音訊和角色設定透過 WebSocket 送至 OpenAI，由服務端判斷停頓。需自備官方 API 金鑰，按用量計費。",
@@ -179,13 +180,15 @@
     let h=block(seg("speedMode","語音模式",modes,v.speedMode,desc[v.speedMode]));
     const active=v.inCall?get()?.state:null;
     if (active) {
-      const transport=["webrtc","socket"].includes(active.engine)?active.engine:window.YWMossLive?.active?"moss":v.engine;
+      const transport=["webrtc","socket","scribe"].includes(active.engine)?active.engine:window.YWMossLive?.active?"moss":v.engine;
       h+=block(stack(pairs([["通話引擎",engines[transport]],["麥克風",active.status==="reconnecting"?"暫停收音":active.micOn?"收音中":"已關閉"]]))+
         stack('<small>'+esc(engineInfo[transport])+'</small>'));
       h+=devices();
+      if(transport==="scribe")h+=block(stack('<div class="wcp-line">服務端發言結束預測<output id="wcp-prediction">—</output></div>'+
+        '<small>語言、降噪及雲端斷句設定於下次開麥生效。</small>'));
     } else {
       const info=["webrtc","socket","smart"].includes(v.engine)?
-        (v.realtime?"可使用個人 OpenAI 金鑰":"尚未連接個人 OpenAI 金鑰"):"";
+        (v.realtime?"可使用個人 OpenAI 金鑰":"尚未連接個人 OpenAI 金鑰"):v.engine==="scribe"?(v.scribe?"可使用個人 ElevenLabs 金鑰":"尚未連接個人 ElevenLabs 金鑰"):"";
       h+=block(choose("engine","語音引擎",engines,v.engine,"下一通電話使用")+
         stack((info?'<b>'+esc(info)+'</b>':"")+'<small>'+esc(engineInfo[v.engine])+'</small>'));
     }
@@ -338,6 +341,8 @@
     if (!el) return;
     v.meter=setInterval(()=>{
       if (document.hidden||view!==v||!current()) return;
+      const live=panel.querySelector("#wcp-prediction"),prediction=get()?.turnPrediction;
+      if(live)live.textContent=Number.isFinite(prediction)?Math.round(prediction*100)+"%":"—";
       const rms=get()?.inputLevel||0;
       el.value=Math.min(1,rms*5);
       label(out,!get().state.micOn?"已靜音":rms<.0001?"安靜":Math.round(20*Math.log10(rms))+" dBFS");
@@ -695,7 +700,7 @@
     focus=document.activeElement;
     view={tab:Object.hasOwn(tabs,tab)?tab:"call",charId,inCall,id:state?.id,p,roles,onSave:options.onSave,
       speedMode:R().mode(),engine:R().engine(),previous:get()?.perception?.primary_language||"zh-TW",sample:cases[3][1],activity:"idle",
-      voices:new Map(),dirty:new Set(),dna:R().dna(charId),topic:options.topic||"",realtime:!!options.realtime,
+      voices:new Map(),dirty:new Set(),dna:R().dna(charId),topic:options.topic||"",realtime:!!options.realtime,scribe:!!options.scribe,
       songs:new Map(),licenses:new Map()};
     if(inCall&&get()?.music?.name&&get().music.prefs)view.currentPrefs=get().music.prefs;
     if(options.singing&&music()) view.songs.set(charId,music().validate(options.singing));

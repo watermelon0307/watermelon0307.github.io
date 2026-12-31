@@ -234,7 +234,11 @@
     const gap=clamp(personalized.pause,0,1500,0);
     const acoustic=ctx.active?0:meta.endpoint?1:clamp(.65+age/850,0,1);
     const prosody=clamp(.6-rising*(isQuestion?-.45:.64)-energy*.32+(slowing?.08:0),0,1);
-    const semantic=waiting?.03:isQuestion||kind==="resume"?.99:kind==="repair"?.82:/[。.!！]$/u.test(text)?.84:.66;
+    const localEnd=waiting?.03:isQuestion||kind==="resume"?.99:kind==="repair"?.82:/[。.!！]$/u.test(text)?.84:.66;
+    // An optional streaming prediction belongs to the last partial. Use
+    // it as a hint only. It cannot override a hold or a continued clause.
+    const semantic=p.semantic&&!waiting&&Number.isFinite(meta.semanticProbability)
+      ? localEnd*.75+clamp(meta.semanticProbability,0,1)*.25:localEnd;
     const context=kind==="resume"?1:ctx.paused||meta.continues?.08:ctx.fragment?.66:.8;
     const rhythm=clamp(.73-gap/5200-(personalized.correction||0)*.22-(personalized.split||0)*.12,0,1);
     const layers={acoustic,semantic,prosody,context,rhythm};

@@ -19638,6 +19638,37 @@ function ywRtcAllowed(e,id,cid) {
   if (!char || !ywRelOf(e,char).voice) return;
   return {call,char};
 }
+function ywScribeKey(service) {
+  try {
+    const key=service.keys()?.elevenlabsKey;
+    if(key&&key!=="warmth-official")return key;
+  } catch {}
+  return "";
+}
+async function ywScribeTicket(c,e,service) {
+  const id=c.req.param("id"),signal=c.req.raw.signal;
+  const allowed=()=>{
+    const ui=globalThis.YWCall?.state;
+    return !signal.aborted&&ui?.id===id&&ui.micOn&&ui.engine==="scribe"&&
+      globalThis.WarmthRhythm?.engine()==="scribe"&&ywRtcAllowed(e,id,ui.charId)&&ui.charId;
+  };
+  const key=ywScribeKey(service),cid=allowed();
+  const deny=status=>c.json({error:"voice_session"},status);
+  if(!key||!cid)return deny(403);
+  try {
+    const r=await fetch("https://api.elevenlabs.io/v1/single-use-token/realtime_scribe",{
+      method:"POST",signal,headers:{"xi-api-key":key},cache:"no-store",redirect:"error",credentials:"omit"
+    });
+    if(!r.ok) {
+      r.body?.cancel().catch(()=>{});
+      return deny([401,403,429].includes(r.status)?r.status:502);
+    }
+    const token=(await r.json())?.token;
+    if (allowed()!==cid||ywScribeKey(service)!==key)return deny(409);
+    if (typeof token!=="string"||token===key||!/^sutkn_[\w.-]{4,3072}$/.test(token))return deny(502);
+    return new Response(token,{headers:{"cache-control":"no-store","content-type":"text/plain"}});
+  } catch {return deny(502);}
+}
 async function ywRtcAnswer(c,e,service,socket=false) {
   const unavailable=status=>c.json({error:"voice_session"},status);
   const id=c.req.param("id"), signal=c.req.raw.signal;
@@ -19690,6 +19721,7 @@ async function ywRtcAnswer(c,e,service,socket=false) {
 function ywInstallCallContext(e,service) {
   globalThis.WarmthCallContext=Object.freeze({
     ready(id,cid) { return !!(ywRtcAllowed(e,id,cid) && ywRtcKey(service)); },
+    scribe(id,cid) { return !!(ywRtcAllowed(e,id,cid) && ywScribeKey(service)); },
     async translate(id,cid,text,locale,signal) {
       const target=globalThis.WarmthPolyglot?.catalogue?.[locale];
       if (!target || signal?.aborted || !ywRtcAllowed(e,id,cid)) return "";
@@ -46599,6 +46631,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.post("/api/calls/:id/realtime",c=>ywRtcAnswer(c,A,t)),
   i.post("/api/calls/:id/realtime/socket",c=>ywRtcAnswer(c,A,t,true)),
+  i.post("/api/calls/:id/scribe",c=>ywScribeTicket(c,A,t)),
   i.post("/api/calls/:id/answer", async (c) => c.json(await wAA(A, c.req.param("id"), c.req.raw?.signal))), i.post("/api/calls/:id/say", async (c) => {
     const E = await c.req.json();
     if (E.stream) return ywCallSay(c, A, c.req.param("id"), E);
@@ -46622,7 +46655,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return r.error ? c.json({ error: r.error }, r.code) : c.json(r);
   }), i.post("/api/calls/:id/end", async (c) => c.json(await DAA(A, c.req.param("id")))), i.post("/api/calls/:id/decline", async (c) => (await bAA(A, c.req.param("id")), c.json({ ok: true }))), i.get("/api/stt", (c) => {
     const k = t.keys();
-    return c.json({ elevenlabs: !!k.elevenlabsKey, openai: !!k.openaiKey, ...(c.req.query("live")==="1"?{realtime:!!ywRtcKey(t)}:{}) });
+    return c.json({ elevenlabs: !!k.elevenlabsKey, openai: !!k.openaiKey, ...(c.req.query("live")==="1"?{realtime:!!ywRtcKey(t),scribe:!!ywScribeKey(t)}:{}) });
   }), i.post("/api/stt", async (c) => {
     const k = t.keys();
     let b;
@@ -49734,6 +49767,7 @@ const ywCallAssets = (() => {
     './os/call-panel.js':()=>!!window.WarmthCallPanel?.paint,
     './os/call-singing.js':()=>!!window.WarmthSinging?.perform,
     './os/call-rhythm.js':()=>!!window.WarmthRhythm?.profile,
+    './os/call-scribe.js':()=>!!window.WarmthScribe?.listen,
     './os/call-stream.js':()=>!!window.WarmthVoiceLink?.Endpoint,
     './os/call-webrtc.js':()=>!!window.WarmthRTC?.Call,
     './yw-call-monitor.js':()=>!!window.YWCall?.view,
@@ -49754,13 +49788,17 @@ const ywCallAssets = (() => {
     try { return !window.YWCall?.__moss && (localStorage.getItem("warmth.local.call.engine") || localStorage.getItem('yw_call_engine'))==='moss'; }
     catch { return false; }
   }
+  function needsScribe() {
+    try {return (!window.WarmthScribe || !window.WarmthVoiceLink) && localStorage.getItem("warmth.local.call.engine")==="scribe";}
+    catch {return false;}
+  }
   function needsRtc() {
     try {return (!window.WarmthRTC || !window.WarmthVoiceLink) && ["webrtc","socket","smart"].includes(localStorage.getItem("warmth.local.call.engine"));}
     catch {return false;}
   }
   function load() {
     if (pending) return pending;
-    if (loaded && !needsLive() && !needsRtc()) return Promise.resolve();
+    if (loaded && !needsLive() && !needsRtc() && !needsScribe()) return Promise.resolve();
     const n=++attempt;
     const live=asset('./yw-moss-live.js',n);
     const required=needsLive();
@@ -49772,7 +49810,8 @@ const ywCallAssets = (() => {
       asset('./os/call-panel.js',n),asset('./os/call-panel.css',n),
       asset('./os/call-language.js',n),asset('./os/call-sense.js',n),
       asset('./os/call-rhythm.js',n),
-      needsRtc()?Promise.all([asset('./os/call-stream.js',n),asset('./os/call-webrtc.js',n)]):null,
+      needsRtc()||needsScribe()?asset('./os/call-stream.js',n):null,
+      needsRtc()?asset('./os/call-webrtc.js',n):needsScribe()?asset('./os/call-scribe.js',n):null,
       asset('./yw-call-monitor.css',n), asset('./yw-call-l2d.css',n),
       asset('./yw-call-extras.css',n), asset('./yw-call-monitor.js',n),
       asset('./yw-call-l2d.js',n), extras(), asset('./yw-call-avatar.js',n), required ? live : null
@@ -49796,7 +49835,7 @@ const ywCallAssets = (() => {
       return window.YWCallExtra.forget(url,current);
     }
   });
-  return {load,get ready(){return loaded && !needsLive() && !needsRtc();}};
+  return {load,get ready(){return loaded && !needsLive() && !needsRtc() && !needsScribe();}};
 })();
 // One registration per page. register() checks status, redirects and MIME
 // itself. A separate HEAD doubles the trip and can fail on GET-only hosts.

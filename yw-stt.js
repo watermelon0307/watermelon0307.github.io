@@ -269,6 +269,8 @@
         return { title: '雲端聽寫的金鑰不能用', body: '聽寫服務說這把金鑰無效或沒有權限。到「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」重新連接一次；這通電話可以先用打字。' };
       case 'cloud-quota':
         return { title: '雲端聽寫的額度用完了', body: '聽寫服務回報額度不足或用量太密集。可以到服務商的後台看一下用量；這通電話先用打字。' };
+      case 'cloud-network':
+        return { title:'即時聽寫已停止', body:'請確認網路、金鑰與 Scribe v3 Live 使用權限。可以打字繼續通話。' };
       case 'cloud-fail':
         return { title: '雲端聽寫一直連不上', body: '試了幾次都沒有成功，先幫你切到打字。確認網路沒問題後，再按一次麥克風就可以繼續用說的。' };
       default:

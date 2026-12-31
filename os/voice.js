@@ -1272,7 +1272,7 @@
   function callHTML() {
     var idle = lsGet('yw_call_idle') === 'on';
     var prefs=window.WarmthVoiceSense.settings(),rhythm=window.WarmthRhythm;
-    var names={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",smart:"自動選擇",moss:"MOSS · Live"};
+    var names={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"};
     return sec('智慧通話') + '<div class="gc">' +
       valRow('wcp-call','語音引擎',names[rhythm.engine()],rhythm.modes[rhythm.mode()].name+'模式')+
       valRow('wcp-sense','智慧聆聽',({fast:"快速",natural:"自然",patient:"耐心"})[prefs.sensitivity],'語意斷句、停頓與防搶話')+
@@ -1678,7 +1678,7 @@
       const opt={roles:state.chars.concat(state.npcs),onSave:()=>{ if(sameProfile()){ renderSub(false);TOP.YWCall?.configure?.(); } }};
       const open=()=>{ if(sameProfile() && voiceActive) window.WarmthCallPanel.open(a.slice(4),'',false,opt); };
       if(a!=='wcp-call') open();
-      else W.api('/api/stt?live=1',{signal:voiceLife.signal}).then(r=>{opt.realtime=!!r?.realtime;},()=>{}).then(open);
+      else W.api('/api/stt?live=1',{signal:voiceLife.signal}).then(r=>{opt.realtime=!!r?.realtime;opt.scribe=!!r?.scribe;},()=>{}).then(open);
       return;
     }
     if (a === 'bye') { pickOpt('bye', '安靜多久後道別', BYES, byeVal(), function (val) { lsSet('yw_call_bye', val); renderSub(false); }); return; }

@@ -81,6 +81,22 @@ for (const toggle of ['mic','consent','settings']) {
   state.micOn=allowed=true;provider='socket';
 }
 state.engine=provider='webrtc';sdp=offer;
+const live=vm.runInNewContext(code+'\nywScribeTicket',ctx);
+const start=()=>live(c,{},{keys:()=>cfg});
+state.engine=provider="scribe";
+cfg.elevenlabsKey="warmth-official";
+assert.equal((await start()).status,403);
+cfg.elevenlabsKey="test-11";
+ctx.fetch=async(url,options)=>{
+  assert.equal(url,"https://api.elevenlabs.io/v1/single-use-token/realtime_scribe");
+  assert.equal(options.method,"POST");assert.equal(options.redirect,"error");
+  assert.equal(options.headers["xi-api-key"],"test-11");
+  return Response.json({token:"sutkn_test_one",other:"not for caller"});
+};
+assert.equal(await (await start()).text(),"sutkn_test_one");
+ctx.fetch=async()=>{allowed=false;return Response.json({token:"sutkn_test_two"});};
+assert.equal((await start()).status,409);
+allowed=true;state.engine=provider="webrtc";
 ctx.fetch=async()=>{ctrl.abort();return new Response('v=0\r\nm=audio 9');};
 assert.equal((await run()).status,409);
 console.log('✓ Reject inactive, unauthorized, non-audio and over-size offers. Allow one fixed personal provider origin and discard stale answers.');
