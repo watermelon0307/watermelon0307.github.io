@@ -130,6 +130,18 @@ for (const t of ['嗯嗯','對啊','原來如此','係呀','OK','Yeah','I see','
   assert.equal(test({},{...pair,afterQuestion:true}).wait,0);
   for(const toggle of ['patience','semantic'])assert.equal(test({},pair,undefined,{[toggle]:false}).wait,0);
   assert.ok(test({},{...pair,mode:'flash'}).wait<test({},pair).wait);
+  // An isolated date at the start of a story is not a confirmed end.
+  // If the role just asked "when?", accept the very same answer promptly.
+  for(const stamp of ['三月二十日。','2026 年 7 月 15 號。','八月九日に。','12월 3일에.','On May 22nd, 2026.','at 9:45 pm.']){
+    const neutral={prosody:{},voicedMs:1500};
+    assert.ok(test(neutral,{},stamp).wait>=230,stamp);
+    assert.equal(test(neutral,{afterQuestion:true},stamp).wait,0);
+    assert.equal(test(neutral,{quiet:1700},stamp).wait,0);
+    assert.equal(test(neutral,{},stamp+'真的嗎？').wait,0);
+  }
+  for(const done of ['I arrived on May 22nd.','現在已經九點了。','九月一日です。','내일이에요.']){
+    assert.equal(test({prosody:{}},{},done).wait,0,done);
+  }
   const s=new V.Session({},{simulate:true,prefs});
   s.plan('首先是青色。',{startAt:2000,endAt:4500},{quiet:900});
   const second=s.plan('接著是藍色。',{...fragment,prosody:{},startAt:5000,endAt:6250},{quiet:850});

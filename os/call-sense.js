@@ -545,6 +545,16 @@
     return ask?"question":"complete";
   }
 
+  // A date or clock time at the start of a story can be returned
+  // separately, including an inferred period. It can also be the whole
+  // answer, so grant time to continue without entering a permanent hold.
+  function timeLead(text) {
+    if (text.length>64) return false;
+    const s=norm(text);
+    return /^(?:在|自|從|从|西元|民國|公元)?(?:[0-9〇零一二三四五六七八九十百千兩两廿영공일이삼사오육칠팔구십백천]{1,9}[年月日號号時时點点分년월일시분]){1,5}(?:に|には|から|부터|에|에는|의)?$/u.test(s.replace(/\s+/gu,"")) ||
+      /^(?:on |in )?(?:january|february|march|april|may|june|july|august|september|october|november|december) (?:\d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?|\d{4})$|^(?:at )?\d{1,2}(?::\d{2}\s*(?:[ap]\.?m)?|\s*[ap]\.?m)$/u.test(s);
+  }
+
   // Silence contributes only to an acoustic likelihood and subtracts time
   // already spent in VAD/ASR. It can never override explicit wait, active
   // speech, a known incomplete clause or a low-confidence transcript.
@@ -607,7 +617,8 @@
       const list=(660+prior*.8)*clamp((prior-150)/160,0,1)*clamp((2600-meta.voicedMs)/750,0,1);
       const tail=clamp(Math.max(rising/.43,energy/.28,(clamp(cues.pause,0,1000,0)-120)/220),0,1);
       const lingering=1050*tail*clamp((2300-meta.voicedMs)/820,0,1);
-      carry=Math.min(1650,Math.max(list,lingering)*(m==="flash"?.7:1)*a);
+      const time=!ctx.clauses&&timeLead(text)?Math.min(1400,770+meta.voicedMs*.17):0;
+      carry=Math.min(1650,Math.max(list,lingering,time)*(m==="flash"?.7:1)*a);
     }
     // In isolation the Japanese topic marker は can be punctuated as
     // a question by the recognizer. It is often followed by a predicate.
