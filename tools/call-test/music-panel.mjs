@@ -128,6 +128,10 @@ export async function exercise(p,shot) {
   await action("song-save");
   await until(()=>YWCall.music.stored&&!document.querySelector("[data-action=song-save]"));
   const key=await p.evaluate(()=>YWCall.music.storedId);
+  const exported=await p.evaluate(async k=>[await YWSing.rehearsal(),await YWSing.rehearsal(k)],key);
+  assert.equal(exported[0].some(x=>x.id===key&&x.title==="天色漸藍"),true);
+  assert.deepEqual(Object.keys(exported[1]).sort(),["bpm","id","prefs","score","title"]);
+  assert.equal(exported[1].score.notes[0].pitch,result.score.notes[0].pitch+1);
   assert.equal(await p.evaluate(k=>YWSing.forget("another",k),key),false);
   assert.equal(await p.evaluate(k=>YWSing.recall({id:"another"},k),key),null);
   await action("song-stop");
@@ -146,6 +150,7 @@ export async function exercise(p,shot) {
   await click(".wcp-works [data-remove]");
   await until(()=>!YWCall.music.name&&!document.querySelector(".wcp-works [data-recall]"));
   assert.equal(await p.evaluate(k=>YWSing.recall({id:YWCall.state.charId},k),key),null);
+  assert.equal(await p.evaluate(k=>YWSing.rehearsal(k),key),null);
   await p.keyboard.press("Escape");
   assert.equal(await p.evaluate(()=>YWCall.sing("唱一段原創日文歌")),true);
   await until(()=>document.querySelector("dialog.wcp[open] select[data-pref=songLanguage]")?.value==="ja-JP");

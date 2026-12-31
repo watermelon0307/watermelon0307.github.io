@@ -42,7 +42,7 @@ let out;
 const worker={self:{postMessage:v=>out=v},Math,Uint8Array,Float32Array,ArrayBuffer,DataView};
 runInNewContext(read('score'),worker);
 const render=(options={},score=null)=>{
-  worker.self.onmessage({data:{seed:10017,prefs:S.validate(options),score}});
+  worker.self.onmessage({data:{seed:10017,prefs:{...S.validate(options),alternate:options.alternate===true},score}});
   const {wav,midi,env,timeline}=out;
   assert.ok(Buffer.from(midi).toString('ascii',0,4)==='MThd');
   assert.equal(new DataView(midi).getUint16(10,false),4);
@@ -71,6 +71,17 @@ assert.ok(Math.abs(pitch(up)/pitch(normal)-2)<.05);
 assert.ok(Math.abs(pitch(faster)/pitch(normal)-1)<.05);
 assert.ok(Math.abs((normal.timeline.total-.2)/(faster.timeline.total-.2)-1.5)<.001);
 assert.deepEqual(faster.score.notes,normal.score.notes);
+// In KTV call-and-response, odd bars cue and even bars yield to the
+// singer. No second audio clock or different melody is introduced.
+const answer=render({...base,alternate:true},normal.score);
+assert.deepEqual(answer.score,normal.score);
+assert.equal(answer.timeline.total,normal.timeline.total);
+const pcm=new Int16Array(answer.wav,44);
+for(const [bar,line] of answer.timeline.lines.entries()) {
+  const signal=pcm.subarray(Math.ceil(24000*line.start)+2,Math.floor(24000*line.end)-2);
+  assert.equal(signal.some(x=>Math.abs(x)>20),bar%2===0);
+  assert.equal(/^[·]+$/.test(line.text),bar%2===1);
+}
 const mix=render({harmony:65,backing:45,room:70});
 assert.ok(mix.midi.byteLength>normal.midi.byteLength*1.55);
 assert.throws(()=>render({},{seed:2,notes:[{tick:-1}]}));

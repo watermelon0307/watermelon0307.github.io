@@ -65,6 +65,60 @@ async function testLocalLyrics(p) {
   await dlg(p).getByRole('button', { name: '關閉', exact: true }).click();
   await visible(p, '星光練習曲 · 1');
 }
+async function testScoreTransfer(p) {
+  // Load the actual app-level song book and record one explicitly saved
+  // local score. Neither an automatic save nor a vocal take is eligible.
+  await p.addScriptTag({ url: '/yw-sing.js' });
+  const titles = await p.evaluate(async () => {
+    const worker = new Worker('/os/call-score.js');
+    const { score, wav } = await new Promise((resolve, reject) => {
+      worker.onerror = reject;
+      worker.onmessage = ({ data }) => resolve(data);
+      worker.postMessage({
+        seed: 1111,
+        prefs: { bpm: 98, shift: 1, lead: 85, room: 0, vibrato: 25, feeling: 70, breath: 0 },
+      });
+    });
+    worker.terminate();
+    const work = {
+      character: { id: 'local-character' },
+      blob: new Blob([wav], {type:'audio/wav'}),
+      song: { title: '由通話帶來', lines: [{ text: 'private-words' }] },
+      source: 'local',
+      rights: { origin: 'local-score', vocal: 'synth', share: 'private' },
+      res: { mode: 'hum', score, prefs: { bpm: 98, shift: 1, singStyle: 'soft' } },
+    };
+    await YWSing.keep(work, true);
+    await YWSing.keep({ ...work, song: { title: '自動版本' } });
+    await YWSing.keep({ ...work, song: { title: '雲端版本' }, source: 'online' }, true);
+    return (await YWSing.rehearsal()).map(x => x.title);
+  });
+  assert.deepEqual(titles, ['由通話帶來']);
+  await click(p, '歌單');
+  await click(p, '從角色歌本選曲');
+  await click(p, '由通話帶來');
+  const sel = name => dlg(p).getByLabel(name, { exact: true });
+  assert.equal(await sel('聲部').inputValue(), 'alternate');
+  assert.equal(await sel('導唱速度').inputValue(), '98');
+  assert.equal(await sel('導唱升降調').inputValue(), '1');
+  assert.equal(await sel('唱法').inputValue(), 'soft');
+  await sel('導唱升降調').press('ArrowRight');
+  await sel('導唱速度').press('ArrowRight');
+  await shot(p, 'ktv-setup');
+  await click(p, '合成並加入歌單');
+  await visible(p, '由通話帶來');
+  assert.match(await p.locator('.st-ktv').innerText(), /輪流接唱 · 99 BPM · \+2 半音/);
+  await click(p, '自己試聽');
+  await p.locator('.st-ktv-lyric').filter({ hasText: '換你唱' }).waitFor({ timeout: 8000 });
+  await shot(p, 'ktv-alternate');
+  assert.equal((await voiceCount(p)).opened, 0);
+  assert.equal(wire.some(x => x.includes('"packets"')), false);
+  await click(p, '停止');
+  await click(p, '歌單');
+  await click(p, '移除第 2 首');
+  await dlg(p).getByRole('button', { name: '關閉', exact: true }).click();
+  await visible(p, '星光練習曲 · 1');
+}
 const peer = (p, where = '.st-seat') =>
   p
     .locator('button' + where)
@@ -107,6 +161,7 @@ try {
     await shot(B, 'private-ktv');
     await click(B, '停止');
     await testLocalLyrics(B);
+    await testScoreTransfer(B);
     // Silence only this fixture's microphone before the mix. A decoded
     // non-silent frame at A can now only be the explicitly played track.
     await B.evaluate(() => {
@@ -180,6 +235,10 @@ try {
       wire.some(
         (s) =>
           s.includes('星光練習曲') ||
+          s.includes('由通話帶來') ||
+          s.includes('private-words') ||
+          s.includes('local-character') ||
+          s.includes('local-score') ||
           s.includes('audio/wav') ||
           s.includes('WARMTH KTV') ||
           s.includes('local-caption') ||

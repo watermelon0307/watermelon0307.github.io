@@ -31,6 +31,17 @@ async function musicType(file) {
   return '';
 }
 const source = new URL('../../call-score.js', import.meta.url);
+const localBook = () => {
+  try {
+    return window.top.YWSing?.rehearsal;
+  } catch {
+    return undefined;
+  }
+};
+const parts = { solo: '無詞清唱', duet: '導唱、和聲與伴奏', band: '只留伴奏', alternate: '輪流接唱' };
+const styles = { natural: '自然', soft: '柔和', bright: '活潑', ballad: '抒情', bold: '有力' };
+const adjust = (v, lo, hi, fallback) =>
+  Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;
 export function karaoke({ sheet, close, valid }, mixer) {
   let active = true,
     track,
@@ -99,12 +110,15 @@ export function karaoke({ sheet, close, valid }, mixer) {
     if (playing && Number.isFinite(length) && length > 0) track.duration = length;
     counter.textContent = track ? clock(where) + ' / ' + (length ? clock(length) : '–:–') : '';
     cursor.value = length ? Math.min(1, where / length) : 0;
-    const target = track?.score && playing ? guide(track.score, track.bpm, where) : null;
+    const target = track?.score && playing ? guide(track.score, track.bpm, where, track.shift) : null;
     const line = track?.lines?.findLast((x) => x.start <= where);
-    const label = target ? '第 ' + target.bar + ' 小節　' + target.beat + ' 拍 · ' + target.label : line?.text;
+    const alternate = track?.part === 'alternate';
+    const myTurn = target && target.bar % 2 === 0;
+    const cue = alternate ? (myTurn ? '換你唱 · ' : '聽導唱 · ') : '';
+    const label = target ? cue + '第 ' + target.bar + ' 小節　' + target.beat + ' 拍 · ' + target.label : line?.text;
     lyric.textContent = playing ? label || '♪' : result || '';
     lyric.hidden = !lyric.textContent;
-    updateMeter(target);
+    updateMeter(alternate && !myTurn ? null : target);
   }
   function refresh() {
     if (!live()) return;
@@ -142,7 +156,7 @@ export function karaoke({ sheet, close, valid }, mixer) {
         );
       controls.append(action('sliders-horizontal', '伴奏設定', settings));
     }
-    tools.append(soft('歌單', playlist, 'list-music'), soft('合成導唱', compose, 'music-2'));
+    tools.append(soft('歌單', playlist, 'list-music'), soft('合成導唱', () => compose(), 'music-2'));
     if (mixer.canShare) tools.append(quiet(reader ? '關閉音準' : '練習音準', tune, 'mic'));
   }
   function halt(pause = false) {
@@ -264,6 +278,8 @@ export function karaoke({ sheet, close, valid }, mixer) {
         }),
       );
     }
+    if (item.score)
+      cfg.append(soft('改編成另一版', () => compose(item), 'music-2'));
     if (!item.score) {
       const file = el('input', 'field');
       file.type = 'file';
@@ -333,6 +349,7 @@ export function karaoke({ sheet, close, valid }, mixer) {
       field('加入自己的音檔', file),
       note('限原創或已授權作品。每首最多 25 MB，可暫放 8 首。只有按下分享並確認後，全房才會聽見。'),
     );
+    if (localBook()) list.append(soft('從角色歌本選曲', () => book(list), 'book-open'));
     for (const [index, item] of queue.entries()) {
       const idx = index + 1;
       const pick = quiet(
@@ -364,28 +381,91 @@ export function karaoke({ sheet, close, valid }, mixer) {
     }
     sheet('我的歌單', [list]);
   }
+  async function book(container) {
+    if (!live() || !container.isConnected) return;
+    if (queue.length >= 8) return toast('歌單已滿，請先移除一首。');
+    const choices = div('st-content', note('只顯示你在通話中收藏的本機哼唱。旋律會重新合成，不會傳送角色、歌名或歌本。'));
+    const msg = note('正在讀取這台裝置的歌本…');
+    choices.append(msg);
+    sheet('通話旋律', [choices]);
+    const present = () => live() && choices.isConnected;
+    try {
+      const read = localBook();
+      const items = await read();
+      if (!present()) return;
+      if (!items.length) {
+        msg.textContent = '還沒有收藏。可以先在通話的「唱歌」裡收藏本機哼唱。';
+        return;
+      }
+      msg.remove();
+      let first = 0;
+      const more = quiet('更多旋律', add, 'chevron-down');
+      function add() {
+        more.remove();
+        for (const row of items.slice(first, first + 20)) {
+          const pick = soft(row.title, async () => {
+            if (!present() || work || read !== localBook()) return;
+            pick.disabled = true;
+            try {
+              const track = await read(row.id);
+              if (!present() || read !== localBook()) return;
+              if (!track) return toast('這首旋律已移除，請重新選擇。');
+              compose(track);
+            } catch {
+              if (present()) toast('這次沒有讀到旋律，請重試。');
+            } finally {
+              pick.disabled = false;
+            }
+          }, 'music-2');
+          pick.classList.add('grow');
+          choices.append(bar(pick, small(adjust(row.bpm, 55, 175, 90) + ' BPM')));
+        }
+        first += 20;
+        if (first < items.length) choices.append(more);
+      }
+      add();
+    } catch {
+      if (present()) msg.textContent = '未能讀取歌本。請確認這台裝置已允許儲存。';
+    }
+  }
   function finishWork() {
     clearTimeout(limit);
     work?.terminate();
     work = null;
   }
-  function compose() {
+  function compose(preset) {
     if (work) return toast('正在合成。');
     if (queue.length >= 8) return toast('歌單已滿，請先移除一首。');
-    let bpm = 90,
-      part = 'duet',
-      style = 'natural';
+    const saved = preset?.prefs || {};
+    let bpm = adjust(saved.bpm, 55, 175, 90),
+      shift = adjust(saved.shift, -12, 12, 0),
+      part = preset?.part || (preset ? 'alternate' : 'duet'),
+      style = Object.hasOwn(styles, saved.singStyle) ? saved.singStyle : 'natural';
+    const signed = () => (shift > 0 ? '+' : '') + shift + ' 半音';
+    const key = el('output', '', signed());
+    const pitch = range('導唱升降調', shift, (v) => {
+      shift = v;
+      key.textContent = signed();
+    });
+    pitch.min = -12;
+    pitch.max = 12;
+    pitch.value = shift;
     const shown = el('output', '', bpm + ' BPM');
     const tempo = range('導唱速度', bpm, (v) => {
       bpm = v;
       shown.textContent = v + ' BPM';
     });
-    tempo.min = 60;
-    tempo.max = 150;
-    tempo.value = 90;
+    tempo.min = 55;
+    tempo.max = 175;
+    tempo.value = bpm;
     const create = () => {
       if (!live() || work) return;
-      const worker = (work = new Worker(source, { name: 'warmth-ktv' }));
+      let worker;
+      try {
+        worker = work = new Worker(source, { name: 'warmth-ktv' });
+      } catch {
+        return toast('這台裝置未能開啟本機合成。');
+      }
       close();
       toast('本機合成中…');
       const fail = () => {
@@ -401,11 +481,13 @@ export function karaoke({ sheet, close, valid }, mixer) {
         }
         finishWork();
         if (!live() || queue.length >= 8) return;
-        const partName = part === 'solo' ? '清唱' : part === 'band' ? '伴奏' : '合聲';
         const item = {
-          title: '星光練習曲 · ' + (queue.length + 1),
-          info: '合成' + partName + ' · ' + bpm + ' BPM',
+          title: preset?.title || '星光練習曲 · ' + (queue.length + 1),
+          info: (part === 'duet' ? '合聲' : parts[part]) + ' · ' + bpm + ' BPM' + (shift ? ' · ' + signed() : ''),
           bpm,
+          shift,
+          part,
+          prefs: data.prefs,
           duration: data.timeline.total,
           score: data.score,
           blob: new Blob([data.wav], { type: 'audio/wav' }),
@@ -418,15 +500,17 @@ export function karaoke({ sheet, close, valid }, mixer) {
       worker.onerror = fail;
       limit = setTimeout(fail, 16000);
       worker.postMessage({
+        score: preset?.score,
         seed: crypto.getRandomValues(new Uint32Array(1))[0],
         prefs: {
           bpm,
-          shift: 0,
-          vibrato: 38,
-          breath: 15,
-          feeling: 70,
+          shift,
+          alternate: part === 'alternate',
+          vibrato: adjust(saved.vibrato, 0, 100, 38),
+          breath: adjust(saved.breath, 0, 100, 15),
+          feeling: adjust(saved.feeling, 0, 100, 70),
           singStyle: style,
-          room: 12,
+          room: adjust(saved.room, 0, 100, 12),
           lead: part === 'band' ? 0 : 80,
           backing: part === 'solo' ? 0 : 80,
           harmony: part === 'duet' ? 54 : 0,
@@ -436,16 +520,12 @@ export function karaoke({ sheet, close, valid }, mixer) {
     sheet('合成導唱', [
       div(
         'st-content',
-        note('以本機音源產生四小節無詞旋律，沒有使用真人或角色錄音。'),
+        note(preset ? '改編「' + preset.title + '」，保留原曲。' : '本機合成四小節無詞旋律，不使用真人或角色錄音。'),
         field(
           '聲部',
           drop(
             '聲部',
-            [
-              ['solo', '無詞清唱'],
-              ['duet', '導唱、和聲與伴奏'],
-              ['band', '只留伴奏'],
-            ],
+            Object.entries(parts),
             part,
             (v) => (part = v),
           ),
@@ -454,18 +534,16 @@ export function karaoke({ sheet, close, valid }, mixer) {
           '唱法',
           drop(
             '唱法',
-            [
-              ['natural', '自然'],
-              ['soft', '柔和'],
-              ['bright', '活潑'],
-              ['ballad', '抒情'],
-            ],
+            Object.entries(styles),
             style,
             (v) => (style = v),
           ),
         ),
         bar(el('b', '', '速度'), span('grow'), shown),
         tempo,
+        bar(el('b', '', '升降調'), span('grow'), key),
+        pitch,
+        note('輪流接唱時，第 1、3 小節聽導唱，第 2、4 小節由你唱。'),
         primary('合成並加入歌單', create, 'music-2'),
       ),
     ]);

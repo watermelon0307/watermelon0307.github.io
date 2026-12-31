@@ -652,6 +652,42 @@
       };
     });
   }
+  // The room may read a score only after the owner opens the picker.
+  // Exclude automatic saves, the old song library and every vocal take.
+  // In particular no role, lyrics, voice IDs or audio cross this boundary.
+  function rehearsal(id) {
+    const allowed=s=>s?.pinned===true&&s.mode==='hum'&&s.source==='local'&&
+      s.rights?.origin==='local-score'&&s.rights.vocal==='synth'&&s.rights.share==='private'&&
+      Array.isArray(s.score?.notes)&&s.score.notes.length>0&&s.score.notes.length<=32;
+    const summary=s=>({id:s.id,title:String(s.title||'星光小調').slice(0,50),bpm:s.prefs?.bpm});
+    if(!songOwner())return Promise.resolve(id?null:[]);
+    return transaction(false,(store,finish)=>{
+      if(id) {
+        const req=store.get(id);
+        req.onsuccess=()=>{
+          const s=req.result;
+          if(!songOwner()||!allowed(s))return finish(null);
+          const notes=s.score.notes.map(n=>({
+            tick:n.tick,duration:n.duration,pitch:n.pitch,lower:n.lower,bass:n.bass,
+            strength:n.strength,rests:n.rests,levels:n.levels?.slice(0,3)
+          }));
+          const prefs={};
+          for(const k of ['bpm','shift','singStyle','lead','backing','harmony','vibrato','breath','feeling','room'])
+            prefs[k]=s.prefs?.[k];
+          finish({...summary(s),score:{seed:s.score.seed,notes},prefs});
+        };
+        return;
+      }
+      const list=[];
+      const req=store.openCursor(null,'prev');
+      req.onsuccess=()=>{
+        const cursor=req.result;
+        if(!cursor||!songOwner())return finish(songOwner()?list:[]);
+        if(allowed(cursor.value))list.push(summary(cursor.value));
+        cursor.continue();
+      };
+    });
+  }
   function dbAll(charId){return library(charId,true).catch(()=>[]);}
   function dbPut(o) {
     return transaction(true,(store,finish)=>{
@@ -1240,7 +1276,7 @@
 
   window.YWSing = {
     open: open, close: close, wants: wants, perform: perform, keep: keep, toPlaylist: toPlaylist,
-    library:library, recall:recall,forget:forgetSong,
+    library:library, rehearsal:rehearsal, recall:recall,forget:forgetSong,
     draft:draft,rights:rights,authorize:authorize,settings: settings, saveSettings: saveSettings, autoSinger: autoSinger, canVoice: canVoice, CHAT_SECS: CHAT_SECS, CALL_SECS: CALL_SECS,
     syllables: syllables, lrc: lrc, zhOf: zhOf, why: function (code) { var w = WHY[code]; return w ? { plain: w[0], fix: w[1], say: w[2] } : null; },
     get state() { return S ? { state: S.state, playing: !!S.playing, needTap: !!S.needTap, mode: S.res ? S.res.mode : S.mode, source: S.source || '', note: S.note || '', time: S.off || 0, title: S.song ? S.song.title : '', take: S.take || 0, takes: S.res && S.res.takes ? S.res.takes.length : 0, fail: S.fail ? { code: S.fail.code, plain: S.fail.plain, fix: S.fail.fix, say: S.fail.say } : null, reading: !!(S.reading || S.readSys), calls: S.calls, ask: S.askText || '' } : null; },

@@ -59,19 +59,22 @@
     for (const n of score.notes) {
       const bar=Math.floor(n.tick/8),start=n.tick*tick;
       const breath=(n.tick+n.duration)%8===0;
+      const answer=p.alternate===true&&bar%2===1;
       const dur=n.duration*tick-Math.min(tick*.42,breath?.126:.014);
       if(!lines[bar]) lines[bar]={start,text:"",end:0};
       const line=lines[bar];
       events.push({line:bar,k:line.text.length,start,dur});
-      line.text+=(n.rests&1||!n.strength||!p.lead)?"·":line.text.length?"唔":"嗯";line.end=start+dur;
+      line.text+=(answer||n.rests&1||!n.strength||!p.lead)?"·":line.text.length?"唔":"嗯";line.end=start+dur;
       const add=(i,pitch,level,offset=0)=>{
         if(!level||n.rests&(1<<i)||!n.strength)return;
         const key=pitch+p.shift;
         voices[i].push({key,start:start+offset,dur:Math.max(.07,dur-offset),
           tick:n.tick,held:n.duration,f:frequency(key),vel:limit(Math.round(level*(n.levels?.[i]??n.strength)/100),1,127)});
       };
-      add(0,n.pitch,p.lead);
-      add(1,n.lower,p.harmony,.012);
+      if(!answer) {
+        add(0,n.pitch,p.lead);
+        add(1,n.lower,p.harmony,.012);
+      }
       add(2,n.bass,p.backing,.002);
     }
     return {voices,timeline:{lines,events,total:32*tick+.2,sync:"beat"}};
