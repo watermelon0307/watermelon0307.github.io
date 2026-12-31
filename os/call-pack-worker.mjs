@@ -184,7 +184,7 @@ export async function createModel(ort,model,words) {
   };
 }
 
-import {cacheName as speechCache,parts as speechParts,key as speechKey,turnFiles,wideFiles} from "./call-pack.mjs";
+import {cacheName as speechCache,parts as speechParts,key as speechKey,turnFiles,wideFiles,soundFiles} from "./call-pack.mjs";
 const speechFiles={cacheName:speechCache,parts:speechParts,key:speechKey};
 
 export async function checked(response,part,notify){
@@ -239,8 +239,38 @@ export async function createLanguageModel(ort,model){
   };
 }
 
-async function boot(install,parallel,turn,wide){
-  const {cacheName,key,parts}=wide?wideFiles:turn?turnFiles:speechFiles;
+// Optional YAMNet (AudioSet 521 class order). Keep just one conservative
+// noise flag. Do not fetch or expose acoustic embeddings, classes or scores.
+export async function createSoundModel(ort,model){
+  const session=await ort.InferenceSession.create(model,{
+    executionProviders:["wasm"],executionMode:"sequential",graphOptimizationLevel:"all",
+    logSeverityLevel:3,enableCpuMemArena:false,enableMemPattern:false
+  });
+  return async pcm=>{
+    if(!(pcm instanceof Int16Array)||!pcm.length||pcm.length>15600)throw Error("pack-input");
+    const values=new Float32Array(15600);
+    for(let i=0;i<pcm.length;i++)values[i]=pcm[i]/32768;
+    const waveform=new ort.Tensor("float32",values,[values.length]);
+    let out;
+    try{
+      out=(await session.run({waveform},["scores"])).scores;
+      const v=out?.data;
+      if(v?.length!==521)throw Error("pack-output");
+      let voice=0,sound=0;
+      for(let i=0;i<v.length;i++){
+        if(!(v[i]>=0&&v[i]<=1))throw Error("pack-output");
+        // Speech, whispers, shouts and singing count against suppression.
+        // Silence alone must never count as evidence of environmental audio.
+        if(i<=12||i>=24&&i<=32)voice=Math.max(voice,v[i]);
+        else if(i!==494)sound=Math.max(sound,v[i]);
+      }
+      return voice<.05&&sound>.30;
+    }finally{values.fill(0);out?.dispose();waveform.dispose();}
+  };
+}
+
+async function boot(install,parallel,turn,wide,sound){
+  const {cacheName,key,parts}=sound?soundFiles:wide?wideFiles:turn?turnFiles:speechFiles;
   const cache=await caches.open(cacheName);
   const files={};
   let seen=0,last=0;
@@ -248,7 +278,7 @@ async function boot(install,parallel,turn,wide){
     let response;
     if(install){
       if(part.name==="runtime"){
-        for(const other of [speechFiles,turnFiles,wideFiles]){
+        for(const other of [speechFiles,turnFiles,wideFiles,soundFiles]){
           if(other.cacheName===cacheName)continue;
           response=await caches.match(other.key("runtime"),{cacheName:other.cacheName});
           if(response)break;
@@ -277,6 +307,7 @@ async function boot(install,parallel,turn,wide){
   ort.env.wasm.wasmPaths={mjs:new URL("../vendor/ort/ort-wasm-simd-threaded.mjs",import.meta.url).href};
   // Only a verified model counts as a candidate for single-thread retry.
   try{
+    if(sound)return await createSoundModel(ort,files.model);
     if(wide){
       return await createLanguageModel(ort,files.model);
     }
@@ -317,8 +348,8 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
     if(!starting&&(data?.install||data?.open)){
       starting=true;
       const install=!!data.install;
-      const turn=data.turn===true,wide=data.wide===true;
-      boot(install,data.parallel===true&&globalThis.crossOriginIsolated===true,turn,wide).then(async fn=>{
+      const turn=data.turn===true,wide=data.wide===true,sound=data.sound===true;
+      boot(install,data.parallel===true&&globalThis.crossOriginIsolated===true,turn,wide,sound).then(async fn=>{
         run=fn;
         let slow=false;
         if(install||data.benchmark){
@@ -326,10 +357,10 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
           // recording. Repeat a slow cold pass to discount JIT startup.
           const sample=async()=>{
             const start=performance.now();
-            await fn(new Int16Array(wide?26240:16000),0);
+            await fn(new Int16Array(sound?15600:wide?26240:16000),0);
             return performance.now()-start;
           };
-          const budget=wide?720:turn?1300:1450;
+          const budget=sound?300:wide?720:turn?1300:1450;
           slow=(await sample())>budget&&(await sample())>budget;
         }
         postMessage({ready:true,slow});

@@ -57,3 +57,38 @@ do
   done
 done
 ```
+
+## 選用的本機環境聲過濾
+
+在「聆聽」按「下載過濾包」，安裝完畢再開啟「過濾短促雜音」。需要保持「非語言聲音」啟用，預設不下載。開啟設定頁和測速都不啟動麥克風。安裝走相同的下載、來源驗證、離線重測和移除流程。
+
+使用 [Google YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet) 的 [社群 ONNX 轉換](https://huggingface.co/bragigmbh/yamnet-onnx/tree/7491847842ee104f8639d82e3b3d9df359bd03a9)，Apache 2.0。原始模型輸出依照 521 個 AudioSet 類別排列。模型佔 16,061,896 位元組，連同與其他包共用的 ORT 執行檔，單獨安裝約 30.9 MB。安裝和讀取時都會檢查檔案長度和 SHA-256。其他功能不需安裝它。
+
+* 在能取得本機 PCM 和分句邊界的 AI 角色通話內，跟著既有的發聲判斷，在短發聲後的停頓分析至多 975 ms 單聲道 16 kHz 語音。每次停頓至多送出一個視窗，沒有待辦佇列。繼續說話時舊結果失效，關麥或掛斷時釋放。畫面沒有音源身分或情緒標籤。
+* Worker 只取 scores。在說話、低語、呼喊、唱歌與哼唱各項分數都低於 0.05，且排除靜音後另有聲音超過 0.30 時，才傳回一個雜音旗標。這兩個數字是測試用的保守界線，沒有校準為機率。單次超過 400 ms 或轉錄判斷已結束就不再等待。兩次過慢後停止使用。安裝時以零值音訊測速，兩次超過 300 ms 則先停用。
+* 旗標只能請系統忽略一段孤立的疑似短促雜音，不能觸發回答、判定某人在場或更改回覆語言。要求等待、恢復、取消、直接呼叫、明確提問、補充更正及等候使用者回答時仍以原有規則為準。它不能阻擋雲端識別器收音或區分不同說話者。安靜或簡短的真正發言仍可能被忽略。
+
+若要在上面的通話測試一併驗證這條路徑，先把此模型放到專案外的測試目錄，然後在執行 `evaluate-device.mjs` 時另加 `DEVICE_SOUND=1`。測試在隔離的瀏覽器中，以本機鏡像走完設定頁下載、測速、勾選、數十段通話輸入、關麥和刪除。下載完模型後鏡像拒絕新的模型請求。測試報表的 `soundChecks` 計入附帶偵測工作的轉錄片段所在錄音，`soundFlags` 則只記下轉錄時已有雜音旗標的錄音。旗標和實際阻止回覆要分開解讀。
+
+```bash
+model=yamnet_wave15600.onnx
+url=https://huggingface.co/bragigmbh/yamnet-onnx/resolve/7491847842ee104f8639d82e3b3d9df359bd03a9
+curl -fL "$url/$model" -o "$PACK/$model"
+echo "eeb6971b50009526c918a324b8816c83b266856830c375cb3181efbce0f727a3  $PACK/$model" | sha256sum -c -
+
+out="$DATA/controls-extra"
+"$py" "$dir/prepare-quiet.py" test "$ESC10" \
+  "$ASCEND/test-00000-of-00001.parquet" "$out" --holdout
+for sound in 0 1
+do
+  for set in noise0 noise1
+  do
+    log="$out/$set-$sound.log"
+    DIALOGUE=1 DEVICE_SOUND="$sound" node "$dir/evaluate-device.mjs" \
+      "$PACK" "$out/$set" > "$log"
+    node "$dir/report-device.mjs" "$log" "$out/$set/turns.json"
+  done
+done
+```
+
+使用 `--holdout` 時，環境聲改用另外的第四折，短人聲不變。重複的短人聲不可計為不同樣本。

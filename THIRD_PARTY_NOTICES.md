@@ -1666,9 +1666,10 @@ These sources are available under [CC BY 4.0](https://creativecommons.org/licens
 
 `os/finder/cmu-en.bin` 取自 [CMU Pronouncing Dictionary](https://www.speech.cs.cmu.edu/cgi-bin/cmudict) 公開的美式英語資料。Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved. [完整授權條文](vendor/cmudict/LICENSE)也附在解壓後的資料開頭。[再製步驟及修改說明](tools/call-vad/dialect/ENGLISH.md)。
 
-## 選用的本機聲音斷句與語言初判
+## 選用的本機聲音斷句、語言初判與環境聲過濾
 
 * [Pipecat Smart Turn v3.2 CPU](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93)，BSD 2-Clause。[版本與測試資料出處](tools/call-vad/dialect/TURN.md)。
 * [SpeechBrain ECAPA-TDNN](https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa/tree/0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9) 和 [krut42 的轉換](https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107/tree/f050aac33e6908a2da7a74f6dde9790b79b69673)，[Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)。保留標籤順序，改用空格分隔。原訓練集為 Jörgen Valk 與 Tanel Alumäe 的 VoxLingua107，IEEE SLT 2021，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[模型出處與對照測試](tools/call-vad/dialect/LANGUAGES.md)。
+* Google [YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet)，Apache License 2.0。採用 [bragigmbh 轉為 ONNX 的 15,600 樣本版本](https://huggingface.co/bragigmbh/yamnet-onnx/tree/7491847842ee104f8639d82e3b3d9df359bd03a9)。本機以 AudioSet 的類別順序判斷環境聲。詳見[限制與驗證方法](tools/call-vad/dialect/NOISE.md)。
 
-以上兩組模型均由使用者選擇後從原站下載。網站未散發訓練錄音。
+以上三組模型均由使用者選擇後從原站下載。網站未散發訓練錄音。

@@ -121,56 +121,61 @@ try{
   await page.evaluate(()=>WarmthCallPanel.open());
   await page.locator('[data-action=pack-remove]').click();
   await page.locator('[data-action=pack-get]').waitFor();
-  // Opening the language controls, or cancelling the optional download,
-  // mustn't fetch the model, use a microphone or opt the user into it.
-  await page.evaluate(()=>{
-    const original=window.Worker,seen=window.workers=[];
-    window.restoreWorker=()=>{window.Worker=original;};
-    window.Worker=class{
-      constructor(){this.posts=[];seen.push(this);}
-      postMessage(data){this.posts.push(data);}
-      terminate(){this.stopped=true;}
-    };
-  });
-  await page.locator("[data-tab=language]").click();
-  const btn=name=>page.locator("[data-action=wide-"+name+"]");
-  await btn("get").waitFor();
-  assert.equal(await page.evaluate(()=>workers.length),0);
-  for(const [width,height] of [[320,568],[844,390],[390,844]]){
-    await page.setViewportSize({width,height});
-    assert.ok(await page.locator(".wcp-body").evaluate(b=>b.scrollWidth-b.clientWidth)<2);
-  }
-  const enabled=()=>page.evaluate(async()=>[await local.widePack.installed(),WarmthVoiceSense.settings().wideAudio]);
-  for(const i of [0,1]){
-    await btn("get").click();
-    await page.waitForFunction(k=>workers[k]?.posts.length===1,i);
-    assert.deepEqual(await page.evaluate(k=>workers[k].posts,i),[{install:true,wide:true}]);
-    if(i===0){
-      await btn("cancel").click();
-      await btn("get").waitFor();
-    }else await page.evaluate(()=>WarmthCallPanel.close());
-    await page.waitForFunction(k=>workers[k].stopped,i);
+  // Inspect, cancel twice, explicitly activate, then remove. Opening
+  // either panel may not opt a caller into running an acoustic model.
+  for(const [source,tab] of [["wide","language"],["sound","sense"]]){
+    await page.evaluate(()=>{
+      const original=window.Worker,seen=window.workers=[];
+      window.restoreWorker=()=>{window.Worker=original;};
+      window.Worker=class{
+        constructor(){this.posts=[];seen.push(this);}
+        postMessage(data){this.posts.push(data);}
+        terminate(){this.stopped=true;}
+      };
+      if(!document.querySelector(".wcp-body"))WarmthCallPanel.open();
+    });
+    await page.locator("[data-tab="+tab+"]").click();
+    const btn=name=>page.locator("[data-action="+source+"-"+name+"]");
+    await btn("get").waitFor();
+    assert.equal(await page.evaluate(()=>workers.length),0);
+    for(const [width,height] of [[320,568],[844,390],[390,844]]){
+      await page.setViewportSize({width,height});
+      assert.ok(await page.locator(".wcp-body").evaluate(b=>b.scrollWidth-b.clientWidth)<2);
+    }
+    const enabled=()=>page.evaluate(async key=>[await local[key+"Pack"].installed(),WarmthVoiceSense.settings()[key+"Audio"]],source);
+    for(const i of [0,1]){
+      await btn("get").click();
+      await page.waitForFunction(k=>workers[k]?.posts.length===1,i);
+      assert.deepEqual(await page.evaluate(k=>workers[k].posts,i),[{install:true,[source]:true}]);
+      if(i===0){
+        await btn("cancel").click();
+        await btn("get").waitFor();
+      }else await page.evaluate(()=>WarmthCallPanel.close());
+      await page.waitForFunction(k=>workers[k].stopped,i);
+      assert.deepEqual(await enabled(),[false,false]);
+    }
+    await page.evaluate(async({source,tab})=>{
+      restoreWorker();
+      const f=local[source+"Files"],cache=await caches.open(f.cacheName);
+      for(const name of ["runtime","model","ready"])await cache.put(f.key(name),new Response("fixture"));
+      WarmthCallPanel.open(tab);
+    },{source,tab});
+    const on=k=>page.locator("[data-switch="+k+"]");
+    const toggle=on(source+"Audio");
+    await toggle.click();
+    if(source==="wide"){
+      assert.equal(await on("previewAudio").getAttribute("aria-checked"),"true");
+      await on("previewAudio").click();
+    }else await page.locator("[data-action=reset]").click();
+    assert.equal(await toggle.getAttribute("aria-checked"),"false");
+    await toggle.click();
+    await page.locator("[data-action=apply]").click();
+    assert.deepEqual(await enabled(),[true,true]);
+    await page.evaluate(tab=>WarmthCallPanel.open(tab),tab);
+    await btn("remove").click();await btn("get").waitFor();
+    await page.locator("[data-action=apply]").click();
     assert.deepEqual(await enabled(),[false,false]);
   }
-  await page.evaluate(async()=>{
-    restoreWorker();
-    // Simulate an installed pack. No worker should run via a switch.
-    const f=local.wideFiles,cache=await caches.open(f.cacheName);
-    for(const name of ["runtime","model","ready"])await cache.put(f.key(name),new Response("fixture"));
-    WarmthCallPanel.open("language");
-  });
-  const on=k=>page.locator("[data-switch="+k+"]");
-  await on("wideAudio").click();
-  assert.equal(await on("previewAudio").getAttribute("aria-checked"),"true");
-  await on("previewAudio").click();
-  assert.equal(await on("wideAudio").getAttribute("aria-checked"),"false");
-  await on("wideAudio").click();
-  await page.locator("[data-action=apply]").click();
-  assert.deepEqual(await enabled(),[true,true]);
-  await page.evaluate(()=>WarmthCallPanel.open("language"));
-  await btn("remove").click();await btn("get").waitFor();
-  await page.locator("[data-action=apply]").click();
-  assert.deepEqual(await enabled(),[false,false]);
   const final=await page.evaluate(async()=>{
     WarmthCallPanel.close();
     return {...test,installed:await local.installed(),voice:YWSTT.voice};

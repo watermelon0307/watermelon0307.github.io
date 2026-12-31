@@ -1,7 +1,7 @@
 // One window per live AI microphone. An estimate is handed to ASR as a
 // small, mutable ticket. There is no promise to wait for in a turn decision.
 // This module never requests a device, starts speech, or sends a recording.
-import {turnPack,widePack} from "./call-pack.mjs";
+import {turnPack,widePack,soundPack} from "./call-pack.mjs";
 
 // Shared sampler, never shared audio. Each detector owns its window
 // and can discard it without affecting the other task or the recognizer.
@@ -85,6 +85,32 @@ export class TurnWindow extends SampleWindow{
   }
 }
 
+// A soft veto for brief sounds with strong non-speech evidence. Keep only
+// the most recent 975 ms of PCM. A missing or slow model has no vote.
+// Ticket ownership follows a single pause, also when ASR runs later.
+export class SoundWindow extends SampleWindow{
+  constructor(model){super(model,15600,4000);this.hint=null;}
+  clear(){super.clear();this.hint=null;}
+  observe(quiet,voiced){
+    if(this.closed)return;
+    if(!quiet){this.hint=null;return;}
+    if(this.hint||quiet<80||quiet>260||voiced<140||voiced>1000||this.n<2560||this.model.busy)return;
+    const hint=this.hint={};
+    const at=performance.now();
+    this.model.decode(this.copy(this.n)).then(noise=>{
+      if(this.closed)return;
+      if(performance.now()-at>400){
+        if(++this.slow>=2)this.close();
+      }else if(noise===true)hint.noise=true;
+    }).catch(()=>this.close());
+  }
+  finish(valid){
+    const hit=valid?this.hint:null;
+    this.clear();
+    return hit;
+  }
+}
+
 // Optional SpeechBrain VoxLingua107 acoustic preview. A language label is
 // never an identity, transcription, calibrated probability or reply command.
 const first=1640*16,last=2700*16;
@@ -148,4 +174,5 @@ async function attach(signal,pack,Window){
   return capture;
 }
 export const open=signal=>attach(signal,turnPack,TurnWindow);
+export const openSound=signal=>attach(signal,soundPack,SoundWindow);
 export const openLanguage=signal=>attach(signal,widePack,LanguageWindow);

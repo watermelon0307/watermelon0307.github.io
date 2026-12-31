@@ -83,6 +83,8 @@ if(dialogue) {
   console.log(JSON.stringify({
     playback,n:rows.length,full:rows.length===dialogue.length,sourceMs:rows.reduce((sum,r)=>sum+r.duration,0),
     onsets:rows.filter(r=>r.onsets>0).length,
+    soundChecks:rows.filter(r=>r.results.some(x=>typeof x.filteredSound==="boolean")).length,
+    soundFlags:rows.filter(r=>r.results.some(x=>x.filteredSound===true)).length,
     decoded:rows.filter(r=>r.results.length).length,
     triggered:rows.filter(r=>r.decisions.length).length,
     waiting:rows.filter(r=>r.waiting).length,

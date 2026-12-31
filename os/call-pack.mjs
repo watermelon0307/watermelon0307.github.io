@@ -30,6 +30,9 @@ export const turnFiles=classifier("turn-3.2-cpu-ort1311",{turn:true},8679182,
 export const wideFiles=classifier("vox107-ecapa-int8-ort1311",{wide:true},26602386,
   "https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107/resolve/f050aac33e6908a2da7a74f6dde9790b79b69673/lid-ecapa-voxlingua107.int8.onnx",
   "3f1504000353f1da5015ae0df0bdae8d1fd7064680e45a8c9cb02740d78c4fa9");
+export const soundFiles=classifier("yamnet-15600-ort1311",{sound:true},16061896,
+  "https://huggingface.co/bragigmbh/yamnet-onnx/resolve/7491847842ee104f8639d82e3b3d9df359bd03a9/yamnet_wave15600.onnx",
+  "eeb6971b50009526c918a324b8816c83b266856830c375cb3181efbce0f727a3");
 function controls(files){
   return {
     installed:()=>installed(files),
@@ -41,7 +44,7 @@ function controls(files){
     open:(signal,failed)=>open(signal,failed,files)
   };
 }
-export const turnPack=controls(turnFiles),widePack=controls(wideFiles);
+export const turnPack=controls(turnFiles),widePack=controls(wideFiles),soundPack=controls(soundFiles);
 export function language(id){
   const root=String(id||"auto").replaceAll("_","-").toLowerCase();
   if(/^(?:zh-hk|zh-mo|zh-yue|yue)(?:-|$)/.test(root))return 7;
@@ -76,7 +79,7 @@ let serial=false;
 function modelWorker(variant){
   const make=()=>new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
   // Spoken language previews are disposable and never take a second core.
-  if(variant?.wide||serial||threads()===1)return make();
+  if(variant?.wide||variant?.sound||serial||threads()===1)return make();
   let current,install=false,ready=false;
   // Nested workers can still be blocked by CSP. Only retry initialization
   // from the verified local files; never replay a microphone buffer or
@@ -166,8 +169,8 @@ function reservation(){
   }
   return {take,discard,reserve,attach,opening:0,get occupied(){return !!idle||this.opening>0;}};
 }
-const speechSlot=reservation(),turnSlot=reservation(),wideSlot=reservation();
-const pool=files=>files===turnFiles?turnSlot:files===wideFiles?wideSlot:speechSlot;
+const speechSlot=reservation(),turnSlot=reservation(),wideSlot=reservation(),soundSlot=reservation();
+const pool=files=>files===turnFiles?turnSlot:files===wideFiles?wideSlot:files===soundFiles?soundSlot:speechSlot;
 export async function prepare(signal,files=speechFiles){
   if(!signal||signal.aborted)return;
   const slot=pool(files);

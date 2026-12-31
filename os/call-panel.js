@@ -128,7 +128,7 @@
     const node=panel;
     stopSolo();
     clearInterval(view?.meter);
-    view?.pack?.ctrl?.abort();view?.turn?.ctrl?.abort();view?.wide?.ctrl?.abort();
+    view?.pack?.ctrl?.abort();view?.turn?.ctrl?.abort();view?.wide?.ctrl?.abort();view?.sound?.ctrl?.abort();
     view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();view?.diction?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
@@ -187,23 +187,26 @@
     "pack-timeout":"裝置或網路回應過久，請稍後再試。"
   };
   function packPage(v,source="pack") {
-    const p=v[source],turn=source==="turn",wide=source==="wide";
-    const label=wide?"語音初判包":turn?"聲音斷句包":"五語辨識包";
-    const extra=turn||wide;
+    const p=v[source],turn=source==="turn",wide=source==="wide",sound=source==="sound";
+    const label=sound?"環境聲過濾包":wide?"語音初判包":turn?"聲音斷句包":"五語辨識包";
+    const extra=turn||wide||sound;
     const action=(id,...args)=>button(source+"-"+id,...args);
     const progress=p?.act==="get",installed=p?.ready,failed=p?.error;
     const heading=!p?"正在檢查":p.act==="retest"?"正在測速":p.act==="remove"?"正在移除":progress?p.done===100?"正在驗證":p.done+"%":
-      installed?extra&&p.limited?"暫停使用":"已安裝":wide?"約 41.5 MB":turn?"約 23.5 MB":"約 254 MB";
-    const option=wide?"wideAudio":"turnAudio";
+      installed?extra&&p.limited?"暫停使用":"已安裝":sound?"約 30.9 MB":wide?"約 41.5 MB":turn?"約 23.5 MB":"約 254 MB";
+    const option=source+"Audio";
     let setting="";
     if(extra&&(installed&&!p.limited||v.p[option])){
       const help=!installed?"請先下載。":p.limited?"測速通過後才會使用。":
+        sound?(v.p.nonverbal?"只在開麥時於本機判斷，轉錄仍依通話設定。":"請先開啟非語言聲音。"):
         wide?(!v.p.detect||!v.p.nonverbal||v.p.listen?"暫停使用。需開啟語言與非語言偵測，聆聽設為自動。":"同時啟用語音初判。已有逐字稿時，以文字為準。"):
         v.p.semantic?"僅參考及時的結果，收音時在本機分析。":"請先開啟語意斷句。";
-      setting=check(option,wide?"擴充語音初判":"輔助語意斷句",help);
+      setting=check(option,sound?"過濾短促雜音":wide?"擴充語音初判":"輔助語意斷句",help);
     }
     return title(label,heading)+block(setting+stack(
-      (wide?'<b>VoxLingua107</b><small>SpeechBrain · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107">模型來源</a></small>'+
+      (sound?'<b>YAMNet</b><small>Google · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/bragigmbh/yamnet-onnx">模型來源</a></small>'+
+        '<small>參考最近一秒的聲音，減少雜音引發的回覆。可能漏掉輕聲短答，無法分辨說話者。支援裝置多語、角色語音的 PCM 收音、WebRTC 和 Scribe。</small>':
+        wide?'<b>VoxLingua107</b><small>SpeechBrain · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107">模型來源</a></small>'+
         '<small>通話時在本機聽辨最多 2.7 秒的語音。僅顯示可能的語言，不會增加可轉錄或發聲的語言。擴充包可能把粵語顯示成中文。常講粵語可只開輕量初判。</small>':
         turn?'<b>Smart Turn 3.2</b><small>Pipecat · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/pipecat-ai/smart-turn-v3">模型來源</a></small>'+
         '<small>用最近八秒的語音判斷是否說完。支援裝置多語、角色語音的 PCM 收音、WebRTC 和 Scribe。錄音不留存，轉錄仍依通話設定。</small>':
@@ -213,27 +216,27 @@
         '<small>下載後會用靜音測試速度。離開設定會取消安裝。</small>'+action("cancel","取消下載","close"):
         p?.act==="retest"?action("cancel","取消測速","close"):
         !p||p.act?"":installed?
-          (p.limited?'<small role="status">'+(wide?"測速未通過，將沿用輕量判斷。可在結束通話後重新測速。":turn?"連續兩次測速超過 1.3 秒。通話沿用原本的斷句方式，可稍後離線重新測速。":"此裝置的辨識速度較慢，長句可能超時。建議先用短句試說。")+'</small>':"")+
+          (p.limited?'<small role="status">'+(wide||sound?"測速未通過，將沿用輕量判斷。可在結束通話後重新測速。":turn?"連續兩次測速超過 1.3 秒。通話沿用原本的斷句方式，可稍後離線重新測速。":"此裝置的辨識速度較慢，長句可能超時。建議先用短句試說。")+'</small>':"")+
           '<small>這台裝置的帳號共用。移除不影響聊天與角色資料。</small>'+
           (extra&&!v.inCall&&p.limited?action("retest","重新測速"):"")+
-          (v.inCall?"":action("remove",wide?"移除初判包":turn?"移除斷句包":"移除語音包")):
+          (v.inCall?"":action("remove",sound?"移除過濾包":wide?"移除初判包":turn?"移除斷句包":"移除語音包")):
           '<small>從 Hugging Face 和 jsDelivr 下載，儲存在這個瀏覽器。初次開麥需要時間載入模型。</small>'+
-          action("get",wide?"下載初判包":turn?"下載斷句包":"下載語音包","down",true))
+          action("get",sound?"下載過濾包":wide?"下載初判包":turn?"下載斷句包":"下載語音包","down",true))
     ));
   }
   async function inspectPack(v,source="pack") {
     const checking="checking"+source;
     if(v[source]||v[checking])return;
     v[checking]=true;
-    const turn=source==="turn",wide=source==="wide";
+    const sense=source==="turn"||source==="sound";
     try {
       const pack=await import("./call-pack.mjs");
-      const api=wide?pack.widePack:turn?pack.turnPack:pack;
+      const api=source==="pack"?pack:pack[source+"Pack"];
       const ready=await api.installed();
       v[source]={api,ready,limited:ready&&await api.limited()};
     } catch {v[source]={error:packErrors["pack-support"]};}
     finally {v[checking]=false;}
-    if(v===view&&current()&&(wide?v.tab==="language":turn?v.tab==="sense":v.tab==="call"&&v.engine==="pack"))draw();
+    if(v===view&&current()&&(source==="wide"?v.tab==="language":sense?v.tab==="sense":v.tab==="call"&&v.engine==="pack"))draw();
   }
   async function packAction(action,source="pack") {
     const v=view,p=v[source];
@@ -339,7 +342,7 @@
         (all.length?button("forget","清除節奏紀錄","reset"):""));
     }
     h+=block(stack('<label for="wcp-wake">指定喚醒詞</label><input type="text" id="wcp-wake" autocomplete="off" maxlength="20" data-pref="wake" value="'+esc(p.wake)+'" placeholder="選填"><small>設定後，叫到喚醒詞或角色名字才回覆。暫停與繼續指令始終有效。</small>'));
-    return h+packPage(view,"turn")+note("依轉錄、裝置和可取得的聲音線索判斷，無法保證分離所有背景人聲。沒有建立聲紋。")+button("reset","恢復感知預設","reset");
+    return h+packPage(view,"turn")+packPage(view,"sound")+note("依轉錄、裝置和可取得的聲音線索判斷，無法保證分離所有背景人聲。沒有建立聲紋。")+button("reset","恢復感知預設","reset");
   }
   function languagePage() {
     const p=view.p,l=L(),list=l.catalogue;
@@ -980,7 +983,7 @@
     body.scrollTop=scroll;
     if(tab==="call"&&view.inCall) watchDevices();
     if(tab==="call"&&view.engine==="pack"&&!view.pack)inspectPack(view);
-    if(tab==="sense"&&!view.turn)inspectPack(view,"turn");
+    if(tab==="sense"){inspectPack(view,"turn");inspectPack(view,"sound");}
     if(tab==="language"&&!view.wide)inspectPack(view,"wide");
     meter();
   }
@@ -993,7 +996,7 @@
   async function storeChanges(action) {
     const v=view, r=R();
     if (!current()) { close();return; }
-    if(v.pack?.act||v.turn?.act||v.wide?.act)return say("請等語音包處理完成，或先取消下載。");
+    if(v.pack?.act||v.turn?.act||v.wide?.act||v.sound?.act)return say("請等語音包處理完成，或先取消下載。");
     const prefs=V().sanitize(v.p);
     if(v.engine==="pack"&&v.pack?.api&&v.pack.api.language(prefs.listen)==null)
       return say("裝置多語支援華語、粵語、日語、韓語和英語，請在語言分頁調整聆聽語言。");
@@ -1104,7 +1107,7 @@
     } else if (view.tab==="voice") {
       for (const [key,t] of Object.entries(R().defaults)) change(key,t);
     } else {
-      const keys=view.tab==="sense"?[...Object.keys(V().controls),"sensitivity","silent","wake","turnAudio"]:
+      const keys=view.tab==="sense"?[...Object.keys(V().controls),"sensitivity","silent","wake","turnAudio","soundAudio"]:
         ["detect","follow","dialect","yueAudio","previewAudio","wideAudio","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
       for(const key of keys) change(key,V().defaults[key]);
     }
@@ -1152,6 +1155,7 @@
     }
     if(d.action?.startsWith("pack-"))return packAction(d.action.slice(5));
     if(d.action?.startsWith("turn-"))return packAction(d.action.slice(5),"turn");
+    if(d.action?.startsWith("sound-"))return packAction(d.action.slice(6),"sound");
     if(d.action?.startsWith("wide-"))return packAction(d.action.slice(5),"wide");
     if(d.action==="scribe-terms"){
       const v=view,t=v.terms;

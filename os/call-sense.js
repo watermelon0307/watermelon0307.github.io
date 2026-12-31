@@ -32,7 +32,7 @@
   });
   const defaults=Object.freeze({
     semantic:true,prosody:true,patience:true,address:true,expression:false,nonverbal:true,background:true,noise:true,
-    compactVoice:true,resumeTopics:false,turnAudio:false,learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
+    compactVoice:true,resumeTopics:false,turnAudio:false,soundAudio:false,learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
     follow:true,dialect:true,yueAudio:false,previewAudio:false,wideAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
     threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original",localCaptions:false
   });
@@ -300,12 +300,13 @@
   class QuietGate {
     constructor() {this.activity=new LocalActivity();this.overlap=new Overlap();this.reset();}
     reset() {
-      this.turn?.clear();this.wide?.clear();
+      this.turn?.clear();this.wide?.clear();this.sound?.clear();
       this.floor=.0024;this.low=this.previous=1;this.count=0;
       this.score=null;this.activity.reset();this.overlap.reset();this.cue=0;this.missing=7;
     }
     observeTurn(quiet,voiced){
       this.turn?.observe(quiet,voiced);
+      this.sound?.observe(quiet,voiced);
       this.activity.edge(quiet,voiced);
     }
     finishTurn(valid){
@@ -313,29 +314,25 @@
       const hint=this.turn?.finish(valid);
       const more=valid&&this.activity.continuing;
       this.activity.dropEdge();
-      return hint||(more?{continuing:true}:null);
+      const cue=hint||(more?{continuing:true}:null);
+      const sound=this.sound?.finish(valid);
+      // The score from Smart Turn may still be in flight on its own ticket.
+      return sound?Object.assign(cue||{},{sound}):cue;
     }
-    releaseTurn(){
-      this.turnOwner?.abort();
-      this.turnOwner=this.turn=null;
+    release(name){
+      this[name+"Owner"]?.abort();
+      this[name+"Owner"]=this[name]=null;
     }
-    startTurn() {
-      const owner=this.turnOwner=new AbortController();
-      import("./call-turn.mjs").then(mod=>owner.signal.aborted?null:mod.open(owner.signal))
-        .then(capture=>{if(this.turnOwner===owner)this.turn=capture;})
-        .catch(()=>{}); // Absent or damaged download. Never retry on a mic frame.
+    start(name,open){
+      const key=name+"Owner",owner=this[key]=new AbortController();
+      import("./call-turn.mjs").then(m=>owner.signal.aborted?null:m[open](owner.signal))
+        .then(input=>{if(this[key]===owner)this[name]=input;})
+        .catch(()=>{}); // Missing or damaged download. No retry on every mic frame.
     }
-    releaseWide(){
-      this.wideOwner?.abort();
-      this.wideOwner=this.wide=null;
+    close(){
+      this.release("turn");this.release("wide");this.release("sound");
+      this.activity.close();this.score=null;
     }
-    startWide(){
-      const owner=this.wideOwner=new AbortController();
-      import("./call-turn.mjs").then(m=>owner.signal.aborted?null:m.openLanguage(owner.signal))
-        .then(input=>{if(this.wideOwner===owner)this.wide=input;})
-        .catch(()=>{}); // A missing language pack never disables the small preview.
-    }
-    close(){this.releaseTurn();this.releaseWide();this.activity.close();this.score=null;}
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
     get yue(){return this.activity.yue===true;}
     // A brief gap between scores is not evidence of a new speaker.
@@ -346,9 +343,13 @@
     // path independently, without a second local turn detector.
     observe(samples,rate,active,playing,useModel,capture,prefs,session,local=true) {
       if(local&&prefs?.turnAudio&&prefs.semantic){
-        if(!this.turnOwner)this.startTurn();
+        if(!this.turnOwner)this.start("turn","open");
         this.turn?.push(samples,rate,active);
-      }else if(this.turnOwner)this.releaseTurn();
+      }else if(this.turnOwner)this.release("turn");
+      if(local&&useModel&&prefs?.nonverbal&&prefs.soundAudio){
+        if(!this.soundOwner)this.start("sound","openSound");
+        this.sound?.push(samples,rate,active);
+      }else if(this.soundOwner)this.release("sound");
       const auto=useModel&&prefs?.detect!==false&&!prefs?.listen;
       const yue=auto&&prefs?.yueAudio===true&&prefs.dialect!==false;
       const preview=auto&&prefs?.previewAudio===true;
@@ -362,9 +363,9 @@
         this.activity.preview="";
       }
       if(preview&&prefs.wideAudio){
-        if(!this.wideOwner)this.startWide();
+        if(!this.wideOwner)this.start("wide","openLanguage");
         this.wide?.feed(samples,rate,active,playing,session,this.score);
-      }else if(this.wideOwner)this.releaseWide();
+      }else if(this.wideOwner)this.release("wide");
     }
     push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs,session) {
       this.observe(samples,rate,active,playing,useModel,capture,prefs,session);
@@ -502,6 +503,11 @@
     // floor, e.g. after a safety check. Keep silence and explicit waits.
     if (ctx.expectAnswer&&!ctx.paused&&ack
       &&!ctx.speaking&&!meta.continues&&!p.silent&&!(meta.confidence<.32)) return "complete";
+    // The optional acoustic filter can only decline an isolated short turn.
+    // Preserve commands, corrections, direct questions and requested answers.
+    if(p.soundAudio&&p.nonverbal&&meta.turnHint?.sound?.noise===true&&!addressed&&
+       !ctx.expectAnswer&&!ctx.afterQuestion&&!meta.continues&&!repair.test(s)&&
+       !question.test(s)&&!/[?？؟]/.test(t))return "noise";
     // Very short local chunks can contain only a breath plus a low
     // confidence guess. Never infer a turn from that alone. Stop, cancel,
     // an explicit cue or a requested answer still take priority above.

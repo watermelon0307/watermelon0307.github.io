@@ -1046,13 +1046,15 @@
       const warmPack=mode==="pack";
       const warmTurn=pcm&&mode!=="socket"&&pref?.turnAudio&&pref.semantic;
       const warmWide=pcm&&pref?.wideAudio&&pref.previewAudio&&pref.nonverbal&&pref.detect&&!pref.listen;
-      if(warmPack||warmTurn||warmWide) {
+      const warmSound=pcm&&mode!=="socket"&&pref?.soundAudio&&pref.nonverbal;
+      if(warmPack||warmTurn||warmWide||warmSound) {
         // Load an already installed local pack while the call opens. No
         // fetch of model weights, microphone access or transcript here.
         import("./os/call-pack.mjs").then(m=>{
           if(warmPack)m.prepare(signal).catch(()=>{});
           if(warmTurn)m.turnPack.prepare(signal).catch(()=>{});
           if(warmWide)m.widePack.prepare(signal).catch(()=>{});
+          if(warmSound)m.soundPack.prepare(signal).catch(()=>{});
         }).catch(()=>{});
       }
       // 語音偏好可能已更新。相同角色再次接通時也不能沿用上一通的回應。
