@@ -38,6 +38,9 @@
     粤语:"yue-HK",廣東話:"yue-HK",广东话:"yue-HK",臺語:"nan-TW",台灣台語:"nan-TW",闽南语:"nan-CN",客家話:"hak-TW",四川話:"zh-x-sichuan",
     日文:"ja-JP",日语:"ja-JP",日本語:"ja-JP",韓文:"ko-KR",韩语:"ko-KR",한국어:"ko-KR",英文:"en-US",英語:"en-US",英语:"en-US",
     法文:"fr-FR",法语:"fr-FR",西文:"es-ES",西語:"es-ES",德文:"de-DE",德语:"de-DE",義大利文:"it-IT",泰文:"th-TH",越南文:"vi-VN",
+    繁體中文:"zh-TW",繁体中文:"zh-TW",簡中:"zh-CN",简中:"zh-CN",华语:"zh-TW",
+    英式英文:"en-GB",英式英語:"en-GB",美式英文:"en-US",美式英語:"en-US",臺灣台語:"nan-TW",台湾台语:"nan-TW",西班牙文:"es-ES",
+    台灣華語:"zh-TW",台湾华语:"zh-TW",臺灣華語:"zh-TW",国语:"zh-TW",粵文:"yue-HK",韓國語:"ko-KR",標準日語:"ja-JP",
     中国語:"zh-TW",中国语:"zh-TW",韓国語:"ko-KR",日本語で:"ja-JP",중국어:"zh-TW",영어:"en-US",일본어:"ja-JP",広東語:"yue-HK"
   };
   for (const [key,value] of Object.entries(aliases)) if (value) lookup.set(key,value);
@@ -95,6 +98,40 @@
     return null;
   }
 
+  // Resolve *names* pronounced in the command's language. An ISO code
+  // used in a settings payload is not safe to interpret in speech ("use
+  // it", "speak to us"). Lazy, bounded, local-only ICU fallback.
+  const localized=new Map();
+  function spokenName(input,utterance) {
+    const name=input.trim().normalize("NFKC").toLowerCase();
+    if(/^[a-z]{1,3}$/.test(name))return "";
+    const known=locale(input)||locale(name);
+    if(known)return known;
+    const tags=/\p{Script=Hangul}/u.test(utterance)?["ko"]:
+      /[\p{Script=Katakana}\p{Script=Hiragana}]/u.test(utterance)?["ja"]:
+      /\p{Script=Han}/u.test(name)?["zh-Hant","zh-Hans"]:["en"];
+    if(!globalThis.Intl?.DisplayNames)return "";
+    for(const tag of tags) {
+      if(!localized.has(tag)) {
+        const choices=new Map();
+        try {
+          const names=new Intl.DisplayNames(tag,{type:"language",fallback:"none"});
+          for(const id of ids) {
+            if(id.includes("-x-"))continue;
+            for(const code of [root(id),id]) {
+              const label=names.of(code)?.normalize("NFKC").toLowerCase();
+              if(label&&!choices.has(label))choices.set(label,id);
+            }
+          }
+        } catch { /* Fall back to the built-in names on limited browsers. */ }
+        localized.set(tag,choices);
+      }
+      const hit=localized.get(tag).get(name);
+      if(hit)return hit;
+    }
+    return "";
+  }
+
   // Only direct commands, never the words inside quotes, questions about a
   // phrase, song title, transcription, or an arbitrary generated instruction.
   function command(input) {
@@ -108,11 +145,17 @@
     const s=(clauses.at(-1)||"").replace(/[?？!！。,，.、\s]+$/u,"");
     if (!s || s.length>240 || /^(?:不要|別|别|請勿|请勿|don't |do not |never )/i.test(s)) return "";
     if (/^(?:(?:好[了吧]?|不用了|那|請|请|現在|现在)[ ,，]*){0,4}(?:(?:恢[復复]|改回|回到|切[換换](?:回|到|成)?|解除|開啟|开启)(?:自[動动](?:跟[隨随]|切[換换])?|[語语]言[鎖锁]定)|[跟随隨]我[說说]的[語语]言|(?:switch (?:back )?to |resume |use )?(?:auto(?:matic)?(?: ?follow)?|my language)|自動(?:切替|に戻して)|자동으로 돌아가)$/iu.test(s)) return "auto";
-    const m=s.match(/^(?:(?:接下[來来]|之[後后]|以[後后]|今天|從現在開始|从现在开始|我[們们]|繼續|继续|麻煩你?|請你?|请你?|你|可以|能不能|可不可以|好了|好|改成|[改換换](?=用)|[換换]成|切[換换]到|都|先)[,，\s]*){0,6}(?:用|[講讲說说]|[跟和]我[說说講讲])\s*([\p{L}（）]{1,15}?)(?:[來来])?(?:(?:跟我|和我|[來来]|繼續|继续)?(?:回答|回[覆复]|[說说]話|[讲講]話|聊天|[說说]|[聊講讲])(?:我(?:的(?:所有)?[問问][題题])?|吧|好嗎|好吗|可以嗎|可以吗|就好|呀|啊|啦)?)?(?:吧|好[嗎吗]|可以[嗎吗]|[嗎吗])?$/u)
-      ||s.match(/^(?:(?:from now on|can you|could you|please|let's)[, ]+){0,3}(?:(?:reply|respond|answer|talk|speak|chat)(?: to me)?(?: in)?|switch to|use) ([a-z ]{2,28}?)(?: please| from now on| now)?$/u)
+    if(/^(?:請|请|那|可以)?(?:(?:跟[隨随]|依照|跟著|跟着)我[說说]的[語语]言(?:回答|回[覆复])?|(?:請|请)?(?:切[換换]回|切回|回到)自[動动]跟[隨随]|(?:please )?(?:(?:switch|go) back to auto(?:[- ]?follow)?|follow my language(?: again)?)|自動(?:追従|切り替え)に戻して(?:ください)?|자동으로\s*전환해\s*줘)$/u.test(s))return "auto";
+    const m=s.match(/^(?:(?:接下[來来]|之[後后]|[現现]在|以[後后]|[請请]你?|幫我|帮我|你|我們|我们|先|那|好[了呀]?|可以)[,，\s]*){0,5}(?:切[換换](?:回|到|成)?|[改換换](?:成|回)|換個|换个)\s*([\p{L}（）]{1,15}?)(?:[來来])?(?:回答我?|回[覆复]我?|[講讲說说]話|[講讲說说]话|聊天|講|說|讲|说)?(?:吧|好[嗎吗]|可以[嗎吗]|[嗎吗]|啦|啊)?$/u)
+      ||s.match(/^(?:(?:由而家開始|之後|唔該你?|麻煩你?|可唔可以)[,，\s]*){0,3}(?:改用|轉用|轉做|用|講)(\p{L}{1,14}?)(?:答我|覆我|同我講嘢|傾偈)(?:呀|啊|啦|吖)?$/u)
+      ||s.match(/^(?:(?:can we|could we|please|let['’]s|can you)[, ]+){0,2}(?:(?:change|switch|go) (?:back )?to|(?:keep |continue )?(?:talking|speaking|chatting) in|answer me in) ([\p{Script=Latin} \-]{2,36}?)(?: please| from now on| now)?$/u)
+      ||s.match(/^(?:これからは?|今から|次から|今後は?)?[、\s]*(\S{2,10}?)(?:に(?:切り替えて|変えて|戻して)|で(?:会話して|返事して))(?:くれる|ください)?$/u)
+      ||s.match(/^(?:지금부터|이제부터|앞으로|오늘은)?\s*(\S{2,10}?)(?:으로|로)\s*(?:말해|대답해|답해|바꿔)\s*(?:줘|주세요|줄래요?)$/u)
+      ||s.match(/^(?:(?:接下[來来]|之[後后]|以[後后]|今天|從現在開始|从现在开始|我[們们]|繼續|继续|麻煩你?|請你?|请你?|你|可以|能不能|可不可以|好了|好|改成|[改換换](?=用)|[換换]成|切[換换]到|都|先)[,，\s]*){0,6}(?:用|[講讲說说]|[跟和]我[說说講讲])\s*([\p{L}（）]{1,15}?)(?:[來来])?(?:(?:跟我|和我|[來来]|繼續|继续)?(?:回答|回[覆复]|[說说]話|[讲講]話|聊天|[說说]|[聊講讲])(?:我(?:的(?:所有)?[問问][題题])?|吧|好嗎|好吗|可以嗎|可以吗|就好|呀|啊|啦)?)?(?:吧|好[嗎吗]|可以[嗎吗]|[嗎吗])?$/u)
+      ||s.match(/^(?:(?:from now on|can you|could you|please|let's)[, ]+){0,3}(?:(?:reply|respond|answer|talk|speak|chat)(?: to me)?(?: in)?|switch to|use) ([\p{Script=Latin} \-]{2,36}?)(?: please| from now on| now)?$/u)
       ||s.match(/^(?:これからは?|今から)?(\S{2,10}?)(?:で(?:答えて|話して|お願い|続けて)(?:くれる|ください)?|にして)$/u)
       ||s.match(/^(\S{2,10}?)(?:으로|로)\s*(?:말해\s*줘|대답해\s*줘|해줘|말해주세요)$/u);
-    return m ? locale(m[1]) : "";
+    return m ? spokenName(m[1],s) : "";
   }
 
   // Locale hints. Whole-word evidence and script boundaries matter more
@@ -289,9 +332,17 @@
       const broad=/^(?:zh(?:[-_]han[st])?|chi|zho|chinese|中文)$/i.test(String(meta.language));
       const regional=broad&&["nan","yue","hak","wuu"].includes(root(candidate))&&
         parts.some(p=>p.dialect===candidate);
+      // Two or three embedded Latin words (product names, currency
+      // codes, etc.) do not turn a Cantonese recording into Mandarin.
+      // Keep every original span. Require evidence from the recognizer,
+      // never just the optional binary Cantonese hint.
+      const borrowed=opts.loans!==false&&root(candidate)==="zh"&&root(recognizer)==="yue"&&
+        probability>=.94&&ratio>=.78&&ratio<1&&(plain.match(/\p{Script=Han}/gu)||[]).length>=5&&
+        parts.every(p=>root(p.locale)==="zh"||p.words>0&&p.words<=2&&latinLanguages.has(root(p.locale)))&&
+        parts.reduce((n,p)=>n+(p.words||0),0)<=3;
       if (regional) {
         score=Math.min(score,probability??1); probability=null;
-      } else if (same || weak&&latinLanguages.has(root(recognizer)) || probability>=.9&&ratio===1&&
+      } else if (same || borrowed || weak&&latinLanguages.has(root(recognizer)) || probability>=.9&&ratio===1&&
           (!candidate || root(candidate)==="zh"&&["ja","yue","hak","nan","wuu","zh"].includes(root(recognizer))
           || ["ar","ru","hi"].includes(root(candidate)) || candidate==="en-US"&&latinLanguages.has(root(recognizer)))) {
         if (!same || !candidate.includes("-x-")&&!["zh-TW","en-US","ja-JP"].includes(recognizer)) candidate=recognizer;

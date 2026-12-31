@@ -106,12 +106,30 @@ assert.deepEqual(Array.from(split.segments,e=>['🎧 我今天 meeting 有夠濟
 for(const [text,id] of [
   ['湊，朝倉湊你在嗎？接下來用日語回答我。','ja-JP'],['How about games? Reply in French.','fr-FR'],
   ['他跟我說。接下來用日語回答我。',''],['請翻譯。接下來用英文。',''],
+  ['請用繁體中文回答我','zh-TW'],['Speak Icelandic','is-IS'],['switch to British English','en-GB'],
+  ['Please use it',''],['talk to us',''],['Could you use my phone?',''],['speak in it',''],
+  ['スウェーデン語で話して','sv-SE'],['오늘은 영어로 말해 줄래?','en-US'],
+  ['換成英文回答我。','en-US'],['接下來切換成台灣華語吧','zh-TW'],['換回粵語','yue-HK'],
+  ['唔該用英文答我啦','en-US'],['請切回自動跟隨','auto'],['Follow my language again','auto'],
+  ['今から韓国語に切り替えてください。','ko-KR'],['지금부터 일본어로 말해 주세요','ja-JP'],
+  ["Let's go back to Mandarin.","zh-TW"],["Could we keep chatting in French now?","fr-FR"],
+  ['把字幕改成日文',''],['請切換語言設定',''],['可以換成英文字幕嗎',''],['將「換回粵語」翻成中文',''],
   ['請改用日語回答我。','ja-JP'],['請說韓文','ko-KR'],['可以用英文回答嗎？','en-US'],
   ['Please switch to Spanish','es-ES'],['英語で話してください','en-US'],['중국어로 대답해 줘','zh-TW'],
   ['請把「用日語回答我」翻成英文',''],['他跟我說用日語回答我',''],['不要用英文回答我',''],
   ['what does "speak Japanese" mean?',''],['「恢復自動跟隨」是什麼？',''],['我平常用日語',''],
   ['用英文怎麼說？',''],['I like to speak French.',''],['請用中文介紹日本語','']
 ]) assert.equal(L.command(text),id,text);
+const yueWords={localModel:true,language:'yue',languageConfidence:.99};
+const codes="搭車可以刷交通卡 IC，也能用 NFC。";
+const withLoans=local().commit(codes,yueWords);
+assert.equal(withLoans.reply,"yue-HK");
+assert.equal(withLoans.evidence,"device");
+assert.ok(withLoans.mixed&&withLoans.segments.some(x=>x.locale==="en-US"));
+for(const option of [{loans:false},{dialect:false}])assert.equal(local(option).commit(codes,yueWords).reply,"zh-TW");
+assert.equal(local().commit(codes,{...yueWords,languageConfidence:.64}).reply,"zh-TW");
+assert.equal(local().commit("明天想去看電影。Please find a film you would like to watch tonight.",yueWords).reply!=="yue-HK",true);
+assert.equal(local().commit("明天想去看電影。換成英文回答我。",yueWords).reply,"en-US");
 const voice=new L.Router(role);
 voice.preview('接下來用日文');
 assert.equal(voice.reply,'zh-TW');
