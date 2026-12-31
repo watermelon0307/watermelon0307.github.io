@@ -96,6 +96,35 @@
     if (S.id===id && S.turnNo===n && typeof callback==="function") S.receipt=callback;
   }
   const turns = [];
+  // A four-bar solo take may own the mic only while voice recognition
+  // and remote audio are both off. Never use the AI/RTC stream as input.
+  let rehearsal=null;
+  function reserveSolo(id,score) {
+    const safe=()=>{
+      const track=musicState();
+      return !!id&&id===S.id&&!!score&&score===track.score&&track.mode==="hum"&&
+        track.rights?.origin==="local-score"&&track.rights.vocal==="synth"&&
+        !S.live&&!S.micOn&&!S.stopListen&&!S.screen&&!S.userVoice&&!S.mutedOutput&&
+        !window.YWSTT?.stream&&!S.leaving&&!S.hangAfter&&!G.on&&!F.playing&&!S.cardSing&&
+        S.phase==="idle"&&!talking()&&!viewHidden&&!document.hidden&&!!callView?.isConnected&&
+        window.YWIdn?.isCurrent?.()!==false;
+    };
+    if(rehearsal||!safe())return;
+    const ctrl=rehearsal=new AbortController();
+    clearIdle();
+    ctrl.signal.addEventListener("abort",()=>{
+      if(rehearsal===ctrl)rehearsal=null;
+    },{once:true});
+    return {
+      signal:ctrl.signal,
+      valid:()=>ctrl===rehearsal&&safe(),
+      release(){
+        if(rehearsal!==ctrl)return;
+        ctrl.abort();
+        if(S.id===id&&S.phase==="idle") {heard();armIdle();}
+      }
+    };
+  }
   let turn = null;
   function mark(k, at) {
     if (!turn || turn.t[k] != null) return;
@@ -151,7 +180,7 @@
   const spoke = () => !!cur || S.said.length > 0;                          // TA 這一輪已經開口了
   const playback = (on) => { try { window.YWSTT && window.YWSTT.playback && window.YWSTT.playback(on); } catch { /* 略過 */ } };
 
-  function setPhase(p) { if (S.phase === p) { paint(); return; } S.phase = p; paint(); ensureLoop(); }
+  function setPhase(p) { if(p!=="idle")rehearsal?.abort(); if (S.phase === p) { paint(); return; } S.phase = p; paint(); ensureLoop(); }
   function paint() {
     const call = callView; if (!call?.isConnected) return;
     const speak = S.phase === "speak", think = S.phase === "think", listening = S.phase === "idle";
@@ -1019,7 +1048,7 @@
   }
   /** 打字送出（通話畫面呼叫）。打出來的話就是說完了，不用再讓模型判斷 */
   function screenTarget() {
-    if(!S.x||!S.id||!S.ch||viewHidden||document.hidden||!callView?.isConnected||
+    if(rehearsal||!S.x||!S.id||!S.ch||viewHidden||document.hidden||!callView?.isConnected||
         window.YWIdn?.isCurrent?.()===false||!navigator.mediaDevices?.getDisplayMedia)return;
     if(S.live) {
       const link=S.live;
@@ -1587,7 +1616,7 @@
     live.start().catch(e=>live.fail(moss?e?.message||"service":"service"));
   }
   function toggleMic(x) {
-    if (!adopt(x)) return;
+    if (rehearsal||!adopt(x)) return;
     unlock(); heard();
     if (S.live) {
       if (!S.live.connected) { stopNative(); x.mic(false); }
@@ -1633,6 +1662,7 @@
   }
   function stop(id) {
     if (id && S.id && id !== S.id) return;
+    rehearsal?.abort();
     clearTimeout(S.mergeT); S.acc = ""; S.cutHeard = null; S.pend = null;
     G.lyr = null; songStop(); songAfterOff(true); G.take=G.options=null; G.song=G.perf=null;G.duck=false;
     stopScreen();stopNative(); stopMic(true); cut(); resetCall(); clearHum();
@@ -2255,7 +2285,7 @@
   function plan() { return T.idlePlan({ night: opt.night(), wait: S.waitMode, stay: S.stay, muted: !S.micOn, pace: opt.pace(), byeMin: opt.byeMin(), sounds: cloudVoice() && opt.idle() }); }
   function armIdle() {
     clearIdle();
-    if (S.deliberate || S.live || G.take?.paused || !T || !S.id || !S.x || S.leaving || S.phase !== "idle" || S.cardSing || G.on || talking()) return;
+    if (rehearsal || S.deliberate || S.live || G.take?.paused || !T || !S.id || !S.x || S.leaving || S.phase !== "idle" || S.cardSing || G.on || talking()) return;
     const p = plan(), k = opt.scale();
     const since = S.quietSince || (S.quietSince = Date.now()), left = (ms) => Math.max(0, ms * k - (Date.now() - since));
     const step = opt.idle() ? p.steps[S.idleStage] : null;
@@ -2450,7 +2480,7 @@
     measure = false;
     if (hidden === viewHidden) return;
     viewHidden = hidden;
-    if (hidden) { stopScreen();cancelAnimationFrame(raf); raf = 0; }
+    if (hidden) { rehearsal?.abort();stopScreen();cancelAnimationFrame(raf); raf = 0; }
     else ensureLoop();
     document.dispatchEvent(new Event("yw:call-visibility"));
   }
@@ -2596,7 +2626,7 @@
       return true;
     },
     gift, speak, send, toggleMic, stop, unlock, splitter, interrupt, sing, view, appearance, track,
-    songStart,songControl,songRecall,get music(){ return musicState(); },
+    songStart,songControl,songRecall,reserveSolo,get music(){ return musicState(); },
     policy(id) { return id&&S.id===id?S.language:null; },
     get preferences() { return S.sense?.prefs||null; },
     get studySignal(){ return S.callController?.signal; },

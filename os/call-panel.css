@@ -181,6 +181,41 @@ dialog.wcp .wcp-roll{position:relative;padding-top:19px;--tick:max(32px, min(6vw
 dialog.wcp .wcp-roll button{flex:0 0 calc(var(--ticks)*var(--tick));background-image:linear-gradient(to top,var(--rule) 1px,transparent 1px),linear-gradient(to right,var(--rule) 1px,transparent 1px);background-size:100% 20%,var(--tick) 100%;background-position:0 0,-1px 0}
 dialog.wcp .wcp-roll button i{left:2px;width:calc(100% - 4px)}
 dialog.wcp .wcp-roll button span{position:absolute;top:-18px;left:4px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--primary)}
+dialog.wcp-take{height:auto;max-height:92dvh;z-index:2}
+dialog.wcp-take .wcp-title [data-take=leave]{font:400 26px/1 var(--wp-sans)}
+dialog.wcp-take [data-name]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:69%}
+dialog.wcp-take .wcp-stage{display:flex;align-items:center;flex-direction:column;gap:3px;padding:10px;border-radius:14px;background:var(--select)}
+dialog.wcp-take [data-target]{font:600 32px/1.25 var(--wp-book);color:var(--primary);font-variant-numeric:tabular-nums}
+dialog.wcp-take [data-heard]{min-height:20px;text-align:center}
+dialog.wcp-take [data-clock]{font-variant-numeric:tabular-nums}
+dialog.wcp-take [type=checkbox]{flex:none;accent-color:var(--primary);width:23px;height:23px}
+dialog.wcp-take [data-consent] label{gap:12px;cursor:pointer}
+dialog.wcp-take progress{width:100%;height:5px;appearance:none;border:0;border-radius:4px;overflow:hidden;accent-color:var(--primary);background:var(--rule)}
+dialog.wcp-take progress::-webkit-progress-bar{background:var(--rule)}
+dialog.wcp-take progress::-webkit-progress-value{background:var(--primary)}
+dialog.wcp-take progress::-moz-progress-bar{background:var(--primary)}
+dialog.wcp-take .wcp-stage svg{display:block;width:100%;height:auto;max-height:64px;fill:none;stroke-linecap:round;margin:3px 0}
+dialog.wcp-take .wcp-divisions{stroke:var(--line);stroke-width:1;stroke-dasharray:2 4}
+dialog.wcp-take .wcp-pitches{stroke:var(--primary);opacity:.48;stroke-width:4}
+dialog.wcp-take{--my-note:#a54d79}
+:is(:root.wk-night dialog.wcp-take,dialog.wcp-take.night){--my-note:#ffb6d8}
+dialog.wcp-take .wcp-points{stroke:var(--my-note);stroke-width:2.5}
+dialog.wcp-take .wcp-key{display:flex;gap:12px;font-size:12px;color:var(--mute)}
+dialog.wcp-take .wcp-key span::before{content:"";display:inline-block;background:var(--primary);height:3px;border-radius:2px;width:13px;vertical-align:middle;margin-inline-end:5px}
+dialog.wcp-take .wcp-key span+span::before{background:var(--my-note)}
+dialog.wcp-take .wcp-beat{stroke:var(--primary);stroke-width:1.5}
+dialog.wcp .wcp-toolbar .wcp-do{background:var(--primary);color:var(--card)}
+dialog.wcp-take .wcp-toolbar{margin-top:8px}
+@media(max-height:690px){
+ dialog.wcp-take .wcp-stage{padding:6px}
+ dialog.wcp-take [data-target]{font-size:22px}
+ dialog.wcp-take .wcp-stage svg{max-height:42px}
+}
+dialog.wcp-take[data-recording] [role=status]::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#d18227;margin-inline-end:7px}
+dialog.wcp-take[data-recording=active] [role=status]::before{background:#db4256}
+dialog.wcp-take [data-take=cancel]{color:var(--ink);border:1px solid var(--line)}
+dialog.wcp-take :disabled{opacity:.56}
+dialog.wcp-take [data-mix]{width:100%}
 dialog.wcp .wcp-latency{border-top:1px solid var(--rule);font-size:14px;padding-bottom:4px}
 dialog.wcp .wcp-latency summary{color:var(--primary);padding:14px 0;cursor:pointer}
 dialog.wcp .wcp-latency small,dialog.wcp .wcp-latency b{display:block;margin:4px 0 12px}

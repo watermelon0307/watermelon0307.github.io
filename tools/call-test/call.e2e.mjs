@@ -264,6 +264,14 @@ async function run() {
     await ctx.close();
     return;
   }
+  if(process.env.CALL_TAKE==="1") {
+    const count=LLM.calls.length;
+    await (await import("./take-panel.mjs")).exercise(p,shot);
+    ok(!errs.length,"獨唱錄音沒有前端錯誤",errs);
+    ok(count===LLM.calls.length,"獨唱不把聲音交給對話模型");
+    await ctx.close();
+    return;
+  }
   if(process.env.CALL_SONG==="1") {
     const count=LLM.calls.length;
     await (await import("./music-panel.mjs")).exercise(p,shot);

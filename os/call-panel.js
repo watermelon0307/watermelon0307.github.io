@@ -129,7 +129,7 @@
     stopSolo();
     clearInterval(view?.meter);
     view?.pack?.ctrl?.abort();
-    view?.study?.();view?.picker?.();view?.notes?.();
+    view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
     node.close?.();node.remove();
@@ -561,6 +561,23 @@
     v.solo=music().audition({mode,score:v.edit,prefs:songPreferences(),index:v.note,lane:v.lane,
       title:v.topic||api.music.name,sink:api.deviceInfo().outId,allowed,done,cache:v.stems});
   }
+  async function soloTake() {
+    const v=view,api=get();
+    if(!v?.inCall||v.take||v.loadingTake||!v.edit||v.origin!==api?.music?.score)return;
+    if(api.state.micOn)return say("請先關閉通話麥克風，再開啟獨唱練習。");
+    if(!api.state.output)return say("請先開啟通話聲音。");
+    if(api.music.active)api.songControl({kind:"pause"});
+    const lease=api.reserveSolo?.(v.id,v.origin);
+    if(!lease)return say("請先停止畫面分享及即時收音，在通話安靜時再試。");
+    v.loadingTake=true;
+    try {
+      const {openTake}=await import("./call-take.mjs");
+      if(!lease.valid()||!canPlay(v)||v.take)return;
+      v.take=openTake({lease,score:v.edit,prefs:songPreferences(),title:v.topic||api.music.name,
+        night:panel.classList.contains("night"),sink:api.deviceInfo().outId,input:api.deviceInfo().inId,done(){v.take=null;}});
+    } catch { if(v===view)say("無法開啟獨唱練習，可改用分軌匯出。"); }
+    finally {v.loadingTake=false;if(!v.take)lease.release();}
+  }
   function playhead(v) {
     if(view!==v||!panel)return;
     if(v.solo&&!canPlay(v,v.solo.mode==="stem"))return stopSolo();
@@ -629,7 +646,8 @@
       command("join","併後拍",!join)+command("undo","復原",!v.undo.length)+'</div>'+
       (p[level]?"":'<small>這條音軌的音量為零，可在下方混音調整。</small>')+
       '<small>切分與併拍會同步調整三軌節奏。併拍保留前一音。</small>'))+
-      button("mix","套用音符與調音","sliders");
+      button("mix","套用音符與調音","sliders")+
+      (v.inCall&&track.rights?.origin==="local-score"?button("solo-take","獨唱練習 · 錄四小節","mic"):"");
   }
   function scoreChange(action,value) {
     const v=view;
@@ -980,6 +998,7 @@
     if(d.action==="clear-metrics"){get()?.clearMetrics?.();draw();say("計時資料已清除");return;}
     if(d.action==="notes") return notes();
     if(d.action==="study") return study();
+    if(d.action==="solo-take") return soloTake();
     if(d.action==="display")return share();
     if(d.action==="end-display"){get()?.stopScreen();draw();return;}
     if(d.recall!=null||d.remove!=null) return libraryClick(d.recall??d.remove,d.remove!=null);
