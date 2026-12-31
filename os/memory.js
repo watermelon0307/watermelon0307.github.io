@@ -316,6 +316,7 @@
       }
       S.ch.roleStamp=h.roleStamp;
       S.ch.data=h.data;
+      S.hallVersion=(S.hallVersion||0)+1;
       S.list = mem.memories.filter(m => m.kind !== 'dream');
       S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null; S.threadStale = !!mem.threadStale; S.bond = mem.bond || null;
       S.profile = Array.isArray(mem.profile) ? mem.profile : []; S.episodes = Array.isArray(mem.episodes) ? mem.episodes : [];
@@ -475,6 +476,7 @@
   function setChar(c, dir, prepared) {
     if (!c) return;
     if (S.cid !== c.id) {
+      window.MMShore?.reset?.();
       window.MM?.cancelObservations?.();
       closeSheet(true);
       window.MM?.invalidateVector?.(true);
@@ -523,6 +525,7 @@
   }
   function render(anim) {
     if (S.revoked) return;
+    if (S.error || S.loading || S.view!=='core') window.MMShore?.leave?.();
     if (S.view !== 'eyes') window.MM?.cancelObservations?.();
     if (view.querySelector('#mvec')) window.MM?.invalidateVector?.();
     clearStageListener();
@@ -2172,6 +2175,7 @@
   window.addEventListener('pagehide',stopReceipt);
   window.addEventListener('pageshow', ev=>{ if(ev.persisted) planRefresh(0); });
   function clearHall() {
+    window.MMShore?.reset?.();
     clearStageListener();
     parkedMode='';
     stopReceipt();

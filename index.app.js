@@ -16200,7 +16200,16 @@ function ywRecallMark(e, msgId, b) {
 }
 // 回看想起了什麼：最近的思路卡片裡「想起了」哪幾條、為什麼。只讀當時真的記下來的，舊卡片沒寫原因就留空。
 function ywRecallLog(e, cid, limit=40) {
-  const db=e.db, rooms=ywDirectRooms(db,cid,true).map(r=>r.id);
+  const db=e.db;
+  // Select only the owner's main-thread switch, using idx_direct_members.
+  // Keep portraits and full settings out of this read. A missing character
+  // and a character without a main thread are different results.
+  const main=db.get(`SELECT (SELECT CASE WHEN json_valid(settings)
+    THEN json_type(settings,'$.think') END FROM conversations
+    WHERE type='direct' AND members=? AND ${ywMainSql}) AS thinking
+    FROM characters WHERE id=?`,JSON.stringify([cid]),cid);
+  if (!main) return null;
+  const rooms=ywDirectRooms(db,cid,true).map(r=>r.id);
   if (!rooms.length) return {list:[],on:true};
   // Read at most one page of row ids per room, then merge those pages.
   // A global ORDER BY over all branches visits every old card before it
@@ -16268,9 +16277,7 @@ function ywRecallLog(e, cid, limit=40) {
       else item.memoryId="";
     }
   }
-  // A read-only history request must not create an empty main conversation.
-  const main=ywMainRow(db,cid,"CASE WHEN json_valid(settings) THEN json_type(settings,'$.think') END AS thinking");
-  return {list,on:main?.thinking!=="false"};
+  return {list,on:main.thinking!=="false"};
 }
 function ywRecallRows(e, id, ids=null, forChat=false, turn=null) {
   if ((ids && !ids.length) || !ywMP(e,id).longTerm) return [];
@@ -45524,9 +45531,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       resident, ...(hall ? { hall: ywMemoryHall(A,actor,d) } : {})
     });
   }), i.get("/api/characters/:id/recalls", (c) => {
+    c.header("Cache-Control","private, no-store");
     if (globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
-    if (!A.db.get("SELECT 1 FROM characters WHERE id=?",c.req.param("id"))) return c.json({error:"找不到角色"},404);
-    return c.json(ywRecallLog(A, c.req.param("id")));
+    const log=ywRecallLog(A,c.req.param("id"));
+    return log ? c.json(log) : c.json({error:"找不到角色"},404);
   }), i.post("/api/characters/:id/memories/review", async (c) => {
     // 待審核的看過了：只改「看過」的時間，內容、範圍、想不想得起來都不變
     const cid = c.req.param("id"), { ids } = await c.req.json().catch(() => null) ?? {};

@@ -102,7 +102,11 @@ await withAngel(async page=>{
       }
     } finally {Object.assign(db,original);}
     const {list,on}=first;
-    const branch=await api('characters/author/recalls');
+    const none=await fetch('/api/characters/missing-reader/recalls');
+    if(none.status!==404 || !/no-store/.test(none.headers.get('cache-control'))) throw Error('Unknown character history');
+    const reply=await fetch('/api/characters/author/recalls');
+    if(!reply.ok || !/no-store/.test(reply.headers.get('cache-control'))) throw Error('Private response was cacheable');
+    const branch=await reply.json();
     if(branch.list.length!==1 || !branch.on) throw Error('Missing branch-only history');
     return {count,samples,on,indexes:[...indexes],rows:list.length,first:list[0],last:list.at(-1)?.id,said:list.slice(0,9).map(m=>m.said),
       privateTitle:JSON.stringify(list).includes('private title'),calls:sim.calls,

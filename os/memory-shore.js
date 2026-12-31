@@ -11,7 +11,9 @@
   'use strict';
   var MM = window.MM; if (!MM || !MM.VIEWS) return;
   var S = MM.S, esc = MM.esc, H = 150, TOP = 0.42;
-  var still = function () { return matchMedia('(prefers-reduced-motion: reduce)').matches || window.WarmthFluid?.policy?.motion === false; };
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const still=()=>reduced.matches || window.WarmthFluid?.policy?.motion===false;
+  let visible=!document.hidden;
   var sh = null, picked = { cid: null, id: null };
 
   // ---------- 海岸線 ----------
@@ -36,7 +38,7 @@
     }
     var m = g.m, t = m.title || m.content;
     el.innerHTML = '<p><small>' + new Date(m.createdAt).getFullYear() + '.' + MM.fmtD(m.createdAt) + (m.pinned ? ' · 收藏' : '') + '</small><b>' + esc(t) + '</b></p><button class="mm-btn pri" data-m="mem" data-id="' + esc(m.id) + '">打開</button>';
-    box.setAttribute('aria-valuenow', sh.grains.indexOf(g) + 1);
+    box.setAttribute('aria-valuenow', g.index + 1);
     box.setAttribute('aria-valuetext', (t.length > 60 ? t.slice(0, 60) + '…' : t) + '，' + MM.fmtFull(m.createdAt));
   }
   function lay(w) {
@@ -47,7 +49,7 @@
       // 時間為主，擠在同一天的用先後順序攤開
       var x = pad + (w - pad * 2) * Math.min(1, Math.max(0, time * 0.35 + rank * 0.65 + (r() - 0.5) * 0.03));
       var y0 = line(x, w, 0) + 17, y = y0 + (H - 12 - y0) * (0.06 + 0.94 * r());
-      return { m: m, x: x, y: y, r: (1.1 + (m.importance || 3) * 0.5) * k, k: MM.category(m), p: r() * 6.28, gold: !!m.pinned };
+      return { index:i, m: m, x: x, y: y, r: (1.1 + (m.importance || 3) * 0.5) * k, k: MM.category(m), p: r() * 6.28, gold: !!m.pinned };
     });
   }
   function grain(g, q, day, a) {
@@ -60,7 +62,10 @@
     g.globalAlpha = 1;
   }
   function paintSand() {
-    var c = sh.back, w = sh.w, day = sh.day, g = c.getContext('2d');
+    const c=sh.back,w=sh.w,day=sh.day;
+    let g;
+    try { g=c.getContext('2d'); } catch {}
+    if (!g) { sh.el.remove(); stop(); return; }
     c.width = w * sh.d; c.height = H * sh.d; g.scale(sh.d, sh.d);
     var s = g.createLinearGradient(0, H * TOP - 10, 0, H);
     (day ? [[0, '#D9CDB8'], [0.3, '#EADFCB'], [1, '#F2EADB']] : [[0, '#1B2236'], [0.35, '#262A3B'], [1, '#1A1C2A']]).forEach(function (x) { s.addColorStop(x[0], x[1]); });
@@ -97,60 +102,155 @@
     if (sh.sel) { var z = sh.sel; g.strokeStyle = day ? '#2F5D93' : '#FFFFFF'; g.lineWidth = 1.6; g.beginPath(); g.arc(z.x, z.y, Math.max(8, z.r + 5), 0, 6.283); g.stroke(); }
   }
   function live() { return sh && sh.el.isConnected; }
-  function loop(ts) {
-    if (!sh) return; sh.raf = 0;
-    if (!live()) { stop(); return; }
-    if (document.hidden || !sh.seen || document.documentElement.matches('.wos-parked,.wos-covered')) return;
-    if (ts - sh.last >= 50) { sh.last = ts; paint(sh.t0 + ts / 1000); }
-    if (!still()) sh.raf = requestAnimationFrame(loop);
+  function cancelDrag() {
+    const down=sh.down;
+    if (!down) return;
+    sh.down=null;
+    if (down.raf) cancelAnimationFrame(down.raf);
+    try {
+      if (sh.box.hasPointerCapture(down.id)) sh.box.releasePointerCapture(down.id);
+    } catch {}
   }
-  function wake() { if (live() && !sh.raf) { sh.last = -1e9; sh.raf = requestAnimationFrame(loop); } }
-  function stop() { if (!sh) return; cancelAnimationFrame(sh.raf); sh.io && sh.io.disconnect(); sh.ro && sh.ro.disconnect(); sh = null; }
+  function pause() {
+    if (!sh) return;
+    clearTimeout(sh.timer);
+    cancelAnimationFrame(sh.raf);
+    sh.timer=sh.raf=sh.next=0;
+    cancelDrag();
+  }
+  function stop() {
+    if (!sh) return;
+    pause();
+    sh.io?.disconnect();
+    sh.ro?.disconnect();
+    sh.back.width=sh.back.height=0;
+    sh=null;
+  }
+  function allowed() {
+    return live() && visible && sh.seen && !document.hidden && sh.w>0 &&
+      !document.documentElement.matches('.wos-parked,.wos-covered');
+  }
+  function loop(ts) {
+    if (!sh) return;
+    sh.raf=0;
+    if (!live()) { stop(); return; }
+    if (!allowed()) return;
+    paint(sh.t0+ts/1000);
+    if (still()) return;
+    // The waves have a 20 fps budget. Keep the phase across frames without
+    // asking a 120 Hz screen for six callbacks to draw one frame.
+    const scene=sh;
+    sh.next=Math.max(sh.next || ts,ts-40)+50;
+    sh.timer=setTimeout(()=>{
+      if (scene!==sh) return;
+      sh.timer=0;
+      if (allowed()) sh.raf=requestAnimationFrame(loop);
+    },Math.max(0,sh.next-performance.now()-8));
+  }
+  function wake() {
+    if (!allowed()) return;
+    clearTimeout(sh.timer);
+    sh.timer=sh.next=0;
+    if (!sh.raf) sh.raf=requestAnimationFrame(loop);
+  }
   function fit() {
-    if (!live()) return;
+    if (!visible || !live()) return;
     var w = Math.round(sh.box.clientWidth); if (!w) return;
     var day = light(); if (w === sh.w && day === sh.day) return;
     sh.w = w; sh.day = day; sh.cv.width = w * sh.d; sh.cv.height = H * sh.d;
     var id = sh.sel ? sh.sel.m.id : picked.cid === S.cid ? picked.id : null;
     sh.grains = lay(w); sh.sel = sh.grains.filter(function (q) { return q.m.id === id; })[0] || null;
     sh.shine = sh.grains.filter(function (q) { return q.gold || q.m.importance >= 4; }).slice(-36);
-    paintSand(); caption(); wake();
+    paintSand();
+    if (sh) { caption(); wake(); }
   }
-  function choose(q) { if (!sh || !q) return; sh.sel = q; picked = { cid: S.cid, id: q.m.id }; caption(); wake(); }
+  function choose(q) { if (!sh || !q || sh.sel===q) return; sh.sel = q; picked = { cid: S.cid, id: q.m.id }; caption(); wake(); }
   function near(e, max) {
-    var b = sh.box.getBoundingClientRect(), k = b.width / sh.w || 1, x = (e.clientX - b.left) / k, y = (e.clientY - b.top) / k, best = null, bd = max * max;
+    const b=sh.box.getBoundingClientRect();
+    if (!b.width || !b.height) return null;
+    const x=(e.clientX-b.left)*sh.w/b.width,y=(e.clientY-b.top)*H/b.height;
+    let best=null,bd=max*max;
     sh.grains.forEach(function (q) { var d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (d < bd) { bd = d; best = q; } });
     return best;
   }
   function mount() {
     stop();
+    // Text history stays usable even when the device has exhausted its
+    // canvas budget or the optional coastal illustration cannot be drawn.
+    loadRecalls();
     var el = document.getElementById('mshore'), box = document.getElementById('mshore-c'); if (!el) return;
-    var cv = box.querySelector('canvas'), g = cv.getContext('2d'); if (!g) { el.remove(); return; }
-    sh = { el: el, box: box, cv: cv, g: g, back: document.createElement('canvas'), d: Math.min(2, window.devicePixelRatio || 1) < 1.5 ? 1.5 : 2, w: 0, day: null, grains: [], shine: [], sel: null, raf: 0, last: -1e9, t0: 3, seen: true };
+    const cv=box.querySelector('canvas');
+    let g;
+    try { g=cv?.getContext('2d'); } catch {}
+    if (!g) { el.remove(); return; }
+    sh = { el: el, box: box, cv: cv, g: g, back: document.createElement('canvas'), d: Math.min(2, window.devicePixelRatio || 1) < 1.5 ? 1.5 : 2, w: 0, day: null, grains: [], shine: [], sel: null, raf: 0, next: 0, timer: 0, t0: 3, seen: true };
+    const scene=sh;
+    function lost() {
+      if (sh!==scene) return;
+      el.remove();
+      stop();
+    }
+    cv.addEventListener('contextlost',lost);
+    sh.back.addEventListener('contextlost',lost);
     fit();
-    if (window.IntersectionObserver) { sh.io = new IntersectionObserver(function (es) { if (!sh) return; sh.seen = es[es.length - 1].isIntersecting; if (sh.seen) wake(); }); sh.io.observe(box); }
-    if (window.ResizeObserver) { sh.ro = new ResizeObserver(function () { fit(); }); sh.ro.observe(box); }
-    var down = null;
-    box.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, drag: false }; });
-    box.addEventListener('pointermove', function (e) { if (!down || !sh) return; if (Math.abs(e.clientX - down.x) > 8) down.drag = true; if (down.drag) choose(near(e, 40)); });
-    box.addEventListener('pointerup', function (e) { if (down && sh && !down.drag) choose(near(e, 30)); down = null; });
-    box.addEventListener('pointercancel', function () { down = null; });
+    if (scene!==sh) return;
+    if (window.IntersectionObserver) {
+      sh.io=new IntersectionObserver(entries=>{
+        if (sh!==scene) return;
+        sh.seen=entries[entries.length-1].isIntersecting;
+        if (sh.seen) wake(); else pause();
+      });
+      sh.io.observe(box);
+    }
+    if (window.ResizeObserver) {
+      sh.ro=new ResizeObserver(()=>{ if (scene===sh) fit(); });
+      sh.ro.observe(box);
+    }
+    box.addEventListener('pointerdown',e=>{
+      if (scene!==sh || !visible || !e.isPrimary || e.button!==0) return;
+      cancelDrag();
+      sh.down={id:e.pointerId,x:e.clientX,y:e.clientY};
+    });
+    box.addEventListener('pointermove',e=>{
+      if (scene!==sh || sh.down?.id!==e.pointerId) return;
+      const down=sh.down;
+      if (!down.drag) {
+        const dx=Math.abs(e.clientX-down.x), dy=Math.abs(e.clientY-down.y);
+        if (Math.max(dx,dy)<=8) return;
+        if (dy>=dx) { sh.down=null; return; }
+        down.drag=true;
+        try { box.setPointerCapture(e.pointerId); } catch {}
+      }
+      // High-rate pens can deliver several samples per frame. Resolve one
+      // hit and draw one caption. Release uses the final contact immediately.
+      down.clientX=e.clientX;
+      down.clientY=e.clientY;
+      if (!down.raf) down.raf=requestAnimationFrame(()=>{
+        if (scene!==sh || sh.down!==down) return;
+        down.raf=0;
+        choose(near(down,40));
+      });
+    });
+    box.addEventListener('pointerup',e=>{
+      if (scene!==sh || sh.down?.id!==e.pointerId) return;
+      const down=sh.down;
+      cancelDrag();
+      if (down.drag || Math.hypot(e.clientX-down.x,e.clientY-down.y)<=8) choose(near(e,down.drag?40:30));
+    });
+    for (const type of ['pointercancel','lostpointercapture']) box.addEventListener(type,e=>{
+      if (sh===scene && sh.down?.id===e.pointerId) cancelDrag();
+    });
     box.addEventListener('keydown', function (e) {
-      if (!sh || !sh.grains.length) return;
-      var i = sh.sel ? sh.grains.indexOf(sh.sel) : sh.grains.length, n = sh.grains.length;
+      if (scene!==sh || !sh.grains.length) return;
+      var i = sh.sel ? sh.sel.index : sh.grains.length, n = sh.grains.length;
       var to = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, Home: 0, End: n - 1, PageUp: i + 10, PageDown: i - 10 }[e.key];
       if (to !== undefined) { e.preventDefault(); choose(sh.grains[Math.max(0, Math.min(n - 1, to))]); }
       else if ((e.key === 'Enter' || e.key === ' ') && sh.sel) { e.preventDefault(); MM.openMem(sh.sel.m.id); }
     });
-    loadRecalls();
   }
-  document.addEventListener('visibilitychange', wake);
-  window.addEventListener('wos:fluid', wake);
-  ['wos:shown', 'wos:uncovered'].forEach(function (n) { document.addEventListener(n, wake); });
-  new MutationObserver(fit).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
   // ---------- 最近想起的 ----------
-  var rc = { cid: null, list: null, on: true, err: false }, turn = 0;
+  let rc={},pending=null;
   function when(t) {
     var d = new Date(t), n = new Date(), day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); }, k = Math.round((day(n) - day(d)) / 864e5);
     var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -158,7 +258,7 @@
   }
   function body() {
     var name = esc(S.ch ? S.ch.name : 'TA');
-    if (rc.cid !== S.cid || (!rc.list && !rc.err)) return '<p class="mm-rcn">讀取中…</p>';
+    if (!permitted() || !matches(rc) || (!rc.list && !rc.err)) return '<p class="mm-rcn">讀取中…</p>';
     if (rc.err) return '<p class="mm-rcn">暫時讀不到。<button class="mm-link" data-m="rc-again">再試一次</button></p>';
     if (!rc.list.length) return '<p class="mm-rcn">' + (rc.on ? '還沒有紀錄。' + name + ' 聊天時想起了什麼，會照時間留在這裡。' : '聊天設定裡的「思路」關著，所以沒有留下想起了什麼的紀錄；' + name + ' 還是會想起來。') + '</p>';
     return '<div class="mm-rcs">' + rc.list.map(function (r) {
@@ -167,17 +267,65 @@
   }
   function recalls() { return '<div class="mm-secthead"><h2>最近想起的</h2></div><div class="mm-rc" id="mrc">' + body() + '</div>'; }
   function fill() { var el = document.getElementById('mrc'); if (el) el.innerHTML = body(); }
+  function permitted() {
+    return !S.revoked && !!S.cid && S.ch?.id===S.cid &&
+      S.owner===window.WOS?.draftOwner?.() && window.WOS?.isCurrentProfile?.()!==false;
+  }
+  function matches(record) {
+    return record && record.cid===S.cid && record.version===S.hallVersion;
+  }
+  function cancelRead() {
+    if (!pending) return;
+    const job=pending;
+    pending=null;
+    clearTimeout(job.timer);
+    job.controller.abort();
+  }
+  function leave() {
+    cancelRead();
+    stop();
+  }
+  function reset() {
+    leave();
+    rc={};
+    picked={cid:null,id:null};
+  }
   function loadRecalls() {
-    var cid = S.cid, me = ++turn; if (!cid) return;
-    if (rc.cid !== cid) rc = { cid: cid, list: null, on: true, err: false };
-    MM.api('/api/characters/' + encodeURIComponent(cid) + '/recalls').then(function (r) {
-      if (me !== turn || cid !== S.cid) return;
-      if (!r || !Array.isArray(r.list)) throw new Error();
-      rc = { cid: cid, list: r.list.filter(function (x) { return x && x.items && x.items.length; }), on: r.on !== false, err: false }; fill();
-    }).catch(function () { if (me !== turn || cid !== S.cid) return; if (!rc.list) { rc.err = true; fill(); } });
+    if (!visible || !permitted() || S.view!=='core' || S.error || S.loading || !document.getElementById('mrc')) return;
+    if (matches(pending)) return;
+    cancelRead();
+    if (matches(rc) && (rc.err || rc.list && performance.now()-rc.at<30000)) return;
+    const job=pending={cid:S.cid,version:S.hallVersion,controller:new AbortController()};
+    rc={cid:job.cid,version:job.version};
+    fill();
+    function settle(data) {
+      if (pending!==job) return;
+      clearTimeout(job.timer);
+      pending=null;
+      if (!visible || !permitted() || !matches(job) || S.view!=='core') return;
+      const rows=data?.list;
+      if (!Array.isArray(rows)) rc.err=true;
+      else {
+        rc.list=rows.filter(row=>row && Array.isArray(row.items) && row.items.length);
+        rc.on=data.on!==false;
+        rc.at=performance.now();
+      }
+      fill();
+    }
+    // An old adapter can complete after abort. Do not let it replace a
+    // newer result, repopulate a hidden view or suppress the retry control.
+    job.timer=setTimeout(()=>{
+      settle(null);
+      job.controller.abort();
+    },20000);
+    try {
+      MM.api('/api/characters/'+encodeURIComponent(job.cid)+'/recalls',{signal:job.controller.signal})
+        .then(settle,()=>settle(null));
+    } catch { settle(null); }
   }
   // 用那一輪的編號找，不用順序：打開的時候剛好多了一輪，也不會標到別條
   function sheet(id) {
+    if (!permitted() || rc.cid!==S.cid) return;
     var r = (rc.list || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
     MM.openSheet('<div class="mm-sk">' + esc(when(r.at)) + '</div><p class="mm-st">' + esc(S.ch.name) + ' 想起了 ' + r.items.length + ' 條</p>' + (r.said ? '<p class="mm-rcsaid">你那時說：「' + esc(r.said) + '」</p>' : '') +
       '<ul class="mm-rcl">' + r.items.map(function (x, n) {
@@ -191,7 +339,7 @@
   }
   function mark(b, verdict) {
     var id = b.getAttribute('data-id'), r = (rc.list || []).filter(function (x) { return x.id === id; })[0], x = r && r.items[+b.getAttribute('data-v')], cid = S.cid; if (!x || b.disabled) return;
-    const here=()=>!S.revoked && S.cid===cid && b.isConnected && MM.ctx().recall===r.id;
+    const here=()=>permitted() && S.cid===cid && b.isConnected && MM.ctx().recall===r.id;
     const row=b.closest('li');
     function saving(on){
       row?.setAttribute('aria-busy',String(on));
@@ -215,7 +363,24 @@
     else return false;
     return true;
   }
-  window.MMShore = { html: html, mount: mount, recalls: recalls, act: act, grains: function () { return sh ? sh.grains.map(function (q) { return { id: q.m.id, x: q.x, y: q.y }; }) : []; } };
+  function visibility(show) {
+    visible=show;
+    if (!show) {
+      pause();
+      cancelRead();
+      return;
+    }
+    if (!permitted() || S.view!=='core' || S.loading || S.error) return;
+    if (live()) { fit(); wake(); }
+    loadRecalls();
+  }
+  if (window.WOS?.onVisibility) window.WOS.onVisibility(visibility);
+  else document.addEventListener('visibilitychange',()=>visibility(!document.hidden));
+  window.addEventListener('wos:discard',reset);
+  window.addEventListener('wos:fluid',wake);
+  reduced.addEventListener?.('change',wake);
+  new MutationObserver(fit).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+  window.MMShore = { leave, reset, html: html, mount: mount, recalls: recalls, act: act, grains: function () { return sh ? sh.grains.map(function (q) { return { id: q.m.id, x: q.x, y: q.y }; }) : []; } };
   // WebKit can finish the account-scoped read before this script arrives.
   // Complete the two slots in place so a selection, form or 3D stage survives.
   var shoreSlot = document.getElementById('mm-wait-shore');

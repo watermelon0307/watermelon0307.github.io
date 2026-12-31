@@ -66,7 +66,7 @@ try{
     assert.equal(hash,sha(bytes));
   }
   const hall=JSON.parse(source.match(/const MEMORY_VIEW_FILES = (\[[^\n]+\]);/)[1]);
-  assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js']);
+  assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js','os/memory-shore.js']);
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);

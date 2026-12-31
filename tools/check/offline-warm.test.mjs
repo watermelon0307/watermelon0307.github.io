@@ -15,7 +15,7 @@ const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODUL
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
 const story=new Map(await Promise.all(JSON.parse(src.match(/const VN_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
-const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js']
+const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js','os/memory-shore.js']
   .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
 const runtime=scope+'os/lib/dc-runtime.js';
 const renderer=await readFile(new URL('../../os/lib/dc-runtime.js',import.meta.url));

@@ -114,7 +114,7 @@ for (const file of [...templateApps.map(name=>'os/'+name+'.dc.html'),'warmth-os.
 const hallFiles=[];
 const hallPage=await readFile(new URL('os/Memory.html',root),'utf8');
 let hallHtml=hallPage;
-for(const name of ['memory.js','memory-vec.js']){
+for(const name of ['memory.js','memory-vec.js','memory-shore.js']){
   const file='os/'+name, page=await readFile(new URL(file,root),'utf8');
   let body=page;
   if(name==='memory.js'){
