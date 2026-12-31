@@ -31,6 +31,62 @@ export async function installed(){
   return keys.has(key("ready"))&&parts.every(p=>keys.has(key(p.name)));
 }
 
+// At most two ORT threads on isolated desktops. Ordinary static serving,
+// mobile webviews and environments with no shared memory stay single.
+// Nothing here changes document headers or reloads the current app.
+export function threads(env=globalThis){
+  const n=env.navigator;
+  if(!env.crossOriginIsolated||!env.SharedArrayBuffer||!(n?.hardwareConcurrency>=4)||
+    n.deviceMemory<4||n.userAgentData?.mobile||/android|iphone|ipad|mobile/i.test(n.userAgent||""))return 1;
+  try {
+    const mem=new env.WebAssembly.Memory({initial:1,maximum:1,shared:true});
+    return mem.buffer instanceof env.SharedArrayBuffer?2:1;
+  } catch{return 1;}
+}
+let serial=false;
+function modelWorker(){
+  const make=()=>new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
+  if(serial||threads()===1)return make();
+  let current,install=false,ready=false;
+  // Nested workers can still be blocked by CSP. Only retry initialization
+  // from the verified local files; never replay a microphone buffer or
+  // restart a download. The controller stays bound to the abort signal.
+  const link={
+    postMessage(message,transfer){
+      if(!ready&&(message.install||message.open)){
+        install=!!message.install;
+        current.postMessage({...message,parallel:true});
+      }else current.postMessage(message,transfer);
+    },
+    terminate(){
+      current?.terminate();
+      current=null;
+    }
+  };
+  function attach(worker,parallel){
+    current=worker;
+    worker.onmessage=e=>{
+      if(current!==worker)return;
+      if(parallel&&!ready&&e.data.retrySerial){
+        serial=true;
+        link.terminate();
+        try{
+          attach(make(),false);
+          current.postMessage({open:true,benchmark:install});
+        }catch{link.onmessage?.({data:{error:"pack-support"}});}
+        return;
+      }
+      if(e.data.ready)ready=true;
+      link.onmessage?.(e);
+    };
+    for(const name of ["onerror","onmessageerror"])worker[name]=e=>{
+      if(current===worker)link[name]?.(e);
+    };
+  }
+  attach(make(),true);
+  return link;
+}
+
 const closed=()=>new DOMException("已取消","AbortError");
 function exclusive(fn){
   return navigator.locks?.request?navigator.locks.request(cacheName,{ifAvailable:true},lock=>{
@@ -81,7 +137,7 @@ export async function prepare(signal){
     return;
   }
   if(opening||!await installed()||opening||idle||signal.aborted)return;
-  const worker=new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
+  const worker=modelWorker();
   reserve(worker,false,signal);
   worker.postMessage({open:true});
 }
@@ -112,7 +168,7 @@ export async function install(signal,progress){
           clearTimeout(timer);
           timer=setTimeout(()=>finish(Error("pack-timeout")),90000);
         };
-        w=new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
+        w=modelWorker();
         signal.addEventListener("abort",cancel,{once:true});
         w.onerror=w.onmessageerror=e=>{e.preventDefault();finish(Error("pack-support"));};
         w.onmessage=({data:m})=>{
@@ -144,7 +200,7 @@ export async function limited(){
   return entry?.headers.get("X-Voice-Pace")==="slow";
 }
 
-// A speculative caption shares the same single-threaded decoder as
+// A speculative caption shares the same decoder as
 // the final. An expensive partial begun just before a short utterance
 // ends makes the caller wait for *both* jobs. Keep a coarse estimate
 // per worker only, based on elapsed work / input duration. Do not
@@ -173,7 +229,7 @@ export async function open(signal,failed){
   }finally{opening--;}
   if(signal.aborted)throw closed();
   const warm=takeIdle();
-  const worker=warm?.worker||new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
+  const worker=warm?.worker||modelWorker();
   const calls=new Map();
   let closedNow=false,counter=0,ready=false,workRate;
   let resolveWarm,rejectWarm;

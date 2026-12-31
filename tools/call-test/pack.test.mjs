@@ -76,3 +76,55 @@ await assert.rejects(checked(new Response("",{status:404}),spec),/pack-fetch/);
 for(const altered of [payload.slice(1),Uint8Array.of(1,2,3,4,5,6),Uint8Array.of(1,2,3,4,6)])
   await assert.rejects(checked(new Response(altered),spec),/pack-hash/);
 console.log("PASS device speech language controls, CTC repeats, nonverbal tags, no emotion output, bounded PCM and pack validation.");
+
+const pkg=await import("../../os/call-pack.mjs");
+const desktop={crossOriginIsolated:true,SharedArrayBuffer,WebAssembly,navigator:{hardwareConcurrency:4,deviceMemory:8}};
+assert.equal(pkg.threads(desktop),2);
+for(const opts of [{crossOriginIsolated:false},{SharedArrayBuffer:null},{WebAssembly:{}},
+  {navigator:{hardwareConcurrency:2}},{navigator:{hardwareConcurrency:16,deviceMemory:2}},
+  {navigator:{hardwareConcurrency:6,userAgent:"Android"}},
+  {navigator:{hardwareConcurrency:8,userAgentData:{mobile:true}}}])
+  assert.equal(pkg.threads({...desktop,...opts}),1);
+
+// Simulate an isolated desktop with local files but a policy that blocks
+// the second WASM thread. An unclaimed worker must not see any audio.
+const workers=[];
+class TestWorker{
+  constructor(){this.posted=[];workers.push(this);}
+  postMessage(m){
+    this.posted.push(m);
+    const reply=m.parallel?{retrySerial:true}:m.open?{ready:true}:{id:m.id,result:{ok:true}};
+    queueMicrotask(()=>this.onmessage?.({data:reply}));
+  }
+  terminate(){this.done=true;}
+}
+const available=["ready",...pkg.parts.map(p=>p.name)].map(t=>({url:pkg.key(t)}));
+const fake={...desktop,Worker:TestWorker,caches:{
+  has:async()=>true,open:async()=>({keys:async()=>available,match:async()=>new Response("test")})
+}};
+const restore=new Map();
+try{
+  for(const [k,v] of Object.entries(fake)){
+    restore.set(k,Object.getOwnPropertyDescriptor(globalThis,k));
+    Object.defineProperty(globalThis,k,{configurable:true,value:v});
+  }
+  const owner=new AbortController();
+  await pkg.prepare(owner.signal);
+  const stream=await pkg.open(owner.signal);
+  assert.equal(workers.length,2);
+  assert.equal(workers[0].done,true);
+  assert.deepEqual(workers[0].posted,[{open:true,parallel:true}]);
+  assert.deepEqual(workers[1].posted,[{open:true,benchmark:false}]);
+  assert.ok((await stream.decode(signal,"zh-TW")).ok);
+  assert.equal(workers[0].posted.length,1);
+  assert.equal(workers[1].posted.length,2);
+  owner.abort();
+  assert.equal(workers[1].done,true);
+  const next=new AbortController();
+  await pkg.open(next.signal);
+  assert.deepEqual(workers[2].posted,[{open:true}]);
+  next.abort();
+}finally{
+  for(const [k,d] of restore)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];
+}
+console.log("PASS isolated desktops, serial fallback before microphone, no re-download or duplicate audio.");

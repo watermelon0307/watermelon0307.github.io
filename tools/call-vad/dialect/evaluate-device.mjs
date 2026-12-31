@@ -24,9 +24,15 @@ const errors=[],downloads=[];
 let offline=false,bench;
 if(process.env.CALL_LOCAL_MODEL&&!dialogue)throw Error("Use the synthetic DIALOGUE=1 set");
 const mic=!!dialogue||process.env.DEVICE_CALL==="1";
+const isolated=process.env.DEVICE_ISOLATED==="1";
+const compare=!mic&&process.env.DEVICE_COMPARE==="1";
 const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-policy=no-user-gesture-required"],{
   firefoxLoopback:process.env.ASR_FIREFOX==="1",persistentWebKit:true,
   serve(req,res,path,type){
+    if(isolated){
+      res.setHeader("Cross-Origin-Opener-Policy","same-origin");
+      res.setHeader("Cross-Origin-Embedder-Policy","require-corp");
+    }
     if(bench&&path.startsWith("test/"))return bench.serve(req,res,path);
     if(path==="api/stt"&&req.method==="GET"){
       // Loading the traditional-script utility also checks availability
@@ -72,6 +78,14 @@ try{
   page.on("pageerror",e=>{errors.push(e.message);console.log("page error",e.message.slice(0,120));});
   page.on('console',m=>{if(m.type()==="error")console.log(m.text().slice(0,120));});
   await page.goto(base+"/probe");
+  if(isolated||compare){
+    const info=await page.evaluate(async()=>{
+      const {threads}=await import("./os/call-pack.mjs");
+      return {isolated:crossOriginIsolated,requested:threads()};
+    });
+    if(isolated)assert.ok(info.isolated);
+    console.log("worker",info);
+  }
   if(process.env.CALL_LOCAL_MODEL){
     const {startBench,measurePlayback}=await import("./measure-voice.mjs");
     bench=await startBench(process.env.CALL_LOCAL_MODEL,page);
@@ -99,8 +113,16 @@ try{
   console.log({init,warm});
   const stats={};
   for(let i=0;i<(mic?0:count);i++){
-    const result=await page.evaluate(async([i,ref])=>{
+    const result=await page.evaluate(async([i,ref,compare])=>{
       const samples=new Int16Array(await (await fetch("/sample"+i)).arrayBuffer());
+      let short;
+      if(compare){
+        const start=performance.now();
+        const clip=await call.decode(samples.slice(16000,48000),"auto");
+        const ms=Math.round(performance.now()-start);
+        const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clip.text));
+        short={ms,language:clip.language,hash:Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,"0")).join("")};
+      }
       const duration=samples.length/16;
       const start=performance.now();
       // Production PCM sends at most 20 seconds plus detector padding.
@@ -112,10 +134,10 @@ try{
       for(const part of slices)results.push(await call.decode(part,"auto"));
       const language=results.every(r=>r.language===results[0].language)?results[0].language:"";
       const chars=results.every(r=>r.text)?results.reduce((n,r)=>n+r.text.length,0):0;
-      return {duration,ms:Math.round(performance.now()-start),language,chars,
+      return {duration,ms:Math.round(performance.now()-start),language,chars,short,
         edit:difference(results.map(x=>x.text).join(""),ref),
         noise:results.some(r=>r.nonverbal),local:results.every(r=>r.localModel),parts:slices.length};
-    },[i,labels[i]]);
+    },[i,labels[i],compare]);
     assert.equal(result.local,true);
     const expected=expect[i%5],row=stats[expected]??={n:0,matched:0,text:0};
     row.n++;row.matched+=Number(expected===result.language);row.text+=Number(!!result.chars);

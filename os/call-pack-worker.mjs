@@ -179,7 +179,7 @@ export async function checked(response,part,notify){
   return bytes;
 }
 
-async function boot(install){
+async function boot(install,parallel){
   const cache=await caches.open(cacheName);
   const files={};
   let seen=0,last=0;
@@ -199,11 +199,17 @@ async function boot(install){
   // A single WASM thread works without cross-origin isolation. Both JS
   // modules are locally hosted. No CDN script or third-party frame runs.
   const {default:ort}=await import("../vendor/ort/ort.wasm.min.mjs");
-  ort.env.wasm.numThreads=1;
+  ort.env.wasm.numThreads=parallel?2:1;
+  if(parallel)ort.env.wasm.initTimeout=12000;
   ort.env.wasm.proxy=false;
   ort.env.wasm.wasmBinary=files.runtime;
   ort.env.wasm.wasmPaths={mjs:new URL("../vendor/ort/ort-wasm-simd-threaded.mjs",import.meta.url).href};
-  return createModel(ort,files.model,new TextDecoder().decode(files.tokens));
+  // Only a verified model counts as a candidate for single-thread retry.
+  try{return await createModel(ort,files.model,new TextDecoder().decode(files.tokens));}
+  catch(e){
+    if(parallel)throw Error("pack-parallel");
+    throw e;
+  }
 }
 
 if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof DedicatedWorkerGlobalScope){
@@ -232,10 +238,10 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
     if(!starting&&(data?.install||data?.open)){
       starting=true;
       const install=!!data.install;
-      boot(install).then(async fn=>{
+      boot(install,data.parallel===true&&globalThis.crossOriginIsolated===true).then(async fn=>{
         run=fn;
         let slow=false;
-        if(install){
+        if(install||data.benchmark){
           // Benchmark synthetic silence during installation, never a
           // recording. Repeat a slow cold pass to discount JIT startup.
           const sample=async()=>{
@@ -246,7 +252,10 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
           slow=(await sample())>1450&&(await sample())>1450;
         }
         postMessage({ready:true,slow});
-      }).catch(e=>error(e,install));
+      }).catch(e=>{
+        if(e.message==="pack-parallel")postMessage({retrySerial:true});
+        else error(e,install);
+      });
     }else if(run&&Number.isSafeInteger(data.id)&&queue.length<2){
       queue.push(data);
       pump();
