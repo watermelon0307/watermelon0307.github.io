@@ -70,10 +70,22 @@
   }
   // Time-bound frame probes. No permanent rAF loop or per-frame storage reads.
   const samples = new Map();
-  let merged=0, reads=0;
+  let merged=0, reads=0, windowsChecked=0, windowsSkipped=0;
+  // Counts only. Never retain the room, cursor, query, result or error.
+  let searchFailures=0, searchTimeouts=0;
+  function searchFailure(timeout) {
+    if (typeof timeout!=='boolean') return;
+    ++searchFailures;
+    if (timeout) ++searchTimeouts;
+  }
+  function countSearchPage(skipped) {
+    if (typeof skipped!=='boolean') return;
+    ++windowsChecked;
+    if (skipped) ++windowsSkipped;
+  }
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
-    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|stt|tts|callReply|messageWrite|call-spoken|call-typed|call-first|call-prepare|queue|job|search-index|search-read|search-drawer|search-inbox|chat-render|stream|navigation|warm|app-ready|home-return|save|input|send-visible|send-entry|reply-batch|reply-prepare|reply-recall-wait|reply-recall-read|reply-recall-rank|reply-visible|home)$/.test(metric)) return;
+    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|stt|tts|callReply|messageWrite|call-spoken|call-typed|call-first|call-prepare|queue|job|search-index|search-scan|search-read|search-drawer|search-inbox|chat-render|stream|navigation|warm|app-ready|home-return|home-frame|save|input|send-visible|send-entry|reply-batch|reply-prepare|reply-recall-wait|reply-recall-read|reply-recall-rank|reply-visible|home)$/.test(metric)) return;
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);
@@ -371,6 +383,8 @@
 
   function snapshot() {
     const out = {reads, merged, tasks:window.WarmthTasks?.snapshot()};
+    if (searchFailures) out.searchWorker={failures:searchFailures,timeouts:searchTimeouts};
+    if (windowsChecked) out.searchPages={checked:windowsChecked,skipped:windowsSkipped};
     reportCalls(out);
     const visit=vitals();
     if (visit.enabled) out.vitals=visit;
@@ -456,7 +470,7 @@
     get tasks(){return window.WarmthTasks;},
     get config(){return config;}, get policy(){return policy;},
     // Animation presets never opt a user back into downloads or a larger cache.
-    preset:mode=>clean({mode, saveData:config.saveData, lowMemory:config.lowMemory}), save, note, read:countRead, sample, snapshot, software,
+    preset:mode=>clean({mode, saveData:config.saveData, lowMemory:config.lowMemory}), save, note, read:countRead, countSearchPage, searchFailure, sample, snapshot, software,
     localCall, taskTime, observeInput, apiResult, modelCall, vitals, setVitals
   });
   apply();

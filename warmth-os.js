@@ -1613,8 +1613,28 @@
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); syncCrumb(); }
   // Only measure an uninterrupted foreground visit. Use one counter, not
   // frame references, route names or per-window visibility listeners.
-  let viewEpoch=0;
-  function begin(backSwipe = false) { ++viewEpoch; if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
+  let viewEpoch=0, homeFrame=null;
+  function nextView() {
+    ++viewEpoch;
+    if (homeFrame!==null) cancelAnimationFrame(homeFrame);
+    homeFrame=null;
+  }
+  // A completed transition can precede the next rendering opportunity by
+  // several frames. Keep the original return metric. Never label the frame
+  // callback as a presented frame or count time spent in a different view.
+  function noteHomeReturn(start,epoch) {
+    const monitor=window.WarmthFluid;
+    if (!monitor?.note) return;
+    monitor.note("home-return",performance.now()-start);
+    if (!window.requestAnimationFrame || !window.cancelAnimationFrame) return;
+    homeFrame=requestAnimationFrame(function afterHomeReturn(){
+      if (epoch!==viewEpoch) return;
+      homeFrame=null;
+      if (!document.hidden && !busy && wins.length===1 && wins[0].ready && wins[0].page==="Home")
+        monitor.note("home-frame",performance.now()-start);
+    });
+  }
+  function begin(backSwipe = false) { nextView(); if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
   function end() { busy = Math.max(0, busy - 1); if (!busy) { releaseTap?.(); moving(false); armTraversal(); syncDream(); const f = queued; queued = null; if (f) f(); else if (resumeAfterMotion) { resumeAfterMotion=false; homeHints(); } } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
@@ -2401,7 +2421,7 @@
     desktopTimer=setTimeout(checkpointDesktop,450);
   }
   function suspendDesktop(){
-    ++viewEpoch;
+    nextView();
     for(const win of tiles)win.finishGesture?.(true);
     checkpointDesktop();
   }
@@ -3902,7 +3922,7 @@
       markTop(); relabel();
       end();
       if (returning && !busy && epoch===viewEpoch && !document.hidden && target===topW())
-        window.WarmthFluid?.note?.("home-return",performance.now()-start);
+        noteHomeReturn(start,epoch);
       if (i === 0 && booted) homeHints();
     }
   }

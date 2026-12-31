@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 export async function verifyLargeSearch(page,cid,baseline,frame) {
   const variant=process.env.SEARCH_VARIANT || 'dense';
-  assert.ok(['dense','sparse','small','picker','handoff'].includes(variant));
+  assert.ok(['dense','sparse','small','blocked','delivery','offline','picker','handoff','previews','stall'].includes(variant));
   await page.evaluate(async ({cid,variant})=>{
     if (variant==='small') {
       if (!WarmthFluid.save({...WarmthFluid.config,lowMemory:true}) || WarmthFluid.policy.preload)
@@ -13,10 +13,15 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
     const db=YWVecMemApp.db;
     const stamp=Date.now();
     db.tx(()=>{
-      db.run(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<100000)
+      // The handoff fixture only needs the worker to switch from text to
+      // blocks, then surrender the complete directory while a query arrives.
+      // Keep the long prefix for its size projection and short records after
+      // that. The picker and dense variants still use 100k full-size rows.
+      const projected=variant==='handoff';
+      db.run(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
         INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,variant,meta)
-        SELECT 'large_'||i,?, 'user','text','第'||i||'則 '||?||i,?+i,0,'{}' FROM seq`,
-        cid,'午後散步去看海。'.repeat(16),stamp);
+        SELECT 'large_'||i,?, 'user','text','第'||i||'則 '||CASE WHEN i<=? THEN ? ELSE '' END||i,?+i,0,'{}' FROM seq`,
+        ['stall','blocked','delivery','offline'].includes(variant)?6000:100000,cid,projected?8192:100000,'午後散步去看海。'.repeat(16),stamp);
       db.run("UPDATE messages SET meta=? WHERE id='large_51001'",JSON.stringify({caption:'靜謐的海',sub:'ＡＢＣＤ'}));
       db.run("UPDATE messages SET meta=? WHERE id='large_27008'",JSON.stringify({recalled:true}));
       db.run("UPDATE messages SET deleted_at=? WHERE id='large_77009'",stamp);
@@ -29,6 +34,9 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
     });
     await __yuwenLocal.flush();
   },{cid,variant});
+  if (['blocked','delivery','offline'].includes(variant)) return verifyFailure(page,cid,variant,baseline);
+  if (variant==='stall') return verifyStall(page,cid,baseline);
+  if (variant==='previews') return (await import('./search-previews.mjs')).verifyPreviews(page,cid,baseline);
   if (variant==='handoff') return verifyPickerHandoff(page,cid);
   if (variant==='picker') return verifyWarmPicker(page,frame,cid,baseline);
   const result=await page.evaluate(async ({cid,baseline,variant})=>{
@@ -177,6 +185,7 @@ async function verifyWarmPicker(page,frame,cid,baseline) {
     if(!baseline) {
       await close();
       assert.equal(await page.evaluate(()=>!!YWVecMemApp.db.raw.searchBlocks),false,'closed unused picker');
+      assert.equal(await page.evaluate(()=>WarmthFluid.snapshot()['search-index']?.n),1);
       prepared=await open();
     }
     const typed=await frame.evaluate(async()=>{
@@ -199,6 +208,7 @@ async function verifyWarmPicker(page,frame,cid,baseline) {
     assert.equal(typed.highlight,'第1則');
     if(baseline)return;
     assert.ok(first.ready && prepared.ready && after.ready,'dense run should prepare compact hints');
+    assert.equal(await page.evaluate(()=>WarmthFluid.snapshot()['search-index']?.n),2);
     assert.ok(first.pages>=190 && prepared.pages>=190);
     assert.equal(after.pages,prepared.pages,'no second scan after preparation');
     assert.equal(after.bytes,prepared.bytes);
@@ -213,6 +223,118 @@ async function verifyWarmPicker(page,frame,cid,baseline) {
   }
 }
 
+// Keep the local database and endpoint real. Only deny the worker. An
+// unavailable module must not be fetched again on every keystroke.
+async function verifyFailure(page,cid,variant,baseline) {
+  const pattern='**/os/chat-search-worker.js*';
+  const reject=route=>route.abort();
+  if (variant==='offline') await page.route(pattern,reject);
+  try {
+    const result=await page.evaluate(async ({cid,variant})=>{
+      const db=YWVecMemApp.db,raw=db.raw,Native=Worker;
+      let attempts=0,at=0;
+      const query=async q=>{
+        const params=new URLSearchParams({q,indexed:'1'});
+        const r=await fetch('/api/conversations/'+encodeURIComponent(cid)+'/search?'+params);
+        if (!r.ok) throw Error('search failed '+r.status);
+        return (await r.json()).map(row=>row.id);
+      };
+      window.Worker=class extends Native {
+        constructor(url,opts) {
+          if(!new URL(url,location.href).pathname.endsWith('/os/chat-search-worker.js')) return new Native(url,opts);
+          ++attempts;
+          if(!at)at=performance.now();
+          if(variant==='blocked') throw new DOMException('Private fixture','SecurityError');
+          super(url,opts);
+        }
+        postMessage(...args) {
+          if (variant==='delivery') throw new DOMException('Private fixture','DataCloneError');
+          return super.postMessage(...args);
+        }
+      };
+      try {
+        const first=await query('第1則');
+        if(raw.chatIndex || raw.searchBlocks || !attempts)throw Error('expected worker failure and release');
+        db.run("UPDATE messages SET content=? WHERE id='large_1'",'復原後的新文字');
+        const fresh=await query('復原後的新文字');
+        const old=await query('第1則');
+        return {first,fresh,old,attempts,elapsed:Math.round(performance.now()-at)};
+      } finally {
+        window.Worker=Native;
+      }
+    },{cid,variant});
+    console.log('Unavailable worker',variant,JSON.stringify(result));
+    if (!baseline) assert.deepEqual(await page.evaluate(()=>WarmthFluid.snapshot().searchWorker),{failures:1,timeouts:0});
+    assert.deepEqual(result.first,['large_1']);
+    assert.deepEqual(result.fresh,['large_1']);
+    assert.deepEqual(result.old,[]);
+    if (!baseline) assert.equal(result.attempts,1,'the next keystroke retried a failed worker');
+    if (!baseline && variant==='blocked') {
+      // Use the real cooldown. No clock override or replacement answers.
+      await page.waitForTimeout(15100);
+      const recovery=await page.evaluate(async cid=>{
+        const r=await fetch('/api/conversations/'+encodeURIComponent(cid)+'/search?'+new URLSearchParams({q:'復原後的新文字',indexed:'1'}));
+        if (!r.ok) throw Error('recovery failed '+r.status);
+        const rows=await r.json(),active=YWVecMemApp.db.raw.chatIndex;
+        return [rows.map(row=>row.id),!!active && !active.closed && active.conversation===cid && active.received>0];
+      },cid);
+      assert.deepEqual(recovery,[['large_1'],true]);
+      console.log('✓ Recovered a working index after cooldown');
+    }
+  } finally {
+    if (variant==='offline') await page.unroute(pattern,reject);
+  }
+}
+
+// Stop delivery to a real Worker. Verify fallback against the local database,
+// including an origin edit. The worker is never supplied synthetic answers.
+async function verifyStall(page,cid,baseline) {
+  const result=await page.evaluate(async cid=>{
+    const db=YWVecMemApp.db, raw=db.raw;
+    let blocked=0, started=0, captured;
+    const post=Worker.prototype.postMessage;
+    const search=async q=>{
+      const t=performance.now();
+      const params=new URLSearchParams({q,indexed:'1'});
+      const r=await fetch('/api/conversations/'+encodeURIComponent(cid)+'/search?'+params);
+      if (!r.ok) throw Error('search failed '+r.status);
+      const rows=await r.json();
+      return {ms:Math.round(performance.now()-t),ids:rows.map(row=>row.id)};
+    };
+    Worker.prototype.postMessage=function(payload,...rest){
+      if (payload?.bounded && payload.buffers) {
+        if(!blocked)started=performance.now();
+        ++blocked;
+        captured=raw.chatIndex;
+        return;
+      }
+      return post.call(this,payload,...rest);
+    };
+    const prep=new AbortController();
+    try {
+      await WarmthSearch.prepare(cid,prep.signal);
+      const first=await search('第1則');
+      const elapsed=Math.round(performance.now()-started);
+      if(!blocked || !captured || !captured.closed || captured.pending.size || raw.chatIndex || raw.searchBlocks)
+        throw Error('unreleased worker after no reply');
+      const held=blocked;
+      db.run("UPDATE messages SET content=? WHERE id='large_1'",'停頓後的修改');
+      const changed=await search('停頓後的修改');
+      const absent=await search('第1則');
+      return {first,changed,absent,elapsed,held,blocked};
+    } finally {
+      Worker.prototype.postMessage=post;
+      prep.abort();
+    }
+  },cid);
+  console.log('Unresponsive search worker',JSON.stringify(result));
+  if (!baseline) assert.deepEqual(await page.evaluate(()=>WarmthFluid.snapshot().searchWorker),{failures:1,timeouts:1});
+  assert.deepEqual(result.first.ids,['large_1']);
+  assert.deepEqual(result.changed.ids,['large_1']);
+  assert.deepEqual(result.absent.ids,[]);
+  if(!baseline)assert.equal(result.blocked,result.held,'do not reopen a stalled worker for the next keystroke');
+}
+
 // Submit while the final directory transfer is held. All pages come from
 // real SQLite and are processed by the same dedicated worker as the UI.
 async function verifyPickerHandoff(page,cid) {
@@ -220,7 +342,9 @@ async function verifyPickerHandoff(page,cid) {
     const db=YWVecMemApp.db, raw=db.raw;
     const post=Worker.prototype.postMessage, read=db.all;
     const log=[];
-    for(const mode of ['single','several','cancel','edit','cover']) {
+    const stats=()=>WarmthFluid.snapshot()['search-index']?.n||0;
+    for(const mode of ['single','several','cancel','edit','cover','disable','data','low']) {
+      const before=stats(),policy=WarmthFluid.config,scans=WarmthFluid.snapshot()['search-scan']?.n||0;
       // Each observed revision must be independent.
       db.run("UPDATE messages SET content=? WHERE id='large_55555'","準備 "+mode);
       const prep=new AbortController(), query=new AbortController();
@@ -240,11 +364,20 @@ async function verifyPickerHandoff(page,cid) {
         const index=raw.chatIndex;
         if (!index || !await Promise.race([gate,index.ready.then(()=>false)]))
           throw Error(mode+' did not reach the directory handoff');
-        if(mode==='edit' || mode==='cover') {
+        const option=({disable:'preload',data:'saveData',low:'lowMemory'})[mode];
+        if(option || mode==='edit' || mode==='cover') {
           if(mode==='edit') db.run("UPDATE messages SET content=? WHERE id='large_55555'",'新版本關鍵字');
-          else prep.abort();
+          else if(option) {
+            if(!WarmthFluid.save({...policy,[option]:option!=='preload'}) || WarmthFluid.policy.preload)
+              throw Error('resource policy not applied');
+          } else prep.abort();
           if(await index.ready || !index.closed || raw.chatIndex || raw.searchBlocks || index.pending.size)
             throw Error(mode+' held a stale directory');
+          if(stats()!==before)throw Error('abandoned index counted as ready');
+          if (option) {
+            await WarmthSearch.prepare(cid,prep.signal);
+            if(raw.chatIndex || raw.searchBlocks)throw Error('prepared despite the resource policy');
+          }
           log.push(mode);
           continue;
         }
@@ -273,8 +406,12 @@ async function verifyPickerHandoff(page,cid) {
         }
         if(selects!==1 || raw.chatIndex || !index.closed || index.pending.size || index.probe)
           throw Error(mode+' stale worker or duplicate full read');
+        if(stats()!==before+(mode==='cancel'?0:1))throw Error(mode+' incorrect indexing sample count '+[before,stats()]);
+        if((WarmthFluid.snapshot()['search-scan']?.n||0)!==scans+(mode==='several'?1:0))
+          throw Error(mode+' counts a one-off scan as another index');
         log.push(mode);
       } finally {
+        if(WarmthFluid.config!==policy)WarmthFluid.save(policy);
         db.all=read;
         Worker.prototype.postMessage=post;
         query.abort();prep.abort();
@@ -283,6 +420,6 @@ async function verifyPickerHandoff(page,cid) {
     }
     return log;
   },cid);
-  assert.deepEqual(result,['single','several','cancel','edit','cover']);
+  assert.deepEqual(result,['single','several','cancel','edit','cover','disable','data','low']);
   console.log('✓ Prepared room search while typing, cancelling, editing and leaving the picker');
 }

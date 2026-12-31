@@ -29,13 +29,22 @@
 
   function loadScript(name, test) {
     if (test()) return Promise.resolve();
-    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = BASE + name; s.onload = function () { res(); }; s.onerror = function () { rej(new Error(name)); }; document.head.appendChild(s); });
+    if (window.WOS?.weatherPart) return window.WOS.weatherPart(name);
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = BASE + name;
+      s.onload = function () { if (test()) resolve(); else s.onerror(); };
+      s.onerror = function () { s.remove(); reject(new Error(name)); };
+      document.head.appendChild(s);
+    });
   }
   const current = () => (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) !== false;
   function ready() {
     if (deps) return deps;
     deps = loadScript('wb-core.js', function () { return !!window.WBCore; })
       .then(function () { return loadScript('wb-shapes.js', function () { return !!window.WBShapes; }); })
+      // Drop failed imports only. A retry must not attach the listeners twice.
+      .catch(function (error) { deps = null; throw error; })
       .then(function () {
         C = window.WBCore; SH = window.WBShapes;
         store = C.makeStore(window.localStorage, current);

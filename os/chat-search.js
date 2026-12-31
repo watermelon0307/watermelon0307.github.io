@@ -29,6 +29,21 @@
   const BLOCK=512, WORDS=1024;
   function pair(a,b) { return Math.imul((a<<16)|b,0x9e3779b1); }
   function triple(ab,c) { return (ab+Math.imul(c,0x85ebca77))>>>17; }
+  function addText(bits,at,text) {
+    // Carry the pair forward. Read each UTF-16 unit once, without a
+    // lookahead branch on every position in a multi-megabyte archive.
+    if (text.length<2) return;
+    let b=text.charCodeAt(1), ab=pair(text.charCodeAt(0),b);
+    for (let i=2;i<text.length;i++) {
+      const c=text.charCodeAt(i), p=ab>>>17, t=triple(ab,c);
+      bits[at+(p>>>5)]|=1<<(p&31);
+      bits[at+(t>>>5)]|=1<<(t&31);
+      ab=pair(b,c);
+      b=c;
+    }
+    const last=ab>>>17;
+    bits[at+(last>>>5)]|=1<<(last&31);
+  }
   // Return only confirmed misses. A stale or unsupported worker returns null
   // so the caller falls back to the ordinary bounded scan.
   function exclusions({format,lo,hi,bits},needle) {
@@ -36,6 +51,15 @@
     if (format!==1 || !Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) ||
         !(bits instanceof Uint32Array) || length<1 || length>300 || bits.length!==length*WORDS ||
         typeof needle!=='string' || needle.length<2) return null;
+    return filterBlocks(bits,needle,length);
+  }
+  // Preview pages use an ordered SQL cursor, not a worker rowid range.
+  // An incomplete hint is never enough to bypass the authoritative scan.
+  function missesPage(bits,needle) {
+    return bits instanceof Uint32Array && bits.length===WORDS &&
+      typeof needle==='string' && needle.length>=2 && filterBlocks(bits,needle,1)[0]===1;
+  }
+  function filterBlocks(bits,needle,length) {
     const skip=new Uint8Array(length);
     // A prefix is sufficient to prove absence, not presence.
     for (let i=1;i<Math.min(needle.length,65);i++) {
@@ -44,10 +68,11 @@
       const t=i+1<needle.length ? triple(ab,needle.charCodeAt(i+1)) : p;
       for (let j=0,at=0;j<length;j++,at+=WORDS)
         if (!(bits[at+(p>>>5)]&(1<<(p&31))) || !(bits[at+(t>>>5)]&(1<<(t&31)))) skip[j]=1;
+      if (length===1 && skip[0]) break;
     }
     return skip;
   }
-  const blocks=Object.freeze({format:1, BLOCK, WORDS, pair, triple, exclusions});
+  const blocks=Object.freeze({format:1, BLOCK, WORDS, pair, triple, exclusions, addText, missesPage});
   let segmenter;
   function fold(value) {
     return String(value ?? '').normalize('NFKC').toLowerCase()

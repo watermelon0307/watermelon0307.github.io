@@ -7,7 +7,8 @@ window.WarmthI18n.extend({
     'fluid.ultra': {'zh-Hant': '極致', 'zh-Hans': '极致', 'ja': '高品質', 'ko': '최고 품질', 'en': 'Quality'},
     'fluid.motion': {'zh-Hant': '介面動畫', 'zh-Hans': '界面动画', 'ja': '画面アニメーション', 'ko': '화면 애니메이션', 'en': 'Interface motion'},
     'fluid.glass': {'zh-Hant': '玻璃模糊', 'zh-Hans': '玻璃模糊', 'ja': '背景ぼかし', 'ko': '배경 흐림', 'en': 'Glass blur'},
-    'fluid.preload': {'zh-Hant': '閒置時預載朋友圈', 'zh-Hans': '空闲时预载朋友圈', 'ja': '待機時に投稿を先読み', 'ko': '유휴 시 피드 미리 로드', 'en': 'Preload Moments when idle'},
+    'fluid.preload': {'zh-Hant':'背景預載','zh-Hans':'后台预加载','ja':'バックグラウンド先読み','ko':'백그라운드 미리 로드','en':'Background preloading'},
+    'fluid.preloadHelp': {'zh-Hant':'預載常用桌面資源、朋友圈，並在搜尋時預先整理長對話。','zh-Hans':'预加载常用桌面资源、朋友圈，并在搜索时预先整理长对话。','ja':'よく使うホーム画面の素材と投稿を先読みし、検索時に長い会話の索引を準備します。','ko':'자주 쓰는 홈 화면 리소스와 피드를 미리 불러오고 검색 시 긴 대화의 색인을 준비합니다.','en':'Preload common Home assets and Moments. Prepare long conversations when you open search.'},
     'fluid.saveData': {"zh-Hant":"省流量","zh-Hans":"省流量","ja":"データ節約","ko":"데이터 절약","en":"Data saver"},
     'fluid.lowMemory': {"zh-Hant":"低記憶體","zh-Hans":"低内存","ja":"メモリ節約","ko":"메모리 절약","en":"Low memory"},
     'fluid.saveHelp': {"zh-Hant":"暫停預載，離線時可開啟的內容可能減少。","zh-Hans":"暂停预加载，离线时可打开的内容可能减少。","ja":"先読みを止めます。オフラインで使える内容が減る場合があります。","ko":"미리 로드를 멈추면 오프라인에서 이용할 수 있는 콘텐츠가 줄어들 수 있어요.","en":"Pause preloads. Fewer items may be available offline."},
@@ -67,7 +68,8 @@ window.WarmthI18n.extend({
     'fluid.warm': {'zh-Hant': '快取頁切換', 'zh-Hans': '缓存页切换', 'ja': 'キャッシュ画面', 'ko': '캐시 전환', 'en': 'Cached switch'},
     'fluid.app-ready': {'zh-Hant':'新視窗回報就緒','zh-Hans':'新窗口报告就绪',ja:'新規画面の準備',ko:'새 창 준비 완료',en:'New window ready'},
     'fluid.home-return': {'zh-Hant':'返回桌面','zh-Hans':'返回桌面',ja:'ホームに戻る',ko:'홈 복귀',en:'Return to Home'},
-    'fluid.window-help': {'zh-Hant':'新視窗從開啟指令算到應用回報就緒，略過逾時顯示的畫面。返回桌面從確認返回算到轉場結束。兩項都只計算前景操作。','zh-Hans':'新窗口从打开指令算到应用报告就绪，略过超时显示的画面。返回桌面从确认返回算到转场结束。两项都只计算前台操作。',ja:'新規画面はアプリの準備完了通知まで、ホームに戻る時間は決定から画面遷移の終了までです。タイムアウト表示とバックグラウンドは除きます。',ko:'새 창은 앱이 준비 완료를 알릴 때까지, 홈 복귀는 복귀 확정부터 전환이 끝날 때까지 측정합니다. 시간 초과로 표시한 창과 백그라운드 작업은 제외합니다.',en:'New windows are timed until the app signals readiness. Timeouts are excluded. Returns are timed from confirmation to the end of the transition. Both require an uninterrupted foreground visit.'},
+    'fluid.home-frame': {'zh-Hant':'返回後首幀回呼','zh-Hans':'返回后首帧回调',ja:'復帰後の最初のフレーム',ko:'홈 복귀 후 첫 프레임',en:'First frame callback on Home'},
+    'fluid.window-help': {'zh-Hant':'新視窗計時到應用回報就緒，略過逾時顯示的畫面。確認返回後，分別記錄轉場結束與下一次瀏覽器繪製前的回呼。回呼時間不代表螢幕已顯示。只計未中斷的前景操作。','zh-Hans':'新窗口计时到应用报告就绪，略过超时显示的画面。确认返回后，分别记录转场结束与下一次浏览器绘制前的回调。回调时间不代表屏幕已显示。只计未中断的前台操作。',ja:'新しい画面は準備完了の通知までを計測します。ホーム復帰は決定から遷移の終了までと、次の描画直前のコールバックまでを計測します。実際の表示時刻とは異なります。タイムアウト表示や中断した操作は除きます。',ko:'새 창은 준비 완료를 알릴 때까지 측정합니다. 홈 복귀는 복귀 확정부터 전환이 끝날 때까지와 다음 렌더링 직전 콜백까지 측정합니다. 실제 화면 표시 시점과는 다릅니다. 시간 초과와 중단된 작업은 제외합니다.',en:'New windows are timed until the app signals readiness. Returns are timed from confirmation to the end of the transition and to the next animation frame callback. That callback precedes painting. Timeouts and interrupted visits are excluded.'},
     'fluid.ttft': {'zh-Hant': '模型首字', 'zh-Hans': '模型首字', 'ja': '最初の文字', 'ko': '첫 글자', 'en': 'First text'},
     'fluid.api': {'zh-Hant': '本機 API', 'zh-Hans': '本机 API', 'ja': 'ローカル API', 'ko': '로컬 API', 'en': 'Local API'},
     'fluid.inbox': {'zh-Hant':'對話讀取','zh-Hans':'对话读取','ja':'会話の読込','ko':'대화 읽기','en':'Chats'},
@@ -84,11 +86,15 @@ window.WarmthI18n.extend({
     'fluid.call-spoken': {'zh-Hant':'通話說完至回覆開口','zh-Hans':'通话说完至回复开口','ja':'発話終了から返答の再生','ko':'말을 마친 뒤 응답 재생','en':'Call · speech end to audio'},
     'fluid.call-first': {'zh-Hant':'通話請求至首字','zh-Hans':'通话请求至首字','ja':'通話の最初の文字まで','ko':'통화 첫 글자까지','en':'Call · request to first text'},
     'fluid.call-prepare': {'zh-Hant':'通話首句準備至播放','zh-Hans':'通话首句准备至播放','ja':'最初の文の準備から再生','ko':'첫 문장 준비부터 재생','en':'Call · first sentence to playback'},
+    'fluid.searchWorker': {'zh-Hant':'搜尋索引暫停次數（含逾時）','zh-Hans':'搜索索引暂停次数（含超时）',ja:'検索索引の一時停止（うちタイムアウト）',ko:'검색 색인 일시 중지 횟수 (시간 초과 포함)',en:'Search index pauses (timeouts included)'},
+    'fluid.searchFallback': {'zh-Hant':'暫停期間直接搜尋本機訊息，15 秒後可重試索引。','zh-Hans':'暂停期间直接搜索本机消息，15 秒后可重试索引。',ja:'一時停止中も端末内のメッセージを検索できます。15 秒後に索引を再試行できます。',ko:'일시 중지 중에는 기기 내 메시지를 직접 검색합니다. 15초 뒤에 색인을 다시 시도할 수 있습니다.',en:'Search uses local messages directly during each pause. The index can retry after 15 seconds.'},
+    'fluid.searchPages': {'zh-Hant':'憑索引略過的聊天區段','zh-Hans':'通过索引跳过的聊天区段',ja:'索引で省略した会話の区間',ko:'색인으로 건너뛴 대화 구간',en:'Chat ranges skipped using the index'},
     'fluid.merged': {'zh-Hant':'已合併的同時讀取','zh-Hans':'已合并的同时读取','ja':'同時読込の統合','ko':'병합된 읽기','en':'Concurrent reads merged'},
     'fluid.db': {'zh-Hant': '歷史查詢', 'zh-Hans': '历史查询', 'ja': '履歴の検索', 'ko': '기록 조회', 'en': 'History query'},
     'fluid.search-read': {'zh-Hant':'聊天搜尋查詢','zh-Hans':'聊天搜索查询',ja:'チャット検索の処理',ko:'대화 검색 처리',en:'Chat search request'},
     'fluid.search-drawer': {'zh-Hant':'聊天搜尋至顯示','zh-Hans':'聊天搜索至显示',ja:'検索結果の表示まで',ko:'검색 결과 표시까지',en:'Chat search to results'},
     'fluid.search-inbox': {'zh-Hant':'聊天列表搜尋至顯示','zh-Hans':'聊天列表搜索至显示',ja:'チャット一覧の検索から表示まで',ko:'대화 목록 검색 결과 표시 시간',en:'Inbox search to results'},
+    'fluid.search-scan': {'zh-Hant':'長對話分段掃描','zh-Hans':'长对话分段扫描',ja:'長い会話の分割スキャン',ko:'긴 대화 분할 검색',en:'Long chat scan'},
     'fluid.search-index': {'zh-Hant':'搜尋建索引','zh-Hans':'建立搜索索引',ja:'検索索引',ko:'검색 색인',en:'Search indexing'},
     'fluid.queue': {'zh-Hant':'排隊時間','zh-Hans':'排队时间',ja:'待ち時間',ko:'대기 시간',en:'Queue delay'},
     'fluid.job': {'zh-Hant':'工作耗時','zh-Hans':'任务用时',ja:'実行時間',ko:'실행 시간',en:'Task duration'},
@@ -135,13 +141,13 @@ export function openPanel() {
     'M2 12h4l3-8 6 16 3-8h4','M14 2 4 14h7l-1 8 10-12h-7z',
     'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z'];
   const options = ['motion','glass','preload','saveData','lowMemory'];
-  const help = {saveData:'saveHelp', lowMemory:'memoryHelp'};
+  const help = {preload:'preloadHelp', saveData:'saveHelp', lowMemory:'memoryHelp'};
   dialog.innerHTML = `
     <header><div><small>WARMTH / FLUID</small><h2 id="wf-name">${t('title')}</h2></div>
       <button type="button" class="wf-x" aria-label="${t('close')}">×</button></header>
     <div class="wf-modes">${names.map((mode,i)=>`<button type="button" data-mode="${mode}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[i]}"/></svg>${t(mode)}</button>`).join('')}</div>
-    <div class="wf-options">${options.map(k=>`<label><span>${t(k)}${help[k]?`<span class="wf-help">${t(help[k])}</span>`:k==='preload'?`<span class="wf-help wf-paused" hidden>${t('paused')}</span>`:''}</span><input name="${k}" type="checkbox" role="switch"></label>`).join('')}
+    <div class="wf-options">${options.map(k=>`<label><span>${t(k)}${help[k]?`<span class="wf-help">${t(help[k])}</span>`:''}${k==='preload'?`<span class="wf-help wf-paused" hidden>${t('paused')}</span>`:''}</span><input name="${k}" type="checkbox" role="switch"></label>`).join('')}
       <label>${t('hz')}<select name="hz">${[0,60,90,120].map(v=>`<option value="${v}">${v?v+' Hz':t('auto')}</option>`).join('')}</select></label>
     </div>
     <p class="wf-note">${t('note')}</p>
@@ -368,7 +374,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','app-ready','home-return','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-batch','reply-prepare','reply-recall-wait','reply-recall-read','reply-recall-rank','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','search-read','search-drawer','search-inbox','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','app-ready','home-return','home-frame','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-batch','reply-prepare','reply-recall-wait','reply-recall-read','reply-recall-rank','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','search-scan','search-read','search-drawer','search-inbox','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
@@ -378,13 +384,15 @@ export function openPanel() {
         <p>${data.fps ? data.fps+' FPS · >50 ms × '+data.over50 : t('empty')}
         ${data.heapMiB ? ' · JS '+data.heapMiB+' MiB' : ''}</p>
         ${data.reads ? '<p>'+t('merged')+' '+data.merged+' / '+data.reads+'</p>' : ''}
+        ${data.searchPages ? '<p>'+t('searchPages')+' '+data.searchPages.skipped+' / '+data.searchPages.checked+'</p>' : ''}
+        ${data.searchWorker ? '<p>'+t('searchWorker')+' '+data.searchWorker.failures+' ('+data.searchWorker.timeouts+')<br>'+t('searchFallback')+'</p>' : ''}
         ${data.tasks ? '<p>'+t('tasks')+' · '+[data.tasks.active,data.tasks.pending,data.tasks.cancelled,data.tasks.failed].join(' / ')+'</p>' : ''}
         ${delivery ? `<section class="wf-delivery">
           <strong>${t('send-visible')}</strong>
           <div><b>P95 · ${delivery.p95} ms</b><span>&gt;100 ms · ${delivery.over100} / ${delivery.n}</span></div>
           <p>${t('send-help')}</p>
         </section>` : ''}
-        ${data['app-ready'] || data['home-return'] ? `<p>${t('window-help')}</p>` : ''}
+        ${data['app-ready'] || data['home-return'] || data['home-frame'] ? `<p>${t('window-help')}</p>` : ''}
         ${data['reply-batch'] ? `<p>${t('batch-help')}</p>` : ''}
         ${data['reply-prepare'] || data['reply-visible'] ? `<p>${t('reply-help')}</p>` : ''}
         ${data['reply-recall-read'] ? `<p>${t('reply-recall-help')}</p>` : ''}

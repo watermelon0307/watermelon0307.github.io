@@ -343,6 +343,12 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   for (const term of ['','本','𠮷'.slice(0,1)]) assert.equal(rule(term),null);
   for (const fault of [{format:0},{hi:NaN},{lo:1.5},{bits:new Uint32Array(1)}])
     assert.equal(blocks.exclusions({...copy,...fault},'設計圖'),null);
+  for(const broken of [null,{},new Uint8Array(blocks.WORDS),new Uint32Array(1),copy.bits])
+    assert.equal(blocks.missesPage(broken,'設計圖'),false);
+  const first=copy.bits.subarray(0,blocks.WORDS);
+  assert.equal(blocks.missesPage(first,''),false);
+  assert.equal(blocks.missesPage(first,'圖'),false);
+  assert.equal(blocks.missesPage(first,'設計圖'),true);
   const missing=rule('無法出現的詞句');
   assert.deepEqual([...missing],[1,1,1,1,0,1,1,1,1]);
   let checks=0;
@@ -354,6 +360,7 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
         for (const len of [2,3,70,200]) {
           const term=text.slice(at,at+len);
           assert.equal(rule(term)[i],0,JSON.stringify(term));
+          assert.equal(blocks.missesPage(copy.bits.subarray(i*blocks.WORDS,(i+1)*blocks.WORDS),term),false);
           checks++;
         }
       }

@@ -10,6 +10,10 @@
   // Home has no dependency on the much larger Settings dictionary.
   // These strings are for fixed interface copy only, never user content.
   const copy={
+    "天氣瓶載入中…":["天气瓶加载中…","天気ボトルの読込中…","날씨 병 불러오는 중…","Loading weather…"],
+    "載入失敗":["加载失败","読込失敗","로딩 실패","Unable to load"],
+    "連線恢復或回桌面時重試":["联网或返回桌面时重试","再接続時やホームに戻る時に再試行","재연결 또는 홈 복귀 시 다시 시도","Retries on reconnect or return to Home"],
+    "便利貼暫時只保留在這個畫面，請檢查儲存空間":["便签仅保留在当前画面，请检查存储空间","メモはこの画面でのみ保持されます。空き容量をご確認ください","메모는 이 화면에서만 유지됩니다. 저장 공간을 확인하세요","This note is only available on this screen. Check storage space."],
     "正在載入桌面工具…":["正在加载桌面工具…","デスクトップを読込中…","홈 도구 불러오는 중…","Loading Home tools…"],
     "桌面工具載入失敗，請點「＋」重試":["桌面工具加载失败，请点「＋」重试","読み込めません。「＋」を押して再試行","불러오지 못했습니다. +로 다시 시도하세요","Home tools couldn’t load. Tap + to retry."],
     "已移除圖示。可從「＋」加回。":["已移除图标。可用「＋」加回。","削除しました。「＋」で再追加できます。","아이콘을 삭제했습니다. +로 다시 추가할 수 있습니다.","Icon removed. Use + to add it back."],

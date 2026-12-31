@@ -868,7 +868,34 @@ async function layoutButtonClear(base,W,H,touch){
   await chat.waitForFunction(()=>!!window.WOS?.instance()?.__live?.keyOfConv?.w5_cv)
   await chat.evaluate(()=>WOS.instance().__openConv('w5_cv'))
   await chat.locator('#draft').waitFor()
+  if (!touch) await chat.evaluate(()=>{
+    // Reproduce a delayed compositor frame using the room's own
+    // transform transition. Keep its right edge outside the canvas
+    // until focus interrupts the slide, regardless of processor speed.
+    const room=document.querySelector('.cr-room[data-cr-visibility="visible"]')
+    document.activeElement?.blur()
+    const css=document.createElement('style')
+    css.id='paused-arrival'
+    css.textContent='.cr-room[data-cr-visibility="visible"]{--wm-page:8s!important;--wm-bound:linear!important}'+
+      '.cr-room[data-hold]{transition:none!important;transform:translateX(22px)!important}'
+    document.head.appendChild(css)
+    room.setAttribute('data-hold','')
+    room.getBoundingClientRect()
+    room.removeAttribute('data-hold')
+    const motion=room.getAnimations().find(a=>a.transitionProperty==='transform')
+    if (!motion) throw Error('No room arrival')
+    motion.pause()
+    motion.currentTime=0
+    if (new DOMMatrix(getComputedStyle(room).transform).m41<18) throw Error('Expected a moving room')
+  })
   await chat.fill('#draft','你好')
+  if (!touch) assert.equal(await chat.evaluate(()=>{
+    const room=document.querySelector('.cr-room[data-cr-visibility="visible"]')
+    const t=getComputedStyle(room).transform
+    const ready=document.activeElement===room.querySelector('#draft') && (t==='none'||new DOMMatrix(t).isIdentity)
+    document.getElementById('paused-arrival').remove()
+    return ready
+  }),true,'editing immediately settles the room without clipping the send button')
   await chat.locator('.cr-send').last().waitFor()
   await page.waitForTimeout(400)
   // 送出鍵的四個角、右緣、下緣和正中間：外殼這一層點到的是聊天的 iframe，iframe 裡點到的是送出鍵；◫ 的按得到範圍和送出鍵、輸入框都不重疊

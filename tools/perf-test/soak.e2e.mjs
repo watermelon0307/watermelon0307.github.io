@@ -1,5 +1,7 @@
 // Exercise real OS windows. SOAK_SECONDS=7200 SOAK_OPENS=600 for a 2h session.
 // Short runs never extrapolate a two-hour result.
+// SOAK_RELEASE=1 requests collection and tracks discarded frames with WeakRef.
+// These counts report reachable wrappers, not a memory leak verdict.
 // SOAK_WEBKIT=1 exercises WebKit. Sample connected nodes in accessible documents
 // only. WebKit has no CDP heap, listener, detached-node, or CPU counters.
 // SOAK_CHAT=1 isolates chat reopens. SOAK_PARKED=1 waits until the closing
@@ -66,6 +68,34 @@ try {
   const duration = Number(process.env.SOAK_SECONDS || 0)*1000;
   const opens = Number(process.env.SOAK_OPENS || 100);
   assert.ok(Number.isFinite(duration) && duration>=0 && Number.isInteger(opens) && opens>0);
+  const release=process.env.SOAK_RELEASE==='1';
+  if (release) await page.evaluate(()=>{
+    // Observe each real app instance just once. The probe itself must never
+    // hold a discarded frame, document, listener or component strongly.
+    const records=[];
+    const stamp=r=>()=>{r.discard=performance.now();};
+    window.__trackRelease=(el,route)=>{
+      const r={route,frame:new WeakRef(el),doc:new WeakRef(el.contentDocument)};
+      const app=el.contentWindow.WOS?.instance?.();
+      if (app && typeof app==='object')r.app=new WeakRef(app);
+      records.push(r);
+      el.contentWindow.addEventListener('wos:discard',stamp(r),{once:true});
+    };
+    window.__releases=()=>{
+      const counts={opened:records.length,discarded:0,aged:0,documents:0,frames:0,apps:0,byRoute:{}};
+      const now=performance.now();
+      for(const r of records) {
+        if (r.discard==null)continue;
+        counts.discarded++;
+        if (now-r.discard<1000)continue;
+        counts.aged++;
+        const doc=!!r.doc.deref(),frame=!!r.frame.deref(),app=!!r.app?.deref();
+        counts.documents+=Number(doc);counts.frames+=Number(frame);counts.apps+=Number(app);
+        if (doc||frame||app) counts.byRoute[r.route]=(counts.byRoute[r.route]||0)+1;
+      }
+      return counts;
+    };
+  });
   const library=process.env.SOAK_LIBRARY==='1';
   // The library shortcut enters 芝芝. Keep legacy Notes in the direct navigation workload.
   const routes=['Main.dc.html',library?'Chizu.html':'Notes.dc.html','Settings.dc.html','Album.html','WorldBook.html'];
@@ -193,7 +223,7 @@ try {
     const record={byRoute,seconds:(Date.now()-started)/1000, opens:nav.length, cold:group(false), warm:group(true), warmInteractive:group(true,"interactive"),coldInteractive:group(false,"interactive"),samples,errors};
     record.engine=browser.version();
     record.browser=browser.browserType().name();
-    record.counters=cdp?'chromium-cdp':'visible-and-hidden-documents-no-gc';
+    record.counters=cdp?'chromium-cdp':release?'visible-and-hidden-documents-requested-gc':'visible-and-hidden-documents-no-gc';
     if(library){
       record.source=controls?(touch?'library-tap-controls':'library-click-controls'):'library-click-pairs';
       if (controls) {
@@ -210,6 +240,10 @@ try {
   }
   async function collect(settled=false) {
     let m,dom,connected;
+    if(release && !cdp) {
+      await page.requestGC();
+      await page.requestGC();
+    }
     if (cdp) {
       await cdp.send('HeapProfiler.collectGarbage');
       await cdp.send('HeapProfiler.collectGarbage');
@@ -242,6 +276,7 @@ try {
       heapMiB:m?+(m.JSHeapUsedSize/1048576).toFixed(2):null,
       documents:dom?.documents??null,nodes:dom?.nodes??null,listeners:dom?.jsEventListeners??null,
       taskSeconds:m?+m.TaskDuration.toFixed(2):null,...connected};
+    if (release)sample.released=await page.evaluate(()=>__releases());
     if (settled) sample.settled=true;
     samples.push(sample);
     console.log(JSON.stringify(sample));
@@ -277,8 +312,10 @@ try {
           (!window.__controlVisible || __stages.usable!==undefined);
       },route);
       nav.push(await page.evaluate(route=>{
-        const doc=document.querySelector('.wos-win.top.ready iframe').contentDocument;
+        const el=document.querySelector('.wos-win.top.ready iframe');
+        const doc=el.contentDocument;
         const warm=__soakSeen.has(doc);
+        if(!warm)window.__trackRelease?.(el,route);
         __soakSeen.add(doc);
         return {route,warm,ms:Math.round(performance.now()-__navStart),interactive:__interactive,...window.__stages};
       },route));

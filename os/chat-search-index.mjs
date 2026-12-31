@@ -27,16 +27,39 @@ class Cursor {
   }
 }
 
-async function untilAborted(promise, signal) {
-  if (!signal) return promise;
-  if (signal.aborted) return null;
-  let cancel;
-  const aborted = new Promise(done => {
+// One failed worker belongs to this local database only. Silence during
+// interactive search should not make every keystroke wait on the same
+// broken module. Never penalize an ordinary cancellation or a slow scan
+// that continues to acknowledge batches.
+const retryAt=new WeakMap();
+function deferWorker(owner,timeout=false) {
+  if (owner.searchClosed || paused(owner)) return;
+  retryAt.set(owner,performance.now()+15000);
+  globalThis.WarmthFluid?.searchFailure?.(timeout);
+}
+const paused=owner=>(retryAt.get(owner)||0)>performance.now();
+async function waitForWorker(index,promise,signal) {
+  if (signal?.aborted) return null;
+  let cancel,timer,seen=index.received;
+  const interrupted = new Promise(done => {
     cancel = () => done(null);
-    signal.addEventListener('abort',cancel,{once:true});
+    signal?.addEventListener('abort',cancel,{once:true});
+    function check() {
+      if (signal?.aborted || index.closed) return cancel();
+      if (index.pending.size && seen===index.received) {
+        index.failWorker(true);
+        return cancel();
+      }
+      seen=index.received;
+      timer=setTimeout(check,1200);
+    }
+    timer=setTimeout(check,1200);
   });
-  try { return await Promise.race([promise,aborted]); }
-  finally { signal.removeEventListener('abort',cancel); }
+  try { return await Promise.race([promise,interrupted]); }
+  finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort',cancel);
+  }
 }
 
 function yieldForInput() {
@@ -273,17 +296,20 @@ class ThreadIndex extends SearchTail {
     this.owner = db.raw;
     this.next = 0;
     this.pending = new Map();
-    this.worker = new Worker(new URL('./chat-search-worker.js', import.meta.url));
+    // A blocked constructor never fires an error event. Record it before
+    // returning to the caller's ordered SQL fallback.
+    try { this.worker = new Worker(new URL('./chat-search-worker.js', import.meta.url)); }
+    catch (error) { deferWorker(this.owner); throw error; }
     this.worker.onmessage = ({data}) => {
-      this.received=(this.received||0)+1;
-      const task = this.pending.get(data.id);
+      const task = this.pending.get(data?.id);
       if (task) {
+        this.received=(this.received||0)+1;
         task(data.value);
         if (this.retiring) this.retireAfterAnswer();
       }
     };
-    this.worker.onerror = event => { event.preventDefault(); this.close(); };
-    this.worker.onmessageerror = () => this.close();
+    this.worker.onerror = event => { event.preventDefault(); this.failWorker(); };
+    this.worker.onmessageerror = () => this.failWorker();
     this.touch();
     // Leave the caller a turn before starting the first SQLite batch.
     this.ready = new Promise(done => setTimeout(done,0)).then(() => this.build(db))
@@ -341,16 +367,21 @@ class ThreadIndex extends SearchTail {
     for (const finish of this.pending.values()) finish(null);
     if (this.owner.chatIndex === this) this.owner.chatIndex = null;
   }
+  failWorker(timeout=false) {
+    if (this.closed) return;
+    if (this.owner.chatIndex===this) deferWorker(this.owner,timeout);
+    this.close();
+  }
   send(data) {
     if (this.closed) return Promise.resolve(null);
     return new Promise(resolve => {
       const id = ++this.next;
-      const timeout = setTimeout(() => this.close(), 5000);
+      const timeout = setTimeout(() => this.failWorker(true), 5000);
       this.pending.set(id, value => {
         this.pending.delete(id);
         clearTimeout(timeout); resolve(value);
       });
-      try { this.worker.postMessage({...data,id},data.buffers?.map(part=>part.buffer)||[]); } catch { this.close(); }
+      try { this.worker.postMessage({...data,id},data.buffers?.map(part=>part.buffer)||[]); } catch { this.failWorker(); }
     });
   }
   async build(db) {
@@ -472,6 +503,9 @@ class ThreadIndex extends SearchTail {
         largeThreads.set(owner,{conversation:this.conversation,revision:owner.messageRevision,epoch:owner.chatSearchEpoch});
         rememberBlocks(owner,this.conversation,directory,this.range,this.prepareSignal);
         this.prepared=!!owner.searchBlocks;
+        // Count a usable compact directory, even though its worker now
+        // exits without returning the usual resident text index.
+        if (this.prepared) this.recordBuild(started);
       }
       this.close();
       return false;
@@ -479,9 +513,13 @@ class ThreadIndex extends SearchTail {
     if (!this.limited) this.releaseQuery();
     this.count=count;
     if (this.retiring) this.retireAfterAnswer();
-    this.buildMs=performance.now()-started;
-    globalThis.WarmthFluid?.note?.('search-index',this.buildMs);
+    // A bounded, single-query scan does not create a resident text index.
+    this.recordBuild(started,this.limited?'search-scan':'search-index');
     return true;
+  }
+  recordBuild(started,metric='search-index') {
+    this.buildMs=performance.now()-started;
+    globalThis.WarmthFluid?.note?.(metric,this.buildMs);
   }
 }
 // Called by the top-level search helper only while one room's picker is
@@ -489,7 +527,7 @@ class ThreadIndex extends SearchTail {
 export function prepare(db,conversation,signal) {
   const owner=db?.raw;
   if (!owner || owner.inTx || owner.searchClosed || owner.chatIndex ||
-      owner.chatIndexTooLarge===conversation || large(owner,conversation) || !conversation || !signal || signal.aborted ||
+      paused(owner) || owner.chatIndexTooLarge===conversation || large(owner,conversation) || !conversation || !signal || signal.aborted ||
       !globalThis.Worker || !globalThis.WarmthSearch?.fold || document.hidden ||
       globalThis.WarmthFluid?.policy?.preload===false || globalThis.YWIdn?.isCurrent?.()===false) return;
   // An index-only probe keeps short rooms on the inexpensive direct path.
@@ -509,7 +547,7 @@ export async function candidates(db, conversation, needle, includeCaption, signa
   const owner = db.raw;
   if (!owner || owner.searchClosed || !needle || !globalThis.Worker || signal?.aborted ||
       typeof globalThis.WarmthSearch?.fold!=='function' ||
-      owner.chatIndexTooLarge === conversation || owner.inTx) return null;
+      paused(owner) || owner.chatIndexTooLarge === conversation || owner.inTx) return null;
   let index = owner.chatIndex;
   if (!index || index.conversation !== conversation) {
     index?.close();
@@ -523,8 +561,78 @@ export async function candidates(db, conversation, needle, includeCaption, signa
     index.watchQuery(needle,includeCaption,signal);
     return null;
   }
-  const ids = await untilAborted(index.send({needle,includeCaption}),signal);
+  const ids = await waitForWorker(index,index.send({needle,includeCaption}),signal);
   return owner.chatIndex === index ? index.withTail(db,ids) : null;
+}
+
+// Reuse only evidence that an ordered page cannot contain a term. Public
+// response shapes, snapshots, saved databases and the worker never receive
+// these hints. Keep at most 1.25 MiB of bitsets across all direct rooms.
+const PREVIEW_WINDOW=3*PAGE, MAX_PAGES=320;
+const previewState=new WeakMap();
+function previewPages(owner) {
+  if (previewState.has(owner)) return previewState.get(owner);
+  owner.previewPages?.release();
+  const pages=new Map();
+  const release=()=>{
+    clearTimeout(timer);
+    pages.clear();
+    if (previewState.get(owner)===pages) previewState.delete(owner);
+    if (owner.previewPages===handle) delete owner.previewPages;
+  };
+  const handle={release,get size(){return pages.size;}},timer=setTimeout(release,90000);
+  owner.previewPages=handle;
+  previewState.set(owner,pages);
+  return pages;
+}
+
+// Fold a bounded batch once. Newlines keep normalization contexts separate.
+// Plain rows include both potential empty fields (caption and subtitle).
+// For other short rows use the same projection as the actual predicate.
+// Long values and embedded NULs must never truncate a later row. Test them
+// individually and mark the page ineligible for caching, even on a miss.
+// Never grant a hit, send message text across a frame, or skip an uncertain
+// page. The normal per-message query remains authoritative.
+function emptyPreview(db,plan,cursor,range,values) {
+  const {preview,needle,bindings}=plan, owner=db.raw, format=globalThis.WarmthSearch?.blocks;
+  const reuse=format?.format===1 && format.addText && format.missesPage && needle.length>=2 &&
+    !globalThis.document?.hidden && !(globalThis.navigator?.deviceMemory<=2) &&
+    globalThis.WarmthFluid?.policy?.preload===true;
+  const key=reuse && JSON.stringify([bindings[0],preview.actor,plan.stopAt,preview.grouped,
+    cursor.time,cursor.pos,!!cursor.tied]);
+  if (reuse) {
+    const saved=previewState.get(owner)?.get(key);
+    const skip=!!(saved && format.missesPage(saved.bits,needle));
+    globalThis.WarmthFluid?.countSearchPage?.(skip);
+    if (skip) return saved;
+  }
+  const source=`FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+    WHERE m.conversation_id=?${range} ORDER BY m.created_at DESC,m.rowid DESC`;
+  const {n,possible}=db.get(`SELECT count(*) AS n,
+    ${reuse?'yw_preview_test':'yw_page_match'}(COALESCE(group_concat(sample,char(10)),''),?) AS possible FROM (
+      SELECT CASE WHEN ${preview.eligible} THEN
+        CASE WHEN typeof(m.content)='text' AND length(CAST(m.content AS BLOB))<=1024
+          AND instr(m.content,char(0))=0 AND (m.meta IS NULL OR m.meta='{}' OR
+            (length(CAST(m.meta AS BLOB))<=1024 AND instr(m.meta,'\\u0000')=0)) THEN
+            CASE WHEN m.kind='text' AND (m.meta IS NULL OR m.meta='{}') THEN m.content||'  '
+              ELSE ${preview.body} END
+          WHEN ${preview.match} THEN char(1) ELSE char(2) END END AS sample
+        ${source} LIMIT ${PREVIEW_WINDOW})`,needle,...bindings,...values);
+  const proof=reuse && possible instanceof Uint8Array && possible.byteLength===format.WORDS*4;
+  if ((!proof && possible!==0) || !Number.isInteger(n)) return null;
+  // Seek by timestamp and rowid. Positional offsets are bounded within the
+  // current range, never relative to the beginning of a 100k-row history.
+  const last=n===PREVIEW_WINDOW ? db.get(`SELECT m.rowid AS pos,m.created_at AS ts
+    FROM messages m WHERE m.conversation_id=?${range}
+    ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1 OFFSET ${PREVIEW_WINDOW-1}`,...values) : null;
+  if (n===PREVIEW_WINDOW && (!Number.isSafeInteger(last?.pos) || !Number.isSafeInteger(last.ts))) return null;
+  if (proof && n>=PAGE && preview.current()) {
+    const pages=previewPages(owner);
+    if (pages.size>=MAX_PAGES) pages.delete(pages.keys().next().value);
+    const bits=new Uint32Array(possible.slice().buffer);
+    pages.set(key,{bits,last});
+  }
+  return {last};
 }
 
 // Only internal parameterized SQL reaches this boundary. Return a short list
@@ -536,12 +644,13 @@ export async function findPositions(db, conversation, plan) {
   if (!owner || owner.inTx) return null;
   const epoch=owner.chatSearchEpoch;
   const expired=()=>owner.searchClosed || owner!==db.raw || owner.chatSearchEpoch!==epoch ||
+    (plan.preview && !plan.preview.current()) ||
     globalThis.YWIdn?.isCurrent?.()===false;
   if (expired()) return [];
   const revision = owner.messageRevision;
   const mayIndex = indexed && needle && !day && globalThis.Worker &&
     typeof globalThis.WarmthSearch?.fold==='function' &&
-    owner.chatIndexTooLarge !== conversation && !signal.aborted;
+    !paused(owner) && owner.chatIndexTooLarge !== conversation && !signal.aborted;
   let buildAfterPage = false;
   let index = null;
   if (mayIndex) {
@@ -571,6 +680,7 @@ export async function findPositions(db, conversation, plan) {
     }
   }
   const ids = [], cursor = new Cursor();
+  let exactPages=1;
   let since = performance.now();
   // Apply even an expensive filter to one ordered page at a time. Only the
   // hits and a single cursor row cross the SQL.js/JS boundary.
@@ -578,6 +688,17 @@ export async function findPositions(db, conversation, plan) {
     if (expired()) return [];
     if (revision !== owner.messageRevision || owner.inTx) return null;
     const [range,args] = cursor.bounds();
+    if (plan.preview && !exactPages) {
+      const empty=emptyPreview(db,plan,cursor,range,[conversation,...args]);
+      if (empty) {
+        if (empty.last && Number.isSafeInteger(plan.stopAt) && empty.last.ts<=plan.stopAt) return ids;
+        if (!cursor.advance(empty.last)) return ids;
+        if (performance.now()-since > 5) { await yieldForInput(); since=performance.now(); }
+        continue;
+      }
+      exactPages=PREVIEW_WINDOW/PAGE;
+    }
+    if (exactPages) --exactPages;
     const rows = db.all(`WITH page AS MATERIALIZED (
       SELECT m.rowid AS pos, m.created_at AS ts, CASE WHEN ${where.join(" AND ")} THEN 1 ELSE 0 END AS hit
       FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
@@ -608,12 +729,12 @@ export async function findPositions(db, conversation, plan) {
       } catch { /* A missing Worker must not prevent a search. */ }
     }
     while (index) {
-      const ready = await untilAborted(index.ready,signal);
+      const ready = await waitForWorker(index,index.ready,signal);
       if (signal.aborted || expired()) return [];
       if (revision!==owner.messageRevision || owner.inTx) return null;
       // A query may arrive after the picker has dropped its first text
       // page. Reuse the completed directory, even for a multi-range scan.
-      if (index.prepared && !owner.chatIndex && large(owner,conversation)) {
+      if (index.prepared && !owner.chatIndex && !paused(owner) && large(owner,conversation)) {
         const positions=nearby(db,conversation,needle);
         if (positions) return positions;
         try {
@@ -623,7 +744,7 @@ export async function findPositions(db, conversation, plan) {
         } catch { break; }
       }
       if (ready && index===owner.chatIndex) {
-        const answer = await untilAborted(index.send({needle,includeCaption,takeDirectory:index.limited}),signal);
+        const answer = await waitForWorker(index,index.send({needle,includeCaption,takeDirectory:index.limited}),signal);
         if (signal.aborted || expired()) return [];
         if (index===owner.chatIndex) {
           // A streaming search is valid for exactly one query. Terminate

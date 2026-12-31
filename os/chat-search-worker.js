@@ -24,10 +24,10 @@ function discard() {
 // Hash collisions, joins across rows and captions can only add work. Every
 // hit still needs a full scan of that range and the owner's final SQL check.
 // Work in UTF-16 code units like String.indexOf, including split surrogates.
-const {BLOCK, WORDS, pair, triple}=self.WarmthSearch.blocks || {};
+const {BLOCK, WORDS, addText}=self.WarmthSearch.blocks || {};
 let directory, range, preparing=false, blocksOnly=false;
 function startDirectory({lo,hi}) {
-  if (self.WarmthSearch.blocks?.format!==1) return;
+  if (self.WarmthSearch.blocks?.format!==1 || !addText) return;
   const length=Math.ceil((hi-lo+1)/BLOCK);
   if (Number.isSafeInteger(lo) && Number.isSafeInteger(hi) && length>0 && length<=300)
     directory={format:1,lo,hi,bits:new Uint32Array(length*WORDS)};
@@ -49,19 +49,7 @@ function summarize() {
       }
     }
     const at=slot*WORDS;
-    // Carry the pair forward. Read each UTF-16 unit once, without a
-    // lookahead branch on every position in a multi-megabyte archive.
-    if (text.length<2) continue;
-    let b=text.charCodeAt(1), ab=pair(text.charCodeAt(0),b);
-    for (let i=2;i<text.length;i++) {
-      const c=text.charCodeAt(i), p=ab>>>17, t=triple(ab,c);
-      bits[at+(p>>>5)]|=1<<(p&31);
-      bits[at+(t>>>5)]|=1<<(t&31);
-      ab=pair(b,c);
-      b=c;
-    }
-    const last=ab>>>17;
-    bits[at+(last>>>5)]|=1<<(last&31);
+    addText(bits,at,text);
   }
 }
 function collect() {

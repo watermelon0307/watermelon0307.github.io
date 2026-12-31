@@ -14,7 +14,7 @@
 <script defer src="home-library.js"></script>
 <script defer src="home-sticky.js"></script>
 <!-- 日程和琴譜由 syncWidgetModules 依實際佈局載入。 -->
-<script defer src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
+<script defer src="weather-bottle/home-widget.js" data-weather-tiles></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
 <script defer src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
 <script defer src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用中心可以裝、自己做；沒開就什麼都不畫） -->
 <script defer src="lib/dc-runtime.js?v=881189532e782dcdcf6c" data-dc-static></script>
@@ -595,7 +595,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
               <sc-if value="{{x.isListen}}" hint-placeholder-val="{{false}}"><div class="wbody wls"><span class="lsa" style="background: {{x.ls.c}}; color: {{x.ls.ink}}">{{x.ls.mark}}</span><span class="lsw"><i></i><i></i><i></i><i></i></span><b>{{x.ls.head}}</b><span class="wsub">{{x.ls.t}}</span></div></sc-if>
               <sc-if value="{{x.isQuote}}" hint-placeholder-val="{{false}}"><div class="wbody wqt {{x.qt.cls}}"><sc-if value="{{x.smp}}" hint-placeholder-val="{{false}}"><em class="wtag">範例</em></sc-if><span>{{x.qt.text}}</span></div></sc-if>
               <sc-if value="{{x.isCycle}}" hint-placeholder-val="{{false}}"><div class="wbody wcy" style="background: {{x.cy.bg}}; color: {{x.cy.ink}}"><div class="cyh"><b style="color: {{x.cy.title}}">{{x.cy.name}}</b><svg aria-hidden="true" sc-camel-view-box="0 0 24 24"><path sc-camel-d="{{x.cy.moon}}" fill="{{x.cy.acc}}"></path></svg></div><div class="cyr"><svg aria-hidden="true" sc-camel-view-box="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="{{x.cy.track}}" stroke-width="5"></circle><circle cx="32" cy="32" r="26" fill="none" stroke="{{x.cy.acc}}" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{x.cy.da}}" transform="rotate(-90 32 32)" opacity="{{x.cy.pOp}}"></circle></svg><svg class="cye" aria-hidden="true" sc-camel-view-box="0 0 24 24"><path sc-camel-d="{{x.cy.emS}}" fill="none" stroke="{{x.cy.acc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><path sc-camel-d="{{x.cy.emF}}" fill="{{x.cy.acc}}"></path></svg></div><div class="cyl">{{x.cy.line}}</div><a class="cyb" data-nog="1" href="Cycle.dc.html#log" draggable="false" style="background: {{x.cy.btn}}; color: {{x.cy.btnInk}}; pointer-events: {{x.pe}}">{{x.cy.btnT}}</a></div></sc-if>
-              <sc-if value="{{x.isBottle}}" hint-placeholder-val="{{false}}"><div class="wbt" data-wb="{{x.id}}" data-wb-size="{{x.sz}}"></div></sc-if><!-- 天氣瓶：空的掛載點，weather-bottle/home-widget.js 會把瓶子放進來 -->
+              <sc-if value="{{x.isBottle}}" hint-placeholder-val="{{false}}"><div class="wbt" data-wb="{{x.id}}" data-wb-size="{{x.sz}}"><warmth-weather-tile hidden data-wb-size="{{x.sz}}"></warmth-weather-tile></div></sc-if><!-- 天氣瓶：空的掛載點，weather-bottle/home-widget.js 會把瓶子放進來 -->
               <sc-if value="{{x.isNc}}" hint-placeholder-val="{{false}}"><div class="wnc" data-nc="{{x.id}}" data-nc-size="{{x.sz}}"></div></sc-if><!-- 琴譜：空的掛載點，nocturne-widget.js 會把譜畫進來 -->
               <sc-if value="{{x.isAg}}" hint-placeholder-val="{{false}}"><div class="wag" data-ag="{{x.id}}" data-ag-size="{{x.sz}}"></div></sc-if><!-- 日程：空的掛載點，agenda-widget.js 會把行程畫進來 -->
               <sc-if value="{{x.isGacha}}" hint-placeholder-val="{{false}}"><div class="wga">
@@ -1577,10 +1577,22 @@ class Component extends DCLogic {
     if (!C) {
       if (!this._wxLoad && Date.now() >= (this._wxAfter || 0)) {
         this._wxLoad = 1;
-        const sc = document.createElement('script'); sc.src = 'weather-bottle/wb-core.js';
-        sc.onload = () => { this._wxKey = ''; this.extRead(); };
-        sc.onerror = () => { this._wxLoad = 0; this._wxAfter = Date.now() + 60000; try { sc.remove(); } catch (e) {} this.wxSet({ st: 'fail' }); };
-        document.head.appendChild(sc);
+        const done = () => {
+          this._wxKey = '';
+          if (!this._homeRetired) this.extRead();
+        };
+        const fail = () => {
+          this._wxLoad = 0;
+          this._wxAfter = Date.now() + 60000;
+          if (!this._homeRetired) this.wxSet({ st: 'fail' });
+        };
+        if (window.WOS?.weatherPart) window.WOS.weatherPart('wb-core.js').then(done, fail);
+        else {
+          const sc = document.createElement('script'); sc.src = 'weather-bottle/wb-core.js';
+          sc.onload = done;
+          sc.onerror = () => { sc.remove(); fail(); };
+          document.head.appendChild(sc);
+        }
       }
       return;
     }
@@ -1656,6 +1668,7 @@ class Component extends DCLogic {
   wxEngine() {
     const go = () => window.WeatherBottle.ready().then(() => window.WeatherBottle.weather());
     if (window.WeatherBottle) return go();
+    if (window.WOS?.weatherPart) return window.WOS.weatherPart('wb.js').then(go);
     if (!this._wbP) this._wbP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'weather-bottle/wb.js'; sc.onload = res; sc.onerror = () => { this._wbP = null; try { sc.remove(); } catch (e) {} rej(new Error('load')); }; document.head.appendChild(sc); }).then(go);
     return this._wbP;
   }

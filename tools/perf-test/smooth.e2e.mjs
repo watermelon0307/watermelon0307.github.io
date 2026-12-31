@@ -193,7 +193,11 @@ try {
   assert.ok(await home.evaluate(()=>window.otherIcon.isConnected));
   await touch('touchEnd');
   await home.waitForFunction(()=>!WOS.instance().state.dr,null,{timeout:2500});
-  await home.getByText('完成',{exact:true}).first().click({timeout:3000});
+  // The open folder and the launcher both have a Done action. The launcher's
+  // caption follows the current language, even in an English browser.
+  const done=home.locator('button.ebd');
+  assert.ok((await done.innerText()).trim());
+  await done.click({timeout:3000});
   await home.waitForFunction(()=>!WOS.instance().state.edit,null,{timeout:2500});
   console.log('中斷、來電層暫停和桌面長按整理正常');
 

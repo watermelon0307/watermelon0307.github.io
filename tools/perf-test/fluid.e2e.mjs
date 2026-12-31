@@ -49,6 +49,10 @@ try {
   await button.click();
   const panel=frame.locator('.wf-panel');
   await panel.waitFor();
+  const preload=panel.locator('.wf-options label:has([name=preload])');
+  assert.match(await preload.innerText(),/背景預載[\s\S]*桌面[\s\S]*朋友圈[\s\S]*長對話/);
+  assert.equal(await preload.locator('.wf-paused').count(),1);
+  assert.ok(await preload.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   const config=()=>page.evaluate(()=>WarmthFluid.config);
   const policy=()=>page.evaluate(()=>WarmthFluid.policy);
   for(const mode of ['eco','balanced','ultra','fast']) {
@@ -103,7 +107,13 @@ try {
       for(const bad of [-1,NaN,Infinity,'private-note'])WarmthFluid.note(label,bad);
     }
     WarmthFluid.note('private-metric-not-for-diagnostics',2);
-    for(const k of ['roles','memories','social','save','ttft','db','chat-render','stream','input','search-index','queue','job'])
+    WarmthFluid.searchFailure(false);
+    WarmthFluid.searchFailure(true);
+    WarmthFluid.searchFailure('private-metric-not-for-diagnostics');
+    WarmthFluid.countSearchPage(false);
+    WarmthFluid.countSearchPage(true);
+    WarmthFluid.countSearchPage('private-metric-not-for-diagnostics');
+    for(const k of ['roles','memories','social','save','ttft','db','chat-render','stream','input','search-index','search-scan','queue','job'])
       WarmthFluid.note(k,120.5);
   });
   // One deliberately expensive, real browser interaction inside the settings
@@ -128,6 +138,10 @@ try {
   await panel.locator('.wf-report').click();
   const savedReport=await panel.evaluate(()=>window.reportText);
   const diagnostics=JSON.parse(savedReport);
+  assert.deepEqual(diagnostics.searchPages,{checked:2,skipped:1});
+  assert.deepEqual(diagnostics.searchWorker,{failures:2,timeouts:1});
+  assert.ok((await panel.locator('.wf-data').innerText()).includes('搜尋索引暫停次數（含逾時） 2 (1)'));
+  assert.match(await panel.locator('.wf-data').innerText(),/憑索引略過的聊天區段 1 \/ 2/);
   const stages=['scripts','lock','read','dependencies','initialize','desktop'];
   assert.deepEqual(Object.keys(diagnostics.startup),stages);
   const durations=stages.map(stage=>diagnostics.startup[stage]);
@@ -143,6 +157,7 @@ try {
     assert.deepEqual(diagnostics[key],{n:240,p50:120,p95:228,p99:238,max:240});
   }
   const summary=await panel.locator('.wf-data').innerText();
+  assert.match(summary,/搜尋建索引[\s\S]*長對話分段掃描/);
   assert.match(summary,/私聊請求準備|私聊请求准备|Direct chat preparation|返信リクエストの準備|개인 대화 요청 준비/);
   assert.match(summary,/私聊首則回覆可見|私聊首条回复可见|Time to first visible reply|最初の返信が見えるまで|첫 답장 표시까지/);
   assert.match(summary,/進入私聊後首次送出|进入私聊后首次发送|First send after opening a chat|チャットを開いて最初の送信|대화를 연 뒤 첫 전송/);

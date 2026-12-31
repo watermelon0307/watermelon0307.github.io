@@ -39,7 +39,9 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
         browser=touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
         context=await browser.newContext(options);
       }
-      await context.route('**/*',route=>new URL(route.request().url()).origin===base ? route.continue() : route.abort());
+      // Keep the fixture isolated. Leave ordinary loopback requests to the
+      // browser's default handler, including abandoned iframe navigations.
+      await context.route(url=>url.origin!==base,route=>route.abort());
       const page=await context.newPage();
       page.setDefaultTimeout(12000);
       return {browser,context,page};

@@ -349,6 +349,12 @@ html :is(.gls, .blur, .cbtn, .cpt, .emop, .stkp, .cr-lb, .hint) { -webkit-backdr
               background-color var(--wm-theme,.45s), color var(--wm-theme,.45s);
 }
 .cr-room[data-cr-visibility="hidden"] { visibility: hidden; --cr-hide-delay: var(--wm-page,.32s); }
+/* A fast edit can begin while the room is still sliding under the
+   canvas edge. End only the incoming movement on focus. The exit,
+   theme transitions and native selection keep their usual behavior. */
+.cr-room[data-cr-visibility="visible"]:focus-within {
+  transition: background-color var(--wm-theme,.45s), color var(--wm-theme,.45s);
+}
 
 /* 共用的小零件（新舊主題都用） */
 .cr-hd, .cr-hdd, .cr-im, .cr-tick { display: none; }

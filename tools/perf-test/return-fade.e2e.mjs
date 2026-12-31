@@ -49,6 +49,11 @@ await withAngel(async page=>{
   await page.evaluate(()=>returnWith('signal'));
   await page.waitForFunction(()=>window.releaseSignal && WarmthOS.depth===0,null,{timeout:3500});
   await done('Home',0);
+  await page.waitForFunction(()=>WarmthFluid.snapshot()['home-frame']?.n===1);
+  assert.equal(await page.evaluate(()=>{
+    const report=WarmthFluid.snapshot();
+    return report['home-frame'].max>=report['home-return'].max;
+  }),true);
   const home=page.frameLocator('.wos-win.top.ready[data-page="Home"] iframe');
   await home.locator('.hl-btn:not(.hl-manor)').tap();
   await home.locator('.hl-pane.on .hl-app[data-id="me"]').waitFor({state:'visible'});
@@ -83,5 +88,30 @@ await withAngel(async page=>{
   await page.evaluate(()=>WarmthOS.home());
   await done('Home',0);
   assert.deepEqual(await totals(),[1,4]);
+  await page.waitForFunction(()=>WarmthFluid.snapshot()['home-frame']?.n===4);
+  await open();
+  // Delay just the measurement, not the animator or the app. RAF can
+  // return zero. A subsequent navigation must retire that request.
+  await page.evaluate(()=>{
+    const request=window.requestAnimationFrame, cancel=window.cancelAnimationFrame;
+    window.requestAnimationFrame=function(fn) {
+      if(fn.name==='afterHomeReturn') { window.lateHomeFrame=fn;return 0; }
+      return request.call(this,fn);
+    };
+    window.cancelAnimationFrame=function(id){
+      if(id===0 && window.lateHomeFrame) {window.cancelledFrame=true;return;}
+      return cancel.call(this,id);
+    };
+    returnWith('normal');
+  });
+  await done('Home',0);
+  assert.equal(await page.evaluate(()=>typeof window.lateHomeFrame),'function');
+  await open();
+  assert.deepEqual(await page.evaluate(()=>{
+    lateHomeFrame(performance.now());
+    const report=WarmthFluid.snapshot();
+    return [!!window.cancelledFrame,report['home-return'].n,report['home-frame'].n];
+  }),[true,5,4]);
+  console.log('✓ First frame after Home measured separately, stale callback discarded');
   console.log('✓ Delayed compositor signal, live Home tap, paused and slowed transitions, cold vs reused visit, fallback excluded');
 },{width:390,height:844},page=>page.setDefaultTimeout(22000),{mobileTouch:true});

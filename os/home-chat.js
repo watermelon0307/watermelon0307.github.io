@@ -27,20 +27,25 @@
     '.ywhc.on{opacity:1;transform:none}' +
     '.ywhc:not(.on),.ywhc i.tip{pointer-events:none}' +
     '.ywhc b{display:block;font-size:14px;font-weight:800;margin-right:22px}' +
-    '.ywhc p{margin:2px 0 8px;color:#5B6878}' +
+    '.ywhc p{overflow-wrap:anywhere;margin:2px 0 8px;color:#5B6878}' +
     '.ywhc .go{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px;border-radius:18px;background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650);font-weight:700;font-size:13px}' +
     '.ywhc .x{position:absolute;right:1px;top:1px;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#7A8796}' +
     '@media(max-height:480px){.ywhc:not([hidden]){display:flex;align-items:center;gap:10px;padding:6px 40px 6px 12px}.ywhc b{margin:0;font-size:13px}.ywhc p{display:none}.ywhc .x{top:5px}}' +
     '.ywhc .x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}' +
     '.ywhc i.tip{position:absolute;bottom:-7px;left:var(--ax,50%);width:14px;height:14px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:0 0 3px 0;box-shadow:3px 3px 6px rgba(20,32,52,.08)}' +
-    SEL + '.ywhc-on>.tile{animation:ywhcPulse 1.8s ease-in-out 3}' +
-    '@keyframes ywhcPulse{0%,100%{outline-offset:3px;outline-color:color-mix(in srgb,var(--hw-acc,var(--wk-acc,#557DA6)) 70%,transparent)}50%{outline-offset:7px;outline-color:color-mix(in srgb,var(--hw-acc,var(--wk-acc,#557DA6)) 10%,transparent)}}' +
+    // Animate one separate ring. Avoid repainting the icon's outline on
+    // every frame, and keep a static label in the lightweight modes.
+    SEL + '.ywhc-pulse>.tile::after{content:"";position:absolute;inset:-5px;border-radius:inherit;pointer-events:none;' +
+      'border:2px solid var(--hw-acc,var(--wk-acc,#557DA6));opacity:0;animation:ywhcPulse 1.8s ease-out 3}' +
+    '@keyframes ywhcPulse{0%{transform:scale(1);opacity:0}18%{opacity:.58}100%{transform:scale(1.13);opacity:0}}' +
+    'html:is(.wk-lite,[data-fluid-still],[data-fluid-lite],[data-wos-home-rest]) ' + SEL + '.ywhc-pulse>.tile::after{display:none}' +
     'html.wk-night .ywhc{background:rgba(30,38,54,.94);color:#E6EBF2;box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08) inset}html.wk-night .ywhc p,html.wk-night .ywhc .x{color:#B4C3D6}' +
-    '@media (prefers-reduced-motion:reduce){.ywhc{transition:opacity .2s}' + SEL + '.ywhc-on>.tile{animation:none}}';
+    '@media (prefers-reduced-motion:reduce){.ywhc{transition:opacity .2s}' + SEL + '.ywhc-pulse>.tile::after{display:none}}';
   (document.head || document.documentElement).appendChild(css);
 
-  function seen() { try { return !!localStorage.getItem(KEY); } catch (e) { return true; } }
-  function mark() { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* 存不了：這次關掉就好 */ } }
+  var dismissedHere = false, pulsed = false;
+  function seen() { try { return dismissedHere || !!localStorage.getItem(KEY); } catch (e) { return true; } }
+  function mark() { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { dismissedHere = true; } }
   // 外殼的歡迎卡（warmth-os.js 的 betaSheet）處理完才輪到這裡，兩個不會疊在一起
   function welcomeDone() { try { return !!(localStorage.getItem('warmth.guide.offer.v1') || localStorage.getItem('warmth.guide.done.v1')); } catch (e) { return false; } }
 
@@ -139,16 +144,43 @@
   for (const event of ['wos:library','wos:folder','wos:lift']) {
     document.addEventListener(event,()=>{stopHint();start();});
   }
+  function labelHint() {
+    if (!bub) return;
+    const desk=window.WarmthDesk;
+    const labels=[
+      ['聊天在這裡','想和 TA 說說話？','點下面的「','」，就能看到所有對話。','去聊天','關閉提示','聊天'],
+      ['聊天在这里','想和 TA 说说话？','点下方的“','”，就能看到所有对话。','去聊天','关闭提示','聊天'],
+      ['チャットの場所','話しかけてみませんか？','下の「','」をタップすると会話の一覧が開きます。','チャットを開く','ヒントを閉じる','チャット'],
+      ['채팅 위치','대화를 시작해 볼까요?','아래 ‘','’ 아이콘을 누르면 모든 대화를 볼 수 있어요.','채팅 열기','도움말 닫기','채팅'],
+      ['Find your chats','Ready to chat?','Tap “','” below to see your conversations.','Open chat','Dismiss tip','Chat']
+    ];
+    const [dialog,title,before,after,go,close,fallback]=labels[desk?.languageIndex?.()] || labels[0];
+    // Launcher aliases are user text, including any HTML-looking characters.
+    const name=desk?.item?.('chat')?.n || fallback;
+    bub.setAttribute('aria-label',dialog);
+    bub.querySelector('b').textContent=title;
+    bub.querySelector('p').textContent=before+name+after;
+    bub.querySelector('.go').textContent=go;
+    bub.querySelector('.x').setAttribute('aria-label',close);
+  }
+  function refreshHint() {
+    if (bub) { labelHint(); reposition(); }
+  }
+  document.addEventListener('warmth:lang',refreshHint);
+  window.addEventListener('languagechange',refreshHint);
   function show(a) {
     if (bub) return;
     app = a;
     bub = document.createElement('div');
-    bub.className = 'ywhc'; bub.setAttribute('role', 'dialog'); bub.setAttribute('aria-label', '聊天在這裡');
-    bub.innerHTML = '<b>想和 TA 說說話？</b><p>點下面的「聊天」，就能看到所有對話。</p>' +
-      '<button type="button" class="go" data-h="go">去聊天</button>' +
-      '<button type="button" class="x" data-h="x" aria-label="關閉提示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><i class="tip" aria-hidden="true"></i>';
+    bub.className = 'ywhc'; bub.setAttribute('role', 'dialog');
+    bub.innerHTML = '<b></b><p></p>' +
+      '<button type="button" class="go" data-h="go"></button>' +
+      '<button type="button" class="x" data-h="x"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><i class="tip" aria-hidden="true"></i>';
+    labelHint();
     document.body.appendChild(bub);
     a.classList.add('ywhc-on');
+    // A sheet or an app temporarily covering Home must not restart the pulse.
+    if (!pulsed) { a.classList.add('ywhc-pulse'); pulsed = true; }
     place();
     requestAnimationFrame(function () { requestAnimationFrame(function () { if (bub) bub.classList.add('on'); }); });
     watch?.observe(a);
@@ -167,12 +199,17 @@
     releaseHint?.(); releaseHint = null;
     clearTimeout(timer); timer = 0;
     cancelAnimationFrame(raf); raf = 0;
-    Array.prototype.forEach.call(document.querySelectorAll('.ywhc-on'), function (a) { a.classList.remove('ywhc-on'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.ywhc-on'), function (a) { a.classList.remove('ywhc-on', 'ywhc-pulse'); });
     var b = bub; bub = null; app = null;
     if (b) { b.classList.remove('on'); setTimeout(function () { b.remove(); }, 300); }
   }
-  // 自己點了聊天：也算看過了
-  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest(SEL); if (a) { if (bub) hide(true); else if (!seen()) mark(); } }, true);
+  // 使用者從桌面或應用庫點進聊天都算看過。只打開應用庫、搜尋、換頁時保留提示。
+  document.addEventListener('click', function (e) {
+    var target = e.target.closest?.(SEL + ', .hl-pane.on .hl-app[data-id="chat"]:not([hidden])');
+    if (!target || target.closest('[inert]') || W.instance()?.state?.edit && target.matches(SEL)) return;
+    if (bub) hide(true);
+    else if (!seen()) { mark(); stopHint(); }
+  }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bub) hide(true); });
 
   function tick() {
@@ -205,6 +242,9 @@
       stopHint();
     });
   });
-  window.addEventListener('storage', function (e) { if (e.key === KEY && seen() && bub) hide(false); });
-  window.YWHomeChat = { reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* 略過 */ } if (!timer) start(); }, shown: function () { return !!bub; } };
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY && seen() && bub) hide(false);
+    else if (!e.key || /(^|:)warmth\.(?:lang|home\.labels\.v1)$/.test(e.key)) refreshHint();
+  });
+  window.YWHomeChat = { reset: function () { dismissedHere = pulsed = false; try { localStorage.removeItem(KEY); } catch (e) { /* 略過 */ } if (!timer) start(); }, shown: function () { return !!bub; } };
 })();

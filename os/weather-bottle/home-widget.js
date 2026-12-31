@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var W = window.WOS, here = document.currentScript && document.currentScript.src ? document.currentScript.src : '', BASE = here.replace(/[^/]*$/, '');
-  var live = [], scanT = 0, wbp = null, ADD_KEY = 'warmth.bottle.addhome';
+  var live = new Map(), retired = false, ADD_KEY = 'warmth.bottle.addhome';
   function css() {
     if (document.getElementById('wbt-css')) return;
     var s = document.createElement('style'); s.id = 'wbt-css';
@@ -42,12 +42,32 @@
     ].join('\n');
     document.head.appendChild(s);
   }
-  function loadWB() {
-    if (window.WeatherBottle) return Promise.resolve(window.WeatherBottle);
-    if (wbp) return wbp;
-    wbp = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = BASE + 'wb.js'; s.onload = function () { res(window.WeatherBottle); }; s.onerror = rej; document.head.appendChild(s); });
-    return wbp;
+  // Home and its small weather tile often ask for the same script in one
+  // frame. Share only these public modules, never city or profile state.
+  var parts = new Map();
+  function part(name) {
+    var key = name === 'wb-core.js' ? 'WBCore' : name === 'wb-shapes.js' ? 'WBShapes' :
+      name === 'wb.js' ? 'WeatherBottle' : null;
+    if (!key) return Promise.reject(new Error('Unknown weather module'));
+    if (window[key]) return Promise.resolve(window[key]);
+    if (parts.has(name)) return parts.get(name);
+    var task = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = BASE + name;
+      script.onload = function () {
+        if (window[key]) resolve(window[key]);
+        else script.onerror();
+      };
+      script.onerror = function () {
+        script.remove();
+        reject(new Error(name));
+      };
+      document.head.appendChild(script);
+    }).finally(function () { parts.delete(name); });
+    parts.set(name, task);
+    return task;
   }
+  if (W) W.weatherPart = part;
   function setText(el, s) { if (el.__t !== s) { el.__t = s; el.textContent = s; } }
   function fill(rec, i) {
     var neon = i.source === 'neon', empty = i.status === 'empty', noCity = !neon && !i.city, T = rec.t;
@@ -57,34 +77,120 @@
     setText(T.tip, noCity ? '點開天氣瓶，選你的城市' : empty ? '' : neon ? '跟著新霓市的遊戲進度' : i.tip);
     setText(T.u, noCity ? '' : i.statusText);
   }
-  function mount(el) {
-    if (el.__wb) return;
-    el.__wb = true; css();
+  function label(key) { return W?.instance?.()?.homeText?.(key) || key; }
+  function valid(rec) {
+    return !retired && !rec.dead && rec.el.isConnected && W?.isCurrentProfile?.() !== false;
+  }
+  function start(rec) {
+    if (!valid(rec) || rec.busy || rec.h) return;
+    rec.busy = true;
+    rec.failed = false;
+    setText(rec.t.s, label('天氣瓶載入中…'));
+    part('wb.js').then(async function (api) {
+      if (!valid(rec)) return;
+      // The tile can be removed while geometry or the engine is loading.
+      await api.ready();
+      if (!valid(rec)) return;
+      var handle = await api.mount(rec.host, {
+        interactive: false, homeTile: true, maxTier: 'eco',
+        onView: function (info) { if (valid(rec)) fill(rec, info); }
+      });
+      if (!valid(rec)) { handle.destroy(); return; }
+      rec.h = handle;
+      fill(rec, handle.info());
+    }).catch(function () {
+      if (!valid(rec)) return;
+      rec.failed = true;
+      setText(rec.t.s, label('載入失敗'));
+      setText(rec.t.tip, label('連線恢復或回桌面時重試'));
+    }).finally(function () { rec.busy = false; });
+  }
+  function hidden() {
+    return document.hidden || document.documentElement.matches('.wos-parked,.wos-covered,[data-wos-home-library]');
+  }
+  var wasHidden = hidden();
+  function retry(event) {
+    // Ignore the initial pageshow and duplicate shown/uncovered events. A
+    // new attempt needs a real foreground transition or restored connection.
+    var resume = wasHidden || event.type === 'online' || event.persisted;
+    wasHidden = hidden();
+    if (retired || !resume || wasHidden || navigator.onLine === false) return;
+    for (var rec of live.values()) if (rec.failed) start(rec);
+  }
+  function dispose(el) {
+    var rec = live.get(el);
+    if (!rec) return;
+    rec.dead = true;
+    live.delete(el);
+    if (rec.h) rec.h.destroy();
+    // Remove only nodes owned by this adapter, never React's host element.
+    rec.host.remove();
+    rec.text.remove();
+  }
+  function sync(el) {
+    if (retired || !el.isConnected || !el.hasAttribute('data-wb') || el.closest('x-dc')) return;
     var size = el.getAttribute('data-wb-size') === 'm' ? 'm' : 's';
-    // 只「加上」瓶子的節點，不清掉 el 原有的子節點：el 是主畫面（React）管理的元素，清掉它的子節點會讓主畫面重畫時出錯（removeChild）
-    var tpl = document.createElement('template'); tpl.innerHTML = '<div class="wbt-b"></div><div class="wbt-t"><span class="wbt-k" data-no-hans>WEATHER BOTTLE</span><span class="wbt-c"></span><span class="wbt-r"><b class="wbt-n" data-no-hans></b><span class="wbt-s"></span></span><span class="wbt-tip"></span><span class="wbt-u"></span></div>'; el.appendChild(tpl.content);
-    var q = function (c) { return el.querySelector(c); }, rec = { el: el, size: size, h: null, dead: false, t: { c: q('.wbt-c'), n: q('.wbt-n'), s: q('.wbt-s'), tip: q('.wbt-tip'), u: q('.wbt-u') } };
-    live.push(rec);
-    loadWB().then(function (WB) { return WB.mount(q('.wbt-b'), { interactive: false, homeTile: true, maxTier: 'eco', onView: function (i) { fill(rec, i); } }); }).then(function (h) {
-      if (rec.dead) { h.destroy(); return; }
-      rec.h = h; fill(rec, h.info());
-    }, function () { /* 載不到瓶子的程式：留空，不影響主畫面 */ });
+    var rec = live.get(el);
+    if (rec) { rec.size = size; return; }
+    css();
+    var tpl = document.createElement('template');
+    tpl.innerHTML = '<div class="wbt-b"></div><div class="wbt-t"><span class="wbt-k" data-no-hans>WEATHER BOTTLE</span><span class="wbt-c"></span><span class="wbt-r"><b class="wbt-n" data-no-hans></b><span class="wbt-s"></span></span><span class="wbt-tip"></span><span class="wbt-u"></span></div>';
+    var host = tpl.content.firstElementChild, text = tpl.content.lastElementChild;
+    var field = function (c) { return text.querySelector('.wbt-' + c); };
+    rec = { el: el, size: size, host: host, text: text,
+      t: { c: field('c'), n: field('n'), s: field('s'), tip: field('tip'), u: field('u') } };
+    live.set(el, rec);
+    el.appendChild(tpl.content);
+    start(rec);
   }
-  function scan() {
-    scanT = 0;
-    var els = document.querySelectorAll('.wbt[data-wb]'), i;
-    for (i = 0; i < els.length; i++) {
-      var el = els[i], size = el.getAttribute('data-wb-size') === 'm' ? 'm' : 's', rec = null, k;
-      if (el.closest('x-dc')) continue;   // 頁面樣板的原稿（還沒畫出來）：不能動，不然慢的裝置上整頁要重新編譯、重畫一次
-      for (k = 0; k < live.length; k++) if (live[k].el === el) rec = live[k];
-      if (!rec) mount(el); else if (rec.size !== size) rec.size = size;     // 換尺寸：版面靠 CSS，瓶子會自己跟著容器重畫
-    }
-    // 小組件被移除了 → 把瓶子收掉
-    live = live.filter(function (r) { if (r.el.isConnected) return true; r.dead = true; if (r.h) r.h.destroy(); return false; });
+  // No document observer on current Home. DOM moves during a drag fire a
+  // disconnect/connect pair in one task. Keep the renderer alive for a move.
+  var observer, scanT;
+  if (document.currentScript?.hasAttribute('data-weather-tiles') && window.customElements) {
+    customElements.define('warmth-weather-tile', class extends HTMLElement {
+      // Keep the ordinary div as the host so older cached adapters still
+      // see the same .wbt element (React 18 emits className on custom tags).
+      static get observedAttributes() { return ['data-wb-size']; }
+      connectedCallback() {
+        this.tile = this.parentElement;
+        if (this.tile?.matches('.wbt')) sync(this.tile);
+      }
+      attributeChangedCallback() {
+        if (this.isConnected) Promise.resolve().then(() => { if (this.tile) sync(this.tile); });
+      }
+      disconnectedCallback() {
+        var tile = this.tile;
+        this.tile = null;
+        Promise.resolve().then(() => { if (tile && this.tile !== tile) dispose(tile); });
+      }
+    });
+  } else {
+    // Older cached documents use a div without custom-element callbacks.
+    var scan = function () {
+      scanT = 0;
+      document.querySelectorAll('.wbt[data-wb]').forEach(sync);
+      for (var el of live.keys()) if (!el.isConnected) dispose(el);
+    };
+    var later = function () { if (!scanT) scanT = setTimeout(scan, 80); };
+    observer = new MutationObserver(later);
+    observer.observe(document.documentElement, { childList: true, subtree: true,
+      attributes: true, attributeFilter: ['data-wb-size'] });
+    later();
   }
-  function later() { if (!scanT) scanT = setTimeout(scan, 80); }
-  try { new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-wb-size'] }); } catch (e) { /* 略過 */ }
-  later();
+  window.addEventListener('online', retry);
+  window.addEventListener('pageshow', retry);
+  document.addEventListener('visibilitychange', retry);
+  document.addEventListener('wos:covered', retry);
+  document.addEventListener('wos:hidden', retry);
+  document.addEventListener('wos:uncovered', retry);
+  document.addEventListener('wos:shown', retry);
+  document.addEventListener('wos:home-library', retry);
+  window.addEventListener('wos:discard', function () {
+    retired = true;
+    observer?.disconnect();
+    clearTimeout(scanT);
+    for (var el of live.keys()) dispose(el);
+  });
 
   if (!W || typeof W.adapt !== 'function') return;
   W.adapt('Home', function (inst) {

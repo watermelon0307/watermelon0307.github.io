@@ -3596,6 +3596,19 @@ function ywInboxText(kind,content,raw) {
 function ywPageMatch(value,needle) {
   return value.includes("\x01") || ywSearchFold(value).includes(needle) ? 1 : 0;
 }
+// Only return a bitset when the whole batch is available. A forced
+// per-row test (char(1)) or an unindexed row (char(2)) cannot prove
+// anything about future needles. The full response always uses SQL.
+function ywPreviewTest(value,needle) {
+  if (value.includes("\x01")) return 1;
+  const text=ywSearchFold(value);
+  if (text.includes(needle)) return 1;
+  const format=globalThis.WarmthSearch?.blocks;
+  if (value.includes("\x02") || !format?.addText || format.format!==1) return 0;
+  const bits=new Uint32Array(format.WORDS);
+  format.addText(bits,0,text);
+  return new Uint8Array(bits.buffer);
+}
 class FIA {
   db;
   // 同一個 SQLite 實例才共用原始列。交易、回滾和寫入都會經過 dirty。
@@ -3656,9 +3669,13 @@ class FIA {
       prepared.handle = this;
       this.opening = true;
     } else if (this.key) DD.add(this);
+    this.installSearch();
+  }
+  installSearch() {
     this.db.create_function("yw_fold", ywSearchFold);
     this.db.create_function("yw_page_match", ywPageMatch);
     this.db.create_function("yw_inbox_text", ywInboxText);
+    this.db.create_function("yw_preview_test",ywPreviewTest);
   }
   finishOpen(ready) {
     if (!this.opening) return;
@@ -3669,6 +3686,7 @@ class FIA {
       this.key = "";
       this.changed = false;
       this.searchClosed = true;
+      this.previewPages?.release();
       this.searchBlocks?.release();
       this.forgetCharacters();
       try { this.chatIndex?.close(); } finally { ywReleaseReads(this.db); this.db.close(); }
@@ -3871,7 +3889,10 @@ class FIA {
     if (!sql || /\b(todos|yw_todo_revisions|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.taskFindRevision;
     if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|couple_spaces|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
-    if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
+    if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) {
+      ++this.listRevision;
+      this.previewPages?.release();
+    }
     if (this.recallWatch && (!sql || /\b(conversations|messages|turns|rollback|attach|detach|vacuum|memories|memory_inputs)\b/i.test(sql))) {
       try { this.noteRecallWrite(sql,values); } catch { this.recallWatch=null; }
       if (!this.recallWatch && ywActiveProjection?.engine===this.db) ywActiveProjection=null;
@@ -3880,6 +3901,7 @@ class FIA {
         (!deviceOnly && /\bsettings\b/i.test(sql) && (values?.[0]==="user" || !values || !/INSERT INTO settings\(key, value\)/i.test(sql)))) ++this.asrRevision;
     if (!sql || /\b(messages|turns|rollback|attach|detach|vacuum)\b/i.test(sql)) {
       ++this.messageRevision;
+      this.previewPages?.release();
       const blocks=this.searchBlocks;
       if (blocks) {
         try { blocks.write(sql,values); } catch { blocks.release(); }
@@ -3981,9 +4003,7 @@ class FIA {
     ywReleaseReads(this.db);
     const bytes = this.db.export();
     if (this.recallWatch) this.recallWatch.changes=0;
-    this.db.create_function("yw_fold", ywSearchFold);
-    this.db.create_function("yw_page_match", ywPageMatch);
-    this.db.create_function("yw_inbox_text", ywInboxText);
+    this.installSearch();
     return bytes;
   }
   async flush(automatic = false) {
@@ -4049,6 +4069,7 @@ class FIA {
   }
   close() {
     this.searchClosed = true;
+    this.previewPages?.release();
     this.searchBlocks?.release();
     this.chatIndex?.close();
     this.forgetCharacters(), this.flush().catch(() => {}), DD.delete(this), ywReleaseReads(this.db), this.db.close();
@@ -10080,6 +10101,55 @@ function ywRoutingRole(db, id) {
 // fallback.why：gone＝綁定的服務已經刪掉；locked＝方案只能用餘溫官方；official＝用官方時由官方決定模型；nokey＝綁定的服務沒有金鑰；model＝綁定的模型沒用上。
 function ywDesignCid(v) {
   return typeof v === "string" && v.length > 0 && v.length <= 64 ? v : "";
+}
+// A desktop note can outlive both the selected character and its permissions.
+// Check the active profile and actor at the read, dispatch and result boundaries.
+// A version tag only detects stale work. It never grants authority.
+function ywHomeNote(ctx,id,automatic) {
+  if (globalThis.YWPhoneAgent?.locked || typeof automatic!=="boolean" || typeof id!=="string" || !id) return null;
+  const scope=ywDreamScope(ctx,id);
+  if (!scope) return null;
+  const ch=zA(ctx.db,id,"data");
+  if (!ch || ch.createdAt!==scope.born || !ywRelOf(ctx,ch).dm) return null;
+  if (automatic && (ywPaused(ctx) || ywInitOff(ctx,ch) || ywRelOff(ctx,ch,"proactive") ||
+      ch.data.proactiveDailyCap===0 || ywQuietEnd(ywQuietHours(ctx),ctx.now()))) return null;
+  // This path must not return a portrait, private memory, conversation,
+  // model configuration or other fields that the note never uses.
+  const data={};
+  for (const k of ["persona","relation","occupation","tagline"])
+    if (typeof ch.data[k]==="string" && ch.data[k]) data[k]=ch.data[k].slice(0,300);
+  const speech=ch.data.speech;
+  if (speech) data.speech={
+    catchphrases:Array.isArray(speech.catchphrases)
+      ? speech.catchphrases.slice(0,4).filter(x=>typeof x==="string").map(x=>x.slice(0,300)) : [],
+    notes:String(speech.notes||"").slice(0,160),callUser:String(speech.callUser||"").slice(0,20)
+  };
+  const tag=ywDayRevision(JSON.stringify(["home.note.v1",ywEditScope(ctx),scope,Ye(ctx.now()),automatic,ch.name,data]));
+  return {id,name:ch.name,data,homeNote:{id,automatic,tag}};
+}
+function ywHomeNoteCurrent(ctx,note) {
+  if (!note || typeof note.tag!=="string") return false;
+  const current=ywHomeNote(ctx,note.id,note.automatic);
+  return !!current && current.homeNote.tag===note.tag;
+}
+// Suppress a second automatic model call even after a reload or a failed
+// localStorage write. The daily record stores no text, provider or balance.
+// This guard is local to this save. Official settlement owns the receipt.
+function ywStartHomeNote(ctx,note) {
+  if (!note.automatic) return true;
+  const os=globalThis.WarmthOS;
+  if (globalThis.document?.hidden || os && (!os.visible || os.current!=="Home")) return false;
+  return ctx.db.tx(()=>{
+    const role=ywDreamScope(ctx,note.id);
+    if (!role) return false;
+    const key="yw:desktopNoteRuns", day=Ye(ctx.now());
+    const saved=ctx.db.getSetting(key,null);
+    const ids=saved?.day===day ? saved.actors : [];
+    const actor=ywDayRevision(JSON.stringify(role));
+    if (!Array.isArray(ids) || ids.includes(actor)) return false;
+    ctx.db.setSetting(key,{day,actors:[...ids,actor]});
+    return true;
+  });
 }
 function ywDesignRoute(e, cid, client, role) {
   try {
@@ -39242,7 +39312,7 @@ async function ywChatPreviews(ctx,c) {
     const result=await catalog.chatPreviews({
       db, input, current, now:ctx.now().getTime(), kinds:ywSearchKinds,
       yieldTask:window.WarmthSearch.nextTask,
-      read:(id,channel,query)=>ywSearchMessages(ctx,id,{raw:c.req.raw,query},null,{...channel,inbox:input.v===2,expanded:input.expand===true})
+      read:(id,channel,query)=>ywSearchMessages(ctx,id,{raw:c.req.raw,query},null,{...channel,current,inbox:input.v===2,expanded:input.expand===true})
     });
     return current()?c.json({...result,revision}):changed();
   } catch (error) {
@@ -39282,11 +39352,15 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
     where.push("m.created_at>=? AND m.created_at<?");
     bindings.push(after,until);
   }
+  let preview;
   const includeCaption = !!(filter || day);
   if (needle) {
     const caption = includeCaption ? ` || ' ' || COALESCE(json_extract(${meta},'$.caption'),'')` : "";
     const body=line || `m.content${caption} || ' ' || COALESCE(json_extract(${meta},'$.sub'),'')`;
-    where.push(`instr(yw_fold(${body}),?) > 0`);
+    const match=`instr(yw_fold(${body}),?) > 0`;
+    if (channel && !day && !filter)
+      preview={eligible:where.join(" AND "),body,match,grouped:!!inbox,actor:channel.actor,current:channel.current};
+    where.push(match);
     bindings.push(needle);
   }
   // A single conversation can supply all 60 drawer results. Preserve the
@@ -39310,7 +39384,7 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
       const {findPositions} = await import("./os/chat-search-index.mjs");
       if (expired()) return [];
       ids = await findPositions(db,conversation,{signal,needle,includeCaption,where,bindings,limit,
-        day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0"});
+        day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0",preview});
     } catch { /* Missing, older or unsupported module. SQL remains authoritative. */ }
     if (expired()) return [];
     if (ids && revision === db.raw.messageRevision && !db.raw.inTx) {
@@ -43503,6 +43577,11 @@ function zUA(e) {
       if(!ywRoleRequest(A,c.req.raw)() || window.YWPhoneAgent?.locked) return c.json({error:"請重新確認帳號"},409);
       return c.json(ywGroupRoles(A));
     }
+    if (view==="labels" && c.req.query("onlyId")!==undefined) {
+      c.header("Cache-Control","private, no-store");
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新確認帳號"},409);
+      return c.json(A.db.all("SELECT id,name FROM characters WHERE id=?",c.req.query("onlyId")));
+    }
     if (view==="labels") return c.json(A.db.all("SELECT id,name FROM characters ORDER BY pinned DESC,kind='official',created_at"));
     if (view==="frames") return c.json(A.db.all(`SELECT id,name,avatar FROM characters
       WHERE id<>'' AND name<>'' ORDER BY pinned DESC, kind='official',created_at LIMIT 12`));
@@ -43600,6 +43679,13 @@ function zUA(e) {
     A.bus.publish({ type: "refresh", scope: "characters", createdId });
     return created;
   }), i.get("/api/characters/:id", (c) => {
+    if (c.req.query("view")==="home-note") {
+      c.header("Cache-Control","private, no-store");
+      const id=c.req.param("id");
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請回到主畫面重試"},409);
+      const note=ywHomeNote(A,id,c.req.query("manual")!=="1");
+      return note ? c.json(note) : c.json({error:"目前不能留下便利貼",why:"note_permission"},403);
+    }
     const textEditor = c.req.query("view") === "persona-editor";
     if (textEditor || c.req.query("view") === "editor") {
       c.header("Cache-Control","private, no-store");
@@ -45926,7 +46012,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // A local cast can change while the provider is generating. Check both
     // sides of the await, including provider errors and partial replies.
     const stageDb=A.db,stageEpoch=ywFileEpoch;
+    const noteRequest=E.homeNote!==undefined ? ywRoleRequest(A,c.req.raw) : null;
     function stageCurrent() {
+      if (noteRequest && (!noteRequest() || !ywHomeNoteCurrent(A,E.homeNote))) return false;
       if (E.workspace!==undefined && (!E.expectedRoute || c.req.raw.signal?.aborted ||
           !ywWorkspaceCurrent(A,ywCid,E.workspace)))return false;
       if (E.stageActor === void 0) return true;
@@ -45937,10 +46025,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         return actor?.createdAt===E.stageActor.created && actor.name===E.expectedRoleName;
       } catch { return false; }
     }
-    const stageChanged=()=>E.workspace!==undefined
+    const stageChanged=()=>noteRequest
+      ? c.json({error:"便利貼的角色或權限已變動",why:"note_permission"},409)
+      : E.workspace!==undefined
       ? c.json({error:'file_changed',why:'file_changed'},409)
       : c.json({error:'角色已變動，請重新選角。',why:'role_permission'},409);
-    if (E.stageActor !== void 0 || E.workspace!==undefined) c.header('Cache-Control','private, no-store');
+    if (E.stageActor !== void 0 || E.workspace!==undefined || noteRequest) c.header('Cache-Control','private, no-store');
     if (!stageCurrent()) {
       if (ywTm) clearTimeout(ywTm);
       return stageChanged();
@@ -45960,6 +46050,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       // Never expand unrelated private names from homonyms in public material.
       const ywScore = E.distinctRoutes === true && E.expectedRoute && !ywLn && !ywIm &&
         (!ywCid || (E.stageActor !== void 0 && Number.isSafeInteger(E.stageActor?.created)));
+      if (noteRequest && !ywStartHomeNote(A,E.homeNote))
+        return c.json({error:"這位角色今天已經嘗試留過便利貼",why:"note_started"},409);
       const r10 = await (ywLl || A.llm.get(ywRole ? { characterId: ywCid } : {})).stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, ...ywScore ? { ywDistinct: true } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywScore ? String(E.system ?? "").slice(0, 8e3) : ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
@@ -47648,6 +47740,7 @@ function ywEndSearchReads() {
   const db=globalThis.YWVecMemApp?.db?.raw;
   if (db) {
     db.chatSearchEpoch=(db.chatSearchEpoch || 0)+1;
+    db.previewPages?.release();
     db.searchBlocks?.release();
     db.chatIndex?.close();
     db.chatIndexTooLarge=null;
@@ -47660,6 +47753,7 @@ for (const type of ["yw:owner-leaving","yw:writer-paused","yowen:logout","yw:gue
 document.addEventListener("yw:guest-changed",ywEndSearchReads);
 function ywTrimChatSearch() {
   const db=globalThis.YWVecMemApp?.db?.raw;
+  db?.previewPages?.release();
   db?.searchBlocks?.release();
   db?.chatIndex?.trim?.();
 }
@@ -47675,6 +47769,7 @@ window.addEventListener("warmth:fluid",()=>{
 });
 window.addEventListener("wos:front",()=>{
   if (ywActiveTerms && ywActiveTerms.page!==globalThis.WarmthOS?.current) ywDropTerms();
+  if (!globalThis.WarmthOS?.chatPreviewsOpen) globalThis.YWVecMemApp?.db?.raw?.previewPages?.release();
 });
 
 function ywReadLists() {

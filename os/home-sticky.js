@@ -11,11 +11,54 @@
   if (!W || typeof W.adapt !== 'function') return;
   var KEY = 'warmth.sticky.v1', MAX_DAY = 4;   // 一天最多寫幾張（含自動那張）
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function read() { try { var v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
-  function write(p) { var v = Object.assign(read(), p); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 存不了：這次有效 */ } return v; }
-  // 寫過的每一張都收著（新的在前）；以前沒有這份紀錄的，先把桌面上那張算進去
+  // One write commits the note and its history. Keep an unsaved copy in
+  // this document only, until storage resumes or another writer takes over.
+  var unsaved = null;
+  function raw() {
+    try { return localStorage.getItem(KEY); } catch (e) { return undefined; }
+  }
+  function read() {
+    if (W.isCurrentProfile?.() === false) { unsaved = null; return {}; }
+    var saved = raw();
+    if (saved === undefined) return { who:'off' };
+    if (unsaved && unsaved.before !== saved) unsaved = null;
+    try {
+      if (!unsaved && saved === null) return {};
+      var value = JSON.parse(unsaved?.body || saved);
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : { who:'off' };
+    } catch (e) { return { who:'off' }; }
+  }
+  function retrySave() {
+    if (!unsaved || W.isCurrentProfile?.() === false) return;
+    var saved = raw();
+    if (saved === undefined) return;
+    if (saved !== unsaved.before) { unsaved = null; return; }
+    try {
+      localStorage.setItem(KEY, unsaved.body);
+      unsaved = null;
+    } catch (e) { /* A later foreground visit can try again. */ }
+  }
+  function write(p) {
+    if (W.isCurrentProfile?.() === false) return;
+    var before = raw();
+    if (before === undefined) return;
+    var v = Object.assign(read(), p), body = JSON.stringify(v);
+    try { localStorage.setItem(KEY, body); unsaved = null; }
+    catch (e) {
+      if (!unsaved && W.toast) {
+        var msg = '便利貼暫時只保留在這個畫面，請檢查儲存空間';
+        W.toast(W.instance?.()?.homeText?.(msg) || msg);
+      }
+      unsaved = { before: before, body: body };
+    }
+    return v;
+  }
   var HMAX = 240;
-  function keep(n) { var h = read().hist; h = Array.isArray(h) ? h : []; h.unshift({ cid: n.cid, name: n.name, text: n.text, day: n.day, at: Date.now() }); write({ hist: h.slice(0, HMAX) }); }
+  function keep(n) {
+    var h = history();
+    h.unshift({cid:n.cid, name:n.name, text:n.text, day:n.day, at:Date.now()});
+    write({ note:n, hideDay:'', hist:h.slice(0,HMAX) });
+  }
   function history() {
     var S = read(), h = (Array.isArray(S.hist) ? S.hist : []).filter(function (x) { return x && x.text; });
     if (!h.length && S.note && S.note.text) h = [{ cid: S.note.cid, name: S.note.name, text: S.note.text, day: S.note.day, at: Date.now() }];
@@ -66,23 +109,35 @@
     var s = lines.join('\n');
     return s && Array.from(s).length <= 70 ? s : '';
   }
-  function compose(ch, prev) {
+  function compose(ch, prev, force, current) {
     var pool = FALL[slot()], fall = pool[Math.floor(Math.random() * pool.length)];
     if (prev && pool.length > 1) { var alt = pool.filter(function (x) { return x !== prev; }); fall = alt[Math.floor(Math.random() * alt.length)]; }
-    var timer, ctrl = new AbortController();
-    var late = new Promise(function (res) { timer = setTimeout(function () { ctrl.abort(); res(''); }, 12000); });
-    var job = hasAI().then(function (ok) {
-      if (!ok || ctrl.signal.aborted || W.isCurrentProfile?.()===false) return null;
-      // 首頁名單不帶人設。確定需要寫新便利貼才讀取這一位角色。
-      return W.api('/api/characters/'+encodeURIComponent(ch.id), {signal:ctrl.signal});
-    }).then(function (full) {
-      if (!full || full.id!==ch.id || ctrl.signal.aborted || W.isCurrentProfile?.()===false) return '';
-      return W.api('/api/ai/design', {signal:ctrl.signal, body: {
-        system: '你在扮演聊天 App 裡的角色「' + String(ch.name).slice(0, 40) + '」。照角色設定的性格與說話方式，用繁體中文寫一張貼在對方手機桌面上的便利貼：一到兩行、總共 40 字以內，像隨手寫下的叮嚀、想念或一件小事。只輸出便利貼上的字，不要引號、不要署名、不要旁白或動作描寫，不要寫親密或露骨的內容。',
-        prompt: '角色設定：' + persona(full) + '\n現在是' + SLOT_ZH[slot()] + '。' + (prev ? '上一張寫的是「' + String(prev).replace(/\n/g, ' ').slice(0, 60) + '」，這張換一件事寫。' : '') + '寫今天的便利貼。',
-        maxTokens: 200, fast: true } }).then(function (r) { return clean(r && r.text); }, function () { return ''; });
+    var timer, ctrl = new AbortController(), permitted = false;
+    var late = new Promise(function (resolve) {
+      timer = setTimeout(function () { ctrl.abort(); resolve(permitted ? fall : null); }, 12000);
     });
-    return Promise.race([job, late]).then(function (t) { return t || fall; }).finally(function () { clearTimeout(timer); });
+    var uri = '/api/characters/' + encodeURIComponent(ch.id) + '?view=home-note' + (force ? '&manual=1' : '');
+    var job = W.api(uri, {signal:ctrl.signal}).then(async function (full) {
+      // A cached older host may ignore the view. Do not send an unverified
+      // role to a model, even if the response happens to contain its name.
+      if (!full?.homeNote || full.homeNote.automatic !== !force || full.id !== ch.id ||
+          full.name !== ch.name || !current() || ctrl.signal.aborted) return null;
+      permitted = true;
+      if (!await hasAI()) return fall;
+      if (!current() || ctrl.signal.aborted) return null;
+      try {
+        var result = await W.api('/api/ai/design', {signal:ctrl.signal, body: {
+          homeNote:full.homeNote, timeoutMs:12000,
+          system: '你在扮演聊天 App 裡的角色「' + String(ch.name).slice(0, 40) + '」。照角色設定的性格與說話方式，用繁體中文寫一張貼在對方手機桌面上的便利貼：一到兩行、總共 40 字以內，像隨手寫下的叮嚀、想念或一件小事。只輸出便利貼上的字，不要引號、不要署名、不要旁白或動作描寫，不要寫親密或露骨的內容。',
+          prompt: '角色設定：' + persona(full) + '\n現在是' + SLOT_ZH[slot()] + '。' + (prev ? '上一張寫的是「' + String(prev).replace(/\n/g, ' ').slice(0, 60) + '」，這張換一件事寫。' : '') + '寫今天的便利貼。',
+          maxTokens: 200, fast: true } });
+        return clean(result?.text) || fall;
+      } catch (e) {
+        if (e.status === 403 || e.status === 409 || e.data?.why === 'note_permission') return null;
+        return fall;
+      }
+    });
+    return Promise.race([job, late]).finally(function () { clearTimeout(timer); });
   }
 
   // ---------- 選人（主畫面、設定頁共用） ----------
@@ -216,6 +271,11 @@
         note.setAttribute('aria-label', writer.name + ' 留的便利貼：' + String(n.text).replace(/\n/g, ' ') + '。點一下打開');
         place();
       }
+      if (!show) {
+        cancel();
+        note.textContent = '';
+        note.removeAttribute('aria-label');
+      }
       note.__show = show; sync();
     }
     // 打開電話、App、資料夾或來電時不要浮在上面
@@ -224,62 +284,125 @@
     else setInterval(sync, 300); // An older cached Home can load a newer adapter.
 
     function fresh(force) {
-      if (!writer || busy) return Promise.resolve();
+      if (!writer || busy || !foreground()) return Promise.resolve();
       var S = read(), n = S.note, same = n && n.cid === writer.id && n.day === today();
       if (same && !force) { draw(); return Promise.resolve(); }
       if (force && same && (n.n || 1) >= MAX_DAY) { if (W.toast) W.toast(writer.name + ' 今天寫了好幾張了，明天再來看'); return Promise.resolve(); }
       busy = true; note.classList.add('busy');
-      var w = writer;
-      return compose(w, same ? n.text : '').then(function (text) {
+      var w = writer, day = today(), previous = JSON.stringify(n);
+      var sameChoice = () => {
+        if (retired || writer !== w || W.isCurrentProfile?.() === false || day !== today()) return false;
+        var now = read();
+        return now.who === S.who && JSON.stringify(now.note) === previous;
+      };
+      return compose(w, same ? n.text : '', force, () => sameChoice() && foreground()).then(function (text) {
         busy = false; note.classList.remove('busy');
-        if (W.isCurrentProfile?.()===false || writer !== w) return;
-        if (!Array.isArray(read().hist) && n && n.text) keep(n);   // 第一次有紀錄：桌面上原本那張也收進去
+        if (!sameChoice() || !text) { draw(); return; }
         var nn = { cid: w.id, name: w.name, text: text, day: today(), n: same ? (n.n || 1) + 1 : 1 };
-        write({ note: nn, hideDay: '' });
         keep(nn);
         draw();
       }, function () { busy = false; note.classList.remove('busy'); });
     }
-    var loadSeq=0;
+    // Collapse a burst of foreground events. A changed selection always gets
+    // a fresh lookup. A hidden desktop never starts a delayed model request.
+    var loadSeq = 0, queued = false, retired = false;
+    function foreground() {
+      return !retired && !document.hidden && W.isCurrentProfile?.() !== false &&
+        !document.documentElement.matches('.wos-parked,.wos-covered');
+    }
     function load() {
-      var seq=++loadSeq;
-      if (read().who==='off') { writer=null; draw(); return Promise.resolve(); }
-      return people().then(function (P) {
-        if (seq!==loadSeq || W.isCurrentProfile?.()===false) return;
-        var next=writerOf(P);
-        if (writer && next && writer.id===next.id) writer.name=next.name;
-        else writer=next;
-        if (!writer) { draw(); return; }
-        return fresh(false);
-      }).catch(function () { /* 讀不到角色：這次不貼 */ });
+      if (queued || !foreground()) return;
+      queued = true;
+      Promise.resolve().then(function () {
+        queued = false;
+        if (!foreground()) return;
+        retrySave();
+        var seq = ++loadSeq, choice = read().who;
+        if (choice === 'off') { writer = null; draw(); return; }
+        var named = typeof choice === 'string' && choice && choice !== 'auto';
+        var source = named
+          ? W.api('/api/characters?view=labels&onlyId='+encodeURIComponent(choice))
+            .then(function (rows) { return rows.find(c=>c.id===choice && c.name); })
+          : people().then(writerOf);
+        return source.then(function (next) {
+          if (seq !== loadSeq || !foreground() || read().who !== choice) return;
+          // Keep the identity of a writer whose request is already in flight.
+          if (!writer || !next || writer.id !== next.id || writer.name !== next.name) {
+            writer = next;
+            draw();
+          }
+          if (!writer) { draw(); return; }
+          return fresh(false);
+        });
+      }).catch(function () { /* Keep the previous note on transient read errors. */ });
     }
 
-    // 拖曳換位置（主畫面是 390×844 的設計稿縮放過的：位移要除回比例）；沒拖動就當成點一下
-    var drag = null;
+    // Measure once on pickup. Drag in the 390 × 844 canvas coordinates and
+    // commit layout/storage only on release. Losing the gesture rolls back.
+    var drag = null, frame = null;
+    function track(e) {
+      var x = (e.clientX - drag.x) / drag.sc, y = (e.clientY - drag.y) / drag.sc;
+      if (!drag.on && Math.abs(x) + Math.abs(y) < 8) return false;
+      drag.on = true;
+      drag.left = Math.max(4, Math.min(238, drag.l + x));
+      drag.top = Math.max(60, Math.min(594, drag.t + y));
+      return true;
+    }
+    function paint() {
+      frame = null;
+      if (!drag?.on) return;
+      note.classList.add('drag');
+      note.style.animation = 'none';
+      var x = drag.left - drag.l, y = drag.top - drag.t;
+      if ('translate' in note.style) note.style.translate = x + 'px ' + y + 'px';
+      else note.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(1.04)';
+    }
+    function finish(commit) {
+      if (!drag) return;
+      var old = drag;
+      drag = null;
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      try { if (note.hasPointerCapture(old.id)) note.releasePointerCapture(old.id); } catch {}
+      if (!old.on) return;
+      moved = true;
+      note.style.removeProperty('translate');
+      note.style.removeProperty('transform');
+      note.classList.remove('drag');
+      if (commit && foreground() && writer === old.writer && !note.hidden) {
+        note.style.left = old.left + 'px';
+        note.style.top = old.top + 'px';
+        write({ pos: { x: old.left, y: old.top } });
+      } else place();
+    }
+    function cancel() { finish(false); }
     note.addEventListener('pointerdown', function (e) {
-      if (e.button) return;
+      if (drag || e.button || e.isPrimary === false || !foreground()) return;
+      moved = false;
       var sc = root.getBoundingClientRect().width / (root.offsetWidth || 390) || 1;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, l: parseFloat(note.style.left) || 0, t: parseFloat(note.style.top) || 0, sc: sc, on: false };
-      try { note.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+      drag = { id: e.pointerId, x:e.clientX, y:e.clientY, l:parseFloat(note.style.left),
+        t:parseFloat(note.style.top), writer:writer, sc:sc, on:false };
+      try { note.setPointerCapture(e.pointerId); } catch {}
     });
     note.addEventListener('pointermove', function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var dx = (e.clientX - drag.x) / drag.sc, dy = (e.clientY - drag.y) / drag.sc;
-      if (!drag.on && Math.abs(dx) + Math.abs(dy) < 8) return;
-      drag.on = true; note.classList.add('drag');
-      note.style.left = Math.max(4, Math.min(390 - 152, drag.l + dx)) + 'px'; note.style.top = Math.max(60, Math.min(844 - 250, drag.t + dy)) + 'px';
+      if (drag && e.pointerId===drag.id && track(e) && frame === null)
+        frame = requestAnimationFrame(paint);
     });
-    function drop(e) {
+    note.addEventListener('pointerup', function (e) {
       if (!drag || e.pointerId !== drag.id) return;
-      moved = drag.on; drag = null; note.classList.remove('drag');
-      if (moved) write({ pos: { x: parseFloat(note.style.left), y: parseFloat(note.style.top) } });
-      setTimeout(function () { moved = false; }, 60);
-    }
-    note.addEventListener('pointerup', drop); note.addEventListener('pointercancel', drop);
-    note.addEventListener('click', function (e) { e.stopPropagation(); if (!moved) openNote(); });
+      if (drag.on) track(e);
+      finish(true);
+    });
+    ['pointercancel','lostpointercapture'].forEach(function (type) {
+      note.addEventListener(type, function (e) { if (drag && drag.id===e.pointerId) cancel(); });
+    });
+    ['resize','blur','pagehide','wos:discard'].forEach(function (type) { window.addEventListener(type, cancel); });
+    ['visibilitychange','wos:covered','wos:hidden'].forEach(function (type) { document.addEventListener(type, cancel); });
+    note.addEventListener('keydown', function (e) { if (e.key==='Escape') cancel(); });
+    note.addEventListener('click', function (e) { e.stopPropagation(); if (!moved || !e.detail) openNote(); });
 
     function openNote() {
-      var n = read().note; if (!writer || !n) return;
+      var n = read().note; if (!foreground() || !writer || !n || n.cid !== writer.id) return;
       var h = '<h3>' + esc(writer.name) + ' 留的便利貼</h3><div class="hs-big">' + esc(n.text) + '<small>— ' + esc(writer.name) + '</small></div>' +
         '<div class="hs-row"><button type="button" class="hs-btn" data-a="again">再寫一張</button><button type="button" class="hs-btn pri" data-a="chat">回 ' + esc(writer.name) + '</button></div>' +
         '<div class="hs-row"><button type="button" class="hs-btn txt" data-a="who">換人寫</button><button type="button" class="hs-btn txt" data-a="hist">以前的便利貼' + (history().length > 1 ? '（' + history().length + '）' : '') + '</button><button type="button" class="hs-btn txt" data-a="hide">今天先收</button></div>' +
@@ -302,7 +425,11 @@
     }
     load();
     // 從別的畫面回來（可能剛綁定戀人、換了人、過了一天）：重看一次
-    ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { load(); }); });
+    ['wos:shown', 'wos:uncovered', 'visibilitychange'].forEach(function (ev) { document.addEventListener(ev, load); });
+    ['wos:covered', 'wos:hidden'].forEach(function (ev) {
+      document.addEventListener(ev, function () { ++loadSeq; });
+    });
+    window.addEventListener('wos:discard', function () { retired = true; ++loadSeq; writer = null; });
     window.addEventListener('storage', function (e) { if (e.key === KEY) load(); });
   });
 })();

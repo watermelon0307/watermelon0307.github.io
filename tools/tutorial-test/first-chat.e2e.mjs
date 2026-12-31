@@ -121,14 +121,35 @@ async function at(f,ui,i){
 }
 async function turn(f,ui,i,slow=false){
   await at(f,ui,i)
-  // Synchronous repeats and an attempted DOM edit must never alter the script.
-  await f.evaluate(()=>{
-    const input=document.querySelector('#draft')
-    input.value='unscripted text'
-    input.dispatchEvent(new Event('input',{bubbles:true}))
-    const b=document.querySelector('.cr-send')
-    for(let k=0;k<6;k++)b.click()
-  })
+  if(process.env.FIRST_TOUCH==='1'){
+    // On small screens scroll-to-control, keyboard focus and the next
+    // physical tap must all agree on where the send button is.
+    const send=f.locator('.cr-send')
+    const stable=await send.evaluate(async (button,i)=>{
+      if(i===2)button.focus()
+      if(i===4||i===7)button.scrollIntoView({block:'center',inline:'nearest'})
+      const bar=document.querySelector('.cr-top')
+      const hittable=()=>{
+        const r=button.getBoundingClientRect()
+        return bar.getBoundingClientRect().top>=-1&&
+          button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }
+      if(!hittable())return false
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+      return hittable()
+    },i)
+    assert.ok(stable,'send button covered at turn '+(i+1))
+    await send.tap()
+  }else{
+    // Synchronous repeats and an attempted DOM edit must never alter the script.
+    await f.evaluate(()=>{
+      const input=document.querySelector('#draft')
+      input.value='unscripted text'
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      const b=document.querySelector('.cr-send')
+      for(let k=0;k<6;k++)b.click()
+    })
+  }
   await f.locator('.cr-typing').waitFor({state:'visible'})
   assert.equal(await f.locator('.cr-mine').count(),i+1)
   assert.equal((await f.locator('.cr-mine .xp-bub').last().innerText()).trim(),ui.lines[i][0])
@@ -214,7 +235,9 @@ async function full(){
     assert.deepEqual(await p.evaluate(()=>window.cues),Array.from({length:9},()=>['sent','received']).flat())
     assert.deepEqual(requests.slice(loadCount),[],'after initial load there are no requests from this room')
     assert.ok(!requests.some(([method,file])=>method!=='GET'||/adapters|llm|wallet|audio|voice|chat-live|yw-official/.test(file)))
-    await f.locator('.fc-start').click()
+    const finish=f.locator('.fc-start')
+    if(process.env.FIRST_TOUCH==='1')await finish.tap()
+    else await finish.click()
     await p.waitForFunction(()=>WarmthOS.current==='Home'&&!document.querySelector('iframe[src*="FirstChat"]'))
     assert.deepEqual(await protectedState(p),before)
     assert.deepEqual(errors,[])

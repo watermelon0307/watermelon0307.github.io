@@ -1365,12 +1365,15 @@ async function run(BR) {
     const i=WOS.instance(), id=i.__live.convOf[i.state.who].id;
     const query=document.querySelector('.xm-sheet [data-in="q"]')?.value;
     document.querySelector('.xm-sheet [data-xm="close"]')?.click();
-    const expected='/api/conversations/'+encodeURIComponent(searchRoom)+'/search?q='+encodeURIComponent('下午 & 茶')+'&preview=1';
+    // The sheet only previews messages visible in this room. The
+    // archival route may also return hidden content and must not be used.
+    const expected='/api/conversations/'+encodeURIComponent(searchRoom)+'/search?q='+encodeURIComponent('下午 & 茶')+
+      '&visibleOnly=1&preview=1';
     const [call]=searchPaths;
     return {current:id===searchRoom,query:query==='下午 & 茶',cleared:!i.state.draft,
       once:searchPaths.length===1,read:call.read && call.ok,preview:call.path===expected};
   });
-  ok(Object.values(scoped).every(Boolean),'私聊 /search 只讀當前對話的一份搜尋預覽',scoped);
+  ok(Object.values(scoped).every(Boolean),'私聊 /search 只讀當前對話的一份可見訊息預覽',scoped);
   ok(await messageCount()===beforeSearch,'私聊 /search 不發送訊息');
   await draft.fill('/');
   ok(await dm.evaluate(()=>localStorage.getItem('warmth.chat.recentCommands')==='["search"]'

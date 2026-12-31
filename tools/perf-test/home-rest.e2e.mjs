@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 const reduced=process.env.HOME_REST_REDUCED==='1';
 const behind=process.env.HOME_REST_LATE==='covered';
+const fault=process.env.HOME_REST_RESOURCE||'';
+assert.ok(['','scans','removed','wb','wb-core','wb-shapes','overlap'].includes(fault));
+const blocked=fault==='overlap'?'wb-core':fault==='removed'?'wb':fault;
+let attempts=0;
 const delayed=behind||process.env.HOME_REST_LATE==='1';
 const width=Number(process.env.HOME_REST_WIDTH||390);
 let release,pending=false,started;
@@ -11,6 +15,14 @@ const gate=new Promise(r=>{release=r});
 const {browser,page,base,srv}=await localBrowser({width,height:844},[],{
   mobileTouch:true,
   async serve(req,res,path){
+    if(fault && path==='os/weather-bottle/'+blocked+'.js'){
+      attempts++;
+      if(fault==='removed' || fault==='overlap'){ started(); await gate; }
+      else if(attempts===1){
+        res.writeHead(503,{'cache-control':'no-store'}).end();
+        return true;
+      }
+    }
     if(delayed && path==='os/weather-bottle/wb.js'){
       pending=true;
       started();
@@ -30,7 +42,7 @@ page.on('pageerror',e=>errors.push(e.message.slice(0,130)));
 let home;
 async function exercise(){
   if(reduced)await page.emulateMedia({reducedMotion:'reduce'});
-  await page.addInitScript(profile=>{
+  await page.addInitScript(({profile,fault})=>{
     if(window===top){
       Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
       sessionStorage.setItem('warmth.intro.session','1');
@@ -50,12 +62,20 @@ async function exercise(){
       if (profile!=='fresh') {
         localStorage.setItem('warmth.home.duo','1');
         localStorage.setItem('warmth.home.widgets',JSON.stringify({v:1,seq:6,list:[
-          {id:'w1',k:'wx',sz:'s',p:0},{id:profile==='legacy'?'w3':'w5',k:'bottle',sz:'s',p:0}
+          ...(fault==='wb-core'?[]:[{id:'w1',k:'wx',sz:'s',p:0}]),{id:profile==='legacy'?'w3':'w5',k:'bottle',sz:'s',p:0}
         ]}));
       }
       return;
     }
     // Chromium can run this init script before exposing the final frame URL.
+    if(fault==='scans'){
+      const find=Document.prototype.querySelectorAll;
+      window.widgetScans=0;
+      Document.prototype.querySelectorAll=function(sel){
+        if(sel==='.wbt[data-wb]') window.widgetScans++;
+        return find.call(this,sel);
+      };
+    }
     window.tiles=[];
     window.tileRefreshes=0;
     Object.defineProperty(window,'WBCore',{configurable:true,set(core){
@@ -81,7 +101,7 @@ async function exercise(){
     window.tile=()=>tiles.find(h=>h.canvas.isConnected && h.stats().running);
     window.resting=()=>document.documentElement.hasAttribute('data-wos-home-rest');
     window.snow=()=>document.getAnimations().filter(a=>a.animationName==='hsnFall'&&a.playState==='running').length;
-  },layout);
+  },{profile:layout,fault});
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.WarmthOS?.homeReady && WarmthOS.visible,null,{timeout:45000});
   home=page.frames().find(f=>f.url().includes('/Home.dc.html'));
@@ -89,6 +109,20 @@ async function exercise(){
   const wait=(fn,arg=null)=>home.waitForFunction(fn,arg,{timeout:29500});
   const read=()=>home.evaluate(()=>({rest:resting(),snow:snow(),frames:tile()?.stats().frames,temp:tile()?.info().temp,tiles:tiles.length}));
   const wake=type=>home.evaluate(type=>document.dispatchEvent(new Event(type,{bubbles:true})),type);
+  if(fault==='scans'){
+    assert.equal(layout,'fresh');
+    const scans=await home.evaluate(async()=>{
+      window.widgetScans=0;
+      for(let i=0;i<6;i++){
+        const a=document.createElement('span');
+        document.body.append(a);
+        a.remove();
+        await new Promise(ok=>setTimeout(ok,140));
+      }
+      return window.widgetScans;
+    });
+    assert.equal(scans,0,'Unrelated Home updates must not rescan the document for weather tiles');
+  }
   if(layout!=='chosen'){
     await wait(()=>resting() && WarmthDesk && document.querySelector('#hmroot'));
     assert.deepEqual(downloads,[]);
@@ -96,6 +130,50 @@ async function exercise(){
     if (layout==='legacy')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.home.widgets')).list[1].id),'w3');
     assert.deepEqual(errors,[]);
     console.log('✓',layout,'no hidden tile mount or 3D downloads, original storage unchanged');
+    return;
+  }
+  if(fault){
+    const tileHost=home.locator('.wbt[data-wb]').first();
+    await tileHost.waitFor({state:'attached'});
+    if(fault==='removed' || fault==='overlap'){
+      assert.ok(await Promise.race([loading.then(()=>true),page.waitForTimeout(6000).then(()=>false)]));
+      if(fault==='removed'){
+        await home.evaluate(()=>{
+          const app=WOS.instance();
+          app.setState({wl:app.state.wl.filter(w=>w.k!=='bottle')});
+        });
+        await tileHost.waitFor({state:'detached'});
+      }else{
+        await wait(()=>!!window.WeatherBottle);
+        await page.waitForTimeout(260);
+      }
+      release();
+    }else{
+      // Observe a genuine failed download. No timer should retry while
+      // the desktop is covered, even if the device comes back online.
+      await wait(()=>document.querySelector('.wbt-s')?.textContent===WOS.instance().homeText('載入失敗'));
+      assert.equal(attempts,1);
+      await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
+      await wait(()=>document.documentElement.classList.contains('wos-covered'));
+      await home.evaluate(()=>window.dispatchEvent(new Event('online')));
+      await page.waitForTimeout(250);
+      assert.equal(attempts,1);
+      await page.evaluate(()=>WarmthOS.home());
+    }
+    if(fault==='removed'){
+      await wait(()=>!!window.WeatherBottle);
+      await page.waitForTimeout(480);
+      assert.deepEqual(await home.evaluate(()=>[tiles.length,WeatherBottle.count()]),[0,0],'Never start a removed widget');
+    }else{
+      await wait(()=>tile()?.info().temp===22);
+      assert.equal(await tileHost.locator('.wbt-t').count(),1);
+      assert.equal(await tileHost.locator('canvas').count(),1);
+      await home.evaluate(()=>{for(let i=0;i<4;i++)window.dispatchEvent(new Event('online'));});
+      assert.equal(attempts,fault==='overlap'?1:2);
+      assert.equal(await home.evaluate(()=>WeatherBottle.count()),1);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('✓ Weather resource lifecycle',fault,attempts);
     return;
   }
   if(process.env.HOME_REST_LIBRARY==='1'){
