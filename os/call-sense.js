@@ -32,7 +32,7 @@
   });
   const defaults=Object.freeze({
     semantic:true,prosody:true,patience:true,address:true,expression:false,nonverbal:true,background:true,noise:true,
-    learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
+    turnAudio:false,learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
     follow:true,dialect:true,yueAudio:false,previewAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
     threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original",localCaptions:false
   });
@@ -277,10 +277,21 @@
   class QuietGate {
     constructor() {this.activity=new LocalActivity();this.overlap=new Overlap();this.reset();}
     reset() {
+      this.turn?.clear();
       this.floor=.0024;this.low=this.previous=1;this.count=0;
       this.score=null;this.activity.reset();this.overlap.reset();this.cue=0;this.missing=7;
     }
-    close(){this.activity.close();this.score=null;}
+    releaseTurn(){
+      this.turnOwner?.abort();
+      this.turnOwner=this.turn=null;
+    }
+    startTurn() {
+      const owner=this.turnOwner=new AbortController();
+      import("./call-turn.mjs").then(mod=>owner.signal.aborted?null:mod.open(owner.signal))
+        .then(capture=>{if(this.turnOwner===owner)this.turn=capture;})
+        .catch(()=>{}); // Absent or damaged download. Never retry on a mic frame.
+    }
+    close(){this.releaseTurn();this.activity.close();this.score=null;}
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
     get yue(){return this.activity.yue===true;}
     // A brief gap between scores is not evidence of a new speaker.
@@ -288,6 +299,10 @@
     // into a positive one just because the worker skipped a frame.
     get pending(){return this.missing>=1&&this.missing<=6;}
     push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs,session) {
+      if(prefs?.turnAudio&&prefs.semantic){
+        if(!this.turnOwner)this.startTurn();
+        this.turn?.push(samples,rate,active);
+      }else if(this.turnOwner)this.releaseTurn();
       const auto=useModel&&prefs?.detect!==false&&!prefs?.listen;
       const yue=auto&&prefs?.yueAudio===true&&prefs.dialect!==false;
       const preview=auto&&prefs?.previewAudio===true;
@@ -459,8 +474,12 @@
     const localEnd=waiting?.03:isQuestion||kind==="resume"?.99:kind==="repair"?.82:/[。.!！]$/u.test(text)?.84:.66;
     // An optional streaming prediction belongs to the last partial. Use
     // it as a hint only. It cannot override a hold or a continued clause.
-    const semantic=p.semantic&&!waiting&&Number.isFinite(meta.semanticProbability)
+    const acousticEnd=p.turnAudio&&p.semantic&&!waiting&&!skip&&!ctx.active&&!meta.continues&&
+        Number.isFinite(meta.turnHint?.score)&&meta.turnHint.score>=0&&meta.turnHint.score<=1
+        ?meta.turnHint.score:null;
+    const transcriptEnd=p.semantic&&!waiting&&Number.isFinite(meta.semanticProbability)
       ? localEnd*.75+clamp(meta.semanticProbability,0,1)*.25:localEnd;
+    const semantic=acousticEnd==null?transcriptEnd:transcriptEnd*.75+acousticEnd*.25;
     const context=kind==="resume"?1:ctx.paused||meta.continues?.08:ctx.fragment?.66:.8;
     const rhythm=clamp(.73-gap/5200-(personalized.correction||0)*.22-(personalized.split||0)*.12,0,1);
     const layers={acoustic,semantic,prosody,context,rhythm};
@@ -489,7 +508,12 @@
     // Give the speaker one beat, then allow a genuine short question.
     const topic=p.semantic&&p.patience&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<1100
       &&/^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー々]{1,8}は$/u.test(norm(L()?.compactSpeech?.(text)??text));
-    const goal=Math.round(Math.max(topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
+    // The local model is advisory. It may buy a short grace period for
+    // an uncertain statement, but never delays a direct question, unholds
+    // a pause, shortens a personalized gap, or waits for its own result.
+    const uncertain=p.patience&&kind==="complete"&&acousticEnd!=null&&acousticEnd<.2
+      ?Math.min(1250,(910-1600*acousticEnd)*a):0;
+    const goal=Math.round(Math.max(uncertain,topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
     // A definitive endpoint or a recognizer's own final is useful evidence
     // but a previous chunk arriving mid-speech is never a hand-off.
     const wait=Math.round(clamp(goal-age,0,2200));

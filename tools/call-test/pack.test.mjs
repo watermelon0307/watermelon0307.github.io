@@ -124,6 +124,29 @@ try{
   await pkg.open(next.signal);
   assert.deepEqual(workers[2].posted,[{open:true}]);
   next.abort();
+  // The two installers may use the same operator runtime, never the
+  // same worker after capture. An idle turn predictor isn't a decoder.
+  available.push(...["ready","model","runtime"].map(n=>({url:pkg.turnFiles.key(n)})));
+  const both=new AbortController();
+  await pkg.turnPack.prepare(both.signal);
+  await pkg.prepare(both.signal);
+  await pkg.turnPack.prepare(both.signal);
+  assert.equal(workers.length,5);
+  assert.deepEqual(workers[3].posted,[{open:true,turn:true}]);
+  assert.deepEqual(workers[4].posted,[{open:true}]);
+  const transcription=await pkg.open(both.signal);
+  const predictor=await pkg.turnPack.open(both.signal);
+  await transcription.decode(signal,"ja-JP");
+  assert.equal(workers[3].posted.length,1);
+  assert.equal(workers[4].posted.length,2);
+  await predictor.decode(signal);
+  assert.equal(workers[3].posted.length,2);
+  both.abort();
+  assert.ok(workers.every(w=>w.done));
+  const unused=new AbortController();
+  await pkg.turnPack.prepare(unused.signal);
+  unused.abort();
+  assert.ok(workers[5].done);
 }finally{
   for(const [k,d] of restore)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];
 }

@@ -155,7 +155,8 @@ export async function createModel(ort,model,words) {
   };
 }
 
-import {cacheName,parts,key} from "./call-pack.mjs";
+import {cacheName as speechCache,parts as speechParts,key as speechKey,turnFiles} from "./call-pack.mjs";
+const speechFiles={cacheName:speechCache,parts:speechParts,key:speechKey};
 
 export async function checked(response,part,notify){
   if(!response?.ok||!response.body)throw Error("pack-fetch");
@@ -179,14 +180,22 @@ export async function checked(response,part,notify){
   return bytes;
 }
 
-async function boot(install,parallel){
+async function boot(install,parallel,turn){
+  const {cacheName,key,parts}=turn?turnFiles:speechFiles;
   const cache=await caches.open(cacheName);
   const files={};
   let seen=0,last=0;
   for(const part of parts){
-    const response=install?await fetch(part.source,{
-      cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",mode:"cors"
-    }):await cache.match(key(part.name));
+    let response;
+    if(install){
+      if(part.name==="runtime"){
+        const other=turn?speechFiles:turnFiles;
+        response=await caches.match(other.key("runtime"),{cacheName:other.cacheName});
+      }
+      response??=await fetch(part.source,{
+        cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",mode:"cors"
+      });
+    }else response=await cache.match(key(part.name));
     if(!response&&!install)throw Error("pack-missing");
     const bytes=await checked(response,part,install?n=>{
       const done=seen+n;
@@ -205,7 +214,13 @@ async function boot(install,parallel){
   ort.env.wasm.wasmBinary=files.runtime;
   ort.env.wasm.wasmPaths={mjs:new URL("../vendor/ort/ort-wasm-simd-threaded.mjs",import.meta.url).href};
   // Only a verified model counts as a candidate for single-thread retry.
-  try{return await createModel(ort,files.model,new TextDecoder().decode(files.tokens));}
+  try{
+    if(turn){
+      const {createTurnModel}=await import("./call-turn-worker.mjs");
+      return await createTurnModel(ort,files.model);
+    }
+    return await createModel(ort,files.model,new TextDecoder().decode(files.tokens));
+  }
   catch(e){
     if(parallel)throw Error("pack-parallel");
     throw e;
@@ -227,9 +242,8 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
     try{
       while(queue.length){
         const {id,samples,lang}=queue.shift();
-        const result=await run(samples,lang);
-        samples.fill(0);
-        postMessage({id,result});
+        try{postMessage({id,result:await run(samples,lang)});}
+        finally{samples.fill(0);}
       }
     }catch(e){error(e);}
     finally{active=false;}
@@ -238,7 +252,8 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
     if(!starting&&(data?.install||data?.open)){
       starting=true;
       const install=!!data.install;
-      boot(install,data.parallel===true&&globalThis.crossOriginIsolated===true).then(async fn=>{
+      const turn=data.turn===true;
+      boot(install,data.parallel===true&&globalThis.crossOriginIsolated===true,turn).then(async fn=>{
         run=fn;
         let slow=false;
         if(install||data.benchmark){
@@ -249,7 +264,8 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
             await fn(new Int16Array(16000),0);
             return performance.now()-start;
           };
-          slow=(await sample())>1450&&(await sample())>1450;
+          const budget=turn?1300:1450;
+          slow=(await sample())>budget&&(await sample())>budget;
         }
         postMessage({ready:true,slow});
       }).catch(e=>{

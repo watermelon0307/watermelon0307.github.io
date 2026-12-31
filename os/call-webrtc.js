@@ -357,6 +357,7 @@
       }
       if(!["drop","commit","split"].includes(action))return;
       const duration=meter.voiced,quiet=meter.quiet;
+      const turnHint=meter.quietGate?.turn?.finish(action==="commit");
       meter.reset();this.liveKind="";
       if(action==="drop") {
         this.finish(row,"");this.capture=null;this.userSpeaking=false;
@@ -369,6 +370,7 @@
       // sentence. Observe the next onset concurrently with transcription.
       if(action==="split") row.boundaryAt=now-quiet+Math.min(1150,Math.max(340,(this.gap||300)+120));
       row.acousticYue=meter.quietGate?.yue;
+      if(turnHint)row.turnHint=turnHint;
       this.unsynced.push(row);
       if(this.unsynced.length>16||!this.send({type:"input_audio_buffer.commit"}))return this.fail("network");
       this.lastInput=now-quiet;
@@ -950,6 +952,7 @@
         // transcript arriving late cannot extend the measured pause.
         const meta={endpoint:true,voicedMs:row.duration,startAt:row.start,endAt:row.end,
           prosody:row.prosody,language:row.language,confidence:row.confidence,acousticYue:row.acousticYue};
+        if(row.turnHint)meta.turnHint=row.turnHint;
         const plan=this.sense.plan(text,meta,{
           mode:R().mode(),speaking:row.overlap||this.retake,expectAnswer:!!this.safety&&!this.fragments.length,
           quiet:row.end==null?0:performance.now()-row.end

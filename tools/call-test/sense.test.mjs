@@ -259,3 +259,34 @@ for(const rate of [16000,44100,48000]){
   assert.equal(gate.cue,0);
 }
 console.log("✓ Overlap cue on 16, 44.1 and 48 kHz, rejection of tones, broadband noise, clicks and short spikes");
+
+// Short-lived semantic/acoustic arbitration. A cloud label or a very
+// confident score alone must never grant a response.
+{
+  const active={...V.defaults,turnAudio:true};
+  const text="我今天去學校了。";
+  const decide=(value,p=active,ctx={},words=text)=>
+    V.decide(words,{turnHint:{score:value},endpoint:true},{quiet:350,...ctx},p);
+  assert.equal(V.defaults.turnAudio,false);
+  const before=decide(undefined);
+  assert.equal(before.kind,"complete");
+  assert.ok(decide(.04).wait>390);
+  assert.equal(decide(.04,active,{quiet:2000}).wait,0);
+  assert.equal(decide(.04,{...active,patience:false}).wait,before.wait);
+  assert.ok(decide(.99).layers.semantic>before.layers.semantic);
+  assert.ok(decide(.04).layers.semantic<before.layers.semantic);
+  for(const missing of [null,-1,NaN,1.5,"1",{},Infinity])
+    assert.deepEqual(decide(missing),before);
+  for(const off of [{turnAudio:false},{semantic:false}]){
+    const p={...active,...off};
+    assert.deepEqual(decide(.01,p),decide(undefined,p));
+  }
+  for(const words of ["我今天想去……","我還沒說完","えっと…","Wait a second","然後就是"]){
+    assert.equal(decide(1,active,{},words).action,"hold",words);
+  }
+  assert.equal(decide(.01,active,{},"你覺得呢？").wait,0);
+  assert.equal(decide(.01,active,{},"繼續說。").wait,0);
+  assert.equal(decide(1,active,{active:true}).action,"hold");
+  assert.equal(decide(1,active,{paused:true}).action,"hold");
+  console.log("✓ Local completion scores cannot override questions, deliberate holds or resumed speech.");
+}

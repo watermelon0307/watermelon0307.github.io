@@ -181,7 +181,7 @@ assert.ok(to>=from);
 // New pages, personal data, URLs with queries and arbitrary stored files
 // are out of scope. Review additions against the offline browser trace.
 const callAssets=[
-  'os/call-take.mjs', 'os/call-practice.mjs', 'os/call-diction.mjs',
+  'os/call-take.mjs', 'os/call-practice.mjs', 'os/call-diction.mjs', 'os/call-turn.mjs', 'os/call-turn-worker.mjs',
   'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-lid.wasm', 'os/call-pack.mjs', 'os/call-pack-worker.mjs', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
 ];
 const startup=[
@@ -324,7 +324,7 @@ for (const path of callAssets) {
   callCopies.push('  '+JSON.stringify([path,data.length,hash]));
 }
 // Local overdubs, pitch practice and lyric entry share the same byte budget.
-assert(callBytes<=1280*1024 && callCopies.length<=27,'Call module budget exceeded');
+assert(callBytes<=1280*1024 && callCopies.length<=29,'Call module budget exceeded');
 const callHeader='const CALL_COPIES = [\n',callFooter=']; // call copies';
 assert.equal(coreStamped.split(callHeader).length,2);
 assert.equal(coreStamped.split(callFooter).length,2);

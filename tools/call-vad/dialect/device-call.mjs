@@ -49,8 +49,17 @@ export async function installFromPanel(page,base) {
   await page.locator('[data-action=pack-remove]').waitFor({timeout:150000});
   const ms=Math.round(performance.now()-start);
   await shot("pack-ready");
+  if(process.env.DEVICE_TURN==="1"){
+    await page.locator("[data-tab=sense]").click();
+    await page.locator("[data-action=turn-get]").click();
+    const enable=page.locator("[data-switch=turnAudio]");
+    await enable.waitFor({timeout:45000});
+    await enable.click();
+    await shot("turn-ready");
+  }
   await page.locator('[data-action=apply]').click();
   assert.equal(await page.evaluate(()=>WarmthRhythm.engine()),"pack");
+  assert.equal(await page.evaluate(()=>WarmthVoiceSense.settings().turnAudio),process.env.DEVICE_TURN==="1");
   assert.equal(await page.evaluate(()=>stats.calls),0);
   return ms;
 }
@@ -115,6 +124,10 @@ export async function exercisePCM(page,count,labels=[]) {
         const row={asr:meta.language,local:meta.localModel,chars:text.length,
           confidence:Math.round(100*meta.languageConfidence),wordPeak:meta.wordPeak==null?null:Math.round(100*meta.wordPeak),early:!!meta.earlyDecode,
           ms:meta.sttAt-meta.endAt,audioMs:meta.voicedMs,pending:meta.pendingChunks};
+        if(meta.turnHint){
+          row.acousticEnd=Number.isFinite(meta.turnHint.score)?Math.round(100*meta.turnHint.score):null;
+          row.acousticMs=meta.turnHint.ms;
+        }
         t.endAt=meta.endAt;t.results.push(row);
         if(t.score)t.recognized+=text;
         done(text,meta);

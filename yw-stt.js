@@ -862,6 +862,7 @@
       var n = Math.min(ring.length, lastVoice - uStart + 1 + TAIL), frames = ring.slice(0, Math.max(0, n)), vms = voiced * FR_MS;
       var endWall = Date.now() - Math.max(0, uLen - 1 - lastVoice) * FR_MS;
       const prepared=probe?.id===utterance&&probe.lastVoice===lastVoice?probe:null;
+      const turnHint=quietGate?.turn?.finish(why==='pause');
       probe=null;
       speaking = false; endAt = Date.now();
       ring = ring.slice(Math.max(lastVoice + 1, ring.length - PRE)); hist = []; minA = minB = nf; minN = 0;   // 只留句尾之後的安靜當下一句的預錄，兩段錄音不重疊
@@ -875,6 +876,7 @@
         // A hard clip boundary is never proof of a complete sentence.
         info.continues=why==='cap'||why==='split';
         if (quietGate?.yue) info.acousticYue=true;
+        if(turnHint)info.turnHint=turnHint;
         if (opts.sense.prefs.prosody) info.prosody=opts.sense.tail?.(frames,lastVoice,internalGap)??window.WarmthVoiceSense?.tail(frames,lastVoice,internalGap);
       }
       send(frames, frames.length * FR, vms, endWall,info,prepared);
@@ -920,6 +922,7 @@
       uLen = ring.length;
       if (probable && (r > off || softVoice)) { internalGap=Math.max(internalGap,(uLen-2-lastVoice)*FR_MS); lastVoice = uLen - 1; voiced++; }
       var quiet = (uLen - 1 - lastVoice) * FR_MS, len = uLen * FR_MS;
+      quietGate?.turn?.observe(quiet,voiced*FR_MS);
       if(pack){
         if(!quiet)probe=null;
         devicePreview(quiet);

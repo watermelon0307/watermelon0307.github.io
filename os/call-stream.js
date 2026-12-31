@@ -227,6 +227,7 @@
         // should not accumulate into one confident interruption.
         if(this.quiet===140)this.strong=this.likely=this.sustained=0;
       }
+      this.quietGate?.turn?.observe(this.quiet,this.voiced);
       // Long narration is split for ASR. The continuation flag reserves
       // the floor and the clauses are merged into a single user turn.
       if(this.age>=24000) return "split";

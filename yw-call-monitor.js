@@ -1013,10 +1013,15 @@
       }
       if (window.WarmthRTC && ["webrtc","socket"].includes(rhythm()?.route(S.id,c)) && window.WarmthCallContext?.ready?.(S.id,c.id))
         window.WarmthRTC.warm();
-      if(rhythm()?.engine()==="pack") {
+      const warmTurn=S.sense?.prefs?.turnAudio&&S.sense.prefs.semantic&&rhythm()?.route(S.id,c)!=="socket";
+      const warmPack=rhythm()?.engine()==="pack";
+      if(warmPack||warmTurn) {
         // Load an already installed local pack while the call opens. No
         // fetch of model weights, microphone access or transcript here.
-        import("./os/call-pack.mjs").then(m=>m.prepare(signal)).catch(()=>{});
+        import("./os/call-pack.mjs").then(m=>{
+          if(warmPack)m.prepare(signal).catch(()=>{});
+          if(warmTurn)m.turnPack.prepare(signal).catch(()=>{});
+        }).catch(()=>{});
       }
       // 語音偏好可能已更新。相同角色再次接通時也不能沿用上一通的回應。
       // One detail read per call, shared with the visual adapter. Neither a

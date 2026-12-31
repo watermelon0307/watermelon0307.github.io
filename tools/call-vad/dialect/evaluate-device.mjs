@@ -6,7 +6,9 @@ import {createHash} from "node:crypto";
 import {resolve,basename} from "node:path";
 import {localBrowser} from "../../check/browser-fixture.mjs";
 import {exercisePCM,installFromPanel} from "./device-call.mjs";
-import {parts} from "../../../os/call-pack.mjs";
+import {parts as speechFiles,turnFiles} from "../../../os/call-pack.mjs";
+const turn=process.env.DEVICE_TURN==="1";
+const parts=turn?[...speechFiles,{...turnFiles.parts[1],name:"turn"}]:speechFiles;
 import {enableScoring,loadLabels} from "./reference.mjs";
 const folder=resolve(process.argv[2]||"pack");
 const clips=resolve(process.argv[3]||"eval");
@@ -24,6 +26,7 @@ const errors=[],downloads=[];
 let offline=false,bench;
 if(process.env.CALL_LOCAL_MODEL&&!dialogue)throw Error("Use the synthetic DIALOGUE=1 set");
 const mic=!!dialogue||process.env.DEVICE_CALL==="1";
+if(turn)assert.ok(mic,"Use DEVICE_CALL=1 or DIALOGUE=1");
 const isolated=process.env.DEVICE_ISOLATED==="1";
 const compare=!mic&&process.env.DEVICE_COMPARE==="1";
 const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-policy=no-user-gesture-required"],{
@@ -44,6 +47,7 @@ const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-
     // model revision, sha256, supported-language gate and CacheStorage path.
     if(path==="os/call-pack.mjs"){
       const source=readFileSync(new URL("../../../os/call-pack.mjs",import.meta.url),"utf8")
+        .replace(turnFiles.parts[1].source,'/mirror/'+basename(turnFiles.parts[1].source))
         .replace(/const url="https:[^"]+"/,'const url="/mirror/"')
         .replace(/"https:[^"]+ort-wasm-simd-threaded\.wasm"/,'"/mirror/ort-wasm-simd-threaded.wasm"');
       res.writeHead(200,{"content-type":type}).end(source);return true;
@@ -153,6 +157,12 @@ try{
     return {reason,missing,present,failed:!!window.failed};
   });
   assert.deepEqual(closed,{reason:"AbortError",missing:"pack-missing",present:false,failed:false});
+  if(turn)assert.equal(await page.evaluate(async()=>{
+    const p=local.turnPack;
+    if(!await p.installed())return false;
+    await p.remove();
+    return !await p.installed();
+  }),true);
   assert.deepEqual(errors,[]);
   console.log("PASS install, local inference, abort and removal.",JSON.stringify(stats));
 }finally{

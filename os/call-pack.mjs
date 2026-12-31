@@ -14,6 +14,27 @@ export const parts=[
 ];
 export const total=parts.reduce((n,row)=>n+row.size,0);
 export const key=name=>new URL("./.pack/"+version+"/"+name,import.meta.url).href;
+const speechFiles={version,cacheName,total,parts,key};
+// Separate readiness, cache and inference worker. Only the signed-off
+// runtime bytes may be reused, after a full length and digest check.
+const turnVersion="turn-3.2-cpu-ort1311";
+const turnParts=[parts[0],{name:"model",size:8679182,
+  source:"https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx",
+  sha:"2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f"}];
+export const turnFiles={
+  version:turnVersion,cacheName:"warmth-speech-"+turnVersion,parts:turnParts,
+  key:name=>new URL("./.pack/"+turnVersion+"/"+name,import.meta.url).href,
+  total:turnParts.reduce((n,p)=>n+p.size,0)
+};
+export const turnPack={
+  installed:()=>installed(turnFiles),
+  prepare:signal=>prepare(signal,turnFiles),
+  remove:()=>exclusive(()=>{turnSlot.discard();return caches.delete(turnFiles.cacheName);}),
+  install:(signal,progress)=>install(signal,progress,turnFiles),
+  limited:()=>limited(turnFiles),
+  retest:signal=>install(signal,null,turnFiles,true),
+  open:(signal,failed)=>open(signal,failed,turnFiles)
+};
 export function language(id){
   const root=String(id||"auto").replaceAll("_","-").toLowerCase();
   if(/^(?:zh-hk|zh-mo|zh-yue|yue)(?:-|$)/.test(root))return 7;
@@ -22,7 +43,8 @@ export function language(id){
   return Object.hasOwn(codes,code)?codes[code]:null;
 }
 
-export async function installed(){
+export async function installed(files=speechFiles){
+  const {cacheName,key,parts}=files;
   if(!globalThis.caches||!globalThis.Worker||!globalThis.crypto?.subtle||!globalThis.WebAssembly)
     throw Error("pack-support");
   if(!await caches.has(cacheName))return false;
@@ -44,7 +66,7 @@ export function threads(env=globalThis){
   } catch{return 1;}
 }
 let serial=false;
-function modelWorker(){
+function modelWorker(variant){
   const make=()=>new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
   if(serial||threads()===1)return make();
   let current,install=false,ready=false;
@@ -54,7 +76,7 @@ function modelWorker(){
   const link={
     postMessage(message,transfer){
       if(!ready&&(message.install||message.open)){
-        install=!!message.install;
+        install=!!(message.install||message.benchmark);
         current.postMessage({...message,parallel:true});
       }else current.postMessage(message,transfer);
     },
@@ -72,7 +94,7 @@ function modelWorker(){
         link.terminate();
         try{
           attach(make(),false);
-          current.postMessage({open:true,benchmark:install});
+          current.postMessage({open:true,benchmark:install,...variant});
         }catch{link.onmessage?.({data:{error:"pack-support"}});}
         return;
       }
@@ -94,64 +116,79 @@ function exclusive(fn){
     return fn();
   }):fn();
 }
-// One verified model may wait briefly for a microphone. The idle worker
-// has never received audio. A live or previously used worker cannot enter
-// this slot. Closing the call, leaving the page or changing owner frees it.
-let idle=null,opening=0;
-function takeIdle(){
-  const prior=idle;
-  if(prior) {
-    idle=null;
-    clearTimeout(prior.timer);
-    prior.signal?.removeEventListener("abort",discardIdle);
-    prior.worker.onmessage=prior.worker.onerror=prior.worker.onmessageerror=null;
-  }
-  return prior;
-}
-function discardIdle(){takeIdle()?.worker.terminate();}
-if(typeof window!=="undefined"){
-  window.addEventListener("pagehide",discardIdle);
-  document.addEventListener("yw:owner-leaving",discardIdle);
-}
-function reserve(worker,ready,signal){
-  discardIdle();
-  idle={worker,ready,signal,timer:setTimeout(discardIdle,60000)};
-  signal?.addEventListener("abort",discardIdle,{once:true});
-  worker.onmessage=({data:m})=>{
-    if(idle?.worker!==worker)return;
-    if(m.error)discardIdle();
-    else if(m.ready)idle.ready=true;
-  };
-  worker.onmessageerror=worker.onerror=e=>{
-    e.preventDefault();
-    if(idle?.worker===worker)discardIdle();
-  };
-}
-export async function prepare(signal){
-  if(!signal||signal.aborted)return;
-  if(idle){
-    if(!idle.signal){
-      idle.signal=signal;
-      signal.addEventListener("abort",discardIdle,{once:true});
+// At most one fresh, unused worker of each kind may warm while a call
+// opens. Never return a worker to the pool after it sees audio. Session
+// and owner boundaries also discard models validated by the installer.
+function reservation(){
+  let idle=null;
+  function take(){
+    const prior=idle;
+    if(prior) {
+      idle=null;
+      clearTimeout(prior.timer);
+      prior.signal?.removeEventListener("abort",discard);
+      prior.worker.onmessage=prior.worker.onerror=prior.worker.onmessageerror=null;
     }
-    return;
+    return prior;
   }
-  if(opening||!await installed()||opening||idle||signal.aborted)return;
-  const worker=modelWorker();
-  reserve(worker,false,signal);
-  worker.postMessage({open:true});
+  function discard(){take()?.worker.terminate();}
+  function attach(signal){
+    if(idle&&signal&&!idle.signal){
+      idle.signal=signal;
+      signal.addEventListener("abort",discard,{once:true});
+    }
+  }
+  function reserve(worker,ready,signal) {
+    discard();
+    idle={worker,ready,timer:setTimeout(discard,60000)};
+    attach(signal);
+    worker.onmessage=({data:m})=>{
+      if(idle?.worker!==worker)return;
+      if(m.error)discard();
+      else if(m.ready)idle.ready=true;
+    };
+    worker.onmessageerror=worker.onerror=e=>{
+      e.preventDefault();
+      if(idle?.worker===worker)discard();
+    };
+  }
+  if(typeof window!=="undefined"){
+    window.addEventListener("pagehide",discard);
+    document.addEventListener("yw:owner-leaving",discard);
+  }
+  return {take,discard,reserve,attach,opening:0,get occupied(){return !!idle||this.opening>0;}};
+}
+const speechSlot=reservation(),turnSlot=reservation();
+export async function prepare(signal,files=speechFiles){
+  if(!signal||signal.aborted)return;
+  const slot=files===turnFiles?turnSlot:speechSlot;
+  if(files===turnFiles&&await limited(files))return;
+  if(signal.aborted)return;
+  if(slot.occupied)return slot.attach(signal);
+  if(!await installed(files)||slot.occupied||signal.aborted)return;
+  const variant=files===turnFiles?{turn:true}:null;
+  const worker=modelWorker(variant);
+  slot.reserve(worker,false,signal);
+  worker.postMessage({open:true,...variant});
 }
 export function remove(){
-  return exclusive(()=>{discardIdle();return caches.delete(cacheName);});
+  return exclusive(()=>{speechSlot.discard();return caches.delete(cacheName);});
 }
 
-export async function install(signal,progress){
+export async function install(signal,progress,files=speechFiles,retest=false){
+  const {cacheName,key,version,total}=files;
+  const variant=files===turnFiles?{turn:true}:null;
   return exclusive(async()=>{
-    if(await installed())return;
-    const store=await navigator.storage?.estimate?.().catch(()=>null);
-    if(store?.quota&&store.quota-(store.usage||0)<total)throw Error("pack-storage");
-    if(signal.aborted)throw closed();
-    await caches.delete(cacheName);
+    if(retest){
+      if(!variant||!await installed(files))throw Error("pack-missing");
+      turnSlot.discard();
+    }else{
+      if(await installed(files))return;
+      const store=await navigator.storage?.estimate?.().catch(()=>null);
+      if(store?.quota&&store.quota-(store.usage||0)<total)throw Error("pack-storage");
+      if(signal.aborted)throw closed();
+      await caches.delete(cacheName);
+    }
     let w;
     try {
       const slow=await new Promise((resolve,reject)=>{
@@ -168,7 +205,7 @@ export async function install(signal,progress){
           clearTimeout(timer);
           timer=setTimeout(()=>finish(Error("pack-timeout")),90000);
         };
-        w=modelWorker();
+        w=modelWorker(variant);
         signal.addEventListener("abort",cancel,{once:true});
         w.onerror=w.onmessageerror=e=>{e.preventDefault();finish(Error("pack-support"));};
         w.onmessage=({data:m})=>{
@@ -177,25 +214,27 @@ export async function install(signal,progress){
           if(m.progress>=0) {arm();progress?.(m.progress,total);}
         };
         arm();
-        w.postMessage({install:true});
+        w.postMessage(retest?{open:true,benchmark:true,...variant}:{install:true,...variant});
       });
       if(signal.aborted)throw closed();
       const cache=await caches.open(cacheName);
       await cache.put(key("ready"),new Response(version,{headers:{"X-Voice-Pace":slow?"slow":"normal"}}));
       if(signal.aborted)throw closed();
       // Reuse the exact instance that validated the download.
-      if(opening||idle)w.terminate();
-      else reserve(w,true);
+      const slot=variant?turnSlot:speechSlot;
+      if(slot.occupied||variant&&slow)w.terminate();
+      else slot.reserve(w,true);
     }catch(e){
       w?.terminate();
-      await caches.delete(cacheName).catch(()=>{});
+      if(!retest)await caches.delete(cacheName).catch(()=>{});
       throw e;
     }
   });
 }
 
-export async function limited(){
-  if(!await installed())return false;
+export async function limited(files=speechFiles){
+  const {cacheName,key}=files;
+  if(!await installed(files))return false;
   const entry=await (await caches.open(cacheName)).match(key("ready"));
   return entry?.headers.get("X-Voice-Pace")==="slow";
 }
@@ -216,20 +255,24 @@ export function previewAfter(rate) {
 
 // An independent worker per open microphone. Kill it on mute, a revoked
 // grant or a user switch, including during a synchronous WASM inference.
-export async function open(signal,failed){
+export async function open(signal,failed,files=speechFiles){
+  const {cacheName,key}=files;
+  const variant=files===turnFiles?{turn:true}:null;
   if(signal.aborted)throw closed();
-  opening++;
+  const slot=variant?turnSlot:speechSlot;
+  slot.opening++;
   let slow=false;
   try{
-    if(!await installed()){
-      discardIdle();
+    if(!await installed(files)){
+      slot.discard();
       throw Error("pack-missing");
     }
     slow=(await (await caches.open(cacheName)).match(key("ready")))?.headers.get("X-Voice-Pace")==="slow";
-  }finally{opening--;}
+  }finally{slot.opening--;}
   if(signal.aborted)throw closed();
-  const warm=takeIdle();
-  const worker=warm?.worker||modelWorker();
+  if(variant&&slow){slot.discard();throw Error("pack-slow");}
+  const warm=slot.take();
+  const worker=warm?.worker||modelWorker(variant);
   const calls=new Map();
   let closedNow=false,counter=0,ready=false,workRate;
   let resolveWarm,rejectWarm;
@@ -264,7 +307,7 @@ export async function open(signal,failed){
     workRate=workRate==null?rate:.55*workRate+.45*rate;
     task.resolve(m.result);
   };
-  if(!warm)worker.postMessage({open:true});
+  if(!warm)worker.postMessage({open:true,...variant});
   else if(warm.ready){clearTimeout(timer);ready=true;resolveWarm();}
   await warmed;
   return {
@@ -275,10 +318,10 @@ export async function open(signal,failed){
       if(closedNow||signal.aborted)return Promise.reject(closed());
       const lang=language(locale);
       if(lang==null)return Promise.reject(Error("pack-language"));
-      if(calls.size>=2)return Promise.reject(Error("pack-timeout"));
+      if(calls.size>=(variant?1:2))return Promise.reject(Error("pack-timeout"));
       const id=++counter;
       return new Promise((resolve,reject)=>{
-        const deadline=setTimeout(()=>stop(Error("pack-timeout")),30000);
+        const deadline=setTimeout(()=>stop(Error("pack-timeout")),variant?3500:30000);
         calls.set(id,{resolve,reject,timer:deadline,at:performance.now(),ms:samples.length/16});
         try {worker.postMessage({id,samples,lang},[samples.buffer]);}
         catch{stop(Error("pack-support"));}
