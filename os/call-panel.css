@@ -43,6 +43,11 @@ dialog.wcp .wcp-tabs [aria-pressed=true]{color:var(--primary);font-weight:650}
 .wcp-body>section{animation:wcp-fade .18s ease}
 .wcp-body .wcp-block{padding:0 15px;border:1px solid var(--card);border-radius:20px;background:var(--card);box-shadow:0 4px 16px var(--stage);margin:2px auto 12px}
 .wcp-block .wcp-row,.wcp-block .wcp-stack{padding:13px 0;width:100%;display:flex;min-height:52px;gap:8px;text-align:start;align-items:center;justify-content:space-between}
+.wcp-origin{color:var(--primary);text-underline-offset:3px}
+.wcp-download{width:100%;height:8px;border-radius:8px;border:0;overflow:hidden;appearance:none;background:var(--paper);accent-color:var(--primary)}
+.wcp-download::-webkit-progress-bar{background:var(--paper)}
+.wcp-download::-webkit-progress-value{background:var(--primary);border-radius:8px}
+.wcp-download::-moz-progress-bar{background:var(--primary);border-radius:8px}
 .wcp-block .wcp-stack{flex-direction:column;align-items:stretch;gap:9px}
 .wcp-block .wcp-row+.wcp-row,.wcp-block .wcp-stack+.wcp-row,.wcp-block .wcp-row+.wcp-stack,.wcp-block .wcp-stack+.wcp-stack{border-top:1px solid var(--rule)}
 .wcp-block .wcp-row>span{display:flex;flex-direction:column;gap:2px;min-width:0}

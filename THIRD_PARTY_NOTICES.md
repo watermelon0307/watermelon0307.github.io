@@ -1639,3 +1639,11 @@ Copyright (c) 2020-present Silero Team
 [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) by Google and the FLEURS contributors, [Conneau et al. (2022)](https://arxiv.org/abs/2205.12446), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 WARMTH converted a subset of the public read-speech recordings to log-mel spectra, augmented the training examples, and fitted and quantized the optional language cues in `os/call-yue.wasm` and `os/call-lid.wasm`. Separate recordings were used to evaluate the local speech pipeline. No recordings, speaker data or transcripts from this dataset are included. See [data selection, changes and evaluation](tools/call-vad/dialect/README.md). The authors and Google do not endorse this use.
+
+## 選用的裝置多語包
+
+[SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) by FunAudioLLM / FunASR, Alibaba Group. [FunASR Model License v1.1 and SenseVoiceSmall clarification](https://github.com/QwenAudio/SenseVoice/blob/main/MODEL_LICENSE.md).
+
+「裝置多語」使用 [k2-fsa / sherpa-onnx 的 SenseVoiceSmall INT8 CTC 轉換版與詞表](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07)。使用者選擇下載才會取得原始轉換檔，網站原始碼沒有包含模型權重。餘溫另行實作前處理、逐段推論及解碼。[原始模型授權說明](https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/3199c999659c4c8ebc379e58ac0855ef11a6c676/MODEL_LICENSE.md)適用於該模型與其衍生版本。
+
+[ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1/js/web) © Microsoft Corporation, [MIT License](vendor/ort/LICENSE.txt). `vendor/ort` 包含該版本 npm 發行套件中未改動的 `ort.wasm.min.mjs` 與 `ort-wasm-simd-threaded.mjs`。選擇安裝時才向 jsDelivr 取得同一版本的 WebAssembly 執行檔。所有檔案的 SHA-256 會在安裝或發佈檢查時驗證。

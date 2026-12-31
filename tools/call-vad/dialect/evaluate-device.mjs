@@ -1,0 +1,118 @@
+// Optional, not a CI download. A real module worker, ONNX Runtime Web,
+// validated public pack bytes and FLEURS fixtures. Only loopback is used.
+import assert from "node:assert/strict";
+import {readFileSync,createReadStream,statSync} from "node:fs";
+import {resolve,basename} from "node:path";
+import {localBrowser} from "../../check/browser-fixture.mjs";
+import {exercisePCM,installFromPanel} from "./device-call.mjs";
+import {parts} from "../../../os/call-pack.mjs";
+import {enableScoring,loadLabels} from "./reference.mjs";
+const folder=resolve(process.argv[2]||"pack");
+const clips=resolve(process.argv[3]||"eval");
+const rows=["cmn_hans_cn","ja_jp","en_us","yue_hant_hk","ko_kr"];
+const expect=["zh","ja","en","yue","ko"];
+const files=parts.map(p=>resolve(folder,basename(p.source)));
+for(const [i,f] of files.entries())assert.equal(statSync(f).size,parts[i].size);
+const count=Math.max(1,Math.min(80,Number(process.argv[4])||5));
+const labels=loadLabels(clips,rows,count);
+const errors=[],downloads=[];
+let offline=false;
+const mic=process.env.DEVICE_CALL==="1";
+const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-policy=no-user-gesture-required"],{
+  firefoxLoopback:process.env.ASR_FIREFOX==="1",persistentWebKit:true,
+  serve(req,res,path,type){
+    if(path==="api/stt"&&req.method==="GET"){
+      // Loading the traditional-script utility also checks availability
+      // of the separate dictation tool. Never contact a service.
+      res.writeHead(200,{"content-type":"application/json"}).end("{}");return true;
+    }
+    if(path==="probe"){res.writeHead(200,{"content-type":"text/html;charset=utf-8"}).end("<title>Local call pack</title>");return true;}
+    // Only change the origin serving the pack, retaining every byte limit,
+    // model revision, sha256, supported-language gate and CacheStorage path.
+    if(path==="os/call-pack.mjs"){
+      const source=readFileSync(new URL("../../../os/call-pack.mjs",import.meta.url),"utf8")
+        .replace(/const url="https:[^"]+"/,'const url="/mirror/"')
+        .replace(/"https:[^"]+ort-wasm-simd-threaded\.wasm"/,'"/mirror/ort-wasm-simd-threaded.wasm"');
+      res.writeHead(200,{"content-type":type}).end(source);return true;
+    }
+    if(path.startsWith("mirror/")){
+      const id=files.findIndex(f=>"mirror/"+basename(f)===path);
+      if(offline||id<0){errors.push("unexpected download");res.writeHead(403).end();return true;}
+      assert.equal(req.method,"GET");assert.ok(!req.headers.cookie&&!req.headers.referer);
+      downloads.push(parts[id].name);
+      res.writeHead(200,{"content-type":"application/octet-stream","content-length":parts[id].size});
+      createReadStream(files[id]).pipe(res);return true;
+    }
+    if(/^sample[0-9]+$/.test(path)){
+      const i=Number(path.slice(6));
+      const f=resolve(clips,"test-"+rows[i%5]+"-"+Math.floor(i/5)+".wav");
+      const b=readFileSync(f),p=b.indexOf("data")+8;
+      const pcm=Int16Array.from(new Float32Array(b.buffer.slice(b.byteOffset+p,b.byteOffset+p+b.readUInt32LE(p-4))),
+        v=>Math.max(-32768,Math.min(32767,Math.round(32768*v))));
+      res.writeHead(200,{"content-type":"application/octet-stream"}).end(new Uint8Array(pcm.buffer));
+      return true;
+    }
+    if(req.method!=="GET"){errors.push("unexpected upload");res.writeHead(403).end();return true;}
+  }
+});
+try{
+  page.on("pageerror",e=>{errors.push(e.message);console.log("page error",e.message.slice(0,120));});
+  page.on('console',m=>{if(m.type()==="error")console.log(m.text().slice(0,120));});
+  await page.goto(base+"/probe");
+  const init=mic?await installFromPanel(page,base):await page.evaluate(async()=>{
+    const start=performance.now();
+    const s=window.local=await import("./os/call-pack.mjs");
+    const signal=(window.ctrl=new AbortController()).signal;
+    let done=0;
+    await s.install(signal,n=>done=n);
+    if(!await s.installed()||done!==s.total)throw Error("cache incomplete");
+    return Math.round(performance.now()-start);
+  });
+  assert.deepEqual(downloads,parts.map(p=>p.name));
+  offline=true;
+  if(labels.length&&!mic)await page.addScriptTag({url:base+"/yw-stt.js"});
+  await page.evaluate(enableScoring);
+  if(mic)await exercisePCM(page,count,labels);
+  const warm=await page.evaluate(async()=>{
+    const start=performance.now();
+    window.call=await local.open(ctrl.signal,()=>{window.failed=true;});
+    return Math.round(performance.now()-start);
+  });
+  console.log({init,warm});
+  const stats={};
+  for(let i=0;i<(mic?0:count);i++){
+    const result=await page.evaluate(async([i,ref])=>{
+      const samples=new Int16Array(await (await fetch("/sample"+i)).arrayBuffer());
+      const duration=samples.length/16;
+      const start=performance.now();
+      // Production PCM sends at most 20 seconds plus detector padding.
+      // One of these readings is longer. Count a match only if both
+      // halves agree on the language and each transcribes real words.
+      const k=Math.floor(samples.length/2);
+      const slices=duration>20000?[samples.slice(0,k),samples.slice(k)]:[samples];
+      const results=[];
+      for(const part of slices)results.push(await call.decode(part,"auto"));
+      const language=results.every(r=>r.language===results[0].language)?results[0].language:"";
+      const chars=results.every(r=>r.text)?results.reduce((n,r)=>n+r.text.length,0):0;
+      return {duration,ms:Math.round(performance.now()-start),language,chars,
+        edit:difference(results.map(x=>x.text).join(""),ref),
+        noise:results.some(r=>r.nonverbal),local:results.every(r=>r.localModel),parts:slices.length};
+    },[i,labels[i]]);
+    assert.equal(result.local,true);
+    const expected=expect[i%5],row=stats[expected]??={n:0,matched:0,text:0};
+    row.n++;row.matched+=Number(expected===result.language);row.text+=Number(!!result.chars);
+    console.log(JSON.stringify({i,expected,...result}));
+  }
+  const closed=await page.evaluate(async()=>{
+    const task=call.decode(new Int16Array(24000),"auto").catch(e=>e.name);
+    ctrl.abort();
+    const reason=await task;
+    await local.remove();
+    const present=await local.installed();
+    const missing=await local.open(new AbortController().signal).then(()=>"",e=>e.message);
+    return {reason,missing,present,failed:!!window.failed};
+  });
+  assert.deepEqual(closed,{reason:"AbortError",missing:"pack-missing",present:false,failed:false});
+  assert.deepEqual(errors,[]);
+  console.log("PASS install, local inference, abort and removal.",JSON.stringify(stats));
+}finally{await context.close();await browser.close();srv.close();}

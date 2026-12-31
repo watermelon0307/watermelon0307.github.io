@@ -10,7 +10,7 @@
     studio:  {name:"細緻", end:480, question:135, normal:310, first:9, max:62, gap:1.18, eagerness:"low"},
     auto:    {name:"自動"}
   });
-  const engines = Object.freeze({hybrid:"角色語音",device:"本機辨識",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"});
+  const engines = Object.freeze({hybrid:"角色語音",device:"本機辨識",pack:"裝置多語",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"});
   const styles = {natural:"自然", light:"輕快", calm:"沉穩", soft:"溫和", playful:"幽默"};
   const lengths = {auto:"依話題", short:"簡短", long:"詳細"};
   const read = key => { try { return localStorage.getItem(key); } catch { return null; } };

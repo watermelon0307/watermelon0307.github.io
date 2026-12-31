@@ -153,11 +153,12 @@
   function costLine() { const c = costText(); return `每輪 ${c.per && c.model > 1 ? '最多 ' : ''}${c.model} 次模型、${c.voice ? '最多 ' + c.voice + ' 段語音' : '不用語音'}`; }
   function costHtml() {
     const c = costText(), auto = cfg().speakMode === 'mention' ? 0 : pref.auto;
-    const cloud = TOP.YWSTT?.use?.();
+    const input=window.WarmthRhythm?.engine?.();
+    const cloud = !['device','pack'].includes(input)&&TOP.YWSTT?.use?.();
     return `<div class="gc-cost"><div><b class="wk-num">${c.per && c.model > 1 ? '最多 ' : ''}${c.model}</b><span>次模型呼叫</span></div><div><b class="wk-num">${c.voice ? '最多 ' + c.voice : 0}</b><span>段語音</span></div></div>
       <p>你每說一次，TA 們回一輪，就用掉上面這些。${c.per ? '這個群設定成每位成員各自回覆，一位算一次。' : ''}模型用量和在群裡傳訊息的算法相同；沒有雲端聲音的角色用這台裝置朗讀，不算語音。</p>
       <p>${auto ? `你沒說話時，TA 們最多再聊 ${auto} 輪，每輪用量相同，然後停下來等你。` : 'TA 們說完就停下來等你，不會自己聊下去。'}</p>
-      <p>${cloud ? '你說的話用雲端辨識，依你的語音服務另外計算。' : '你說的話用這台裝置的瀏覽器辨識。'}</p>`;
+      <p>${input==='pack'?'語音在裝置上轉成文字，之後由選定的角色模型處理。':cloud ? '你說的話用雲端辨識，依你的語音服務另外計算。' : '你說的話用這台裝置的瀏覽器辨識。'}</p>`;
   }
   function lobby() {
     STATE = 'lobby';
@@ -199,7 +200,7 @@
   }
   function micOff() {
     const stop = C?.stopMic; if (!C) return;
-    C.sense?.pause();C.stopMic = null; C.mic = null; C.voice = false; C.live = '';
+    C.sense?.pause();C.preparing=false;C.stopMic = null; C.mic = null; C.voice = false; C.live = '';
     if (stop) try { stop.abort ? stop.abort() : stop(); } catch { /* 已經停了 */ }
   }
   function micOn() {
@@ -209,12 +210,13 @@
       const h = Y?.hint?.(code) || { title: '這個瀏覽器不能語音輸入', body: '' };
       micOff(); C.typing = true; C.wantMic = false; C.micWhy = `${h.title}，先用打字，通話不會斷。${h.body || ''}`; paint(); pump();
     };
-    const localOnly=window.WarmthRhythm?.engine?.()==='device';
+    const input=window.WarmthRhythm?.engine?.(),pack=input==='pack',localOnly=input==='device'||pack;
+    if(pack&&!Y?.pack)return fail('pack-support');
     if (!Y?.auto || (!localOnly && !Y.canListen)) return fail(localOnly?'local-unavailable':'unsupported');
     C.mic = token;
     const live = fn => (...a) => { if (C && C.mic === token && C.phase === 'live') fn(...a); };
     try {
-      const stop = Y.auto(live(heard), live(hearing), true, { sense:C.sense, localOnly, onState: live(micState), onError: live(fail),
+      const stop = Y.auto(live(heard), live(hearing), true, { sense:C.sense, localOnly,pack,callEnd:()=>C?.pending?460:340, onState: live(micState), onError: live(fail),
         hints: () => [...G.members.map(nameOf), me.name].filter(Boolean).slice(0, 30) });
       if (C?.mic !== token) { stop?.abort ? stop.abort() : stop?.(); return; }
       C.stopMic = stop; C.micWhy = '';
@@ -223,10 +225,11 @@
   }
   function micState(st, engine) {
     C.engine = engine || C.engine;
+    C.preparing=st==='preparing';
     if (st === 'speaking') {
       C.sense.start();C.voice = true; clearTimeout(C.idleT);
       if (C.acc) clearTimeout(C.mergeT);
-      if (C.cur && engine === 'cloud' && barge()) hold();
+      if (C.cur && engine !== 'browser' && barge()) hold();
     } else { C.sense.pause();C.voice = false; if (C.held) resumeSoon(); else if (!C.acc) pump(); }
     paintState();
   }
@@ -241,13 +244,20 @@
     C.live = t; clearTimeout(C.idleT); clearTimeout(C.mergeT); if (C.acc) merge(3000);
     paintState();
   }
+  function ignored(meta) {
+    if(!C.voice&&!meta.pendingChunks&&!TOP.YWSTT?.voice?.pending){
+      resume();
+      if(C.acc&&!C.pending)merge(180);
+    }
+    paintState();
+  }
   function heard(t, meta={}) {
     t = String(t||'').trim(); C.live='';
-    if (!t||isEcho(t)) { resume();return paintState(); }
+    if (!t||isEcho(t)) return ignored(meta);
     const plan=C.sense.plan(t,meta,{speaking:!!(C.cur||C.gen),expectAnswer:!!C.crisis&&!C.pending&&!C.acc,mode:WarmthRhythm.mode()});
-    if (plan.action==='ignore'||C.cur&&!barge()&&plan.kind!=='stop') {resume();return paintState();}
+    if (plan.action==='ignore'||C.cur&&!barge()&&plan.kind!=='stop') return ignored(meta);
     clearTimeout(C.idleT);clearTimeout(C.mergeT);
-    C.voice=false;
+    C.voice=C.engine!=='browser'&&!!TOP.YWSTT?.voice?.on;
     if (C.cur||C.queue.length||C.gen) cutIn();
     if (plan.action==='clarify') {C.pending='';toast('沒聽清楚，請再說一次。');return paintState();}
     if (plan.action==='cancel') {
@@ -272,7 +282,7 @@
     if (C.pending) return;
     call.mergeT=setTimeout(()=>{
       if (call!==C||C.phase!=='live'||C.pending||C.live) return;
-      if (C.voice) return merge(120);
+      if (C.voice||C.engine!=='browser'&&TOP.YWSTT?.voice?.pending) return merge(120);
       const t=C.acc.trim();
       if (!t) return;
       const meta=C.meta;C.meta=null;C.acc='';
@@ -311,7 +321,7 @@
       onstart() {
         if (!current()) return;
         // The microphone may have opened while this line was buffering.
-        if (call.voice && call.engine === 'cloud' && barge()) hold();
+        if (call.voice && call.engine !== 'browser' && barge()) hold();
         call.used.voice++;
         paintState();
         setTimeout(() => { if (current()) warm(); }, 300);
@@ -357,7 +367,7 @@
     });
   }
   async function pump() {
-    if (!C || C.phase !== 'live' || C.cur || C.voice || C.acc || C.pending || C.cutting) return;
+    if (!C || C.phase !== 'live' || C.cur || C.voice || C.acc || C.pending || C.cutting || C.preparing || C.mic&&C.engine!=='browser'&&TOP.YWSTT?.voice?.pending) return;
     const m = C.queue.shift();
     if (!m) { if (!C.gen && !C.sending) rest(); return; }
     clearTimeout(C.idleT);
@@ -818,7 +828,7 @@
       if (st === 'on') el.scrollIntoView?.({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
     const meOn = C.voice || !!C.live; $('#gc-me')?.classList.toggle('s-on', meOn);
-    const ms = $('#gc-me-s'); if (ms) ms.innerHTML = meOn ? bars + '說話中' : C.mic ? '在聽你說' : C.typing ? '用打字' : '麥克風關著';
+    const ms = $('#gc-me-s'); if (ms) ms.innerHTML = meOn ? bars + '說話中' : C.preparing ? '準備本機辨識' : C.mic ? '在聽你說' : C.typing ? '用打字' : '麥克風關著';
     caption(); if (sheetOn === 'dir') dirState();
   }
   function caption() {

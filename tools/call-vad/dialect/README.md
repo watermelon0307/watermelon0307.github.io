@@ -54,3 +54,60 @@ node "$D/evaluate.mjs" eval --follow-up
 | 額外保留的原始檔 | 145 / 185 | 0 / 185 |
 
 額外保留的原始檔使用兩種語言各自第 116 至第 300 個符合格式的測試片段，共有一個華語片段沒有足夠證據。此測試在開發集選定門檻之後執行，結果只涵蓋這批朗讀，並未測量自由對話、其他漢語變體、多人同時說話、裝置回音或雲端轉錄正確率。未達門檻表示無法提供線索，不能據此排除粵語。若希望確定使用粵語回答，可在通話中指定回覆語言。
+
+## 語音初判
+
+「語音初判」和「粵語聽辨」可分開開啟。前者只提供通話畫面的暫時提示，無權鎖定語言、替換最終轉錄或決定角色何時開始說話。開啟後，分析從人聲開始約 896 毫秒起，每隔約 416 毫秒取一次，最長約 3.4 秒。預覽遇到回音、低信心、其他語言或過高負載時可以不顯示。每次發言最多顯示一次。
+
+| 語料 | 訓練 | 開發 | 測試 | 測試時提出初判 | 其中正確 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 華語 | 780 | 64 | 115 | 50 | 49 |
+| 粵語 | 683 | 64 | 115 | 54 | 52 |
+| 日語 | 765 | 54 | 106 | 7 | 2 |
+| 英語 | 780 | 64 | 115 | 47 | 46 |
+| 韓語 | 740 | 64 | 115 | 58 | 56 |
+| 其他八種語言 | 768 | 160 | 160 | 1 | 0 |
+| 合計 | 4,516 | 470 | 726 | 217 | 205 |
+
+其他八種包含西班牙語、越南語、法語、泰語、俄語、德語、印地語和印尼語，訓練時共用一個「不判定」類別。開發集用來選擇模型和門檻，測試集獨立保留。第一次權重達 0.995 或連續兩次相同候選的權重都達 0.94 才顯示提示。這些門檻沒有經過機率校準。217 次顯示中位時間為人聲開始後 1.72 秒。特別留意日語的低覆蓋與錯誤，測試外的語言也可能被誤判。
+
+使用另一個空目錄，沿用上面的環境變數與工具。預覽資料集各語言的片段數量和檢查碼記錄在 [preview-order.txt](preview-order.txt)。預覽和粵語兩份訓練資料有重疊，不能將樣本數相加作為獨立測試數量。
+
+```bash
+python3 "$D/extract.py" "$FLEURS" --preview --test
+python3 "$D/train.py" --preview --dest preview.th
+python3 "$D/build.py" --preview preview.th --output preview.wasm
+sha256sum preview.wasm "$REPO/os/call-lid.wasm"
+node "$D/evaluate-preview.mjs" eval
+```
+
+本次預覽模型採用第 9,700 步的權重，網站版本的 SHA-256 是 `30ac4d74d24775f8fe14c916bce2282f903a6d39e7616205a5269b7178b59007`。
+
+## 在瀏覽器中重現
+
+從上述 `eval` 的五個主要語種各取最前面 16 段，共 80 段，總長 873.78 秒。測試透過 Playwright 於回環位址執行，沒有使用硬體麥克風。下列指令各自驗證不同的環節。
+
+### 端點與語言路由
+
+先以 [faster-whisper 1.2.1](https://github.com/SYSTRAN/faster-whisper) 和 [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small/tree/536b0662742c02347bc0e980a01041f333bce120) 的本機副本產生固定轉錄。Whisper 模型採用 MIT 授權。設定 `WHISPER` 為模型目錄。腳本只會讀取現有模型，不自動下載，不覆寫已存在的文字。
+
+```bash
+python3 "$D/transcribe.py" "$WHISPER" eval
+node "$D/replay.mjs" eval
+```
+
+播放到 48 kHz 瀏覽器音訊圖，以實際分段觀察人聲起點，取最長一段的聽辨提示搭配**預先轉錄的整段文字**。最後一次重跑 80 段都找到人聲，單用文字與通用語言標記得到 64 段相符，加入粵語聽辨後為 73 段，其中粵語 9 / 16。即時回放的邊界和結果隨排程略有不同。此測試沒有量到語音服務延遲。
+
+### 裝置多語包
+
+`PACK` 是一個包含 [SenseVoiceSmall INT8 轉換版的 model.int8.onnx 和 tokens.txt](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07)，以及 [onnxruntime-web 1.31.1 的 ort-wasm-simd-threaded.wasm](https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm) 的本機目錄。路徑、大小、雜湊與安裝限制由正式程式 [call-pack.mjs](../../../os/call-pack.mjs) 驗證。測試只在本機提供上述檔案，不讀取外部網站、真實帳號、個人金鑰或錄音。請將資料保留在專案外。[授權與作者](../../../THIRD_PARTY_NOTICES.md)。
+
+```bash
+node "$D/evaluate-device.mjs" "$PACK" eval 80
+DEVICE_CALL=1 node "$D/evaluate-device.mjs" "$PACK" eval 80
+node "$D/offline-device.mjs" "$PACK" eval
+```
+
+第一個指令將完整朗讀直接送進專用 Worker。一段超過 20 秒的檔案分成兩份，兩份都要正確。第二個指令從通話設定安裝，經過 48 kHz 靜音音訊圖、收音處理、人聲偵測、即時分段辨識與回覆語言路由，也檢查換帳號及移除。最後一個指令使用實際的 Service Worker，停用所有網路後從不同分頁啟動語音模型，驗證粵語轉錄。若要使用 Firefox 或 WebKit，可為前兩項加上 `ASR_FIREFOX=1` 或 `CHECK_WEBKIT=1`。
+
+在這台測試機上，第一個指令的 80 份錄音都有轉錄且主要語言全部相符。每份錄音的辨識中位時間為 3,376 毫秒，P95 為 6,737 毫秒。這裡處理的是整份檔案，不包含麥克風、角色模型或合成延遲。這些數字不能用來推論字幕逐字正確率、自由對話的方言涵蓋率或真人感。

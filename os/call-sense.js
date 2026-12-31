@@ -356,6 +356,11 @@
     // floor, e.g. after a safety check. Keep silence and explicit waits.
     if (ctx.expectAnswer&&!ctx.paused&&body.length<32&&back.test(body)
       &&!ctx.speaking&&!meta.continues&&!p.silent&&!(meta.confidence<.32)) return "complete";
+    // Very short local chunks can contain only a breath plus a low
+    // confidence guess. Never infer a turn from that alone. Stop, cancel,
+    // an explicit cue or a requested answer still take priority above.
+    if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<380&&
+        meta.languageConfidence<(meta.voicedMs<300?.94:.82)&&!ctx.expectAnswer&&!question.test(s)) return "noise";
     if (p.semantic&&small&&(thinking.test(lead)||addressed&&thinking.test(body))) return "thinking";
     const correcting=p.repair&&repair.test(s);
     if (meta.continues) return "open";
@@ -472,6 +477,7 @@
       if (this.closed) return;
       const p=sanitize(values);
       this.prefs=p;
+      this.chunkCue=null;
       this.router.configure(p);
       this.resetHint();
       if (!p.detect&&this.model) { this.model.destroy?.();this.model=null; }
@@ -571,6 +577,14 @@
       if (["open","held"].includes(v.kind)) this.fragments++;
       if (v.kind==="repair") this.corrected=true;
       if (ctx.speaking&&v.action!=="clarify") this.interrupt(v.kind);
+      // Some recorders cut a turn across multiple ASR results. One short
+      // tail must not replace a well-supported acoustic language for the
+      // whole turn, particularly when Cantonese is transcribed as Hanzi.
+      if(info.localModel&&info.language&&info.languageConfidence>=.9&&info.voicedMs>=1400&&
+          (v.action==="reply"||v.kind==="open"||v.kind==="held")&&
+          (!this.chunkCue||info.voicedMs>=this.chunkCue.ms)) {
+        this.chunkCue={language:info.language,prob:info.languageConfidence,ms:info.voicedMs};
+      }
       if (v.action==="reply") {
         this.pending=info;
         this.updateModel(text);
@@ -580,6 +594,12 @@
     commit(text,meta={},typed=false) {
       if (this.closed) return;
       const info=typed?{}:{...this.pending,...meta};
+      const cue=this.chunkCue;
+      if(!typed&&cue&&info.localModel&&cue.ms>2*info.voicedMs&&info.voicedMs<=1600&&
+          (cue.language===info.language||info.languageConfidence<.9||info.voicedMs<700)) {
+        info.language=cue.language;
+        info.languageConfidence=cue.prob;
+      }
       const d=this.router.commit(text,this.meta(text,info));
       this.lastInfo=info;
       if (this.prefs.detect) {
@@ -602,7 +622,7 @@
     interrupt(kind) { this.emit("speech.interrupted",null,kind); }
     clear() {
       this.paused=false;this.corrected=false;this.fragments=0;this.filler=false;
-      this.pending=null;this.samples=[];this.resetHint();
+      this.pending=this.chunkCue=null;this.samples=[];this.resetHint();
     }
     policy(role=this.role) {
       const policy=this.router.policy(role);

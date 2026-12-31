@@ -263,6 +263,14 @@
         return { title: '聽寫連不上', body: '瀏覽器內建的聽寫需要網路（Chrome 會送到 Google）。請檢查網路，或到「我的 → 通知與聲音 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。' };
       case 'language-not-supported':
         return { title: '不支援這個聽寫語言', body: '請到「我的 → 通知與聲音 → 聲音與通話 → 麥克風與聽寫」換一個語言。' };
+      case 'pack-language':
+        return {title:'這個語音包聽不懂所選語言',body:'請選擇自動偵測，或使用華語、粵語、英語、日語或韓語。這次先用打字。'};
+      case 'pack-missing':
+      case 'pack-hash':
+        return {title:'裝置多語包尚未就緒',body:'請到「聲音與通話」的語音引擎中重新下載。沒有改用雲端聽寫，可以先用打字。'};
+      case 'pack-timeout':
+      case 'pack-support':
+        return {title:'本機語音辨識暫時無法使用',body:'裝置忙碌或瀏覽器不支援。沒有改用雲端聽寫，可以先用打字。'};
       case 'local-unavailable':
         return { title: '這個語言暫時無法在本機辨識', body: '請確認瀏覽器支援本機辨識，並已安裝所選的聆聽語言。可以先打字，麥克風不會切到雲端辨識。' };
       case 'unsupported':
@@ -663,7 +671,7 @@
   // Keep one request ahead of the oldest transcription. Delivery stays in
   // microphone order even when a short correction finishes before a story.
   // The app's provider scheduler still enforces the account concurrency cap.
-  function callJobs(signal, fail) {
+  function callJobs(signal, fail, serial=false) {
     const jobs = [];
     let running = 0, held = 0, closed = false;
     function clear() { closed = true; jobs.length = 0; held = 0; }
@@ -680,7 +688,7 @@
         else job.ok(job.text);
       }
       for (const job of jobs) {
-        if (closed || running >= 2) break;
+        if (closed || running >= (serial?1:2)) break;
         if (job.started) continue;
         job.started = true;
         running++;
@@ -706,7 +714,7 @@
       if (closed || signal.aborted) return;
       // Count results stuck behind an older clip too. Never replay dropped
       // audio or let a long network stall turn into an unbounded upload queue.
-      if (jobs.length >= 5 || held + samples > 45 * 16000) return cancel('cloud-slow');
+      if (jobs.length >= 5 || held + samples > 45 * 16000) return cancel(serial?'pack-timeout':'cloud-slow');
       held += samples;
       jobs.push({ run, samples, ok, bad });
       pump();
@@ -733,21 +741,54 @@
     var call = continuous && typeof opts.callEnd === 'function';
     var quietGate = call && opts.sense && window.WarmthVoiceSense?.QuietGate ? new window.WarmthVoiceSense.QuietGate() : null;
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
+    var pack=opts.pack===true, device=null, utterance=0, previewAfter=0;
     var schedule = call && opts.sense ? callJobs(signal, function (code, error) {
       fail(code, error ? rawOf(error) : '');
-    }) : null;
+    },pack) : null;
     var accepted = false, clipped = false;
     var muted = false, muteT = 0, uKeep = 0;   // uKeep：正在說的這一段在 keep 裡從哪一格開始
 
-    function settle() { if (ended) return; ended = true; quietGate?.close(); release(); if (live===me)live=null; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
+    function settle() { if (ended) return; ended = true; quietGate?.close(); if(pack){device?.close();if(!signal.aborted)controller.abort();} release(); if (live===me)live=null; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
     function done() { if (!ended && stopped && !pending) { say('ended'); settle(); } }
     function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); if (schedule) abort(); else stop(true); }
     function hintsNow() { try { return typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { return null; } }
-    function send(frames, total, voicedMs, endWall, info) {
+    // A transferred buffer belongs to just this microphone and worker.
+    function pcm(frames, total) {
+      const result=new Int16Array(total);
+      for(let i=0;i<frames.length;i++)result.set(frames[i],i*FR);
+      return result;
+    }
+    function devicePreview(quiet) {
+      if(!device||!onInterim||pending||device.busy||quiet>60||voiced*FR_MS<previewAfter)return;
+      const id=utterance,start=performance.now();
+      previewAfter=Infinity;
+      device.decode(pcm(ring,ring.length*FR),opts.sense.listening(false)).then(result=>{
+        if(stopped||signal.aborted||!speaking||utterance!==id||muted||stamp!==session)return;
+        const ms=performance.now()-start;
+        // Let a slow device reserve its next decode for the complete phrase.
+        if(ms<520&&voiced*FR_MS<5000)previewAfter=voiced*FR_MS+1400;
+        if(result.nonverbal||result.languageConfidence<.72||ms>1600)return;
+        const t=cleanFinal(result.text,voiced*FR_MS,opts.sense);
+        if(t)try {onInterim(t);} catch {}
+      },()=>{}); // The worker's failure handler owns the error.
+    }
+    function send(frames, total, voicedMs, endWall, info={}) {
       pending++;
-      var blob = wavBlob(frames, total);
+      var blob = pack ? null : wavBlob(frames, total);
       var run = function () {
         if (signal.aborted) return;
+        if (pack) {
+          if(!device)throw Object.assign(Error('pack-support'),{fatal:'pack-support'});
+          return device.decode(pcm(frames,total),opts.sense.listening(false)).then(function (result) {
+            info.language=result.language;
+            info.languageConfidence=result.languageConfidence;
+            info.localModel=true;
+            if(result.nonverbal)info.nonverbal=true;
+            return result.text;
+          },function (error) {
+            throw Object.assign(Error('local'),{fatal:error?.message==='pack-language'?'pack-language':'pack-support'});
+          });
+        }
         return transcribe(blob, { signal: signal, hints: hintsNow(), pri: opts.pri, secs: total / 16000, sense:opts.sense, meta:info }).catch(function (e) {
           var msg = (e?.status || '') + ' ' + String(e && e.message || '');
           var code = /\b40[13]\b/.test(msg) ? 'cloud-key' : /\b(402|429)\b|quota|額度|余额|餘額/i.test(msg) ? 'cloud-quota' : '';
@@ -757,6 +798,24 @@
           throw e;
         });
       };
+      // Overlap the short observation window at an ASR cut with the
+      // request itself. A cut at 12 or 20 seconds says nothing about
+      // sentence completeness. Reserve the floor only if speech resumes.
+      if (info.continues) {
+        const part=utterance, decode=run;
+        const observeUntil=endWall+Math.max(340,Math.min(740,(Number(opts.callEnd())||END_MS)+120));
+        run=async function () {
+          const text=await decode();
+          const left=observeUntil-Date.now();
+          if(left>0&&part===utterance&&!signal.aborted)await new Promise(resolve=>{
+            const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',finish);resolve();};
+            const timer=setTimeout(finish,left);
+            signal.addEventListener('abort',finish,{once:true});
+          });
+          info.continues=part!==utterance||speaking;
+          return text;
+        };
+      }
       var accept = function (t) {
         pending--; if (signal.aborted) { done(); return; } fails = 0;
         // A successful request can have no usable words, including silence
@@ -825,6 +884,7 @@
         if (probable && (fast || (c >= need && cv >= needV))) {
           var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
           if (ring.length > back) ring = ring.slice(ring.length - back);
+          utterance++; previewAfter=1640;
           speaking = true; internalGap=0; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
           if (keep) uKeep = Math.max(0, keep.length - ring.length);
           say('speaking');
@@ -835,6 +895,7 @@
       uLen = ring.length;
       if (probable && (r > off || softVoice)) { internalGap=Math.max(internalGap,(uLen-2-lastVoice)*FR_MS); lastVoice = uLen - 1; voiced++; }
       var quiet = (uLen - 1 - lastVoice) * FR_MS, len = uLen * FR_MS;
+      if(pack)devicePreview(quiet);
       var gap = END_MS;
       if (call && quiet >= 160) {
         var target=Number(opts.callEnd());
@@ -936,6 +997,7 @@
         if (first || waited < limit) { wd = setTimeout(function () { watch(false); }, first ? 1600 : 800); return; }
         removeFeed(feed); rs = null; quietGate?.close();
         detach(); opened = false; closeMic(stamp);
+        if(pack)return fail('pack-support');
         legacyStop=listenLegacy(onFinal,onInterim,continuous,function (st,err,raw,soft,retry) {
           if (!signal.aborted || st==='ended')say(st,err,raw,soft,retry);
           if (st==='ended')settle();
@@ -944,9 +1006,19 @@
       wd = setTimeout(function () { watch(true); }, 1400);
      }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); settle(); } });
     }
-    var me = live = { get pending() { return schedule ? pending : 0; }, get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
-    say('listening');
-    start();
+    var me = live = { get ready() {return !pack || !!device;}, get pending() { return schedule ? pending : 0; }, get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
+    if (pack) {
+      say('preparing');
+      import('./os/call-pack.mjs').then(async function (model) {
+        if(stopped||signal.aborted||stamp!==session)return;
+        if(!call||!opts.sense||model.language(opts.sense.listening(false))==null)return fail('pack-language');
+        const worker=await model.open(signal,fail);
+        if(stopped||signal.aborted||stamp!==session){worker.close();return;}
+        device=worker;say('listening');start();
+      }).catch(function(e){
+        if(!stopped&&!signal.aborted&&stamp===session)fail(/^pack-/.test(e?.message)?e.message:'pack-support');
+      });
+    } else {say('listening');start();}
     var api = function () { stop(false); };
     function abort() {
       if (signal.aborted)return;
@@ -1127,10 +1199,11 @@
   function auto(onFinal, onInterim, continuous, opts) {
     opts = opts || {};
     var stamp=session,retry=0;
+    var pack = opts.pack===true;
     var localOnly = opts.localOnly===true;
-    var cloudOk = !localOnly && (HAS_REC || HAS_PCM) && configured() && mode() !== 'browser', brOk = HAS_SR && (localOnly || mode() !== 'cloud');
+    var cloudOk = !pack && !localOnly && (HAS_REC || HAS_PCM) && configured() && mode() !== 'browser', brOk = HAS_SR && (localOnly || mode() !== 'cloud');
     var order = localOnly ? ['browser'] : use() ? ['cloud', 'browser'] : ['browser', 'cloud'];
-    order = order.filter(function (k) { return k === 'cloud' ? cloudOk : brOk; });
+    order = pack ? (HAS_PCM?['pack']:[]) : order.filter(function (k) { return k === 'cloud' ? cloudOk : brOk; });
     if (opts.sense) order=order.slice(0,1); // no mid-call provider hand-off
     var idx = 0, stopFn = null, stopped = false, reported = false;
     function report(code, raw) { if (reported || stopped || stamp!==session) return; reported = true; status('error', code, raw); if (opts.onError) try { opts.onError(code); } catch (e) { /* 略過 */ } }
@@ -1148,9 +1221,9 @@
         try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: state, engine: kind } })); } catch (e) { /* 略過 */ }
         if (opts.onState) try { opts.onState(state, kind); } catch (e) { /* 略過 */ }
       };
-      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, sense:opts.sense, localOnly:localOnly });
+      stopFn = (kind === 'browser' ? listenBrowser : listen)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, sense:opts.sense, localOnly:localOnly, pack:pack });
     }
-    if (!order.length)retry=setTimeout(function () { report(localOnly?'local-unavailable':'unsupported'); },0);
+    if (!order.length)retry=setTimeout(function () { report(pack?'pack-support':localOnly?'local-unavailable':'unsupported'); },0);
     else run();
     var off=function () {
       if (stopped)return;
@@ -1441,6 +1514,7 @@
   }
 
   window.YWSTT = {
+    pack:true,
     use: use,
     check: check,
     get mode() { return mode(); },
@@ -1450,7 +1524,7 @@
     get supported() { return HAS_REC; },
     get ios() { return IOS; },
     level: rms,
-    get voice() { return live ? { on: live.on, ms: live.ms, quiet: live.quiet, pending: live.pending } : null; },
+    get voice() { return live ? { on: live.on, ms: live.ms, quiet: live.quiet, pending: live.pending, ready: live.ready } : null; },
     auto: auto,
     listen: listen,
     listenBrowser: listenBrowser,

@@ -1,0 +1,105 @@
+// Header-only status probes are local. Assert that a missing or corrupt
+// device pack cannot switch to *any* other recognizer, even with keys set.
+import assert from "node:assert/strict";
+import {localBrowser} from "../check/browser-fixture.mjs";
+
+const {browser,page,base,srv}=await localBrowser(undefined,[],{serve(req,res,path){
+  if(path==="probe"){res.writeHead(200,{"content-type":"text/html;charset=utf-8"}).end("<title>Device speech</title>");return true;}
+}});
+const errors=[];
+try{
+  page.on("pageerror",err=>errors.push(err.message));
+  await page.goto(base+"/probe");
+  await page.evaluate(()=>{
+    const count=window.test={mic:0,requests:0,sr:0};
+    Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{
+      async getUserMedia(){count.mic++;throw Error("unexpected microphone");}
+    }});
+    window.SpeechRecognition=class {constructor(){count.sr++;throw Error("browser service");}};
+    window.fetch=async (path,o)=>{
+      if(path==="/api/stt"&&!o?.body&&(o?.method||"GET")==="GET")return Response.json({openai:true,elevenlabs:true});
+      count.requests++;
+      throw Error("no uploads or model requests");
+    };
+  });
+  for(const path of ["os/call-rhythm","os/call-language","os/call-sense","os/call-panel","yw-stt"])
+    await page.addScriptTag({url:base+"/"+path+".js"});
+  await page.addStyleTag({url:base+"/os/call-panel.css"});
+  await page.evaluate(async()=>{
+    window.local=await import("./os/call-pack.mjs");
+    window.listen=async (lang="auto")=>{
+      const sense={prefs:{},listening:()=>lang};
+      let stop,code;
+      await new Promise(resolve=>{
+        stop=YWSTT.auto(()=>{throw Error("unexpected words");},null,true,
+          {callEnd:()=>300,sense,pack:true,localOnly:true,onError:c=>{code=c;resolve();}});
+      });
+      stop.abort();
+      return code;
+    };
+    await YWSTT.check(true);
+    WarmthCallPanel.open();
+  });
+  await page.locator('select[data-pref=engine]').selectOption('pack');
+  await page.locator('[data-action=pack-get]').waitFor();
+  for(const [width,height] of [[320,568],[844,390],[390,844]]){
+    await page.setViewportSize({width,height});
+    const spill=await page.locator('.wcp-body').evaluate(b=>b.scrollWidth-b.clientWidth);
+    assert.ok(spill<2,width+"px");
+  }
+  await page.locator('[data-action=apply]').click();
+  assert.equal(await page.evaluate(()=>WarmthRhythm.engine()),"pack");
+  assert.equal(await page.evaluate(()=>listen()),"pack-missing");
+  assert.equal(await page.evaluate(()=>listen("vi-VN")),"pack-language");
+  const bad=await page.evaluate(async()=>{
+    const cache=await caches.open(local.cacheName);
+    for(const p of [...local.parts,{name:"ready"}])
+      await cache.put(local.key(p.name),new Response("expired"));
+    if(!await local.installed())throw Error("fixture");
+    return listen();
+  });
+  assert.equal(bad,"pack-hash");
+  // Test worker ownership without retaining the 254 MB fixture in CI.
+  // No raw samples may be provided to an unclaimed worker.
+  const used=await page.evaluate(async()=>{
+    const real=window.Worker,workers=[];
+    const restore=()=>{window.Worker=real;};
+    window.Worker=class{
+      constructor(){this.count=0;workers.push(this);}
+      postMessage(m){
+        if(!m.open||m.samples!=null)throw Error("unclaimed capture");
+        this.count++;
+        queueMicrotask(()=>this.onmessage?.({data:{ready:true}}));
+      }
+      terminate(){this.done=true;}
+    };
+    try{
+      const call=new AbortController();
+      await local.prepare(call.signal);
+      await local.prepare(call.signal);
+      const c=new AbortController();
+      const mic=await local.open(c.signal);
+      if(mic.busy||workers.length!==1||workers[0].done)throw Error("unused prewarm");
+      c.abort();
+      if(!workers[0].done)throw Error("did not stop on mute");
+      await local.prepare(call.signal);
+      call.abort();
+      if(!workers[1].done)throw Error("idle after call");
+      await local.prepare(new AbortController().signal);
+      document.dispatchEvent(new CustomEvent("yw:owner-leaving"));
+      if(!workers[2].done)throw Error("idle after owner switch");
+      return workers.map(w=>w.count);
+    }finally{restore();}
+  });
+  assert.deepEqual(used,[1,1,1]);
+  await page.evaluate(()=>WarmthCallPanel.open());
+  await page.locator('[data-action=pack-remove]').click();
+  await page.locator('[data-action=pack-get]').waitFor();
+  const final=await page.evaluate(async()=>{
+    WarmthCallPanel.close();
+    return {...test,installed:await local.installed(),voice:YWSTT.voice};
+  });
+  assert.deepEqual(final,{mic:0,requests:0,sr:0,installed:false,voice:null});
+  assert.deepEqual(errors,[]);
+  console.log("PASS device selection, damaged, missing and unsupported pack, no implicit microphone, dictation or fallback.");
+}finally{await browser.close();srv.close();}

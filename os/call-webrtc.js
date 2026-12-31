@@ -268,7 +268,9 @@
         if(!this.restoreQuestion())this.idle();
         return;
       }
-      row.continues=action==="split";
+      // The transport's chunk limit can coincide with the end of a real
+      // sentence. Observe the next onset concurrently with transcription.
+      if(action==="split") row.boundaryAt=now-quiet+Math.min(1150,Math.max(340,(this.gap||300)+120));
       row.acousticYue=meter.quietGate?.yue;
       this.unsynced.push(row);
       if(this.unsynced.length>16||!this.send({type:"input_audio_buffer.commit"}))return this.fail("network");
@@ -733,6 +735,7 @@
       clearTimeout(this.pendingGrant);this.waitingForReply=false;
     }
     cancelPending() {
+      clearTimeout(this.boundaryTimer);
       this.invalidate();
       for(const row of this.inputOrder) {
         clearTimeout(row.deadline);
@@ -794,7 +797,19 @@
       },12000);
     }
     drain() {
+      clearTimeout(this.boundaryTimer);
       while (this.inputOrder[0]?.ready&&this.inputOrder[0].stopped&&(!this.inputOrder[0].local||this.inputOrder[0].committed)) {
+        const head=this.inputOrder[0];
+        if(head.boundaryAt!=null&&!head.final) {
+          const remaining=head.boundaryAt-performance.now();
+          if(remaining>0&&this.inputOrder.length===1) {
+            this.boundaryTimer=setTimeout(()=>this.drain(),Math.ceil(remaining));
+            return;
+          }
+          // Only confirmed follow-on speech forces a continuation. In
+          // silence the usual semantic, prosodic and hold rules still apply.
+          head.continues=this.userSpeaking||this.inputOrder.length>1;
+        }
         const row=this.inputOrder.shift();
         clearTimeout(row.deadline);
         if (row.final) continue;
@@ -1171,6 +1186,7 @@
       this.clearDisplay();this.closed=true;this.music=null;this.clearCaption(false);
       clearTimeout(this.timer);clearTimeout(this.recover);clearInterval(this.poll);clearInterval(this.netTimer);
       clearTimeout(this.releaseGate);clearTimeout(this.pendingGrant);
+      clearTimeout(this.boundaryTimer);
       this.inputOrder.forEach(row=>clearTimeout(row.deadline));
       this.fragments=[];this.inputOrder=[];this.grants=[];this.pendingGate=null;
       this.sense?.pause();this.sense?.clear();

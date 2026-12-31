@@ -89,4 +89,33 @@ for(const action of ["mute","cancel","missing","timeout","other","disconnected"]
   assert.deepEqual(f.lines,[["user",question+" 啊不對，是明天。"]]);
   f.close();
 }
+// A duration cap may cut through the utterance or exactly at its end.
+// Neither the transport boundary nor a fast transcript may decide this.
+for(const step of ["end","continue","mute","close","open","pause","slow"]) {
+  const f=fixture();
+  f.begin("cut");
+  f.c.inputs.get("cut").boundaryAt=now+420;
+  f.end("cut");
+  if(step==="slow")tick(800);
+  f.final("cut",step==="open"?"我今天想去……":step==="pause"?"等一下，我還沒說完":question);
+  if(step==="close"){f.close();continue;}
+  if(step==="mute")f.c.setMute(true);
+  if(step==="continue")f.begin("next");
+  if(step!=="slow") {
+    tick(410);
+    assert.equal(f.grants(),0,step);
+  }
+  tick(850);
+  if(step==="continue"){
+    assert.equal(f.grants(),0);
+    f.end("next");
+    f.final("next","明天也可以嗎？");
+    tick(1100);
+    assert.equal(f.grants(),1);
+    assert.deepEqual(f.lines,[["user",question+" 明天也可以嗎？"]]);
+  } else {
+    assert.equal(f.grants(),["end","slow"].includes(step)?1:0,step);
+  }
+  f.close();
+}
 console.log("✓ Recover exactly one interrupted question after brief noise. Respect opt-out, stale and reordered turns.");

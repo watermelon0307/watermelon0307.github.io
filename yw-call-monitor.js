@@ -968,6 +968,11 @@
       }
       if (window.WarmthRTC && ["webrtc","socket"].includes(rhythm()?.route(S.id,c)) && window.WarmthCallContext?.ready?.(S.id,c.id))
         window.WarmthRTC.warm();
+      if(rhythm()?.engine()==="pack") {
+        // Load an already installed local pack while the call opens. No
+        // fetch of model weights, microphone access or transcript here.
+        import("./os/call-pack.mjs").then(m=>m.prepare(signal)).catch(()=>{});
+      }
       // 語音偏好可能已更新。相同角色再次接通時也不能沿用上一通的回應。
       // One detail read per call, shared with the visual adapter. Neither a
       // previous call nor a different character can change the current voice.
@@ -1191,6 +1196,7 @@
     S.quietSince = 0; S.idleStage = 0; S.still = false;
     if (S.leaving) cancelGrace();
   }
+  const pcmInput=(engine=S.engine)=>engine==="cloud"||engine==="pack";
   function gateOn() {
     if (S.gate) return;
     S.gate = true; clearTimeout(S.gateT); clearTimeout(F.t1);
@@ -1200,7 +1206,7 @@
       if (!S.gate) return;
       let v = null; try { v = window.YWSTT && window.YWSTT.voice; } catch { v = null; }
       if (!S.sense && v && v.on && v.ms >= GATE_MS) { abandon(); return; }
-      if (performance.now() - t0 > (S.engine === "cloud" ? 6000 : 3500)) { gateOff(); return; }   // 一直沒有結果：不要讓 TA 卡著不說
+      if (!S.userVoice && !v?.pending && performance.now() - t0 > (pcmInput() ? 6000 : 3500)) { gateOff(); return; }   // 一直沒有結果：不要讓 TA 卡著不說
       S.gateT = setTimeout(check, 100);
     };
     S.gateT = setTimeout(check, 150);
@@ -1285,7 +1291,7 @@
   }
   function discardNoise(defer=false) {
     S.draft="";
-    if (S.userVoice||defer||S.engine==="cloud"&&window.YWSTT?.voice?.pending) return;
+    if (S.userVoice||defer||pcmInput()&&window.YWSTT?.voice?.pending) return;
     songUnduck();resume(); gateOff();
     if (S.deliberate) return;
     if (S.acc) { clearTimeout(S.mergeT); S.mergeT=setTimeout(flush,180); }
@@ -1294,7 +1300,7 @@
   function onFinal(t, meta) {
     t=String(t||"").trim();
     const R=rhythm();
-    const overlap=S.overlap; S.overlap=false; S.waitResult=!!meta?.pendingChunks; S.draft="";
+    const overlap=S.overlap; S.overlap=false; S.waitResult=!!meta?.pendingChunks||S.userVoice&&pcmInput(); S.draft="";
     clearTimeout(S.guardVoice);
     if (S.cardSing) return;
     const during=talking()||overlap||G.st==="play";
@@ -1394,13 +1400,13 @@
   }
   function onState(st, engine) {
     S.engine=engine||S.engine;
-    if (engine==="cloud" && (mStream || mCtx)) stopMeter();
+    if (pcmInput(engine) && (mStream || mCtx)) stopMeter();
     if (st==="speaking") {
       if (S.userVoice) return;
       S.userVoice=true; S.waitResult=true;
       S.sense?.start();
       const v=window.YWSTT?.voice;
-      S.lastVoiceAt=performance.now()-(engine==="cloud" && v?.on ? Math.min(v.ms,320) : 0);
+      S.lastVoiceAt=performance.now()-(pcmInput(engine) && v?.on ? Math.min(v.ms,320) : 0);
       if (F.playing) stopHum();
       if (G.st==="play") songDuck();
       if (talking()) {
@@ -1415,8 +1421,8 @@
       if (S.waitResult) {
         clearTimeout(S.guardVoice);
         S.guardVoice=setTimeout(()=>{
-          if (!S.userVoice && S.waitResult && !(engine==="cloud"&&window.YWSTT?.voice?.pending)) { S.waitResult=false; discardNoise(); }
-        },engine==="cloud"?9000:3500);
+          if (!S.userVoice && S.waitResult && !(pcmInput(engine)&&window.YWSTT?.voice?.pending)) { S.waitResult=false; discardNoise(); }
+        },pcmInput(engine)?9000:3500);
       }
       if (S.prefix && !S.acc && !talking() && !S.waitResult) armGiveUp(S.patient?GIVE_UP:2500);
       if (!talking()) armIdle();
@@ -1443,6 +1449,7 @@
   }
   function callStatus() {
     if (S.live) return S.live.phase;
+    if (S.micOn&&S.engine==="pack"&&!window.YWSTT?.voice?.ready)return "preparing";
     if (S.micOn&&S.engine==="scribe"&&!S.stopListen?.connected)return "connecting";
     if (S.leaving) return "leaving";
     if (S.held || S.gate) return "interrupted";
@@ -1581,11 +1588,12 @@
   }
   function startHybridInput(x) {
     const Y = window.YWSTT;
-    const selected=rhythm()?.engine(),scribe=selected==="scribe",localOnly=selected==="device";
+    const selected=rhythm()?.engine(),scribe=selected==="scribe",pack=selected==="pack",localOnly=selected==="device"||pack;
+    if(pack&&!Y?.pack){x.toast(hint("pack-support"));x.typing(true);return;}
     if (scribe?(!window.WarmthScribe||!window.WarmthVoiceLink):(!Y||!Y.auto||(!localOnly&&!Y.canListen))) {
       x.toast(hint(localOnly?"local-unavailable":"unsupported")); x.typing(true); return;
     }
-    S.micOn = true; S.engine = scribe?"scribe":localOnly?"browser":Y.engine||""; x.mic(true);
+    S.micOn = true; S.engine = scribe?"scribe":pack?"pack":localOnly?"browser":Y.engine||""; x.mic(true);
     const token = S.micToken = {};
     const live = fn => (...args) => { if (token === S.micToken && S.micOn) return fn(...args); };
     const onError = live(code => {
@@ -1600,7 +1608,7 @@
     try {
       const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
       const off = listen(live(onFinal), live(onInterim), true, {
-        id:S.id,cid:S.ch.id,hints, localOnly, onState: live(onState), onError, sense:S.sense,
+        id:S.id,cid:S.ch.id,hints, localOnly, pack, onState: live(onState), onError, sense:S.sense,
         playing:()=>!!(cur||G.on||F.playing),
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
       });
@@ -2288,7 +2296,7 @@
     const tok = ++mTok;
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
-      if (tok !== mTok || !S.micOn || S.engine === "cloud") { s.getTracks().forEach((t) => t.stop()); return; }
+      if (tok !== mTok || !S.micOn || pcmInput()) { s.getTracks().forEach((t) => t.stop()); return; }
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { s.getTracks().forEach((t) => t.stop()); return; }
       mStream = s; mCtx = new AC(); mAn = mCtx.createAnalyser(); mAn.fftSize = 1024; mAn.smoothingTimeConstant = 0; mBuf = new Float32Array(mAn.fftSize);
       mSource = mCtx.createMediaStreamSource(s); mSource.connect(mAn);          // 不接到喇叭

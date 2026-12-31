@@ -27,7 +27,7 @@
   const icon=(k,size=22)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">'+paths[k]+'</svg>';
   function label(node,text) { if(node && node.textContent!==text) node.textContent=text; }
   const states={
-    connecting:"正在連線", reconnecting:"正在重新連線", listening:"正在聆聽", hearing:"正在聆聽",
+    preparing:"準備本機辨識", connecting:"正在連線", reconnecting:"正在重新連線", listening:"正在聆聽", hearing:"正在聆聽",
     waiting:"等你說完", caption:"正在顯示字幕", speaking:"正在說話", resuming:"接著說", interrupted:"已暫停",
     muted:"麥克風已關閉", feedback:"正在聆聽", leaving:"即將結束通話", thinking:"正在思考", retrieving:"正在查找"
   };
@@ -127,6 +127,7 @@
     if (!panel) return;
     const node=panel;
     clearInterval(view?.meter);
+    view?.pack?.ctrl?.abort();
     view?.study?.();view?.picker?.();view?.notes?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
@@ -141,6 +142,7 @@
     music:["原創演唱","SINGING"],preview:["聆聽預覽","VOICE SENSE"]
   };
   const engineInfo={
+    pack:"在裝置上自動辨識華語、粵語、日語、韓語和英語。文字與角色語音仍交由所選模型處理。未安裝時可用打字。",
     device:"只用瀏覽器已安裝的語言包辨識。一次聆聽一種語言，請在「語言與聲音」指定。沒有語言包時保留打字。對話文字與語音合成仍使用角色原本的服務。",
     scribe:"收音時連續傳送到 ElevenLabs Scribe v3 Live，依語意斷句，沿用角色的對話模型與音色。需個人金鑰，按用量計費。錄音保留依服務商設定。",
     hybrid:"沿用角色的辨識、對話與音色服務。實際收音與回覆速度視供應商而定。",
@@ -175,6 +177,71 @@
   function pairs(rows) {
     return '<div class="wcp-results">'+rows.map(([name,t])=>'<div><small>'+esc(name)+'</small><b>'+esc(t)+'</b></div>').join("")+'</div>';
   }
+  const packErrors={
+    "pack-fetch":"下載中斷。請檢查連線後再試。",
+    "pack-support":"瀏覽器無法啟動模型，請確認可用記憶體與 WebAssembly 支援。",
+    "pack-busy":"另一個分頁正在處理語音包。",
+    "pack-storage":"裝置空間不足。請清出空間後再試。",
+    "pack-hash":"檔案驗證未通過，已取消安裝。",
+    "pack-timeout":"裝置或網路回應過久，請稍後再試。"
+  };
+  function packPage(v) {
+    const p=v.pack;
+    const progress=p?.act==="get",installed=p?.ready,failed=p?.error;
+    const heading=!p?"正在檢查":p.act==="remove"?"正在移除":progress?p.done===100?"正在驗證":p.done+"%":
+      installed?"已安裝":"約 254 MB";
+    return title("五語辨識包",heading)+block(stack(
+      '<b>SenseVoiceSmall</b><small>阿里巴巴 · FunASR · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall">模型來源</a></small>'+
+      (failed?'<span role="alert">'+esc(failed)+'</span>':"")+
+      (progress?'<progress class="wcp-download" aria-label="語音包下載" value="'+p.done+'" max="100"></progress>'+
+        '<small>下載後會用靜音測試速度。離開設定會取消安裝。</small>'+button("pack-cancel","取消下載","close"):
+        !p||p.act?"":installed?
+          (p.limited?'<small role="status">此裝置的辨識速度較慢，長句可能超時。建議先用短句試說。</small>':"")+
+          '<small>這台裝置的帳號共用。移除不影響聊天與角色資料。</small>'+
+          (v.inCall?"":button("pack-remove","移除語音包")):
+          '<small>從 Hugging Face 和 jsDelivr 下載，儲存在這個瀏覽器。初次開麥需要時間載入模型。</small>'+
+          button("pack-get","下載語音包","down",true))
+    ));
+  }
+  async function inspectPack(v) {
+    if(v.pack||v.checkPack)return;
+    v.checkPack=true;
+    try {
+      const api=await import("./call-pack.mjs");
+      const ready=await api.installed();
+      v.pack={api,ready,limited:ready&&await api.limited()};
+    } catch {v.pack={error:packErrors["pack-support"]};}
+    finally {v.checkPack=false;}
+    if(v===view&&current()&&v.tab==="call"&&v.engine==="pack")draw();
+  }
+  async function packAction(action) {
+    const v=view,p=v.pack;
+    if(!p||v.engine!=="pack")return;
+    if(action==="cancel"){p.ctrl?.abort();return;}
+    if(p.act||action==="remove"&&v.inCall)return;
+    if(!p.api){v.pack=null;return inspectPack(v);}
+    p.error="";p.act=action;p.done=0;
+    const ctrl=p.ctrl=new AbortController();
+    draw();
+    try {
+      if(action==="remove")await p.api.remove();
+      if(action==="get")await p.api.install(ctrl.signal,(n,total)=>{
+        if(v!==view||!current()){ctrl.abort();return;}
+        p.done=n===total?100:Math.min(99,Math.floor(n*100/total));
+        const bar=panel?.querySelector(".wcp-download");
+        if(!bar)return;
+        bar.value=p.done;
+        label(bar.closest(".wcp-block")?.previousElementSibling?.querySelector("small"),p.done===100?"正在驗證":p.done+"%");
+      });
+      p.ready=await p.api.installed();
+      p.limited=p.ready&&await p.api.limited();
+    }catch(e){
+      if(e.name!=="AbortError")p.error=packErrors[e.message]||"未能完成，請稍後再試。";
+    }finally{
+      p.act="";p.ctrl=null;
+      if(v===view&&current())draw();
+    }
+  }
   function callPage() {
     const v=view;
     const P=R(),engines=P.engines,modes=Object.fromEntries(Object.entries(P.modes).map(([k,m])=>[k,m.name]));
@@ -187,8 +254,8 @@
     let h=block(seg("speedMode","語音模式",modes,v.speedMode,desc[v.speedMode]));
     const active=v.inCall?get()?.state:null;
     if (active) {
-      const transport=["webrtc","socket","scribe"].includes(active.engine)?active.engine:window.YWMossLive?.active?"moss":v.engine;
-      h+=block(stack(pairs([["通話引擎",engines[transport]],["麥克風",active.status==="reconnecting"?"暫停收音":active.micOn?"收音中":"已關閉"]]))+
+      const transport=["webrtc","socket","scribe","pack"].includes(active.engine)?active.engine:window.YWMossLive?.active?"moss":v.engine;
+      h+=block(stack(pairs([["通話引擎",engines[transport]],["麥克風",active.status==="preparing"?"準備中":active.status==="reconnecting"?"暫停收音":active.micOn?"收音中":"已關閉"]]))+
         stack('<small>'+esc(engineInfo[transport])+'</small>'));
       h+=devices();
       if(transport==="scribe")h+=block(stack('<div class="wcp-line">服務端發言結束預測<output id="wcp-prediction">—</output></div>'+
@@ -199,6 +266,7 @@
       h+=block(choose("engine","語音引擎",engines,v.engine,"下一通電話使用")+
         stack((info?'<b>'+esc(info)+'</b>':"")+'<small>'+esc(engineInfo[v.engine])+'</small>'));
     }
+    if(v.engine==="pack")h+=packPage(v);
     h+=block(check("silent","安靜聆聽","只在提問或叫到角色時回覆")+
       check("barge","開口打斷","語音播放中繼續收音，點頭像也能打斷"));
     if(v.inCall&&window.WarmthCallContext?.notes)h+=title("通話記憶")+button("notes","查看與整理筆記","book");
@@ -664,6 +732,7 @@
     if (x && body.querySelector(".wcp-cases")) body.querySelector(".wcp-cases").scrollLeft=x;
     body.scrollTop=scroll;
     if(tab==="call"&&view.inCall) watchDevices();
+    if(tab==="call"&&view.engine==="pack"&&!view.pack)inspectPack(view);
     meter();
   }
   function say(msg) {
@@ -675,7 +744,10 @@
   async function storeChanges(action) {
     const v=view, r=R();
     if (!current()) { close();return; }
+    if(v.pack?.act)return say("請等語音包處理完成，或先取消下載。");
     const prefs=V().sanitize(v.p);
+    if(v.engine==="pack"&&v.pack?.api&&v.pack.api.language(prefs.listen)==null)
+      return say("裝置多語支援華語、粵語、日語、韓語和英語，請在語言分頁調整聆聽語言。");
     const engine=music();
     if(v.editChanged&&action==="apply") {
       if(v.origin!==get()?.music?.score||songPreferences().singMode!=="hum") {
@@ -751,6 +823,7 @@
       v.charId=value;
       v.dna=v.voices.get(value)||R().dna(value);
     } else if (key==="engine"||key==="speedMode") {
+      if(key==="engine"&&value!=="pack")v.pack?.ctrl?.abort();
       v[key]=value;v.dirty.add(key);
     } else if (["sample","previous","activity","topic","output","microphone"].includes(key)) {
       v[key]=value;
@@ -816,6 +889,7 @@
     if (!current()) return close();
     const d=b.dataset;
     say("");
+    if(d.action?.startsWith("pack-"))return packAction(d.action.slice(5));
     if(d.action==="notes") return notes();
     if(d.action==="study") return study();
     if(d.action==="display")return share();

@@ -139,6 +139,27 @@ const count=events.length;
 b.plan('我說完了');b.commit('再見');b.close();
 assert.equal(events.length,count);
 assert.equal(storage.has('warmth.local.call.pacing'),false);
+{
+  const call=new V.Session({id:"local"},{simulate:true,prefs});
+  const unclear={localModel:true,language:"en",voicedMs:240,languageConfidence:.74};
+  assert.equal(call.plan("the…",unclear).action,"ignore");
+  assert.equal(call.plan("noise", {...unclear,voicedMs:160,languageConfidence:.89}).kind,"noise");
+  assert.equal(call.plan("等一下",unclear).kind,"stop");
+  assert.equal(call.plan("繼續說",unclear).kind,"resume");
+  call.clear();
+  const first="在短短兩週內，他們就完成了這一座橋。",last="接着出發了。";
+  call.plan(first,{language:"yue",languageConfidence:.99,localModel:true,voicedMs:4500,continues:true});
+  call.plan(last,{language:"yue",languageConfidence:.67,localModel:true,voicedMs:1100});
+  assert.equal(call.commit(first+last).reply,"yue-HK");
+  assert.equal(call.chunkCue,null);
+  call.plan(first,{language:"zh",languageConfidence:.95,localModel:true,voicedMs:1400});
+  assert.equal(call.commit(first).reply,"zh-TW");
+  call.plan(first,{language:"yue",languageConfidence:.994,localModel:true,voicedMs:7500,continues:true});
+  const explicit="接下來用英文回答我。";
+  call.plan(explicit,{language:"zh",languageConfidence:.42,localModel:true,voicedMs:600});
+  assert.equal(call.commit(first+explicit).reply,"en-US");
+  call.close();
+}
 function wave(hz,r) {return Int16Array.from({length:320},(_,i)=>32767*r*Math.sin(2*Math.PI*i*hz/16000))}
 const up=Array.from({length:31},(_,i)=>wave(155+3*i,.1));
 const clipped=Array.from({length:31},(_,i)=>wave(225-2*i,1));

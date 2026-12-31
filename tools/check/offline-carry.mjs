@@ -181,7 +181,7 @@ assert.ok(to>=from);
 // New pages, personal data, URLs with queries and arbitrary stored files
 // are out of scope. Review additions against the offline browser trace.
 const callAssets=[
-  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-lid.wasm', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
+  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-lid.wasm', 'os/call-pack.mjs', 'os/call-pack-worker.mjs', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
 ];
 const startup=[
   'os/char-plus.js', 'os/mcp-chat.js', 'os/shop-chat.js', 'os/snoop-chat.js',
@@ -304,16 +304,22 @@ for(const path of runtime){
 }
 assert.ok(bytes<=768*1024);
 const coreStamped=main.slice(0,begin)+JSON.stringify(version)+';\nconst STARTUP_COPIES = [\n'+rows.join(',\n')+'\n'+main.slice(stop);
-// Separate budget. Keep both acoustic models out of the startup copy list.
+// Separate budget. Only these two audited loader files from the optional
+// onnxruntime-web package may share the carry list. Never preload a speech pack.
+const ort=new Map([
+  ['vendor/ort/ort.wasm.min.mjs','c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234'],
+  ['vendor/ort/ort-wasm-simd-threaded.mjs','30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3']
+]);
 const callCopies=[];
 let callBytes=0;
 for (const path of callAssets) {
-  assert.match(path,/^os\/call-[a-z-]+\.(?:m?js|css|wasm)$/);
+  if(!ort.has(path))assert.match(path,/^os\/call-[a-z-]+\.(?:m?js|css|wasm)$/);
   const data=await readFile(new URL(path,root));
   assert.ok(data.length>0&&data.length<=(path==='os/call-vad.wasm'?512:192)*1024,path);
   if (path.endsWith('.wasm')) assert.ok(WebAssembly.validate(data),path);
   callBytes+=data.length;
   const hash=createHash('sha256').update(data).digest('hex');
+  if(ort.has(path))assert.equal(hash,ort.get(path),path);
   callCopies.push('  '+JSON.stringify([path,data.length,hash]));
 }
 assert(callBytes<=1280*1024 && callCopies.length<=24,'Call module budget exceeded');

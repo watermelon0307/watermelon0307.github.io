@@ -1,0 +1,244 @@
+// WARMTH | Local feature extraction for the explicitly installed
+// FunAudioLLM / Alibaba SenseVoiceSmall CTC model (sherpa-onnx export).
+// 16 kHz signed PCM -> 25 ms Hamming windows, 80 mel energies every
+// 10 ms, 7 stacked frames at stride 6. No recording or speaker vectors.
+const N=512,hop=160,win=400,channels=80,norm=560;
+const hamming=Float64Array.from({length:win},(_,i)=>.54-.46*Math.cos(2*Math.PI*i/(win-1)));
+const cos=Float64Array.from({length:N/2},(_,i)=>Math.cos(-2*Math.PI*i/N));
+const sin=Float64Array.from({length:N/2},(_,i)=>Math.sin(-2*Math.PI*i/N));
+const reverse=Int32Array.from({length:N},(_,i)=>{
+  let n=0;
+  for (let b=N;b>1;b>>=1,i>>=1) n=(n<<1)|(i&1);
+  return n;
+});
+const mel=f=>Math.log1p(f/700);
+const start=mel(20),step=(mel(8000)-start)/(channels+1);
+const weights=[];
+for(let k=1;k<N/2;k++){
+  const pos=(mel(k*16000/N)-start)/step;
+  const left=Math.floor(pos),mix=pos-left;
+  if(left>0&&left<=channels)weights.push([k,left-1,1-mix]);
+  if(left>=0&&left<channels)weights.push([k,left,mix]);
+}
+
+function energies(pcm,from,re,im,power,result) {
+  let mean=0;
+  for(let t=0;t<win;t++)mean+=pcm[from+t];
+  mean/=win;
+  re.fill(0);im.fill(0);
+  let prev=pcm[from]-mean;
+  for(let i=0;i<win;i++){
+    const value=pcm[from+i]-mean;
+    re[reverse[i]]=(value-.97*prev)*hamming[i];
+    prev=value;
+  }
+  for(let half=1;half<N;half*=2){
+    const span=2*half,stride=N/span;
+    for(let j=0;j<N;j+=span){
+      for(let p=j,k=0;p<j+half;p++,k+=stride){
+        const q=p+half;
+        const a=re[q]*cos[k]-im[q]*sin[k],b=re[q]*sin[k]+im[q]*cos[k];
+        re[q]=re[p]-a;im[q]=im[p]-b;
+        re[p]+=a;im[p]+=b;
+      }
+    }
+  }
+  for(let i=0;i<N/2;i++)power[i]=re[i]*re[i]+im[i]*im[i];
+  for(let i=0;i<weights.length;i++){
+    const row=weights[i];
+    result[row[1]]+=row[2]*power[row[0]];
+  }
+  for(let i=0;i<channels;i++)result[i]=Math.log(Math.max(1.1920928955078125e-7,result[i]));
+}
+
+// Read the exported normalization vectors from the pinned model itself.
+// The model checksum is checked before this narrow metadata reader runs.
+export function vectors(model){
+  const tail=model.subarray(-32768);
+  function vector(key){
+    const bytes=new TextEncoder().encode(key);
+    let i=tail.findIndex((b,p)=>b===bytes[0]&&bytes.every((c,j)=>tail[p+j]===c));
+    if(i<0||tail[i+=bytes.length]!==18)throw Error('metadata');
+    i++;
+    let size=0;
+    for(let bit=0;bit<=14;bit+=7){
+      const c=tail[i++];size|=(c&127)<<bit;
+      if(c<128)break;
+    }
+    if(size<norm||size>14000||size+i>tail.length)throw Error('metadata');
+    const row=Float32Array.from(new TextDecoder().decode(tail.subarray(i,i+size)).split(','),Number);
+    if(row.length!==norm||!row.every(Number.isFinite))throw Error('metadata');
+    return row;
+  }
+  return {offset:vector('neg_mean'),scale:vector('inv_stddev')};
+}
+
+export function features(pcm,{offset,scale}) {
+  if(!(pcm instanceof Int16Array)||pcm.length<win||pcm.length>16000*22)throw Error('audio length');
+  const n=1+Math.floor((pcm.length-win)/hop);
+  const rows=Math.ceil(n/6);
+  const x=new Float32Array(rows*norm),bank=new Float32Array(n*channels);
+  const re=new Float64Array(N),im=new Float64Array(N),power=new Float64Array(N/2);
+  for(let t=0;t<n;t++)energies(pcm,t*hop,re,im,power,bank.subarray(t*channels,(t+1)*channels));
+  for(let t=0,i=0;t<rows;t++){
+    for(let j=0,k=0;j<7;j++){
+      const at=channels*Math.max(0,Math.min(n-1,6*t+j-3));
+      for(let f=0;f<channels;f++,k++,i++)x[i]=(bank[at+f]+offset[k])*scale[k];
+    }
+  }
+  return x;
+}
+
+export function dictionary(text){
+  const tokens=text.trimEnd().split('\n').map((line,index)=>{
+    const at=line.lastIndexOf(' ');
+    if(at<0||Number(line.slice(at+1))!==index)throw Error('dictionary');
+    return line.slice(0,at);
+  });
+  if(tokens.length!==25055||tokens[24888]!=='<|yue|>')throw Error('vocabulary');
+  return tokens;
+}
+
+const codes={24884:'zh',24885:'en',24888:'yue',24892:'ja',24896:'ko'};
+export function decode({dims,data},tokens){
+  const [batch,steps,col]=dims;
+  if(batch!==1||steps<4||col!==tokens.length||steps*col!==data.length)throw Error('transcript');
+  let prev=0,text='',language='',languageConfidence=0,nonverbal=false;
+  for(let row=0,i=0;row<steps;row++,i+=col){
+    if(row===1)continue; // Never inspect or use the emotion output.
+    let id=0;
+    for(let j=1;j<col;j++)if(data[i+j]>data[i+id])id=j;
+    if(row===0){
+      language=codes[id]||'';
+      let denom=0;
+      for(let j=0;j<col;j++)denom+=Math.exp(data[i+j]-data[i+id]);
+      languageConfidence=language&&denom>=1?1/denom:0;
+      nonverbal=id===24992;
+    }else if(row===2){
+      if([24995,24997,24999,25011,25012,25013,25014].includes(id))nonverbal=true;
+    }else if(row>=4){
+      if(id>2&&id<24884&&id!==prev)text+=tokens[id];
+      prev=id;
+    }
+  }
+  return {text:text.replace(/▁/g,' ').trim(),language,languageConfidence,nonverbal,localModel:true};
+}
+
+export async function createModel(ort,model,words) {
+  const normal=vectors(model);
+  const tokens=dictionary(words);
+  const session=await ort.InferenceSession.create(model,{
+    executionProviders:['wasm'],graphOptimizationLevel:'all',logSeverityLevel:3,
+    executionMode:'sequential',enableCpuMemArena:false,enableMemPattern:false
+  });
+  const id=value=>new ort.Tensor('int32',Int32Array.of(value),[1]);
+  return async (pcm,lang=0)=>{
+    const bank=features(pcm,normal);
+    const length=bank.length/norm;
+    const {logits}=await session.run({
+      x:new ort.Tensor('float32',bank,[1,length,norm]),x_length:id(length),
+      language:id(lang),text_norm:id(14)
+    });
+    try{return decode(logits,tokens);}
+    finally{logits.dispose();}
+  };
+}
+
+import {cacheName,parts,key} from "./call-pack.mjs";
+
+export async function checked(response,part,notify){
+  if(!response?.ok||!response.body)throw Error("pack-fetch");
+  const bytes=new Uint8Array(part.size);
+  let n=0;
+  const reader=response.body.getReader();
+  try {
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(n+value.byteLength>bytes.length)throw Error("pack-hash");
+      bytes.set(value,n);
+      n+=value.byteLength;
+      notify?.(n);
+    }
+  }finally{await reader.cancel().catch(()=>{});}
+  if(n!==bytes.length)throw Error("pack-hash");
+  const hash=await crypto.subtle.digest("SHA-256",bytes);
+  const hex=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+  if(hex!==part.sha)throw Error("pack-hash");
+  return bytes;
+}
+
+async function boot(install){
+  const cache=await caches.open(cacheName);
+  const files={};
+  let seen=0,last=0;
+  for(const part of parts){
+    const response=install?await fetch(part.source,{
+      cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",mode:"cors"
+    }):await cache.match(key(part.name));
+    if(!response&&!install)throw Error("pack-missing");
+    const bytes=await checked(response,part,install?n=>{
+      const done=seen+n;
+      if(done-last>=1024*1024||n===part.size){postMessage({progress:done});last=done;}
+    }:null);
+    if(install)await cache.put(key(part.name),new Response(bytes));
+    seen+=part.size;
+    files[part.name]=bytes;
+  }
+  // A single WASM thread works without cross-origin isolation. Both JS
+  // modules are locally hosted. No CDN script or third-party frame runs.
+  const {default:ort}=await import("../vendor/ort/ort.wasm.min.mjs");
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.proxy=false;
+  ort.env.wasm.wasmBinary=files.runtime;
+  ort.env.wasm.wasmPaths={mjs:new URL("../vendor/ort/ort-wasm-simd-threaded.mjs",import.meta.url).href};
+  return createModel(ort,files.model,new TextDecoder().decode(files.tokens));
+}
+
+if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof DedicatedWorkerGlobalScope){
+  let run,starting=false,active=false;
+  const queue=[];
+  const error=(e,install=false)=>{
+    const code=e?.name==="QuotaExceededError"?"pack-storage":
+      ["pack-missing","pack-hash","pack-fetch"].includes(e?.message)?e.message:
+      install&&e?.name==="TypeError"?"pack-fetch":"pack-support";
+    postMessage({error:code});
+  };
+  async function pump(){
+    if(active)return;
+    active=true;
+    try{
+      while(queue.length){
+        const {id,samples,lang}=queue.shift();
+        const result=await run(samples,lang);
+        samples.fill(0);
+        postMessage({id,result});
+      }
+    }catch(e){error(e);}
+    finally{active=false;}
+  }
+  onmessage=({data})=>{
+    if(!starting&&(data?.install||data?.open)){
+      starting=true;
+      const install=!!data.install;
+      boot(install).then(async fn=>{
+        run=fn;
+        let slow=false;
+        if(install){
+          // Benchmark synthetic silence during installation, never a
+          // recording. Repeat a slow cold pass to discount JIT startup.
+          const sample=async()=>{
+            const start=performance.now();
+            await fn(new Int16Array(16000),0);
+            return performance.now()-start;
+          };
+          slow=(await sample())>1450&&(await sample())>1450;
+        }
+        postMessage({ready:true,slow});
+      }).catch(e=>error(e,install));
+    }else if(run&&Number.isSafeInteger(data.id)&&queue.length<2){
+      queue.push(data);
+      pump();
+    }
+  };
+}

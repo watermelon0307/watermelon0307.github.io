@@ -30,8 +30,11 @@ try {
       const mute=ac.createConstantSource();
       mute.offset.value=0;
       mute.connect(p.out);mute.start();ac.resume();
-      p.job=YWSTT.listen((text,meta)=>p.results.push([text,meta.pendingChunks,meta.language]),null,true,{
-        keep:p.frames,callEnd:()=>210,sense:{prefs:{nonverbal:false},listening:()=>'auto'},
+      p.job=YWSTT.listen((text,meta)=>{
+        p.results.push([text,meta.pendingChunks,meta.language]);
+        if(p.boundaries)p.boundaries.push(meta.continues);
+      },null,true,{
+        keep:p.frames,callEnd:()=>p.boundaries?340:210,sense:{prefs:{nonverbal:false},listening:()=>'auto'},
         status:(s,c)=>{if(s==='error')p.events.push(c);}
       });
       p.play=()=>{
@@ -63,7 +66,34 @@ try {
   assert.deepEqual(state.results,[['星期三見',1,'zh'],['不對，是星期五',0,'zh']]);
   assert.deepEqual(state.posts,Array(2).fill(['POST','auto','1','audio/wav']));
   assert.equal(state.pending,0);
-  await page.evaluate(()=>test.play());
+  // Exercise the actual 12s split, then speak continuously through
+  // the 20s cap. Both transcriptions finish before the quiet window.
+  await page.evaluate(()=>{
+    const p=test;
+    p.boundaries=[];
+    p.long=seconds=>{
+      const node=p.ac.createOscillator();
+      node.frequency.value=174;
+      node.connect(p.out);
+      node.start(p.ac.currentTime+.03);node.stop(p.ac.currentTime+.03+seconds);
+    };
+    p.long(12.3);
+  });
+  const finish=async n=>{
+    await page.waitForFunction(n=>test.pending.length===n,n,{timeout:28000});
+    await page.evaluate(n=>test.pending[n-1].finish('今天要去哪裡？'),n);
+  };
+  await finish(3);
+  await page.waitForFunction(()=>test.boundaries.length===1);
+  await page.evaluate(()=>test.long(21.4));
+  await finish(4);await finish(5);
+  await page.waitForFunction(()=>test.boundaries.length===3);
+  assert.deepEqual(await page.evaluate(()=>test.boundaries),[false,true,false]);
+  await page.evaluate(()=>{
+    test.boundaries=null;
+    test.results.length=test.posts.length=test.pending.length=2;
+    test.play();
+  });
   await page.waitForFunction(()=>test.posts.length===4,null,{timeout:9000});
   const failed=await page.evaluate(async()=>{
     const p=test;
