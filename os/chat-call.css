@@ -66,3 +66,17 @@
 .kc-open:focus-visible, .kc-del:focus-visible, .kc-more:focus-visible { outline: 2px solid var(--c-acc, #8FB8FF); outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) { .kc-card { transition: none; } .kc-wait { animation: none; } }
+
+.xm-sheet .kc-peek .kc-review {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; float: right;
+  min-width: 76px; min-height: 44px; margin: 0 0 0 8px; padding: 0 10px; border-radius: 16px;
+  font: 600 14px/1.5 var(--wk-font, sans-serif); background: var(--c-acc-soft, #8fb8ff36); color: var(--c-ink, #e8edf6);
+}
+.kc-peek:has(.kc-review) { display: flow-root; }
+.kc-l[data-utterance]:focus { outline: 2px solid var(--c-acc, #8fb8ff); outline-offset: 4px; border-radius: 10px; }
+.kc-review-dialog .kc-recap-meta { display: flex; align-items: baseline; gap: 12px; padding: 16px 5px 3px; font-size: 16px; overflow-wrap: anywhere; }
+.kc-review-dialog .kc-local { padding: 0 5px 12px; font-size: 13px; color: var(--cs-dim); line-height: 1.6; }
+.kc-review-dialog article p { margin: 6px 0 10px; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.kc-review-dialog article .kc-recap-sub { font-size: 14px; color: var(--cs-dim); }
+.kc-review-dialog article .kc-source { margin-left: auto; width: max-content; font-size: 14px; padding: 0 16px; }
+.kc-review-dialog article strong { color: var(--cs-blue); font-size: 14px; }

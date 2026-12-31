@@ -139,7 +139,7 @@ function phrase(input) {
 const btn=(id,t,cls="")=>'<button type="button" class="'+cls+'" data-act="'+id+'">'+esc(t)+'</button>';
 const dirs=(id,icon,title)=>'<button class="cs-dir" type="button" data-act="'+id+'" aria-label="'+title+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg></button>';
 let opened;
-function sheetStyle() {
+export function sheetStyle() {
   if(document.getElementById("cs-css"))return;
   const css=document.createElement("link");
   css.rel="stylesheet";css.id="cs-css";
@@ -297,6 +297,7 @@ export function openStudy({phrases=[],allowed=active,owned=false,signal}={}) {
   box.oncancel=ev=>{ev.preventDefault();close();};
   document.body.append(box);
   opened=close;
+  document.addEventListener("yw:owner-leaving",close,{...opt,once:true});
   window.addEventListener("pagehide",close,{...opt,once:true});
   signal?.addEventListener("abort",close,{...opt,once:true});
   window.addEventListener("storage",ev=>{if(!valid())close();else if(ev.key===key&&!editing)safe(()=>{library=cards();render();});},opt);

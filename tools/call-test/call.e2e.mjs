@@ -347,6 +347,34 @@ async function run() {
   await mf.click('.xm-sheet.in [data-xm="copy"]'); await sleep(300);
   eq(await mf.evaluate(() => window.__copied), '小雪：喂？我剛好在想你。\n你：芒果今天又把紙箱咬爛了\n小雪：芒果今天又把紙箱咬爛了？牠真的很會。', '複製文字：整通電話的對話');
 
+  // ---- 本機回顧，不重新開麥克風，不收到角色待辦 ----
+  const originalCount=LLM.calls.length;
+  const review=".kc-review-dialog[open] ";
+  const press=sel=>mf.click(review+'[data-review="'+sel+'"]',{timeout:4000});
+  await mf.click('.xm-sheet.in [data-xm="review"]');
+  await mf.waitForSelector(review+'.kc-recap-meta',{timeout:8000});
+  ok(await mf.evaluate(()=>!!document.querySelector(".kc-review-dialog article")?.textContent.includes("芒果今天")), "整理本次通話的原句");
+  await shot(p,"review");
+  await press("study");
+  await mf.waitForSelector("dialog[open]:not(.kc-review-dialog) .cs-source",{timeout:4000});
+  ok(await mf.evaluate(()=>document.querySelector(".cs-source").textContent.includes("芒果今天")), "不用再次撥號即可從逐字稿複習角色台詞");
+  await mf.click("dialog[open]:not(.kc-review-dialog) [data-act=close]");
+  await press("tasks");
+  const tasks=async()=>(await api(p,"/api/todos")).body.todos;
+  const list=await tasks();
+  const title="明天記得整理日語筆記";
+  await mf.fill(review+"[data-draft=blank]",title);
+  await press("highlights");
+  await press("tasks");
+  ok((await tasks()).length===list.length&&(await mf.inputValue(review+"textarea"))===title,"切頁保留草稿，未確認前不寫入");
+  await press("add-blank");
+  await mf.waitForSelector(review+"strong",{timeout:5000});
+  const afterTasks=await tasks();
+  ok(afterTasks.length===list.length+1&&afterTasks.some(t=>t.title===title),"只加入使用者確認的待辦");
+  ok(originalCount===LLM.calls.length,"回顧及詞句練習沒有要求雲端模型讀取通話");
+  await press("highlights");
+  await mf.click(review+".kc-source");
+  ok(await mf.evaluate(()=>document.activeElement?.hasAttribute("data-utterance")), "摘錄可跳回原始對話");
   // ---- 再打一次 ----
   await mf.click('.xm-sheet.in [data-xm="again"]');
   s = await waitFor(async () => { const x = await onCall(p); return /^#\/call\//.test(x.hash) && x.ui && x.hash.indexOf(callId) < 0 ? x : null; }, 100);

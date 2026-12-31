@@ -99,11 +99,12 @@
     // ---------- 一通電話的內容 ----------
     function linesHTML(who, lines) {
       var nm = esc(nameOf(who));
-      return lines.map(function (l) {
+      return lines.map(function (l, i) {
         var s = split(l && l.text), me = l && l.who === 'user';
+        if (!s.sub && typeof l?.sub === 'string') s.sub = l.sub;
         var pics = shotsOf(l);
         if (!s.text && !s.sub && !pics.length) return '';
-        return '<div class="kc-l ' + (me ? 'kc-lme' : 'kc-lta') + '"><span>' + (me ? '你' : nm) + '</span><p>' + esc(s.text || s.sub) + '</p>' + (s.text && s.sub ? '<small>' + esc(s.sub) + '</small>' : '') +
+        return '<div data-utterance="' + i + '" class="kc-l ' + (me ? 'kc-lme' : 'kc-lta') + '"><span>' + (me ? '你' : nm) + '</span><p>' + esc(s.text || s.sub) + '</p>' + (s.text && s.sub ? '<small>' + esc(s.sub) + '</small>' : '') +
           pics.map(function (p) {
             var cap = p.by === 'char' ? nm + '幫你拍的' : p.seen ? '你給 ' + nm + ' 看的' : p.sent ? '傳給 ' + nm + ' 了，但回應沒說完' : '只留給你自己';
             return '<figure class="kc-shot"><button type="button" data-xm="pic" data-v="' + esc(p.url) + '" aria-label="看大圖：' + cap + '"><img alt="" src="' + esc(p.url) + '"></button><figcaption>' + cap + '</figcaption>' +
@@ -137,13 +138,44 @@
       var x = X();
       if (!x || !rec) return;
       var k = kindOf(rec), lines = rec.lines, loading = !lines && !!rec.id && k === 'done', gone = false;
+      var profile = W.draftOwner?.();
+      function available() {
+        return inst.state.who === who && profile === W.draftOwner?.() && W.isCurrentProfile?.() !== false;
+      }
+      async function review(b) {
+        if (b.disabled || !available() || !lines?.length) return;
+        b.disabled = true;
+        try {
+          var api = await import('./call-review.mjs');
+          if (!b.isConnected || !available()) return;
+          api.openReview({
+            parent: el, allowed: available, author: nameOf(who), when: when(rec.ts),
+            lines: lines.map(function (line) {
+              var s = split(line?.text);
+              return { who: line?.who, text: s.text, sub: s.sub || (typeof line?.sub === 'string' ? line.sub : '') };
+            }),
+            copy: function (t) { x.copyText(t, '已複製通話摘錄'); },
+            focusLine: function (i) {
+              var line = el.querySelector('[data-utterance="' + i + '"]');
+              if (!line) return;
+              line.tabIndex = -1;
+              line.focus({ preventScroll: true });
+              line.scrollIntoView({ block: 'center' });
+            }
+          });
+        } catch (e) { if (available()) flash('目前無法開啟通話回顧。'); }
+        finally { b.disabled = false; }
+      }
       function paint() {
         var meta = [nameOf(who), when(rec.ts), k === 'done' && rec.dur ? mmss(rec.dur) : ''].filter(Boolean).join(' · ');
         var body = loading ? '<p class="xm-note kc-wait">正在拿這通電話的內容…</p>'
           : k !== 'done' ? '<p class="xm-note">' + (k === 'missed' ? '這通沒有接到，所以沒有內容。' : '這通按了拒接，所以沒有內容。') + '</p>'
           : lines && lines.length ? '<div class="kc-log" role="log" aria-label="這通電話說了什麼" tabindex="0">' + linesHTML(who, lines) + '</div>'
           : '<p class="xm-note">' + (gone ? '這通電話的內容已經不在了（可能清過資料）。' : '這通電話沒有留下文字。') + '</p>';
-        return '<div class="xm-peek kc-peek"><b>' + (rec.out ? '你打給 TA 的' : 'TA 打給你的') + titleOf(rec) + '</b><p>' + esc(meta) + '</p></div>' + body +
+        var recap = k === 'done' && !rec.active && lines?.some(function (l) { return !!l?.text; }) ?
+          '<button type="button" class="kc-review" data-xm="review" aria-label="開啟通話回顧">' +
+          ico('M4 4h11v16H4zM7 9h5M7 13h3M19 3v6M16 6h6') + '回顧</button>' : '';
+        return '<div class="xm-peek kc-peek">' + recap + '<b>' + (rec.out ? '你打給 TA 的' : 'TA 打給你的') + titleOf(rec) + '</b><p>' + esc(meta) + '</p></div>' + body +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>關閉</button>' +
           (lines && lines.length ? '<button type="button" class="xm-btn" data-xm="copy">複製文字</button>' : '') +
           '<button type="button" class="xm-btn p" data-xm="again">' + (k === 'done' ? '再打一次' : '回撥') + '</button></div>' +
@@ -152,6 +184,7 @@
       var el = x.openSheet(paint(), titleOf(rec), function (key, b) {
         if (key === 'again') { x.closeSheet(); setTimeout(function () { callNow(who, !!rec.video); }, 260); }
         else if (key === 'pic') { if (inst.__xpViewer) inst.__xpViewer({ src: b.getAttribute('data-v'), cap: '' }); }
+        else if (key === 'review') review(b);
         else if (key === 'shotdel') dropShot(rec, lines || [], b, redraw);
         else if (key === 'copy') x.copyText(plain(who, lines || []), '這通電話的文字複製好了');
         else if (key === 'all') { x.closeSheet(); setTimeout(function () { openLog(who); }, 260); }
