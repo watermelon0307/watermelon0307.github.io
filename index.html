@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-31-v11069-recore" />
+    <meta name="yw-build" content="2026-12-31-v11045-voice" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=d4623f226f03a1643069";
+      entry.href = "./index.app.js?v=01d6c040a2d413b2a5ea";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1534,7 +1534,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=d4623f226f03a1643069"></script>
+    <script type="module" src="./index.app.js?v=01d6c040a2d413b2a5ea"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=3bbb2e619f84f9d15cb7" defer></script>
@@ -1586,7 +1586,7 @@
     <!-- 浮窗和工具面板由 warmth-os.js 首次使用時載入。 -->
     <script src="./os/chat-hud.js" defer></script>
     <script src="./os/chat-tools.js" defer></script>
-    <link rel="stylesheet" href="./yw-tutorial.css?v=c29d570acd50f8477603" />
+    <link rel="stylesheet" href="./yw-tutorial.css?v=ebb6d7b58d89adcb8840" />
     <script src="./yw-tutorial.js" defer></script><!-- 新手教學引擎（內容在 os/tutorial.json） -->
     <link rel="stylesheet" href="./os/island.css" />
     <script src="./os/island.js" defer></script>

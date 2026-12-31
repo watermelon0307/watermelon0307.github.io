@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11069-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11045-voice";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -361,8 +361,10 @@ const VN_FILES = [["os/vn-entry.js",15169,"52c5af401f45952adb16138ba779804fa0dcf
 const CHAT_EXTRAS = ["os/stk-plus.js", "os/pinch-view.js", "os/douyin-together.js", "os/emoji.js", "os/emoji-art.js"];
 // Opening an audio or video call loads these together. History photos can
 // use the album helper independently without enabling a whole call bundle.
-const CALL_VIEW = ["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
-const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs",...CALL_VIEW];
+const CALL_VIEW = ["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
+// Only restore optional acoustic models that were actually loaded.
+const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm"];
+const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs",...CALL_VIEW,...CALL_MODELS];
 // Older installations cached the entire studio under the launcher URL.
 // Verify and refresh that URL independently of the optional editor.
 const SHELL_EXTRAS = ["yw-discover.js","os/w3d-gpu.js","yw-pcstudio.js",...OPTIONAL_PANELS];
@@ -377,7 +379,8 @@ const CHAT_REOPEN = [
   ["os/chat-forms.js", "os/chat-forms.css"],
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
   ["os/quick-chat.js", "os/quick-chat.css", "os/quick-list.js", "yw-quick-core.js", "yw-quick.css", "os/ta-world.js", "os/ta-world.css"],
-  ["os/chat-call.js", "os/chat-call.css","os/call-review.mjs","os/call-study.mjs","os/call-study.css","os/call-language.js","os/todo-core.js"],
+  ["os/chat-call.js", "os/chat-call.css"],
+  ["os/call-review.mjs","os/call-study.mjs","os/call-study.css","os/call-language.js","os/todo-core.js"],
   ["os/chat-gift.js", "os/chat-gift.css"],
   ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css", VOICE_OUTPUT],
   ["os/audio-chat.mjs"],
@@ -538,7 +541,7 @@ const SHELL_LIST = [
   "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
   "os/Agent.html", "os/agent.css", "os/agent-page.js", "os/agent-settings.mjs", "os/chat-agent.mjs", "os/warmth-agent.js",
   "yw-diag.js", "yw-official.js", "yw-cores.js", "yw-ads-config.js", "yw-ads.js", "yw-notice.js", "yw-visit.js", "yw-profile-sync.js", "yw-phone-tools.js", "yw-len.js", "yw-hans.js", "yw-music-account.js", "yw-ncm.js", "yw-audio.js", "yw-sing.js",
-  "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js", "os/call-language.js", "os/call-sense.js", "os/call-stream.js","os/call-capture.js","os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js", "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
+  "yw-say.js", "yw-call-turn.js", "yw-vfx.js", ...CALL_MODELS, ...CALL_VIEW.filter(path=>path.startsWith("os/")), "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
   "yw-city3d-guard.js", "os/pc-studio.mjs", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-locate.js", "os/locate-panel.js", CITY_TABLE[0], "yw-percept-collect.js", "os/bluetooth.js", "yw-device-web.js", "yw-device-iphone.js",
   "yw-device-android.js", "yw-device-ios.js", "warmth-os.css", "warmth-os.js", "yw-tutorial.js", "yw-tutorial.css", "yw-share.js", "os/tutorial.json", "vendor/supabase-js.2.119.2.js",
   "design-system/theme-index.json", "design-system/desktop.css",
@@ -559,7 +562,7 @@ const SHELL_LIST = [
   "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
-  ...VOICE_SETTINGS, ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
+  ...VOICE_SETTINGS.filter(path=>!CALL_VIEW.includes(path)), ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/studio-draft.js", "os/adapters.js", "os/art/bluu-192.webp", "bluu/img/launcher-192.png", "os/letter-box.js", "os/home-boards.js", "os/home-boards.css", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/pages.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/finder/shortcuts.mjs", "os/finder/pinyin.mjs", "os/finder/readings.json", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", ...DREAM_SKINS, "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   // The two opening pages no longer embed duplicate font files.
@@ -570,7 +573,7 @@ const SHELL_LIST = [
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
   "os/Main.dc.html", "os/adapt/chat.js", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", ...["base","letter","velvet","trial","film","campus","y2k","metro"].map(id => "os/character-themes/" + id + ".css"), "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["app","glass","letter","lace","pixel","rain","mono","scene","curtain","snow","street","grove","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx","plane","dusk","night","mint","sprout","doodle","tears","dialup","skywin","dream","scrap","crystal","bluefly","jadedesk","liquid","green","sky","ink","butter","lime"].map(id => "os/chat-styles/" + id + ".css"), "os/chat-prose.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
-  "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, ...SOCIAL_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js",
+  "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, ...SOCIAL_BUNDLE.filter(path=>!CALL_VIEW.includes(path)), "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js",
   "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-video-store.mjs", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-memfile.css", ...FIRST_CHAT_BUNDLE, ...GUIDE_BUNDLE, ...VITALS_BUNDLE,
   ...COIN_SCENE, MAP_SCENE[0], "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
@@ -579,7 +582,7 @@ const SHELL_LIST = [
   SHARED_REVIEW,
   ...SDK_BUNDLE, ...MARKET_BUNDLE.filter(p=>!SDK_BUNDLE.includes(p)), ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...TRAVEL_BUNDLE, ...GAMES_BUNDLE, ...HUB_BUNDLE,
   ...WIDGET_BUNDLE, ...LOCK_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...GITHUB_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
-  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
+  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE.filter(path=>!CALL_VIEW.includes(path)), ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn-entry.js", ...VN_SCENE, ...VN_ADDONS, "os/state-engine.js", "os/mood-store.js",
@@ -599,7 +602,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   // The guide requests its own offline bundle after first use. Returning
   // users who never open it need no extra downloads on the Home screen.
   if (VN_SCENE.includes(path) || VN_ADDONS.includes(path)) return false;
-  if (GUIDE_BUNDLE.includes(path) || path==="os/audio-chat.mjs" || path==="yw-moss-live.js") return false;
+  if (GUIDE_BUNDLE.includes(path) || path==="os/call-review.mjs" || path==="os/audio-chat.mjs" || path==="yw-moss-live.js") return false;
   // The cloud save picker imports this helper before any optional app opens.
   if (path === "os/shared/markup.mjs") return true;
   if (OPENING_PATHS.includes(path) || OPTIONAL_PANELS.includes(path)) return false;
@@ -744,7 +747,28 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11069-recore";
+const CALL_COPIES = [
+  ["os/call-panel.js",54599,"10fb921cb825223236b56a721bd1cb22d8734ee33a47b80cfd1d0f4fb4b82c9b"],
+  ["os/call-singing.js",15101,"0115eb7571f93dd0b0482bab290c0fb7245c33473d7f4060840abe5b9e3157b4"],
+  ["os/call-score.js",7927,"22b83ce56912c996b3d5e7c1c1b87ee2bd9455ad7b7678033275e7f84bf0d8b0"],
+  ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
+  ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
+  ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
+  ["os/call-panel.css",14044,"aad935aacd0669c3c10a8978ffe506b08c5fc43b45ffceae95c2f77330b35dbe"],
+  ["os/call-rhythm.js",10492,"8baad2574e3addbfa526ff6f3fee8c85abe26a2ac8c0ab02cb94b98d5f68bf81"],
+  ["os/call-sense.js",34513,"79c77b937e85659527b022b6bcc82ea97b074b5b502130f4f73716e31a45fc6a"],
+  ["os/call-language.js",32766,"12d59d1b7143efbb334ef075461a1e1af006fe4803ce7fec84a80382bb26f789"],
+  ["os/call-stream.js",11361,"833a8be242268fc81ad45af4b94852e4d58db4c03d86e44359d74edbb8e9f92f"],
+  ["os/call-capture.js",2378,"0b6dbc6423256de98eef97cedb5c4ec3cf865b437baf5d891188d266de4ea673"],
+  ["os/call-vad-worker.js",5297,"a2c03b171004ecd41e8196780f2a872c07c50ee6fc9f9c2b0a6f30666d652b22"],
+  ["os/call-vad.wasm",490894,"021f40d72385bfe2e2ad978a992f29413b6108366eec2987f778e3601aa37169"],
+  ["os/call-yue.wasm",129010,"d70ed8ccd770c0ae4016264d10da64023d0efaa4f1f26f835ff42ae9adf4a557"],
+  ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
+  ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
+  ["os/call-scribe.js",9731,"c58e8fefafc5f8ed1a9483bd8fb78dea647186968fae9c848c23171d9fe93474"],
+  ["os/call-webrtc.js",55641,"359a5a1fcc1ff4b0112ae17d0fa74f0681194a324b9dccc3e4fb75cec64232a1"]
+]; // call copies
+const STARTUP_VERSION = "2026-12-31-v11045-voice";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -762,16 +786,16 @@ const STARTUP_COPIES = [
   ["yw-call-avatar.js",17166,"8f0f7d30a6789d851fe36c15e50039736ecb635c001d84fed5481dc2b10f5307"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
-  ["yw-call-monitor.css",15392,"73072d15fcd4335978b86cf59e5bd99e2af70d7e58c6023d53797b5771f0c8bd"],
-  ["yw-call-monitor.js",109567,"2a9b695fee2aebfb71c1373bce45f493cc5e29944b2ca54d4bc6fc657669ff9d"],
+  ["yw-call-monitor.css",31098,"f048ac95fa0b9e173466ae9e98e053d4e26d2989fba9cb5d73ebf396488d32cb"],
+  ["yw-call-monitor.js",144313,"d0643e1a84a53d39b3cd3983f14590a0650003c699bd801a9f6b9edebee2fa0e"],
   ["yw-call-turn.js",25752,"4cc4baf6372f9e76ad1bf4e09be22551a576fccf8f37370f61e3f282e284c908"],
   ["yw-say.js",33676,"c045b838bee8ed2e59354658e1f8b52bf516799c298199f2aaac1b82c5db568c"],
   ["yw-call-extras.css",8268,"fab65f5448c6a82fd39adec0fc5cdfa64c3f6129c70ad200f8bd60ac81ab0942"],
   ["yw-call-extras.js",29323,"41c3886e00d0a8cbb7fa46e25455d89571e09543f80ac0aab774cb587f63bce5"],
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
-  ["yw-sing.js",93025,"95134ad2fa5ca591711b5dbd8635c3a67715e5d95c0a805f4841ee4b3e44ce24"],
+  ["yw-sing.js",99803,"4bb4a4618c02939adf80f5d5f7a444952d53ff8e5cd5e5f4197c2c1f6a0860b4"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
-  ["yw-stt.js",80696,"8f42c849bfd02389cbc9fd59f6829921642c4e59021f2aa469cacdede435e9f9"],
+  ["yw-stt.js",85356,"7d304381d36c99a03342646fcf6f707e606897b0f8831af08f413b0207c9e77c"],
   ["yw-voice-api.js",32897,"053972c1a1f249c13eb7d08e5c0156e3e7621575fae3a0f20365ede6aa75710c"],
   ["yw-voice-out.js",61710,"5b8172d566070321f37e9b447cd2579e1992f54fe201e045784f7828001e85d6"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
@@ -840,7 +864,7 @@ const STARTUP_COPIES = [
   ["yw-discover.js",2041,"2a9672fdb313ad8669d7815ca0cd124ac7739736f22a614e64980d1835203d97"],
   ["yw-gift.js",15223,"9cdcf4cceebbff848112346ffea620e7a31d5630aa5cbcd5c7936d14fe00d40c"],
   ["yw-listen-log.js",7978,"5f85277a4b0b7c8596e17be7053444d362a2843da19e7e3e711a7e17fa10bd4f"],
-  ["yw-moss-live.js",30104,"66d80d85e3f2a6e6b74005f4d4faa20d45c0be7a7e569a0f6d8e4005beb0c5f5"],
+  ["yw-moss-live.js",28304,"b2f3e088f387e6640cf5e408e9db2be43718c911cbf22895471cdc4938ada026"],
   ["yw-music-account.js",14090,"26577eb5398f6a82b1e4888576e9d1f1b51f9924ca06d353dd9ee751aa48050c"],
   ["yw-music-companion.css",3882,"e2c9e388fd957db039efdc4115a839eebff28256c3ef62c4e18b462ba78000ea"],
   ["yw-music-companion.js",18485,"587a2d73101733367289f07c23aaffa091d68c629d06a24585287015f46c9e10"],
@@ -865,7 +889,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"d694be5bd072c24babf4752ecdf37e781221dd9e034f38cc5632d6eaab7dde2b"];
+const ENTRY_DOCUMENT = ["index.html",102969,"3c8af1dc3a2821030354a512a5a72675be077d42931e580d026df1e53706a021"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -946,7 +970,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3634782,"d4623f226f03a164306977329fe3e1ed3e8575d34ca6c23897a6b852a7948f7c"],
+  ["index.app.js",3615629,"01d6c040a2d413b2a5eae099be17b4f3b594ad1e318ee14b0c995d51eb4069f9"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",412529,"57d58cd0e2d7473fb148ab5ab24507dbee3a9ec48eb9aa42cb68f3feeb2f3b70"],
   ["os/Main.dc.html",483250,"b5fd0a04dc02e1804c3de282d8bb979447630400e1fcc5f4647c73a3c8e2b8c4"],
@@ -1139,9 +1163,9 @@ const PATCH_FILES = [
   ["yw-lock.js",17171,"98832619a3ca7c01be928be37b927736540a23376c7d15a63af0d055e880e0b4"],
   ["yw-memfile.js",42764,"f684b2c0183443e1d7fcb1825cc7c1bbdeff1a8aa5fb7ae24a4cabfa9e7f9e96"],
   ["yw-mind.js",77368,"1b723b4fb0e1da1709666d9784a8fc22fb5ae0f24fd7906ba0e1b39d5a83b19e"],
-  ["yw-music-api.js",20192,"3fb7e22250844a874cb3b76b37be2b49778f27c7fc7f0bd1936fdeaf8d4f5185"],
+  ["yw-music-api.js",22248,"cc21ec6143a5de47e9922cf5016f3a3936cb816cc94d4620655dd98f46428036"],
   ["yw-native-runtime.js",12078,"dd386723fa37da868b68eb2d411f3a141a07f88bc2794e25e06e09ece40d45df"],
-  ["yw-nl.js",65401,"fea0462d7ccace2bee35e89ea918383dbe912840ebf78a07f5a1c4648cd41780"],
+  ["yw-nl.js",65783,"c7941cf4e6811c77a026c84b7152607a53472e3acc5b6312c81626a7d6483c7a"],
   ["yw-official.js",58908,"2ff8783e2035d8863443196a52f099d662edec2cebf00e6ac7676189e8bcefcc"],
   ["yw-percept-collect.js",25089,"b2a11f4c5a5dec62402b0de80c49ebeea34f2c0a9fbc55b19c3eb9236e940a0c"],
   ["yw-percept.js",54023,"52db6b3b578bdec43a005861555214d3f4c52468cc34e401607517333d66b4ae"],
@@ -1161,7 +1185,7 @@ const PATCH_FILES = [
   ["yw-tutorial.js",48467,"1d6b3b57361d76fcd695072b021717d97932e22af5b0cf19d5857a58d3769815"],
   ["yw-widgets.js",11502,"fe9a6d56a4a4ff923e148221a4f7556b337a91be62cef72f2409007796b3afdb"],
   ["yw-share.js",8317,"92d37662371043192c210fa7139a22d9a519f9f0dc4b148b413c6354299dc0f1"],
-  ["yw-tutorial.css",16227,"c29d570acd50f847760372dfd7c63cbfb5c075c4c3eb93563ac810712a63be33"],
+  ["yw-tutorial.css",16366,"ebb6d7b58d89adcb8840151c6e3513cd8ab6b38a8feb67fec4acbf0454583244"],
   ["os/music-shelf.js",5453,"d9e03d5760a32547138d12e52f2652de701d78ed2cba15348445eb64a4e87a27"],
   ["os/music-ta.js",29955,"f487f0f22d59520501321fb5e47a38e50c94b59c6e5604f75d5691b04d52c5cd"],
   ["os/ws-tools.js",50311,"438ccaaf5ebbc87835d383c59d6fdd8e44a3c75b41dbf72410f2b9977c4a7a1e"]
@@ -1353,6 +1377,7 @@ async function installShell() {
   if (VERSION===STARTUP_VERSION && self.crypto?.subtle) {
     const icon=PUBLIC_COPIES.find(([path])=>path===DEVICE_ICON);
     startupPins.set(new URL(DEVICE_ICON,SCOPE).href,icon);
+    for (const row of CALL_COPIES) startupPins.set(new URL(row[0],SCOPE).href,row);
     for (const row of STARTUP_COPIES) {
       if (row[0]==="yowen-id.css" || row[0]==="os/tutorial.json" || row[0]==="os/ja-reading.js" || row[0]==="os/wx-themes.js" || row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || row[0]==="os/pet.js" || CHAT_EXTRAS.includes(row[0]) || SHELL_EXTRAS.includes(row[0]) || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
         startupPins.set(new URL(row[0],SCOPE).href,row);

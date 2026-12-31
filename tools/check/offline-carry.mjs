@@ -180,6 +180,9 @@ assert.ok(to>=from);
 // Only the common entry points and their lazy dependencies are eligible.
 // New pages, personal data, URLs with queries and arbitrary stored files
 // are out of scope. Review additions against the offline browser trace.
+const callAssets=[
+  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
+];
 const startup=[
   'os/char-plus.js', 'os/mcp-chat.js', 'os/shop-chat.js', 'os/snoop-chat.js',
   'os/fx.css', 'os/fx.js', 'os/tutorial.json', 'yw-hans.js',
@@ -187,7 +190,6 @@ const startup=[
   'os/chat-sing.css', 'os/chat-sing.js', 'os/sing-client.js', 'yw-audio.css',
   'yw-audio.js', 'yw-call-avatar.js', 'yw-call-l2d.css', 'yw-call-l2d.js',
   'yw-call-monitor.css', 'yw-call-monitor.js', 'yw-call-turn.js', 'yw-say.js',
-  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
   'yw-call-extras.css', 'yw-call-extras.js',
   'yw-sing.css', 'yw-sing.js', 'yw-singlab-api.js', 'yw-stt.js',
   'yw-voice-api.js', 'yw-voice-out.js',
@@ -220,7 +222,7 @@ const startup=[
   'yw-vfx.js', 'yw-visit.js',
   'yw-visual.css', 'yw-websearch.js',
 ];
-assert.equal(new Set([...paths,...startup]).size,paths.length+startup.length);
+assert.equal(new Set([...paths,...startup,...callAssets]).size,paths.length+startup.length+callAssets.length);
 const version=src.match(/^const VERSION = "([a-zA-Z0-9._-]+)"/m)?.[1];
 assert.ok(version);
 const document=await readFile(new URL('index.html',root),'utf8');
@@ -301,7 +303,25 @@ for(const path of runtime){
   pinned.push('  '+JSON.stringify([path,data.length,createHash('sha256').update(data).digest('hex')]));
 }
 assert.ok(bytes<=768*1024);
-const stamped=main.slice(0,begin)+JSON.stringify(version)+';\nconst STARTUP_COPIES = [\n'+rows.join(',\n')+'\n'+main.slice(stop);
+const coreStamped=main.slice(0,begin)+JSON.stringify(version)+';\nconst STARTUP_COPIES = [\n'+rows.join(',\n')+'\n'+main.slice(stop);
+// Separate budget. Keep both acoustic models out of the startup copy list.
+const callCopies=[];
+let callBytes=0;
+for (const path of callAssets) {
+  assert.match(path,/^os\/call-[a-z-]+\.(?:m?js|css|wasm)$/);
+  const data=await readFile(new URL(path,root));
+  assert.ok(data.length>0&&data.length<=(path==='os/call-vad.wasm'?512:192)*1024,path);
+  if (path.endsWith('.wasm')) assert.ok(WebAssembly.validate(data),path);
+  callBytes+=data.length;
+  const hash=createHash('sha256').update(data).digest('hex');
+  callCopies.push('  '+JSON.stringify([path,data.length,hash]));
+}
+assert(callBytes<=1280*1024 && callCopies.length<=24,'Call module budget exceeded');
+const callHeader='const CALL_COPIES = [\n',callFooter=']; // call copies';
+assert.equal(coreStamped.split(callHeader).length,2);
+assert.equal(coreStamped.split(callFooter).length,2);
+const stamped=coreStamped.slice(0,coreStamped.indexOf(callHeader)+callHeader.length)+
+  callCopies.join(',\n')+'\n'+coreStamped.slice(coreStamped.indexOf(callFooter));
 const entry='const SDK_PLAYER_COPIES = [\n',endPlayer=']; // sdk player copies';
 assert.equal(stamped.split(entry).length,2);
 assert.equal(stamped.split(endPlayer).length,2);
@@ -583,4 +603,5 @@ if(entryHtml!==document){
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+(total+wallSize+portraitSize)+' bytes');
+console.log(callCopies.length+' optional call modules, '+callBytes+' bytes');
 console.log(rows.length+' startup files, '+size+' bytes, '+version);

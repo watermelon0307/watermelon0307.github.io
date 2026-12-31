@@ -6,7 +6,8 @@ import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto,createHash} from 'node:crypto';
 
-const callView=["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-sense.js","os/call-language.js","os/call-stream.js","os/call-capture.js","os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
+const callModels=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm"];
+const callView=["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const roster=document.match(/data-yw-roster="\.\/(roles\/packs\/[a-f0-9]{64}\.bin)"/)[1];
@@ -272,7 +273,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='groups-vn')return new Response('offline',{status:503});
       return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     }
-    if(callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path==='os/emoji.js' || path==='os/emoji-art.js' || path.startsWith('os/vn') || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
+    if(callModels.includes(path)||path==='os/call-review.mjs'||callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path.startsWith('os/vn') || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
@@ -429,7 +430,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
-  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,LAZY_REOPEN,carryPublic,ENTRY_ALIASES})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,CALL_COPIES,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,LAZY_REOPEN,carryPublic,ENTRY_ALIASES})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
   async function dispatch(name,data,ports=[]){
     const jobs=[];
     listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
@@ -790,6 +791,24 @@ for(const visited of [false,true]){
   assert.deepEqual([...cached.keys()].sort(),visited?[scope+chuan,scope+mio].sort():[]);
   assert.ok(!t.network.some(path=>photos.includes(path)));
   console.log('✓ optional demo portraits',visited?'visited':'unused');
+}
+for(const used of [[],callModels.slice(0,2),callModels]){
+  const t=fixture('ok',webcrypto), prev=t.stores.get(ordinary);
+  for(const path of used)prev.set(scope+path,resource(path,bytesOf(path)));
+  const {CALL_COPIES,WARM_LIST,REOPEN}=t.required;
+  const names=new Set();
+  for(const [path,size,hash] of CALL_COPIES){
+    const data=bytesOf(path);
+    assert.equal(data.length,size,path);
+    assert.equal(createHash('sha256').update(data).digest('hex'),hash,path);
+    assert(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),path);
+    names.add(path);
+  }
+  for(const path of [...callModels,'os/call-review.mjs'])assert(names.has(path),path);
+  await t.dispatch('install');
+  for(const path of callModels)assert.equal(t.stores.get(current).has(scope+path),used.includes(path),path);
+  assert.ok(!t.network.some(path=>callModels.includes(path)));
+  console.log('✓ optional installed call models',used.length);
 }
 for(const scenario of ['unused','photo','partial','exact','cut']){
   const t=fixture(scenario==='cut'?'call-cut':'ok',webcrypto);
@@ -1422,8 +1441,12 @@ async function testStartup(){
       assert.ok(size>0 && size<=256*1024,path);
       t.stores.get(i%2?t.previous:ordinary).set(scope+path,startupFile(path));
     }
-    await checkStartup(t,keys);
-    console.log('✓ exact startup files across old caches without new requests',keys.length);
+    // A used call monitor reopens its complete UI. Unused voice models
+    // and the optional post-call review still depend on their own visits.
+    const usedView=t.required.CALL_COPIES.map(row=>row[0]).filter(path=>callView.includes(path));
+    for(const path of usedView)t.stores.get(ordinary).set(scope+path,startupFile(path));
+    await checkStartup(t,[...keys,...usedView]);
+    console.log('✓ exact startup and call files across old caches without new requests',keys.length,usedView.length);
   }
   for(const [reason,name,bad] of [
     ['missing',startupScript,null],

@@ -46,7 +46,7 @@ try{
   }
   const build=source.match(/^const VERSION = "([^"]+)"/m)[1];
   const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies'),
-    ...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
+    ...rows(source,'CALL_COPIES','call copies'),...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
   const patches=rows(source,'PATCH_FILES','release patches');
   assert.ok(patches.some(([path])=>path==='index.app.js'));
   assert.ok(patches.some(([path])=>path==='yw-sqlite.wasm'));
