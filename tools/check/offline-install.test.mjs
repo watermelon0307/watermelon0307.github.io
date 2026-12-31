@@ -250,6 +250,13 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(path==='os/tutorial.json' && init?.credentials==='omit'){
+      assert.equal(init.redirect,'error');
+      if(mode==='guide-offline')return new Response('offline',{status:503});
+      const body=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='guide-stale')body[1]^=1;
+      return resource(path,body,{'content-type':mode==='guide-html'?'text/html':'application/json'});
+    }
     if(path==='os/ja-reading.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
@@ -1023,6 +1030,7 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     t.stores.get(ordinary).set(url,outdated);
     if(scenario==='disconnected'){
       const prior=t.stores.get(t.previous);
+      prior.set(scope+'os/tutorial.json',resource('os/tutorial.json',bytesOf('os/tutorial.json'),{'content-type':'application/json'}));
       for(const path of [...accountScripts,'os/vn-entry.js','os/lib/dc-runtime.js'])
         prior.set(scope+path,resource(path,bytesOf(path)));
       prior.set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
@@ -1294,6 +1302,24 @@ async function testPlayback(){
 }
 
 async function testStartup(){
+  // A guide carried from the last release must match this desktop exactly.
+  // An interrupted refresh must leave the old offline desktop intact.
+  for(const scenario of ['exact','updated','stale','html','offline']){
+    const path='os/tutorial.json',url=scope+path,t=fixture('guide-'+scenario,webcrypto);
+    const body=bytesOf(path);
+    if(scenario!=='exact')body[1]^=1;
+    t.stores.get(t.previous).set(url,resource(path,body,{'content-type':'application/json'}));
+    if(scenario==='exact'||scenario==='updated'){
+      await t.dispatch('install');
+      assert.deepEqual(Buffer.from(await t.stores.get(current).get(url).arrayBuffer()),bytesOf(path));
+    }else{
+      await assert.rejects(t.dispatch('install'),/Shared startup update incomplete/);
+      assert.ok(!t.stores.has(current));
+      assert.ok(t.stores.get(t.previous).has(url));
+    }
+    assert.equal(t.network.filter(p=>p===path).length,scenario==='exact'?0:1);
+  }
+  console.log('✓ first-use guide reused or updated, rejecting stale, invalid and offline responses');
   // The reader is an optional startup file until a group is retained.
   // The group transaction must verify it too, before changing workers.
   for(const state of ['exact','missing','stale','private','wrong-url','unavailable']){
@@ -1335,6 +1361,8 @@ async function testStartup(){
       const digest=STARTUP_COPIES.find(([path])=>path===name)[2];
       assert.ok(document.includes('src="./'+name+'?v='+digest.slice(0,20)+'"'));
     }
+    assert.ok(REOPEN.includes(scope+'os/tutorial.json') && keys.includes('os/tutorial.json'));
+    assert.ok(excluded.delete(scope+'os/tutorial.json'));
     // The boot programs are optional until their user-facing entries were opened.
     assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-audio.js','yw-moss-live.js','yw-stt.js','yw-voice-api.js','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js']){

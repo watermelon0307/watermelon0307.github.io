@@ -732,6 +732,12 @@ async function checkChat(expected) {
       assert.equal(await page.evaluate(()=>typeof window.YWDiag?.snapshot==='function' &&
         typeof window.YWNotice?.list==='function' && typeof window.YWGift?.check==='function'),true);
       pass('換版立即離線可用同版本的診斷、公告與禮物程式');
+      // The first edit, folder or switcher hint can be requested before any
+      // background warm-up. Exercise the actual guide while disconnected.
+      const guide=await auditCache(['/os/tutorial.json']);
+      assert.deepEqual(guide.absent,[],'first-use guide must ship with the launcher');
+      assert.equal(await page.evaluate(()=>window.YWTutorial?.ready),true);
+      pass('換版後立即斷網，首次桌面提示與教學共用同版劇本');
     }
     if(expected===build && process.env.OFFLINE_PET==='1'){
       const names=['desktop.mjs','rig.js','look.js','props.js','anims.js','store.js'].map(x=>'/os/pet-'+x);
