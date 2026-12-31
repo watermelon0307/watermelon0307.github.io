@@ -137,6 +137,14 @@ for (const suffix of ["n f c", "n 。f c", "n f 。c", "N-F-C"]) {
   assert.deepEqual([...parts].join("").replace(/[^a-z]/ig,"").toLowerCase(),"icnfc");
   assert.equal(local({loans:false}).commit(text,yueWords).reply,"zh-TW");
 }
+for(const extra of ["ID 連接 n fc，再配對 u 。sb", "f kp 和 g。bp", "f 。kp ／ g。bp", "fk p 和 gp b"]){
+  const original="這一段要唸 "+extra+" 的縮寫。";
+  const r=local().commit(original,yueWords);
+  assert.equal(r.reply,"yue-HK",extra);
+  assert.equal(r.evidence,"device");
+  assert.equal(local().commit(original,{...yueWords,language:"zh"}).reply,"zh-TW");
+}
+assert.equal(local().commit("看來明天要換個方法，plan a 和 plan b 都可以。",yueWords).reply,"zh-TW");
 assert.notEqual(local().commit("買車票到附近的車站可以用 credit or debit card 嗎？",yueWords).reply,"yue-HK");
 for(const option of [{loans:false},{dialect:false}])assert.equal(local(option).commit(codes,yueWords).reply,"zh-TW");
 assert.equal(local().commit(codes,{...yueWords,languageConfidence:.64}).reply,"zh-TW");

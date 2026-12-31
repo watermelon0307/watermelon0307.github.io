@@ -287,6 +287,27 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const round=x=>Math.round(x*1000)/1000;
   const latinLanguages=new Set("en fr es de it pt nl sv no nb sk sl pl hr cs ro id ms vi tr fi et lv lt el da ca gl af tl fil cy eu sq sw ha jv az".split(" "));
+  // A short initialism may be split unevenly in a partial transcription
+  // ("G BP", "GP。B", "G. B P"). Count one embedded code while keeping
+  // the original script runs and offsets. Do not compress spoken clauses.
+  function loanCount(parts,source) {
+    let count=0,run="",to=0;
+    for(const p of parts)if(p.words){
+      const gap=source.slice(to,p.start),value=source.slice(p.start,p.end);
+      const code=p.ambiguous&&/^[a-z]{1,3}(?:[ -]+[a-z]{1,3})?$/iu.test(value);
+      if(!code||!/^[\s.。-]*$/u.test(gap))run="";
+      const group=code?(run?run+" ":"")+value:"";
+      if(/^(?:[a-z][ -]+[b-df-hj-np-tv-z]{2,3}|[b-df-hj-np-tv-z]{2,3}[ -]+[a-z])$/iu.test(group)){
+        count+=run?0:1;
+        run="";
+      }else{
+        count+=p.words;
+        run=code&&p.words===1?value:"";
+      }
+      to=p.end;
+    }
+    return count;
+  }
   function detect(input,previous="zh-TW",opts={},meta={},roleName="") {
     const raw=String(input||"").slice(0,12000);
     const body=addressedBody(raw,roleName,opts.wake);
@@ -350,7 +371,7 @@
       const borrowed=opts.loans!==false&&root(candidate)==="zh"&&root(recognizer)==="yue"&&
         probability>=.94&&ratio>=.78&&ratio<1&&(plain.match(/\p{Script=Han}/gu)||[]).length>=5&&
         parts.every(p=>root(p.locale)==="zh"||p.words>0&&p.words<=2&&latinLanguages.has(root(p.locale)))&&
-        parts.reduce((n,p)=>n+(p.words||0),0)<=3;
+        loanCount(parts,source)<=3;
       if (regional) {
         score=Math.min(score,probability??1); probability=null;
       } else if (same || borrowed || weak&&latinLanguages.has(root(recognizer)) || probability>=.9&&ratio===1&&
