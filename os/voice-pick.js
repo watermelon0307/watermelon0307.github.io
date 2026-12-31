@@ -772,6 +772,7 @@
     }
     capsP=null;
   }
+  document.addEventListener('wos:before-update',event=>{ if (capture) event.preventDefault(); });
   window.addEventListener('pagehide',pauseCapture);
   window.addEventListener('wos:discard',retireCapture);
   window.WOS?.onOwnerChange?.(retireCapture);

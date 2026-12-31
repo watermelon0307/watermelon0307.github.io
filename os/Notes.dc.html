@@ -1013,6 +1013,14 @@ class Component extends DCLogic {
     };
     // 只有儲存遇到問題的草稿需要暫時保留視窗。一般編輯仍會在隱藏前寫入。
     window.__wosKeep = () => !!this._dirty && !!this.state.noteIssue && this.sameOwner();
+    this._checkpoint = e => {
+      // A request to update can arrive before persistSoon's timer. Keep
+      // the editor open for storage conflicts or an image still importing.
+      try {
+        if (this._photos?.jobs.size || !this.sameOwner() || !this.flushNotes() || this._dirty) e.preventDefault();
+      } catch { e.preventDefault(); }
+    };
+    document.addEventListener('wos:before-update', this._checkpoint);
     window.addEventListener('storage', this._onNotes);
     window.addEventListener('pagehide', this._onHide);
     const visibility = visible => {
@@ -1035,6 +1043,7 @@ class Component extends DCLogic {
     this.stopAsk();
     this._photos = null;
     this.flushNotes();
+    document.removeEventListener('wos:before-update', this._checkpoint);
     window.removeEventListener('storage', this._onNotes);
     window.removeEventListener('pagehide', this._onHide);
     window.removeEventListener('beforeunload', this._warn);

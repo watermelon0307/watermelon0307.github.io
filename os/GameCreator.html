@@ -3241,7 +3241,7 @@ const Store = {
     }
   },
   col() { return this.db.collection('data/users/' + this.uid); },
-  saveIdx() { this.idx.sort((a, b) => (b.updated || 0) - (a.updated || 0)); U.store.set('wgc_index', this.idx); },
+  saveIdx() { this.idx.sort((a, b) => (b.updated || 0) - (a.updated || 0)); return U.store.set('wgc_index', this.idx); },
   async load(id) {
     let P = U.store.get('wgc_p_' + id, null);
     if (this.db) { try { const d = await this.col().doc(id).get(); if (d.exists) { const v = d.data(); if (!P || (v.updated || 0) > (P.updated || 0)) P = JSON.parse(v.data); } } catch (e) {} }
@@ -3249,14 +3249,19 @@ const Store = {
   },
   save(P) {
     const meta = { id: P.id, name: P.name, updated: P.updated, palette: P.palette, template: P.template || '' };
-    const i = this.idx.findIndex(x => x.id === P.id); if (i < 0) this.idx.unshift(meta); else Object.assign(this.idx[i], meta);
-    this.saveIdx();
-    const local = U.store.set('wgc_p_' + P.id, P);
+    // Never publish a new index entry before its body exists. A
+    // queued cloud write isn't proof that a reload can recover the file.
+    let local = U.store.set('wgc_p_' + P.id, P);
+    if (local) {
+      const i = this.idx.findIndex(x => x.id === P.id);
+      if (i < 0) this.idx.unshift(meta); else Object.assign(this.idx[i], meta);
+      local = this.saveIdx();
+    }
     if (this.db) {
       clearTimeout(this.ct); const wait = Math.max(0, 5000 - (Date.now() - (this.lastCloud || 0)));
       E.cloud = 'saving'; this.ct = setTimeout(() => this.cloud(P), wait);
     }
-    return local || !!this.db;
+    return local;
   },
   cloud(P) {
     const s = JSON.stringify(P);
@@ -3340,7 +3345,15 @@ function commit(label, opts = {}) {
   E.save = 'dirty'; clearTimeout(E.saveT); E.saveT = setTimeout(saveNow, opts.fast ? 200 : 1200);
   if (!opts.quiet) status();
 }
-function saveNow() { if (!E.P) return; const ok = Store.save(E.P); E.save = ok ? 'saved' : 'none'; status(); }
+function saveNow() {
+  if (!E.P) return false;
+  clearTimeout(E.saveT);
+  let ok = false;
+  try { ok = Store.save(E.P); } catch { /* retain the in-memory project */ }
+  E.save = ok ? 'saved' : 'none';
+  status();
+  return ok;
+}
 function undo() { if (!E.hist.length) return toast('沒有可以復原的步驟'); E.fut.push(E.snap); E.snap = E.hist.pop(); E.P = JSON.parse(E.snap); after('復原'); }
 function redo() { if (!E.fut.length) return toast('沒有可以重做的步驟'); E.hist.push(E.snap); E.snap = E.fut.pop(); E.P = JSON.parse(E.snap); after('重做'); }
 function after(msg) { invalidate(); E.save = 'dirty'; clearTimeout(E.saveT); E.saveT = setTimeout(saveNow, 600); renderAll(); toast(msg); }
@@ -3458,7 +3471,7 @@ document.addEventListener('keydown', e => {
   const a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); }
-  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); toast('已儲存'); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); toast(saveNow() ? '已儲存' : '未能儲存，請先匯出專案檔'); }
   else if (!typing && E.tab === 'map' && !e.ctrlKey && !e.metaKey) MapEd.key(e);
 });
 
@@ -3569,7 +3582,14 @@ const EXAMPLE_PROMPT = '我想製作一款日系像素校園心理懸疑遊戲�
 const GEN_STEPS = [['理解遊戲構想', '類型、核心玩法、美術風格、世界規模'], ['生成遊戲企劃', '名稱、玩法循環、角色、章節、數值'], ['生成遊戲素材', '地圖圖塊、角色立繪、行走圖、UI 主題'], ['建立遊戲邏輯', '事件、交互、NPC、條件、分支'], ['編譯可玩原型', '載入共用執行引擎並自動修正'], ['進入手動精修', '任何內容都可以再修改']];
 const Home = {
   cat: '全部', tags: new Set(['2D 像素', '劇情 RPG', '多結局', '校園探索']), step: -1, stepNote: '',
-  async open() { if (E.game) Play.stop(); if (E.P) saveNow(); E.view = 'home'; this.render(); },
+  async open() {
+    if (E.game) Play.stop();
+    if (E.P && E.save !== 'saved' && !saveNow()) {
+      toast('未能儲存，請先匯出專案檔');
+      return;
+    }
+    E.view = 'home'; this.render();
+  },
   render() {
     E.view = 'home';
     const app = $('#app'), idx = Store.idx;
@@ -3620,7 +3640,7 @@ const Home = {
       else if (d.tpl) this.create(TEMPLATES[d.tpl]());
       else if (d.gen) { const p = `我想製作一款「${d.gen}」遊戲。`; this.prompt = p; $('#h-prompt').value = p; $('.home').scrollTo({ top: 0, behavior: 'smooth' }); $('#h-prompt').focus(); }
       else if (d.open) this.openP(d.open);
-      else if (d.dup) { const P = await Store.load(d.dup); if (!P) return; P.id = 'p_' + Date.now().toString(36); P.name += '（副本）'; P.updated = Date.now(); Store.save(P); this.render(); toast('已複製'); }
+      else if (d.dup) { const P = await Store.load(d.dup); if (!P) return; P.id = 'p_' + Date.now().toString(36); P.name += '（副本）'; P.updated = Date.now(); if (!Store.save(P)) return toast('副本未能儲存'); this.render(); toast('已複製'); }
       else if (d.del) { const p = Store.idx.find(x => x.id === d.del); if (await confirmBox('刪除專案', `「${p ? p.name : ''}」會從這個瀏覽器${Store.db ? '與雲端' : ''}移除，無法復原。`, '刪除', true)) { await Store.remove(d.del); this.render(); } }
       else if (d.mode) {
         if (d.mode === 'ai') { $('.home').scrollTo({ top: 0, behavior: 'smooth' }); $('#h-prompt').focus(); return; }
@@ -3653,14 +3673,15 @@ const Home = {
     try { const P = normalize(JSON.parse(await f.text())); P.id = 'p_' + Date.now().toString(36); this.create(P); toast('已匯入'); } catch (e) { toast('無法讀取這個檔案：' + e.message.slice(0, 50)); }
   },
   create(P, tab) {
-    normalize(P); P.updated = Date.now(); Store.save(P);
-    this.load(P, tab);
+    normalize(P); P.updated = Date.now();
+    this.load(P, tab, Store.save(P));
   },
   async openP(id, tab) { const P = await Store.load(id); if (!P) return toast('找不到這個專案'); this.load(normalize(P), tab); },
-  load(P, tab) {
+  load(P, tab, saved = true) {
+    clearTimeout(E.saveT);
     E.P = P; E.snap = JSON.stringify(P); E.hist = []; E.fut = []; E.view = 'edit'; E.tab = tab || 'map'; E.mapId = P.settings.startMap; E.sel = null; E.mz = null;
     E.storyId = P.stories[0] && P.stories[0].id; E.sceneId = null; E.evId = P.events[0] && P.events[0].id; E.db = { kind: 'chars', id: P.characters[0] && P.characters[0].id }; invalidate();
-    E.save = 'saved'; $('#app').innerHTML = ''; window.scrollTo(0, 0); shell(); log(`開啟專案「${P.name}」`, 'info');
+    E.save = saved ? 'saved' : 'none'; $('#app').innerHTML = ''; window.scrollTo(0, 0); shell(); log(`開啟專案「${P.name}」`, 'info');
   }
 };
 
@@ -4910,7 +4931,16 @@ ${pub.version ? `<meta name="version" content="${esc(pub.version)}">` : ''}${pub
   Home.render();
   await Store.init();
   if (E.view === 'home') Home.render();
-  window.addEventListener('beforeunload', () => { if (E.P && E.save === 'dirty') saveNow(); });
+  function beforeLeave(e) {
+    if (!E.P || E.save === 'saved') return;
+    if (!saveNow()) {
+      e.preventDefault();
+      if (e.type === 'beforeunload') e.returnValue = '';
+    }
+  }
+  document.addEventListener('wos:before-update', beforeLeave);
+  window.addEventListener('beforeunload', beforeLeave);
+  window.__wosKeep = () => !!E.P && E.save !== 'saved';
   document.addEventListener('visibilitychange', () => { if (document.hidden && E.P && E.save === 'dirty') saveNow(); });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (E.view === 'home') Home.paint(); }, 150); });
 })();

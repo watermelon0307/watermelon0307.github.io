@@ -54,6 +54,37 @@ try{
     assert.equal(await top(),'Album');
   };
   const lift=()=>trace([['down'],['move',2,-102]]);
+  // Simulate a delayed paint. A hold timeout may run ahead of the final
+  // input sample when the shell is busy. Release or retract before the
+  // next paint, then allow queued callbacks to resume in their usual order.
+  for (const raised of [true,false]) {
+    const result=await bar.evaluate(async(bar,raised)=>{
+      const {requestAnimationFrame:raf,cancelAnimationFrame:caf}=window;
+      const pending=new Map();
+      let next=-1;
+      const box=bar.getBoundingClientRect();
+      const send=(name,dy=0)=>bar.dispatchEvent(new PointerEvent('pointer'+name,
+        {bubbles:true,pointerType:'touch',pointerId:78,isPrimary:true,
+          clientX:box.x+box.width/2,clientY:box.y+box.height/2+dy}));
+      try {
+        window.requestAnimationFrame=fn=>{pending.set(next,fn);return next--;};
+        window.cancelAnimationFrame=id=>{if(!pending.delete(id))caf.call(window,id);};
+        send('down');
+        if(raised)send('move',-100);
+        await new Promise(done=>setTimeout(done,raised?384:494));
+        const live=!!document.querySelector('.wos-moving');
+        if(raised)send('move',-8);
+        send('cancel');
+        return {live,opened:!!document.querySelector('dialog.wos-sw')};
+      } finally {
+        window.requestAnimationFrame=raf;
+        window.cancelAnimationFrame=caf;
+        for(const fn of pending.values())raf.call(window,fn);
+      }
+    },raised);
+    assert.deepEqual(result,{live:raised,opened:false},'a blocked frame is not a pause');
+    await missing();
+  }
   // The release must belong to the cancelled interaction even when a
   // preference is restored before the finger comes up.
   await lift();

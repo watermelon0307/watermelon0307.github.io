@@ -29,6 +29,19 @@ await withNotes({count:5,width:Number(process.env.NOTE_WIDTH||390)},async({frame
   await ttl.waitFor();
   await frame.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.notes')).vers?.probe_0?.length);
   await settle();
+  // An update may be requested before the 450ms debounce fires. Only
+  // a durable write can release the checkpoint.
+  assert.deepEqual(await frame.evaluate(()=>{
+    const t=document.querySelector('#ntitle');
+    t.value='更新前的筆記';
+    t.dispatchEvent(new Event('input',{bubbles:true}));
+    const dirty=WOS.instance()._dirty;
+    const allowed=document.dispatchEvent(new Event('wos:before-update',{cancelable:true}));
+    return [dirty,allowed,WOS.instance()._dirty];
+  }),[true,true,false]);
+  assert.equal((await disk('probe_0')).title,'更新前的筆記');
+  await ttl.fill('筆記樣本 0001');
+  await settle();
 
   const peer=await page.context().newPage(), errors=[];
   peer.on('pageerror',e=>errors.push(e.message));
@@ -119,6 +132,7 @@ await withNotes({count:5,width:Number(process.env.NOTE_WIDTH||390)},async({frame
   await alert.waitFor();
   assert.match(await alert.innerText(),/裝置空間/);
   await capture('quota');
+  assert.equal(await frame.evaluate(()=>document.dispatchEvent(new Event('wos:before-update',{cancelable:true}))),false);
   assert.deepEqual(await disk(phone.id),before);
   await home();
   assert.equal((await launch()).frame,frame);

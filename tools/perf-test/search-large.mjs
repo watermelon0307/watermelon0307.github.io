@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 export async function verifyLargeSearch(page,cid,baseline,frame) {
   const variant=process.env.SEARCH_VARIANT || 'dense';
-  assert.ok(['dense','sparse','small','blocked','delivery','offline','picker','handoff','previews','stall'].includes(variant));
+  assert.ok(['dense','sparse','small','blocked','delivery','offline','picker','handoff','previews','focus','stall'].includes(variant));
   await page.evaluate(async ({cid,variant})=>{
     if (variant==='small') {
       if (!WarmthFluid.save({...WarmthFluid.config,lowMemory:true}) || WarmthFluid.policy.preload)
@@ -36,6 +36,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
   },{cid,variant});
   if (['blocked','delivery','offline'].includes(variant)) return verifyFailure(page,cid,variant,baseline);
   if (variant==='stall') return verifyStall(page,cid,baseline);
+  if (variant==='focus') return (await import('./search-inbox-prepare.mjs')).verifySearchFocus(page,frame,cid,baseline);
   if (variant==='previews') return (await import('./search-previews.mjs')).verifyPreviews(page,cid,baseline);
   if (variant==='handoff') return verifyPickerHandoff(page,cid);
   if (variant==='picker') return verifyWarmPicker(page,frame,cid,baseline);

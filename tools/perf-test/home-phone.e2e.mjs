@@ -79,6 +79,47 @@ try {
     assert.equal(await frame.locator('#dc-root [data-home-contacts]').count(),0);
     assert.equal(await frame.locator('#dc-root [data-wk-capsule="ph-tabs"]').count(),0);
     assert.equal(await frame.locator('#dc-root #cvroot').count(),1);
+    // A stream of character events while the dialer is covered should not
+    // cause a projected read and 500 slot rebuilds per event.
+    await frame.evaluate(()=>{
+      const api=WOS.api, i=WOS.instance();
+      phoneProbe.roster={reads:0,answers:0,old:i.WHO,revision:i.wosPhone.revision};
+      WOS.api=async function (path) {
+        if (path!=='/api/characters?view=phone') return api.apply(this,arguments);
+        phoneProbe.roster.reads++;
+        const rows=await api.apply(this,arguments);
+        phoneProbe.roster.answers++;
+        return rows;
+      };
+      dispatchEvent(new Event('wos:cover'));
+    });
+    const signals=()=>page.evaluate(()=>{
+      const {bus}=YWVecMemApp;
+      for(let i=0;i<12;i++) bus.publish({type:'refresh',scope:'characters:phone_'+(i+10)});
+    });
+    const roster=()=>frame.evaluate(()=>{
+      const i=WOS.instance(), r=phoneProbe.roster;
+      return {reads:r.reads,rebuilds:i.wosPhone.revision-r.revision,same:r.old===i.WHO};
+    });
+    await signals();
+    await page.waitForTimeout(160);
+    result.covered=await roster();
+    console.log('covered',result.covered);
+    assert.deepEqual(result.covered,{reads:0,rebuilds:0,same:true});
+    await frame.evaluate(()=>dispatchEvent(new Event('wos:uncover')));
+    await wait(()=>phoneProbe.roster.answers>0);
+    await signals();
+    await wait(()=>phoneProbe.roster.answers>=2);
+    await page.waitForTimeout(100);
+    result.bursts=await roster();
+    assert.deepEqual(result.bursts,{reads:2,rebuilds:0,same:true});
+    await page.evaluate(()=>{
+      const {db}=YWVecMemApp;
+      db.run("UPDATE characters SET data=? WHERE id='phone_11'",JSON.stringify({presence:'離線',proactiveOff:true}));
+    });
+    await signals();
+    await wait(()=>Object.values(WOS.instance().WHO).some(c=>c.status==='離線'));
+    assert.deepEqual(await roster(),{reads:3,rebuilds:1,same:false});
   }
   await frame.evaluate(()=>WOS.instance().setState({phone:true,tab:'recent'}));
   await frame.getByRole('button',{name:'聯絡人',exact:true}).click({timeout:8000});

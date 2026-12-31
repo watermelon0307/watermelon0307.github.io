@@ -12,14 +12,42 @@
   'use strict';
   if (window.WarmthAvatar) return;
   var W = window.WOS || null, STAMP = 'warmth.local.meav.at';
+  // Only revoke object URLs created by this document. Other views may
+  // still be using a caller's blob URL, including during a bfcache restore.
+  const owner=W?.draftOwner?.(), life=new AbortController();
+  const created=new Set(), picking=new Set();
+  const live=()=>!life.signal.aborted && W?.isCurrentProfile?.()!==false && W?.draftOwner?.()===owner;
+  function check() {
+    if (!live()) throw new DOMException('請重新開啟頭像設定','AbortError');
+  }
+  function localUrl(blob) {
+    check();
+    const url=URL.createObjectURL(blob);
+    created.add(url);
+    return url;
+  }
+  function retire() {
+    if (life.signal.aborted) return;
+    life.abort();
+    close();
+    for (const finish of picking) finish('');
+    for (const url of created) URL.revokeObjectURL(url);
+    created.clear();
+    cache=Object.create(null);
+  }
+  window.addEventListener('pagehide',e=>{ if (!e.persisted) retire(); });
+  window.addEventListener('wos:discard',retire,{once:true});
+  W?.onOwnerChange?.(retire);
   function shell() { try { if (window.parent !== window && window.parent.WarmthOS && window.parent.location.origin === location.origin) return window.parent; } catch (e) { /* 不同網域 */ } return null; }
   function hostFetch(url, init) {
+    if (!live()) return Promise.reject(new DOMException('請重新開啟頭像設定','AbortError'));
+    init=Object.assign({},init,{signal:life.signal});
     var P = shell();
     if (P && P.WarmthOS && typeof P.WarmthOS.fetch === 'function') return Promise.resolve(P.WarmthOS.fetch(url, init));
     return window.fetch(url, init);
   }
   function api(path, opts) {
-    if (W && typeof W.api === 'function') return W.api(path, opts);
+    if (W && typeof W.api === 'function') return W.api(path, Object.assign({},opts,{signal:life.signal}));
     opts = opts || {};
     var init = { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json' } };
     if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
@@ -31,6 +59,7 @@
   // ---------- 網址 → 能顯示的網址 ----------
   var cache = {};
   function src(raw) {
+    if (!live()) return Promise.resolve('');
     var a = typeof raw === 'string' ? raw.trim() : '';
     if (!a) return Promise.resolve('');
     if (/^(data:image\/|blob:)/i.test(a)) return Promise.resolve(a);
@@ -39,7 +68,7 @@
       var p = m[1];
       if (!cache[p]) {
         cache[p] = hostFetch(p).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
-          .then(function (b) { return URL.createObjectURL(b); }, function () { delete cache[p]; return ''; });
+          .then(localUrl).catch(function () { delete cache[p]; return ''; });
       }
       return cache[p];
     }
@@ -48,10 +77,12 @@
   }
 
   function profile() {
+    const empty={raw:'',src:'',name:''};
+    if (!live()) return Promise.resolve(empty);
     return api('/api/home/summary?view=avatar').then(function (d) {
       var u = (d && d.user) || {}, raw = typeof u.avatar === 'string' ? u.avatar.trim() : '';
-      return src(raw).then(function (s) { return { raw: raw, src: s, name: String(u.nickname || u.name || '') }; });
-    }, function () { return { raw: '', src: '', name: '' }; });
+      return src(raw).then(function (s) { return live() ? { raw:raw,src:s,name:String(u.nickname || u.name || '') } : empty; });
+    }, function () { return empty; });
   }
 
   // ---------- 選圖：裁成正方形 ----------
@@ -74,11 +105,13 @@
   }
   function pick(size) {
     return new Promise(function (res) {
+      if (!live()) { res(''); return; }
       var inp = document.createElement('input');
       inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-9999px;opacity:0';
       document.body.appendChild(inp);
       var done = false;
-      function fin(v) { if (done) return; done = true; if (inp.parentNode) inp.parentNode.removeChild(inp); res(v); }
+      picking.add(fin);
+      function fin(v) { if (done) return; done = true; picking.delete(fin); if (inp.parentNode) inp.parentNode.removeChild(inp); res(v); }
       inp.addEventListener('change', function () {
         var f = inp.files && inp.files[0];
         if (!f) { fin(''); return; }
@@ -96,7 +129,8 @@
     for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return new Blob([u], { type: m[1] });
   }
-  function setProfile(dataUrl) {
+  async function setProfile(dataUrl) {
+    check();
     var b = dataBlob(dataUrl);
     if (!b) return Promise.reject(new Error('這張圖片讀不出來'));
     var fd = new FormData();
@@ -104,8 +138,9 @@
     return hostFetch('/api/upload', { method: 'POST', body: fd }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok || !j || !j.url) throw new Error((j && j.error) || '沒有上傳成功'); return j.url; });
     }).then(function (url) {
+      check();
       return api('/api/user', { method: 'PUT', body: { avatar: url } }).then(function () {
-        cache[url] = Promise.resolve(URL.createObjectURL(b));
+        cache[url] = Promise.resolve(localUrl(b));
         var P = shell();
         try { if (P) P.dispatchEvent(new P.Event('yw-user-changed')); } catch (e) { /* 略過 */ }
         try { localStorage.setItem(STAMP, String(Date.now())); } catch (e) { /* 略過 */ }
@@ -139,6 +174,7 @@
   }
   /** o：{ src: 現在顯示的頭像（可省略，會自己讀）, note: 多一行說明, done(src, url) } */
   function sheet(o) {
+    if (!live()) return;
     o = o || {};
     close();
     if (!document.getElementById('wma-css')) { var st = document.createElement('style'); st.id = 'wma-css'; st.textContent = css; document.head.appendChild(st); }
@@ -155,7 +191,7 @@
       ok.textContent = u ? '換一張' : '從相簿選一張';
     }
     show(o.src || '');
-    if (!o.src) profile().then(function (p) { if (cur && cur.el === el && p.src) show(p.src); });
+    if (!o.known && !o.src) profile().then(function (p) { if (cur && cur.el === el && p.src) show(p.src); });
     el.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-a]') : null;
       if (!b) return;
@@ -163,13 +199,14 @@
       if (a === 'x') close();
       else if (a === 'pick' && !ok.disabled) {
         pick(320).then(function (d) {
-          if (!d) return;
+          if (!d || !live() || cur?.el!==el) return;
           ok.disabled = true; ok.textContent = '正在換…';
           setProfile(d).then(function (url) {
+            if (!live() || cur?.el!==el) return;
             show(d); toast('頭像換好了');
             var cb = o.done; close();
             if (typeof cb === 'function') src(url).then(function (u) { try { cb(u || d, url); } catch (x) { /* 略過 */ } });
-          }, function (er) { ok.disabled = false; ok.textContent = '再試一次'; toast((er && er.message) || '沒有換成功'); });
+          }, function (er) { if (!live() || cur?.el!==el) return; ok.disabled = false; ok.textContent = '再試一次'; toast((er && er.message) || '沒有換成功'); });
         });
       }
     });

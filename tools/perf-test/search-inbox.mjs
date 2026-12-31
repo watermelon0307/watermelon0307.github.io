@@ -179,6 +179,7 @@ export async function inbox(page,frame,baseline){
       clean:!JSON.stringify(payload).includes('private_'),unchanged:db.raw.readRevision===rev,invalid};
   });
   assert.deepEqual(checks,{code:200,ids:[1,2,3,4,5].map(i=>'grouped_'+i),valid:true,clean:true,unchanged:true,invalid:Array(8).fill(400)});
+  await (await import('./search-inbox-small.mjs')).compareSmallRooms(page);
   await input.fill('第 7 間 · 38 號');await input.press('Enter');
   const hit=frame.locator('[data-wx=q-open][data-sid=read_7_38]');
   await hit.click();
@@ -260,8 +261,37 @@ export async function inboxMany(page,frame){
       const snap=top.WarmthFluid.snapshot();
       if(!snap['search-inbox']?.n||/不存在的結果|read_8_53|room_8|reader_8/.test(JSON.stringify(snap)))
         throw Error('Missing or identifying metric');
+      // Access changes in another app need not emit a chat UI event.
+      // Remove the stale groups before the next paint, including a
+      // previously authorized response that arrives after revocation.
+      const db=top.YWVecMemApp.db;
+      const change=(sql,...args)=>db.run(sql,...args);
+      const frame=()=>new Promise(done=>requestAnimationFrame(()=>done()));
+      const none=()=>settled()&&!groups().length&&root.querySelector('.wx-sres .wx-empty');
+      change("UPDATE characters SET data=json_set(data,'$.rel.hidden',1) WHERE id='reader_8'");
+      await frame();
+      if(groups().length)throw Error('Character hidden but excerpt retained');
+      await until(none,'After character privacy change');
+      change("UPDATE characters SET data=json_remove(data,'$.rel.hidden') WHERE id='reader_8'");
+      await until(()=>settled()&&groups().length===1,'Unhidden result');
+      change("UPDATE messages SET meta=json_set(COALESCE(meta,'{}'),'$.recalled',1) WHERE id='read_8_53'");
+      await frame();
+      if(groups().length)throw Error('Recalled message retained');
+      await until(none,'After recall without app event');
+      enter('');
+      withhold=new Promise(r=>returned=r);
+      paused=null;defer=true;enter('第 7 間 · 64 號');
+      await until(()=>paused,'Before room seal');
+      change("UPDATE conversations SET settings=? WHERE id='room_7'",JSON.stringify({sealAt:top.YWVecMemApp.now().getTime()+86400000}));
+      returned();
+      await frame();
+      if(!paused.aborted || groups().length)throw Error('Accepted stale authorization');
+      await until(none,'After room seal');
+      enter('第 9 間 · 56 號');
+      await until(()=>settled()&&groups().length===1,'Fresh result before profile change');
       top.document.dispatchEvent(new CustomEvent('yowen:authenticated',{detail:{id:'other_fixture'}}));
       if(field.value||groups().length||root.querySelector('.wx-sres'))throw Error('Old profile retained');
+      if(db.raw.inboxObservers?.size)throw Error('Profile observer retained');
       return {limits,slots,languages:labels.length};
     }finally{
       if(returned)returned();

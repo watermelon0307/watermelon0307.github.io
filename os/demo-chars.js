@@ -74,8 +74,37 @@
     const templates=inst.WHO, book=inst.wosPhone={
       rows:new Map(), status:'loading', retry:load, revision:0
     };
-    let active=null, stopped=false;
-    function valid() { return !stopped && W.isCurrentProfile?.()!==false; }
+    let active=null, stopped=false, pending=true, visible=false, timer=null;
+    const owner=W.draftOwner?.();
+    function valid() { return !stopped && W.isCurrentProfile?.()!==false && W.draftOwner?.()===owner; }
+    function cancel() {
+      clearTimeout(timer);
+      timer=null;
+      if (!active) return;
+      const read=active;
+      active=null;
+      pending=true;
+      read.abort();
+    }
+    function refresh() {
+      if (!valid()) return;
+      pending=true;
+      if (timer) return;
+      cancel();
+      // Coalesce notifications without letting a busy roster delay the
+      // first read indefinitely. No polling or retry timer behind another app.
+      if (visible) timer=setTimeout(load,32);
+    }
+    function unchanged(list) {
+      if (book.status!=='ready' || book.rows.size!==list.length) return false;
+      const current=book.rows.values();
+      for (const row of list) {
+        const prev=current.next().value;
+        if (!row || !prev || prev.id!==row.id || prev.name!==row.name ||
+            prev.presence!==row.presence || prev.kind!==row.kind) return false;
+      }
+      return true;
+    }
     function replace(list,status) {
       const previous=book.rows, slots=new Map(), rows=new Map(), people=Object.create(null);
       for (const [key,ch] of previous) slots.set(ch.id,key);
@@ -122,14 +151,16 @@
     }
     async function load() {
       if (!valid()) return;
-      active?.abort();
+      cancel();
+      if (!visible) { pending=true; return; }
+      pending=false;
       const ctrl=active=new AbortController();
       if (book.status==='error') { book.status='loading'; W.refresh(); }
       try {
         const list=await W.api('/api/characters?view=phone',{signal:ctrl.signal});
         if (active!==ctrl || !valid()) return;
         if (!Array.isArray(list)) throw new Error('聯絡人格式錯誤');
-        replace(list,'ready');
+        if (!unchanged(list)) replace(list,'ready');
       } catch (err) {
         if (active!==ctrl || !valid() || ctrl.signal.aborted) return;
         // A failed read must not discard prior contacts or a valid call log.
@@ -141,18 +172,24 @@
     }
     function stop() {
       if (stopped) return;
-      stopped=true; active?.abort(); active=null;
+      stopped=true; cancel();
       replace([],'closed');
     }
     W.onOwnerChange?.(stop);
     window.addEventListener('wos:discard',stop,{once:true});
     W.on(ev=>{
-      if (ev?.type==='refresh' && (!ev.scope || /^(all$|characters?($|:))/.test(ev.scope))) load();
+      if (ev?.type==='refresh' && (!ev.scope || /^(all$|characters?($|:))/.test(ev.scope))) refresh();
     });
     inst.WHO=Object.create(null);
     // 設計稿的五筆示範通話（編號 1–5）和電話圖示上那個「1」未接不是真的：一開始就拿掉，只留這次真的打進打出的
     inst.setState({rec:(inst.state.rec || []).filter(r=>r.id>5),missed:0});
-    load();
+    function visibleChanged(show) {
+      visible=show;
+      if (!show) cancel();
+      else if (pending) load();
+    }
+    if (W.onVisibility) W.onVisibility(visibleChanged);
+    else visibleChanged(true);
   });
 
   // ============================================================

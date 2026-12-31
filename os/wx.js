@@ -117,11 +117,17 @@
     var me = { name: '我', id: '', av: '', status: '' };
     try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se) { me.name = se.nick || me.name; me.id = se.id || se.login || ''; } } catch (e) {}
     try { me.status = localStorage.getItem('warmth.wx.status') || ''; } catch (e) {}
-    if (W.live) W.api('/api/home/summary?view=avatar').then(function (d) {
-      var u = d && d.user; if (!u) return;
-      if (u.nickname || u.name) me.name = u.nickname || u.name;
-      if (okImg(u.avatar)) me.av = u.avatar;
+    function setMe(p) {
+      var name=p ? p.name || me.name : '我', av=p ? okImg(p.src) : '';
+      if (p && name===me.name && av===me.av) return;
+      if (!p) me.id=me.status='';
+      me.name=name; me.av=av;
       paint(true);
+    }
+    if (W.live && inst.__watchSelf) inst.__watchSelf(setMe);
+    else if (W.live) W.api('/api/home/summary?view=avatar').then(function (d) {
+      var u = d && d.user;
+      if (u && W.isCurrentProfile?.()!==false) setMe({name:u.nickname || u.name, src:u.avatar});
     }).catch(function () {});
     function musicState() { var M = host && host.music; return M ? { st: M.state, caps: M.caps || [], configured: M.configured } : null; }
 
@@ -245,7 +251,41 @@
       const field=panes.inbox.querySelector('#wx-q');
       if(field)field.value=q;
     }
+    let preparation;
+    function stopPreparation(){
+      if(!preparation)return;
+      clearTimeout(preparation.timer);
+      preparation.request.abort();
+      preparation=undefined;
+    }
+    function prepareSearch(field){
+      stopPreparation();
+      const owner=W.draftOwner?.();
+      if(!owner || !W.live || !liveSearch() || composing || q.trim() || field.value ||
+         !top.WarmthFluid?.policy?.preload || !top.__yuwenLocal?.prepareInbox)return;
+      const job=preparation={request:new AbortController()};
+      job.timer=setTimeout(async()=>{
+        try{
+          if(!liveSearch() || owner!==W.draftOwner?.() || field!==document.activeElement ||
+             field.value || composing || !top.WarmthFluid?.policy?.preload)return;
+          // Only consult the active roster. Do not rebuild names, signatures,
+          // message excerpts or read flags on focus.
+          const live=inst.__live;
+          if(!live?.convOf)return;
+          const rooms=Object.keys(live.convOf).filter(k=>{
+            const c=live.convOf[k];
+            return c?.id && c.type==='direct' && c.members?.length===1 &&
+              c.members[0] && c.members[0]===live.charOf?.[k]?.id;
+          }).map(k=>live.convOf[k]);
+          if(rooms.length>32)rooms.sort((a,b)=>(b.lastMessageAt||0)-(a.lastMessageAt||0));
+          if(rooms.length)await top.__yuwenLocal.prepareInbox(
+            rooms.slice(0,32).map(c=>[c.id,c.members[0]]),job.request.signal);
+        }catch{ /* Searches work without prefetch. */ }
+        finally{ if(preparation===job)preparation=undefined; }
+      },240);
+    }
     function stopSearch(reset) {
+      stopPreparation();
       clearTimeout(qT); qT=0;
       qRequest?.abort(); qRequest=null;
       if(qRes||panes.inbox.firstChild?.children[2]?.querySelector(':scope > p.wx-snote')){
@@ -423,18 +463,23 @@
       if(W.live){
         // Only a visible query needs invalidation. Changes to the roster
         // and completed message edits may revoke a previously shown hit.
-        const off=W.on?.(event=>{
+        const changed=()=>{
           if(!currentQuery(res))return;
+          stopSearch();
+          scheduleSearch(120);
+        };
+        const off=W.on?.(event=>{
           if(event?.type==='messages_removed' ||
               event?.type==='message_update' && (!event.generation||event.message?.meta?.recalled||event.message?.meta?.edited) ||
               event?.type==='refresh' && ['conversations','characters','all'].includes(event.scope)){
-            stopSearch();
-            scheduleSearch(120);
+            changed();
           }
         });
         if(off)request.signal.addEventListener('abort',off,{once:true});
         Promise.resolve().then(()=>{
-          if(currentQuery(res))findMessages(res,[...res.rooms.values()].filter(sameRoom));
+          if(!currentQuery(res))return;
+          if(res.grouped)top.__yuwenLocal?.watchInbox?.(request.signal,changed);
+          findMessages(res,[...res.rooms.values()].filter(sameRoom));
         });
       }
       return res;
@@ -988,11 +1033,13 @@
         try{
           if(liveSearch() && top.__yuwenLocal?.inboxPreviews===1 && top.WarmthFluid?.policy?.preload)
             top.WarmthSearch?.catalog?.().catch(()=>{});
+          prepareSearch(inp);
         }catch{ /* An ordinary submit still reports an unavailable catalog. */ }
       });
       inp.addEventListener('compositionstart',()=>{composing=true;stopSearch();});
       inp.addEventListener('compositionend',()=>{if(composing){composing=false;onQ();}});
       inp.addEventListener('blur',()=>{
+        stopPreparation();
         if(!composing)return;
         cancelComposition();
         resumeSearch();

@@ -1404,10 +1404,20 @@
       var gone = setInterval(function () { if (voiceFront(s) && el && el.isConnected && el.classList.contains('in')) return; if (el && el.isConnected && !el.__seen) { el.__seen = true; return; } clearInterval(gone); if (a) a.pause(); setTimeout(function () { releaseClip(url); }, 500); }, 800);
     }
     // 要送出的原聲：完整、而且使用者要留
+    let finalizing=0;
+    function finishVoice(promise) {
+      finalizing++;
+      const settled=()=>{finalizing--;};
+      promise.then(settled,settled);
+      return promise;
+    }
+    document.addEventListener('wos:before-update',event=>{
+      if (ses || finalizing || pendingUploads.size || voicePreviews.size) event.preventDefault();
+    });
     function takeClip(s) {
       var c = s.clip, d = s.dict; s.clip = null;
       if (!keepVoice()) { if (c) c.cancel(); return Promise.resolve(null); }
-      if (c) return c.stop().then(function (r) { return r && !r.cut ? r : null; }, function () { return null; });
+      if (c) return finishVoice(c.stop()).then(function (r) { return r && !r.cut ? r : null; }, function () { return null; });
       return Promise.resolve(d && d.audio ? function () { var w = d.audio(); return w && w.size > 2000 && w.size < 4e6 ? { blob: w, secs: (w.size - 44) / 32000 } : null; } : null);
     }
     function micStart(e) {
@@ -1466,7 +1476,7 @@
         if (s.dict) s.dict.cancel();
         if (how !== 'send') { if (s.clip) s.clip.cancel(); return; }
         if (s.fatal || !s.rt0) { if (s.clip) s.clip.cancel(); flash(s.fatal ? s.err : '還沒開始錄，再按一次'); return; }
-        s.clip.stop().then(function (c) {
+        finishVoice(s.clip.stop()).then(function (c) {
           if(!voiceOwner(s))return;
           if (!c || c.secs < 0.6) { flash('錄音太短了，再說一次'); return; }
           if (c.cut) { offerClip(s, c, '錄音中途被系統停掉了，只錄到前面這一段。'); return; }
@@ -1490,7 +1500,7 @@
         }
         var slowT = setTimeout(function () { if(voiceFront(s))flash('辨識中…'); }, 700);   // 最後一段通常一秒內就回來；久一點才說
         var clipP = how === 'text' ? (s.clip && s.clip.cancel(), Promise.resolve(null)) : takeClip(s);   // 先收好錄音，再讓辨識關麥克風
-        s.dict.stop().then(function (r) {
+        finishVoice(s.dict.stop()).then(function (r) {
           clearTimeout(slowT);
           if (!voiceOwner(s))return;
           var text = finish(tidy(r.parts, s.lang), s.lang);

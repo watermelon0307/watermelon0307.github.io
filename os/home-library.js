@@ -599,7 +599,13 @@
       var col = solid(a.glow);
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
-    var off = {}, lastLayout;
+    var off = {}, lastLayout, tileIndex;
+    function simpleFold(s) { return s.normalize('NFKC').toLowerCase(); }
+    function clearTiles() {
+      pane.replaceChildren();
+      lastLayout=null;
+      tileIndex=null;
+    }
     function build() {
       off = inst.offHome ? inst.offHome() : {};
       const shortcut=D.shortcuts?.()||D.app;
@@ -624,20 +630,29 @@
       } else {
         pane.innerHTML = header + '<div class="hl-scroll">' + html + '</div>';
         lastLayout = html;
+        tileIndex = null;
       }
       var input = pane.querySelector('input');
       input.placeholder=text('搜尋 App');
       input.setAttribute('aria-label',input.placeholder);
       pane.querySelector('.hl-close').textContent=text('完成');
-      var fold = window.top.WarmthSearch?.fold || function(s){return s.normalize('NFKC').toLowerCase();};
-      var groups = Array.from(pane.querySelectorAll('.hl-g'),g=>({
-        g, tiles:Array.from(g.querySelectorAll('.hl-app'),b=>({b,name:b.textContent,key:fold(b.getAttribute('data-n'))}))
-      }));
+      var fold = window.top.WarmthSearch?.fold || simpleFold;
+      // No search history is cached. Index only visible catalog metadata
+      // on the first filter, and drop it together with the tile elements.
+      function index() {
+        if (!tileIndex || tileIndex.fold!==fold) {
+          const groups=Array.from(pane.querySelectorAll('.hl-g'),g=>({
+            g, tiles:Array.from(g.querySelectorAll('.hl-app'),b=>({b,name:b.textContent,key:fold(b.getAttribute('data-n'))}))
+          }));
+          tileIndex={fold,groups};
+        }
+        return tileIndex.groups;
+      }
       var empty = pane.querySelector('.hl-none');
       var composing = false, turn = 0;
       function paint(q,spell) {
         var any=false;
-        for(const {g,tiles} of groups){
+        for(const {g,tiles} of index()){
           var shown=false;
           for(const {b,name,key} of tiles){
             var on=!q || key.includes(q) || !!spell?.(name);
@@ -707,8 +722,7 @@
       // has no user input to preserve and can be rebuilt from the launcher.
       if (pane.hidden && pane.firstChild &&
           (window.WarmthFluid?.policy?.lowMemory || navigator.deviceMemory<=2)) {
-        pane.replaceChildren();
-        lastLayout=null;
+        clearTiles();
       }
     }
     function finishClose() {
@@ -727,8 +741,7 @@
     W.onOwnerChange(function () {
       suspend();
       returnFocus=false;
-      pane.replaceChildren();
-      lastLayout=null;
+      clearTiles();
     });
     W.onVisibility(function (show) { if (!show) suspend(); });
     window.addEventListener('wos:fluid',trimTiles);
@@ -830,13 +843,13 @@
       '.hl-q input::placeholder{color:var(--wk-ink-3)}.hl-q input::-webkit-search-cancel-button{display:none}',
       '.hl-close{flex:none;min-height:44px;min-width:44px;border:0;background:none;color:var(--wk-acc);font:500 15px/1 var(--wk-sans);padding:8px 2px;cursor:pointer}',
       '.hl-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:8px -20px 0;padding:0 20px 24px;scrollbar-width:none}.hl-scroll::-webkit-scrollbar{display:none}',
-      '.hl-g{margin-top:16px;padding:14px 8px 8px;border-radius:24px;background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}',
+      '.hl-g{margin-top:16px;padding:14px 8px 8px;border-radius:24px;background:var(--wk-surface);outline:1px solid var(--wk-line);outline-offset:-1px}',
       '.hl-g h4{margin:2px 0 10px 12px;font:600 15px/1.3 var(--wk-serif);letter-spacing:.04em;color:var(--wk-ink)}',
       '.hl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 0}',
       '.hl-app{display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 0 8px;border:0;background:none;color:var(--wk-ink);cursor:pointer;border-radius:16px}',
       '.hl-app:active{background:var(--wk-surface-2)}',
       '.hl-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink-2);',
-      ' background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line),0 6px 14px -10px var(--hsc,rgba(40,60,90,.35))}',
+      ' background:var(--wk-surface-solid);outline:1px solid var(--wk-line);outline-offset:-1px}',
       '.hl-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}',
       '.hl-app b{max-width:78px;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.hl-app[hidden],.hl-g[hidden]{display:none}',

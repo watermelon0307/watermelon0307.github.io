@@ -3602,7 +3602,7 @@ function ywPageMatch(value,needle) {
 function ywPreviewTest(value,needle) {
   if (value.includes("\x01")) return 1;
   const text=ywSearchFold(value);
-  if (text.includes(needle)) return 1;
+  if (needle && text.includes(needle)) return 1;
   const format=globalThis.WarmthSearch?.blocks;
   if (value.includes("\x02") || !format?.addText || format.format!==1) return 0;
   const bits=new Uint32Array(format.WORDS);
@@ -3674,6 +3674,7 @@ class FIA {
   installSearch() {
     this.db.create_function("yw_fold", ywSearchFold);
     this.db.create_function("yw_page_match", ywPageMatch);
+    this.db.create_function("yw_inbox_page", ywInboxPage);
     this.db.create_function("yw_inbox_text", ywInboxText);
     this.db.create_function("yw_preview_test",ywPreviewTest);
   }
@@ -3892,6 +3893,16 @@ class FIA {
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) {
       ++this.listRevision;
       this.previewPages?.release();
+      // One notification per active search. Writes elsewhere may not emit
+      // a chat event. Detach first so re-entry cannot notify the next query.
+      if (this.inboxObservers?.size) {
+        const active=this.inboxObservers;
+        this.inboxObservers=null;
+        queueMicrotask(()=>{
+          for (const invalidate of active) { try { invalidate(); } catch {} }
+          active.clear();
+        });
+      }
     }
     if (this.recallWatch && (!sql || /\b(conversations|messages|turns|rollback|attach|detach|vacuum|memories|memory_inputs)\b/i.test(sql))) {
       try { this.noteRecallWrite(sql,values); } catch { this.recallWatch=null; }
@@ -39286,13 +39297,8 @@ async function ywToolHistory(e,c) {
   const needle=q&&ywSearchFold(q);
   return c.json({rows:rows.map(ywExcerptText).filter(row=>row.text&&(!needle||ywSearchFold(row.text).includes(needle)))});
 }
-// Read-only drawer lookup. The caller supplies a bounded subset of direct
-// rooms, never a SQL clause or a profile. Pin the same file, role directory
-// and message revision across every yield, including deferred imports.
-async function ywChatPreviews(ctx,c) {
-  c.header("Cache-Control","private, no-store");
-  if (!window.WarmthOS?.chatPreviewsOpen) return c.json({error:"chat_not_open"},403);
-  const signal=c.req.raw.signal,db=ctx.db,owner=db.raw;
+function ywPreviewAccess(ctx,signal) {
+  const db=ctx.db,owner=db.raw;
   const scope=ywEditScope(ctx),epoch=owner.chatSearchEpoch;
   const revision=owner.listRevision,messages=owner.messageRevision;
   const current=()=>!signal.aborted && scope && db===ctx.db && owner===db.raw &&
@@ -39300,6 +39306,116 @@ async function ywChatPreviews(ctx,c) {
     window.WarmthOS?.chatPreviewsOpen && !window.YWPhoneAgent?.locked && epoch===owner.chatSearchEpoch &&
     revision===owner.listRevision && messages===owner.messageRevision &&
     scope===ywEditScope(ctx) && ywBurstCurrent(ctx);
+  return {db,revision,current};
+}
+// Keep authorization live until the excerpts are removed from the screen.
+// No text, query parameters or row identifiers are sent to the observer.
+function ywWatchInbox(signal,changed) {
+  const ctx=globalThis.YWVecMemApp;
+  if (!ctx?.db || !signal || signal.aborted || typeof changed!=="function") return;
+  const {db,current}=ywPreviewAccess(ctx,signal);
+  if (!current()) return;
+  const observers=db.raw.inboxObservers??=new Set();
+  observers.add(changed);
+  signal.addEventListener("abort",()=>observers.delete(changed),{once:true});
+}
+function ywMessageVisibility(conversation,visibleOnly,reader,channel,filter,day,after,until) {
+  const meta=ywSearchMeta;
+  const batch=channel?.batch;
+  const where = [batch?"m.conversation_id=r.id":"m.conversation_id=?", "m.deleted_at IS NULL", "(m.turn_id IS NULL OR m.variant=t.active_variant)",
+    `CASE WHEN m.meta IS NULL OR m.meta='{}' THEN 1 WHEN json_valid(m.meta) THEN
+      json_type(m.meta)='object' AND COALESCE(json_extract(m.meta,'$.recalled'),0) IN (0,'')
+      ${visibleOnly?"AND COALESCE(json_extract(m.meta,'$.hidden'),0) IN (0,'')":""} ELSE 0 END`];
+  const bindings = [conversation];
+  const access=reader || channel;
+  if(access) {
+    where.push(batch?"m.created_at>r.seal":"m.created_at>?",
+      batch?"m.sender IN ('user',r.actor)":"m.sender IN ('user',?)", "(m.turn_id IS NULL OR t.conversation_id=m.conversation_id)");
+    bindings.push(access.seal,access.actor);
+  }
+  const inbox=channel?.inbox;
+  const line=inbox && "CASE WHEN m.kind='text' AND (m.meta IS NULL OR m.meta='{}') THEN m.content ELSE yw_inbox_text(m.kind,m.content,m.meta) END";
+  where.push(inbox ? "m.kind IN ('text','voice','image','sticker','action')" :
+    filter || (day ? "m.kind IN ('text','voice','image')" : "m.kind IN ('text','voice')"));
+  if (day) {
+    where.push("m.created_at>=? AND m.created_at<?");
+    bindings.push(after,until);
+  }
+  return {meta,where,bindings,inbox,line};
+}
+
+// The inbox only needs three excerpts and whether to show “50+”. Keep
+// the ordered, permission-filtered rows inside this SQLite callback.
+function ywInboxPage(value,needle,remember) {
+  const rows=[];
+  let amount=0;
+  try {
+    const entries=JSON.parse(value);
+    for (const [id,sender,createdAt,line] of entries) {
+      if (typeof line!=="string" || line.includes("\0") || typeof id!=="string" || id.includes("\0")) return null;
+      if (!ywSearchFold(line).includes(needle)) continue;
+      if (amount<3) rows.push({id,sender,createdAt,...window.WarmthSearch.excerpt(line,needle)});
+      if (++amount===51) break;
+    }
+    if (!amount && remember) {
+      const proof=ywPreviewTest(entries.map(row=>row[3]).join("\n"),"");
+      if (proof instanceof Uint8Array) return proof;
+    }
+    return JSON.stringify({rows,amount});
+  } catch { return null; }
+}
+
+// Read only while the inbox search field is in use. Store no queries or
+// original text. A normal search does not wait for this optional preparation.
+async function ywPrepareInbox(pairs,signal) {
+  const ctx=globalThis.YWVecMemApp;
+  if (!ctx?.db || ctx.cfg?.appPassword || !signal || signal.aborted || !Array.isArray(pairs) ||
+      !pairs.length || pairs.length>32) return;
+  const {db,current:authorized}=ywPreviewAccess(ctx,signal);
+  const current=()=>authorized() && !document.hidden && !window.YWDevice?.privacy?.paused && !navigator.connection?.saveData &&
+    document.activeElement?.contentDocument?.activeElement?.id==="wx-q" &&
+    !(navigator.deviceMemory<=2) && window.WarmthFluid?.policy?.preload===true;
+  try {
+    if (!current()) return;
+    const catalog=await window.WarmthSearch?.catalog?.();
+    if (!current() || !catalog?.previewChannels || !catalog.previewDirectory) return;
+    const rooms=catalog.previewChannels(db,pairs,ctx.now().getTime());
+    const allowed=[];
+    for (const [id,actor] of pairs) {
+      const room=rooms.get(id);
+      if (room?.actor.id===actor) allowed.push([id,room.seal]);
+    }
+    // Bound both the number of index probes and the duration of a slice.
+    // Only inspect the selected rooms after checking role and membership.
+    for (let offset=0;offset<allowed.length;offset+=8) {
+      if (offset) await window.WarmthSearch.nextTask();
+      if (!current()) return;
+      const row=db.get(`SELECT json_extract(ids.value,'$[0]') AS id FROM json_each(?) AS ids
+        WHERE EXISTS (SELECT 1 FROM messages
+          WHERE conversation_id=json_extract(ids.value,'$[0]') AND created_at>json_extract(ids.value,'$[1]')
+          LIMIT 1 OFFSET 4095)
+        LIMIT 1`,JSON.stringify(allowed.slice(offset,offset+8)));
+      if (!row) continue;
+      const conversation=row.id, room=rooms.get(conversation), actor=room.actor.id;
+      const {preparePreviews}=await import("./os/chat-search-index.mjs");
+      if (!current() || !preparePreviews) return;
+      const channel={actor,seal:room.seal,inbox:true};
+      const {line,where,bindings}=ywMessageVisibility(conversation,true,null,channel);
+      await preparePreviews(db,conversation,{bindings,stopAt:room.seal,
+        preview:{actor,grouped:true,current,body:line,eligible:where.join(" AND "),
+          directory:catalog.previewDirectory(db.raw,current)}});
+      return;
+    }
+  } catch { /* Unavailable or older modules never disable direct search. */ }
+}
+// Read-only drawer lookup. The caller supplies a bounded subset of direct
+// rooms, never a SQL clause or a profile. Pin the same file, role directory
+// and message revision across every yield, including deferred imports.
+async function ywChatPreviews(ctx,c) {
+  c.header("Cache-Control","private, no-store");
+  if (!window.WarmthOS?.chatPreviewsOpen) return c.json({error:"chat_not_open"},403);
+  const signal=c.req.raw.signal;
+  const {db,revision,current}=ywPreviewAccess(ctx,signal);
   const changed=()=>c.json({error:"search_changed"},signal.aborted?499:409);
   if (!current()) return changed();
   try {
@@ -39312,6 +39428,11 @@ async function ywChatPreviews(ctx,c) {
     const result=await catalog.chatPreviews({
       db, input, current, now:ctx.now().getTime(), kinds:ywSearchKinds,
       yieldTask:window.WarmthSearch.nextTask,
+      batch:q=>{
+        const needle=ywSearchFold(Array.from(q.trim()).slice(0,ctx.data.tuning.keepsakes.searchMaxQuery).join(""));
+        const {line,where}=ywMessageVisibility(null,true,null,{inbox:true,batch:true});
+        return {needle,line,where};
+      },
       read:(id,channel,query)=>ywSearchMessages(ctx,id,{raw:c.req.raw,query},null,{...channel,current,inbox:input.v===2,expanded:input.expand===true})
     });
     return current()?c.json({...result,revision}):changed();
@@ -39333,25 +39454,7 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
   const visibleOnly = req.query("visibleOnly")==="1";
   // Old imports can contain broken JSON. Guard the JSON functions themselves,
   // since SQLite is free to evaluate independent WHERE clauses in any order.
-  const meta=ywSearchMeta;
-  const where = ["m.conversation_id=?", "m.deleted_at IS NULL", "(m.turn_id IS NULL OR m.variant=t.active_variant)",
-    `CASE WHEN m.meta IS NULL OR m.meta='{}' THEN 1 WHEN json_valid(m.meta) THEN
-      json_type(m.meta)='object' AND COALESCE(json_extract(m.meta,'$.recalled'),0) IN (0,'')
-      ${visibleOnly?"AND COALESCE(json_extract(m.meta,'$.hidden'),0) IN (0,'')":""} ELSE 0 END`];
-  const bindings = [conversation];
-  const access=reader || channel;
-  if(access) {
-    where.push("m.created_at>?", "m.sender IN ('user',?)", "(m.turn_id IS NULL OR t.conversation_id=m.conversation_id)");
-    bindings.push(access.seal,access.actor);
-  }
-  const inbox=channel?.inbox;
-  const line=inbox && "CASE WHEN m.kind='text' AND (m.meta IS NULL OR m.meta='{}') THEN m.content ELSE yw_inbox_text(m.kind,m.content,m.meta) END";
-  where.push(inbox ? "m.kind IN ('text','voice','image','sticker','action')" :
-    filter || (day ? "m.kind IN ('text','voice','image')" : "m.kind IN ('text','voice')"));
-  if (day) {
-    where.push("m.created_at>=? AND m.created_at<?");
-    bindings.push(after,until);
-  }
+  const {meta,where,bindings,inbox,line}=ywMessageVisibility(conversation,visibleOnly,reader,channel,filter,day,after,until);
   let preview;
   const includeCaption = !!(filter || day);
   if (needle) {
@@ -39359,7 +39462,8 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
     const body=line || `m.content${caption} || ' ' || COALESCE(json_extract(${meta},'$.sub'),'')`;
     const match=`instr(yw_fold(${body}),?) > 0`;
     if (channel && !day && !filter)
-      preview={eligible:where.join(" AND "),body,match,grouped:!!inbox,actor:channel.actor,current:channel.current};
+      preview={eligible:where.join(" AND "),body,match,grouped:!!inbox,actor:channel.actor,
+        current:channel.current,directory:channel.directory};
     where.push(match);
     bindings.push(needle);
   }
@@ -47838,8 +47942,27 @@ const _A = { get: () => Cs, set: gr, async load(keepLocal=false) {
     $x.delete(e);
   };
 } }, HsA = "yw_fx", _sA = "yw_ui";
-// 別的畫面（os/me-avatar.js：主畫面「你和 TA」、聊天室點自己的頭像）直接改了 /api/user 的頭像：重讀一次開機資料，免得之後存「我的資料」時用舊的頭像蓋回去
-window.addEventListener("yw-user-changed", () => { Cs.boot && _A.load(); });
+// 編輯頭像或顯示名稱時只同步已寫入本機的三個欄位。事件沒有資料權限，
+// 不從 detail 取值，也不為了刷新頭像重新初始化完整桌面與來電狀態。
+let ywProfilePending=false;
+window.addEventListener("yw-user-changed", () => {
+  if (ywProfilePending || !Cs.boot || Cs.needLogin) return;
+  const owner=ywSessionOwner(), file=ywFileEpoch, ctx=globalThis.YWVecMemApp;
+  ywProfilePending=true;
+  queueMicrotask(()=>{
+    ywProfilePending=false;
+    if (file!==ywFileEpoch || !ywBootOwnerMatches(owner) || gF || ywRestoreTransaction ||
+        ctx!==globalThis.YWVecMemApp || !Cs.boot || Cs.needLogin) return;
+    const user=Cs.boot.user;
+    if (!user?.onboarded || !ctx?.db) return void _A.load();
+    let profile;
+    try { profile=ot(ctx.db); }
+    catch { return void _A.load(true); }
+    const {name,nickname,avatar}=profile;
+    if (user.name===name && user.nickname===nickname && user.avatar===avatar) return;
+    gr({boot:{...Cs.boot,user:{...user,name,nickname,avatar}}});
+  });
+});
 function FjA() {
   try {
     return Eu(localStorage.getItem(_sA));
@@ -48666,7 +48789,11 @@ function lKA(e, A, raw) {
       const c=request(B,C,E);
       // Bulk manual insertions use the existing 200ms dirty timer. Normal sends
       // still request an immediate snapshot, with at most one background write in flight.
-      if (E !== "GET" && E !== "HEAD" && B!=="/api/core/find" && B!=="/api/chat/previews" && !/^\/api\/conversations\/[^/]+\/insert(?:\?|$)/.test(B)) c.then(ywAutoSave, ywAutoSave);
+      if (E !== "GET" && E !== "HEAD" && B!=="/api/core/find" && B!=="/api/chat/previews") {
+        ++ywUpdateWrites;
+        c.then(ywEndWrite,ywEndWrite);
+        if (!/^\/api\/conversations\/[^/]+\/insert(?:\?|$)/.test(B)) c.then(ywAutoSave, ywAutoSave);
+      }
       return c;
     }
     if (B.startsWith("/uploads/")) {
@@ -49469,8 +49596,28 @@ function ywMergeAccess() {
   }
   return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,fromLibrary,fromBoards,watchHistory};
 }
+// An explicit update must not depend on pagehide getting enough time
+// to finish a write. Keep the same session, writer and file generation
+// through the last synchronous check immediately before location.reload().
+let ywUpdateWrites = 0;
+function ywEndWrite() { --ywUpdateWrites; }
+async function ywPrepareUpdate(current) {
+  const owner=ywSessionOwner(), file=ywFileEpoch, db=JE;
+  const canSave=()=>current() && !!owner && !!db && db===JE && file===ywFileEpoch &&
+    owner===ywSessionOwner() && globalThis.YWIdn?.isCurrent?.()!==false &&
+    ywLoadOk && !ywDisconnected && !gF && !ywRestoreTransaction &&
+    globalThis.ywLock?.writable?.()!==false && !globalThis.ywLock?.draining?.() &&
+    !globalThis.__ywGen?.size && !ywUpdateWrites && !ywMediaWrites.size &&
+    ![...DD].some(handle=>handle.inTx);
+  const clean=()=>!ywSaving.size && ![...DD].some(handle=>handle.changed || handle.pendingSave || handle.saveFailed);
+  for (let round=0;round<8 && canSave();round++) {
+    await bD();
+    if (clean()) return ()=>canSave() && clean();
+  }
+  return null;
+}
 function uKA() {
-  window.__yuwenLocal = { chatPreviews:1, inboxPreviews:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { prepareUpdate: ywPrepareUpdate, prepareInbox:ywPrepareInbox, watchInbox:ywWatchInbox, chatPreviews:1, inboxPreviews:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     // Restoring files stops the old writer before its IndexedDB commit.
     // visibilitychange during reload must not push this retired session.
     return ywLoadOk && !ywDisconnected && !gF && !ywRestoreTransaction;

@@ -158,6 +158,13 @@
     app.save = save;
     function flush() { if (app.H && app.H.dirty()) save(); }
     doc.addEventListener('visibilitychange', function () { if (doc.hidden) flush(); });
+    doc.addEventListener('wos:before-update', function (e) {
+      // The debounced project write is asynchronous. A requested page
+      // update must wait for a real commit, including prior failed saves.
+      try {
+        if (saving || (app.H && (app.H.dirty() || S().mode() === 'memory'))) e.preventDefault();
+      } catch (_) { e.preventDefault(); }
+    });
     root.addEventListener('pagehide', flush);
     root.addEventListener('beforeunload', function (e) { if (app.H && app.H.dirty()) { flush(); e.preventDefault(); e.returnValue = ''; } });
 

@@ -1875,7 +1875,18 @@
   // 最近關掉的 App 先留著（藏起來、不畫），再打開就直接接著用，不用重新載入；四分鐘沒用就收掉。
   // 留幾個看記憶體：瀏覽器說這台有 8 GB 以上留 4 個、4 GB 留 3 個，其他（包括 iPhone，不告訴網頁記憶體大小）照舊留 2 個
   const WARM_MAX = (() => { let m = 0; try { m = Number(navigator.deviceMemory) || 0; } catch { m = 0; } return m >= 8 ? 4 : m >= 4 ? 3 : 2; })();
-  const warm = new Map();
+  // A second deep link may target a different record in the same app.
+  // Normally only the latest instance is retained. Give an editor that
+  // could not save its own slot until it can be checkpointed or reopened.
+  const warm = new Set();
+  function parked(page,url) {
+    let latest, exact;
+    for (const w of warm) if (w.page===page) {
+      latest=w;
+      if (w.url===url) exact=w;
+    }
+    return exact || latest;
+  }
   // 只有真的重開過才多保留。大容量快取依這次建立畫面的花費分級，每 150 ms
   // 給一次機會，最多三次。小容量仍只給一次，省電模式永遠保留最後一個。
   function revisited(w) {
@@ -1895,18 +1906,18 @@
       ? Math.min(3, Math.max(1, Math.ceil(w.loadMs / 150))) : 1;
     return w;
   }
-  function evictionKey(cap, newest) {
+  function evictionCandidate(cap, newest) {
     let victim = null, least = Infinity;
     const weigh = cap > 2;
-    for (const [key, candidate] of warm) {
+    for (const candidate of warm) {
       if (keepsAlive(candidate)) continue;
-      if (cap === 1) return key;
-      if (candidate === newest) return victim ?? key;
-      if (!candidate.chances) return key;
+      if (cap === 1) return candidate;
+      if (candidate === newest) return victim ?? candidate;
+      if (!candidate.chances) return candidate;
       // 先收回未曾重用或已用完保留次數的視窗。其餘優先釋放重建較快的，
       // 同級時仍按上次使用順序，偶發的長延遲不能一直佔住位置。
       const cost = weigh ? Math.round(Math.min(candidate.loadMs, 2000) / 20) : 0;
-      if (cost < least) { least = cost; victim = key; }
+      if (cost < least) { least = cost; victim = candidate; }
       candidate.chances = weigh ? candidate.chances - 1 : 0;
     }
     return victim;
@@ -1925,15 +1936,22 @@
   function park(w) {
     if (!w || w === wins[0]) return;
     if (NO_WARM.has(w.page) || !w.ready || w.unloaded || needsRetry(w)) { removeWin(w); return; }
-    const old = warm.get(w.page);
-    if (old && old !== w) { warm.delete(w.page); removeWin(old); }
+    for (const old of warm) {
+      if (old!==w && old.page===w.page && !keepsAlive(old)) {
+        warm.delete(old); removeWin(old);
+      }
+    }
     resetWin(w);
     setParkedInput(w, true);
     w.el.classList.remove("top", "lift"); w.el.classList.add("hid", "warm"); w.el.style.visibility = "";
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:park")); } catch { /* 略過 */ }   // 讓畫面停掉還在播的聲音
-    warm.delete(w.page); warm.set(w.page, w);
+    warm.delete(w); warm.add(w);
     clearTimeout(w.warmT);
-    const expire = () => { if (warm.get(w.page) !== w) return; if (keepsAlive(w)) { w.warmT = setTimeout(expire, 60000); return; } warm.delete(w.page); removeWin(w); recentsChanged(); };
+    const expire = () => {
+      if (!warm.has(w)) return;
+      if (keepsAlive(w)) { w.warmT = setTimeout(expire, 60000); return; }
+      warm.delete(w); removeWin(w); recentsChanged();
+    };
     w.warmT = setTimeout(expire, 240000);
     // 太多留著的畫面：先收最久沒用的，但正在背景放歌的（一起聽）不收，歌才不會斷
     trimWarm(w);
@@ -1946,9 +1964,9 @@
   function trimWarm(w) {
     const cap = warmLimit();
     while (warm.size > cap) {
-      const k = evictionKey(cap, w);
-      if (k == null) break;
-      const v = warm.get(k); warm.delete(k); removeWin(v);
+      const v = evictionCandidate(cap, w);
+      if (!v) break;
+      warm.delete(v); removeWin(v);
     }
   }
   // A stricter limit also applies to already parked documents. Use the
@@ -1959,10 +1977,20 @@
     recentsChanged();
   });
   // 畫面自己說「我在背景還有事（例如正在放歌）」：window.__wosKeep() 回 true 就先不收
-  function keepsAlive(w) { try { const f = w && !w.unloaded && w.frame.contentWindow; return !!(f && typeof f.__wosKeep === "function" && f.__wosKeep()); } catch { return false; } }
-  // Reopening the exact same document during the closing grace period should
-  // not evict another cached window or invalidate its layout via display:none.
-  // Preserve both lifecycle events so audio, drafts and callbacks still settle.
+  // Reuse the explicit save checkpoint. Do not fire beforeunload to size
+  // the cache: teardown listeners can stop a live recording or subscription.
+  function canCheckpoint(f,reason) {
+    return f.document.dispatchEvent(new f.CustomEvent("wos:before-update",{
+      cancelable:true,detail:{reason}
+    }));
+  }
+  function keepsAlive(w) {
+    if (!w || w.unloaded) return false;
+    try {
+      const f=w.frame.contentWindow;
+      return !!f && (!!f.__wosKeep?.() || (w.ready && !canCheckpoint(f,"eviction")));
+    } catch { return true; }
+  }
   const closing = new Map();
   function parkAfterTransition(w) {
     const finish = (resume = false) => {
@@ -2001,19 +2029,23 @@
   function reusableLink(w,url) {
     return !url || routeTab(w,url) || w.url===url;
   }
-  function unpark(page, url) {
+  function unpark(page, url, target) {
     for (const [pending, finish] of closing) {
+      if (target) break;
       if (pending.page !== page) continue;
       if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && !needsRetry(pending) && reusableLink(pending,url)) {
         const resumed=finish(true);
         if (resumed) return revisited(resumed);
       } else finish();
     }
-    const w = warm.get(page);
-    if (!w) return null;
-    warm.delete(page);
+    const w = target || parked(page,url);
+    if (!w || !warm.has(w)) return null;
+    if (w.unloaded || needsRetry(w) || !reusableLink(w,url)) {
+      if (!keepsAlive(w)) { warm.delete(w); removeWin(w); }
+      return null;
+    }
+    warm.delete(w);
     clearTimeout(w.warmT);
-    if (w.unloaded || needsRetry(w) || !reusableLink(w,url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
     setParkedInput(w, false);
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
@@ -3193,7 +3225,7 @@
   const swId = (w) => { let id = swIds.get(w); if (!id) { id = "w" + (++swSeq); swIds.set(w, id); } return id; };
   function recentWindows() {
     const front = topW(), list = wins.slice(1);
-    for (const w of warm.values()) if (!list.includes(w)) list.push(w);
+    for (const w of warm) if (!list.includes(w)) list.push(w);
     return list.sort((a, b) => (b === front) - (a === front) || (b.usedAt || 0) - (a.usedAt || 0));
   }
   const byId = (id) => recentWindows().find((w) => swIds.get(w) === id) || null;
@@ -3223,7 +3255,7 @@
   }
   function windowState(w) {
     if (w === topW()) return "current";
-    if (warm.get(w.page) === w) return "warm";
+    if (warm.has(w)) return "warm";
     return w.unloaded ? "paused" : "open";
   }
   function switcherEntries() {
@@ -3236,7 +3268,7 @@
     if (!w || busy || !visible) return false;
     if (w === topW()) return true;
     if (wins.includes(w)) { switchRecent(w); return topW() === w; }
-    const cur = topW(), got = unpark(w.page, w.url);
+    const cur = topW(), got = unpark(w.page, w.url, w);
     if (!got) return false;
     setCover(got, false);
     got.el.classList.remove("hid", "pre");
@@ -3257,11 +3289,26 @@
       if (!w.ready || !f || !f.document) return 'busy';
       const ev = new f.Event('beforeunload', { cancelable: true });
       f.dispatchEvent(ev);
-      if (ev.defaultPrevented) return 'draft';
+      if (ev.defaultPrevented || !canCheckpoint(f,"close")) return 'draft';
       return f.__wosKeep?.() ? 'busy' : '';
     } catch { return 'busy'; }
   }
   function unsavedOf(id) { return leavingRisk(byId(id)); }
+  // Use an opt-in checkpoint, never a synthetic beforeunload. Cached
+  // composers can hold edits too. No draft content crosses the frame.
+  function readyForUpdate() {
+    try {
+      // A closing app is out of the navigation stack for one transition
+      // before it reaches the cache. Its draft still belongs to this tab.
+      for (const w of [wins[0],...recentWindows(),...closing.keys()]) {
+        if (w?.unloaded) continue;
+        const f=w?.frame?.contentWindow;
+        if (!w?.ready || !f?.document) return false;
+        if (!canCheckpoint(f,"update") || f.__wosKeep?.()) return false;
+      }
+      return true;
+    } catch { return false; }
+  }
   // 批次關閉採保守清單，未確認生命週期的頁面（特別是通訊、遊戲與編輯器）只允許個別處理。
   const batchPages = new Set(['Album', 'Clock', 'Favorites', 'Flow', 'Gallery', 'Guide', 'Help',
     'Library', 'Me', 'Modules', 'Music', 'Notes', 'Photos', 'Settings']);
@@ -3301,8 +3348,8 @@
   function closeById(id) {
     const w = byId(id);
     if (!w || busy || swGuarded.has(w)) return false;
-    if (warm.get(w.page) === w) {
-      warm.delete(w.page); clearTimeout(w.warmT); removeWin(w); recentsChanged();
+    if (warm.delete(w)) {
+      removeWin(w); recentsChanged();
       return true;
     }
     const i = wins.indexOf(w);
@@ -3315,10 +3362,10 @@
     return true;
   }
   // 手機的工作區清單：和布局對話框同一份（loadDesktops），背景保留中的視窗也算還開著
-  const liveWin = (w) => !!w && (wins.includes(w) || warm.get(w.page) === w);
+  const liveWin = (w) => !!w && (wins.includes(w) || warm.has(w));
   function phoneDesktops() {
     loadDesktops(desktopOwner(), liveWin);
-    const openable = (p) => !!p && (wins.some((w) => w.page === p) || warm.has(p) || deskable(p));
+    const openable = (p) => !!p && (wins.some((w) => w.page === p) || parked(p) || deskable(p));
     return [...desktops].map(([name, state]) => ({
       name, saved: !!state.persistent,
       apps: state.items.map((i) => nameOf(i.page || i.win?.page)),
@@ -3372,14 +3419,14 @@
     const open = wins.slice(1).find((w) => w === focus.win) || wins.slice(1).find((w) => w.page === page);
     if (open) switchRecent(open);
     else {
-      const kept = warm.get(page);
+      const kept = parked(page);
       if (!kept && !deskable(page)) return false;
       await push(page, kept ? kept.url : urlOf(page));
     }
     if (topW()?.page !== page) return false;
     for (const item of state.items) {
       const p = pageOf(item);
-      if (!p || p === page || wins.some((w) => w.page === p) || warm.has(p)) continue;
+      if (!p || p === page || wins.some((w) => w.page === p) || parked(p)) continue;
       if (!deskable(p) || !(await preloadWarm(p))) phoneSkipped.push(nameOf(p));
     }
     return true;
@@ -3393,9 +3440,9 @@
     layer.appendChild(w.el);
     hideWin(w);
     const ok = await waitReady(w, 8000);
-    if (!ok || !visible || wins.some((x) => x.page === page) || warm.has(page) || warm.size >= cap()) { removeWin(w); return false; }
+    if (!ok || !visible || wins.some((x) => x.page === page) || parked(page) || warm.size >= cap()) { removeWin(w); return false; }
     park(w);
-    return warm.get(page) === w;
+    return warm.has(w);
   }
   async function openSwitcher(from) {
     if (!visible || busy || !phoneWide() || switcherOpen()) return false;
@@ -4257,8 +4304,24 @@
 
     // 只有輕點能交給 Home 條下方的輸入框或按鈕。手指離開點按範圍後，繞回原點也不再是輕點。
     let h = null;
+    // A throttled main thread can dispatch the hold timer before a
+    // coalesced move or release. Let the next input sample reach the
+    // bar before committing either long-press action.
+    const deferHold = (s, run, ms) => {
+      s.hold = setTimeout(() => {
+        s.holdFrame = requestAnimationFrame(() => {
+          s.holdFrame = 0;
+          run();
+        });
+      }, ms);
+    };
+    const dropHold = (s) => {
+      clearTimeout(s.hold); s.hold = 0;
+      if (s.holdFrame) cancelAnimationFrame(s.holdFrame);
+      s.holdFrame = 0;
+    };
     const stopHold = (s) => {
-      clearTimeout(s.hold); clearTimeout(s.hint); s.hold = 0;
+      dropHold(s); clearTimeout(s.hint);
       bar.classList.remove("wos-hold");
     };
     const activeBar = () => visible && !document.hidden && canGrab(w) && !switcherOpen();
@@ -4291,10 +4354,10 @@
     const pauseLift = (s, x, dy) => {
       if (!s.phone) return;
       if (s.hold && dy >= 62 && Math.abs(dy - s.anchorY) < 9 && Math.abs(x - s.anchorX) < 9) return;
-      clearTimeout(s.hold); s.hold = 0;
+      dropHold(s);
       if (dy < 62 || Math.abs(x - s.x0) > dy) return;
       s.anchorX = x; s.anchorY = dy;
-      s.hold = setTimeout(() => {
+      deferHold(s, () => {
         if (h !== s || !s.on || lift?.w !== w || busy !== 1 || queued || !visible || document.hidden ||
             w !== topW() || !phoneWide() || s.owner !== desktopOwner()) return;
         endPress();
@@ -4325,7 +4388,7 @@
           bar.classList.add("wos-hold");
           if (mayWarmSwitcher()) loadSwitcher();
         }, 140);
-        s.hold = setTimeout(() => {
+        deferHold(s, () => {
           if (h !== s || s.axis) return;
           endPress();
           if (!activeBar()) return;
@@ -5880,10 +5943,13 @@
     window.WarmthToolbox ||= chatPanel("chat-tools","擴充工具");
     window.WarmthChatHUDView ||= chatPanel("chat-hud","對話浮窗");
   }
+  let requestUpdate;
   window.WarmthOS = Object.freeze({
+    checkUpdate:()=>requestUpdate?.(),
     version: "1.1.0",
     rev: 2,   // 外殼的世代：os/bridge.js 看到比這個舊的外殼，會整頁重新整理一次（留著的舊分頁自己換新版）
     music,
+    readyForUpdate,
     fetch: (input, init) => window.fetch(input, init),
     subscribe,
     nav,
@@ -5918,7 +5984,7 @@
     // Only an actual app window may enter a user-initiated local sample.
     // Never put a custom label, frame title or URL in the results.
     diagnosticApp(frame) {
-      const w = wins.find(x=>x.frame===frame) || warm.get(frame.closest('.wos-win')?.dataset.page);
+      const w = wins.find(x=>x.frame===frame) || [...warm].find(x=>x.frame===frame);
       if (!w || w.frame!==frame || w.unloaded) return null;
       return Object.prototype.hasOwnProperty.call(NAMES,w.page) ? NAMES[w.page] : '其他應用';
     },
@@ -6103,12 +6169,16 @@
       pending = null;
       request?.abort();
     }
+    let baseline="", hourly=null;
+    const busyNow=()=>/^#\/call\//.test(location.hash) || document.documentElement.classList.contains("wos-oncall");
     async function newest(signal) {
       try {
-        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", mode: "same-origin", redirect: "error", credentials: "same-origin", signal });
-        const t = r.ok ? Date.parse(r.headers.get("last-modified") || "") : NaN;
-        return Number.isFinite(t) ? t : 0;
-      } catch { return 0; }
+        const r=await window.fetch(location.pathname,{method:"HEAD",cache:"no-store",mode:"same-origin",
+          redirect:"error",credentials:"same-origin",signal});
+        if (!r.ok) return;
+        const stamp=r.headers.get("last-modified") || "";
+        return {time:Date.parse(stamp) || 0, tag:r.headers.get("etag") || ""};
+      } catch { /* Offline or aborted. Never replace a working local copy. */ }
     }
     // The response can arrive well after opening another OS app or
     // typing in a child frame. Only replace a freshly opened idle Home.
@@ -6117,15 +6187,116 @@
         window.WarmthOS?.homeReady && window.WarmthOS.visible && window.WarmthOS.depth === 0 &&
         !document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus');
     }
+    // An idle startup with a freshly initialized database may still be
+    // writing its first snapshot. Timeout or input downgrades to a prompt.
+    async function automatic(job,time) {
+      const local=window.__yuwenLocal;
+      const active=()=>pending===job && !job.signal.aborted && available() && !busyNow() &&
+        local===window.__yuwenLocal && untouchedHome();
+      let timer;
+      try {
+        if (!time || !active() || sessionStorage.getItem(KEY)===String(time) || !readyForUpdate()) return false;
+        const deadline=new Promise(resolve=>{ timer=setTimeout(()=>resolve(null),8000); });
+        const confirmed=await Promise.race([local.prepareUpdate(active),deadline]);
+        if (!confirmed) return false;
+        return ()=>{
+          try {
+            if (!active() || !readyForUpdate() || !confirmed()) return false;
+            sessionStorage.setItem(KEY,String(time));
+            return true;
+          } catch { return false; }
+        };
+      } catch { return false; }
+      finally { clearTimeout(timer); }
+    }
+    function updateText() {
+      const lang=window.WarmthI18n?.lang?.() || document.documentElement.lang;
+      return ({
+        'zh-Hans':['余温已更新','刷新','暂不','正在保存…','请先完成通话或当前任务','请联网后再试','未能确认保存，请保留此页','重试','更新已暂停'],
+        en:['Update available','Reload','Later','Saving…','Finish your call or task first','Reconnect to update','Save unconfirmed. Keep this page open.','Retry','Update paused'],
+        ja:['更新があります','再読込','あとで','保存中…','通話や作業を終えてください','接続後に再試行してください','保存未確認です。この画面を残してください','再試行','更新を一時停止しました'],
+        ko:['업데이트가 있습니다','새로고침','나중에','저장 중…','통화나 작업을 먼저 마쳐 주세요','연결 후 다시 시도해 주세요','저장을 확인할 수 없어요. 이 창을 열어 두세요.','다시 시도','업데이트 일시 중지']
+      })[lang] || ['餘溫更新了','重新整理','稍後再說','儲存中…','請先結束通話或完成手上的工作','請連線後再試','尚未確認存檔，請保留此頁','重試','更新已暫停'];
+    }
     function showBar() {
-      if (bar) return;
-      bar = document.createElement("button");
-      bar.type = "button";
-      bar.setAttribute("role", "status");
-      bar.textContent = "餘溫更新了 · 點一下換新版";
-      bar.style.cssText = "position:fixed;z-index:10050;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);max-width:88vw;min-height:44px;padding:0 18px;border:0;border-radius:22px;font:600 14px/1.2 var(--wk-sans);color:var(--wk-btn-ink);background:var(--wk-btn);box-shadow:var(--wk-float-shadow);cursor:pointer";
-      bar.addEventListener("click", () => location.reload());
-      document.body.appendChild(bar);
+      if (bar || document.getElementById("yw-upd")) return;
+      clearInterval(hourly);
+      hourly=null;
+      var css = document.createElement("style");
+      css.textContent = "#yw-upd{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);z-index:10060;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);white-space:nowrap;min-height:54px;padding:0 5px 0 18px;border-radius:27px;" +
+        "font:600 14px/1.2 -apple-system,BlinkMacSystemFont,\"PingFang TC\",\"Noto Sans TC\",sans-serif;color:#EAF1FF;background:rgba(18,26,52,.82);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%);" +
+        "box-shadow:inset 0 0 0 1px rgba(190,215,255,.18),inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -18px rgba(0,0,0,.8);transform:translate(-50%,8px);opacity:0;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s}" +
+        "#yw-upd.on{transform:translate(-50%,0);opacity:1}#yw-upd button{min-height:44px;padding:0 16px;border:0;border-radius:22px;font:inherit;cursor:pointer}" +
+        "#yw-upd span{white-space:normal;overflow-wrap:anywhere;line-height:1.35}#yw-upd button{flex:none}#yw-upd .go:disabled{opacity:.6}#yw-upd .go{color:#07102B;background:#8FB8FF}#yw-upd .x{width:44px;padding:0;display:grid;place-items:center;background:transparent;color:#9AA9CF}#yw-upd .x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}" +
+        "#yw-upd button:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}@media (prefers-reduced-motion:reduce){#yw-upd{transition:opacity .16s;transform:translate(-50%,0)}}";
+      document.head.appendChild(css);
+      var el = bar = document.createElement("div");
+      el.id = "yw-upd";
+      el.innerHTML = "<span role='status'></span><button type=\"button\" class=\"go\">重新整理</button><button type=\"button\" class=\"x\" aria-label=\"先不要\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6.5 6.5l11 11M17.5 6.5l-11 11\"/></svg></button>";
+      const label=el.querySelector('span'), go=el.querySelector('.go'), later=el.querySelector('.x');
+      const [title,reload,notNow,saving,working,offline,failed,retry,paused]=updateText();
+      label.textContent=title;
+      go.textContent=reload;
+      later.setAttribute('aria-label',notNow);
+      let cancel=null, dismissed=false;
+      later.addEventListener("click",()=>{
+        dismissed=true;
+        cancel?.();
+        el.classList.remove("on");
+        setTimeout(()=>{el.remove();css.remove();},400);
+      });
+      go.addEventListener("click",async()=>{
+        if (dismissed || cancel || go.disabled) return;
+        const local=window.__yuwenLocal, from=location.href;
+        const front=topW(), docs=[document];
+        let stopped=false;
+        function done(message) {
+          if (stopped) return;
+          stopped=true;
+          clearTimeout(timer);
+          watch("removeEventListener");
+          cancel=null;
+          go.disabled=false;
+          go.textContent=retry;
+          label.textContent=message;
+        }
+        function stop() { done(paused); }
+        function changed(event) { if (!el.contains(event.target)) stop(); }
+        function watch(method) {
+          for (const name of ["pagehide","beforeunload","hashchange","popstate","offline"]) window[method](name,stop);
+          for (const name of ["visibilitychange","yw:owner-leaving","yw:writer-paused","yowen:logout","yw:guest-changed"])
+            document[method](name,stop);
+          for (const doc of docs) for (const name of interaction) doc[method](name,changed,true);
+        }
+        const current=()=>!stopped && !dismissed && el.isConnected && available() && !busyNow() &&
+          front===topW() && location.href===from && window.__yuwenLocal===local && navigator.onLine!==false;
+        // An abandoned or timed-out button click must never reload later.
+        const timer=setTimeout(()=>done(failed),10000);
+        cancel=stop;
+        // Input in a child frame doesn't bubble up to the shell. Stop a
+        // slow reload before a newly started edit can be interrupted.
+        try {
+          for (const w of [wins[0],...recentWindows(),...closing.keys()]) {
+            const doc=!w?.unloaded && w?.frame?.contentDocument;
+            if (doc) docs.push(doc);
+          }
+        } catch { return done(working); }
+        watch("addEventListener");
+        go.disabled=true;
+        label.textContent=saving;
+        try {
+          if (navigator.onLine===false) return done(offline);
+          if (!current() || !local?.prepareUpdate || !readyForUpdate()) return done(working);
+          const confirmed=await local.prepareUpdate(current);
+          if (!current() || !confirmed || !readyForUpdate() || !confirmed()) return done(working);
+          // No await between the last writer check and the browser navigation.
+          // A native beforeunload prompt can still be cancelled by the user.
+          done(paused);
+          location.reload();
+        } catch { done(failed); }
+      });
+      document.body.appendChild(el);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add("on"); }); });
     }
     async function check(atStart, canRetry = true) {
       if (pending || bar || closed || left) return;
@@ -6143,21 +6314,26 @@
         if (canRetry && available()) scheduled = setTimeout(() => check(false, false), 1000);
         else { stopDeparture(); stopListening(); }
       }, 8000);
-      const t = await newest(job.signal);
+      const version=await newest(job.signal);
       clearTimeout(timer);
-      if (pending !== job) return;
-      pending = null;
-      stopDeparture();
-      stopListening();
-      if (!t || !available() || job.signal.aborted || t - mine < 60000) return;
-      let done = "";
-      try { done = sessionStorage.getItem(KEY) || ""; } catch { /* 略過 */ }
-      if (atStart && untouchedHome() && done !== String(t)) {
-        try { sessionStorage.setItem(KEY, String(t)); } catch { showBar(); return; }
-        location.reload();
-        return;
+      if (pending!==job) return;
+      let refresh=false;
+      try {
+        if (!version || !available() || job.signal.aborted) return;
+        const {time,tag}=version;
+        // Last-Modified also detects a restored old page on a cold start.
+        // ETag covers hosts without dates and two releases in one minute.
+        const newer=time-mine>=60000 || !!(baseline && tag && tag!==baseline);
+        if (!baseline && tag) baseline=tag;
+        if (!newer) return;
+        if (busyNow()) { deferred=true; return; }
+        if (atStart) refresh=await automatic(job,time);
+        if (pending!==job || job.signal.aborted || !available()) return;
+        if (refresh && refresh()) location.reload();
+        else showBar();
+      } finally {
+        if (pending===job) { pending=null; stopDeparture(); stopListening(); }
       }
-      showBar();
     }
     function stopWaiting() {
       window.removeEventListener("warmth:startup-ready", arm);
@@ -6170,6 +6346,7 @@
           document.getElementById("boot")) return;
       armed = true;
       stopWaiting();
+      hourly=setInterval(()=>{if (!bar && available()) check(false);},3600000);
       if (deferred) check(false);
       else {
         watchDeparture();
@@ -6186,6 +6363,7 @@
     }
     function end() {
       closed = true;
+      clearInterval(hourly);
       stopWaiting();
       pause();
       bar?.remove();
@@ -6202,6 +6380,12 @@
     window.addEventListener("pageshow", (e) => { if (e.persisted) { left = false; check(false); } });
     window.addEventListener("offline", pause);
     window.addEventListener("online", () => { if (deferred) check(false); });
+    requestUpdate=()=>{
+      // Dismissing the prompt suppresses background reminders for this
+      // session, while an explicit user check may open it again.
+      if (bar && !bar.isConnected) bar=null;
+      return check(false);
+    };
     window.addEventListener("warmth:startup-ready", arm);
     document.addEventListener("wos:home-ready", arm);
     arm();

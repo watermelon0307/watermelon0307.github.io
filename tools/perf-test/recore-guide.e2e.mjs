@@ -36,9 +36,9 @@ try {
   assert.equal(ids.length,24)
   assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
   assert.deepEqual(await checked(),['folders','tasks'])
-  assert.equal(await el('.sheet').count(),16)
+  assert.equal(await el('.sheet').count(),20)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:16},(_,i)=>String(i+1).padStart(2,'0')+' / 16'))
+    Array.from({length:20},(_,i)=>String(i+1).padStart(2,'0')+' / 20'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -205,6 +205,60 @@ try {
   await fit()
   await page.evaluate(()=>document.documentElement.style.fontSize='')
   await picker.locator('summary').tap()
+  // Re-read the downloadable measurements while offline, then validate
+  // each chart independently. Keep small-device text scaling enabled.
+  const series={}
+  for(const [key,sets] of [
+    ['previews',[['previews',200]]],
+    ['library',[['library',240],['idle',48]]],
+    ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
+  ]) {
+    const method=el('#lab-'+key)
+    await method.locator('summary').tap()
+    await page.evaluate(()=>document.documentElement.style.fontSize='125%')
+    await fit()
+    await page.evaluate(()=>document.documentElement.style.fontSize='')
+    for(const [group,n] of sets) {
+      const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+'-20261231-v11033.csv')
+      const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
+      assert.equal(data.length,n)
+      assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
+      series[group]=data
+    }
+    await method.locator('summary').tap()
+  }
+  const halves=rows=>{
+    const values=rows.sort((a,b)=>a-b),k=Math.floor(values.length/2)
+    return (values[k]+values[Math.floor((values.length-1)/2)])/2
+  }
+  const labs=['Chromium','WebKit']
+  const previews=await el('#repeat-search .bar b').allTextContents()
+  const library=await el('#library-cost .bar b').allTextContents()
+  const cycles=await el('#endurance .bar b').allTextContents()
+  for(const [i,engine] of labs.entries()){
+    for(let v=0;v<2;v++){
+      const matches=(row,rev)=>row[0]===engine && row[1]===rev
+      const repeat=series.previews.filter(r=>matches(r,v?'1.10.32測試版':'1.10.31') &&
+        r[3]==='2' && ['absent-1','sparse','absent-2'].includes(r[4]))
+      assert.equal(repeat.length,15)
+      assert.equal(halves(repeat.map(r=>+r[5])),+previews[i*2+v])
+      const reopen=series.library.filter(r=>matches(r,v?'1.10.33測試版':'1.10.32') && r[3]!=='1')
+      assert.equal(reopen.length,54)
+      assert.ok(Math.abs(halves(reopen.map(r=>+r[6]))-(+library[i*2+v]))<.051)
+      const warm=series.cycles.filter(r=>r[0]===engine && r[3]==='1').map(r=>+r[4]).sort((a,b)=>a-b)
+      assert.equal(warm.length,[477,478][i])
+      assert.equal(warm[Math.ceil(warm.length*(v ? .95 : .5))-1],+cycles[i*2+v])
+    }
+  }
+  assert.deepEqual(series.lifetime.at(-1).slice(2,10),['5','123','119','119','0','0','0','0'])
+  assert.deepEqual(['1.10.31','1.10.32測試版'].map(rev=>{
+    const cpu=series.idle.filter(r=>r[0]===rev && r[2]==='返回前段')
+    assert.equal(cpu.length,6)
+    return Number(halves(cpu.map(r=>+r[6])).toFixed(2))
+  }),[51.30,23.88])
+  assert.match(await el('#update-save').innerText(),/稍後再說[\s\S]+重試/)
+
   await el('a[href="#list"]').tap()
   await fields.nth(ids.indexOf('folders')).uncheck()
   await fields.nth(ids.indexOf('tasks')).uncheck()

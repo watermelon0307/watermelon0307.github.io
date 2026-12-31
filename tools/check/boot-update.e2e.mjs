@@ -74,7 +74,7 @@ try{
     }
     if(m.text().startsWith('boot-bar'))done(m.text())
   })
-  await page.addInitScript(()=>{
+  await page.addInitScript(mode=>{
     if(window!==top)return
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}})
     sessionStorage.setItem('warmth.intro.session','1')
@@ -84,7 +84,7 @@ try{
     }))localStorage.setItem(k,v)
     window.didBoot=String(performance.timeOrigin)
     const bar=new MutationObserver(()=>{
-      if(document.querySelector('button[role=status]')){
+      if(document.querySelector('#yw-upd [role=status]')){
         bar.disconnect()
         console.info('boot-bar '+JSON.stringify({active:navigator.userActivation?.hasBeenActive,depth:window.WarmthOS?.depth}))
       }
@@ -93,10 +93,32 @@ try{
     const check=setInterval(()=>{
       if(window.__yuwenLocal?.ok&&window.WarmthOS?.homeReady&&WarmthOS.visible){
         clearInterval(check)
+        if (['pending','failed'].includes(mode) && !sessionStorage.injected) {
+          // Keep the page free of synthetic activation. Hold the real
+          // writer once, then allow the same SQL snapshot to be retried.
+          sessionStorage.injected='yes'
+          const {db}=YWVecMemApp,raw=db.raw,write=raw.writeSnapshot
+          const start=__yuwenLocal.prepareUpdate
+          let release
+          const wait=new Promise(resolve=>{release=resolve})
+          raw.writeSnapshot=async function(...args){
+            await wait
+            if (mode==='failed') return false
+            return write.apply(this,args)
+          }
+          window.retryDisk=()=>{raw.writeSnapshot=write}
+          db.setSetting('startup-checkpoint','保留這一筆')
+          __yuwenLocal.flush().catch(()=>{})
+          __yuwenLocal.prepareUpdate=function(active){
+            sessionStorage.checked='yes'
+            setTimeout(release,300)
+            return start(active)
+          }
+        }
         console.info('boot-checked:'+window.didBoot)
       }
     },40)
-  })
+  },mode)
   const ready=()=>page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.WarmthOS?.homeReady&&WarmthOS.visible,null,{timeout:45000})
   await page.goto(base+'/index.html?fixture=update',{waitUntil:'domcontentloaded'})
   if(mode==='engine'){
@@ -138,7 +160,7 @@ try{
   }else{
     const banner=page.getByRole('status').filter({hasText:'餘溫更新了'})
     const outcome=()=>page.waitForFunction(value=>window.didBoot!==value||
-      [...document.querySelectorAll('button[role=status]')].some(b=>b.innerText.includes('餘溫更新了')),initial)
+      [...document.querySelectorAll('#yw-upd [role=status]')].some(b=>b.innerText.includes('餘溫更新了')),initial)
     let field,draft
     const slow=['slow','slowleave','twice'].includes(mode)
     if(slow){
@@ -169,7 +191,7 @@ try{
       await page.keyboard.press('Tab')
     }else if(mode==='leave'){
       await page.evaluate(()=>document.dispatchEvent(new Event('yw:owner-leaving')))
-    }else assert.equal(mode,'quiet')
+    }else assert.ok(['quiet','pending','failed'].includes(mode))
     proceed()
     await sent
     if(mode==='reconnect'){
@@ -184,7 +206,7 @@ try{
       assert.equal(await page.evaluate(()=>window.didBoot),initial)
       assert.equal(docs,1)
     }else{
-      if(mode==='quiet'){
+      if(mode==='quiet'||mode==='pending'){
         const result=await deadline(idleResult,25000,'No passive result')
         assert.equal(result,'navigation')
         await ready()
@@ -198,12 +220,19 @@ try{
         if(field)assert.equal(await field.inputValue(),draft)
         if(mode==='reconnect'||mode==='slow')assert.equal(heads,2)
         await banner.waitFor()
-        await banner.click()
+        if (mode==='failed') {
+          assert.equal(await page.evaluate(()=>sessionStorage.checked==='yes' && YWVecMemApp.db.raw.saveFailed),true)
+          await page.evaluate(()=>window.retryDisk())
+        }
+        await page.locator('#yw-upd .go').click()
         await page.waitForFunction(value=>window.didBoot!==value,initial)
         await ready()
         assert.equal(docs,2)
       }
     }
+  }
+  if(['pending','failed'].includes(mode)) {
+    assert.deepEqual(await page.evaluate(()=>[sessionStorage.checked,YWVecMemApp.db.getSetting('startup-checkpoint')]),['yes','保留這一筆'])
   }
   assert.deepEqual(errors,[])
   console.log('✓ update check',mode,{docs,heads,abandoned})

@@ -57,6 +57,8 @@ async function verify(mode) {
     report.engine=browser.version();
     const lifecycle=mode==='lifecycle'?await import('./chat-lifecycle.mjs'):null;
     const empty=lifecycle?await lifecycle.emptyInbox(page):null;
+    const roster=Number(process.env.INBOX_ROSTER||70);
+    if(mode==='inboxMany')assert.ok(Number.isInteger(roster)&&roster>=70&&roster<=1000);
     await page.evaluate(async count=>{
       const {db,now}=YWVecMemApp,at=now().getTime()-120000;
       db.setSetting('yw:initMode','none');
@@ -68,14 +70,19 @@ async function verify(mode) {
             id,'會話角色 '+i,JSON.stringify({proactiveOff:true}),at+i,at+i);
           db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES(?,'direct','',?,?,?,?)",
             cid,JSON.stringify([id]),at+150,at+150,at);
-          for(let j=1;j<=150;j++){
+          if(count>=100){
+            db.run(`WITH RECURSIVE seq(j) AS (VALUES(1) UNION ALL SELECT j+1 FROM seq WHERE j<150)
+              INSERT INTO messages(id,conversation_id,sender,kind,content,created_at)
+              SELECT ?||j,?,?,'text',?||j||' 號訊息',?+j FROM seq`,
+              'read_'+i+'_',cid,id,'第 '+i+' 間 · ',at);
+          } else for(let j=1;j<=150;j++){
             db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,?,?,'text',?,?)",
               'read_'+i+'_'+j,cid,id,'第 '+i+' 間 · '+j+' 號訊息',at+j);
           }
         }
       });
       await __yuwenLocal.flush();
-    },mode==='inboxMany'?70:20);
+    },mode==='inboxMany'?roster:20);
     if(lifecycle)return await lifecycle.lifecycle(page,empty,select);
     if(mode==='batch')return await (await import('./chat-batch.mjs')).verifyPictureBatch(page);
     async function openMain() {
@@ -306,7 +313,8 @@ async function verify(mode) {
       await select(frame,1);
       report.switcher=await (await import('./switcher-state.mjs')).verifySwitcher(page,frame);
     } else if(mode==='inboxMany'){
-      report.inboxMany=await (await import('./search-inbox.mjs')).inboxMany(page,frame);
+      if(process.env.INBOX_ROSTER)await (await import('./inbox-scale.mjs')).probeInbox(frame,roster);
+      else report.inboxMany=await (await import('./search-inbox.mjs')).inboxMany(page,frame);
     } else if(mode==='inbox'){
       report.inbox=await (await import('./search-inbox.mjs')).inbox(page,frame,baseline);
     } else if(mode==='many'){
@@ -422,7 +430,7 @@ async function verify(mode) {
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
       await (await import('./chat-scroll.mjs')).verifyWindowed(frame);
     } else if(mode==='oversize') {
-      await select(frame,1);
+      if(process.env.SEARCH_VARIANT!=='focus')await select(frame,1);
       const {verifyLargeSearch}=await import('./search-large.mjs');
       await verifyLargeSearch(page,'room_17',baseline,frame);
     } else if(mode==='scroll' || mode==='search') {

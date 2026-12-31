@@ -110,7 +110,9 @@ function numberDuplicates(entries,title){
   }
 }
 function rooms(db,people,primaryOnly=false,only,requested){
-  const where=only?" AND CASE WHEN json_valid(members) THEN json_extract(members,'$[0]')=? ELSE 0 END":''
+  const where=only?" AND CASE WHEN json_valid(members) THEN json_extract(members,'$[0]')=? ELSE 0 END":
+    requested?" AND CASE WHEN json_valid(members) THEN json_extract(members,'$[0]') END IN (SELECT value FROM json_each(?))":''
+  const args=only?[only]:requested?[JSON.stringify([...people.keys()])]:[]
   const found=new Map(),main=new Set()
   // Primary-room history checks do not need conversation titles, including hidden ones.
   for(const row of db.all(`SELECT id,members,created_at,${primaryOnly||requested?'NULL':'title'} AS title,
@@ -118,7 +120,7 @@ function rooms(db,people,primaryOnly=false,only,requested){
         json_extract(settings,'$.branchOf','$.quiet','$.sealAt','$.hidden','$.locked','$.archived','$.deleted','$.mode')
       END AS flags
       FROM conversations WHERE type='direct'${where}
-      ORDER BY pinned DESC,last_message_at DESC,rowid`,...(only?[only]:[]))){
+      ORDER BY pinned DESC,last_message_at DESC,rowid`,...args)){
     const members=parse(row.members),flags=row.flags===''?[]:parse(row.flags)
     if(!at(row.created_at)||!Array.isArray(members)||members.length!==1||!Array.isArray(flags)||!validId(row.id))continue
     const actor=people.get(members[0])
@@ -146,10 +148,124 @@ export function primaryChannels(db,now,only){
   return people.size?rooms(db,people,true,only):new Map()
 }
 
+// Reuse only evidence that an ordered page cannot contain a term. Public
+// response shapes, snapshots, saved databases and the worker never receive
+// these hints. Keep at most 1.25 MiB of bitsets across all direct rooms.
+const MAX_PAGES=320;
+const previewState=new WeakMap();
+function previewPages(owner) {
+  if (previewState.has(owner)) return previewState.get(owner);
+  owner.previewPages?.release();
+  const pages=new Map();
+  const release=()=>{
+    clearTimeout(timer);
+    pages.clear();
+    if (previewState.get(owner)===pages) previewState.delete(owner);
+    if (owner.previewPages===handle) delete owner.previewPages;
+  };
+  const handle={release,get size(){return pages.size;}},timer=setTimeout(release,90000);
+  owner.previewPages=handle;
+  previewState.set(owner,pages);
+  return pages;
+}
+
+// Accessors recheck the same live revision, including after a canceled
+// focus job. Never hold a released directory in an outstanding request.
+export function previewDirectory(owner,current) {
+  return {
+    read(key) { if (current()) return previewState.get(owner)?.get(key); },
+    save(key,bits,last) {
+      if (!current()) return;
+      const pages=previewPages(owner);
+      if (pages.size>=MAX_PAGES) pages.delete(pages.keys().next().value);
+      pages.set(key,{bits,last});
+    }
+  };
+}
+
+// Keys encode the current rooms, actors and erase boundaries only. As for
+// long transcripts, there is never a positive result in the directory.
+function inboxHint(directory,rooms,needle,read) {
+  const format=globalThis.WarmthSearch?.blocks;
+  const use=()=>format?.format===1 && format.missesPage && needle.length>=2 &&
+    !globalThis.document?.hidden && !(globalThis.navigator?.deviceMemory<=2) &&
+    globalThis.WarmthFluid?.policy?.preload===true;
+  if (!use()) return read(false);
+  const key=JSON.stringify(["inbox",rooms]);
+  const saved=directory.read(key);
+  const skip=!!(saved && format.missesPage(saved.bits,needle));
+  globalThis.WarmthFluid?.countSearchPage?.(skip);
+  if (skip) {
+    return new Map(rooms.map(([id])=>[id,{rows:[],amount:0}]));
+  }
+  const out=read(!saved);
+  if (!saved && rooms.every(([id])=>out.get(id)?.bits) && use()) {
+    const bits=new Uint32Array(format.WORDS);
+    for (const {bits:part} of out.values()) {
+      for (let i=0;i<bits.length;i++) bits[i]|=part[i];
+    }
+    directory.save(key,bits);
+  }
+  return out;
+}
+
+// Bound each correlated lookup to one short transcript. The covering
+// index excludes long rooms without visiting their bodies. A long value,
+// unavailable function or older database uses the ordinary reader.
+function readShort(db,rooms,plan,directory) {
+  if (!rooms.length || rooms.length>6) return new Map();
+  const {line,where,needle}=plan;
+  if (!needle || needle.includes("\0")) return new Map();
+  function read(remember) {
+    const out=new Map();
+    const rows=db.all(`WITH batch AS MATERIALIZED (
+        SELECT json_extract(value,'$[0]') AS id,json_extract(value,'$[1]') AS actor,
+          json_extract(value,'$[2]') AS seal FROM json_each(?)
+      )
+      SELECT r.id, CASE WHEN NOT EXISTS(
+        SELECT 1 FROM messages WHERE conversation_id=r.id AND created_at>r.seal LIMIT 1 OFFSET 383
+      ) THEN (
+        SELECT yw_inbox_page(json_group_array(json_array(id,sender,ts,body)),?,?) FROM (
+          SELECT CASE WHEN typeof(m.id)='text' AND length(CAST(m.id AS BLOB))<=1024 THEN m.id END AS id,
+            m.sender,m.created_at AS ts, CASE WHEN typeof(m.content)='text'
+            AND length(CAST(m.content AS BLOB))<=1024
+            AND (m.meta IS NULL OR length(CAST(m.meta AS BLOB))<=2048) THEN ${line} END AS body
+          FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+          WHERE ${where.join(" AND ")}
+          ORDER BY m.created_at DESC,m.rowid DESC LIMIT 383
+        )
+      ) END AS result FROM batch r`,JSON.stringify(rooms),needle,remember?1:0);
+    for (const {id,result} of rows) {
+      if (result instanceof Uint8Array && result.byteLength===globalThis.WarmthSearch?.blocks?.WORDS*4)
+        out.set(id,{amount:0,rows:[],bits:new Uint32Array(result.slice().buffer)});
+      else if (typeof result==="string") out.set(id,JSON.parse(result));
+    }
+    return out;
+  }
+  try {
+    return inboxHint(directory,rooms,needle,read);
+  } catch { return new Map(); }
+}
+
+// Recheck the actor, membership and seal before warming or querying.
+export function previewChannels(db,requested,now){
+  const unique=new Set()
+  for(const pair of requested){
+    if(!Array.isArray(pair)||pair.length!==2||!pair.every(validId)||unique.has(pair[0]))throw denied('invalid_search',400)
+    unique.add(pair[0])
+  }
+  // Only these actors can match the requested pairs. Still resolve all
+  // their direct rooms together to reject a shadowed primary room.
+  const people=new Map()
+  const selected=JSON.stringify([...new Set(requested.map(pair=>pair[1]))])
+  addActors(people,actorRows(db,null,false,null,selected),now)
+  return people.size?rooms(db,people,false,null,unique):new Map()
+}
+
 // Only the chat drawer and the inbox request these previews. This never
 // grants Spotlight or a model access to the transcript. Bind results to
 // request positions, not titles, actor IDs or attachment metadata.
-export async function chatPreviews({db,input,current,now,kinds,read,yieldTask}){
+export async function chatPreviews({db,input,current,now,kinds,read,yieldTask,batch}){
   const bad=()=>denied('invalid_search',400)
   // The inbox needs one count and the first few matches per room. It
   // never accepts caller-supplied visibility, sorting or paging rules.
@@ -163,32 +279,33 @@ export async function chatPreviews({db,input,current,now,kinds,read,yieldTask}){
   const day=after!==undefined||until!==undefined
   if(typeof q!=='string'||q.length>240||typeof kind!=='string'||kind&&!Object.hasOwn(kinds,kind)||
     !kind&&!q.trim()&&!day||day&&(!Number.isSafeInteger(after)||!Number.isSafeInteger(until)||after>=until))throw bad()
-  const unique=new Set()
-  for(const pair of input.rooms){
-    if(!Array.isArray(pair)||pair.length!==2||!pair.every(validId)||unique.has(pair[0]))throw bad()
-    unique.add(pair[0])
-  }
   const guard=()=>{if(!current())throw denied()}
   guard()
-  // Only these actors can match the requested pairs. Still resolve all
-  // their direct rooms together to reject a shadowed primary room.
-  const people=new Map()
-  const selected=JSON.stringify([...new Set(input.rooms.map(pair=>pair[1]))])
-  addActors(people,actorRows(db,null,false,null,selected),now)
-  const allowed=people.size?rooms(db,people,false,null,unique):new Map()
+  const allowed=previewChannels(db,input.rooms,now)
+  const directory=previewDirectory(db.raw,current)
+  const plan=grouped&&!input.expand&&input.rooms.length>=3&&batch?.(q)
   const options={q,kind,after,until,visibleOnly:'1',preview:'1',indexed:'0'}
   const query=k=>options[k]
   const hits=[],groups=[]
-  let failed=0,since=performance.now()
+  let failed=0,since=performance.now(),short
   for(const [slot,[id,actor]] of input.rooms.entries()){
     if(performance.now()-since>5){await yieldTask();since=performance.now()}
     guard()
+    if(plan && slot%6===0){
+      const chunk=[]
+      for(const [room,member] of input.rooms.slice(slot,slot+6)){
+        const entry=allowed.get(room)
+        if(entry?.actor.id===member)chunk.push([room,member,entry.seal])
+      }
+      short=readShort(db,chunk,plan,directory)
+      guard()
+    }
     const channel=allowed.get(id)
     if(!channel||channel.actor.id!==actor){++failed;continue}
     // Stable sorting favours every earlier slot at the boundary. A later
     // room can only displace a result with a strictly newer visible row.
     const cutoff=hits.length===60 && at(hits[59].createdAt)?hits[59].createdAt:0
-    const items=await read(id,{actor,seal:Math.max(channel.seal,cutoff)},query)
+    const items=short?.get(id)??await read(id,{actor,directory,seal:Math.max(channel.seal,cutoff)},query)
     guard()
     if(grouped){
       const {amount,rows}=items

@@ -2255,6 +2255,19 @@
       }
       flushPending();
     }
+    document.addEventListener('wos:before-update', function (event) {
+      try {
+        flush();
+        // Never assume the in-memory fallback survived. A confirmed
+        // conflict copy is independent of a newer shared draft.
+        for (const [k,value] of fallback) {
+          if (conflicts.has(k) && sessionStorage.getItem(clashPrefix+k) === conflicts.get(k)) continue;
+          if (value && sessionStorage.getItem(k) === value && (tabOnly || !localDrafts())) continue;
+          event.preventDefault();
+          break;
+        }
+      } catch (_) { event.preventDefault(); }
+    });
     window.addEventListener('pagehide', flush);
     document.addEventListener('wos:hidden', flush);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });

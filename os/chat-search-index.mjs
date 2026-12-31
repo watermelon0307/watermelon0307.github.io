@@ -565,26 +565,7 @@ export async function candidates(db, conversation, needle, includeCaption, signa
   return owner.chatIndex === index ? index.withTail(db,ids) : null;
 }
 
-// Reuse only evidence that an ordered page cannot contain a term. Public
-// response shapes, snapshots, saved databases and the worker never receive
-// these hints. Keep at most 1.25 MiB of bitsets across all direct rooms.
-const PREVIEW_WINDOW=3*PAGE, MAX_PAGES=320;
-const previewState=new WeakMap();
-function previewPages(owner) {
-  if (previewState.has(owner)) return previewState.get(owner);
-  owner.previewPages?.release();
-  const pages=new Map();
-  const release=()=>{
-    clearTimeout(timer);
-    pages.clear();
-    if (previewState.get(owner)===pages) previewState.delete(owner);
-    if (owner.previewPages===handle) delete owner.previewPages;
-  };
-  const handle={release,get size(){return pages.size;}},timer=setTimeout(release,90000);
-  owner.previewPages=handle;
-  previewState.set(owner,pages);
-  return pages;
-}
+const PREVIEW_WINDOW=3*PAGE;
 
 // Fold a bounded batch once. Newlines keep normalization contexts separate.
 // Plain rows include both potential empty fields (caption and subtitle).
@@ -593,19 +574,20 @@ function previewPages(owner) {
 // individually and mark the page ineligible for caching, even on a miss.
 // Never grant a hit, send message text across a frame, or skip an uncertain
 // page. The normal per-message query remains authoritative.
-function emptyPreview(db,plan,cursor,range,values) {
-  const {preview,needle,bindings}=plan, owner=db.raw, format=globalThis.WarmthSearch?.blocks;
-  const reuse=format?.format===1 && format.addText && format.missesPage && needle.length>=2 &&
+function emptyPreview(db,plan,cursor,range,values,prepare=false) {
+  const {preview,needle,bindings}=plan, format=globalThis.WarmthSearch?.blocks;
+  const reuse=preview.directory && format?.format===1 && format.addText && format.missesPage && (prepare || needle.length>=2) &&
     !globalThis.document?.hidden && !(globalThis.navigator?.deviceMemory<=2) &&
     globalThis.WarmthFluid?.policy?.preload===true;
   const key=reuse && JSON.stringify([bindings[0],preview.actor,plan.stopAt,preview.grouped,
     cursor.time,cursor.pos,!!cursor.tied]);
   if (reuse) {
-    const saved=previewState.get(owner)?.get(key);
-    const skip=!!(saved && format.missesPage(saved.bits,needle));
-    globalThis.WarmthFluid?.countSearchPage?.(skip);
+    const saved=preview.directory.read(key);
+    if (prepare && saved) return saved;
+    const skip=!!(!prepare && saved && format.missesPage(saved.bits,needle));
+    if (!prepare) globalThis.WarmthFluid?.countSearchPage?.(skip);
     if (skip) return saved;
-  }
+  } else if (prepare) return;
   const source=`FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
     WHERE m.conversation_id=?${range} ORDER BY m.created_at DESC,m.rowid DESC`;
   const {n,possible}=db.get(`SELECT count(*) AS n,
@@ -616,10 +598,10 @@ function emptyPreview(db,plan,cursor,range,values) {
             (length(CAST(m.meta AS BLOB))<=1024 AND instr(m.meta,'\\u0000')=0)) THEN
             CASE WHEN m.kind='text' AND (m.meta IS NULL OR m.meta='{}') THEN m.content||'  '
               ELSE ${preview.body} END
-          WHEN ${preview.match} THEN char(1) ELSE char(2) END END AS sample
-        ${source} LIMIT ${PREVIEW_WINDOW})`,needle,...bindings,...values);
+          WHEN ${prepare?"0":preview.match} THEN char(1) ELSE char(2) END END AS sample
+        ${source} LIMIT ${PREVIEW_WINDOW})`,prepare?"":needle,...bindings,...values);
   const proof=reuse && possible instanceof Uint8Array && possible.byteLength===format.WORDS*4;
-  if ((!proof && possible!==0) || !Number.isInteger(n)) return null;
+  if ((!proof && possible!==0 && !prepare) || !Number.isInteger(n)) return null;
   // Seek by timestamp and rowid. Positional offsets are bounded within the
   // current range, never relative to the beginning of a 100k-row history.
   const last=n===PREVIEW_WINDOW ? db.get(`SELECT m.rowid AS pos,m.created_at AS ts
@@ -627,12 +609,45 @@ function emptyPreview(db,plan,cursor,range,values) {
     ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1 OFFSET ${PREVIEW_WINDOW-1}`,...values) : null;
   if (n===PREVIEW_WINDOW && (!Number.isSafeInteger(last?.pos) || !Number.isSafeInteger(last.ts))) return null;
   if (proof && n>=PAGE && preview.current()) {
-    const pages=previewPages(owner);
-    if (pages.size>=MAX_PAGES) pages.delete(pages.keys().next().value);
-    const bits=new Uint32Array(possible.slice().buffer);
-    pages.set(key,{bits,last});
+    preview.directory.save(key,new Uint32Array(possible.slice().buffer),last);
   }
   return {last};
+}
+
+// At most one local task per database. Start just beyond the recent
+// messages, which are always read directly. The normal reader can cancel
+// the rest and reuse the completed pages without joining the job.
+const preparing=new WeakSet();
+export async function preparePreviews(db,conversation,plan) {
+  const owner=db.raw, format=globalThis.WarmthSearch?.blocks;
+  if (!owner || preparing.has(owner) || owner.inTx || owner.searchClosed ||
+      !plan.preview.current() || format?.format!==1 || !format.addText || !format.missesPage) return;
+  preparing.add(owner);
+  try {
+    const cursor=new Cursor(), started=performance.now();
+    const first=db.get(`SELECT m.rowid AS pos,m.created_at AS ts
+      FROM messages m WHERE m.conversation_id=?
+      ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1 OFFSET ${PAGE-1}`,conversation);
+    if (!first || first.ts<=plan.stopAt || !cursor.advance(first)) return;
+    let since=started;
+    // Stop after 110,592 older records at most. Yield between short slices
+    // so entering text can take priority over preparing the next page.
+    for (let i=0;i<96 && performance.now()-started<2400;i++) {
+      if (!plan.preview.current()) break;
+      const [range,args]=cursor.bounds();
+      const page=emptyPreview(db,plan,cursor,range,[conversation,...args],true);
+      if (!page || (page.last && page.last.ts<=plan.stopAt) || !cursor.advance(page.last)) break;
+      if (performance.now()-since>=4) {
+        // scheduler.yield carries the calling task's priority. These pages
+        // are optional, so prefer a background slot, or the timer queue
+        // instead of another immediate MessageChannel turn.
+        if (globalThis.scheduler?.postTask)
+          await scheduler.postTask(()=>{}, {priority:"background"});
+        else await new Promise(resolve=>setTimeout(resolve,0));
+        since=performance.now();
+      }
+    }
+  } finally { preparing.delete(owner); }
 }
 
 // Only internal parameterized SQL reaches this boundary. Return a short list

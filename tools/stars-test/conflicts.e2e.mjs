@@ -25,8 +25,11 @@ try {
   await dlg(A).getByLabel('在我的星友卡展示').uncheck();
   await dlg(A).getByLabel('用於同好配對與推薦').uncheck();
   await click(A, '套用變更');
+  const canUpdate = () => A.evaluate(() => document.dispatchEvent(new Event('wos:before-update', { cancelable: true })));
+  assert.equal(await canUpdate(), false);
   await click(A, '完成');
   await btn(A, '編輯靈魂檔案').waitFor();
+  assert.equal(await canUpdate(), true);
   await click(B, '編輯 動漫');
   await click(B, '5 星 · 核心興趣');
   await click(B, '套用變更');

@@ -181,6 +181,7 @@ export function renderPicker(ctx, options = {}, pending, saveProfile) {
       e.returnValue = true;
     }
   }
+  document.addEventListener('wos:before-update', beforeLeave, { signal });
   window.addEventListener('beforeunload', beforeLeave, { signal });
   window.addEventListener('resize', () => positionTab(false), { signal });
   ctx.lifecycle({

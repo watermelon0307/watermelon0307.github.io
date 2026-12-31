@@ -38,6 +38,7 @@ vm.runInContext(section('const ywSpeechCache=', 'function ywReadRange(')+
   section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
   section('const ywServiceWork=', 'class LdA {')+
   section('let _y = null;','var tk = { exports: {} }')+
+  section('function ywInboxPage(', 'async function ywPrepareInbox(')+
   section('function ywWriteWarning()', 'const ywWhyName')+
   section('const ywScopes =',', ywOn = (c) =>')+
   ';globalThis.runtime={ywSpeechCache,ywWatchService,ywMediaWrites,epoch:()=>ywFileEpoch,FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}',ctx);

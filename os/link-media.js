@@ -83,10 +83,13 @@ window.WarmthLinkMedia = function ({L,S,el,add,action,openSheet,closeSheet,fail,
     }
     function cancel() {
       cancelled=true;stop();
+      document.removeEventListener('wos:before-update',keep);
       for (const ev of ['wos:covered','wos:hidden','visibilitychange']) document.removeEventListener(ev,cancel);
       if (body.isConnected) caption.textContent='錄音已取消';
     }
+    function keep(event) { if (!cancelled && body.isConnected) event.preventDefault(); }
     openSheet('錄製語音',body,{onClose:cancel});
+    document.addEventListener('wos:before-update',keep);
     for (const ev of ['wos:covered','wos:hidden','visibilitychange']) document.addEventListener(ev,cancel);
     navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
       stream=s;

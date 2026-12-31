@@ -522,48 +522,12 @@
     } catch (e) { /* 略過 */ }
   }
 
-  /* --- 新版提示：主畫面版一直開著（iPhone 主畫面沒有重新整理鈕）時，網站更新了輕輕說一聲 --- */
-  var Upd = { base: "", shown: false, hiddenAt: 0 };
-  function stamp() {
-    return fetch("./index.html", { method: "HEAD", cache: "no-store" }).then(function (r) {
-      if (!r.ok) return "";
-      return (r.headers.get("etag") || "") + "|" + (r.headers.get("last-modified") || "");
-    }).catch(function () { return ""; });
-  }
-  function busyNow() { return /^#\/call\//.test(location.hash) || document.documentElement.classList.contains("wos-oncall"); }
-  function checkUpdate() {
-    if (Upd.shown || isHidden()) return;
-    stamp().then(function (s) {
-      if (!s || s === "|") return;
-      if (!Upd.base) { Upd.base = s; return; }
-      if (s !== Upd.base && !busyNow()) showUpdate();
-    });
-  }
-  function showUpdate() {
-    if (Upd.shown || document.getElementById("yw-upd")) return;
-    Upd.shown = true;
-    var css = document.createElement("style");
-    css.textContent = "#yw-upd{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);z-index:10060;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);white-space:nowrap;min-height:54px;padding:0 5px 0 18px;border-radius:27px;" +
-      "font:600 14px/1.2 -apple-system,BlinkMacSystemFont,\"PingFang TC\",\"Noto Sans TC\",sans-serif;color:#EAF1FF;background:rgba(18,26,52,.82);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%);" +
-      "box-shadow:inset 0 0 0 1px rgba(190,215,255,.18),inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -18px rgba(0,0,0,.8);transform:translate(-50%,8px);opacity:0;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s}" +
-      "#yw-upd.on{transform:translate(-50%,0);opacity:1}#yw-upd button{min-height:44px;padding:0 16px;border:0;border-radius:22px;font:inherit;cursor:pointer}" +
-      "#yw-upd .go{color:#07102B;background:#8FB8FF}#yw-upd .x{width:44px;padding:0;display:grid;place-items:center;background:transparent;color:#9AA9CF}#yw-upd .x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}" +
-      "#yw-upd button:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}@media (prefers-reduced-motion:reduce){#yw-upd{transition:opacity .16s;transform:translate(-50%,0)}}";
-    document.head.appendChild(css);
-    var el = document.createElement("div");
-    el.id = "yw-upd"; el.setAttribute("role", "status");
-    el.innerHTML = "<span>餘溫更新了</span><button type=\"button\" class=\"go\">重新整理</button><button type=\"button\" class=\"x\" aria-label=\"先不要\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6.5 6.5l11 11M17.5 6.5l-11 11\"/></svg></button>";
-    el.addEventListener("click", function (e) {
-      var b = e.target.closest && e.target.closest("button");
-      if (!b) return;
-      if (b.classList.contains("go")) { location.reload(); return; }
-      el.classList.remove("on"); setTimeout(function () { el.remove(); }, 400);
-    });
-    document.body.appendChild(el);
-    requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add("on"); }); });
-  }
-
-  W.YWUpdate = { check: checkUpdate, get shown() { return Upd.shown; } };
+  // The OS owns version probes, retry, idle refresh and the single
+  // prompt. Keep the public web adapter for older settings screens.
+  W.YWUpdate = {
+    check: function () { return W.WarmthOS?.checkUpdate?.(); },
+    get shown() { return !!document.getElementById("yw-upd"); }
+  };
 
   function boot() {
     readLaunch();
@@ -573,13 +537,7 @@
     W.addEventListener("storage", function (e) { if (e && e.key === "yowen_supabase_auth_v1" && !storedToken()) { lastToken = ""; setTimeout(recheck, 500); } });
     document.addEventListener("yowen:logout", function () { var t = lastToken; lastToken = ""; if (state().sub) unsubscribe("logout", t); });
     document.addEventListener("visibilitychange", function () { if (!isHidden()) setTimeout(recheck, 1500); });
-    // 新版提示：開機兩分鐘後記下現在的版本；之後每小時、或在背景超過 20 分鐘回來時比一次
-    setTimeout(checkUpdate, 120000);
-    setInterval(checkUpdate, 60 * 60000);
-    document.addEventListener("visibilitychange", function () {
-      if (isHidden()) { Upd.hiddenAt = Date.now(); return; }
-      if (Upd.hiddenAt && Date.now() - Upd.hiddenAt > 20 * 60000) setTimeout(checkUpdate, 3000);
-    });
+
   }
   if (typeof document === "undefined" || !document.addEventListener) return;   // 沒有畫面的環境（Node 測試）不跑
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });

@@ -269,36 +269,121 @@ window.WOS?.bindPageAdapter?.('Main', function ({
   //   點自己的頭像 → 看／換個人頭像；還沒設頭像時，「我」的角落有一個小「＋」。換好之後主畫面「你和 TA」也跟著換。
   W.adapt('Main', function (inst) {
     if (!LIVE || !inst || !inst.imgs) return;
-    var prof = '', H = document.documentElement;
+    // A single live inbox owns both renderers. Keep only its display data,
+    // never the response or a settled request in the parent window.
+    const owner=W.draftOwner?.(), H=document.documentElement;
+    let profile, stamp, notify, pending, timer, active=false, dirty=true, dead=false;
+    const current=()=>!dead && W.isCurrentProfile?.()!==false && W.draftOwner?.()===owner;
+    const key='warmth.local.meav.at';
+    function lastSave() { try { return localStorage.getItem(key); } catch { return null; } }
     function own() { try { return localStorage.getItem('warmth.chat.meav') || ''; } catch (e) { return ''; } }
     function apply() {
-      var o = own();
-      if (o) inst.imgs.meav = o; else if (prof) inst.imgs.meav = prof; else delete inst.imgs.meav;
-      H.classList.toggle('wos-meav-none', !inst.imgs.meav);
+      const src=current() ? own() || profile?.src : '';
+      H.classList.toggle('wos-meav-none', !src);
+      if ((inst.imgs.meav || '')===(src || '')) return;
+      if (src) inst.imgs.meav=src; else delete inst.imgs.meav;
       W.refresh();
     }
-    function load() {
-      loadScript('me-avatar.js').then(function () {
-        if (window.WarmthAvatar) window.WarmthAvatar.profile().then(function (p) { prof = p.src || ''; apply(); });
-      });
+    inst.__watchSelf=function (fn) {
+      notify=fn;
+      // wx.js can attach after the local read, before its panes exist.
+      Promise.resolve().then(()=>{ if (notify===fn && profile && current()) fn(profile); });
+    };
+    function publish(next) {
+      profile=next;
+      apply();
+      notify?.(next);
     }
+    function cancel() {
+      clearTimeout(timer);
+      timer=null;
+      if (!pending) return;
+      const read=pending;
+      pending=null;
+      dirty=true;
+      read.abort();
+    }
+    async function load() {
+      timer=null;
+      if (!dirty || pending || !active || !current()) return;
+      const read=pending=new AbortController();
+      const valid=()=>pending===read && active && current();
+      dirty=false;
+      stamp=lastSave();
+      try {
+        const d=await W.api('/api/home/summary?view=avatar',{signal:read.signal});
+        if (!valid()) return;
+        if (!d?.user) { dirty=true; return; }
+        const {avatar,nickname,name}=d.user;
+        const raw=typeof avatar==='string' ? avatar.trim() : '';
+        let src='';
+        if (raw) {
+          await loadScript('me-avatar.js',false,true);
+          if (!valid()) return;
+          src=await window.WarmthAvatar?.src(raw) || '';
+          if (!valid()) return;
+          if (!src) dirty=true;
+        }
+        publish({name:String(nickname || name || ''),src});
+      } catch {
+        if (valid()) dirty=true; // retry on show/online, not on a timer loop
+      } finally {
+        if (pending===read) pending=null;
+      }
+    }
+    function changed() {
+      if (!current()) return;
+      dirty=true;
+      if (timer) return;
+      cancel();
+      // One save notifies via both the host and a cross-frame storage event.
+      if (active) timer=setTimeout(load,48);
+    }
+    function stop() {
+      if (dead) return;
+      dead=true;
+      cancel();
+      window.WarmthAvatar?.close();
+      publish(null);
+      notify=null;
+    }
+    W.onOwnerChange(stop);
+    window.addEventListener('wos:discard',stop,{once:true});
+    W.listenHost('yw-user-changed',changed);
+    W.listenHost('online',()=>{ if (!timer && dirty) load(); });
+    W.onVisibility(show=>{
+      active=show;
+      if (!show) cancel();
+      else load();
+    });
+    window.addEventListener('storage',function (e) {
+      if (!current()) return;
+      // A delayed storage event may follow an already completed refresh.
+      if (!e.key || (e.key===key && (dirty || !stamp || stamp!==lastSave()))) changed();
+      if (!e.key || e.key==='warmth.chat.meav') apply();
+    });
     var oRm = inst.meRm;
     if (typeof oRm === 'function') inst.meRm = function () { var r = oRm.apply(inst, arguments); apply(); return r; };
     var st = document.createElement('style');
     st.textContent = '.cr-meav{cursor:pointer}html.wos-meav-none .cr-meav::after{content:"+";position:absolute;right:-4px;bottom:-4px;width:15px;height:15px;border-radius:50%;background:#557DA6;color:#fff;font:700 12px/15px -apple-system,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #fff;pointer-events:none}';
     document.head.appendChild(st);
-    load();
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.local.meav.at') load(); else if (e.key === 'warmth.chat.meav') apply(); });
+    apply();
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest && e.target.closest('.cr-meav');
       if (!t) return;
       e.preventDefault(); e.stopPropagation();
-      loadScript('me-avatar.js').then(function () {
-        if (!window.WarmthAvatar) return;
+      loadScript('me-avatar.js',false,true).then(function () {
+        if (!current() || !active) return;
+        if (!window.WarmthAvatar) return W.toast('頭像工具暫時無法載入，請再試一次');
         window.WarmthAvatar.sheet({
-          src: prof,
+          src: profile?.src,
+          known: !!profile && !dirty,
           note: own() ? '「聊天室外觀」裡另外設了一張只給聊天室用的頭像；換了之後，聊天室會改用新的這張。' : '',
-          done: function (u) { try { localStorage.removeItem('warmth.chat.meav'); } catch (x) { /* 略過 */ } prof = u; apply(); }
+          done: function (u) {
+            if (!current()) return;
+            try { localStorage.removeItem('warmth.chat.meav'); } catch (x) { /* 略過 */ }
+            publish({name:profile?.name,src:u});
+          }
         });
       });
     }, true);
