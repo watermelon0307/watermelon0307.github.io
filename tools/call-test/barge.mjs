@@ -6,10 +6,35 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 
+// An independent, fixed set of visual estimates in 10 ms units from
+// spectrograms of test recordings 32..47 per language. In each row:
+// Mandarin, Japanese, English, Cantonese, Korean. Initial DC offset,
+// steady room noise and clicks can precede a reading by several seconds.
+// These are approximate acoustic landmarks, not phoneme annotations.
+// Keep the original energy benchmark intact and report them separately.
+const marked=[
+   71, 477, 122, 109, 223,
+   61, 317, 124, 150, 110,
+  175, 168, 111, 103, 255,
+  113, 144,  99,  54, 126,
+  406, 195, 157,  38, 136,
+  108, 436,  31,  47,  66,
+  123, 402,  46,  62, 158,
+  109, 379,   9,  49, 238,
+   96, 406,  58, 125, 171,
+  139, 149, 108, 108, 155,
+  499, 170, 105,  50, 113,
+  163, 281,  22,  65, 222,
+  294,  62,  95,  60, 110,
+   83, 181,  50,  85, 175,
+  179, 181,   9,  92, 211,
+   81, 210,  34,  95, 135
+];
+
 // Align each onset with an independent energy reference before any
 // application VAD. Normalize the 99th percentile 10 ms window to -21 dB.
 // Keep 80 ms of pre-roll including initial consonants and 0.8 s of speech.
-function onset(file,volume) {
+function onset(file,volume,mark) {
   const data=readFileSync(file);
   const index=data.indexOf("data")+8;
   assert.equal(data.readUInt16LE(20),3);
@@ -22,10 +47,12 @@ function onset(file,volume) {
   }
   const peak=energy.toSorted((a,b)=>b-a)[Math.floor(energy.length*.01)];
   const level=peak*.09;
-  const first=energy.findIndex((v,i)=>v>=level&&energy.slice(i,i+9).filter(e=>e>=level).length>=6);
+  const first=mark??energy.findIndex((v,i)=>v>=level&&energy.slice(i,i+9).filter(e=>e>=level).length>=6);
   assert.ok(first>=0&&peak>.0002,"missing onset");
-  const out=new Float32Array(hop*104);
-  for(let j=-Math.min(first,8)*hop;j<80*hop;j++)out[j+16*hop]=Math.max(-.98,Math.min(.98,(x[first*hop+j]||0)*volume*.09/peak));
+  if(mark!=null)assert.ok(mark+80<energy.length,"recording shorter than marker");
+  const pre=mark==null?16:44;
+  const out=new Float32Array(hop*(pre+88));
+  for(let j=-Math.min(first,pre-8)*hop;j<80*hop;j++)out[j+pre*hop]=Math.max(-.98,Math.min(.98,(x[first*hop+j]||0)*volume*.09/peak));
   return Buffer.from(out.buffer).toString("base64");
 }
 
@@ -33,9 +60,11 @@ export async function exercise(page,until) {
   const langs=["cmn_hans_cn","ja_jp","en_us","yue_hant_hk","ko_kr"];
   const requested=Math.max(0,Math.min(80,Number(process.env.RTC_BARGE_COUNT??80)));
   const samples=resolve(process.env.RTC_BARGE_SAMPLES);
-  const offset=Number(process.env.RTC_BARGE_OFFSET||0);
+  const visual=process.env.RTC_BARGE_MARKED==="1";
+  const offset=visual?32:Number(process.env.RTC_BARGE_OFFSET||0);
   assert.ok(Number.isInteger(offset)&&offset>=0&&offset<=90);
   const scripted=process.env.RTC_BARGE_DIALOGUE==="1";
+  if(visual)assert.ok(!scripted&&requested===marked.length,"use complete marked readings");
   // The two non-speech cases in dialogue.py use separate noise controls.
   const files=Array.from({length:requested},(_,i)=>i).filter(i=>!scripted||i!==37&&i!==38);
   const total=files.length;
@@ -60,8 +89,9 @@ export async function exercise(page,until) {
       if (!k||before===c.outputMuted) return;
       k.rows.push({mute:c.outputMuted,ms:Math.round(1000*(ac.currentTime-k.start)),score:c.endpoint.quietGate.score});
     };
-    p.testMic=async(raw,kind,vol)=>{
-      const hz=16000,hop=hz/100,buffer=ac.createBuffer(1,hz*1.04,hz),audio=buffer.getChannelData(0);
+    p.testMic=async(raw,kind,vol,visual)=>{
+      const pre=visual&&kind==="voice"?44:16;
+      const hz=16000,hop=hz/100,buffer=ac.createBuffer(1,hop*(pre+88),hz),audio=buffer.getChannelData(0);
       if(kind==="voice")audio.set(new Float32Array(Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer));
       else {
         let seed=472;
@@ -76,7 +106,7 @@ export async function exercise(page,until) {
       s.buffer=kind.startsWith("env/")?await ac.decodeAudioData(Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer):buffer;
       s.connect(p.testSource.out);
       const at=ac.currentTime+.055;
-      p.probe={vol,start:at+.16,rows:[],commits:p.ending(),source:s,done:false};
+      p.probe={vol,start:at+pre/100,rows:[],commits:p.ending(),source:s,done:false};
       s.onended=()=>{s.disconnect();p.probe.done=true;};
       s.start(at);
     };
@@ -95,7 +125,7 @@ export async function exercise(page,until) {
   const gain=Math.min(2,Math.max(.05,Number(process.env.RTC_BARGE_GAIN)||1));
   for (let i=0;i<total+noises.length;i++) {
     const kind=noises[i-total]||"voice",id="barge-"+i;
-    const audio=kind==="voice"?onset(resolve(samples,scripted?files[i]+".wav":"test-"+langs[i%5]+"-"+(offset+Math.floor(i/5))+".wav"),gain):
+    const audio=kind==="voice"?onset(resolve(samples,scripted?files[i]+".wav":"test-"+langs[i%5]+"-"+(offset+Math.floor(i/5))+".wav"),gain,visual?marked[i]:null):
       noiseFiles.has(kind)?readFileSync(noiseFiles.get(kind)).toString("base64"):"";
     await page.evaluate(()=>{
       p.bargeGrants=p.grants();
@@ -108,7 +138,7 @@ export async function exercise(page,until) {
       p.packet({type:'response.output_audio_transcript.delta',response_id:id,delta:"還有一段"});
     },id);
     await until(()=>p.client.playing&&!p.client.outputMuted&&p.client.outLevel>.005);
-    await page.evaluate(({audio,kind,gain})=>p.testMic(audio,kind,gain),{audio,kind,gain});
+    await page.evaluate(({audio,kind,gain,visual})=>p.testMic(audio,kind,gain,visual),{audio,kind,gain,visual});
     await page.waitForFunction(()=>p.probe.done,{},{timeout:18000});
     await until(()=>!p.client.userSpeaking&&p.ending()-p.probe.commits===p.client.unsynced.length);
     const row=await page.evaluate(id=>{
@@ -137,7 +167,7 @@ export async function exercise(page,until) {
   const timings=valid.map(r=>r.ms).sort((a,b)=>a-b);
   const pct=p=>timings[Math.ceil(timings.length*p)-1];
   const other=result.filter(r=>r.kind!=="voice");
-  console.log("barge summary",JSON.stringify({total,detected:valid.length,before:voices.filter(r=>r.ms<0).length,
+  console.log("barge summary",JSON.stringify({reference:visual?"spectrum":scripted?"synthetic":"energy",total,detected:valid.length,before:voices.filter(r=>r.ms<0).length,
     within150:valid.filter(r=>r.ms<=150).length,p50:pct(.5),p95:pct(.95),
     stopped:voices.filter(r=>r.cut).length,noiseDuck:other.filter(r=>r.rows.length).length,
     noiseInput:other.filter(r=>r.commits).length,noiseStop:other.filter(r=>r.cut).length}));

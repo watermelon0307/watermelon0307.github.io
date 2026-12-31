@@ -53,10 +53,13 @@ RTC_FIREFOX=1 RTC_IMPAIR=1 node tools/call-test/webrtc.e2e.mjs
 ```bash
 RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$FLEURS_AUDIO" node tools/call-test/webrtc.e2e.mjs
 RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$FLEURS_AUDIO" RTC_BARGE_OFFSET=16 node tools/call-test/webrtc.e2e.mjs
+RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$FLEURS_AUDIO" RTC_BARGE_MARKED=1 node tools/call-test/webrtc.e2e.mjs
 RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$DIALOGUE_AUDIO" RTC_BARGE_DIALOGUE=1 RTC_BARGE_COUNT=40 node tools/call-test/webrtc.e2e.mjs
 ```
 
 每個測試以同一音訊時鐘排程麥克風訊號並量測接收端第一次套用靜音。按 10 ms 計 RMS，找到第一個超過第 99 百分位值 9% 且在連續九格中有至少六格超過門檻的位置，再取前 80 ms 到後 800 ms。第 99 百分位值縮放為 0.09。開頭若有底噪、低頻爆音或空白，這個能量參考點就可能早於實際人聲。單獨回報早於參考點、沒量到以及 150 ms 內三種情況。分位數只計非負有效樣本，不代表實體揚聲器、耳機、藍牙或服務端取消延遲。
+
+另設 `RTC_BARGE_MARKED=1`，用各語言第 32–47 號檔案共 80 段，獨立於前兩組。取樣前先檢視這批朗讀的時頻圖，以 25 ms Hann 窗、4 ms 步長、512 點頻譜、10 ms 單位估計第一音節的起始，排除前置點擊聲、穩定底噪和呼吸聲。標記固定於 [barge.mjs](../call-test/barge.mjs)，不依賴待測人聲模型的輸出。保留標記前最多 360 ms 的實際環境和之後 800 ms 的訊號。這些參考點有數十毫秒的不確定性，不能視作人工核對的逐音素真值，結果也不能跟能量測試直接相減。
 
 另可在本機準備 [Karol J. Piczak 的 ESC-10](https://github.com/karolpiczak/ESC-50#license) 環境音和 list.txt，每行為原始 WAV 檔名、空格、類別。僅採用該資料集 CC BY 子集，依[原作者標示](https://github.com/karolpiczak/ESC-50/blob/master/LICENSE)取得測試用素材。調整用的 64 段包括全部 sneezing 以及第一折的 dog、rain 和 clock_tick。另取第五折其餘九種聲音做獨立檢查。每輪額外有四段程式產生的非語音測試訊號。
 
