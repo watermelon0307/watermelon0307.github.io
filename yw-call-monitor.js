@@ -1175,50 +1175,89 @@
       else if (!idleMin) sayLine(alt("喂？訊號好像不太好。", "signal"));
       if (!Q.items.length && !Q.busy) idle();
     };
-    let res = null;
-    const signal = (S.sayController = new AbortController()).signal;
-    try { res = await fetch("/api/calls/" + encodeURIComponent(S.id) + "/say", { signal, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { res = null; }
-    if (my !== S.turnNo) { try { res?.body?.cancel().catch(() => {}); } catch { /* 略過 */ } return; }
-    if (!res || !res.ok) return failLine();
-    const sp = splitter(enqueue);
-    if (!/event-stream/.test(res.headers.get("content-type") || "") || !res.body) {      // 後端不支援串流：一次回傳
-      const j = await res.json().catch(() => null);
-      if (my !== S.turnNo) return;
-      mark("first"); S.genDone = true; sp.feed(stripCtrl((j && j.line) || "")); sp.end(); fillSubs();
-      if (!Q.items.length && !Q.busy) idle();
-      return;
-    }
-    const reader = res.body.getReader(), dec = new TextDecoder(); S.reader = reader;
-    let buf = "", finished = false, got = false, flags = {};
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (my !== S.turnNo) return;
-        buf += dec.decode(value, { stream: !done });
-        // CRLF 可跨讀取邊界。保留最後未終止的片段，到 EOF 才沖出。
-        buf = buf.replace(/\r\n/g, "\n");
-        if (done) buf += "\n\n";
-        let i;
-        while ((i = buf.indexOf("\n\n")) >= 0) {
-          const data = buf.slice(0, i).split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).replace(/^ /, "")).join("\n");
-          buf = buf.slice(i + 2);
-          let d = null; try { d = JSON.parse(data); } catch { d = null; }
-          if (!d) continue;
-          if (d.d) { got = true; mark("first"); sp.feed(d.d); }
-          if (d.done) { finished = true; flags = d; if (!got && d.line && !d.wait) sp.feed(stripCtrl(d.line)); break; }   // 沒有串流片段（例如模型出錯時的替代句）：用整句
+    const ctrl=S.sayController=new AbortController(), {signal}=ctrl;
+    // A live call must leave "thinking" if the upstream stalls, including
+    // transports with no abort support. No automatic replay of the request.
+    function bounded(work) {
+      return new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>ctrl.abort(),30000);
+        function cleanup() {
+          clearTimeout(timeout);
+          signal.removeEventListener("abort",abort);
         }
-        if (done || finished) break;
-      }
-    } catch { /* 保留完整收到的片段 */ }
-    finally {
-      if (finished) reader.cancel().catch(() => {});
-      try { reader.releaseLock(); } catch { /* 已由打斷流程釋放 */ }
-      if (S.reader === reader) S.reader = null;
+        function abort() {cleanup();reject(signal.reason);}
+        signal.addEventListener("abort",abort,{once:true});
+        if(signal.aborted)abort();
+        work.then(value=>{cleanup();resolve(value);},e=>{cleanup();reject(e);});
+      });
     }
-    if (my !== S.turnNo) return;
-    S.reader = null; S.genDone = true; clearTimeout(F.t1);
-    if (flags.wait && may) return onWait(text);                  // 模型覺得話還沒說完：繼續聽
-    sp.end(); fillSubs();
+    const sp=splitter(enqueue);
+    let reader=null, finished=false, got=false, flags={};
+    try {
+      const pending=fetch("/api/calls/"+encodeURIComponent(S.id)+"/say", {
+        signal,method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)
+      }).then(res=>{
+        if(signal.aborted||my!==S.turnNo||!res?.ok) {
+          try {res?.body?.cancel().catch(()=>{});} catch {}
+          return null;
+        }
+        return res;
+      });
+      const res=await bounded(pending);
+      if(my!==S.turnNo)return;
+      if(!res)return failLine();
+      const stream=/event-stream/i.test(res.headers.get("content-type")||"");
+      // Both JSON and SSE carry turn controls (notably 'wait'). Read
+      // each body under the same watchdog so a stuck JSON read is releasable.
+      if(!res.body?.getReader){
+        flags=await bounded(res.json())||{};
+        finished=true;
+      }else{
+        reader=S.reader=res.body.getReader();
+        const dec=new TextDecoder();
+        let buf="";
+        for(;;){
+          const {value,done}=await bounded(reader.read());
+          if(my!==S.turnNo)return;
+          buf+=dec.decode(value,{stream:!done});
+          if(!stream){
+            if(!done)continue;
+            flags=JSON.parse(buf)||{};
+            finished=true;
+            break;
+          }
+          // CRLF can span two reads. Only flush a final event at EOF.
+          buf=buf.replace(/\r\n/g,"\n");
+          if(done)buf+="\n\n";
+          let i;
+          while((i=buf.indexOf("\n\n"))>=0){
+            const data=buf.slice(0,i).split("\n").filter(l=>l.startsWith("data:")).map(l=>l.slice(5).replace(/^ /,"")).join("\n");
+            buf=buf.slice(i+2);
+            let d;
+            try {d=JSON.parse(data);} catch {continue;}
+            if(typeof d?.d==="string"&&d.d){got=true;mark("first");sp.feed(d.d);}
+            if(d?.done){finished=true;flags=d;break;}
+          }
+          if(done||finished)break;
+        }
+      }
+    } catch { /* Retain completed sentences without speaking a truncated tail. */ }
+    finally {
+      if(reader){
+        try {reader.cancel().catch(()=>{});} catch {}
+        try {reader.releaseLock();} catch {}
+        if(S.reader===reader)S.reader=null;
+      }
+    }
+    if(my!==S.turnNo)return;
+    S.genDone=true;clearTimeout(F.t1);
+    if(flags.wait&&may&&!got)return onWait(text);
+    if(!got&&typeof flags.line==="string"&&flags.line&&!flags.wait){
+      mark("first");sp.feed(stripCtrl(flags.line));
+    }
+    if(finished&&!flags.error)sp.end();
+    else S.stopEdge?.();
+    fillSubs();
     if (flags.stay) S.stay = true;
     if (flags.snap) talk("snap");                                // TA 想幫你拍一張（視訊、而且你答應過）：yw-call-extras.js
     if (flags.hangup && !idleMin) S.hangAfter = "bye";

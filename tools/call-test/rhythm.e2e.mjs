@@ -40,6 +40,7 @@ try {
       if (url==='/api/characters/role')return Response.json(p.x.ch);
       if (!url.endsWith('/say'))throw Error('unexpected transport');
       const body=JSON.parse(o.body); p.model.push(body);
+      if(p.respond)return p.respond(o.signal);
       const stream=new ReadableStream({
         start(c){
           const send=msg=>c.enqueue(new TextEncoder().encode('data: '+JSON.stringify(msg)+'\n\n'));
@@ -176,6 +177,52 @@ try {
       remaining:'這是第一個句子。',muted:true,late:true,preplay:'',
       segs:'測試時間是 3:30，今天共有 1,280 人，謝謝你。',clean:true
     });
+    // A fallback JSON response uses the same floor controls as SSE. Also
+    // exercise a stuck call, including implementations that ignore abort.
+    const stalled=await page.evaluate(async()=>{
+      const C=YWCall,timer=window.setTimeout,delay=ms=>new Promise(r=>timer(r,ms));
+      const v=p.voice.length,base=p.model.length;
+      C.toggleMic(p.x);
+      try {
+        p.respond=()=>Response.json({wait:1,line:"不應該播放。"});
+        p.say("你覺得呢？");
+        await p.until(()=>p.model.length>base);
+        await delay(100);
+        if(!C.state.waiting||p.voice.length!==v||!p.model.at(-1).mayContinue)return "fallback ignored wait";
+        p.respond=()=>Response.json({line:"收到補充。"});
+        p.say("我說的是帽子的顏色。");
+        await p.until(()=>p.live);
+        if(!p.model.at(-1).join||!p.model.at(-1).text.includes("你覺得呢")||p.live.text!=="收到補充。")return "lost continuation";
+        C.interrupt();
+        window.setTimeout=(f,ms,...a)=>timer(f,ms===30000?145:ms,...a);
+        for(const type of ["headers","json","sse"]){
+          let aborted=false,late,cancelled=false;
+          const at=p.model.length;
+          p.respond=signal=>{
+            signal.addEventListener("abort",()=>aborted=true,{once:true});
+            if(type==="headers")return new Promise(r=>late=()=>r(Response.json({line:"舊回覆。"})));
+            const stream=new ReadableStream({
+              start(c){
+                if(type==="sse")c.enqueue(new TextEncoder().encode('data: {"d":"完整句子。還沒說完"}\n\n'));
+              },
+              cancel(){cancelled=true;}
+            });
+            return new Response(stream,{headers:{"content-type":type==="json"?"application/json":"text/event-stream"}});
+          };
+          p.say("那另一個呢？");await p.until(()=>p.model.length>at);
+          await p.until(()=>aborted&&!C.state.generating);
+          if(type==="sse"&&(!cancelled||p.live?.text!=="完整句子。"||C.state.queue!==1))return "lost complete sentence or spoke unfinished tail";
+          if(p.model.length!==at+1)return "retried stalled turn";
+          C.interrupt();late?.();
+          p.respond=()=>Response.json({line:"新的問題。"});
+          p.say("你有建議嗎？");await p.until(()=>p.live);
+          if(p.live.text!=="新的問題。")return "stale fallback";
+          C.interrupt();
+        }
+        return "ok";
+      }finally{window.setTimeout=timer;C.stop();p.respond=null;}
+    });
+    assert.equal(stalled,"ok");
     // A streamed response can stall just after a sentence. A period at
     // a packet edge is ambiguous: don't break numbers, domain names or
     // forms of address. Korean and RTL scripts also use sentence marks.
