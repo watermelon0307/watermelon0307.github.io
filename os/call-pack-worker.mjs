@@ -100,9 +100,10 @@ export function dictionary(text){
 }
 
 const codes={24884:'zh',24885:'en',24888:'yue',24892:'ja',24896:'ko'};
-export function decode({dims,data},tokens){
+export function decode({dims,data},tokens,personal=false){
   const [batch,steps,col]=dims;
   if(batch!==1||steps<4||col!==tokens.length||steps*col!==data.length)throw Error('transcript');
+  const peaks=personal?[]:null;
   let prev=0,text='',language='',languageConfidence=0,nonverbal=false;
   // A high language posterior is compatible with very weak word evidence.
   // Only on short clips, retain the strongest non-punctuation CTC frame.
@@ -121,8 +122,12 @@ export function decode({dims,data},tokens){
     }else if(row===2){
       if([24995,24997,24999,25011,25012,25013,25014].includes(id))nonverbal=true;
     }else if(row>=4){
+      if(peaks?.length)peaks.at(-1).next??=id;
       if(id>2&&id<24884) {
-        if(id!==prev)text+=tokens[id];
+        if(id!==prev){
+          if(peaks)peaks.push({i,id,pos:text.length,prev});
+          text+=tokens[id];
+        }
         if(steps<=36&&/[\p{L}\p{N}]/u.test(tokens[id])) {
           let denom=0;
           for(let j=0;j<col;j++)denom+=Math.exp(data[i+j]-data[i+id]);
@@ -132,7 +137,31 @@ export function decode({dims,data},tokens){
       prev=id;
     }
   }
-  return {text:text.replace(/▁/g,' ').trim(),language,languageConfidence,wordPeak,nonverbal,localModel:true};
+  const clean=t=>t.replace(/▁/g,' ').trim();
+  const result={text:clean(text),language,languageConfidence,wordPeak,nonverbal,localModel:true};
+  if(!peaks||nonverbal)return result;
+  // Only a near tie on a single emitting frame. A repeated CTC peak, a
+  // blank, punctuation and numbers are never replaced. No insertions.
+  const best=[];
+  const scripts=[/\p{sc=Han}/u,/\p{sc=Latin}/u,/\p{sc=Hiragana}/u,/\p{sc=Katakana}/u,/\p{sc=Hangul}/u];
+  for(const {i,id,pos,prev,next} of peaks){
+    const token=tokens[id];
+    if(!/^▁?\p{L}+$/u.test(token))continue;
+    const script=scripts.find(re=>re.test(token));
+    if(!script||next===id)continue;
+    const limit=data[i+id]-1.5;
+    for(let j=3;j<Math.min(col,24884);j++){
+      if(!(data[i+j]>=limit)||j===id||j===prev||j===next)continue;
+      const alt=tokens[j];
+      if(!/^▁?\p{L}+$/u.test(alt)||alt.startsWith("▁")!==token.startsWith("▁")||
+        !script.test(alt))continue;
+      best.push({pos,token,alt});
+      if(best.length>16)return result;
+    }
+  }
+  result.choices=best.map(({pos,token,alt})=>
+    clean(text.slice(0,pos)+alt+text.slice(pos+token.length)));
+  return result;
 }
 
 export async function createModel(ort,model,words) {
@@ -143,14 +172,14 @@ export async function createModel(ort,model,words) {
     executionMode:'sequential',enableCpuMemArena:false,enableMemPattern:false
   });
   const id=value=>new ort.Tensor('int32',Int32Array.of(value),[1]);
-  return async (pcm,lang=0)=>{
+  return async (pcm,lang=0,personal=false)=>{
     const bank=features(pcm,normal);
     const length=bank.length/norm;
     const {logits}=await session.run({
       x:new ort.Tensor('float32',bank,[1,length,norm]),x_length:id(length),
       language:id(lang),text_norm:id(14)
     });
-    try{return decode(logits,tokens);}
+    try{return decode(logits,tokens,personal);}
     finally{logits.dispose();}
   };
 }
@@ -277,8 +306,8 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
     active=true;
     try{
       while(queue.length){
-        const {id,samples,lang}=queue.shift();
-        try{postMessage({id,result:await run(samples,lang)});}
+        const {id,samples,lang,personal}=queue.shift();
+        try{postMessage({id,result:await run(samples,lang,personal)});}
         finally{samples.fill(0);}
       }
     }catch(e){error(e);}

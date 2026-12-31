@@ -1671,6 +1671,7 @@
       const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
       const off = listen(live(onFinal), live(onInterim), true, {
         id:S.id,cid:S.ch.id,hints, localOnly, pack, onTerms:live(paint), onState: live(onState), onOverlap:live(anticipate), onError, sense:S.sense,
+        terms:()=>S.tone?.p.packTerms?rhythm().dictionary(S.tone.p).map(([w])=>w):null,
         playing:()=>!!(cur||G.on||F.playing),
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
       });

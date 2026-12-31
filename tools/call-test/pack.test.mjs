@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {decode,features,vectors,dictionary,checked} from "../../os/call-pack-worker.mjs";
-import {parts,total,language,previewAfter} from "../../os/call-pack.mjs";
+import {parts,total,language,previewAfter,preferTerm} from "../../os/call-pack.mjs";
 
 // Schedule an early partial only if there is adequate decoder headroom.
 assert.equal(previewAfter(),2600);
@@ -86,6 +86,42 @@ for(const opts of [{crossOriginIsolated:false},{SharedArrayBuffer:null},{WebAsse
   {navigator:{hardwareConcurrency:8,userAgentData:{mobile:true}}}])
   assert.equal(pkg.threads({...desktop,...opts}),1);
 
+// Explicitly selected local terms can only resolve near ties. All
+// strings must come directly from high-scoring, nonblank frame tokens.
+{
+  const custom=tokens.slice();
+  const names=["星","野","也","夜","▁cat","▁cats","▁car","。”","▁Mio","海","▁가","の","カ"];
+  custom.splice(5,names.length,...names);
+  const candidate=(ids,rivals,gap=1,on=true)=>{
+    const indices=[24884,25002,24993,25016,...ids],cols=custom.length;
+    const data=new Float32Array(indices.length*cols);
+    for(const [i,id] of indices.entries())data[i*cols+id]=21;
+    for(const [i,id] of rivals)data[(4+i)*cols+id]=21-gap;
+    return decode({dims:[1,indices.length,cols],data},custom,on);
+  };
+  assert.equal(candidate([5,7],[[1,6]],1,false).choices,undefined);
+  const pick=candidate([5,7],[[1,6],[1,8]]);
+  assert.equal(pick.text,"星也");
+  assert.deepEqual(pick.choices,["星野","星夜"]);
+  assert.equal(preferTerm(pick,["星野"]),"星野");
+  assert.equal(preferTerm(pick,["星野","星夜"]),"星也");
+  assert.equal(preferTerm(pick,["星野","星也"]),"星也");
+  assert.equal(preferTerm(pick,["野"]),"星也");
+  assert.equal(preferTerm(pick,["星野"],()=>" "),"星也");
+  assert.deepEqual(candidate([5,7],[[1,6]],1.51).choices,[]);
+  for(const [ids,i,id] of [
+    [[5,0],1,6],[[5,12],1,6],[[5,7,7],1,6],[[5,7],1,5],[[5,7],0,7],[[5,7],1,13],
+    [[5,7],1,12],[[5,7],1,24995],[[13,11],1,15],[[16],0,17]
+  ])assert.deepEqual(candidate(ids,[[i,id]]).choices,[]);
+  const en=candidate([13,11],[[1,9],[1,10]]);
+  assert.equal(preferTerm(en,["Mio","cat"]),"Mio cat");
+  assert.equal(preferTerm(en,["Mio","cats"]),"Mio cats");
+  assert.equal(preferTerm(en,["at"]),"Mio car");
+  assert.equal(preferTerm(en,["Cat","cats"]),"Mio car");
+  assert.equal(preferTerm({text:"我想看星也",choices:["我想看星野"]},["星野"]),"我想看星野");
+  assert.equal(preferTerm({text:"看书",choices:["买书"]},["買書"],s=>s.replace("买","買").replace("书","書")),"买书");
+}
+
 // Simulate an isolated desktop with local files but a policy that blocks
 // the second WASM thread. An unclaimed worker must not see any audio.
 const workers=[];
@@ -93,7 +129,7 @@ class TestWorker{
   constructor(){this.posted=[];workers.push(this);}
   postMessage(m){
     this.posted.push(m);
-    const reply=m.parallel?{retrySerial:true}:m.open?{ready:true}:{id:m.id,result:{ok:true}};
+    const reply=m.parallel?{retrySerial:true}:m.open?{ready:true}:{id:m.id,result:m.personal?{text:"星也",choices:["星野"]}:{ok:true}};
     queueMicrotask(()=>this.onmessage?.({data:reply}));
   }
   terminate(){this.done=true;}
@@ -118,6 +154,9 @@ try{
   assert.ok((await stream.decode(signal,"zh-TW")).ok);
   assert.equal(workers[0].posted.length,1);
   assert.equal(workers[1].posted.length,2);
+  assert.deepEqual(await stream.decode(signal,"zh-TW",["星野"]),{text:"星野"});
+  assert.equal(workers[1].posted[2].personal,true);
+  assert.ok(!JSON.stringify(workers[1].posted[2]).includes("星野"));
   owner.abort();
   assert.equal(workers[1].done,true);
   const next=new AbortController();

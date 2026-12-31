@@ -388,6 +388,7 @@
       block(slider("speed","自然語速",d.speed,.75,1.35,.05)+slider("pitch","語調起伏",d.pitch)+
         slider("pause","自然停頓",d.pause)+slider("emotion","語氣表現",d.emotion)+slider("filler","口語助詞",d.filler))+
       title("專屬發音")+block(stack('<textarea aria-label="專屬發音" maxlength="800" data-pref="words" rows="3" placeholder="餘溫 = 余溫">'+esc(d.words)+'</textarea><small>每行一詞，最多 12 項。用等號指定念法，保留原文字幕。</small>'))+
+      (view.engine==="pack"||d.packTerms?block(check("packTerms","裝置辨識詞","候選讀音相近時優先採用上列完整詞語，只用於裝置多語。",d.packTerms)):"")+
       (view.engine==="scribe"?note("儲存後，在 Scribe 收音時可從「通話」另行啟用付費辨識詞。"):"")+
       note("只對選定角色生效。語調和風格是說話偏好，實際呈現視語音引擎而定。")+button("reset","恢復角色預設","reset");
   }

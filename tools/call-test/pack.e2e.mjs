@@ -56,6 +56,25 @@ try{
   }
   await page.locator('[data-action=apply]').click();
   assert.equal(await page.evaluate(()=>WarmthRhythm.engine()),"pack");
+  await page.evaluate(()=>WarmthCallPanel.open("voice","warm",false,{roles:[
+    {id:"warm",name:"星野"},{id:"cold",name:"小川"}
+  ]}));
+  const localTerms=page.locator("[data-switch=packTerms]");
+  assert.equal(await localTerms.getAttribute("aria-checked"),"false");
+  await page.locator("textarea[data-pref=words]").fill("星野\n餘溫 = 余溫");
+  await localTerms.click();
+  assert.equal(await localTerms.getAttribute("aria-checked"),"true");
+  if(process.env.CHAT_SHOTS) {
+    const {mkdir}=await import('node:fs/promises');
+    await mkdir(process.env.CHAT_SHOTS,{recursive:true});
+    await localTerms.scrollIntoViewIfNeeded();
+    await page.screenshot({path:process.env.CHAT_SHOTS+"/personal-terms.png"});
+  }
+  await page.locator("[data-action=apply]").click();
+  assert.deepEqual(await page.evaluate(()=>[
+    WarmthRhythm.dna("warm").packTerms,WarmthRhythm.dna("warm").words,
+    WarmthRhythm.dna("cold").packTerms
+  ]),[true,"星野\n餘溫 = 余溫",false]);
   assert.equal(await page.evaluate(()=>listen()),"pack-missing");
   assert.equal(await page.evaluate(()=>listen("vi-VN")),"pack-language");
   const bad=await page.evaluate(async()=>{

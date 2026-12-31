@@ -262,6 +262,37 @@ export function previewAfter(rate) {
   return Infinity;
 }
 
+// The role dictionary stays on the page. Retain the acoustic result
+// unless a single alternative completes an unambiguous saved term.
+export function preferTerm(result,terms,convert=t=>t){
+  if(!result.choices?.length||!terms?.length)return result.text;
+  const canon=t=>convert(t.normalize("NFKC").toLowerCase()).replace(/\s+/gu," ");
+  const matches=(s,k)=>{
+    for(let i=s.indexOf(k);i>=0;i=s.indexOf(k,i+1)){
+      if(/^[a-z]/.test(k)&&/[a-z0-9]/.test(s[i-1]||""))continue;
+      if(/[a-z]$/.test(k)&&/[a-z0-9]/.test(s[i+k.length]||""))continue;
+      return true;
+    }
+    return false;
+  };
+  const before=canon(result.text),known=[],wanted=[];
+  for(const term of terms.slice(0,12)){
+    if(typeof term!=="string"||term.length>32)continue;
+    const k=canon(term).trim();
+    if(k.length>=2)(matches(before,k)?known:wanted).push(k);
+  }
+  if(!wanted.length)return result.text;
+  let chosen;
+  for(const s of result.choices){
+    const text=canon(s);
+    if(wanted.some(k=>matches(text,k))&&known.every(k=>matches(text,k))){
+      if(chosen&&chosen!==s)return result.text;
+      chosen=s;
+    }
+  }
+  return chosen||result.text;
+}
+
 // An independent worker per open microphone. Kill it on mute, a revoked
 // grant or a user switch, including during a synchronous WASM inference.
 export async function open(signal,failed,files=speechFiles){
@@ -314,6 +345,10 @@ export async function open(signal,failed,files=speechFiles){
     clearTimeout(task.timer);
     const rate=Math.min(2,(performance.now()-task.at)/Math.max(500,task.ms));
     workRate=workRate==null?rate:.55*workRate+.45*rate;
+    if(m.result?.choices){
+      m.result.text=preferTerm(m.result,task.terms,globalThis.YWSTT?.toTW);
+      delete m.result.choices;
+    }
     task.resolve(m.result);
   };
   if(!warm)worker.postMessage({open:true,...variant});
@@ -323,7 +358,7 @@ export async function open(signal,failed,files=speechFiles){
     close:cancel,slow,
     get previewAt(){return slow?Infinity:previewAfter(workRate);},
     get busy(){return calls.size>0;},
-    decode(samples,locale){
+    decode(samples,locale,terms){
       if(closedNow||signal.aborted)return Promise.reject(closed());
       const lang=language(locale);
       if(lang==null)return Promise.reject(Error("pack-language"));
@@ -331,8 +366,8 @@ export async function open(signal,failed,files=speechFiles){
       const id=++counter;
       return new Promise((resolve,reject)=>{
         const deadline=setTimeout(()=>stop(Error("pack-timeout")),variant?3500:30000);
-        calls.set(id,{resolve,reject,timer:deadline,at:performance.now(),ms:samples.length/16});
-        try {worker.postMessage({id,samples,lang},[samples.buffer]);}
+        calls.set(id,{resolve,reject,terms,timer:deadline,at:performance.now(),ms:samples.length/16});
+        try {worker.postMessage({id,samples,lang,personal:!!terms?.length},[samples.buffer]);}
         catch{stop(Error("pack-support"));}
       });
     }

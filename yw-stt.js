@@ -763,7 +763,7 @@
       if(!device||device.slow||!onInterim||pending||device.busy||quiet>60||voiced*FR_MS<previewAfter)return;
       const id=utterance,start=performance.now();
       previewAfter=Infinity;
-      device.decode(pcm(ring,ring.length*FR),opts.sense.listening(false)).then(result=>{
+      device.decode(pcm(ring,ring.length*FR),opts.sense.listening(false),opts.terms?.()).then(result=>{
         if(stopped||signal.aborted||!speaking||utterance!==id||muted||stamp!==session)return;
         const ms=performance.now()-start;
         // Let a slow device reserve its next decode for the complete phrase.
@@ -782,9 +782,10 @@
          quiet>=gap||len>4200||voiced*FR_MS<probeAfter)return;
       probeAfter=voiced*FR_MS+1600;
       const language=opts.sense.listening(false);
-      const result=device.decode(pcm(ring,ring.length*FR),language);
+      const terms=opts.terms?.();
+      const result=device.decode(pcm(ring,ring.length*FR),language,terms);
       result.catch(()=>{}); // Can be discarded, e.g. by a resumed voice.
-      probe={id:utterance,lastVoice,language,result};
+      probe={id:utterance,lastVoice,language,terms,result};
     }
     function send(frames, total, voicedMs, endWall, info={},prepared=null) {
       pending++;
@@ -794,8 +795,9 @@
         if (pack) {
           if(!device)throw Object.assign(Error('pack-support'),{fatal:'pack-support'});
           const language=opts.sense.listening(false);
-          const reusable=!!prepared&&prepared.language===language;
-          const work=reusable?prepared.result:device.decode(pcm(frames,total),language);
+          const terms=opts.terms?.();
+          const reusable=!!prepared&&prepared.language===language&&String(prepared.terms)===String(terms);
+          const work=reusable?prepared.result:device.decode(pcm(frames,total),language,terms);
           return work.then(function (result) {
             if(reusable)info.earlyDecode=true;
             info.language=result.language;

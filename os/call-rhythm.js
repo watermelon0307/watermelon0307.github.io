@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   if (window.WarmthRhythm) return;
-  const defaults = Object.freeze({speed:1, pitch:75, pause:55, emotion:65, filler:20, style:"natural", length:"auto", words:""});
+  const defaults = Object.freeze({speed:1, pitch:75, pause:55, emotion:65, filler:20, style:"natural", length:"auto", words:"", packTerms:false});
   const modes = Object.freeze({
     flash:   {name:"極速", end:200, question:35, normal:110, first:4, max:34, gap:.66, eagerness:"high"},
     natural: {name:"自然", end:300, question:65, normal:180, first:5, max:44, gap:1, eagerness:"auto"},
@@ -57,6 +57,7 @@
   function validate(value) {
     const raw=value && typeof value==="object" ? value : {};
     const p={...defaults};
+    p.packTerms=raw.packTerms===true;
     p.speed=Math.round(range(raw.speed,.75,1.35,1)*100)/100;
     for (const k of ["pitch","pause","emotion","filler"]) p[k]=Math.round(range(raw[k],0,100,p[k]));
     if (Object.hasOwn(styles,raw.style)) p.style=raw.style;
