@@ -4,14 +4,14 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {chromium,webkit,firefox}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const types={
   '.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html',
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg',
   '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.mp3':'audio/mpeg'
 };
-export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false,timezoneId,persistentWebKit=false,desktopWebKit=false}={}) {
+export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false,timezoneId,persistentWebKit=false,desktopWebKit=false,firefoxLoopback=false}={}) {
   const srv=createServer(async(req,res)=>{
     try {
       const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
@@ -36,7 +36,10 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
         context=await webkit.launchPersistentContext(typeof persistentWebKit==='string' ? persistentWebKit : '',options);
         browser=context.browser();
       }else{
-        browser=touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
+        browser=firefoxLoopback?await firefox.launch({firefoxUserPrefs:{
+          'media.peerconnection.ice.loopback':true,'media.peerconnection.ice.loopback-only':true,
+          'media.autoplay.default':0,'media.autoplay.blocking_policy':0
+        }}):touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
         context=await browser.newContext(options);
       }
       // Keep the fixture isolated. Leave ordinary loopback requests to the

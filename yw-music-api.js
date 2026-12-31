@@ -79,7 +79,11 @@
     return false;
   }
   async function elFetch(key, path, body, ac, accept, minBytes) {
-    const r = await fetch("https://api.elevenlabs.io" + path, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key, accept: accept || "*/*" }, body: JSON.stringify(body), signal: ac.signal });
+    const isFile=typeof FormData!=="undefined"&&body instanceof FormData;
+    const headers={"xi-api-key":key,accept:accept||"*/*"};
+    if (!isFile) headers["content-type"]="application/json";
+    const r = await fetch("https://api.elevenlabs.io" + path, { method: "POST", headers,
+      credentials:"omit",redirect:"error",body:isFile?body:JSON.stringify(body),signal:ac.signal });
     if (!r.ok) return Object.assign({ ok: false }, classify(r.status, await r.text().catch(() => "")));
     const type = String(r.headers.get("content-type") || ""), min = minBytes || 2048;
     const bad = (why) => ({ ok: false, code: "badaudio", msg: why, status: r.status });
@@ -164,7 +168,28 @@
       }
     });
 
-    // ---------- 唱歌（yw-sing.js）：完整歌曲（ElevenLabs Music）與 TA 的聲音清唱（eleven_v3＋[sings]） ----------
+    // Only the Music result of this request may enter the optional
+    // singing voice converter. No uploaded speech, no microphone, no
+    // arbitrary URL or client-supplied destination voice.
+    function target(cast) {
+      if(!cast || typeof cast.characterId!=="string" || !cast.characterId || cast.characterId.length>200 ||
+        !Number.isInteger(cast.shift)||Math.abs(cast.shift)>12 || globalThis.YWIdn?.isCurrent?.()===false) return null;
+      const ch=d.character(ctx.db,cast.characterId);
+      const voice=ch?.data?.voice;
+      const rights=globalThis.YWSing?.rights?.(ch);
+      if (!rights||rights.at!==cast.authorization||voice?.provider!=="elevenlabs"||
+        !/^[a-zA-Z0-9_-]{4,120}$/.test(voice.voiceId)) return null;
+      return voice.voiceId;
+    }
+    function convert(key,voice,track,shift,ac) {
+      const form=new FormData();
+      form.append("model_id","eleven_voice_changer_v2");
+      form.append("voice_changer_mode","singing");
+      form.append("pitch_shift_semitones",String(shift));
+      form.append("audio",new Blob([track.bytes],{type:track.type}),"original.mp3");
+      return elFetch(key,"/v1/voice-changer/"+encodeURIComponent(voice)+"?output_format=mp3_44100_128",form,ac,"audio/mpeg",2048);
+    }
+    // ---------- 唱歌（yw-sing.js）：完整歌曲與原創清唱 ----------
     const elKey = () => { const saved = ctx.db.getSetting("voice_keys", {}); return ctx.box.decrypt(saved.elevenlabsKey) || ctx.cfg.tts.elevenlabsKey || ""; };
     const singErr = (c, code, msg, status, extra) => c.json(Object.assign({ code, msg: String(msg || "").slice(0, 240), status: status || 0 }, extra || {}), code === "nokey" || code === "novoice" ? 400 : 502);
     // 這台裝置有沒有 ElevenLabs 金鑰（唱不成時的說明要分「沒接 AI」與「沒接 AI 也沒有金鑰」）；不回金鑰本身
@@ -174,6 +199,9 @@
       const body = await c.req.json().catch(() => ({}));
       const attempts = (Array.isArray(body.attempts) ? body.attempts : []).filter((a) => a && typeof a.body === "object" && a.body).slice(0, 4);
       if (!attempts.length) return c.json({ code: "invalid", msg: "沒有作曲內容" }, 400);
+      const cast=body.cast, voice=cast?target(cast):null;
+      if (cast && !voice) return singErr(c,"rights","請先確認這個角色的音色授權。",403);
+      if (globalThis.YWIdn?.isCurrent?.()===false) return singErr(c,"cancelled","已離開帳號");
       const key = elKey();
       if (!key) return singErr(c, "nokey", "還沒有 ElevenLabs 金鑰");
       const ms = Math.min(300000, Math.max(20000, Number(body.timeoutMs) || 180000));
@@ -193,12 +221,20 @@
           }
           tried.push(String(at.fmt || "") + ":" + (r.ok ? "ok" : r.code + (r.status ? " " + r.status : "")));
           if (r.ok) {
+            if (ac.signal.aborted || globalThis.YWIdn?.isCurrent?.()===false) return singErr(c,"cancelled","已取消");
+            if (voice) {
+              if (target(cast)!==voice) return singErr(c,"rights","角色音色或授權已更新。",403);
+              r=await convert(key,voice,r,cast.shift,ac);
+              if(ac.signal.aborted||target(cast)!==voice) return singErr(c,"cancelled","已取消");
+              if(!r.ok) return singErr(c,r.code==="invalid"||r.code==="path"?"model":r.code,"歌唱換聲未完成，未重新作曲。",r.status,{tried});
+            }
             return new Response(r.bytes, { status: 200, headers: { "content-type": r.type || "audio/mpeg", "cache-control": "no-store", "x-sing-fmt": String(at.fmt || ""), "x-sing-tried": tried.join(",") } });
           }
           last = r; if (at.fmt === "prompt") promptErr = r;
-          // 金鑰錯、額度不夠、太忙、斷線、回了 200 卻不是音檔（可能已經扣了額度）：換寫法也一樣，直接老實回報。
-          // 其他的（格式不收、這個模型不能用、被擋…）一律換下一種寫法：使用者確認能用的是 prompt 寫法，一定要試到它
-          if (r.code === "auth" || r.code === "quota" || r.code === "busy" || r.code === "dropped" || r.code === "badaudio" || r.status === 401) return singErr(c, r.code, r.msg, r.status, { tried });
+          // Try another schema only after a format rejection. Never resubmit
+          // a content refusal, a policy refusal or a possibly billed result.
+          if (ac.signal.aborted || globalThis.YWIdn?.isCurrent?.()===false) return singErr(c,"cancelled","已取消");
+          if (!["invalid","path"].includes(r.code)) return singErr(c, r.code, r.msg, r.status, { tried });
         }
         const e = promptErr || last || { code: "invalid", msg: "ElevenLabs 不接受這次的作曲請求", status: 0 };
         return singErr(c, e.code === "path" ? "invalid" : e.code, e.msg, e.status, { tried });

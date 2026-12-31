@@ -1,0 +1,77 @@
+// Local intent and rendering conformance. The worker test uses its own
+// procedural score in memory. No uploaded song, playback or provider.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const c={URL,document:{currentScript:{src:'https://localhost/asset.js'}}};c.window=c;c.parent=c;
+const read=s=>readFileSync(new URL('../../os/call-'+s+'.js',import.meta.url),'utf8');
+const ls=new Map();
+c.localStorage={getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v),removeItem:k=>ls.delete(k)};
+runInNewContext(read('language'),c);
+runInNewContext(read('singing'),c);
+const S=c.WarmthSinging,inspect=t=>S.intent(t,{active:true});
+for(const t of ['你可以唱歌嗎？','我剛剛去唱歌','下次再唱','明天想聽你唱','不要唱','請翻譯「唱一段原創歌」','Can you sing?','OK','有沒有唱歌活動','嗯嗯','你唱得不錯','我想唱歌','我自己來','嗨','可以陪我聊天嗎','I like to sing']) {
+  assert.equal(S.intent(t),null,t);
+}
+for (const [input,mode,language] of [
+  ['唱一段原創日文歌。','song','ja-JP'],['哼一段吧','hum',''],['清唱一段原創中文歌曲','voice','zh-TW'],
+  ['オリジナルの曲を歌って','song',''],['노래 불러줘','song',''],['Sing an original song in Korean','song','ko-KR'],
+  ['Please hum a melody','hum',''],['想聽你唱粵語歌','song','yue-HK']
+]){
+  const val=S.intent(input);assert.equal(val?.kind,'sing',input);assert.equal(val.mode,mode);assert.equal(val.language,language);
+}
+for(const input of ['請唱一首《測試》','唱一首原版','Sing a cover song','哼一段原曲'])assert.equal(S.intent(input)?.kind,'protected',input);
+for(const [t,action] of [
+  ['繼續','resume'],['先停一下','pause'],['pause singing','pause'],['接著唱','resume'],['再唱一次','replay'],
+  ['等一下，先不要唱了。','stop'],['不要唱了','stop'],['stop singing','stop'],['やめて','stop'],['잠깐만','pause'],
+  ['唱慢一點','tune'],['可以唱慢一點嗎？','tune'],['降兩個半音','tune'],['升調','tune'],['switch to Japanese','language'],
+  ['換成中文唱','language'],['120 BPM','tune']
+]) assert.equal(inspect(t)?.kind,action,t);
+assert.equal(inspect('降兩個半音').semitones,-2);
+assert.equal(S.adjust(S.defaults,inspect('快一點')).bpm,99);
+assert.equal(S.adjust(S.defaults,inspect('唱慢一點')).bpm,81);
+assert.equal(S.request({singMode:'song'},'kk-KZ').language,undefined);
+assert.ok(S.request({lead:0}).error);
+assert.equal(S.request({topic:'雨後'}).topic,'雨後');
+assert.ok(S.request({topic:'模仿原唱'}).error);
+assert.equal(S.save('one',{singMode:'voice',shift:-88,handsFree:true}),true);
+assert.equal(S.settings('one').shift,-12);
+assert.equal(S.settings('two').handsFree,false);
+c.YWIdn={isCurrent:()=>false};assert.equal(S.save('one',S.defaults),false);
+let out;
+const worker={self:{postMessage:v=>out=v},Math,Uint8Array,Float32Array,ArrayBuffer,DataView};
+runInNewContext(read('score'),worker);
+const render=(options={},score=null)=>{
+  worker.self.onmessage({data:{seed:10017,prefs:S.validate(options),score}});
+  const {wav,midi,env,timeline}=out;
+  assert.ok(Buffer.from(midi).toString('ascii',0,4)==='MThd');
+  assert.equal(new DataView(midi).getUint16(10,false),4);
+  const wave=new DataView(wav);
+  assert.equal(wave.getUint32(24,true),24000);assert.equal(wave.getUint16(34,true),16);
+  assert.equal(wave.getUint32(40,true),wav.byteLength-44);
+  assert.ok(Math.abs((wav.byteLength-44)/48000-timeline.total)<.001);
+  assert.ok(Math.max(...env)<1&&Math.max(...env)>.04);
+  assert.equal(timeline.lines.length,4);
+  assert.equal(timeline.events.length,out.score.notes.length);
+  assert.equal(timeline.lines.map(l=>l.text).join('').length,timeline.events.length);
+  assert.ok(timeline.events.at(-1).start+timeline.events.at(-1).dur<timeline.total);
+  return out;
+};
+const pitch=take=>{
+  const ch=new Int16Array(take.wav,44);
+  const n=take.timeline.events[0],a=Math.round(n.dur*.2*24000),b=Math.round(n.dur*.8*24000);
+  let cross=0;
+  for(let i=a;i<b;i++) if (ch[i]<=0&&ch[i+1]>0) cross++;
+  return cross/(b-a)*24000;
+};
+const base={breath:0,vibrato:0,room:0};
+const normal=render(base),up=render({...base,shift:12},normal.score);
+const faster=render({...base,bpm:135},normal.score);
+assert.ok(Math.abs(pitch(up)/pitch(normal)-2)<.05);
+assert.ok(Math.abs(pitch(faster)/pitch(normal)-1)<.05);
+assert.ok(Math.abs((normal.timeline.total-.2)/(faster.timeline.total-.2)-1.5)<.001);
+assert.deepEqual(faster.score.notes,normal.score.notes);
+const mix=render({harmony:65,backing:45,room:70});
+assert.ok(mix.midi.byteLength>normal.midi.byteLength*1.55);
+assert.throws(()=>render({},{seed:2,notes:[{tick:-1}]}));
+console.log('✓ Singing commands, quote and title exclusion, account isolation, local score, PCM, pitch, tempo, mix and 4-track MIDI.');

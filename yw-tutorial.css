@@ -133,3 +133,5 @@ html.wk-night .ywt-pill, html.wk-night .ywt-hint { color: #EEF2FB; background: r
 .ywt-b {transition:scale var(--wm-press,.12s) var(--wm-ease,ease-out)}
 .ywt-b:active{scale:.96}
 html[data-motion-still] :is(.ywt-layer,.ywt-layer *,.ywt-layer *::after) {animation:none!important;transition:none!important}
+/* The Academy confirmation is modal inside its own app frame. */
+html[data-warmth-cards] .ywt-hint{visibility:hidden;pointer-events:none}

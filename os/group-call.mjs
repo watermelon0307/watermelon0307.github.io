@@ -5,15 +5,21 @@ const TALK=4, SCENE=160, CRISIS=30*6e4;
 const clip=(s,n)=>[...String(s??'')].slice(0,n).join('');
 export const validId=id=>typeof id==='string'&&/^gc_[a-zA-Z0-9_-]{8,60}$/.test(id);
 
-/** 前端送來的導演設定：只收認得的欄位，角色一定要是這個群的成員 */
+function languageOf(raw) {
+  if (raw==="role") return "role";
+  if (typeof raw!=="string"||!/^[a-z]{2,3}(?:-[A-Za-z]{2,4})?(?:-[A-Z]{2})?(?:-x-[a-z]{2,8})?$/.test(raw)) return "";
+  try { return Intl.getCanonicalLocales(raw)[0]||""; } catch { return ""; }
+}
+/** 只收認得的導演設定，角色一定要是這個群的成員。 */
 export function callOf(raw,members) {
   if(!raw||typeof raw!=='object'||!validId(raw.id))return null;
   const inside=new Set(members||[]);
   const list=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&&inside.has(x)))]:[];
-  const max=Math.trunc(Number(raw.max)),order=list(raw.order);
+  const max=Math.trunc(Number(raw.max)),order=list(raw.order),language=languageOf(raw.language);
   return {id:raw.id,max:max>=1&&max<=TALK?max:2,hold:list(raw.hold),
     next:inside.has(raw.next)?raw.next:'',order:order.length>1?order:null,
     scene:clip(String(raw.scene??'').replace(/[<>＜＞【】\p{Cc}]/gu,' ').replace(/\s+/g,' ').trim(),SCENE),
+    ...(language?{language}:{}),
     auto:raw.auto===true,video:raw.video===true};
 }
 
@@ -72,6 +78,12 @@ export function note({call,names,user,crisis,first,cut}) {
   const out=[`這是群組${call.video?'視訊':'語音'}通話，大家都在線上，你們寫的每一行都會直接念出來。`,
     `依序由 ${names.join(' → ')} 說話，每人剛好一行，一到兩句、四十字以內。後面的人要接前面那一句，不要各說各話。`,
     '只寫說出口的話：不要括號、動作描寫、表情符號、網址或條列，也不要提到打字和訊息。'];
+  if(call.language==="role"&&!crisis) out.push("每位 AI 角色按自己的語言設定發言，回應前一個人的意思。");
+  else if (languageOf(call.language)&&!crisis) {
+    let name=languageOf(call.language);
+    try { name=new Intl.DisplayNames(["zh-Hant"],{type:"language"}).of(name)||name; } catch {}
+    out.push("本輪以"+name+"自然口語交談，延續前一輪話題，不宣告語言切換。每位都是 AI 角色，不假扮真人。");
+  }
   if(call.video)out.push(`${user}的鏡頭只留在自己的裝置，你們看不到畫面。不要描述或猜測${user}的樣子和四周；被問到就直說看不到。`);
   if(cut)out.push('紀錄裡以「——」結尾的那句，是說到一半被打斷，沒說完的部分沒有人聽到。');
   if(call.auto&&!crisis)out.push(first?'通話剛接通，先開口打聲招呼，再聊一件跟這個群有關的小事。':

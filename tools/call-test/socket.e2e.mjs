@@ -1,0 +1,169 @@
+// Real Web Audio capture and playout. A loopback-only mock answers
+// WebSocket messages. No outside request, credential or hardware access.
+import assert from 'node:assert/strict';
+import {localBrowser,waitForPageState} from '../check/browser-fixture.mjs';
+const {browser,page,base,srv}=await localBrowser(undefined,["--autoplay-policy=no-user-gesture-required"]);
+const errors=[],sent=[];
+const until=fn=>waitForPageState(page,fn,undefined,{timeout:4900,polling:15});
+let route,links=0,audio=0,positive=0,bad=0;
+const wait=async cond=>{
+  for(let i=0;i<250;i++) {
+    if(cond())return;
+    await new Promise(ok=>setTimeout(ok,16));
+  }
+  throw Error("No expected socket response");
+};
+const send=v=>route.send(JSON.stringify(v));
+const lastGrant=()=>sent.findLast(e=>e.type==="response.create");
+const grantCount=()=>sent.filter(e=>e.type==="response.create").length;
+const speaker=(id,text,ms=220)=>{
+  send({type:"response.created",response:{id,metadata:lastGrant().response.metadata}});
+  // A non-musical test signal, never recorded or sent to a provider.
+  const frame=Buffer.alloc(ms*48);
+  for(let i=0;i<frame.length/2;i++)frame.writeInt16LE(i%180<90?1700:-1700,i*2);
+  send({type:"response.output_audio.delta",response_id:id,item_id:id+"-sound",content_index:0,delta:frame.toString("base64")});
+  send({type:"response.output_audio_transcript.delta",response_id:id,delta:text});
+};
+const finish=(id,text)=>{
+  send({type:"response.output_audio_transcript.done",response_id:id,transcript:text});
+  send({type:"response.done",response:{id,status:"completed"}});
+};
+const input=(id,transcript,code)=>{
+  send({type:"input_audio_buffer.speech_started",item_id:id});
+  send({type:"input_audio_buffer.speech_stopped",item_id:id});
+  send({type:"input_audio_buffer.committed",item_id:id});
+  send({type:"conversation.item.input_audio_transcription.completed",item_id:id,transcript,languages:code?[{code}]:[]});
+};
+try {
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.route(base+"/voice-test",r=>r.fulfill({contentType:"text/html",body:'<meta charset="utf-8"><div class="call"><div class="top"></div><div class="subs"></div></div>'}));
+  await page.routeWebSocket("**/fixture",r=>{
+    route=r;links++;
+    r.onMessage(text=>{
+      const e=JSON.parse(text);
+      if(e.type==="input_audio_buffer.append") {
+        audio++;
+        const b=Buffer.from(e.audio,"base64");
+        if(b.length!==960)bad++;
+        if(b.some(x=>x!==0))positive++;
+      } else sent.push(e);
+    });
+    send({type:"session.created",session:{audio:{input:{
+      turn_detection:{type:"semantic_vad",create_response:false},transcription:{model:"gpt-transcribe"}
+    }}}});
+  });
+  await page.goto(base+"/voice-test");
+  await page.evaluate(()=>{
+    const p=window.p={history:[],failures:[],access:0,calls:0,signs:0};
+    localStorage.setItem("warmth.local.call.engine","socket");
+    p.x={id:"demo",ch:{id:"sample",name:"春星",data:{voice:{provider:"openai",voiceId:"cedar"}}},
+      mic:v=>p.mic=v,typing:v=>p.typing=v,line:t=>p.line=t,toast:v=>p.failures.push(v.title),mine:t=>p.mine=t};
+    const ac=p.origin=new AudioContext({latencyHint:"interactive"});ac.resume();
+    Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:async constraints=>{
+      p.access++;p.options=constraints;
+      const signal=ac.createOscillator(),node=ac.createGain(),dest=ac.createMediaStreamDestination();
+      signal.frequency.value=350;node.gain.value=.03;signal.connect(node).connect(dest);signal.start();
+      return p.stream=dest.stream;
+    }}});
+    const append=document.head.appendChild.bind(document.head);
+    document.head.appendChild=el=>el.rel==="preconnect"?el:append(el);
+    window.WarmthCallContext={ready:()=>true,
+      live:()=>({recent:[],append(who,text){p.history.push([who,text]);}})};
+    window.fetch=async(path,opts)=>{
+      if(path==="/api/characters/sample")return Response.json(p.x.ch);
+      if(path==="/api/calls/demo/realtime/socket"&&opts.method==="POST"&&!opts.body) {
+        p.signs++;
+        return new Response(p.invalid?"invalid":"ek_demo_only");
+      }
+      throw Error("unexpected request");
+    };
+    const WS=window.WebSocket;
+    window.WebSocket=class extends WS {
+      constructor(url,protocols) {
+        if(url!=="wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1"||
+           protocols.join(",")!=="realtime,openai-insecure-api-key.ek_demo_only")throw Error("wrong target");
+        super("ws://"+location.host+"/fixture");
+        p.calls++;p.ws=this;
+      }
+    };
+  });
+  for(const name of ["yw-call-turn","os/call-rhythm","os/call-language","os/call-sense","os/call-stream","os/call-webrtc","yw-call-monitor"])
+    await page.addScriptTag({url:base+"/"+name+".js"});
+  const cfg=await page.evaluate(()=>{
+    window.WarmthRTC={...WarmthRTC,Call:class extends WarmthRTC.Call{
+      constructor(x){super(x);p.client=this;}
+    }};
+    YWCall.speak(p.x,"");
+    const opts={...WarmthVoiceSense.settings(),listen:"ja-JP"};
+    const ws=WarmthRTC.config(p.x.ch,"",opts),rtc=WarmthRTC.config(p.x.ch,"",opts,"webrtc");
+    const before=[p.calls,p.access,p.signs];
+    YWCall.toggleMic(p.x);
+    return [ws.audio.input,rtc.audio.input.transcription,before];
+  });
+  assert.deepEqual(cfg[0].format,{type:"audio/pcm",rate:24000});
+  assert.deepEqual(cfg[0].transcription,{model:"gpt-transcribe",languages:["ja"]});
+  assert.deepEqual(cfg[0].turn_detection,{type:"semantic_vad",eagerness:"auto",create_response:false,interrupt_response:true});
+  assert.deepEqual(cfg[1],{model:"gpt-live-transcribe",languages:["ja"]});
+  assert.deepEqual(cfg[2],[0,0,0]);
+  await until(()=>p.client?.connected&&YWCall.state.status==="listening");
+  await wait(()=>positive>3);
+  assert.equal(bad,0);
+  input("a","我今天想去……","zh");
+  await until(()=>YWCall.state.status==="waiting");
+  assert.equal(grantCount(),0);
+  input("b","看海，好不好？","zh");
+  await wait(()=>grantCount()===1);
+  assert.ok(lastGrant().response.instructions.includes("本輪口語回覆用"));
+  speaker("answer","搭火車去嗎？",500);
+  await until(()=>p.client.outLevel>.005&&p.line==="搭火車去嗎？"&&YWCall.state.speaking);
+  finish("answer","搭火車去嗎？");
+  assert.equal(await page.evaluate(()=>p.history.length),1);
+  await until(()=>p.history.length===2&&!YWCall.state.speaking);
+  assert.deepEqual(await page.evaluate(()=>p.history),[["user","我今天想去…… 看海，好不好？"],["char","搭火車去嗎？"]]);
+  input("c","What about going by bike?","en");
+  await wait(()=>grantCount()===2);
+  assert.match(lastGrant().response.instructions,/英語|英文/);
+  speaker("cut","這一段應該被打斷",2500);
+  await until(()=>p.client.outLevel>.005&&p.client.player.queue.length===1);
+  await page.waitForTimeout(120);
+  input("d","でも、今日は疲れた。","ja");
+  await wait(()=>grantCount()===3);
+  const trim=sent.find(m=>m.type==="conversation.item.truncate");
+  assert.equal(trim.item_id,"cut-sound");
+  assert.ok(trim.audio_end_ms>0&&trim.audio_end_ms<2100);
+  assert.equal(sent.some(m=>m.type==="output_audio_buffer.clear"),false);
+  assert.ok(lastGrant().response.instructions.includes("本輪口語回覆用日語"));
+  finish("cut","遲到的話");
+  speaker("final","そっか。");
+  finish("final","そっか。");
+  await until(()=>p.history.at(-1)?.[1]==="そっか。");
+  assert.deepEqual(await page.evaluate(()=>[p.calls,p.access,p.signs,p.history.length,p.client.player.queue.length]),[1,1,1,5,0]);
+  await page.evaluate(()=>YWCall.toggleMic(p.x));
+  await wait(()=>sent.some(m=>m.type==="input_audio_buffer.clear"));
+  const stopped=audio;
+  await page.waitForTimeout(210);
+  assert.equal(audio,stopped);
+  await page.evaluate(()=>YWCall.toggleMic(p.x));
+  await wait(()=>audio>stopped+2);
+  const end=await page.evaluate(async()=>{
+    YWCall.stop(p.x.id);
+    await new Promise(ok=>setTimeout(ok,35));
+    return [p.stream.getTracks()[0].readyState,p.client.ac.state,p.client.closed,p.client.tap.closed,
+      Object.values(localStorage).join("").includes("ek_demo"),p.history.some(x=>x[1].includes("被打斷"))];
+  });
+  assert.deepEqual(end,["ended","closed",true,true,false,false]);
+  await page.evaluate(()=>{p.invalid=true;YWCall.toggleMic(p.x);});
+  await until(()=>p.typing&&p.signs===2);
+  assert.equal(links,1);
+  assert.equal(await page.evaluate(()=>p.stream.getTracks()[0].readyState),"ended");
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({transport:"WS fixture",frames:audio,spoken:positive,corrupt:bad,truncated:trim.audio_end_ms}));
+  console.log("✓ Semantic VAD, per-turn languages, streaming PCM, local cut and ordered playout. No access outside the call.");
+} catch(e) {
+  console.error({links,audio,positive,bad,errors,sent:sent.map(m=>m.type),status:await page.evaluate(()=>({
+    mic:p.mic,signs:p.signs,access:p.access,active:YWCall?.state.status,phase:p.client?.phase,failures:p.failures,
+    rt:p.client?.ws?.readyState,clock:p.client?.ac.state,input:p.client?.inLevel,output:p.client?.outLevel
+  }))});throw e;
+} finally {
+  await browser.close();srv.close();
+}

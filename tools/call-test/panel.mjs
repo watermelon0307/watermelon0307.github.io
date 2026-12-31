@@ -1,0 +1,124 @@
+// In-call controls with the real app shell, without requesting device access.
+import assert from "node:assert/strict";
+
+export async function exercise(p,shot) {
+  const click=sel=>p.locator(sel).click({timeout:3500});
+  const tab=id=>click("dialog.wcp [data-tab='"+id+"']");
+  const apply=()=>click("dialog.wcp [data-action=apply]");
+  const pref=k=>"dialog.wcp [data-pref='"+k+"']";
+  const read=()=>p.evaluate(()=>({
+    id:YWCall.state.id,live:YWCall.state.micOn,
+    audio:YWCall.state.output,cc:YWCall.state.captions,
+    p:YWCall.preferences,role:YWCall.state.charId,
+    v:WarmthRhythm.dna(YWCall.state.charId),mode:WarmthRhythm.mode()
+  }));
+  const begin=await read();
+  assert.ok(begin.id&&begin.role);
+  assert.equal(begin.live,false);
+  const noCapture=await p.evaluate(()=>{
+    const m=navigator.mediaDevices;
+    if(!m) return false;
+    window.qaPanelCapture=0;
+    window.qaOldCapture=m.getUserMedia;
+    m.getUserMedia=()=>{window.qaPanelCapture++;return Promise.reject(new Error("unexpected capture"));};
+    return true;
+  });
+  assert.equal(begin.p.learn,false);
+  for (const [width,height] of [[320,568],[375,667],[414,896],[844,390],[390,844]]) {
+    await p.setViewportSize({width,height});
+    await p.waitForTimeout(275);
+    const layout=await p.evaluate(()=>{
+      const el=document.querySelector(".call");
+      const root=el.getBoundingClientRect();
+      const items=Array.from(document.querySelectorAll(".call button,.wos-pill")).filter(b=>b.offsetWidth&&getComputedStyle(b).visibility!=="hidden");
+      return {
+        outside:items.filter(b=>{
+          const r=b.getBoundingClientRect();
+          return r.width<42||r.height<40||r.left<0||r.top<0||r.bottom>innerHeight+1||r.right>innerWidth+1 ||
+            !b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        }).map(b=>b.innerText||b.getAttribute("aria-label")),
+        spill:el.scrollWidth-root.width,
+        head:getComputedStyle(document.querySelector(".app"),"::after").display
+      };
+    });
+    assert.deepEqual(layout.outside,[],JSON.stringify({width,height,layout}));
+    assert.ok(layout.spill<2);
+    assert.equal(layout.head,"none");
+    if(width===320||width===844) await shot(p,"call-"+width);
+  }
+  await click("[data-wcp=sense]");
+  assert.equal(await p.locator(".wcp [role=switch][aria-checked=true]").count(),10);
+  await shot(p,"voice-sense");
+  await click(".wcp [data-switch=learn]");
+  await p.keyboard.press("Escape");
+  assert.deepEqual(await read(),begin);
+  await click("[data-wcp=language]");
+  await shot(p,"language");
+  assert.ok(await p.locator(pref("mode")+" option").count()>=20);
+  assert.ok(await p.locator(pref("listen")+" option").count()>=100);
+  await tab("preview");
+  const demos=await p.locator(".wcp [data-case]").count();
+  const result=p.locator("#wcp-results");
+  assert.match(await result.innerText(),/等待指示/);
+  await shot(p,"thinking");
+  // Buttons re-render on sample change. No interim command may leak
+  // into the live language lock, change settings or submit user input.
+  for (let i=0;i<demos;i++) {
+    await click('.wcp [data-case="'+i+'"]');
+    const text=await result.innerText();
+    assert.doesNotMatch(text,/NaN|undefined|null/);
+    if(i===1) assert.match(text,/繼續聆聽/);
+    if(i===4) assert.match(text,/略過/);
+    if(i===7) assert.match(text,/really/);
+    if(i===9) assert.match(text,/日語/);
+  }
+  await p.locator(pref("sample")).fill('<img src=x onerror=alert(1)>');
+  assert.equal(await p.locator("dialog.wcp img").count(),0);
+  await tab("voice");
+  await p.locator(pref("style")).selectOption("calm");
+  await p.locator(pref("speed")).fill("1.1");
+  await p.locator(pref("words")).fill("AI = 人工智慧");
+  await shot(p,"dna");
+  await tab("sense");
+  await click(".wcp [data-value=patient]");
+  await tab("language");
+  await p.locator(pref("mode")).selectOption("fixed");
+  await p.locator(pref("target")).selectOption("ja-JP");
+  await click(".wcp [data-value=both]");
+  assert.deepEqual(await read(),begin);
+  await apply();
+  const mid=await read();
+  assert.equal(mid.id,begin.id);
+  assert.equal(mid.v.style,"calm");
+  assert.equal(mid.v.speed,1.1);
+  assert.equal(mid.p.sensitivity,"patient");
+  assert.equal(mid.p.captions,"both");
+  assert.equal(mid.p.target,"ja-JP");
+  assert.equal(mid.p.mode,"fixed");
+  assert.match(await p.locator(".wp-opts").innerText(),/日語/);
+  await click(".wp-captions");
+  assert.equal(await p.locator(".call .subs").isVisible(),false);
+  await click(".wp-speaker");
+  assert.equal((await read()).audio,false);
+  assert.equal((await read()).cc,true);
+  await click(".wp-speaker");
+  await click("[data-wcp=call]");
+  await tab("music");await shot(p,"singing");
+  for(const key of ["voice","sense","language"]) {
+    await tab(key);
+    await click(".wcp [data-action=reset]");
+  }
+  await apply();
+  assert.deepEqual(await read(),begin);
+  await p.evaluate(()=>document.documentElement.classList.add("wk-night"));
+  await shot(p,"call-night");
+  await p.evaluate(()=>document.documentElement.classList.remove("wk-night"));
+  if (noCapture) {
+    assert.equal(await p.evaluate(()=>{
+      navigator.mediaDevices.getUserMedia=window.qaOldCapture;
+      delete window.qaOldCapture;
+      return window.qaPanelCapture;
+    }),0);
+  }
+  console.log("✓ 5 viewport sizes, 20 language modes, "+demos+" local previews, cancel/confirm/reset, speaker and captions without capture");
+}

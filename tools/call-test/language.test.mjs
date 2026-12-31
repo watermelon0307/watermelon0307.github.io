@@ -1,0 +1,101 @@
+// Transcript fixtures from Smart Listening. These assert the behaviour of
+// the local router, not acoustic language recognition or real TTS coverage.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const c={};c.window=c;
+runInNewContext(readFileSync(new URL('../../os/call-language.js',import.meta.url),'utf8'),c);
+const L=c.WarmthPolyglot,role={data:{nativeLang:{code:'ja'}}};
+const r=new L.Router(role);
+const cases=[
+  ['你覺得今天要做什麼？','zh-TW'],
+  ['でも、今日はちょっと疲れてるんだよね。','ja-JP'],
+  ['うん、そうだね。','ja-JP'],
+  ['OK','ja-JP'],
+  ['What kind of movies do you recommend?','en-US'],
+  ['有冇啲搞笑嘅電影呀？','yue-HK'],
+  ['한국 영화는 어때?','ko-KR'],
+  ['我等等要去吃飯。','zh-TW'],
+  ['我想去 convenience store。','zh-TW'],
+  ['「ありがとう」是什麼意思？','zh-TW'],
+  ['今天要 open AI，原神也要更新。','zh-TW'],
+  ['接下來用英文回答我。','en-US'],
+  ['你覺得怎樣？','en-US'],
+  ['今天天氣如何？','en-US'],
+  ['不用了，恢復自動跟隨。','zh-TW'],
+  ['食飽矣，你咧？','nan-TW'],
+  ['我而家要去 convenience store。','yue-HK'],
+  ['今日は何を話そうか？','ja-JP'],
+  ['我今天 really 好累，もう無理。','zh-TW'],
+  ['這個ゲーム真的めっちゃ難。','zh-TW'],
+  ['今日真係攰到癲。','yue-HK'],
+  ['I’m so done with today.','en-US'],
+  ['今日は何をする予定？','ja-JP'],
+  ['오늘은 날씨가 정말 좋네요.','ko-KR'],
+  ['Let’s talk about something fun.','en-US'],
+  ['你聽唔聽得明呀？','yue-HK'],
+  ['Je voudrais une limonade','fr-FR'],
+  ['¿Qué hora es?','es-ES'],
+  ['Guten Morgen, wie geht es dir?','de-DE'],
+  ['你食飽未？','nan-TW'],
+  ['好了，我們繼續講中文吧。','zh-TW']
+];
+for(const [s,id] of cases) {
+  const d=r.commit(s);
+  assert.equal(d.reply,id,s+' '+JSON.stringify(d));
+  assert.equal(r.policy(role).locale,id);
+}
+const split=L.detect('🎧 我今天 meeting 有夠濟，真正足累。');
+assert.equal(split.mixed,true);
+assert.deepEqual(Array.from(split.segments,e=>['🎧 我今天 meeting 有夠濟，真正足累。'.slice(e.start,e.end),e.locale]),
+  [['我今天','zh-TW'],['meeting','en-US'],['有夠濟','nan-TW'],['真正足累','nan-TW']]);
+for(const [text,id] of [
+  ['湊，朝倉湊你在嗎？接下來用日語回答我。','ja-JP'],['How about games? Reply in French.','fr-FR'],
+  ['他跟我說。接下來用日語回答我。',''],['請翻譯。接下來用英文。',''],
+  ['請改用日語回答我。','ja-JP'],['請說韓文','ko-KR'],['可以用英文回答嗎？','en-US'],
+  ['Please switch to Spanish','es-ES'],['英語で話してください','en-US'],['중국어로 대답해 줘','zh-TW'],
+  ['請把「用日語回答我」翻成英文',''],['他跟我說用日語回答我',''],['不要用英文回答我',''],
+  ['what does "speak Japanese" mean?',''],['「恢復自動跟隨」是什麼？',''],['我平常用日語',''],
+  ['用英文怎麼說？',''],['I like to speak French.',''],['請用中文介紹日本語','']
+]) assert.equal(L.command(text),id,text);
+const voice=new L.Router(role);
+voice.preview('接下來用日文');
+assert.equal(voice.reply,'zh-TW');
+assert.equal(voice.commit('今天天氣如何').reply,'zh-TW');
+assert.equal(voice.commit('ねえ、今日は何する？',{confidence:.15}).reply,'zh-TW');
+assert.equal(voice.commit('ねえ、今日は何する？',{language:'ja',languageConfidence:.3}).reply,'zh-TW');
+assert.equal(voice.commit('ねえ、今日は何する？',{language:'ja',languageConfidence:.99}).reply,'ja-JP');
+assert.equal(voice.commit('Microsoft',{language:'en',languageConfidence:1}).reply,'ja-JP');
+assert.equal(voice.commit('OK',{language:'en',languageConfidence:1}).reply,'ja-JP');
+assert.equal(voice.commit('中文夾雜 guitar solo').reply,'zh-TW');
+voice.configure({mode:'fixed',target:'zh-TW'});
+for(const s of ['うん、今日ずっと忙しかった。','仲未食飯添。','I just want to relax now.','明天還有 meeting，ほんまに無理。'])
+  assert.equal(voice.commit(s).reply,'zh-TW',s);
+assert.equal(voice.commit('接下來說日語').reply,'ja-JP');
+assert.equal(voice.commit('I just want to relax now.').reply,'ja-JP');
+assert.equal(voice.commit('恢復自動跟隨').reply,'zh-TW');
+assert.equal(voice.commit('I just want to relax now.').reply,'en-US');
+voice.configure({mode:'role'});
+assert.equal(voice.commit('Hello!').reply,'ja-JP');
+voice.configure({mode:'standard'});
+assert.equal(voice.commit('你食飽未？').reply,'zh-TW');
+voice.configure({mode:'tri',target:'en',second:'fr',third:'ja'});
+assert.equal(voice.policy().locales.join(','),'en-US,fr-FR,ja-JP');
+assert.equal(voice.listening(),'auto');
+assert.equal(voice.listening(true),'nan-TW');
+voice.configure({listen:'yue-HK',mixed:false});
+assert.equal(voice.listening(true),'zh-HK');
+assert.equal(voice.commit('hello').reply,'yue-HK');
+assert.equal(L.compatibility('ja',{provider:'elevenlabs',model:'eleven_monolingual_v1'}),'none');
+assert.equal(L.deviceVoice('yue','',[{name:'Alex',lang:'zh-TW'}]),null);
+assert.equal(L.deviceVoice('en','UK',[{name:'UK',lang:'en-GB'}]).lang,'en-GB');
+for(const tag in L.catalogue) {
+  assert.equal(L.locale(tag),tag);
+  assert.ok(L.ability(tag).live);
+}
+assert.ok(Object.keys(L.catalogue).length>=100);
+assert.equal(L.command('用<script>回答'),'');
+assert.equal(L.locale('__proto__'),'');
+assert.equal(L.locale('constructor'),'');
+assert.equal(L.detect('嗯'.repeat(3000)).uncertain,true);
+console.log('Multilingual routing and language lock, quote and loan suppression, dialect and device fallback ✓');

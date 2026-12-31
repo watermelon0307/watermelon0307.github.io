@@ -218,7 +218,7 @@ const VOICE_OUTPUT = "yw-voice-out.js";
 // soon as the worker activates. The shared scripts have startup
 // digests. Never re-download identical copies or carry old code forward.
 const VOICE_CORE = ["yw-voice-api.js","yw-moss-live.js","yw-stt.js","yw-audio.js"];
-const VOICE_SETTINGS = ["os/Voice.html","os/voice.js","os/voice.css",
+const VOICE_SETTINGS = ["os/Voice.html","os/voice.js","os/voice.css","os/call-language.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-sense.js",
   "os/voice-pick.js","os/voice-pick.css","os/voice-lib.js"];
 // A shared skin only needs the reader. Wallpaper playback does not start
 // the project database or the editor. A previously used editor can reopen
@@ -286,7 +286,7 @@ const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js","os/memory-layout.mjs"];
 const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/group-call-card.js","os/group-look.css","os/group-look.js","os/finder/group.mjs","os/skin/Group.css"];
 // 群通話：第一次從群聊右上角打開才下載，不放進啟動清單
-const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call.js","os/group-call.mjs"];
+const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/call-language.js","os/call-rhythm.js","os/call-sense.js","os/group-call.css","os/group-call.js","os/group-call.mjs"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
@@ -361,7 +361,7 @@ const VN_FILES = [["os/vn-entry.js",15169,"52c5af401f45952adb16138ba779804fa0dcf
 const CHAT_EXTRAS = ["os/stk-plus.js", "os/pinch-view.js", "os/douyin-together.js", "os/emoji.js", "os/emoji-art.js"];
 // Opening an audio or video call loads these together. History photos can
 // use the album helper independently without enabling a whole call bundle.
-const CALL_VIEW = ["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
+const CALL_VIEW = ["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs",...CALL_VIEW];
 // Older installations cached the entire studio under the launcher URL.
 // Verify and refresh that URL independently of the optional editor.
@@ -538,7 +538,7 @@ const SHELL_LIST = [
   "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
   "os/Agent.html", "os/agent.css", "os/agent-page.js", "os/agent-settings.mjs", "os/chat-agent.mjs", "os/warmth-agent.js",
   "yw-diag.js", "yw-official.js", "yw-cores.js", "yw-ads-config.js", "yw-ads.js", "yw-notice.js", "yw-visit.js", "yw-profile-sync.js", "yw-phone-tools.js", "yw-len.js", "yw-hans.js", "yw-music-account.js", "yw-ncm.js", "yw-audio.js", "yw-sing.js",
-  "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
+  "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js", "os/call-language.js", "os/call-sense.js", "os/call-stream.js","os/call-capture.js","os/call-webrtc.js", "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
   "yw-city3d-guard.js", "os/pc-studio.mjs", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-locate.js", "os/locate-panel.js", CITY_TABLE[0], "yw-percept-collect.js", "os/bluetooth.js", "yw-device-web.js", "yw-device-iphone.js",
   "yw-device-android.js", "yw-device-ios.js", "warmth-os.css", "warmth-os.js", "yw-tutorial.js", "yw-tutorial.css", "yw-share.js", "os/tutorial.json", "vendor/supabase-js.2.119.2.js",
   "design-system/theme-index.json", "design-system/desktop.css",

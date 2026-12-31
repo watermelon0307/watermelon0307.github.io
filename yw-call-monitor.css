@@ -59,67 +59,81 @@
 .call.yc-sing .top>div:first-child::after{border-color:rgba(255,255,255,.6);animation:ycWait 3.2s ease-in-out infinite}
 .call.yc-singing .top>div:first-child::after{border-color:rgba(255,255,255,.6);transform:scale(calc(1 + var(--yc-lv) * .06));animation:none}
 .call.yc-singing .top>div:first-child::before{border-color:rgba(255,255,255,.34);animation:ycRipple 3.2s cubic-bezier(.2,.6,.3,1) infinite}
-/* 歌詞那一塊疊在字幕的位置上（絕對定位，不擠動別的東西）：字幕淡出、歌詞淡入；唱完反過來。
-   通話畫面不放任何設定入口（以前聲波下面有一顆「音色與唱歌」，佔 52px）。歌詞塊最高 176px（歌名 30＋歌詞 96＋按鈕 50），
-   從聲波下緣＋14px 開始，所以字幕那一格在唱歌時要留 164px（＋上距 26－14＝176），歌詞下面的「存進歌單」才不會壓到麥克風那一排。
-   高的螢幕（一般手機、iPad）控制列貼著底，這個高度吃的是中間的空白，畫面不會動。
-   矮的螢幕（高度 740px 以下，例如 iPhone SE）沒有空白可以吃：歌詞改成只露一行、少留一點，掛斷鍵才不會被擠出畫面 */
-.call.yc-on .top{position:relative}
-.call.yc-on .subs{transition:opacity .4s ease .12s,visibility 0s linear 0s,min-height .5s cubic-bezier(.2,.8,.2,1)}
-.call.yc-song-on .subs{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s linear .22s,min-height .5s cubic-bezier(.2,.8,.2,1)}
-.call.yc-song-on .subs{min-height:164px}
-.call.yc-on.yc-leave .subs{transition:opacity 3s linear}
-.yc-song{position:absolute;left:0;right:0;top:var(--yc-song-y,250px);z-index:1;width:min(340px,86vw);margin:0 auto;text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .42s ease,transform .5s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
-.yc-song.in{opacity:1;transform:none}
-.yc-song-t{display:flex;align-items:center;justify-content:center;gap:10px;min-height:22px;margin:0 0 8px;font-size:13.5px;letter-spacing:.2em;color:rgba(255,255,255,.84)}
-.yc-note{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+/* 歌詞與字幕共用高度。用流式佈局，切換語言、橫向或縮放不用重測座標。 */
+:root .call.yc-on.yc-song-on>.subs{display:none}
+:root .call.yc-on.yc-song-on .ctrls .wp-music .c{
+  color:var(--wp-accent);background:var(--wp-tint);box-shadow:inset 0 0 0 1px var(--wp-cast)
+}
+:root .call.yc-on>.yc-song{
+  position:relative;z-index:2;flex:0 1 114px;min-height:54px;align-self:center;width:var(--wp-width);
+  margin:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  grid-template-rows:minmax(0,1fr);gap:10px;padding:6px 14px 6px 16px;overflow:hidden;
+  box-sizing:border-box;border:1px solid var(--wp-line);border-radius:23px;
+  text-align:start;color:var(--wp-text);background:var(--wp-blur);
+  box-shadow:0 6px 24px var(--wp-cast);opacity:0;transform:translateY(6px);
+  transition:opacity .25s,transform .25s ease
+}
+:root .call.yc-on>.yc-song.in{opacity:1;transform:none}
+:root .call.yc-on>.yc-song~.ctrls{margin-top:0}
+:root .call.yc-on>.yc-song:not(.in){pointer-events:none}
+.yc-song-main{min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center}
+.yc-song-t{
+  display:flex;align-items:center;gap:6px;min-height:21px;margin:0;font-size:13px;
+  letter-spacing:.045em;color:var(--wp-accent);overflow:hidden
+}
+.yc-song-t b,.yc-song-z{font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.yc-song-z{font-size:12px;color:var(--wp-dim);flex:1 2 auto}
+.yc-note{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .yc-note ellipse{fill:currentColor;stroke:none}
 .yc-song[data-st="prep"] .yc-note{animation:ycNote 2.6s ease-in-out infinite}
-@keyframes ycNote{0%,100%{transform:translateY(1.5px) rotate(-5deg);opacity:.55}50%{transform:translateY(-2px) rotate(5deg);opacity:1}}
-.yc-song-t b{font-weight:500;transition:opacity .5s ease}
-.yc-song-t b:empty{display:none}
-.yc-song-t i{display:none;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:-10px 0 0 #fff,10px 0 0 #fff;margin:0 12px;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
-.yc-song[data-st="prep"]:not([data-named]) .yc-song-t i{display:block}
-.yc-song-l{height:96px;overflow:hidden;transition:opacity .5s ease;-webkit-mask:linear-gradient(#000 58%,transparent);mask:linear-gradient(#000 58%,transparent)}
-.yc-song-r{transition:transform .6s cubic-bezier(.22,.8,.24,1);will-change:transform}
-.yc-ln{height:48px;margin:0;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;font-family:var(--serif,"Noto Serif TC","Songti TC",Georgia,serif);font-size:16px;line-height:1.2;letter-spacing:.1em;color:rgba(255,255,255,.42);transition:font-size .45s cubic-bezier(.22,.8,.24,1),color .4s ease,opacity .4s ease}
+@keyframes ycNote{0%,100%{transform:translateY(1px) rotate(-5deg);opacity:.6}50%{transform:translateY(-1px) rotate(5deg);opacity:1}}
+.yc-song-l{margin-top:3px;max-height:56px;overflow:hidden}
+.yc-song-r{transition:transform .4s cubic-bezier(.22,.8,.24,1)}
+.yc-ln{
+  margin:0;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;
+  font:600 17px/1.45 var(--wp-serif);letter-spacing:.035em;color:var(--wp-dim);
+  overflow:hidden;height:56px;overflow-wrap:anywhere;opacity:0;transition:opacity .25s
+}
 .yc-ln span{--f:0%}
-.yc-ln span.w{margin:0 .2em}
-/* 只說原文的角色：原句詞與詞之間的空白（韓文、英文），亮著的那句下面小一號顯示中文 */
 .yc-ln .sp{white-space:pre;font-style:normal}
-.yc-ln .yc-lz{flex-basis:100%;height:0;overflow:visible;margin-top:2px;text-align:center;font-family:var(--sans,system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif);font-size:12.5px;line-height:1.5;letter-spacing:.06em;color:rgba(255,255,255,.66);opacity:0;transform:translateY(-3px);transition:opacity .4s ease,transform .45s cubic-bezier(.22,.8,.24,1)}
-.yc-ln.on .yc-lz{opacity:1;transform:none}
-.yc-ln.on:has(.yc-lz)+.yc-ln{opacity:.38}
-.yc-song-z{margin-left:8px;font-size:12px;letter-spacing:.06em;opacity:.62;font-weight:400}
-.yc-song-z:empty{display:none}
-.yc-song[data-st="prep"] .yc-ln{color:rgba(255,255,255,.5)}
-.yc-song[data-st="prep"] .yc-ln:nth-child(n+3){opacity:0}
-.yc-ln.past{opacity:0}
-.yc-ln.on{font-size:20px;color:rgba(255,255,255,.5)}
-.yc-ln.on span{background:linear-gradient(90deg,#fff 0,#fff var(--f),rgba(255,255,255,.44) var(--f));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.yc-ln .yc-lz{flex-basis:100%;margin-top:2px;color:var(--wp-dim);font:400 13px/1.45 var(--wk-sans,sans-serif);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.yc-ln.on,.yc-song:not([data-st=play]) .yc-ln:first-child,.yc-song:not(:has(.yc-ln.on)) .yc-ln:first-child{opacity:1}
+.yc-ln.on{color:var(--wp-text)}
+.yc-ln.on span{background:linear-gradient(90deg,var(--wp-accent) var(--f),var(--wp-dim) var(--f));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .yc-song[data-st="play"],.yc-song[data-st="prep"]{cursor:pointer}
-/* 唱完、已存、請點一下：歌詞留在原位淡下來（高度不變，按鈕在下面淡入，不會滑動） */
-.yc-song[data-st="done"] .yc-song-l,.yc-song[data-st="saved"] .yc-song-l,.yc-song[data-st="tap"] .yc-song-l{opacity:.45}
-/* 唱不成：TA 說完原因，寫好的歌詞整首留在畫面上（安安靜靜，沒有說明字），下面一顆「念給我聽」。
-   歌詞區跟唱完時一樣高（96px）：四句排緊一點、主歌副歌之間留一點空，整塊不會長高壓到下面的打字列 */
-.yc-song[data-st="lyrics"] .yc-song-l{height:96px;-webkit-mask:none;mask:none}
-.yc-song[data-st="lyrics"] .yc-song-r{transform:none!important}
-.yc-song[data-st="lyrics"] .yc-ln{height:22px;margin:0;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;opacity:1;font-size:14.5px;line-height:22px;letter-spacing:.08em;color:rgba(255,255,255,.74)}
-.yc-song[data-st="lyrics"] .yc-ln:nth-child(3){margin-top:8px}
-/* 唱不成、歌詞留在畫面上（只說原文的角色）：中文接在同一行後面、小一號淡一點，太長就省略——歌詞區高度不變 */
-.yc-song[data-st="lyrics"] .yc-ln .yc-lz{flex:0 1 auto;height:auto;min-width:0;margin:0 0 0 .75em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;line-height:22px;color:rgba(255,255,255,.5);opacity:1;transform:none}
-.yc-song-b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:6px auto 0;padding:0 22px;border:1px solid rgba(255,255,255,.3);border-radius:22px;background:rgba(255,255,255,.08);color:#fff;font-size:13.5px;letter-spacing:.1em;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,opacity .3s ease,transform .14s ease-out;animation:ycSongB .5s cubic-bezier(.2,.8,.2,1) both}
-.yc-song-b[hidden]{display:none}
-@media(hover:hover) and (pointer:fine){.yc-song-b:hover{border-color:rgba(255,255,255,.56)}}
-.yc-song-b:active{background:rgba(255,255,255,.18);transform:scale(.97)}
-.yc-song-b:disabled{opacity:.6;cursor:default;border-color:rgba(255,255,255,.16);background:transparent}
-.yc-song-b:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.yc-song[data-st="tap"] .yc-song-b{background:#fff;color:#1d1715;border-color:#fff;font-weight:600}
-@keyframes ycSongB{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-
+.yc-song:not([data-st=play]):not([data-st=prep]) .yc-song-r{transform:none!important}
+.yc-song:not([data-st=play]):not([data-st=prep]) .yc-song-l{max-height:28px}
+.yc-song-b{
+  display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;margin:0;padding:0 12px;
+  border:1px solid var(--wp-cast);border-radius:22px;background:var(--wp-card);color:var(--wp-accent);
+  font:500 14px/1 var(--wk-sans,sans-serif);cursor:pointer
+}
+.yc-song-b[data-act=pause]{padding:0;min-width:44px}
+.yc-song-b[data-act=pause]::after{display:block;width:7px;height:15px;content:"";border:solid currentColor;border-width:0 3px}
+.yc-song-b:active{transform:scale(.97)}
+.yc-song-b:disabled{color:var(--wp-dim);cursor:default}
+.yc-song-bar{position:absolute;inset:auto 13px 0;height:3px;transform:scaleX(0);transform-origin:left;background:var(--wp-bright)}
+.yc-song:not([data-st=play]) .yc-song-bar{display:none}
 @media(max-width:480px){.ywa-callviz{margin-top:12px}}
-/* 矮的螢幕：歌詞只露一行、字幕那一格少留一點（說明在上面「歌詞那一塊」） */
-@media(max-height:740px){.call.yc-song-on .subs{min-height:106px}.yc-song-t{margin-bottom:4px}.yc-song-l{height:44px;-webkit-mask:linear-gradient(#000 80%,transparent);mask:linear-gradient(#000 80%,transparent)}.yc-song-b{margin-top:2px}}
+@media(max-height:814px){
+  :root .call.yc-on.yc-song-on>.yc-song{flex-basis:84px;margin:6px auto}
+  :root .call.yc-on.yc-song-on>.yc-song~.ctrls{margin-top:auto}
+  .yc-song-l{max-height:46px}
+  .yc-ln{font-size:15px}
+}
+@media(max-height:685px){
+  :root .call.yc-on.yc-song-on .wp-opts{display:none}
+}
+@media(max-height:440px){
+  :root .call.yc-on.yc-song-on>.yc-song{flex-basis:65px;margin:2px auto}
+  .yc-ln .yc-lz{display:none}
+}
+@media(max-height:355px){
+  :root .call.yc-on.yc-song-on .yc-song-t{display:none}
+}
+@media(forced-colors:active){
+  .yc-ln.on span{background:none;-webkit-text-fill-color:currentColor}
+}
 @media(prefers-reduced-motion:reduce){
   .yc-song,.yc-song-r,.yc-ln,.yc-song-b,.yc-song-t b,.yc-song-l,.call.yc-on .subs,.call.yc-song-on .subs{transition:none;animation:none}
   .yc-note,.yc-song-t i,.call.yc-sing .top>div:first-child::after,.call.yc-singing .top>div:first-child::before{animation:none}
@@ -141,3 +155,272 @@
 .call .typebox input{min-width:0;flex:1}
 /* 系統提示：說明可能有兩三行（例如麥克風權限怎麼開），不要截成一行 */
 .toast .b.ellipsis{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
+
+/* 霧與月。只覆寫通話容器，不改聊天主題或來電通知。 */
+:root[data-ui=cyber] .app:has(.call.yc-on)::after{display:none}
+:root .call.yc-on,html:root.wos-oncall .wos-pill{
+  --wp-text:#20344e;--wp-dim:#425e7d;--wp-accent:#2d629e;--wp-bright:#477fbc;
+  --wp-card:rgb(255 255 255/.68);--wp-line:rgb(255 255 255/.86);--wp-tint:#e7f0fc;
+  --wp-cast:rgb(54 85 126/.12);--wp-blur:rgb(240 247 255/.78);
+  --wp-fog:231 241 253;--wp-sky:249 252 255;
+  --wp-photo:url("./os/art/themes/moon-day-p.webp");
+  --wp-safe:calc(max(env(safe-area-inset-top,0px),var(--safe-t,0px)) + 12px);
+  --wp-serif:var(--wk-serif,"Songti TC","Noto Serif TC","Source Han Serif TC","Hiragino Mincho ProN",serif);
+  font-family:var(--wk-sans,-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif);
+  color:var(--wp-text);color-scheme:light
+}
+:root[data-wos-tone]:not([data-wos-tone=mist]):not([data-wos-tone=pearl]) .call.yc-on{
+  --wp-text:var(--wk-ink,#20344e);--wp-accent:var(--wk-acc,#2d629e);
+  --wp-tint:color-mix(in srgb,var(--wp-accent) 11%,white);
+  --wp-dim:color-mix(in srgb,var(--wp-text),var(--wp-accent) 55%)
+}
+html.wk-night .call.yc-on,html.wk-night.wos-oncall .wos-pill{
+  --wp-text:#f2f7ff;--wp-dim:#c0d4ed;--wp-accent:#c6dfff;--wp-bright:#85b0e3;
+  --wp-card:rgb(26 47 77/.76);--wp-line:rgb(211 233 255/.26);--wp-tint:#354f74;
+  --wp-cast:rgb(1 8 18/.24);--wp-blur:rgb(21 42 71/.78);
+  --wp-fog:24 47 77;--wp-sky:19 35 59;
+  --wp-photo:url("./os/art/themes/moon-night-p.webp");color-scheme:dark
+}
+@media(min-aspect-ratio:1/1){
+  :root .call.yc-on{--wp-photo:url("./os/art/themes/moon-day-w.webp")}
+  html.wk-night .call.yc-on{--wp-photo:url("./os/art/themes/moon-night-w.webp")}
+}
+:root .call.yc-on{
+  --wp-portrait:clamp(90px,min(33vw,16.5dvh),158px);
+  --wp-hero:clamp(36px,calc(17dvh - 86px),125px);
+  --wp-footer:calc(max(env(safe-area-inset-bottom,0px),var(--safe-b,0px)) + clamp(13px,2.8dvh,32px));
+  --wp-width:min(92%,460px);
+  --wp-dot:clamp(52px,7.3dvh,64px);
+  box-sizing:border-box;isolation:isolate;
+  padding:calc(var(--wp-safe) + 48px) env(safe-area-inset-right,0px) var(--wp-footer) env(safe-area-inset-left,0px);
+  background:linear-gradient(165deg,rgb(var(--wp-sky)/.97) 0%,rgb(var(--wp-fog)/.83) 45%,rgb(var(--wp-fog)/.54) 74%,rgb(var(--wp-sky)/.8)),
+    var(--wp-photo) center 60%/cover no-repeat,rgb(var(--wp-fog))
+}
+:root .call.yc-on>.blur-bg{
+  inset:0;transform:none;filter:none;background-image:none!important;pointer-events:none;
+  background:radial-gradient(60% 43% at 50% 27%,rgb(var(--wp-sky)/.82),transparent),linear-gradient(135deg,transparent,color-mix(in srgb,var(--wp-accent) 5%,transparent))
+}
+:root .call.yc-on button{touch-action:manipulation}
+:root .call.yc-on :is(button,[role=button]):focus-visible{outline:2px solid var(--wp-accent);outline-offset:3px}
+:root .call.yc-on>.wp-head{
+  position:absolute;top:var(--wp-safe);inset-inline:0;height:44px;display:grid;place-items:center;
+  color:var(--wp-accent);pointer-events:none;z-index:5
+}
+:root .call.yc-on .wp-head>div{display:flex;flex-direction:column;align-items:center;gap:5px}
+.wp-head .wp-sign{width:67px;height:21px}
+.wp-head span{font:600 11px/1.15 Georgia,serif;letter-spacing:.35em;padding-left:.35em}
+:root .call.yc-on [data-wcp],html:root.wos-oncall .wos-pill{
+  margin:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
+  color:var(--wp-accent);background:var(--wp-card);border:1px solid var(--wp-line);border-radius:22px;
+  box-sizing:border-box;box-shadow:0 4px 15px var(--wp-cast);text-shadow:none;font-weight:500;
+  transition:transform .18s ease,background-color .18s ease;-webkit-tap-highlight-color:transparent
+}
+:root .call.yc-on [hidden]{display:none!important}
+:root .call.yc-on .wp-head button{position:absolute;left:calc(env(safe-area-inset-left,0px) + 18px);width:44px;height:44px;pointer-events:auto}
+html:root.wos-oncall .wos-pill{top:var(--wp-safe);right:calc(env(safe-area-inset-right,0px) + 18px);height:44px;font-size:13px;padding:0 13px}
+:root .call.yc-on [data-wcp]:active{transform:scale(.96)}
+:root .call.yc-on .top{
+  flex:none;display:flex;align-items:center;flex-direction:column;width:100%;max-width:640px;
+  margin:var(--wp-hero) 0 0;position:relative;line-height:1.4;
+}
+:root .call.yc-on .top>div:first-child{border-radius:50%;line-height:0;position:relative;z-index:1}
+:root .call.yc-on .top .avatar{
+  width:var(--wp-portrait)!important;height:var(--wp-portrait)!important;
+  border-radius:50%;background:var(--wp-tint);box-shadow:0 0 0 4px var(--wp-line),0 0 0 12px var(--wp-card),0 16px 40px var(--wp-cast)
+}
+:root .call.yc-on .top .avatar>.img:not([style*="url("]):not(:has(img)){
+  background:radial-gradient(ellipse 45% 33% at 28% 12%,#fff9,transparent),linear-gradient(145deg,#d9efff,#76a6d8 54%,#4279b1 80%,#a4bad9)!important;
+  box-shadow:inset 3px 5px 17px #ffffff8c,inset -10px -12px 18px #c1d5ff66;
+  font-family:var(--wp-serif);font-size:calc(var(--wp-portrait)*.4)!important;font-weight:600;
+  color:white;text-shadow:0 2px 5px #28548144
+}
+:root .call.yc-on .top>div:first-child::after{inset:-13px;border-color:var(--wp-line)}
+:root .call.yc-on:is(.yc-speak,.yc-hear) .top>div:first-child::after{
+  border-color:var(--wp-bright);box-shadow:0 0 17px color-mix(in srgb,var(--wp-bright) 30%,transparent);
+  transform:scale(calc(1 + var(--yc-lv)*.12))
+}
+:root .call.yc-on.yc-speak .top>div:first-child::before{border-color:var(--wp-bright)}
+:root .call.yc-on .wp-orbit{
+  position:absolute;top:calc(-.23*var(--wp-portrait));left:50%;transform:translateX(-50%) rotate(-13deg);
+  width:calc(var(--wp-portrait)*1.46);height:calc(var(--wp-portrait)*1.46);border-radius:50%;color:var(--wp-bright);
+  border:1px dashed color-mix(in srgb,currentColor 28%,transparent);pointer-events:none
+}
+.wp-orbit::before,.wp-orbit::after{content:"";position:absolute;inset:32% -34%;border-radius:50%;border:1px solid currentColor;opacity:.25}
+.wp-orbit::after{inset:26% -23%;transform:rotate(6deg);opacity:.14}
+.wp-orbit>i,.wp-orbit>b,.wp-orbit>em{
+  position:absolute;left:-11%;top:32%;width:14px;height:18px;background:currentColor;opacity:.85;
+  clip-path:polygon(0 50%,36% 39%,50% 0,64% 39%,100% 50%,64% 61%,50% 100%,36% 61%)
+}
+.wp-orbit>b{width:11px;height:15px;left:auto;right:-23%;top:56%}
+.wp-orbit>em{width:7px;height:9px;left:auto;right:22%;top:4%}
+:root .call.yc-on .top h2{
+  position:relative;max-width:82%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  margin:clamp(32px,5.5dvh,50px) 0 0;color:var(--wp-text);
+  font:600 clamp(24px,3.65dvh,34px)/1.4 var(--wp-serif);letter-spacing:.1em;text-shadow:none
+}
+:root .call.yc-on .top h2[data-wp-role]::after{
+  content:attr(data-wp-role);display:inline-block;vertical-align:.38em;margin-left:7px;
+  color:var(--wp-accent);background:var(--wp-card);border:1px solid var(--wp-line);
+  font:600 11px/17px var(--wk-sans,sans-serif);letter-spacing:.04em;padding:0 5px;border-radius:7px
+}
+:root .call.yc-on .top .st{margin-top:2px;color:var(--wp-dim);opacity:1;font-size:14px;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+:root .call.yc-on .wp-status{
+  order:3;height:34px;display:flex;align-items:center;gap:7px;color:var(--wp-dim);font-size:14px;
+  font-weight:500;letter-spacing:.04em;pointer-events:auto
+}
+.wp-status>i{width:6px;height:6px;background:currentColor;opacity:.55;border-radius:50%}
+.call:is(.yc-listen,.yc-speak) .wp-status>i{background:var(--wp-bright);opacity:1;box-shadow:0 0 0 4px var(--wp-cast)}
+.call.yc-on .wp-status button[data-wcp]{font-size:13px;height:44px;padding:0 12px;position:relative}
+:root .call.yc-on .top>.ywa-callviz{order:2;width:min(57vw,244px);height:clamp(18px,4dvh,42px);margin:8px auto 0;pointer-events:auto}
+:root .call.yc-on .ywa-callviz canvas{width:100%;height:100%}
+:root .call.yc-on .wp-opts{order:4;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px;pointer-events:auto;margin-top:4px}
+:root .call.yc-on .wp-opts [data-wcp]{max-width:56%;font:500 14px/1.35 var(--wk-sans,sans-serif);height:44px;padding:0 12px;position:relative}
+.call.yc-on.yc-sub-off>.yx-dm{display:none}
+:root .call.yc-on .yx-b.ta{background:var(--wp-blur);color:var(--wp-text)}
+:root .call.yc-on .yx-b.me{background:var(--wp-accent);color:rgb(var(--wp-sky))}
+:root .call.yc-on>.yx-see{background:var(--wp-card);color:var(--wp-text);border:1px solid var(--wp-line)}
+:root .call.yc-on>.yx-see[data-s=on]{background:var(--wp-accent);color:rgb(var(--wp-sky))}
+:root .call.yc-on:not(:has(>.subs)) .ctrls .row3:first-of-type>.cbtn:not(button){pointer-events:none;font-size:12px;gap:5px}
+:root .call.yc-on:not(:has(>.subs)) .ctrls .row3:first-of-type>.cbtn:not(button) .c{background:none;color:var(--wp-dim);width:32px;height:30px;box-shadow:none}
+:root .call.yc-on.yc-think .top .wp-orbit{animation:wp-thinking 2.3s ease-in-out infinite alternate}
+@keyframes wp-thinking{from{opacity:.42}to{opacity:1;filter:drop-shadow(0 0 5px var(--wp-bright))}}
+.wp-opts [data-wcp] span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp-opts svg{flex:none}
+:root .call.yc-on>.subs{
+  margin:clamp(9px,2.6dvh,36px) auto clamp(10px,2.3dvh,28px);width:var(--wp-width);align-self:center;
+  min-height:0;flex:0 1 auto;overscroll-behavior:contain;scrollbar-width:thin;line-height:1.7;
+  padding:0 clamp(10px,4vw,18px);text-wrap:pretty;box-sizing:border-box;font-size:clamp(17px,2.15dvh,21px);
+  color:var(--wp-text);overflow-wrap:anywhere;text-shadow:0 1px 5px rgb(var(--wp-sky))
+}
+:root .call.yc-on .subs .me,:root .call.yc-on .subs .yc-orig{color:var(--wp-dim);opacity:1}
+:root .call.yc-on.yc-sub-off>.subs{display:none}
+:root .call.yc-on.yc-think .subs>div:first-child:empty::after{background:var(--wp-accent);box-shadow:-12px 0 0 var(--wp-accent),12px 0 0 var(--wp-accent)}
+:root .call.yc-on>.ctrls{
+  margin:auto auto 0;width:var(--wp-width);box-sizing:border-box;padding:12px 16px 16px;flex:none;
+  border:1px solid var(--wp-line);border-radius:32px;background:var(--wp-card);
+  box-shadow:0 15px 40px var(--wp-cast),inset 0 0 0 1px var(--wp-line);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
+}
+:root .call.yc-on .ctrls .cbtn{
+  font:500 13px/1.4 var(--wk-sans,sans-serif);margin:0;padding:0;justify-self:stretch;justify-content:center;align-items:center;
+  min-width:0;gap:7px;background:none;color:var(--wp-dim);text-align:center;
+  text-shadow:none;box-shadow:none;border:0;transition:transform .16s ease
+}
+:root .call.yc-on .ctrls button.cbtn:active{transform:scale(.96)}
+:root .call.yc-on .ctrls .cbtn .c{
+  width:var(--wp-dot);height:var(--wp-dot);border-radius:50%;color:var(--wp-accent);background:var(--wp-card);
+  box-shadow:inset 0 0 0 1px var(--wp-cast),0 4px 12px var(--wp-cast);
+  margin:0;display:grid;place-items:center;transition:box-shadow .2s ease,background-color .2s ease
+}
+:root .call.yc-on .ctrls .cbtn .c svg{width:25px;height:25px;stroke-width:1.7}
+:root .call.yc-on .ctrls .cbtn :is(.c.green,.c.red){color:white;background:#299889}
+:root .call.yc-on .ctrls .cbtn .c.red{background:#eb646b;box-shadow:0 5px 14px #e3636a44,inset 0 1px 0 #fff4}
+:root .call.yc-on .ctrls .cbtn .c.on,:root .call.yc-on .ctrls .wp-speaker[aria-pressed=true] .c,
+:root .call.yc-on .ctrls form .cbtn .c{background:var(--wp-accent);color:rgb(var(--wp-sky))}
+:root .call.yc-on>.subs~.ctrls{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));grid-auto-rows:auto;align-items:center}
+:root .call.yc-on>.subs~.ctrls>.row3{display:contents}
+:root .call.yc-on>.subs~.ctrls::after{content:"";height:1px;background:var(--wp-cast);grid-area:3/1/4/-1;margin:10px 2px 15px}
+:root .call.yc-on>.subs~.ctrls .row3:first-of-type>.cbtn:nth-child(1){grid-area:4/1/5/11}
+:root .call.yc-on>.subs~.ctrls .row3:last-of-type>.cbtn:first-child{grid-area:4/11/5/21}
+:root .call.yc-on>.subs~.ctrls .wp-speaker{grid-area:4/21/5/-1}
+:root .call.yc-on>.subs~.ctrls .row3:first-of-type>.cbtn:nth-child(2){grid-area:2/1/3/7}
+:root .call.yc-on>.subs~.ctrls .wp-captions{grid-area:2/7/3/13}
+:root .call.yc-on>.subs~.ctrls .row3:first-of-type>.cbtn:nth-child(3){grid-area:2/13/3/19}
+:root .call.yc-on>.subs~.ctrls .wp-music{grid-area:2/19/3/25}
+:root .call.yc-on>.subs~.ctrls .yx-give{grid-area:2/25/3/-1}
+:root .call.yc-on>.subs~.ctrls .yx-cam.none{display:none}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .row3:first-of-type>.cbtn:nth-child(2){grid-area:2/1/3/6}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .wp-captions{grid-area:2/6/3/11}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .row3:first-of-type>.cbtn:nth-child(3){grid-area:2/11/3/16}
+:root .call.yc-on>.subs~.ctrls .yx-cam:not(.none){grid-area:2/16/3/21}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .wp-music{grid-area:2/21/3/26}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .yx-give{grid-area:2/26/3/-1}
+:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam){
+  font-size:12px;gap:3px;min-height:46px;color:var(--wp-dim)
+}
+:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam) .c{
+  width:32px;height:27px;color:inherit;box-shadow:none;background:none;border-radius:10px
+}
+:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam) .c svg{width:22px;height:22px}
+:root .call.yc-on .ctrls :is(.wp-captions[aria-pressed=true] .c,.row3:first-of-type>.cbtn:not(:first-child) .c.on){
+  color:var(--wp-accent);background:var(--wp-tint);box-shadow:inset 0 0 0 1px var(--wp-cast)
+}
+:root .call.yc-on .typebox{grid-area:1/1/2/-1;margin:0 0 10px;align-items:center}
+:root .call.yc-on .typebox input{
+  width:0;min-height:44px;background:var(--wp-card);border:1px solid var(--wp-cast);
+  color:var(--wp-text);font-size:16px;box-sizing:border-box
+}
+:root .call.yc-on .typebox input::placeholder{color:var(--wp-dim)}
+:root .call.yc-on .typebox input:focus{border-color:var(--wp-accent)}
+:root .call.yc-on .typebox .cbtn{width:44px;height:44px;flex:none}
+:root .call.yc-on>.self-view,:root .call.yc-on>.self-note{z-index:4;top:calc(var(--wp-safe) + 58px)}
+:root .call.yc-on>.yx-see{top:calc(var(--wp-safe) + 64px + clamp(97px,calc((50vw - 78px)*1.346),140px))}
+:root .call.yc-on:has(>.self-view){--wp-portrait:clamp(70px,22vw,120px)}
+:root .call.yc-on.ycl .top{margin-top:8px;pointer-events:none}
+:root .call.yc-on.ycl .wp-orbit,:root .call.yc-on.ycl .wp-status{display:none}
+:root .call.yc-on.ycl .top h2{margin:0;font-size:19px}
+:root .call.yc-on.ycl .top .st{margin:0;font-size:12px}
+:root .call.yc-on.ycl .top>.ywa-callviz{margin:0;height:20px}
+:root .call.yc-on.ycl .wp-opts{height:41px;margin:0}
+:root .call.yc-on.ycl .subs{margin-top:auto;background:var(--wp-blur);border-radius:20px;max-height:22dvh}
+:root .call.yc-on.ycl>.ctrls{margin-top:0}
+:root .call.yc-on.ycl .ycl-stage:before{background:linear-gradient(180deg,rgb(var(--wp-sky)/.98),rgb(var(--wp-sky)/.32) 23%,transparent 42%)}
+:root .call.yc-on.ycl .ycl-stage:after{background:linear-gradient(0deg,rgb(var(--wp-fog)/.8),transparent)}
+@media (max-height:765px){
+  :root .call.yc-on{--wp-hero:32px;--wp-footer:calc(max(env(safe-area-inset-bottom,0px),var(--safe-b,0px)) + 12px);--wp-portrait:min(27vw,14dvh)}
+  :root .call.yc-on .top h2{margin-top:28px;font-size:24px}
+  :root .call.yc-on .top>.ywa-callviz{height:22px;margin-top:0}
+  :root .call.yc-on .wp-opts{margin-top:0}
+  :root .call.yc-on>.subs{margin:9px auto}
+  :root .call.yc-on>.ctrls{padding:9px 12px 12px}
+  :root .call.yc-on>.subs~.ctrls::after{margin:7px 2px 10px}
+}
+@media(max-height:637px){
+  :root .call.yc-on{--wp-hero:22px;--wp-dot:46px;--wp-portrait:64px;--wp-footer:max(8px,env(safe-area-inset-bottom,0px))}
+  :root .call.yc-on .top h2{margin:22px 0 0;font-size:21px;-webkit-line-clamp:1}
+  :root .call.yc-on .top .st{font-size:12px}
+  :root .call.yc-on .wp-opts{height:43px}
+  :root .call.yc-on .wp-status{height:28px;font-size:13px}
+  :root .call.yc-on>.subs{font-size:16px;line-height:1.55}
+  :root .call.yc-on .top>.ywa-callviz{position:absolute;top:0;visibility:hidden;pointer-events:none}
+}
+@media(max-height:540px){
+  :root .call.yc-on{--wp-hero:0px;--wp-dot:44px;--wp-portrait:46px;--wp-safe:calc(env(safe-area-inset-top,0px) + 5px)}
+  :root .call.yc-on .top>div:first-child,:root .call.yc-on .wp-orbit,:root .call.yc-on .wp-head>div{display:none!important}
+  :root .call.yc-on .wp-opts{margin:0;width:100%}
+  :root .call.yc-on .top{margin-top:-48px}
+  :root .call.yc-on .top h2{margin-top:0;max-width:46%;font-size:19px}
+  :root .call.yc-on .top .st{margin-top:0;line-height:1.3}
+  :root .call.yc-on .ctrls .cbtn{font-size:12px;gap:2px}
+  :root .call.yc-on>.ctrls{border-radius:22px;padding:6px 9px 8px}
+  :root .call.yc-on>.subs~.ctrls::after{margin:4px}
+  :root .call.yc-on .top>.ywa-callviz{height:0}
+  :root .call.yc-on>.subs{margin:3px auto}
+  :root .call.yc-on:has(.typebox) .wp-opts{display:none}
+}
+@media(max-height:389px){
+  :root .call.yc-on .wp-status{display:none}
+  :root .call.yc-on .typebox{margin:0 0 4px}
+}
+@media(max-width:374px){
+  :root .call.yc-on{--wp-width:94%}
+  :root .call.yc-on .wp-opts button[data-wcp]{font-size:13px;padding:0 9px}
+  html:root.wos-oncall .wos-pill{font-size:12px;padding:0 9px;right:10px}
+  :root .call.yc-on .wp-head button{left:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  :root .call.yc-on :is(.wp-status,.wp-opts,.ctrls,.top) *{animation:none!important;transition:none!important}
+}
+.yc-notes{display:flex;gap:2px;height:28px;margin:3px 0}
+.yc-notes i{
+  display:block;flex:1 0 0;position:relative;height:4px;min-width:0;opacity:.38;
+  background:var(--wp-accent);border-radius:3px;transition:transform .13s,opacity .13s
+}
+.yc-notes i.seen{opacity:.86}
+.yc-notes i.now{opacity:1;transform:scaleY(2);background:var(--wp-bright)}
+.yc-clock{display:flex;justify-content:space-between;color:var(--wp-dim);font:500 12px/1.65 var(--wk-sans,sans-serif);
+  font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.yc-song:not([data-st=play]) .yc-notes{display:none}
+@media(max-height:814px){.yc-notes{height:16px}}
+@media(max-height:440px){.yc-notes{display:none}}
+@media(prefers-reduced-motion:reduce){.yc-notes i{transition:none}}

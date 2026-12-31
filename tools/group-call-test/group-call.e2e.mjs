@@ -85,12 +85,18 @@ try{
   await ev(()=>{T.lines={'林霽':'外面雨停了，月亮剛從雲後面出來。','朝倉湊':'我把望遠鏡搬到陽台了，你們要不要過來看？','天宮岬':'那我帶熱可可。','沈硯':'別踩到我的三腳架。'};});
   await f.locator('[data-c="start"]').click(); await f.locator('.gc-stage').waitFor(); await until(()=>ev(()=>!!T.mic),'麥克風');
   assert.ok((await ev(()=>T.mic.hints)).includes('林霽')); await shot('03-connected-phone-day');
-  await speakUp('今天晚上看得到星星嗎'); await until(()=>ev(()=>T.calls.length===1),'第一輪'); await until(()=>f.locator('.gc-tile.s-on:not(.me)').count(),'說話中');
+  await speakUp('等等，我還沒說完');
+  await until(()=>f.locator('[data-c="ready"]').count(),'保留發言權');
+  await page.waitForTimeout(550); assert.equal(await ev(()=>T.calls.length),0,'明確要求等待');
+  await f.locator('[data-c="ready"]').click(); await speakUp('我今天想去……');
+  await until(()=>f.locator('[data-c="ready"]').count(),'片段待續');
+  await page.waitForTimeout(500); assert.equal(await ev(()=>T.calls.length),0,'尚未說完不提早代答');
+  await speakUp('看夜景，今天晚上看得到星星嗎'); await until(()=>ev(()=>T.calls.length===1),'第一輪'); await until(()=>f.locator('.gc-tile.s-on:not(.me)').count(),'說話中');
   assert.equal(await f.locator('.gc-tile.s-on:not(.me)').count(),1,'同一時間只有一位在說'); assert.match(await f.locator('.gc-tile.s-on small').first().innerText(),/說話中/); await shot('04-speaking-phone-day'); await night(true); await shot('05-speaking-phone-night'); await night(false);
   const c1=await ev(()=>T.calls[0]); assert.equal(c1.who.length,2); assert.match(c1.text,/群組語音通話/); assert.match(c1.text,/依序由/);
   await until(()=>ev(()=>T.calls.length===2),'自己再聊一輪',20000);
   await until(()=>f.locator('[data-c="more"]').count(),'停下來等你',20000); await page.waitForTimeout(2800); assert.equal(await ev(()=>T.calls.length),2,'自動輪數用完就停');
-  let rows=await ev(()=>T.rows()); assert.equal(mine(rows).length,5); assert.ok(mine(rows).every(m=>m.meta.gcall===rows.find(x=>x.meta.gcall).meta.gcall)); await shot('06-waiting-phone-day');
+  let rows=await ev(()=>T.rows()); assert.equal(mine(rows).length,5); assert.match(mine(rows)[0].content,/我今天想去.*看夜景/); assert.ok(mine(rows).every(m=>m.meta.gcall===rows.find(x=>x.meta.gcall).meta.gcall)); await shot('06-waiting-phone-day');
   assert.deepEqual([...new Set((await ev(()=>T.tts)).map(x=>x.characterId))].sort(),['a','b','c','d'],'用每位角色自己的聲音，換沒說話的人');
   const voices=await ev(()=>T.tts.map(x=>x.characterId))
   console.log('TTS requests for four group lines',voices);
@@ -191,7 +197,7 @@ try{
   await ev(()=>{sessionStorage.setItem('warmth.gcall.conv','g_at');T.own=true;T.calls.length=0;T.tts.length=0;T.cloud.clear();}); await nav('Group.html'); await nav('GroupCall.html'); f=await frame('GroupCall.html'); await until(async()=>/只在點名時說話/.test(await f.locator('.gc-hero').innerText()),'換群');
   txt=no18n(await f.locator('.gc-lobby').innerText()); assert.match(txt,/只看不記/); assert.match(txt,/喊名字/); await f.locator('[data-k="video"][data-v="false"]').click(); await f.locator('[data-c="start"]').click(); await until(()=>ev(()=>!!T.mic),'麥克風');
   await speakUp('天氣真好'); await until(async()=>/沒有人接話/.test(await f.locator('.gc-cap').innerText()),'沒有人接話'); assert.equal(await ev(()=>T.calls.length),0);
-  await speakUp('湊，朝倉湊你在嗎'); await until(()=>ev(()=>T.calls.length===1),'叫名字'); assert.deepEqual(await ev(()=>T.calls[0].who),['朝倉湊']); await until(()=>ev(()=>T.rows('g_at').some(m=>m.sender==='b')),'回話'); assert.ok((await ev(()=>T.rows('g_at'))).filter(m=>m.meta.gcall).every(m=>m.meta.noMem),'只看不記照舊');
+  await speakUp('湊，朝倉湊你在嗎？接下來用日語回答我。'); await until(()=>ev(()=>T.calls.length===1),'叫名字'); assert.match(await ev(()=>T.calls[0].text), /本輪以日[語文](?:（日本）)?自然口語/); assert.deepEqual(await ev(()=>T.calls[0].who),['朝倉湊']); await until(()=>ev(()=>T.rows('g_at').some(m=>m.sender==='b')),'回話'); assert.ok((await ev(()=>T.rows('g_at'))).filter(m=>m.meta.gcall).every(m=>m.meta.noMem),'只看不記照舊');
   await until(()=>f.locator('.gc-cap.idle').count(),'說完',25000); await f.locator('[data-c="hang"]').click(); await f.locator('.gc-over .wk-btn:not([disabled])').waitFor(); step('點名回覆、只看不記、沒有雲端聲音也走得完');
 
   // ── 話還在送出就掛斷：不再生成，卡排在最後一句後面；螢幕保持亮著、掛斷就放掉 ──

@@ -1,0 +1,753 @@
+/* WARMTH 通話。通話與「聲音與通話」共用同一份設定，不在桌面啟動時載入。 */
+(() => {
+  "use strict";
+  if (window.WarmthCallPanel) return;
+  const R=()=>window.WarmthRhythm, V=()=>window.WarmthVoiceSense, L=()=>window.WarmthPolyglot;
+  const get=()=>window.YWCall;
+  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const paths={
+    sound:'<path d="M11 4 5 9H2v6h3l6 5V4zM15 8a5.5 5.5 0 0 1 0 8M18 5a9.8 9.8 0 0 1 0 14"/>',
+    mute:'<path d="M11 4 5 9H2v6h3l6 5V4zM16 9l6 6m0-6-6 6"/>',
+    text:'<rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 10a2.5 2.5 0 1 0 0 4m7-4a2.5 2.5 0 1 0 0 4"/>',
+    music:'<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.7"/><ellipse cx="17" cy="16" rx="3" ry="2.7"/>',
+    sliders:'<path d="M3 6h4m5 0h9M3 12h10m5 0h3M3 18h3m5 0h10"/><circle cx="9" cy="6" r="2.2"/><circle cx="16" cy="12" r="2.2"/><circle cx="8" cy="18" r="2.2"/>',
+    globe:'<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/>',
+    wave:'<path d="M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4"/>',
+    pause:'<path d="M8 5v14M16 5v14"/>',
+    play:'<path d="M6 3.8v16.4a1 1 0 0 0 1.6.9l13-8.2a1 1 0 0 0 0-1.8l-13-8.2A1 1 0 0 0 6 3.8z"/>',
+    close:'<path d="m6 6 12 12M6 18 18 6"/>',
+    tick:'<path d="m5 12 4 4 10-10"/>',
+    down:'<path d="m6 9 6 6 6-6"/>',
+    book:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>',
+    reset:'<path d="M4.5 7.5A9 9 0 1 1 3 14M4 3v5h5"/>',
+    star:'<path d="M11 4Q10 12 3 13q7 1 8 9 1-8 8-9-7-1-8-9zm8-2v5m-2.5-2.5h5"/>',
+    mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/>'
+  };
+  const icon=(k,size=22)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">'+paths[k]+'</svg>';
+  function label(node,text) { if(node && node.textContent!==text) node.textContent=text; }
+  const states={
+    connecting:"正在連線", reconnecting:"正在重新連線", listening:"正在聆聽", hearing:"正在聆聽",
+    waiting:"等你說完", caption:"正在顯示字幕", speaking:"正在說話", resuming:"接著說", interrupted:"已暫停",
+    muted:"麥克風已關閉", feedback:"正在聆聽", leaving:"即將結束通話", thinking:"正在思考", retrieving:"正在查找"
+  };
+  const chip=(act,i,title)=>'<button type="button" data-wcp="'+act+'">'+icon(i,16)+'<span>'+title+'</span>'+icon("down",14)+'</button>';
+  const dock=(act,i,title)=>'<button type="button" data-wcp="'+act+'" class="cbtn wp-'+act+'"><span class="c">'+icon(i)+'</span>'+title+'</button>';
+  const crest='<svg class="wp-sign" viewBox="0 0 80 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2 15 Q25 9 35 14 T76 12 M12 18Q27 19 37 14T68 8" opacity=".58"/><path d="M41 1Q40 10 34 11Q40 12 41 21Q42 12 48 11Q42 10 41 1" fill="currentColor" stroke="none"/><path d="M23 5v5m-2.5-2.5h5m31 6v5m-2.5-2.5h5"/></svg>';
+  const orbit='<i class="wp-orbit" aria-hidden="true"><i></i><b></b><em></em></i>';
+  let panel=null, focus=null, view=null;
+  const controls=new WeakMap();
+  function add(parent,cls,html) {
+    const node=document.createElement("div");
+    node.className=cls;
+    node.innerHTML=html;
+    parent.append(node);return node;
+  }
+  function act(ev) {
+    const b=ev.target.closest?.("[data-wcp]");
+    if (!b || !ev.currentTarget.contains(b)) return;
+    const api=get(), action=b.dataset.wcp;
+    if (!api) return;
+    if (action==="speaker") api.toggleSpeaker();
+    else if (action==="captions") api.toggleCaptions();
+    else if (action==="resume") api.continueListening();
+    else open(action,api.state.charId,true);
+  }
+  function language(p,d) {
+    if (d?.reply_mode==="fixed") return L().name(d.reply_language);
+    if (!p.follow || p.mode==="fixed") return L().name(p.target);
+    if (p.mode!=="auto") return L().modes[p.mode]?.[0]||"自動跟隨";
+    return d?.primary_language&&d.language_source!=="setting" && d.language_score>0?
+      "跟隨 "+L().name(d.reply_language).replace(/^繁體中文.*/,"中文"):"自動跟隨";
+  }
+  function paint(call,s) {
+    if (!R()||!V()||!L()) return;
+    const root=call.querySelector(":scope>.ctrls");
+    const top=call.querySelector(":scope>.top");
+    const active=!!call.querySelector(":scope>.subs");
+    if (!top) return;
+    let v=controls.get(call);
+    if (!v) {
+      call.addEventListener("click",act);
+      v={};controls.set(call,v);
+    }
+    if (!v.header?.isConnected) {
+      v.header=add(call,"wp-head",'<button type="button" aria-label="通話設定" data-wcp="call">'+icon("sliders")+'</button><div>'+crest+'<span>WARMTH</span></div>');
+    }
+    v.header.firstElementChild.hidden=!active;
+    if (!top.querySelector(".wp-orbit")) top.insertAdjacentHTML("beforeend",orbit);
+    const h=top.querySelector("h2");
+    if(h && !h.hasAttribute("data-wp-role")) h.dataset.wpRole="AI";
+    if (!root || !active) {
+      v.options?.remove();v.badge?.remove();
+      v.dock?.forEach(el=>el.remove());v.root=null;
+      if (view?.inCall&&(!s.id||view.charId!==s.charId)) close();
+      return;
+    }
+    if (v.root!==root || !v.speaker?.isConnected) {
+      v.root=root;
+      v.dock?.forEach(el=>el.remove());
+      root.insertAdjacentHTML("beforeend",dock("captions","text","字幕")+dock("music","music","唱歌")+dock("speaker","sound","揚聲器"));
+      v.dock=Array.from(root.querySelectorAll(":scope>[data-wcp]"));
+      [v.cc,v.music,v.speaker]=v.dock;
+    }
+    if (!v.options?.isConnected) {
+      v.options=add(top,"wp-opts",chip("language","globe","自動跟隨")+chip("sense","wave","自然"));
+      v.lang=v.options.querySelector("span"); v.mode=v.options.lastElementChild.querySelector("span");
+    }
+    if (!v.badge?.isConnected) {
+      v.badge=add(top,"wp-status",'<i></i><span role="status"></span><button type="button" data-wcp="resume" hidden>'+icon("play",13)+'繼續</button>');
+      v.state=v.badge.querySelector("span");v.resume=v.badge.lastElementChild;
+    }
+    if (v.speaker.getAttribute("aria-pressed")!==String(s.output)) {
+      v.speaker.querySelector(".c").innerHTML=icon(s.output?"sound":"mute");
+      v.speaker.setAttribute("aria-pressed",s.output);
+    }
+    v.cc.setAttribute("aria-pressed",s.captions);
+    if(view?.tab==="music"&&view.inCall) syncSong();
+    const take=get()?.music,paused=take?.paused&&!s.song;
+    label(v.music.lastChild,paused?"已暫停":s.song?.st==="play"?"調音":"唱歌");
+    const wait=s.paused||s.waiting&&s.phase==="idle"&&s.status!=="hearing";
+    v.resume.hidden=!wait;
+    const status=s.paused?"等待指示":s.phase==="sing" ?
+      (s.song?.needTap?"等待播放":s.song?.duck?"正在聆聽":s.song?.st==="play"?(s.song.mode==="hum"?"本機哼唱":"正在演唱"):"準備演唱") :
+      s.fallback||states[s.status]||(s.micOn?"正在聆聽":"麥克風已關閉");
+    label(v.state,status);
+    const p=get().preferences || V().settings();
+    label(v.lang,language(p,get().perception));
+    label(v.mode,({fast:"快速",natural:"自然",patient:"耐心"})[p.sensitivity]);
+  }
+  function close() {
+    if (!panel) return;
+    const node=panel;
+    clearInterval(view?.meter);
+    view?.study?.();
+    if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
+    panel=null;view=null;
+    node.close?.();node.remove();
+    if (focus?.isConnected) focus.focus({preventScroll:true});
+    focus=null;
+  }
+  const tabs={call:"通話",sense:"聆聽",language:"語言",voice:"音色",music:"唱歌",preview:"預覽"};
+  const titles={
+    call:["通話設定","WARMTH VOICE"],sense:["智慧感知","VOICE SENSE"],
+    language:["語言與聲音","LANGUAGE"],voice:["角色聲音","VOICE DNA"],
+    music:["原創演唱","SINGING"],preview:["聆聽預覽","VOICE SENSE"]
+  };
+  const engines={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",smart:"自動選擇",moss:"MOSS · Live"};
+  const engineInfo={
+    hybrid:"沿用角色的辨識、對話與音色服務。實際收音與回覆速度視供應商而定。",
+    webrtc:"開啟麥克風後，音訊和角色設定透過 WebRTC 送至 OpenAI。需自備官方 API 金鑰，按用量計費。使用 Realtime 內建音色。",
+    socket:"開啟麥克風後，音訊和角色設定透過 WebSocket 送至 OpenAI，由服務端判斷停頓。需自備官方 API 金鑰，按用量計費。",
+    smart:"角色與金鑰相容時使用 OpenAI Realtime，其他情況沿用角色服務。連線失敗時停留在文字，不自動轉送錄音。",
+    moss:"僅適用已架設 MOSS 即時語音的站台。通話有獨立音色與計費，部分聆聽及語言控制由伺服器決定。"
+  };
+  const block=h=>'<div class="wcp-block">'+h+'</div>';
+  const title=(text,side="")=>'<h3 class="wcp-heading">'+esc(text)+(side?'<small>'+esc(side)+'</small>':"")+'</h3>';
+  const note=text=>'<p class="wcp-note">'+esc(text)+'</p>';
+  const stack=html=>'<div class="wcp-stack">'+html+'</div>';
+  const lead=(text,hint)=>'<span><b>'+esc(text)+'</b>'+(hint?'<small>'+esc(hint)+'</small>':"")+'</span>';
+  const button=(id,text,symbol,primary=false)=>'<button type="button" data-action="'+esc(id)+'" class="'+(primary?"wcp-do":"wcp-action")+'">'+(symbol?icon(symbol,18):"")+esc(text)+'</button>';
+  function choose(k,name,list,value,note="",opts="") {
+    const options=Object.entries(list).map(([id,t])=>'<option value="'+esc(id)+'"'+(value===id?' selected':'')+'>'+esc(Array.isArray(t)?t[0]:t)+'</option>').join("");
+    return '<label class="wcp-row">'+lead(name,note)+'<select data-pref="'+k+'" aria-label="'+esc(name)+'" '+opts+'>'+options+'</select></label>';
+  }
+  function check(k,name,hint,on=view.p[k]) {
+    return '<button class="wcp-row wcp-switch" role="switch" type="button" data-switch="'+k+'" aria-checked="'+on+'">'+lead(name,hint)+'<i aria-hidden="true"></i></button>';
+  }
+  function seg(k,name,choices,value,more="") {
+    return stack('<span class="wcp-line">'+esc(name)+'</span><div class="wcp-group" role="group" aria-label="'+esc(name)+'">'+
+      Object.entries(choices).map(([id,t])=>'<button type="button" data-pref="'+k+'" data-value="'+id+'" aria-pressed="'+(value===id)+'">'+esc(t)+'</button>').join("")+'</div>'+
+      (more?'<small>'+esc(more)+'</small>':""));
+  }
+  const suffix=(k,v)=>k==="speed"?Number(v).toFixed(2)+"×":k==="bpm"?v+" BPM":k==="shift"?(v>0?"+":"")+v+" 半音":k==="threshold"?String(v)+" / 100":v+"%";
+  function slider(k,name,v,lo=0,hi=100,step=1) {
+    return '<label class="wcp-stack"><span class="wcp-line">'+esc(name)+'<output>'+suffix(k,v)+'</output></span>'+
+      '<input type="range" data-pref="'+k+'" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+v+'" aria-label="'+esc(name)+'"></label>';
+  }
+  function pairs(rows) {
+    return '<div class="wcp-results">'+rows.map(([name,t])=>'<div><small>'+esc(name)+'</small><b>'+esc(t)+'</b></div>').join("")+'</div>';
+  }
+  function callPage() {
+    const v=view;
+    const P=R(),modes=Object.fromEntries(Object.entries(P.modes).map(([k,m])=>[k,m.name]));
+    const desc={
+      natural:"兼顧速度與角色語氣。",
+      flash:"先說短句，適合快速問答。",
+      studio:"多留一些停頓，適合說故事和朗讀。",
+      auto:"依裝置、連線和話題調整。"
+    };
+    let h=block(seg("speedMode","語音模式",modes,v.speedMode,desc[v.speedMode]));
+    const active=v.inCall?get()?.state:null;
+    if (active) {
+      const transport=["webrtc","socket"].includes(active.engine)?active.engine:window.YWMossLive?.active?"moss":v.engine;
+      h+=block(stack(pairs([["通話引擎",engines[transport]],["麥克風",active.status==="reconnecting"?"暫停收音":active.micOn?"收音中":"已關閉"]]))+
+        stack('<small>'+esc(engineInfo[transport])+'</small>'));
+      h+=devices();
+    } else {
+      const info=["webrtc","socket","smart"].includes(v.engine)?
+        (v.realtime?"可使用個人 OpenAI 金鑰":"尚未連接個人 OpenAI 金鑰"):"";
+      h+=block(choose("engine","語音引擎",engines,v.engine,"下一通電話使用")+
+        stack((info?'<b>'+esc(info)+'</b>':"")+'<small>'+esc(engineInfo[v.engine])+'</small>'));
+    }
+    h+=block(check("silent","安靜聆聽","只在提問或叫到角色時回覆")+
+      check("barge","開口打斷","語音播放中繼續收音，點頭像也能打斷"));
+    h+=callExtras();
+    const metrics=get()?.metrics||{};
+    const data=[["spoken","首段聲音"],["native","即時語音"],["barge","插話降音"],["caption","轉錄顯示"],["reconnect","恢復連線"]].filter(([key])=>metrics[key]?.n);
+    if (data.length) h+=title("這次使用的本機數據","毫秒")+block(data.map(([key,t])=>{
+      const m=metrics[key];
+      return '<div class="wcp-row">'+lead(t,m.n+" 筆")+`<small>P50 ${m.p50} · P95 ${m.p95}</small></div>`;
+    }).join(""))+note("依瀏覽器事件計時，不含裝置播放硬體的延遲。");
+    return h;
+  }
+  function sensePage() {
+    const p=view.p, controls=Object.entries(V().controls);
+    const num=controls.filter(([key])=>p[key]).length;
+    const row=([k,[name,hint]])=>check(k,name,hint);
+    let h=block(seg("sensitivity","聆聽靈敏度",{fast:"快速",natural:"自然",patient:"耐心"},p.sensitivity,
+      ({fast:"縮短已說完的句子後的等待。",natural:"平衡回應速度與完整聆聽。",patient:"多留時間思考和補充。"})[p.sensitivity]));
+    h+=title("感知項目",num+" / "+controls.length+" 已啟用")+block(controls.slice(0,6).map(row).join(""))+
+      block(controls.slice(6).map(row).join(""));
+    if (p.learn) {
+      const all=Object.entries(V().history());
+      h+=title("本機節奏紀錄")+block(stack(all.length?pairs(all.slice(0,12).map(([id,val])=>[L().name(id)+" · "+val.turns+" 輪",Math.round(val.pause)+" ms"])):
+        "<small>通話時逐步學習平均停頓、語速和補充頻率。關閉後清除。</small>")+
+        (all.length?button("forget","清除節奏紀錄","reset"):""));
+    }
+    h+=block(stack('<label for="wcp-wake">指定喚醒詞</label><input type="text" id="wcp-wake" autocomplete="off" maxlength="20" data-pref="wake" value="'+esc(p.wake)+'" placeholder="選填"><small>設定後，叫到喚醒詞或角色名字才回覆。暫停與繼續指令始終有效。</small>'));
+    return h+note("依轉錄、裝置和可取得的聲音線索判斷，無法保證分離所有背景人聲。沒有建立聲紋。")+button("reset","恢復感知預設","reset");
+  }
+  function languagePage() {
+    const p=view.p,l=L(),list=l.catalogue;
+    let h=block(choose("listen","聆聽語言",{"":"自動偵測",...list},p.listen)+
+      choose("mode","回覆模式",l.modes,p.mode,p.mode==="auto"?"自動跟隨":null)+
+      choose("target",l.needsTarget(p.mode)||!p.follow?"回覆語言":"備援語言",list,p.target)+
+      (["bilingual","tri"].includes(p.mode)?choose("second","第二語言",list,p.second):"")+
+      (p.mode==="tri"?choose("third","第三語言",list,p.third):"")+
+      stack('<small>'+esc(l.modes[p.mode][1])+'</small>'));
+    h+=title("即時字幕")+block(seg("captions","顯示方式",{original:"原文",translated:"翻譯",both:"雙語"},p.captions)+
+      (p.captions!=="original"?choose("subtitle","翻譯語言",list,p.subtitle,"翻譯會使用模型額度"):""));
+    h+=button("study","通話複習卡","book");
+    h+=title("語言切換")+block(
+      check("follow","跟隨主要語言","口頭指定與固定模式優先")+
+      check("dialect","方言線索","參考用詞與句尾，不推測身分")+
+      check("mixed","辨識句內混語","保留每段的原文與語言")+
+      check("short","辨識外語短句")+
+      check("loans","略過外來語與引用")+
+      check("preserve","盡量保留角色音色","需所選音色支援該語言")+
+      check("natural","自然口語","依語言調整用語和敬語")+
+      check("coach","語言陪練","說完再練習，避免中途糾正")+
+      slider("threshold","切換門檻",p.threshold,55,98));
+    const id=p.listen||p.target;
+    const cap=l.ability(id,voice(),window.speechSynthesis?.getVoices?.()||[]);
+    return h+title("支援情況",l.name(id))+block(stack(pairs([["辨識",cap.listen],["語意",cap.understand],["音色",cap.speak],["即時通話",cap.live]])))+
+      note("較高門檻會沿用上一輪的語言。清單是可指定的語言與變體，辨識和合成仍由所選服務決定。裝置辨識可能只支援單一語言。")+button("reset","恢復語言預設","reset");
+  }
+  function role() { return view.roles.find(x=>x.id===view.charId)||{}; }
+  function voice() { return view.inCall?get()?.voice:role().data?.voice; }
+  function rolePicker() {
+    if (view.inCall) return title(role().name||"本次通話","AI 角色");
+    return block(choose("role","AI 角色",Object.fromEntries(view.roles.map(r=>[r.id,r.name])),view.charId));
+  }
+  function voicePage() {
+    if (!view.charId) return block(stack("先為一位角色開啟通話。"));
+    const d=view.dna,r=R();
+    return rolePicker()+block(choose("style","說話方式",r.styles,d.style)+choose("length","回覆長度",r.lengths,d.length))+
+      block(slider("speed","自然語速",d.speed,.75,1.35,.05)+slider("pitch","語調起伏",d.pitch)+
+        slider("pause","自然停頓",d.pause)+slider("emotion","語氣表現",d.emotion)+slider("filler","口語助詞",d.filler))+
+      title("專屬發音")+block(stack('<textarea aria-label="專屬發音" maxlength="800" data-pref="words" rows="3" placeholder="餘溫 = 余溫">'+esc(d.words)+'</textarea><small>每行一詞，最多 12 項。用等號指定念法，保留原文字幕。</small>'))+
+      note("只對選定角色生效。語調和風格是說話偏好，實際呈現視語音引擎而定。")+button("reset","恢復角色預設","reset");
+  }
+  const cases=[
+    ["思考","嗯……我想一下"],["未說完","我今天想去……"],["直接提問","你覺得怎麼樣？"],["要求等待","等等，我還沒說完。"],
+    ["短附和","嗯嗯，對啊"],["對他人說","媽，我等一下就去吃飯。"],["雜音","（咳嗽）"],
+    ["混語","我今天 really 好累，もう無理。"],["外來語","我今天要去 convenience store。"],
+    ["日語","今日は何を話そうか？"],["粵語","有冇啲搞笑嘅電影呀？"],["台語","你食飽未？"],
+    ["英語","What do you recommend?"],["韓語","한국 영화는 어때?"],["指定語言","接下來用日語回答我。"]
+  ];
+  function previewPage() {
+    const v=view;
+    return note("本機文字預覽，不會啟用麥克風。分數是規則估算，聲學與語調採用示意值。")+
+      block(stack('<label for="wcp-sample">模擬發言</label>'+
+        '<textarea rows="2" maxlength="600" autocomplete="off" id="wcp-sample" data-pref="sample">'+esc(v.sample)+'</textarea>'+
+        '<div class="wcp-flow wcp-cases">'+cases.map(([t],i)=>'<button type="button" class="wcp-chip" aria-pressed="'+(v.sample===cases[i][1])+'" data-case="'+i+'">'+esc(t)+'</button>').join("")+'</div>'))+
+      '<div id="wcp-results" aria-live="polite">'+previewResult()+'</div>'+
+      block(choose("previous","上一輪語言",L().catalogue,v.previous)+
+        seg("activity","目前狀態",{idle:"正在聆聽",talking:"AI 說話中",active:"仍在發言"},v.activity));
+  }
+  function previewResult() {
+    const {p,sample:text,previous,activity,speedMode,dna}=view;
+    if (!text.trim()) return note("輸入一句話試試。");
+    const router=new (L().Router)(role(),p);
+    router.primary=previous;
+    const d=router.preview(text);
+    const plan=V().decide(text,{},{
+      active:activity==="active",speaking:activity==="talking",mode:speedMode,role:role(),pause:dna.pause,quiet:0
+    },p);
+    const kind=({stop:"暫停自動回覆",held:"保留發言權",open:"等待後續",feedback:"簡短附和",other:"可能在與他人說話",
+      thinking:"思考中",question:"提問",repair:"更正內容",resume:"恢復對話",background:"背景聲",noise:"非語言聲音",
+      unclear:"需要澄清",complete:"可能已說完",cancel:"取消"})[plan.kind]||"等待確認";
+    const action=plan.action==="reply"?(plan.wait?plan.wait+" ms":"立即接話"):
+      ({hold:plan.kind==="stop"?"等待指示":"繼續聆聽",ignore:"略過",clarify:"請對方確認",cancel:"停止"})[plan.action];
+    const items=[["發言判斷",activity==="active"?"仍在發言":kind],["預計等待",action],["語言線索",L().name(d.candidate||previous)],["回覆語言",plan.action==="reply"?L().name(d.reply):"暫不回覆"]];
+    const parts=d.mixed?d.segments.map(s=>'<span>'+esc(text.slice(s.start,s.end))+" · "+esc(L().name(s.locale))+'</span>').join(""):"";
+    const names={acoustic:"語音活動",semantic:"語意完整",prosody:"語調尾音",context:"當前語境",rhythm:"說話節奏"};
+    return block(stack(pairs(items))+
+      (parts?stack('<div class="wcp-flow">'+parts+'</div>'):"")+
+      stack('<div class="wcp-line">語言切換分數<output>'+Math.round(d.score*100)+' / 100</output></div><small>'+
+      (d.command?"指令優先":d.uncertain?"線索不足，保留上一輪語言。":"目前門檻為 "+p.threshold+" / 100。")+'</small>'))+
+      title("發言結束傾向",plan.score+" / 100")+block(stack('<div class="wcp-bars">'+Object.entries(plan.layers).map(([k,v])=>
+        '<div>'+names[k]+'<i><em style="width:'+Math.round(v*100)+'%"></em></i><b>'+Math.round(v*100)+'</b></div>').join("")+'</div>'));
+  }
+  function callExtras() { return ""; }
+  function devices() {
+    const v=view;
+    if (!v.inCall) return "";
+    const d=get().deviceInfo();
+    const meter=get().state.micOn&&d.canIn?stack('<div class="wcp-line">麥克風音量<output id="wcp-level" role="presentation">—</output></div><meter aria-label="收音音量" id="wcp-meter" min="0" max="1" value="0"></meter>'):"";
+    const list=kind=>Object.fromEntries([["","跟隨系統"],...(v.devices||[]).filter(item=>item.deviceId&&item.deviceId!=="default"&&item.kind===kind)
+      .map((item,i)=>[item.deviceId,item.label||((kind==="audioinput"?"麥克風":"輸出")+" "+(i+1))])]);
+    const inputs=list("audioinput"), outputs=list("audiooutput");
+    return title("音訊裝置",d.headset?"偵測到耳機":"本次通話")+
+      block((d.canIn&&Object.keys(inputs).length>1?choose("microphone","麥克風",inputs,v.microphone??d.inId):
+        '<div class="wcp-row">'+lead("收音",d.label||(!get().state.micOn?"麥克風已關閉":"由系統控制"))+'</div>')+
+        (d.canOut&&Object.keys(outputs).length>1?choose("output","聲音輸出",outputs,v.output??d.outId):
+        '<div class="wcp-row">'+lead("聲音輸出","跟隨系統音訊設定")+'</div>')+meter+
+        (d.link?stack(lead(d.link.weak?"連線較不穩定":"連線品質",
+          (d.link.rtt==null?"":"往返 "+d.link.rtt+" ms · ")+"抖動 "+d.link.jitter+" ms · 遺失 "+d.link.loss+"%")):""));
+  }
+  function watchDevices() {
+    const v=view, media=navigator.mediaDevices;
+    if(!v.inCall||!media?.enumerateDevices||v.watch) return;
+    const update=v.watch=async()=>{
+      // Reading the visible device list never requests capture.
+      try {
+        const d=await media.enumerateDevices();
+        if (view!==v||!current()) return;
+        v.devices=d;
+        if (v.tab==="call") draw();
+      } catch { /* unsupported or restricted device list */ }
+    };
+    media.addEventListener?.("devicechange",update);
+    update();
+  }
+  function meter() {
+    const v=view;
+    clearInterval(v.meter);
+    const el=panel.querySelector("#wcp-meter"), out=panel.querySelector("#wcp-level");
+    if (!el) return;
+    v.meter=setInterval(()=>{
+      if (document.hidden||view!==v||!current()) return;
+      const rms=get()?.inputLevel||0;
+      el.value=Math.min(1,rms*5);
+      label(out,!get().state.micOn?"已靜音":rms<.0001?"安靜":Math.round(20*Math.log10(rms))+" dBFS");
+    },140);
+  }
+  const music=()=>window.WarmthSinging;
+  function singer() { return window.YWSing||window.parent?.YWSing; }
+  const cast=()=>({id:view.charId,data:{voice:voice()}});
+  function songPreferences() {
+    const v=view;
+    return v.songs.get(v.charId)||v.currentPrefs||music().settings(v.charId);
+  }
+  function songCurve(p) {
+    const points=[];
+    const strength=p.feeling/100;
+    for(let x=0;x<=320;x++) {
+      const y=31-p.shift*.8-(Math.sin(x/22)*9+Math.sin(x/47)*5)*(.5+strength*.5);
+      const vib=Math.sin(x*p.bpm/118)*p.vibrato*.055;
+      points.push(x+","+(y+vib).toFixed(1));
+    }
+    return '<svg class="wcp-pitch" aria-label="音高曲線示意" viewBox="0 0 320 62" preserveAspectRatio="none" fill="none">'+
+      '<path d="M0 15H320M0 31H320M0 47H320M80 0V62M160 0V62M240 0V62" stroke="currentColor" opacity=".12" stroke-dasharray="3 4"/>'+
+      '<polyline points="'+points.join(" ")+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  function piano(n) {return ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][n%12]+(Math.floor(n/12)-1);}
+  function songEditor(track,p) {
+    if(!track?.score||p.singMode!=="hum") return "";
+    const v=view;
+    if(v.songId!==track.score.seed) {
+      v.songId=track.score.seed;v.edit=JSON.parse(JSON.stringify(track.score));v.note=0;v.editChanged=false;
+    }
+    const items=v.edit.notes;
+    const n=items[v.note];
+    const row=items.map((x,i)=>'<button type="button" data-note="'+i+'" aria-pressed="'+(i===v.note)+'" aria-label="第 '+(i+1)+' 音 '+piano(x.pitch+p.shift)+'" style="--y:'+Math.min(90,Math.max(0,100-2.4*(x.pitch-43)))+'%;flex-grow:'+x.duration+'"><i></i></button>').join("");
+    return title("旋律工作室","4 / 4 · 4 小節")+block(stack('<div class="wcp-roll">'+row+'</div>'+
+      '<div class="wcp-notes"><button type="button" data-step="-1" aria-label="降低一個半音">−</button><span>第 '+(v.note+1)+' 音  ·  <b>'+piano(n.pitch+p.shift)+
+      '</b></span><button type="button" data-step="1" aria-label="升高一個半音">＋</button></div>'))+button("mix","套用音符與調音","sliders");
+  }
+  function syncSong(force=false) {
+    const target=panel?.querySelector(".wcp-transport");
+    if (!target||!current()) return;
+    const track=get().music;
+    const key=[track.active,track.preparing,track.mode,track.name,track.paused,track.storedId,track.score?.seed].join("|");
+    if(!force&&target.dataset.key===key) return;
+    if(track.storedId&&track.storedId!==view.lastSaved) {
+      view.lastSaved=track.storedId;view.library=null;loadLibrary();
+    }
+    target.dataset.key=key;
+    // Only refresh transport buttons. Keep the focus and unsaved input below.
+    const active=target.contains(document.activeElement)?document.activeElement.dataset:null;
+    const scroll=target.querySelector(".wcp-roll")?.scrollLeft||0;
+    target.innerHTML=songTransport(track,songPreferences());
+    const roll=target.querySelector(".wcp-roll");
+    if(roll) roll.scrollLeft=scroll;
+    if(active) {
+      const k=["action","note","step"].find(k=>Object.hasOwn(active,k));
+      if(k) Array.from(target.querySelectorAll("[data-"+k+"]")).find(b=>b.dataset[k]===active[k])?.focus({preventScroll:true});
+    }
+  }
+  function songTransport(track,p) {
+    if(!track||!track.name&&!track.preparing) return "";
+    const playing=track.active, busy=track.preparing;
+    const label=busy?"準備演唱":track.paused?"已暫停":playing?"正在演唱":"已完成";
+    return title(label,track.stored?"已收進歌本":"私人作品")+block(stack(
+      lead(track.name||"正在準備",track.mode==="hum"?"本機合成哼唱":track.mode==="voice"?"原創人聲 · 歌唱換聲":"原創歌曲 · AI 歌手")+
+      '<div class="wcp-toolbar">'+
+        (!busy?button(playing?"song-pause":track.paused?"song-resume":"song-replay",playing?"暫停":track.paused?"繼續唱":"重播",playing?"pause":"play"):"")+
+        (playing||track.paused||busy?button("song-stop","結束","close"):"")+
+        (track.name&&!track.stored?button("song-save","收藏","book"):"")+
+      '</div>'))+(!busy?'<div class="wcp-toolbar">'+button("song-export","匯出音訊","down")+
+        (track.score?button("song-midi","匯出 MIDI","down"):"")+'</div>':"")+
+      songEditor(track,p);
+  }
+  function libraryList() {
+    const v=view,items=v.library;
+    if (!items) return note("正在讀取歌本…");
+    if (!items.length) return note("還沒有收藏。");
+    return '<div class="wcp-works">'+items.map(item=>{
+      const key=esc(item.id),label=esc(item.title),confirm=v.removing===item.id;
+      const type=item.editable?"本機哼唱":item.vocal==="singing-v2"?"授權清唱":item.mode==="song"?"原創歌曲":"舊版作品";
+      const info=type+" · "+new Date(item.createdAt).toLocaleDateString("zh-TW");
+      return '<div><button type="button" data-recall="'+key+'" '+(!item.original?'disabled':'')+' aria-label="重播 '+label+'">'+
+        icon("play",18)+lead(item.title,info)+'</button>'+
+        '<button type="button" data-remove="'+key+'" aria-label="'+(confirm?'確定刪除':'刪除')+label+'">'+
+        (confirm?"確定刪除":"刪除")+'</button>'+(confirm?'<button type="button" data-remove="">取消</button>':'')+'</div>';
+    }).join("")+'</div>';
+  }
+  async function loadLibrary() {
+    const v=view,target=panel?.querySelector(".wcp-library");
+    if(!v||!target||!target.open||!singer()?.library||!v.charId||!current())return;
+    const id=v.charId;
+    const token=v.load=Symbol();
+    try {
+      const library=await singer().library(id);
+      if(view!==v||!target.isConnected||!current()||v.load!==token||id!==v.charId)return;
+      v.library=library;
+      target.lastElementChild.innerHTML=libraryList();
+    } catch {
+      if(view===v&&target.isConnected) target.lastElementChild.textContent="無法讀取這台裝置上的歌本。";
+    }
+  }
+  async function libraryClick(key,drop) {
+    const v=view,id=v.charId;
+    if (!v.library?.some(s=>s.id===key)&&key!=="") return;
+    if(drop&&(!key||key!==v.removing)) {
+      v.removing=key;
+      panel.querySelector(".wcp-library").lastElementChild.innerHTML=libraryList();
+      return;
+    }
+    try {
+      if(drop) {
+        const ok=await singer().forget(id,key);
+        if(!ok)throw Error();
+        if(view!==v||v.charId!==id||!current())return;
+        get().songControl({kind:"stop",storedId:key});
+        v.removing="";say("已從本機歌本移除。");
+        loadLibrary();
+      } else {
+        get().unlock();
+        const ok=await get().songRecall(key);
+        if(view!==v||!current())return;
+        if(!ok)return say("這首作品目前無法重播。");
+        const track=get().music;
+        v.currentPrefs=track.prefs;
+        v.songs.delete(id);v.editChanged=false;v.topic=track.name;v.songId=null;
+        v.bookOpen=false;
+        draw(true);
+      }
+    } catch {
+      if(view===v) say(drop?"沒有刪除成功。":"無法播放這首作品。");
+    }
+  }
+  function musicPage() {
+    if(!view.charId) return block(stack("先選擇一位 AI 角色。"));
+    const api=music();
+    if(!api) return note("演唱工具尚未載入，仍可繼續通話。");
+    const p=songPreferences(),track=view.inCall?get()?.music:null;
+    const local=p.singMode==="hum",vc=p.singMode==="voice";
+    const consent=view.licenses.get(view.charId)?.granted??!!singer()?.rights?.(cast());
+    const canVoice=singer()?.canVoice?.(cast());
+    const canSing=view.inCall&&track?.available&&(!vc||canVoice&&consent);
+    const lib=view.inCall&&singer()?.library?'<details class="wcp-library" '+(view.bookOpen?'open':'')+'>'+
+      '<summary>角色歌本 <small>這台裝置</small></summary><div>'+(view.bookOpen?libraryList():"")+'</div></details>':"";
+    let h='<div class="wcp-transport"></div>'+lib+rolePicker()+block(seg("singMode","演唱方式",api.modes,p.singMode,
+      local?"裝置合成無詞音色，不使用角色錄音。":vc?"Eleven Music 產生原創人聲，再用 Voice Changer v2 歌唱換聲。兩項服務分別計費。":"Eleven Music 作曲與演唱，使用 AI 歌手音色。依長度計費。"));
+    if(vc) h+=canVoice?block(check("license","我擁有或已取得此音色的歌唱授權","只適用目前角色及音色，可隨時撤回。",consent)):
+      note("這個角色尚未選用相容的 ElevenLabs 音色。");
+    if (!local) {
+      h+=block(choose("songLanguage","演唱語言",api.languages,p.songLanguage)+
+        (vc?"":choose("genre","曲風",api.genres,p.genre))+
+        check("handsFree","語音直接點歌","明確要求演唱時直接使用付費服務。關閉時先確認。",p.handsFree));
+      if(["nan-TW","yue-HK"].includes(p.songLanguage)) h+=note("此語言的生成屬實驗功能，實際發音需試聽確認。");
+    }
+    if(view.inCall) h+=block(stack('<label for="wcp-topic">'+(local?"作品名稱":"原創主題")+'</label>'+
+      '<input type="text" id="wcp-topic" data-pref="topic" maxlength="50" placeholder="'+(local?"星光小調":"雨後的海邊")+'" value="'+esc(view.topic)+'">'));
+    if(canSing) h+=button("sing",local?"生成並播放":"確認使用額度並演唱","music",true);
+    else if(view.inCall&&!track?.available) h+=note("這個引擎目前不支援通話內演唱，仍可調整偏好。");
+    h+=title("演唱設定",local?"SINGING DNA":"風格偏好")+block(choose("singStyle","演唱風格",api.styles,p.singStyle)+
+      stack('<span class="wcp-line">音高曲線 <small>示意</small></span>'+songCurve(p))+
+      slider("bpm","演唱速度",p.bpm,55,175)+
+      (local||vc?slider("shift","升降調",p.shift,-12,12):"")+
+      slider("vibrato","顫音",p.vibrato)+slider("breath","氣聲",p.breath)+slider("feeling","情緒表現",p.feeling));
+    if(local) h+=title("混音","本機")+block(slider("lead","主旋律",p.lead)+slider("harmony","和聲",p.harmony)+
+      slider("backing","伴奏",p.backing)+slider("room","空間殘響",p.room));
+    else h+=note("節拍、氣聲、顫音及演唱風格會送作生成指示，實際效果取決於模型。成品存於這台裝置。");
+    return h+button("reset","恢復演唱預設","reset");
+  }
+  function draw(reset=false) {
+    if (!panel||!view) return;
+    const tab=view.tab;
+    for(const b of panel.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed",b.dataset.tab===tab);
+    label(panel.querySelector("h2"),titles[tab][0]);
+    label(panel.querySelector(".wcp-title small"),titles[tab][1]);
+    const body=panel.querySelector(".wcp-body");
+    const scroll=reset?0:body.scrollTop;
+    const x=reset?0:body.querySelector(".wcp-cases")?.scrollLeft;
+    body.classList.toggle("wcp-updating",!reset);
+    const active=panel.contains(document.activeElement)?document.activeElement:null;
+    const key=active&&["switch","pref","case","action"].find(name=>Object.hasOwn(active.dataset,name));
+    const h=({call:callPage,sense:sensePage,language:languagePage,voice:voicePage,preview:previewPage,music:musicPage})[tab]();
+    body.innerHTML="<section>"+h+"</section>";
+    if (tab==="music"&&view.inCall) {
+      syncSong(true);
+      const book=panel.querySelector(".wcp-library");
+      if(book) book.ontoggle=()=>{
+        if(!view||!book.isConnected)return;
+        view.bookOpen=book.open;
+        if(book.open) loadLibrary();else view.removing="";
+      };
+    }
+    if (key && !reset) {
+      const next=Array.from(body.querySelectorAll("[data-"+key+"]")).find(b=>b.dataset[key]===active.dataset[key]&&b.dataset.value===active.dataset.value);
+      next?.focus({preventScroll:true});
+    }
+    if (x && body.querySelector(".wcp-cases")) body.querySelector(".wcp-cases").scrollLeft=x;
+    body.scrollTop=scroll;
+    if(tab==="call"&&view.inCall) watchDevices();
+    meter();
+  }
+  function say(msg) {
+    const el=panel?.querySelector(".wcp-feedback");
+    if (!el) return;
+    label(el,msg);el.hidden=!msg;
+  }
+  function current() { return window.YWIdn?.isCurrent?.()!==false && (!view?.inCall || get()?.state?.id===view.id); }
+  async function storeChanges(action) {
+    const v=view, r=R();
+    if (!current()) { close();return; }
+    const prefs=V().sanitize(v.p);
+    const engine=music();
+    if(v.editChanged&&action==="apply") {
+      if(v.edit?.seed!==get()?.music?.score?.seed||songPreferences().singMode!=="hum") {
+        return say("旋律已切換。若想保留音符編輯，請先回到本機哼唱並套用。");
+      }
+      action="mix";
+    }
+    const opt=engine&&["sing","mix"].includes(action)?engine.request({...songPreferences(),topic:v.topic},get()?.perception?.reply_language):null;
+    if(opt?.error) return say(opt.error);
+    if (opt && (!v.inCall||!get()?.music?.available)) return say("通話尚未準備好。");
+    if (v.p.wake.trim()&&!prefs.wake) return say("喚醒詞請用文字、數字或空格。");
+    if (v.inCall&&(v.microphone!=null||v.output!=null)) {
+      if (v.busy) return;
+      v.busy=true;
+      for (const [key,kind] of [["output","output"],["microphone","input"]]) {
+        if(v[key]==null) continue;
+        const ok=await get().changeDevice(kind,v[key]);
+        if(view!==v||!current()) return;
+        if(!ok) {
+          v.busy=false;
+          return say("未能切換裝置。請確認裝置仍連線，並在說完一輪後再試。");
+        }
+        delete v[key];
+      }
+      v.busy=false;
+    }
+    for(const [id,p] of v.songs) if(!engine.save(id,p)) return say("無法儲存演唱設定。");
+    for(const [id,value] of v.licenses) {
+      if(id!==value.character.id||!singer()?.authorize?.(value.character,value.granted)) return say("無法記住此音色的授權。");
+    }
+    if (v.eraser&&!V().erase()) return say("目前無法清除節奏紀錄。");
+    if (v.dirty.has("voice")) {
+      for (const [id,dna] of v.voices) {
+        if (r.validate(dna).words!==dna.words.split(/\r?\n/).map(t=>t.trim()).filter(Boolean).join("\n")) {
+          v.charId=id; v.dna=dna; v.tab="voice";draw(true);
+          return say("請檢查專屬發音的格式、重複詞和數量。");
+        }
+        if (!r.save(id,dna)) return say("無法儲存角色設定。");
+      }
+    }
+    if (v.dirty.has("engine") && !r.setEngine(v.engine)) return say("無法儲存語音引擎。");
+    if (v.dirty.has("speedMode") && !r.setMode(v.speedMode)) return say("無法儲存語音模式。");
+    if (v.dirty.has("barge")) {
+      try { localStorage.setItem("warmth.local.call.barge",v.p.barge?"on":"off"); }
+      catch {return say("無法儲存打斷設定。");}
+    }
+    if (v.dirty.has("p")) {
+      if (!V().save(prefs)) return say("無法儲存，請檢查本機儲存空間。");
+    } else if(v.inCall&&v.dirty.size) get().configure();
+    const callback=v.onSave;
+    close();
+    callback?.();
+    if (opt&&v.id===get()?.state?.id) {
+      get().unlock();
+      if (action==="mix") {
+        if (v.edit&&v.edit.seed===get().music?.score?.seed) get().songStart({...opt,topic:v.topic||get().music.name},{at:0,score:v.edit});
+      } else get().songStart(opt);
+    }
+  }
+  function change(key,value) {
+    const v=view;
+    if (key==="role") {
+      v.charId=value;
+      v.dna=v.voices.get(value)||R().dna(value);
+    } else if (key==="engine"||key==="speedMode") {
+      v[key]=value;v.dirty.add(key);
+    } else if (["sample","previous","activity","topic","output","microphone"].includes(key)) {
+      v[key]=value;
+    } else if (key==="license") {
+      const c=cast();
+      v.licenses.set(c.id,{character:{id:c.id,data:{voice:{...c.data.voice}}},granted:value});
+    } else if (music()&&Object.hasOwn(music().defaults,key)) {
+      v.songs.set(v.charId,{...songPreferences(),[key]:value});
+    } else if (Object.hasOwn(v.dna,key)) {
+      v.dna[key]=value;v.voices.set(v.charId,v.dna);v.dirty.add("voice");
+    } else if (Object.hasOwn(v.p,key)) {
+      v.p[key]=value;v.dirty.add(key==="barge"?"barge":"p");
+      if (key==="mode") v.p.follow=value!=="fixed";
+      if (key==="follow"&&value&&v.p.mode==="fixed") v.p.mode="auto";
+    }
+  }
+  function reset() {
+    if(view.tab==="music") {
+      view.songs.set(view.charId,{...music().defaults});
+    } else if (view.tab==="voice") {
+      for (const [key,t] of Object.entries(R().defaults)) change(key,t);
+    } else {
+      const keys=view.tab==="sense"?[...Object.keys(V().controls),"sensitivity","silent","wake"]:
+        ["detect","follow","dialect","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions"];
+      for(const key of keys) change(key,V().defaults[key]);
+    }
+    draw();
+  }
+  async function study() {
+    const v=view;
+    try {
+      const {openStudy}=await import("./call-study.mjs");
+      if(!v||view!==v||!current())return;
+      v.study=openStudy({
+        phrases:v.inCall?get().phrases:[],
+        signal:v.inCall?get().studySignal:null,
+        allowed:()=>v===view&&current()
+      });
+    } catch {say("無法開啟複習卡，請檢查此裝置的離線資料。");}
+  }
+  function clicked(ev) {
+    const b=ev.target.closest?.("button");
+    if (!panel || !b || !panel.contains(b)) return;
+    if (!current()) return close();
+    const d=b.dataset;
+    say("");
+    if(d.action==="study") return study();
+    if(d.recall!=null||d.remove!=null) return libraryClick(d.recall??d.remove,d.remove!=null);
+    if (d.note!=null) {
+      view.note=+d.note;syncSong(true);
+    } else if(d.step) {
+      const n=view.edit?.notes[view.note];
+      if(n) {n.pitch=Math.min(84,Math.max(42,n.pitch+Number(d.step)));view.editChanged=true;}
+      syncSong(true);
+    } else if (d.action?.startsWith("song-")) {
+      const action=d.action.slice(5),exporting=action==="export"||action==="midi";
+      const ok=get()?.songControl({kind:exporting?"export":action,type:action});
+      if(!ok) return say("這首歌目前無法執行此操作。");
+      if (!exporting) syncSong();
+    } else if (d.tab) {
+      view.tab=d.tab;draw(true);
+    } else if (d.action==="close") close();
+    else if (["apply","sing","mix"].includes(d.action)) storeChanges(d.action);
+    else if (d.action==="reset") reset();
+    else if (d.action==="forget") {view.eraser=true;say("按完成後清除本機節奏紀錄。");}
+    else if (d.switch) {change(d.switch,b.getAttribute("aria-checked")!=="true");draw();}
+    else if (d.case!=null) {
+      change("sample",cases[+d.case][1]);
+      change("activity",+d.case===4?"talking":"idle");
+      draw();
+    } else if (d.pref) {change(d.pref,d.value);draw();}
+  }
+  function open(tab="call",charId="",inCall=false,options={}) {
+    if (!V()||!L()||!R()||!current()) return;
+    close();
+    const p=V().settings(),state=inCall?get()?.state:null;
+    if (inCall&&!state?.id) return;
+    try { p.barge=(localStorage.getItem("warmth.local.call.barge")??localStorage.getItem("yw_call_barge"))!=="off"; } catch {p.barge=true;}
+    const roles=inCall?[{id:charId,name:get()?.viewNode?.querySelector(".top>h2")?.textContent||"通話角色"}]:options.roles||[];
+    if (!charId) charId=roles[0]?.id||"";
+    focus=document.activeElement;
+    view={tab:Object.hasOwn(tabs,tab)?tab:"call",charId,inCall,id:state?.id,p,roles,onSave:options.onSave,
+      speedMode:R().mode(),engine:R().engine(),previous:get()?.perception?.primary_language||"zh-TW",sample:cases[3][1],activity:"idle",
+      voices:new Map(),dirty:new Set(),dna:R().dna(charId),topic:options.topic||"",realtime:!!options.realtime,
+      songs:new Map(),licenses:new Map()};
+    if(inCall&&get()?.music?.name&&get().music.prefs)view.currentPrefs=get().music.prefs;
+    if(options.singing&&music()) view.songs.set(charId,music().validate(options.singing));
+    const node=panel=document.createElement("dialog");
+    node.className="wcp";
+    node.setAttribute("aria-labelledby","wcp-title");
+    node.innerHTML='<div class="wcp-grip" aria-hidden="true"></div><div class="wcp-title"><div><h2 id="wcp-title"></h2><small></small></div>'+
+      '<button type="button" data-action="close" aria-label="取消變更">'+icon("close")+'</button>'+
+      '<button type="button" data-action="apply">完成</button></div>'+
+      '<nav class="wcp-tabs" aria-label="通話選項">'+Object.entries(tabs).map(([id,t])=>'<button type="button" data-tab="'+id+'">'+t+'</button>').join("")+
+      '</nav><div class="wcp-body"></div><div class="wcp-feedback" role="status" hidden></div>';
+    node.addEventListener("click",clicked);
+    node.addEventListener("change",ev=>{
+      const el=ev.target;
+      if (el.matches("select[data-pref]")) {change(el.dataset.pref,el.value);draw();}
+    });
+    node.addEventListener("input",ev=>{
+      const el=ev.target;
+      if (!el.matches("input[data-pref],textarea[data-pref]")) return;
+      const k=el.dataset.pref;
+      const val=el.type==="range"?Number(el.value):el.value;
+      change(k,val);
+      if (el.type==="range") label(el.parentElement.querySelector("output"),suffix(k,val));
+      if (view.tab==="music"&&el.type==="range") {
+        const graph=node.querySelector(".wcp-pitch");
+        if(graph) graph.outerHTML=songCurve(songPreferences());
+        if(k==="shift") syncSong(true);
+      }
+      if (k==="sample") {
+        node.querySelector("#wcp-results").innerHTML=previewResult();
+        node.querySelectorAll("[data-case]").forEach(b=>b.setAttribute("aria-pressed",view.sample===cases[+b.dataset.case][1]));
+      }
+    });
+    node.addEventListener("cancel",ev=>{ev.preventDefault();close();});
+    node.addEventListener("pointerdown",ev=>{
+      if (ev.target!==node) return;
+      const r=node.getBoundingClientRect();
+      if (ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom) close();
+    });
+    const grip=node.firstElementChild;
+    let start;
+    grip.onpointerdown=e=>{start=e.clientY;grip.setPointerCapture(e.pointerId);};
+    grip.onpointermove=e=>{if (start!=null) node.style.translate="0 "+Math.max(0,e.clientY-start)+"px";};
+    grip.onlostpointercapture=()=>{start=null;node.style.translate="";};
+    grip.onpointerup=e=>{if (e.clientY-start>90) close();};
+    document.body.append(node);
+    draw(true);
+    node.showModal();
+    node.querySelector(".wcp-body").scrollTop=0;
+  }
+  document.addEventListener("yw:owner-leaving",close);
+  window.addEventListener("pagehide",close);
+
+  window.WarmthCallPanel=Object.freeze({paint,open,close});
+})();

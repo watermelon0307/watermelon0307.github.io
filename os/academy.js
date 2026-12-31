@@ -75,6 +75,7 @@
   var SKILL = { vocab: '詞彙', vocab2: '詞彙', cloze: '詞彙', grammar: '文法', reading: '閱讀', kana: '文字與發音', alpha: '文字與發音', phon: '文字與發音', batchim: '文字與發音', special: '會話與專門' };
 
   // ---------- 教材載入與章節 ----------
+  let closeStudy;
   var BANK = Object.create(null), bankLRU=[], courseJob, bankView=0, sleeping=false, bookFrame;
   function normal(value) { return String(value || '').normalize('NFKC').toLowerCase(); }
   function indexBank(B) {
@@ -237,6 +238,7 @@
     setTheme(lang(S.lang || 'ja'));
     var T = totals(), trial = LANGS.filter(function (l) { return !l.full && starterUnits(l.id).length; });
     var h = top('', '', '', 'over') + '<section class="ac-cover">' + floats('あ한A文éßñЯกêãì') + '<div class="tx"><small class="k">WARMTH LANGUAGE ACADEMY</small><h1>一種語言，<br>一張自己的地圖。</h1><p>' + T.n + ' 種語言・' + nf(T.v) + ' 個單字・' + nf(T.q) + ' 題練習</p></div></section>';
+    h+='<div class="pad"><button class="ac-btn" data-a="call-cards">'+ic('card')+'通話複習卡</button></div>';
     var cur = ST.cur && ST.L[ST.cur] ? lang(ST.cur) : null;
     if (cur && cur.id === ST.cur) {
       var cp = ST.L[cur.id], lv = Object.keys(cp.v || {}).length, mi = Object.keys(cp.mis || {}).length;
@@ -1010,6 +1012,13 @@
     if (a === 'redo') { var w = QS.wrong.slice(); QS = null; S.view = S.back.pop() || 'lang'; startQuiz(shuffle(w), '重做錯題'); return; }
     if (a==='exam'&&LIVE&&S.view==='lang'&&IDX[S.lang]){go('exam');return;}
     if (a === 'place') { go('place'); return; }
+    if (a === 'call-cards') {
+      import('./call-study.mjs').then(({openStudy})=>{
+        const allowed=()=>!sleeping&&!retired&&whoOpened===identity()&&W.isCurrentProfile();
+        if (allowed()) closeStudy=openStudy({owned:OWN,allowed});
+      }).catch(()=>toast('這台裝置目前無法開啟複習卡'));
+      return;
+    }
     if (a === 'book') { BK.ch=v==='ch' ? S.ch : ''; BK.page=0; go('book'); return; }
     if (a === 'wordpage') { BK.page=(BK.page||0)+Number(v); bookRows(); view.scrollTop=0; document.getElementById('acq')?.focus({preventScroll:true}); return; }
     if (a === 'word') { wordSheet(v); return; }
@@ -1066,6 +1075,7 @@
     if (e.key === 'Escape' && !sheetWrap.hidden) closeSheet();
   });
   function suspend() {
+    closeStudy?.();closeStudy=null;
     sleeping=true; cancelCourse(); stopGame();
     if(S.view==='exam'){closeExam();view.replaceChildren();}
     if (S.view==='game') pauseGame();
@@ -1080,6 +1090,7 @@
   }
   function retire(){
     if(retired)return;
+    closeStudy?.();closeStudy=null;
     retired=true;
     discard();CHARS=null;TBUSY=false;OWN=false;
     ST={L:{}};TC={};CS=null;QS=null;lastState=null;

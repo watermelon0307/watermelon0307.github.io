@@ -1,0 +1,164 @@
+/* Call-only policy. This module is also used by the voice settings preview.
+   No device access, model requests, timers, text logging or persistent audio. */
+(() => {
+  "use strict";
+  if (window.WarmthRhythm) return;
+  const defaults = Object.freeze({speed:1, pitch:75, pause:55, emotion:65, filler:20, style:"natural", length:"auto", words:""});
+  const modes = Object.freeze({
+    flash:   {name:"極速", end:200, question:35, normal:110, first:4, max:34, gap:.66, eagerness:"high"},
+    natural: {name:"自然", end:300, question:65, normal:180, first:5, max:44, gap:1, eagerness:"auto"},
+    studio:  {name:"細緻", end:480, question:135, normal:310, first:9, max:62, gap:1.18, eagerness:"low"},
+    auto:    {name:"自動"}
+  });
+  const styles = {natural:"自然", light:"輕快", calm:"沉穩", soft:"溫和", playful:"幽默"};
+  const lengths = {auto:"依話題", short:"簡短", long:"詳細"};
+  const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  function write(key,value) {
+    try {
+      if (window.YWIdn?.isCurrent?.()===false) return false;
+      if (value==null) localStorage.removeItem(key); else localStorage.setItem(key,value);
+      return true;
+    } catch { return false; }
+  }
+  function mode() {
+    const name=read("warmth.local.call.mode");
+    return Object.hasOwn(modes,name) ? name : read("yw_call_fast")==="off" ? "studio" : "natural";
+  }
+  function setMode(name) {
+    if (!Object.hasOwn(modes,name) || !write("warmth.local.call.mode",name)) return false;
+    write("yw_call_fast",name==="studio" ? "off" : null);
+    return true;
+  }
+  function engine() {
+    const direct=read("warmth.local.call.engine");
+    if (["webrtc","socket","hybrid","smart","moss"].includes(direct)) return direct;
+    return read("yw_call_engine")==="moss"?"moss":"hybrid";
+  }
+  function setEngine(value) {
+    if (!["webrtc","socket","hybrid","smart","moss"].includes(value)) return false;
+    return write("warmth.local.call.engine",value);
+  }
+  function route(id,ch) {
+    const name=engine();
+    if (name!=="smart") return name;
+    if (typeof RTCPeerConnection!=="function" || !window.WarmthCallContext?.ready?.(id,ch?.id)) return "hybrid";
+    const v=ch?.data?.voice;
+    if (resolve()==="studio" || v?.provider && !["browser","openai"].includes(v.provider)) return "hybrid";
+    return "webrtc";
+  }
+  function resolve(name=mode(),text="",net=navigator.connection) {
+    if (name!=="auto") return Object.hasOwn(modes,name) ? name : "natural";
+    if (net?.saveData || net?.rtt>300 || /2g/.test(net?.effectiveType) || navigator.hardwareConcurrency<=2 ||
+        /快問|快答|快说|快說|遊戲中|游戏中|quick answer/i.test(text)) return "flash";
+    return /講故事|讲故事|讀給我|读给我|朗讀|朗读|慢慢[說说]|読み聞かせ|read aloud/i.test(text) ? "studio" : "natural";
+  }
+  const range=(v,lo,hi,alt)=>Number.isFinite(v) ? Math.max(lo,Math.min(hi,v)) : alt;
+  function validate(value) {
+    const raw=value && typeof value==="object" ? value : {};
+    const p={...defaults};
+    p.speed=Math.round(range(raw.speed,.75,1.35,1)*100)/100;
+    for (const k of ["pitch","pause","emotion","filler"]) p[k]=Math.round(range(raw[k],0,100,p[k]));
+    if (Object.hasOwn(styles,raw.style)) p.style=raw.style;
+    if (Object.hasOwn(lengths,raw.length)) p.length=raw.length;
+    // One term or "name = pronunciation" per line. Never paste a dictionary
+    // into the instruction channel or interpret it as a regular expression.
+    const seen=new Set();
+    p.words=String(raw.words||"").slice(0,800).normalize("NFC").split(/\r?\n/).map(v=>v.trim())
+      .filter(v=>{
+        const parts=v.split(/[=＝]/).map(s=>s.trim());
+        if (parts.length>2 || !parts.every(x=>/^[\p{L}\p{N}\p{M} .'\-·・]{1,32}$/u.test(x)) || seen.has(parts[0])) return false;
+        seen.add(parts[0]); return true;
+      }).slice(0,12).join("\n");
+    return p;
+  }
+  function dictionary(p) {
+    return p.words.split("\n").filter(Boolean).map(v=>v.split(/[=＝]/).map(s=>s.trim())).sort((a,b)=>b[0].length-a[0].length);
+  }
+  function pronounce(text,p) {
+    const d=dictionary(p).filter(row=>row[1]);
+    if (!d.length) return text;
+    const lookup=new Map(d);
+    const words=d.map(([k])=>k.replace(/\./g,"\\.")).join("|");
+    // Leave provider control tags, bilingual captions and words like "aim"
+    // intact even when the dictionary contains a short key like "ai".
+    return text.replace(new RegExp("\\[[^\\]]*\\]|〔[^〕]*〕|(?<![a-zA-Z0-9])(?:"+words+")(?![a-zA-Z0-9])","gu"),m=>lookup.get(m)||m);
+  }
+  const key=id=>"warmth.local.call.dna."+encodeURIComponent(id);
+  function dna(id) {
+    try { return validate(JSON.parse(read(key(id)))); }
+    catch { return {...defaults}; }
+  }
+  function save(id,v) { return !!id && write(key(id),v==null?null:JSON.stringify(validate(v))); }
+
+  const noise=/^(?:[\[(（【]?(?:咳[咳嗽]*|雜音|杂音|環境音|靜音|静音|音樂|無聲|拍手|無法辨識|[a-z ]*(?:noise|cough|coughing|silence|inaudible)|咳払い)[\])）】]?)$/i;
+  const stop=/^(?:(?:欸|誒|诶|等等|先|請|请|你|等)[ ,，]*)?(?:停|先停一下|停一下|停下來|停下来|不要講了|別說了|别说了|暫停|暂停|等我一下|等一下|等等|等一等|稍等|等下|我還沒說完|我还没说完|我還沒講完|我还没讲完|讓我說完|让我说完|先聽我說|先听我说|我想一下|讓我想想|让我想想|ちょっと待って|まだ話してる|待って|please wait|wait|hold on|one moment|stop|pause|let me finish|i['’]?m not done)$/i;
+  const more=/^(?:好[了啊]?[,，]?\s*|請|请|你)?(?:繼續(?:說|講|吧)?|继续(?:说|讲|吧)?|接著說|接着说|換你說|换你说|你說|你说|說吧|说吧|続けて|どうぞ|go on|carry on|continue|resume|your turn)$/i;
+  const thinking=/(?:^嗯+$|^呃+$|^那個$|^那个$|^唔+$|我想想|我想一下|讓我想一想|让我想一想|我先想一下|^えっと|^あの[ーぉ]*$|ちょっと考え|^u+h+$|^u+m+$|^h+m+$|let me think|give me a second)$/i;
+  const dangling=/(?:然[後后]呢?|我是想|本來想說|本来想说|我想[說说]|想問一下|想问一下|有一[個个]|因[為为]|所以|可是|不過|但是|如果|還有|还有|要是|っていうか|それで|だから|というのは|(?:^|\s)(?:well|and|so|but|because|if|i (?:was|am) (?:going|trying) to))$/i;
+  function classify(input) {
+    const text=String(input||"").trim().replace(/[。，、,!?！？.…～\s]+$/u,"").trim();
+    const t=text.replace(/^(?:嗯+|呃+|唔+|欸+|uh+|um+)[，,….、\s]+/i,"");
+    if (!text || noise.test(text)) return "noise";
+    if (stop.test(t)) return "stop";
+    if (more.test(t)) return "resume";
+    if (thinking.test(t)) return "thinking";
+    if (/[?？]\s*$/.test(input) || /[嗎吗呢嘛]$|怎麼辦|怎么办|どう思う|どうですか|でしょうか|(?:^|\s)(?:what|why|where|who|when|how|can you|do you)\b/i.test(text) && !/然[後后]呢$/.test(text)) return "question";
+    if (dangling.test(t) || /(?:…{1,}|\.{3,}|[，、,：:])\s*$/.test(input)) return "open";
+    return "complete";
+  }
+  function timing(kind,options={}) {
+    const {patient=false,browser=false,quiet=0,mode="natural",pause=55}=options;
+    const m=modes[resolve(mode)];
+    if (kind==="resume") return 0;
+    if (kind==="stop" || kind==="thinking" || kind==="noise" || kind==="open") return null;
+    // A final recognition event already includes the engine's silence
+    // detector. Wait only for the part of the hand-off that is still missing.
+    const question=kind==="question";
+    const base=question ? m.question : patient ? 460 : m.normal;
+    const goal=Math.round(base*(.64+pause/155));
+    return Math.max(0,goal-Math.min(Math.max(0,quiet),browser ? goal : 1000));
+  }
+  function gap(text,ms,p,m) {
+    const base=/[!?！？][”"’'」』]?\s*$/.test(text) ? 285 : /[，,：:]$/.test(text) ? 100 : 190;
+    return Math.max(0,Math.round(base*modes[m].gap*(.25+p.pause/73)/p.speed)-ms);
+  }
+  function rules(p,m) {
+    const length=p.length==="short" || m==="flash" ? "先用一兩句接話，直接回到重點。" :
+      p.length==="long" ? "需要解釋或說故事時分段說，留給對方補充的空間。" :
+      "閒聊一到三句，討論時再多說些。";
+    const style=p.style==="natural"?"":styles[p.style]+"的語調。";
+    const filler=p.filler===0 ? "省略口頭助詞。" : p.filler<40 ? "少用語助詞。" : "可以自然用口頭語，別每次重複。";
+    return "這是與 AI 角色的即時通話。保留角色用語，不能自稱真人。"+length+style+filler+
+      (p.pitch<35?"語調平緩。":p.pitch>80?"重點稍微揚聲。":"")+
+      (p.emotion<35?"表達含蓄。":p.emotion>75?"貼合語境讓語氣有變化，別誇張。":"")+
+      "別照本宣科、分點、複述、每句反問或急著給建議。被打斷先聽清更正，沒聽清就簡短確認。別編造經歷、畫面或對方的情緒。";
+  }
+  function profile(id,text) {
+    const p=dna(id), m=resolve(mode(),text);
+    return {p,m,settings:modes[m],prompt:rules(p,m)};
+  }
+  // All data stays in memory and is cleared on account handoff. Never join
+  // clocks from two devices, count a typed turn as spoken, or report a goal
+  // as an observation. Each distribution has its own sample count.
+  const samples=new Map();
+  function note(name,ms) {
+    if (!["spoken","native","typed","barge","caption","firstToken","turnWait","synthesis","reconnect"].includes(name) ||
+        !Number.isFinite(ms) || ms<0 || ms>300000) return;
+    const list=samples.get(name)||[];
+    if(list.length===256) list.shift();
+    list.push(Math.round(ms)); samples.set(name,list);
+  }
+  function stats() {
+    const result={};
+    for(const [name,values] of samples) {
+      const sorted=[...values].sort((a,b)=>a-b);
+      const pct=n=>sorted[Math.ceil(n*sorted.length)-1];
+      result[name]={n:sorted.length,p50:pct(.5),p95:pct(.95)};
+    }
+    return result;
+  }
+  const clear=()=>samples.clear();
+  document.addEventListener("yw:owner-leaving",clear);
+  window.WarmthRhythm=Object.freeze({profile,mode,modes,resolve,setMode,engine,setEngine,route,defaults,styles,lengths,dna,save,
+    validate,dictionary,pronounce,classify,timing,gap,rules,stats,note,clear});
+})();

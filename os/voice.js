@@ -1103,10 +1103,10 @@
   /** TA 的聲音能不能清唱：要是 ElevenLabs 的聲音（看畫面上正在改的這一份） */
   function canSingOwn(v) { return (v.provider || 'browser') === 'elevenlabs' && !!v.voiceId; }
   function singModeHint(vm, cv) {
-    return vm ? '用 TA 自己的聲音清唱一段副歌，一次錄兩版讓你挑。實驗功能，有時會念出來而不是唱。'
+    return vm ? 'Eleven Music 生成原創人聲，再用 Voice Changer v2 換成角色音色。僅限已獲得歌唱授權的音色。'
       : 'TA 寫詞，ElevenLabs Music 作曲、由 AI 歌手演唱，不是 TA 本人的聲音。' + (cv ? '' : '想聽 TA 用自己的聲音清唱，TA 的聲音要選 ElevenLabs 的。');
   }
-  function singCredit(vm) { return vm ? '清唱一次錄兩版，會用掉兩次語音額度；錄好的存在這台裝置，重聽不用再花。' : '作曲要 ElevenLabs 付費方案，每唱一首都會用掉額度；做好的歌存在這台裝置，重聽不用再花。'; }
+  function singCredit(vm) { return vm ? '清唱會使用作曲與歌唱換聲兩項額度，錄好的存在這台裝置，重聽不另計費。' : '作曲要 ElevenLabs 付費方案，每唱一首都會用掉額度；做好的歌存在這台裝置，重聽不用再花。'; }
   function singGroup() {
     var Ys = YS(); if (!Ys || !ed) return '';
     var cfg = Ys.settings(ed.c), cv = canSingOwn(ed.v), vm = cfg.mode === 'voice' && cv, sex = cfg.sex || cfg.sexAuto;
@@ -1270,14 +1270,19 @@
   // ============================================================
   function byeVal() { var v = lsGet('yw_call_bye'); return v === 'off' || v === '7' || v === '15' || v === '30' ? v : ''; }
   function callHTML() {
-    var idle = lsGet('yw_call_idle') !== 'off';
-    return mossHTML() + sec('通話中') + '<div class="gc">' +
-      swRow('fast', '通話低延遲', '回得更快，音色細節少一點', lsGet('yw_call_fast') !== 'off') +
-      swRow('barge', '開口就能打斷', '你一開口，TA 就停下來聽。外放時容易誤觸，可以關掉，改成點頭像或聲波打斷', lsGet('yw_call_barge') !== 'off') +
-      swRow('wait', '話沒說完時等我', '你停一下，TA 會等你說完', lsGet('yw_call_wait') !== 'off') +
-      swRow('hum', '回答慢時先應一聲', '想比較久時先輕輕嗯一聲；雲端聲音的角色才有', lsGet('yw_call_hum') !== 'off') +
+    var idle = lsGet('yw_call_idle') === 'on';
+    var prefs=window.WarmthVoiceSense.settings(),rhythm=window.WarmthRhythm;
+    var names={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",smart:"自動選擇",moss:"MOSS · Live"};
+    return sec('智慧通話') + '<div class="gc">' +
+      valRow('wcp-call','語音引擎',names[rhythm.engine()],rhythm.modes[rhythm.mode()].name+'模式')+
+      valRow('wcp-sense','智慧聆聽',({fast:"快速",natural:"自然",patient:"耐心"})[prefs.sensitivity],'語意斷句、停頓與防搶話')+
+      valRow('wcp-language','語言與字幕',window.WarmthPolyglot.modes[prefs.mode][0])+
+      valRow('wcp-voice','角色聲音','Voice DNA')+
+      valRow('wcp-preview','聆聽預覽','文字測試')+'</div>' +
+      mossHTML() + sec('通話中') + '<div class="gc">' +
+      swRow('hum', '回答慢時先應一聲', '想比較久時先輕輕嗯一聲；雲端聲音的角色才有', lsGet('yw_call_hum') === 'on') +
       swRow('l2d', '會動的形象', '有會動形象的角色（像大肥魚），通話時換成她的半身：說話時嘴巴跟著動、表情跟著話、摸得到', lsGet('yw_call_l2d') !== 'off') +
-      '</div>' + subHTML() + sec('視訊的時候') + '<div class="gc">' +
+      '</div>' + sec('視訊的時候') + '<div class="gc">' +
       swRow('see', '讓 TA 看見我', '鏡頭開著時，每次輪到 TA 說話會看一格你的畫面。關掉就不會傳任何畫面出去；通話畫面上也能隨時切換', lsGet('yw_call_see') !== 'off') +
       swRow('snap', '允許 TA 抓拍', 'TA 覺得這一刻值得留下時會自己拍一張，一通最多三張。照片在通話記錄和相簿，隨時能刪', lsGet('yw_call_snap') === 'on') +
       swRow('danmu', '說的話往上飄', '視訊時，TA 說的話像彈幕一樣一句一句往上飄。關掉就固定在下面', lsGet('yw_call_danmu') !== 'off') +
@@ -1286,28 +1291,15 @@
       '<div class="vblock' + (idle ? '' : ' off') + '" id="paceBlock"><div class="lab"><span>找話說的頻率</span></div>' + seg('pace', [['', '少一點'], ['more', '多一點']], lsGet('yw_call_idle_pace') === 'more' ? 'more' : '') + '</div>' +
       valRow('bye', '安靜多久後道別', nameIn(BYES, byeVal(), '10 分鐘'), 'TA 說完再見的 3 秒內，出聲或點一下就不會掛') +
       '</div>' + sec('掛斷之後') + '<div class="gc">' +
-      swRow('mem', '記住你說過的話', '把這通電話裡你說的重點記進 TA 的記憶', lsGet('yw_call_memory') !== 'off') +
+      swRow('mem', '記住你說過的話', '把這通電話裡你說的重點記進 TA 的記憶', lsGet('warmth.local.call.memory') === 'on') +
       '</div>';
   }
 
-  /** 外語角色的字幕：有角色說外語才出現 */
-  function subHTML() {
-    var N = null, who = []; try { N = TOP.ywNL; } catch (e) { N = null; }
-    if (N && N.code) who = state.chars.filter(function (c) { try { var n = N.of(c); return !!(n && n.subs); } catch (e) { return false; } });
-    if (!who.length) return '';
-    var cur = lsGet('yw_call_sub');
-    return sec('外語角色的字幕') + '<div class="gc"><div class="vblock"><div class="lab"><span>通話時顯示</span></div>' + seg('sub', [['', '原文＋中文'], ['zh', '只有中文'], ['orig', '只有原文']], cur === 'zh' || cur === 'orig' ? cur : '') +
-      '<p class="hint">用在' + esc(who.slice(0, 3).map(function (c) { return c.name; }).join('、')) + (who.length > 3 ? '等 ' + who.length + ' 位' : '') + '。TA 說什麼語言，在角色設定的「說話語言」改。</p></div></div>';
-  }
-
-  // 即時語音引擎（MOSS-Live，../yw-moss-live.js）：預設關；選了之後顯示後台狀態與 MOSS 的聲音
   function ML() { return window.YWMossLive || null; }
   function mossHTML() {
-    var M = ML(); if (!M) return '';
-    var on = M.enabled();
+    var M = ML(); if (!M || !M.enabled()) return '';
+    var on=true;
     return sec(M.t('moss.engine')) + '<div class="gc"><div class="vblock">' +
-      seg('engine', [['', M.t('moss.opt.default')], ['moss', M.t('moss.opt.moss')]], on ? 'moss' : '') +
-      '<p class="vnote" style="margin:8px 2px 0;font-size:12px;opacity:.75;line-height:1.5">' + esc(M.t('moss.engine.sub')) + '</p>' +
       '<div id="mossMore"' + (on ? '' : ' hidden') + '>' +
         '<p id="mossSt" class="vnote" style="margin:8px 2px 0;font-size:12px;line-height:1.5">' + esc(M.t('moss.st.checking')) + '</p>' +
         '<label style="display:block;margin-top:14px"><b style="font-size:14px">' + esc(M.t('moss.voice')) + '</b>' +
@@ -1324,7 +1316,7 @@
       st.textContent = M.t(p.configured ? 'moss.st.ready' : p.deployed ? 'moss.st.nokey' : 'moss.st.down');
       if (!p.configured || !sel) return;
       M.voices().then(function (list) {
-        var cur = lsGet('yw_moss_voice');
+        var cur = lsGet('warmth.local.call.mossVoice') || lsGet('yw_moss_voice');
         sel.innerHTML = '<option value="">' + esc(M.t('moss.voice.default')) + '</option>' + list.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === cur ? ' selected' : '') + '>' + esc(v.name || v.id) + '</option>'; }).join('');
       });
     });
@@ -1682,6 +1674,13 @@
     // ---- 挑聲音 ----
 
     // ---- 通話、麥克風 ----
+    if (a.startsWith('wcp-')) {
+      const opt={roles:state.chars.concat(state.npcs),onSave:()=>{ if(sameProfile()){ renderSub(false);TOP.YWCall?.configure?.(); } }};
+      const open=()=>{ if(sameProfile() && voiceActive) window.WarmthCallPanel.open(a.slice(4),'',false,opt); };
+      if(a!=='wcp-call') open();
+      else W.api('/api/stt?live=1',{signal:voiceLife.signal}).then(r=>{opt.realtime=!!r?.realtime;},()=>{}).then(open);
+      return;
+    }
     if (a === 'bye') { pickOpt('bye', '安靜多久後道別', BYES, byeVal(), function (val) { lsSet('yw_call_bye', val); renderSub(false); }); return; }
     if (a === 'asrlang') { pickOpt('asrlang', '我說的語言', LANGS, lsGet('yw_asr_lang') || 'zh-TW', function (val) { lsSet('yw_asr_lang', val); renderSub(false); }); return; }
     if (a === 'test') { startTest(); return; }
@@ -1763,7 +1762,6 @@
     if (sb && !sb.disabled) {
       var sg = sb.closest('[data-seg]'), name = sg.getAttribute('data-seg'), val = sb.getAttribute('data-v');
       segSet(sg, val);
-      if (name === 'engine' && ML()) { ML().setEngine(val); var mm = $('#mossMore'); if (mm) mm.hidden = val !== 'moss'; mossRefresh(); return; }
       if (/^sing(mode|sex|chat|call)$/.test(name) && ed && YS()) {
         var patch = {}, fld = { singmode: 'mode', singsex: 'sex', singchat: 'chatSec', singcall: 'callSec' }[name];
         patch[fld] = name === 'singchat' || name === 'singcall' ? Number(val) : val;
@@ -1778,7 +1776,6 @@
         singApplied();
         return;
       }
-      if (name === 'sub') { lsSet('yw_call_sub', val); return; }
       if (name === 'pace') { lsSet('yw_call_idle_pace', val === 'more' ? 'more' : ''); return; }
       if (name === 'mode') {
         var y = Y();
@@ -1804,20 +1801,17 @@
     var s = e.target;
     if (s.matches('[data-sw]')) {
       var k = s.getAttribute('data-sw'), on = s.checked;
-      if (k === 'fast') lsSet('yw_call_fast', on ? '' : 'off');
-      if (k === 'barge') lsSet('yw_call_barge', on ? '' : 'off');
-      if (k === 'wait') lsSet('yw_call_wait', on ? '' : 'off');
-      if (k === 'hum') lsSet('yw_call_hum', on ? '' : 'off');
+      if (k === 'hum') lsSet('yw_call_hum', on ? 'on' : 'off');
       if (k === 'see') lsSet('yw_call_see', on ? '' : 'off');
       if (k === 'snap') lsSet('yw_call_snap', on ? 'on' : '');
       if (k === 'danmu') lsSet('yw_call_danmu', on ? '' : 'off');
       if (k === 'l2d') lsSet('yw_call_l2d', on ? '' : 'off');
-      if (k === 'idle') { lsSet('yw_call_idle', on ? '' : 'off'); var pb = $('#paceBlock'); if (pb) pb.classList.toggle('off', !on); }
-      if (k === 'mem') lsSet('yw_call_memory', on ? '' : 'off');
+      if (k === 'idle') { lsSet('yw_call_idle', on ? 'on' : 'off'); var pb = $('#paceBlock'); if (pb) pb.classList.toggle('off', !on); }
+      if (k === 'mem') lsSet('warmth.local.call.memory', on ? 'on' : '');
       if (k === 'kt') lsSet('yw_asr_keyterms', on ? 'on' : '');
       return;
     }
-    if (s.matches('[data-moss-voice]')) { lsSet('yw_moss_voice', s.value); return; }
+    if (s.matches('[data-moss-voice]')) { lsSet('warmth.local.call.mossVoice', s.value||'default'); return; }
     if (s.matches('[data-rsw]')) { var R = RG(); if (R) { var o = {}; o[s.getAttribute('data-rsw')] = s.checked; R.save(o); } return; }
     if (s.matches('[data-rfile]')) {
       var R2 = RG(), f = s.files && s.files[0];

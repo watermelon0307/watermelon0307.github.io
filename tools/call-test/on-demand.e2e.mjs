@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-const names=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js","yw-moss-live.js"];
+const names=["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-panel.css","os/call-rhythm.js","os/call-sense.js","os/call-language.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js","yw-moss-live.js"];
 const baseline=process.env.CALL_START_BASELINE==='1';
 const requests=[],errors=[];
 let block=false,mode='ok',release;

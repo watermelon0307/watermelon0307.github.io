@@ -173,7 +173,7 @@
   }
   function zl(ch, e) {
     var mode = e && e.scene === 'call' ? 'call' : e && e.nl;
-    if (!mode) return '';
+    if (!mode || (mode==='call' && e.callLanguage)) return '';
     var r = [rule(ch, mode === true ? 'chat' : mode), replyStyle()].filter(Boolean).join('\n');
     return r ? '\n\n' + r : '';
   }

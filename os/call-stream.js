@@ -1,0 +1,226 @@
+/* WARMTH Voice Link. Private to an authorized realtime call.
+   One microphone stream, one 20 ms clock and no on-disk audio. */
+(() => {
+  "use strict";
+  if (window.WarmthVoiceLink) return;
+  const worklet=new URL("./call-capture.js",document.currentScript.src).href;
+  const limit=(value,low,high)=>Math.min(high,Math.max(low,value));
+
+  // The worklet only runs while the microphone is enabled. Generation
+  // numbers prevent delivery of a queued frame after pause or device swap.
+  class Capture {
+    constructor(ac,receive,fail) {
+      this.ac=ac;this.receive=receive;this.fail=fail;this.epoch=0;
+    }
+    async prepare() {
+      const ac=this.ac;
+      if (ac.audioWorklet && window.AudioWorkletNode) try {
+        await ac.audioWorklet.addModule(worklet);
+        if (this.closed) return;
+        const node=this.node=new AudioWorkletNode(ac,"warmth-capture",{
+          numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:"explicit"
+        });
+        node.onprocessorerror=()=>{if(!this.closed)this.fail("device");};
+        node.port.onmessage=({data})=>{
+          if (this.closed||!this.on||this.epoch!==data.epoch) return;
+          // Don't flush seconds of old speech after a suspended tab wakes up.
+          if(ac.currentTime-data.end>.38) return;
+          this.receive(data.audio,ac.sampleRate);
+        };
+      } catch { /* A restrictive webview may lack an AudioWorklet. */ }
+      if(this.closed) return;
+      if(!this.node) {
+        const length=Math.round(ac.sampleRate/50);
+        const node=this.node=ac.createScriptProcessor(1024,1,1);
+        const block=new Float32Array(length);
+        node.onaudioprocess=e=>{
+          if(this.closed||!this.on) return;
+          const x=e.inputBuffer.getChannelData(0);
+          for(let i=0;i<x.length;i++) {
+            block[this.index++]=x[i];
+            if(this.index===length) {this.index=0;this.receive(block,ac.sampleRate);}
+          }
+        };
+      }
+      this.zero=ac.createGain();this.zero.gain.value=0;
+      this.node.connect(this.zero).connect(ac.destination);
+    }
+    attach(stream) {
+      if(this.closed) return;
+      const next=this.ac.createMediaStreamSource(stream);
+      next.connect(this.node);
+      this.source?.disconnect();this.source=next;
+      this.toggle(this.on);
+    }
+    toggle(on) {
+      this.on=!!on&&!this.closed;
+      this.epoch++;this.index=0;
+      this.node?.port?.postMessage(this.on?this.epoch:0);
+    }
+    close() {
+      if(this.closed) return;
+      this.closed=true;this.on=false;
+      this.source?.disconnect();
+      if(this.node?.port) {
+        this.node.port.onmessage=null;this.node.port.postMessage(-1);
+        this.node.port.close();this.node.onprocessorerror=null;
+      } else if (this.node) this.node.onaudioprocess=null;
+      this.node?.disconnect();this.zero?.disconnect();
+      this.source=this.node=this.zero=null;
+    }
+  }
+
+  // Lightweight onset/offset detection for live transcription in WebRTC.
+  // An acoustic endpoint only commits a *chunk*. It never grants a reply.
+  // Semantic, context and explicit hold decisions remain with Voice Sense.
+  class Endpoint {
+    constructor() {
+      this.floor=.0024;this.reset();
+    }
+    reset() {
+      this.on=false;this.burst=this.age=this.quiet=this.voiced=this.since=0;
+      this.spread=0;this.peak=0;
+    }
+    push(audio,rate,opts) {
+      let sum=0,peak=0,cross=0;
+      for(let i=0;i<audio.length;i++) {
+        const v=audio[i];
+        sum+=v*v;peak=Math.max(peak,Math.abs(v));
+        if (i&&(v<0)!==(audio[i-1]<0))cross++;
+      }
+      const rms=Math.sqrt(sum/audio.length),crest=peak/Math.max(1e-6,rms);
+      const zc=cross*rate/(2*audio.length);
+      const factor=opts.prefs?.sensitivity==="fast"?.83:opts.prefs?.sensitivity==="patient"?1.2:1;
+      const threshold=Math.max(.0055,this.floor*(this.on?1.75:2.6))*factor;
+      // Suppress very brief ticks, stationary tones and wideband noise.
+      // Uncertain frames can extend a vowel but cannot start a new turn.
+      const start=zc>=50&&zc<=3900&&crest>1.51&&crest<7.7;
+      const voiced=rms>=threshold&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);
+      if(!this.on&&!voiced&&rms<.06) {
+        this.floor=limit(this.floor+(rms-this.floor)*(rms<this.floor?.12:.012),.001,.013);
+      }
+      this.since+=20;
+      if (!this.on) {
+        this.burst=voiced?this.burst+20:Math.max(0,this.burst-40);
+        if (this.burst<60) {
+          if(!this.burst&&this.since>6000) {this.reset();return "clear";}
+          return "";
+        }
+        this.on=true;this.age=this.voiced=this.burst;
+        this.peak=rms;
+        return "start";
+      }
+      this.age+=20;
+      if (voiced) {
+        this.voiced+=20;this.quiet=0;
+        this.spread=Math.max(this.spread,Math.abs(this.peak-rms)/Math.max(.0001,this.peak,rms));
+        this.peak=Math.max(this.peak,rms);
+      } else this.quiet+=20;
+      // Long narration is split for ASR. The continuation flag reserves
+      // the floor and the clauses are merged into a single user turn.
+      if(this.age>=24000) return "split";
+      if(this.quiet<140) return voiced?"voice":"";
+      let goal=opts.end||300;
+      const type=opts.kind;
+      if(type==="question"||type==="resume"||type==="stop") goal=Math.max(150,goal*.55);
+      else if(type==="open"||type==="thinking") goal=Math.max(620,goal*1.65);
+      else if(opts.rising&&opts.prefs?.prosody) goal+=140;
+      if(this.quiet<limit(goal*factor,140,1050))return "";
+      if(!type&&(this.voiced<140||this.spread<.08)) return "drop";
+      return "commit";
+    }
+  }
+
+  // Frames are exactly 20 ms at the device sample rate. Area resampling
+  // gives 480 samples/packet for 24 kHz mono PCM, also on 44.1 kHz devices.
+  function encode(frame) {
+    const size=480,ratio=frame.length/size;
+    const bytes=new Uint8Array(2*size);
+    for(let i=0;i<size;i++) {
+      const lo=i*ratio,hi=(i+1)*ratio;
+      let sum=0;
+      for(let j=Math.floor(lo);j<hi&&j<frame.length;j++)
+        sum+=frame[j]*(Math.min(j+1,hi)-Math.max(j,lo));
+      const v=limit(Math.round(sum*32768/ratio),-32768,32767);
+      bytes[i*2]=v&255;bytes[i*2+1]=v>>8;
+    }
+    return btoa(String.fromCharCode(...bytes));
+  }
+  function decode(ac,value) {
+    if(typeof value!=="string"||!value||value.length>524288) return;
+    const s=atob(value);
+    if (!s.length||s.length%2) return;
+    const buffer=ac.createBuffer(1,s.length/2,24000),x=buffer.getChannelData(0);
+    for(let j=0;j<x.length;j++) {
+      const n=s.charCodeAt(j*2)+(s.charCodeAt(j*2+1)<<8);
+      x[j]=(n>=32768?n-65536:n)/32768;
+    }
+    return buffer;
+  }
+  // Socket audio is rendered locally. Only count time actually past the
+  // audio clock when truncating an interrupted item, excluding jitter gaps.
+  class Playout {
+    constructor(ac,ended) {
+      this.ac=ac;this.ended=ended;this.lead=.036;
+      this.gain=ac.createGain();this.gain.gain.value=0;
+      this.meter=ac.createAnalyser();this.meter.fftSize=1024;
+      this.gain.connect(this.meter).connect(ac.destination);
+      this.wave=new Float32Array(this.meter.fftSize);
+      this.queue=[];this.reset();
+    }
+    spectrum(bins) {this.meter.getByteFrequencyData(bins);}
+    level() {
+      this.meter.getFloatTimeDomainData(this.wave);
+      let sum=0;for (const x of this.wave) sum+=x*x;
+      return Math.sqrt(sum/this.wave.length);
+    }
+    mute(muted) {this.gain.gain.value=muted?0:1;}
+    reset() {this.item=null;this.row=null;this.index=0;this.played=0;this.at=0;}
+    enqueue(row,e,adapt) {
+      if(this.row&&row!==this.row) return false;
+      const ac=this.ac,buffer=decode(ac,e.delta);
+      if(!buffer||!e.item_id||this.at-ac.currentTime>90) return false;
+      if(this.item&&this.item!==e.item_id) return false;
+      this.row=row;this.item=e.item_id;this.index=e.content_index||0;
+      const node=ac.createBufferSource();
+      node.buffer=buffer;node.connect(this.gain);
+      const now=ac.currentTime;
+      if(this.at<now+.004) {
+        if(this.at&&adapt) this.lead=Math.min(.115,this.lead+.015);
+        this.at=now+(adapt?this.lead:.036);
+      } else if (adapt) this.lead=Math.max(.025,this.lead-.0006);
+      const piece={node,start:this.at,duration:buffer.duration};
+      this.queue.push(piece);
+      this.at+=buffer.duration;
+      node.onended=()=>{
+        const i=this.queue.indexOf(piece);
+        if(i<0) return;
+        this.queue.splice(i,1);this.played+=piece.duration;
+        node.disconnect();
+        if(!this.queue.length&&this.row===row&&row.done)this.finish(row);
+      };
+      node.start(piece.start);return true;
+    }
+    finish(row) {
+      if(row!==this.row||this.queue.length) return;
+      this.reset();this.ended(row);
+    }
+    stop() {
+      const now=this.ac.currentTime;
+      let played=this.played;
+      for(const {node,start,duration} of this.queue) {
+        played+=limit(now-start,0,duration);
+        node.onended=null;
+        try{node.stop();}catch{}
+        node.disconnect();
+      }
+      this.queue.length=0;
+      const out=this.item?{type:"conversation.item.truncate",item_id:this.item,content_index:this.index,
+        audio_end_ms:Math.max(0,Math.floor(1000*played))}:null;
+      this.reset();
+      return out;
+    }
+    close() {this.stop();this.gain.disconnect();this.meter.disconnect();}
+  }
+  window.WarmthVoiceLink=Object.freeze({Capture,Endpoint,encode,Playout});
+})();

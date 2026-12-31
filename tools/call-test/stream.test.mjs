@@ -1,0 +1,73 @@
+// Real local speech fixtures from WARMTH FM (clean synthesized narration).
+// No provider, voice enrollment, files written, permissions or network.
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+const env={window:{},URL,document:{currentScript:{src:"https://warmth.invalid/os/call-stream.js"}},btoa,atob};
+vm.runInNewContext(readFileSync(new URL("../../os/call-stream.js",import.meta.url),"utf8"),env);
+const {Endpoint,encode}=env.window.WarmthVoiceLink;
+function check(x,rate=24000,opts={}) {
+  const meter=new Endpoint(),len=rate/50,events=[];
+  let raised,voiced=0,charge=0,tt=performance.now();
+  for(let i=0;i<=x.length+rate;i+=len) {
+    const frame=x.subarray(i,i+len);
+    const action=meter.push(frame.length===len?frame:new Float32Array(len),rate,opts);
+    if(action==="start") raised=i/rate-.04;
+    if(["split","drop","commit"].includes(action)) {
+      assert.ok(raised!==undefined);
+      events.push({action,start:raised,end:(i+len)/rate,ms:meter.voiced,quiet:meter.quiet});
+      if(action!=="drop")voiced+=meter.voiced;
+      raised=undefined;
+      meter.reset();
+    }
+  }
+  charge=performance.now()-tt;
+  return {events,voiced,charge};
+}
+// Resampling has the same duration, packet size, zero and signed range
+// on low-rate headsets, CD, browser default and studio capture clocks.
+for(const rate of [8000,16000,22050,24000,32000,44100,48000,96000]) {
+  const n=rate/50;
+  for(const [amp,sample] of [[0,0],[.5,16384],[-.5,-16384],[1.2,32767],[-1.2,-32768]]) {
+    const a=new Float32Array(n).fill(amp);
+    const frame=Buffer.from(encode(a),"base64");
+    assert.equal(frame.length,960);
+    for(let j=0;j<480;j++)assert.equal(frame.readInt16LE(j*2),sample);
+  }
+}
+const tone=(s,f)=>Float32Array.from({length:24000*s},(_,i)=>Math.sin(2*Math.PI*f*i/24000)*.08);
+assert.equal(check(tone(10,370)).events.length,0);
+assert.equal(check(tone(10,490)).events.length,0);
+let rn=14;
+const random=()=>((rn=Math.imul(1664525,rn)+1013904223>>>0)/4294967296-.5);
+const noisy=Float32Array.from({length:24000*6},()=>.05*random());
+assert.equal(check(noisy).voiced,0);
+const keys=new Float32Array(24000*7);
+for (let i=0;i<keys.length;i+=4800)keys.set(noisy.subarray(i%18000,i%18000+340),i);
+assert.equal(check(keys).voiced,0);
+const wav=i=>{
+  const b=readFileSync(new URL("../../docs/angel-fm-takes/letter-"+i+".wav",import.meta.url));
+  assert.equal(b.toString("ascii",0,4),"RIFF");
+  const f=b.indexOf("fmt ")+8;
+  assert.equal(b.readUInt16LE(f),1);assert.equal(b.readUInt16LE(f+2),1);
+  assert.equal(b.readUInt32LE(f+4),24000);assert.equal(b.readUInt16LE(f+14),16);
+  const offset=b.indexOf("data")+8;
+  return Float32Array.from({length:b.readUInt32LE(offset-4)/2},(_,j)=>b.readInt16LE(offset+j*2)/32768);
+};
+let duration=0,total=0,charge=0;
+for(let i=1;i<=4;i++) {
+  const x=wav(i),normal=check(x);
+  duration+=x.length/24;charge+=normal.charge;total+=normal.voiced;
+  const soft=check(x.map(v=>v*.33+.006*random()));
+  const continuous=check(x,24000,{kind:"open"}),question=check(x,24000,{kind:"question"});
+  const count=normal.events.filter(v=>v.action==="commit").length;
+  if (process.env.FULL==="1")console.log(JSON.stringify({i,count,normal,soft:soft.voiced}));
+  assert.ok(count>=3&&count<24);
+  assert.ok(normal.voiced>4200&&normal.voiced<x.length/24);
+  assert.ok(soft.voiced>normal.voiced*.68);
+  assert.ok(question.events.every(x=>x.quiet===180));
+  assert.ok(continuous.events.every(x=>x.quiet===620));
+  assert.ok(continuous.events.length<=normal.events.length);
+}
+console.log("✓ 20 ms PCM across eight rates. No turns for sustained tones, broadband noise or brief taps.");
+console.log(JSON.stringify({msInput:Math.round(duration),msVoiced:total,msCPU:Math.round(charge)}));

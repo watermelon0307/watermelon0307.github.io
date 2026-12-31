@@ -26,8 +26,8 @@ const calls=runInNewContext([
   between('/** 接起來的第一句（不是串流）','function ywCallRules('),
   between('function ywNoMemWhy(e, convId) {','// ───────── 悄悄話（12/12）：隨訊息'),
   between('/** 你拍的還沒送出去的照片','/** 通話留影：'),
-  between('function ywCallSay(c, e, A, E) {','async function SAA('),
-  '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA})'
+  between('function ywCallReceipt(e, call, index) {','async function SAA('),
+  '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA,receipt:ywCallReceipt})'
 ].join('\n'),context);
 const create=()=>{
   const sql=new DatabaseSync(':memory:');
@@ -69,6 +69,14 @@ try {
   const value=await late;
   report.closed={status:calls.get(e,'close').status,stopped:!!last('close').signal?.aborted,
     lines:record(e,'close'),value,cards:cards.filter(x=>x==='close').length,memories:memories.length};
+
+  assert.equal(memories.length,0,'a previous device default never grants memory consent');
+  context.localStorage={getItem:key=>key==='warmth.local.call.memory'?'on':null};
+  add(e,'consented');
+  const consented=calls.say(e,'consented','記得這個測試');
+  last('consented').resolve('好');
+  await consented;await calls.end(e,'consented');
+  assert.equal(memories.length,1,'explicit opt-in can save a note');
 
   // 聊天設成「只看不記」：掛斷照樣留通話卡片，但不寫進 TA 的記憶
   const quiet=create();quiet.db.run("INSERT INTO conversations(id,settings) VALUES('chat','{\"quiet\":true}')");
@@ -113,13 +121,28 @@ try {
   last('cancel').resolve('已取消');await aborted;
   report.cancelled={lines:record(e,'cancel'),stopped:!!last('cancel').signal?.aborted};
 
+  let receipt;
+  context.YWCall={track(id,n,fn){ assert.equal(id,'partial');assert.equal(n,9);receipt=fn; }};
+  add(e,'partial');
+  const partial=calls.stream(stream(),e,'partial',{text:'說吧',playback:9});
+  last('partial').resolve('前半段。未聽到。');
+  await partial;
+  assert.equal(receipt('前半段。'),true);
+  assert.equal(receipt('重複'),false);
+  await calls.end(e,'partial');
+  assert.deepEqual([...record(e,'partial')],['說吧','前半段。——']);
+  const earlier=calls.receipt(e,calls.get(e,'next'),2);
+  const later=calls.say(e,'next','新的話輪');
+  assert.equal(earlier('過時'),false);
+  last('next').resolve('只留正確的內容');await later;
+  assert.equal(record(e,'next').at(-1),'只留正確的內容');
   const result=JSON.parse(JSON.stringify(report));
   console.log(JSON.stringify(result));
   if(process.env.CALL_ORDER_OUT)writeFileSync(process.env.CALL_ORDER_OUT,JSON.stringify(result,null,2)+'\n');
   if(process.env.CALL_ORDER_BASELINE!=='1')assert.deepEqual(result,{
     rejected:{requests:1,status:'declined',stopped:true,lines:[]},
     pick:{requests:1,status:'active',lines:['你好']},
-    closed:{status:'ended',stopped:true,lines:['收到'],value:'',cards:1,memories:1},
+    closed:{status:'ended',stopped:true,lines:['收到'],value:'',cards:1,memories:0},
     quiet:{cards:1,memories:1},
     ordered:{lines:['第一句','第二句','較新的答案'],other:['另一個帳號','獨立答案'],stopped:[true,false]},
     mixed:{lines:['先打字','再說話','最新回覆'],stopped:true,done:1},

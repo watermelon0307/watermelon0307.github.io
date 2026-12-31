@@ -245,6 +245,22 @@ async function run() {
   ok(pl && pl.name === '小雪' && pl.status === 'active', '浮窗知道現在跟誰通話', pl);
   ok(!(await pillSt(p) || {}).shown, '人在通話畫面時，浮窗不出現');
   await sleep(1200); await shot(p, 'call-screen');
+  if(process.env.CALL_STUDY==="1") {
+    LLM.replies.push(["確認學院","私は学生です。"]);
+    await (await import("./study-panel.mjs")).exercise(p,shot,sayInCall);
+    ok(!errs.length,"通話和語伴學院複習卡沒有前端錯誤",errs);
+    await ctx.close();
+    return;
+  }
+  if(process.env.CALL_SONG==="1") {
+    const count=LLM.calls.length;
+    await (await import("./music-panel.mjs")).exercise(p,shot);
+    ok(!errs.length,"通話演唱沒有前端錯誤",errs);
+    console.log("本機演唱期間模型請求",LLM.calls.length-count);
+    await ctx.close();
+    return;
+  }
+  if(process.env.CALL_PANEL==="1") await (await import("./panel.mjs")).exercise(p,shot);
   if(syncTest)await syncTest.begin(p,pl.id);
   await sayInCall(p, '芒果今天又把紙箱咬爛了');
   const callId = pl.id;

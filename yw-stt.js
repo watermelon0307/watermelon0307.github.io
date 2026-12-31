@@ -281,9 +281,9 @@
     try { var O = window.WarmthOST; if (O && O.micPrep) O.micPrep(); } catch (e) { /* 略過 */ }
     try { var a = navigator.audioSession; if (a && a.type && a.type !== 'auto' && a.type !== 'play-and-record') a.type = 'auto'; } catch (e) { /* 略過 */ }
   }
-  function askMic() {
+  function askMic(sense) {
     sessionForMic();
-    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: sense?.prefs?.noise!==false, autoGainControl: true, channelCount: 1, ...(sense?.device?{deviceId:{exact:sense.device}}:{}) }, video: false });
   }
   // ---------- 耳機：戴耳機時沒有回音，TA 說話時不必提高門檻 ----------
   var HEAD_RE = /AirPods|Buds|Beats|耳機|headphone|headset|bluetooth|藍牙/i, NOT_HEAD = /speaker|喇叭|揚聲器/i;
@@ -322,12 +322,12 @@
 
   // 同時有兩個地方要開麥克風（例如第一次開、權限視窗還沒按，又按了一次）：共用同一個請求，不會開出兩條、留下一條關不掉的
   var opening = null;
-  function openMic() {
+  function openMic(sense) {
     var stamp=session;
     users++;
     if (stream && stream.active) return Promise.resolve(stream);
     if (!opening) {
-      var request=opening=openNew(stamp);
+      var request=opening=openNew(stamp,sense);
       function clear() { if (opening===request)opening=null; }
       request.then(clear,clear);
     }
@@ -336,12 +336,12 @@
       throw e;
     });
   }
-  function openNew(stamp) {
-    return askMic().catch(function (e) {
+  function openNew(stamp,sense) {
+    return askMic(sense).catch(function (e) {
       if (!e || e.name!=='InvalidStateError' || stamp!==session)throw e;
       return new Promise(function (res) { setTimeout(res,320); }).then(function () {
         if (stamp!==session)throw cancelled();
-        return askMic();
+        return askMic(sense);
       });
     }).then(function (s) {
       if (!users || stamp!==session) {
@@ -429,7 +429,14 @@
     var ext = /wav/.test(blob.type) ? 'wav' : /mp4|aac/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
     var fd = new FormData();
     fd.append('file', new File([blob], 'voice.' + ext, { type: blob.type || 'audio/webm' }));
-    fd.append('lang', lang());
+    // A call can request the original multilingual transcript. Never force
+    // other dictation or voice messages to opt in to this route.
+    var sense=opts?.sense;
+    fd.append('lang', sense?.listening(false)||lang());
+    if (sense) {
+      fd.append('callLanguage','1');
+      if (sense.prefs.nonverbal) fd.append('soundEvents','1');
+    }
     var pv = ''; try { pv = LS.getItem('yw_asr_provider') || ''; } catch (e) { pv = ''; }
     if (pv) fd.append('provider', pv);
     // 名字提示：去掉重複與太長的，最多 24 個（後端再依 ElevenLabs 的上限截，前面的優先）
@@ -462,6 +469,14 @@
             er.rejected=r.status===422 || /^(?:ElevenLabs|OpenAI) (?:400|422)\b/.test(er.message);
             throw er;
           }
+          if (sense) {
+            if (opts.meta) {
+              if (typeof j.language==='string') opts.meta.language=j.language;
+              if (Number.isFinite(j.languageConfidence)) opts.meta.languageConfidence=j.languageConfidence;
+              if (j.nonverbal) opts.meta.nonverbal=true;
+            }
+            return j.text.trim();
+          }
           return fixText(j.text);
         });
       });
@@ -483,12 +498,12 @@
   // 辨識結果要不要丟掉：只有標點、聲音事件標記、太短的雜字、沒有人說話時常見的「幻聽字幕」
   var GHOST = /(字幕|訂閱|订阅|點贊|点赞|按讚|謝謝觀看|谢谢观看|謝謝收看|谢谢收看|感謝收看|請不吝|请不吝|明鏡與點點|Amara\.org|thanks? (you )?for watching|subtitles? by)/i;
   var ONE_OK = /^[嗯好對不是喔哦欸誒啊嘿哈有沒要行可嗨喂噢唉停噓等]$/;   // 一個字也算數的話（「停」「噓」：叫 TA 別唱、別說）
-  function cleanFinal(t, voicedMs) {
+  function cleanFinal(t, voicedMs, sense) {
     t = String(t || '').replace(/[（(\[【][^）)\]】]{0,14}[）)\]】]/g, '').replace(/\s+/g, ' ').trim();
     var core = t.replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”]/g, '');
     if (!core) return '';
     if (GHOST.test(t) && (voicedMs == null || voicedMs < 2600 || core.length < 14)) return '';
-    if (Array.from(core).length === 1 && !ONE_OK.test(core)) return '';
+    if (Array.from(core).length === 1 && !ONE_OK.test(core) && !(sense && /^[네응啊嘿唔係噓咩嗨對嗯是哦不えあ]$/u.test(core))) return '';
     if (voicedMs != null && voicedMs < 320 && Array.from(core).length > 10) return '';
     return t;
   }
@@ -654,7 +669,10 @@
     var ring = [];                     // 還沒開口時只留最近 PRE＋一點的格子；開口後整句都留
     var hist = [];                     // 最近 16 格：{ loud, voiced }
     var nf = 0.004, minA = 1, minB = 1, minN = 0;
-    var speaking = false, uStart = 0, uLen = 0, lastVoice = 0, voiced = 0, endAt = 0;
+    var speaking = false, uStart = 0, uLen = 0, lastVoice = 0, voiced = 0, endAt = 0, internalGap=0;
+    // Only continuous calls request the shorter gate. Push-to-talk,
+    // background dictation and their retry windows retain the old profile.
+    var call = continuous && typeof opts.callEnd === 'function';
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
     var accepted = false, clipped = false;
     var muted = false, muteT = 0, uKeep = 0;   // uKeep：正在說的這一段在 keep 裡從哪一格開始
@@ -663,12 +681,12 @@
     function done() { if (!ended && stopped && !pending) { say('ended'); settle(); } }
     function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); stop(true); }
     function hintsNow() { try { return typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { return null; } }
-    function send(frames, total, voicedMs, endWall) {
+    function send(frames, total, voicedMs, endWall, info) {
       pending++;
       var blob = wavBlob(frames, total);
       var run = function () {
         if (signal.aborted) return;
-        return transcribe(blob, { signal: signal, hints: hintsNow(), pri: opts.pri, secs: total / 16000 }).catch(function (e) {
+        return transcribe(blob, { signal: signal, hints: hintsNow(), pri: opts.pri, secs: total / 16000, sense:opts.sense, meta:info }).catch(function (e) {
           var msg = String(e && e.message || '');
           var code = /\b40[13]\b/.test(msg) ? 'cloud-key' : /\b(402|429)\b|quota|額度|余额|餘額/i.test(msg) ? 'cloud-quota' : '';
           if (code === 'cloud-key') { e.fatal = code; throw e; }
@@ -682,8 +700,8 @@
         // A successful request can have no usable words, including silence
         // and filtered text. It may still have consumed the caller's quota.
         accepted=true;
-        t = cleanFinal(t, voicedMs);
-        if (t) { try { onFinal(t, { voicedMs: voicedMs, endAt: endWall, sttAt: Date.now() }); } catch (e) { /* 略過 */ } }
+        t = cleanFinal(t, voicedMs,opts.sense);
+        if (t) { try { onFinal(t, { voicedMs: voicedMs, endAt: endWall, sttAt: Date.now(),...info, pendingChunks:pending }); } catch (e) { /* 略過 */ } }
         else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
         done();
       }, function (e) {
@@ -704,7 +722,13 @@
       ring = ring.slice(Math.max(lastVoice + 1, ring.length - PRE)); hist = []; minA = minB = nf; minN = 0;   // 只留句尾之後的安靜當下一句的預錄，兩段錄音不重疊
       say('listening');
       if (vms < 160) { if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ } return; }   // 太短：咳嗽、喀噠聲，不送
-      send(frames, frames.length * FR, vms, endWall);
+      var info={};
+      if (call&&opts.sense) {
+        // A hard clip boundary is never proof of a complete sentence.
+        info.continues=why==='cap'||why==='split';
+        if (opts.sense.prefs.prosody) info.prosody=opts.sense.tail?.(frames,lastVoice,internalGap)??window.WarmthVoiceSense?.tail(frames,lastVoice,internalGap);
+      }
+      send(frames, frames.length * FR, vms, endWall,info);
       if (!continuous) stop(true);
     }
     function frame(x) {
@@ -727,10 +751,13 @@
         hist.push(loud ? (z < 0.3 ? 2 : 1) : 0); if (hist.length > 16) hist.shift();
         var win = pb ? 16 : 12, need = pb ? 11 : 7, needV = pb ? 6 : 3, c = 0, cv = 0, first = -1;
         for (var k = Math.max(0, hist.length - win); k < hist.length; k++) { if (hist[k]) { c++; if (first < 0) first = k; if (hist[k] === 2) cv++; } }
-        if (c >= need && cv >= needV) {
+        // A tentative pause is reversible. Require five consecutive
+        // 20 ms, voiced, above-echo-floor frames for the fast path.
+        var fast = call && hist.length>=5 && hist.slice(-5).every(function (a) { return a===2; });
+        if (fast || (c >= need && cv >= needV)) {
           var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
           if (ring.length > back) ring = ring.slice(ring.length - back);
-          speaking = true; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
+          speaking = true; internalGap=0; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
           if (keep) uKeep = Math.max(0, keep.length - ring.length);
           say('speaking');
           if (onInterim) try { onInterim('…'); } catch (e) { /* 略過 */ }
@@ -738,9 +765,14 @@
         return;
       }
       uLen = ring.length;
-      if (r > off) { lastVoice = uLen - 1; voiced++; }
+      if (r > off) { internalGap=Math.max(internalGap,(uLen-2-lastVoice)*FR_MS); lastVoice = uLen - 1; voiced++; }
       var quiet = (uLen - 1 - lastVoice) * FR_MS, len = uLen * FR_MS;
-      if (quiet >= END_MS) finish('pause');
+      var gap = END_MS;
+      if (call && quiet >= 160) {
+        var target=Number(opts.callEnd());
+        if (Number.isFinite(target)) gap=Math.max(180,Math.min(END_MS,target));
+      }
+      if (quiet >= gap) finish('pause');
       else if (len >= SPLIT_MS && quiet >= SPLIT_GAP) finish('split');
       else if (len >= CAP_MS) finish('cap');
     }
@@ -816,7 +848,7 @@
     function onUnmute() { if (!muted) return; muted = false; clearTimeout(muteT); }
     function start() {
      if (stopped) return;
-     openMic().then(function (s) {
+     openMic(opts.sense).then(function (s) {
       if (stopped) { closeMic(stamp); return; }
       opened = true;
       capSubs = capSubs.concat(feed);
@@ -870,10 +902,11 @@
     var stopped = false, cur = null, speaking = false, voiceMs = 0, quietMs = 0, noise = 0.008, timer = 0, last = 0, pending = 0;
     function finish(rec, keep) {
       pending++;
-      rec.stop().then(function (b) { if (signal.aborted) return; var h = null; try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; } return transcribe(b, { signal: signal, hints: h, pri: opts.pri }); }).then(function (t) {
+      var info={};
+      rec.stop().then(function (b) { if (signal.aborted) return; var h = null; try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; } return transcribe(b, { signal: signal, hints: h, pri: opts.pri, sense:opts.sense,meta:info }); }).then(function (t) {
         pending--; if (signal.aborted) { if (!pending) say('ended'); return; }
-        t = cleanFinal(t);
-        if (t) { try { onFinal(t); } catch (e) { /* 略過 */ } }
+        t = cleanFinal(t,undefined,opts.sense);
+        if (t) { try { onFinal(t,info); } catch (e) { /* 略過 */ } }
         else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
         if (stopped && !pending) say('ended');
       }, function (e) {
@@ -911,7 +944,7 @@
       if (opened) { opened = false; closeMic(stamp); }
       if (!pending) say('ended');
     }
-    openMic().then(function () {
+    openMic(opts.sense).then(function () {
       if (stopped) { closeMic(stamp); return; }
       opened = true;
       try { cur = recorder(); tick(); }
@@ -949,11 +982,11 @@
       if (stopped)return;
       try { rec=new SR(); }catch (_) { end('unsupported');return; }
       var r=rec;
-      r.lang=lang();r.interimResults=true;r.continuous=!!continuous;
+      r.lang=opts.sense?.listening(true)||lang();r.interimResults=true;r.continuous=!!continuous;
       try { r.maxAlternatives=1; }catch (_) {}
       r.onstart=function () { if (r===rec && !stopped) { clearTimeout(wd);say('listening'); } };
       r.onaudiostart=function () { if (r===rec && !stopped)clearTimeout(wd); };
-      r.onspeechstart=function () { if (r===rec && !stopped)say('speaking'); };
+      r.onspeechstart=function () { if (r===rec && !stopped) { endAt=0;say('speaking'); } };
       r.onspeechend=function () { if (r===rec)endAt=Date.now(); };
       r.onresult=function (g) {
         if (r!==rec || closed)return;
@@ -963,11 +996,11 @@
           if (result.isFinal) {
             if (!stopped)say('listening');
             if (closed)return;
-            t=cleanFinal(fixText(t));
-            if (t)try { onFinal(t,{endAt:endAt||Date.now(),sttAt:Date.now()}); }catch (_) {}
+            t=cleanFinal(opts.sense?t:fixText(t),undefined,opts.sense);
+            if (t)try { onFinal(t,{endAt:endAt||undefined,sttAt:Date.now(),confidence:result[0]?.confidence}); }catch (_) {}
             else if (onInterim)try { onInterim(''); }catch (_) {}
             endAt=0;
-          } else if (!stopped && onInterim)try { onInterim(fixText(t)); }catch (_) {}
+          } else if (!stopped && onInterim)try { onInterim(opts.sense?t:fixText(t)); }catch (_) {}
         }
       };
       r.onerror=function (g) {
@@ -1009,6 +1042,7 @@
     var cloudOk = (HAS_REC || HAS_PCM) && configured() && mode() !== 'browser', brOk = HAS_SR && mode() !== 'cloud';
     var order = use() ? ['cloud', 'browser'] : ['browser', 'cloud'];
     order = order.filter(function (k) { return k === 'cloud' ? cloudOk : brOk; });
+    if (opts.sense) order=order.slice(0,1); // no mid-call provider hand-off
     var idx = 0, stopFn = null, stopped = false, reported = false;
     function report(code, raw) { if (reported || stopped || stamp!==session) return; reported = true; status('error', code, raw); if (opts.onError) try { opts.onError(code); } catch (e) { /* 略過 */ } }
     function run() {
@@ -1025,7 +1059,7 @@
         try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: state, engine: kind } })); } catch (e) { /* 略過 */ }
         if (opts.onState) try { opts.onState(state, kind); } catch (e) { /* 略過 */ }
       };
-      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri });
+      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, sense:opts.sense });
     }
     if (!order.length)retry=setTimeout(function () { report('unsupported'); },0);
     else run();

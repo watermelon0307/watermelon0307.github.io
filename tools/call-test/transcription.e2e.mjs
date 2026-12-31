@@ -25,6 +25,7 @@ try {
       if(!request)return real(url,init);
       const expected=p.steps.shift();
       p.calls.push(request);
+      p.meta=Object.fromEntries(['language','language_code','prompt','tag_audio_events'].map(k=>[k,init.body.get(k)]));
       if(!expected)throw Error('unexpected second upload');
       if(expected.off)throw new TypeError('OpenAI 400 private phrase');
       if(expected.late)await new Promise(resolve=>{p.release=resolve;});
@@ -80,6 +81,34 @@ try {
     assert.deepEqual(stopped[1],[provider]);
     console.log('✓',provider,'有效空白與缺損回應分開，模糊結果不重送，撤銷後不再換模型');
   }
+  await page.addScriptTag({url:base+'/os/call-language.js'});
+  const sessions=await page.evaluate(async()=>{
+    const p=asrProbe;
+    const send=async(lang,respond,error=false)=>{
+      p.calls=[];p.steps=[error?{status:403,body:{}}:{body:{text:' 今晚 meeting の後に行く？ ',language_code:'jpn',language_probability:.96}}];
+      const fd=new FormData();
+      fd.set('provider',respond);fd.set('lang',lang);fd.set('callLanguage','1');fd.set('soundEvents','1');
+      fd.set('file',new File([new Uint8Array(4096)],'clip.wav',{type:'audio/wav'}));
+      const res=await fetch('/api/stt',{method:'POST',body:fd});
+      return {status:res.status,fields:p.meta,calls:p.calls,value:await res.json()};
+    };
+    return [await send('auto','openai'),await send('auto','elevenlabs'),await send('ja-JP','openai'),
+      await send('yue-HK','elevenlabs'),await send('fr-FR','openai'),await send('auto','elevenlabs',true),
+      await send('auto','openai',true)];
+  });
+  for (const {fields,value,status} of sessions.slice(0,2)) {
+    assert.equal(status,200);
+    assert.equal(fields.language,null);
+    assert.equal(fields.language_code,null);
+    assert.equal(fields.prompt,null);
+    assert.deepEqual(value,{text:'今晚 meeting の後に行く？',language:'jpn',languageConfidence:.96});
+  }
+  assert.equal(sessions[1].fields.tag_audio_events,'true');
+  assert.equal(sessions[2].fields.language,'ja');
+  assert.equal(sessions[3].fields.language_code,'yue');
+  assert.equal(sessions[4].fields.language,'fr');
+  assert.deepEqual(sessions.slice(-2).map(s=>[s.status,s.calls]),[[502,['elevenlabs']],[502,['openai']]]);
+  console.log('✓ Multilingual original, no forced language or second upload, language posterior distinct from word confidence');
   assert.deepEqual(errors,[]);
 } finally {
   await context.close();

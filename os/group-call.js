@@ -44,7 +44,10 @@
   const nameOf = id => cfg().nicknames?.[id] || chars[id]?.name || '離開的成員';
   const members = () => (G?.members || []).filter(id => chars[id]?.available);
   const speakers = () => members().filter(id => !has('muted', id));
-  const private_ = () => cfg().quiet === true || off('yw_call_memory');
+  const private_ = () => {
+    try { return cfg().quiet === true || localStorage.getItem('warmth.local.call.memory')!=='on'; }
+    catch { return true; }
+  };
   const face = (id, cls = '') => { const c = id === 'user' ? me : chars[id]; return `<span class="gc-face ${cls}">${c?.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc([...String(c?.name || '？')][0])}</span>`; };
   const mode = () => turns ? turns.strategy(cfg(), own ? { ywSrc: { official: false } } : { ywSrc: { official: true } }).mode : 'shared';
   const usage = () => rules.cost(mode(), Math.min(pref.max, Math.max(1, speakers().length)));
@@ -183,7 +186,7 @@
   }
 
   // ---------- 收音 ----------
-  const barge = () => !off('yw_call_barge');
+  const barge = () => {try{return (localStorage.getItem('warmth.local.call.barge')||localStorage.getItem('yw_call_barge'))!=='off';}catch{return true;}};
   const core = t => String(t || '').replace(/[\s\p{P}\p{S}]/gu, '');
   /** 喇叭傳回來的台詞：不算你說的 */
   function isEcho(t) {
@@ -196,7 +199,7 @@
   }
   function micOff() {
     const stop = C?.stopMic; if (!C) return;
-    C.stopMic = null; C.mic = null; C.voice = false; C.live = '';
+    C.sense?.pause();C.stopMic = null; C.mic = null; C.voice = false; C.live = '';
     if (stop) try { stop.abort ? stop.abort() : stop(); } catch { /* 已經停了 */ }
   }
   function micOn() {
@@ -210,7 +213,7 @@
     C.mic = token;
     const live = fn => (...a) => { if (C && C.mic === token && C.phase === 'live') fn(...a); };
     try {
-      const stop = Y.auto(live(heard), live(hearing), true, { onState: live(micState), onError: live(fail),
+      const stop = Y.auto(live(heard), live(hearing), true, { sense:C.sense, onState: live(micState), onError: live(fail),
         hints: () => [...G.members.map(nameOf), me.name].filter(Boolean).slice(0, 30) });
       if (C?.mic !== token) { stop?.abort ? stop.abort() : stop?.(); return; }
       C.stopMic = stop; C.micWhy = '';
@@ -220,34 +223,72 @@
   function micState(st, engine) {
     C.engine = engine || C.engine;
     if (st === 'speaking') {
-      C.voice = true; clearTimeout(C.idleT);
+      C.sense.start();C.voice = true; clearTimeout(C.idleT);
       if (C.acc) clearTimeout(C.mergeT);
       if (C.cur && engine === 'cloud' && barge()) hold();
-    } else { C.voice = false; if (C.held) resumeSoon(); else if (!C.acc) pump(); }
+    } else { C.sense.pause();C.voice = false; if (C.held) resumeSoon(); else if (!C.acc) pump(); }
     paintState();
   }
   function hearing(t) {
     if (t === '…') return;
     if (!t) { C.live = ''; C.voice = false; resume(); if (C.acc) merge(260); else pump(); return paintState(); }
+    const kind=C.sense.partial(t,{speaking:!!C.cur});
+    if(kind==="feedback"||kind==="noise"||kind==="other"||kind==="background") return resume();
+    if(kind==="stop") {if(C.cur||C.gen||C.queue.length) cutIn();C.pending='stop';C.autoLeft=0;}
     if (C.cur) { if (!barge() || isEcho(t)) return; if (core(t).length < 2) return; hold(); }
     else if (isEcho(t)) return;
     C.live = t; clearTimeout(C.idleT); clearTimeout(C.mergeT); if (C.acc) merge(3000);
     paintState();
   }
-  function heard(t, meta) {
-    t = String(t || '').trim(); C.live = ''; if (!t) return;
-    if (C.cur && (!barge() || isEcho(t))) return resume();
-    if (!C.cur && isEcho(t)) return pump();
-    C.voice = false;
-    if (C.cur || C.queue.length || C.gen) cutIn();
-    C.acc = (C.acc ? C.acc + (/[\p{P}]$/u.test(C.acc) ? '' : '，') : '') + t;
-    const quiet = meta?.endAt ? Date.now() - meta.endAt : 0;
-    merge(C.engine === 'cloud' ? Math.max(60, 800 - quiet) : 420);
+  function heard(t, meta={}) {
+    t = String(t||'').trim(); C.live='';
+    if (!t||isEcho(t)) { resume();return paintState(); }
+    const plan=C.sense.plan(t,meta,{speaking:!!(C.cur||C.gen),expectAnswer:!!C.crisis&&!C.pending&&!C.acc,mode:WarmthRhythm.mode()});
+    if (plan.action==='ignore'||C.cur&&!barge()&&plan.kind!=='stop') {resume();return paintState();}
+    clearTimeout(C.idleT);clearTimeout(C.mergeT);
+    C.voice=false;
+    if (C.cur||C.queue.length||C.gen) cutIn();
+    if (plan.action==='clarify') {C.pending='';toast('沒聽清楚，請再說一次。');return paintState();}
+    if (plan.action==='cancel') {
+      C.pending='';C.acc='';C.sense.clear();C.autoLeft=0;return paintState();
+    }
+    if (plan.action==='hold') {
+      C.pending=plan.kind;C.autoLeft=0;
+      if (plan.kind==='open'||plan.kind==='held') C.acc=joinWords(C.acc,t);
+      return paintState();
+    }
+    C.pending='';C.meta=meta;
+    if (plan.kind!=='resume'||!C.acc) C.acc=joinWords(C.acc,t);
+    if(!meta.pendingChunks) merge(plan.wait);
     paintState();
   }
-  function merge(ms) { clearTimeout(C.mergeT); C.mergeT = setTimeout(() => { if (!C) return; if (C.voice && C.engine === 'cloud') return merge(2600); const t = C.acc.trim(); C.acc = ''; if (t) say(t); }, ms); }
-
-  // ---------- 念台詞 ----------
+  function joinWords(a,b) {
+    return [a,b].filter(Boolean).join(/[\p{P}]$/u.test(a)||/^[a-z]/i.test(b)?' ':'，').slice(-12000);
+  }
+  function merge(ms) {
+    const call=C;
+    clearTimeout(call.mergeT);
+    if (C.pending) return;
+    call.mergeT=setTimeout(()=>{
+      if (call!==C||C.phase!=='live'||C.pending||C.live) return;
+      if (C.voice) return merge(120);
+      const t=C.acc.trim();
+      if (!t) return;
+      const meta=C.meta;C.meta=null;C.acc='';
+      say(t,null,meta||{});
+    },ms);
+  }
+  function roleVoice(id) {
+    const L=window.WarmthPolyglot;
+    const policy=C?.language;
+    if (!policy) return null;
+    const locale=policy.mode==='role'?L.voiceLocale(typeof C.who[id]?.then==='function'?chars[id]:C.who[id]||chars[id]):policy.locale;
+    return {language:L.browser(locale),callLocale:locale,callKeepVoice:policy.preserve};
+  }
+  function roleText(m) {
+    const r=window.WarmthRhythm,p=r.dna(m.sender);
+    return r.pronounce(clean(m.content),p);
+  }
   const player = () => C.cur?.el || null;
   function hold() { if (C.held || !C.cur) return; const a = player(); if (!a) return; C.held = true; try { a.pause(); } catch { /* 已經停了 */ } resumeSoon(); }
   function resumeSoon() { clearTimeout(C.holdT); C.holdT = setTimeout(() => { if (C && !C.voice) resume(); else if (C) resumeSoon(); }, 4500); }
@@ -258,9 +299,14 @@
   function voiceOptions(m) {
     const call = C, id = m.id;
     const current = () => C === call && call.sound && call.phase === 'live' && call.cur?.m.id === id;
-    const player = el => { if (current()) call.cur.el = el; };
+    const speed = Math.max(.55, Math.min(1.65, WarmthRhythm.dna(m.sender).speed * (call.language?.rate || 1)));
+    const player = el => {
+      if (!current()) return;
+      call.cur.el = el;
+      if (el) el.defaultPlaybackRate = el.playbackRate = speed;
+    };
     const options = {
-      text: m.content, characterId: m.sender, owner: window, stream: true, onplayer: player,
+      text: roleText(m), characterId: m.sender, voice: roleVoice(m.sender), owner: window, stream: true, onplayer: player,
       onstart() {
         if (!current()) return;
         // The microphone may have opened while this line was buffering.
@@ -288,11 +334,16 @@
     if (!('speechSynthesis' in window)) return false;
     const c = await (C.who[cur.m.sender] ||= W.api('/api/characters/' + encodeURIComponent(cur.m.sender)).catch(() => null));
     if (cur.over) return true;
-    const vc = c?.data?.voice || {}, text = clean(cur.text); if (!text) return false;
+    const locale=C.language?.mode==='role'?WarmthPolyglot.voiceLocale(c):C.language?.locale;
+    const original=c?.data?.voice||{};
+    const vc = {...original,...(locale?{language:WarmthPolyglot.browser(locale)}:{})}, text = roleText(cur.m); if (!text) return false;
     return new Promise(done => {
-      const u = new SpeechSynthesisUtterance(text), voices = speechSynthesis.getVoices() || [], pick = voices.find(v => vc.browserVoice && v.name === vc.browserVoice);
+      const u = new SpeechSynthesisUtterance(text), voices = speechSynthesis.getVoices() || [], pick = locale ? WarmthPolyglot.deviceVoice(locale,C.language.preserve?vc.browserVoice:null,voices):voices.find(v => vc.browserVoice && v.name === vc.browserVoice);
+      if (locale&&voices.length&&!pick) return done(false);
       u.lang = vc.language || 'zh-TW'; u.rate = vc.rate || 1; u.pitch = vc.pitch || 1; if (pick) u.voice = pick;
       try { TOP.YWSay?.fit?.(u, { who: c, voices }); } catch { /* 用系統預設 */ }
+      if(locale) {u.lang=vc.language;u.voice=pick||null;}
+      u.rate=Math.max(.55,Math.min(1.65,u.rate*WarmthRhythm.dna(cur.m.sender).speed*(C.language?.rate||1)));
       let on = false, t = 0;
       const end = ok => { clearTimeout(t); cur.quit = null; done(ok); };
       u.onstart = () => { on = true; cur.est = text.length * 230 / (vc.rate || 1); cur.at = Date.now(); show(); };
@@ -305,7 +356,7 @@
     });
   }
   async function pump() {
-    if (!C || C.phase !== 'live' || C.cur || C.voice || C.acc || C.cutting) return;
+    if (!C || C.phase !== 'live' || C.cur || C.voice || C.acc || C.pending || C.cutting) return;
     const m = C.queue.shift();
     if (!m) { if (!C.gen && !C.sending) rest(); return; }
     clearTimeout(C.idleT);
@@ -381,10 +432,15 @@
   const away=call=>call.phase==='held' && C===call;
   function director() {
     const D = C.dir;
-    return { id: C.id, max: pref.max, hold: D.hold, next: D.next || '', order: D.manual ? D.order : null, scene: D.scene, video: C.video };
+    return { id: C.id, max: pref.max, hold: D.hold, next: D.next || '', order: D.manual ? D.order : null, scene: D.scene, video: C.video, language:C.language?.mode==='role'?'role':C.language?.locale };
   }
-  async function say(text, retry) {
+  async function say(text, retry, meta) {
     if (!C || C.phase !== 'live') return;
+    if(!retry) {
+      C.pending=''; C.acc=''; C.live=''; clearTimeout(C.mergeT);
+      C.sense.commit(text,meta||{},!meta);
+      C.language=C.sense.policy();
+    }
     clearTimeout(C.idleT);
     if (C.cur || C.queue.length || C.gen) cutIn();
     const item = retry || { text, op: uid('gcm_') }, mine = C;
@@ -428,21 +484,21 @@
   const drafting = () => !!C.typing && !!$('#gc-text')?.value.trim();   // 字打到一半：先別自己聊下去
   /** 大家都說完了：還有自動輪數就再聊一輪，沒有就停下來等你 */
   function rest() {
-    if (C.fail || C.failed) return;
+    if (C.fail || C.failed || C.pending || C.sense.prefs.silent) return;
     if (C.dir.next) return void round();   // 你請了某一位：不算自動輪數，點名回覆的群、打字的時候也一樣
     if (C.rested) return;
     if (!C.round) { C.rested = true; C.none = C.started; return paintState(); }
     if (C.autoLeft > 0 && !C.crisis && !drafting() && cfg().speakMode !== 'mention') {
       clearTimeout(C.idleT);
-      C.idleT = setTimeout(() => { if (C && C.phase === 'live' && !C.voice && !C.acc && !C.live && !C.cur && !C.queue.length && !C.gen && !drafting()) { C.autoLeft--; round(); } }, 2200);
+      C.idleT = setTimeout(() => { if (C && C.phase === 'live' && !C.voice && !C.acc && !C.pending && !C.crisis && !C.live && !C.cur && !C.queue.length && !C.gen && !drafting()) { C.autoLeft--; round(); } }, 2200);
       return paintState();
     }
     C.rested = true; C.none = false; paintState();
   }
   function care() {
+    const call=C;
     C.crisis = C.crisis || { help: [] }; C.autoLeft = 0;
-    const mine=C;
-    W.api(`/api/conversations/${encodeURIComponent(G.id)}/group-call/${C.id}`).then(r => { if (C===mine && r.crisis) { C.crisis = r.crisis; paint(); } }, () => {});
+    W.api(`/api/conversations/${encodeURIComponent(G.id)}/group-call/${C.id}`).then(r => { if (C===call && r.crisis) { C.crisis = r.crisis; paint(); } }, () => {});
     paint();
   }
   function addLine(m) { if (!C.lines.some(x => x.id === m.id)) C.lines.push(m); }
@@ -510,7 +566,8 @@
   const secs = () => Math.round((C.active + (C.phase === 'live' ? Date.now() - C.since : 0)) / 1000);
   function keep() { if (C && C.phase !== 'over' && !retired) C.kept = write(OPEN, { conv: G.id, id: C.id, seconds: secs(), video: C.video, held: C.phase !== 'live', at: Date.now(), tab: TAB, title: G.title || '群組' }); }
   function fresh(video, id) {
-    return { conv:G.id, id: id || uid('gc_').slice(0, 40), video, phase: 'live', active: 0, since: Date.now(), queue: [], cur: null, lines: [], done: new Set(), thinking: new Set(), who: {}, acc: '', live: '',
+    const sense=new window.WarmthVoiceSense.Session({name:G?.title||'餘溫',data:{}});
+    return {conv:G.id,sense,pending:'',language:null,id: id || uid('gc_').slice(0, 40), video, phase: 'live', active: 0, since: Date.now(), queue: [], cur: null, lines: [], done: new Set(), thinking: new Set(), who: {}, acc: '', live: '',
       sound: pref.sound, wantMic: true, wantCam: video && pref.camera, typing: false, engine: '', autoLeft: 0, round: 0, rested: true, none: false, used: { model: 0, voice: 0 }, lastEnd: 0, lastText: '',
       dir: { next: '', hold: [], manual: false, order: speakers(), scene: '' } };
   }
@@ -526,7 +583,7 @@
   function begin(call) {
     if (!canOpen(G) || G.id!==call.conv) return;
     if (otherCall()) return toast('你正在另一通電話裡，先掛斷再打。');
-    C = call; C.phase = 'live'; C.since = Date.now();
+    C = call; C.phase = 'live'; C.since = Date.now();C.sense.configure();
     try { TOP.YWVoiceOut?.unlock?.(); } catch { /* 下一次點擊再試 */ }
     TOP.WarmthOST?.duck?.('groupcall', true, 0);
     C.release = TOP.WarmthTasks?.foreground?.(); stayOn(true);
@@ -646,7 +703,7 @@
     if (!C || retired || !W.isCurrentProfile()) return;
     if (C.phase==='live') C.active+=Date.now()-C.since;
     const call=C, seconds=Math.max(1,Math.round(call.active/1000));
-    call.phase='over'; call.queue=[]; quiet(); C=null;
+    call.phase='over'; call.queue=[]; quiet(); call.sense.close(); C=null;
     const receipt={conv:G.id,id:call.id,seconds,video:call.video,held:true,ending:true,
       at:Date.now(),tab:TAB,title:G.title || '群組'};
     write(OPEN,receipt);
@@ -766,6 +823,9 @@
       const x = window.YWChatErr?.of(C.fail) || { title: C.fail.content.replace(/^（|）$/g, ''), hint: '', acts: ['retry'] };
       who = '沒有接上'; text = x.title.replace('這句沒有送出', '這次沒有回話'); sub = x.hint; cls = 'err';
       acts = (x.acts.includes('retry') ? '<button type="button" class="wk-btn" data-c="retry">再試一次</button>' : '') + (x.acts.some(a => a !== 'retry') ? '<button type="button" class="wk-btn-ghost" data-c="ai">去設定</button>' : '');
+    } else if (C.pending&&!C.voice&&!C.live) {
+      who=C.pending==='stop'||C.sense.paused?'等待指示':'等你說完';text=mine||'';
+      acts='<button class="wk-btn-ghost" type="button" data-c="ready">繼續</button>';
     } else if (mine) { who = '你'; text = mine; }
     else if (C.cur) { who = nameOf(C.cur.m.sender); text = C.cur.m.content; sub = C.cur.m.meta?.sub || ''; }
     else if (C.gen || C.sending) { const t = [...C.thinking]; who = t.length === 1 ? nameOf(t[0]) + ' 在想' : 'TA 們在想'; cls = 'wait'; const l = lastSaid(); if (l) { text = l.content; } }
@@ -843,6 +903,7 @@
     else { if (k === 'auto') C.autoLeft = Math.min(C.autoLeft, pref.auto); const y = $('#gc-sheet-b').scrollTop; dirSheet(); $('#gc-sheet-b').scrollTop = y; }
   }
   const DO = {
+    ready(){if(!C.pending||C.voice)return;C.sense.clear();C.pending='';if(C.acc)merge(0);else paintState();},
     reload: load, start, back, hang, dir: dirSheet, lines: linesSheet, 'sheet-x': closeSheet,
     leave() { if (C?.phase === 'live') pause(); W.back(); },
     ai(b) { W.go('AI.html', b); },
@@ -914,7 +975,7 @@
     retired=true;
     cancelStart(); cancelRead(); lastCall=null;
     clearTimeout(toastT); $('#gc-toast').textContent=''; $('#gc-sheet-b').replaceChildren();
-    if (C) { C.phase='over'; quiet(); C=null; }
+    if (C) { C.phase='over'; quiet(); C.sense.close(); C=null; }
     G=null; chars={}; art={}; me={};
     closeSheet(); STATE='retired';
     view.innerHTML='<p class="gc-empty">帳號已變更，請重新打開群聊。</p>';

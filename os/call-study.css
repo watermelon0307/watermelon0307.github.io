@@ -1,0 +1,62 @@
+.cs-dialog{
+  --cs-bg:#f1f6fc;--cs-card:#fff;--cs-ink:#20344e;--cs-blue:#2d629e;
+  --cs-dim:#506783;--cs-muted:#e7f0fc;--cs-line:#d9e6f5;--cs-shadow:rgba(40,78,131,.08);
+  width:min(100%,490px);max-width:none;height:min(84dvh,814px);max-height:none;
+  position:fixed;inset:auto 0 0;margin:0 auto;overflow:hidden;
+  padding:0 max(14px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
+  border:0;border-radius:27px 27px 0 0;box-shadow:0 -10px 50px #1528402b;
+  background:var(--cs-bg);color:var(--cs-ink);font:400 15px/1.5 var(--wk-sans,"PingFang TC","Noto Sans TC",system-ui,sans-serif);color-scheme:light
+}
+.cs-dialog[open]{display:flex;flex-direction:column;animation:cs-rise .22s cubic-bezier(.22,.76,.26,1)}
+@keyframes cs-rise{from{transform:translateY(46px);opacity:0}to{transform:none;opacity:1}}
+.cs-dialog::backdrop{background:#10284150;backdrop-filter:blur(5px)}
+:root.wk-night .cs-dialog,.cs-dialog.night{
+  --cs-bg:#15263e;--cs-card:#1f3551;--cs-ink:#f1f7ff;--cs-blue:#a9cef7;--cs-dim:#bed1e9;
+  --cs-muted:#2b4669;--cs-line:#385778;--cs-shadow:#10203833;color-scheme:dark
+}
+.cs-dialog,.cs-dialog *{box-sizing:border-box}
+.cs-dialog [hidden]{display:none!important}
+.cs-dialog :is(button,textarea,input,select){font:inherit;outline-offset:2px;touch-action:manipulation}
+.cs-dialog :focus-visible{outline:2px solid var(--cs-blue)}
+.cs-dialog header,.cs-dialog .cs-pager,.cs-dialog .cs-dictionary button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cs-dialog header{padding:18px 5px 12px}
+.cs-dialog :where(h2,h3,p){margin:0}
+.cs-dialog h2,.cs-dialog h3,.cs-dialog .cs-source{font:600 24px/1.4 var(--wk-serif,"Songti TC","Noto Serif TC",serif)}
+.cs-dialog h3{font-size:18px}
+.cs-dialog small,.cs-dialog footer{color:var(--cs-dim);font-size:13px;line-height:1.55}
+.cs-dialog header small{color:var(--cs-blue);font-size:11px;letter-spacing:.18em;font-weight:550}
+.cs-dialog footer:not(:empty){padding:8px 5px 0}
+.cs-dialog button{
+  color:var(--cs-blue);background:var(--cs-muted);display:grid;place-items:center;min-height:44px;min-width:44px;
+  line-height:1.3;font-size:14px;font-weight:550;border:0;border-radius:14px;cursor:pointer;padding:8px;letter-spacing:.02em
+}
+.cs-dialog button:active{transform:scale(.98)}
+.cs-dialog button:disabled{opacity:.38;cursor:default}
+.cs-dialog button.main{background:#386fa7;color:white}
+.cs-dialog button.cs-dir{border-radius:50%;background:var(--cs-card)}
+.cs-dialog svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.cs-dialog nav,.cs-dialog .cs-actions{display:flex;align-items:stretch;gap:6px}
+.cs-dialog nav{padding:4px;background:var(--cs-muted);border-radius:17px}
+.cs-dialog :is(nav,.cs-actions) button{flex:1}
+.cs-dialog nav button.picked{background:var(--cs-card);box-shadow:0 3px 9px var(--cs-shadow)}
+.cs-dialog .cs-scroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px 12px;flex:1}
+.cs-dialog .cs-pager{padding:9px 2px;font-size:13px;color:var(--cs-dim)}
+.cs-dialog :where(article,form){border-radius:20px;background:var(--cs-card);box-shadow:0 4px 12px var(--cs-shadow);padding:16px;margin:0 0 12px}
+.cs-dialog form{margin-top:14px}
+.cs-dialog label{display:block;margin:12px 0;font-weight:550}
+.cs-dialog :is(input,textarea,select){
+  display:block;appearance:auto;margin:6px 0 0;min-height:44px;width:100%;font-size:16px;font-weight:400;line-height:1.5;
+  background:var(--cs-bg);color:var(--cs-ink);border:1px solid var(--cs-line);border-radius:13px;padding:10px
+}
+.cs-dialog :is(.cs-source,.cs-notes p,.cs-dictionary article,form p){overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;margin:10px 0}
+.cs-dialog .cs-source{font-size:21px;line-height:1.65}
+.cs-dialog .cs-actions{margin:16px 0 0;flex-wrap:wrap}
+.cs-dialog :is(.cs-scroll,article)>button{width:100%}
+.cs-dialog .cs-dictionary{padding:8px 3px 18px;font-size:14px;color:var(--cs-dim)}
+.cs-dialog .cs-dictionary button{width:100%;background:var(--cs-card);text-align:start;padding:10px 13px;margin:7px 0;font-weight:400}
+.cs-dialog .cs-dictionary button span{min-width:0;overflow-wrap:anywhere}
+.cs-dialog .cs-dictionary b{font-size:16px;color:var(--cs-ink)}
+.cs-dialog .cs-dictionary button>small{flex:none;background:var(--cs-muted);padding:5px 9px;border-radius:9px}
+.cs-dialog .cs-empty{text-align:center;padding:30px 10px;margin-top:16px;color:var(--cs-dim)}
+@media(max-height:520px){.cs-dialog{height:98dvh}.cs-dialog header{padding:5px}.cs-dialog h2{font-size:18px}.cs-dialog header small{display:none}}
+@media(prefers-reduced-motion:reduce){.cs-dialog[open]{animation:none}}

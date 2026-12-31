@@ -1,0 +1,102 @@
+// Pure policy and scalar signal tests. No microphone, user recording or API.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const storage=new Map(), events=[],doc=new EventTarget();
+doc.addEventListener("yw:voice-detection",e=>events.push(e.detail));
+const c={navigator:{},document:doc,CustomEvent:class extends Event{constructor(name,args){super(name);this.detail=args.detail}},localStorage:{
+  getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)
+}};
+c.window=c;
+for(const module of ['call-language','call-rhythm','call-sense']) {
+  runInNewContext(readFileSync(new URL('../../os/'+module+'.js',import.meta.url),'utf8'),c);
+}
+const V=c.WarmthVoiceSense;
+const prefs=V.settings();
+assert.equal(Object.keys(V.controls).filter(k=>prefs[k]).length,10);
+assert.equal(prefs.learn,false);
+const tests={
+  stop:['等等，我還沒說完。','等一下，我還沒說完！','請你讓我說完','等等','欸，等等！','ちょっと待って！','我還沒講完呢','等陣','wait!','let me finish','I’m not done','잠깐만요','請先停一下'],
+  thinking:['嗯……我想一下','我想想','嗯嗯','我想一下','那個…','えっと…','let me think','um…','음…'],
+  open:['我今天想去……','然後、然後就是……','然後呢……','我今天本來想說……','我今天想去','就是','他剛剛跟我說……','今天是星期五，但是','我想問一下','啊我有一個','I was going to','I want to…','それで…','그래서…'],
+  resume:['繼續說','好，換你說','我說完了','請繼續','go ahead','continue','続けて','계속해 줘'],
+  cancel:['算了，不用了。','取消吧','Never mind','cancel that','不要了'],
+  repair:['不是星期三，是星期五。','啊不對，是明天。','欸等等，我剛剛講錯了。','不是，我不是這個意思。','Actually, Friday.'],
+  complete:['我今天去學校了。','我今天真的超累','等一下我會去吃飯。','欸，餘溫，你幫我看一下。','我今天咳嗽','我因為冷氣在打噴嚏。','大家都去了。','I never said stop.','I decided to wait.','I like to wait.','喔，已經好了。','うん、そうだね。'],
+  noise:['咳嗽','咳咳','阿嚏！','打噴嚏','（咳嗽）','[coughing]','[silence]','[background noise]','[sneeze]','[BLANK_AUDIO]','（鍵盤聲）','[breathing]','…',''],
+  other:['媽，我等一下就去吃飯。','媽，我等一下去。','奇怪，我手機放哪去了……','阿姨，我出門了','媽，等一下','Hey Siri, what time is it?','Mom, I will be there','媽媽，先不要。'],
+  background:['（影片中的人物正在說話）','【背景人聲】','[music playing]','（電視聲）','背景聊天'],
+  question:['你覺得怎麼樣？','你覺得呢','要不要聽聽看嗎','今天好嗎？','What do you think?','どう思う？','한국 영화는 어때?','你食飽未？']
+};
+let n=0;
+for(const [kind,phrases] of Object.entries(tests)) for(const text of phrases) {
+  assert.equal(V.decide(text).kind,kind,text);n++;
+}
+for (const t of ['嗯嗯','對啊','原來如此','係呀','OK','Yeah','I see','うん','そうなんだ','그렇구나']) {
+  assert.equal(V.decide(t,{}, {speaking:true}).kind,'feedback',t);
+}
+const opts={...prefs,learn:true};
+const d=V.decide('我今天去學校了。'), q=V.decide('你覺得呢？');
+assert.ok(d.wait>q.wait&&q.wait<100);
+assert.equal(V.decide('你覺得呢？',{},{active:true}).action,'hold');
+assert.equal(V.decide('等一下，我還沒說完',{},{quiet:30000}).wait,null);
+assert.equal(V.decide('我想說……',{},{quiet:30000}).wait,null);
+assert.equal(V.decide('你喜歡嗎？',{continues:true}).action,'hold');
+assert.equal(V.decide('I finished.',{semanticEnd:false}).action,'hold');
+assert.equal(V.decide('可以嗎',{background:true}).action,'ignore');
+assert.equal(V.decide('怎麼了',{confidence:.2}).action,'clarify');
+assert.ok(V.decide('我今天去學校了。',{prosody:{pitch:.36,energy:.2}}).wait>d.wait);
+assert.ok(V.decide('我今天去學校了。',{},{history:{pause:650,correction:.1}},opts).wait>d.wait);
+assert.ok(V.decide('我今天去學校了。',{},{quiet:2000}).wait===0);
+assert.equal(V.decide('我今天去學校了。',{}, {}, {...prefs,silent:true}).action,'hold');
+assert.equal(V.decide('你覺得呢？',{}, {}, {...prefs,silent:true}).action,'reply');
+assert.equal(V.decide('我今天好累',{}, {}, {...prefs,wake:'星星'}).action,'ignore');
+assert.equal(V.decide('星星，我今天好累',{}, {}, {...prefs,wake:'星星'}).action,'reply');
+const session=new V.Session({name:'小川'});
+session.start();
+assert.equal(session.partial('請改用日語回答我。'),'complete');
+assert.equal(session.router.reply,'zh-TW');
+session.pause();
+assert.equal(session.plan('等等，我還沒說完',{},{speaking:true}).kind,'stop');
+assert.ok(session.paused);
+assert.equal(session.plan('我今天去學校了。',{},{quiet:9000}).action,'hold');
+assert.equal(session.plan('繼續說').action,'reply');
+session.commit('我今天去學校了。',{voicedMs:1650});
+assert.equal(storage.size,0);
+assert.equal(session.plan('カフェに行く？').action,'reply');
+session.commit('カフェに行く？',{voicedMs:1200});
+assert.equal(session.policy().locale,'ja-JP');
+assert.equal(session.plan('OK',{},{speaking:true}).action,'ignore');
+assert.equal(session.policy().locale,'ja-JP');
+assert.equal(session.plan('有冇啲好睇嘅 movie 呀？').action,'reply');
+session.commit('有冇啲好睇嘅 movie 呀？');
+assert.ok(!JSON.stringify(events).includes('カフェ'));
+for(const name of ['speech.started','speech.paused','speech.completed','speech.interrupted','transcript.partial',
+  'transcript.final','language.detecting','language.detected','language.changed','dialect.detected','mixed_language.detected','reply_language.changed']) {
+  assert.ok(events.some(e=>e.type===name),name);
+}
+const len=events.length;
+session.close();session.commit('音樂');session.start();assert.equal(events.length,len);
+assert.equal(V.save(opts),true);
+const a=new V.Session({});
+a.plan('然後就是……');a.start(650);a.pause(1100);
+a.commit('我的秘密信件',{voicedMs:1120,prosody:{pitch:.3,pause:420}});
+assert.equal(V.history()['zh-TW'].turns,1);
+assert.ok(!JSON.stringify([...storage.values()]).includes('秘密'));
+assert.equal(V.save({...opts,learn:false}),true);
+a.commit('我的秘密信件',{voicedMs:1120});
+assert.equal(storage.has('warmth.local.call.pacing'),false);
+const b=new V.Session({}, {simulate:true,prefs:opts});
+const count=events.length;
+b.plan('我說完了');b.commit('再見');b.close();
+assert.equal(events.length,count);
+assert.equal(storage.has('warmth.local.call.pacing'),false);
+function wave(hz,r) {return Int16Array.from({length:320},(_,i)=>32767*r*Math.sin(2*Math.PI*i*hz/16000))}
+const up=Array.from({length:31},(_,i)=>wave(155+3*i,.1));
+const clipped=Array.from({length:31},(_,i)=>wave(225-2*i,1));
+assert.equal(V.frame(wave(200,.15)).pitch,200);
+assert.equal(V.frame(new Int16Array(320)).voice,false);
+assert.ok(V.tail(up).pitch>.2);
+assert.ok(V.tail(clipped).pitch<0);
+assert.ok(V.tail(clipped).clipping);
+console.log(n+' intent examples, five-layer turn gate, cancellation, account-safe consent and acoustic features ✓');
