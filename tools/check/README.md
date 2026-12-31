@@ -37,6 +37,13 @@ node tools/check/desk.e2e.mjs
 ```sh
 node tools/check/memory-projection.e2e.mjs
 node tools/check/memory-sleep.e2e.mjs
+node tools/vec-test/shore.e2e.mjs # 記憶來源、同名角色、面板拖曳與背景休眠
+SHORE_CANVAS=none node tools/vec-test/shore.e2e.mjs
+SHORE_CANVAS=throw node tools/vec-test/shore.e2e.mjs
+SHORE_CANVAS=back node tools/vec-test/shore.e2e.mjs
+node tools/perf-test/memory-fade.e2e.mjs # 支援 WebGL2 的瀏覽器，含輕量場景
+node tools/check/memory-card.e2e.mjs # 實際 PNG 匯出、失敗、切換角色、鎖定與文字節錄
+node tools/check/memory-timeline.e2e.mjs # 時光切片分頁、失效及重建
 node tools/check/memory-assets.e2e.mjs
 node tools/check/memory-query.e2e.mjs
 node tools/vec-test/recall-history.e2e.mjs

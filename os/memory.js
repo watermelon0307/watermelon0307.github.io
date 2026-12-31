@@ -337,6 +337,7 @@
     });
   }
   function split() {
+    timeline=null;
     S.lookup = new Map();
     S.active = []; S.archived = []; S.pending = []; S.history = [];
     S.list.forEach(function (m) {
@@ -476,6 +477,7 @@
   function setChar(c, dir, prepared) {
     if (!c) return;
     if (S.cid !== c.id) {
+      cancelCard();
       window.MMShore?.reset?.();
       window.MM?.cancelObservations?.();
       closeSheet(true);
@@ -525,6 +527,8 @@
   }
   function render(anim) {
     if (S.revoked) return;
+    if (S.view!=='time') timeline=null;
+    if (cardJob && view.contains(cardJob.button)) cancelCard();
     if (S.error || S.loading || S.view!=='core') window.MMShore?.leave?.();
     if (S.view !== 'eyes') window.MM?.cancelObservations?.();
     if (view.querySelector('#mvec')) window.MM?.invalidateVector?.();
@@ -623,14 +627,44 @@
     return '<div class="mm-empty"><b>還沒有記憶</b>和 ' + esc(S.ch ? S.ch.name : 'TA') + ' 多聊聊，或自己寫下一段。<div style="margin-top:14px"><button class="mm-btn pri" data-m="add">寫下一段記憶</button></div></div>';
   }
 
+  // The list is a preview. Search, detail and text export still read the
+  // complete record. Never split a grapheme at the preview boundary.
+  let segments;
+  function graphemes() {
+    if(segments===undefined) {
+      segments=null;
+      try { segments=new Intl.Segmenter(undefined,{granularity:'grapheme'}); } catch {}
+    }
+    return segments;
+  }
+  function previewText(value) {
+    if (!value || value.length<=512) return esc(value);
+    const head=value.slice(0,768), segmenter=graphemes();
+    let stop=0;
+    if(segmenter) {
+      for (const part of segmenter.segment(head)) {
+        const next=part.index+part.segment.length;
+        if(next>512) break;
+        stop=next;
+      }
+    } else {
+      for(const cp of head) {
+        if(stop+cp.length>512) break;
+        stop+=cp.length;
+      }
+    }
+    return esc(head.slice(0,stop).trimEnd())+'…';
+  }
   // 展品卡
   function card(m) {
     var mat = material(m), st = status(m), d = new Date(m.createdAt);
+    const excerpt=m.title && m.brief ? m.brief : m.content;
     return '<button class="mm-ex mat-' + mat + '" data-m="mem" data-id="' + esc(m.id) + '">' +
       '<div class="top"><span>' + esc(KIND[m.kind] || '記憶') + '</span><span class="mat">· ' + MAT[mat].zh + '</span><span class="d">' + d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '</span></div>' +
       (m.image ? '<span class="mm-thumb">' + picTag(m.image, m.imageName || '附圖') + '</span>' : '') +
       (m.title ? '<b class="tt">' + esc(m.title) + '</b>' : '') +
-      '<p class="ct' + (m.title ? ' sm' : '') + '">' + esc(m.title && m.brief ? m.brief : m.content) + '</p>' +
+      '<p class="ct' + (m.title || excerpt?.length>512 ? ' sm' : '') + '">' + previewText(excerpt) + '</p>' +
+      (excerpt?.length>512?'<span class="mm-tag">查看全文</span>':'') +
       (m.state && st !== 'pending' ? '<p class="st">' + (m.resolved ? '當時：' : '現在：') + esc(m.state) + '</p>' : '') +
       (m.why ? '<p class="why">「' + esc(m.why) + '」</p>' : '') + kwTags(m, 4) +
       '<div class="ft">' + dots(m.importance || 3) + revTag(m) + srcTag(m) + fixTag(m) + pastTag(m) + scopeTag(m) + (m.pinned ? '<span class="mm-star" aria-label="已收藏' + (resident(m) ? '，每輪都帶著' : '') + '">✦</span>' : '') + '</div></button>';
@@ -1121,44 +1155,180 @@
     toast('已匯出 Markdown');
   }
 
-  // 紀念卡（1080×1350 PNG）
-  function wrapLines(ctx, text, maxW) {
-    var out = [], line = '';
-    Array.from(String(text)).forEach(function (ch) { if (ch === '\n') { out.push(line); line = ''; return; } var t = line + ch; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = ch; } else line = t; });
-    if (line) out.push(line); return out;
+  // 紀念卡（1080×1350 PNG）。只量卡片上放得下的字，保留原始記憶。
+  function cardLines(ctx,text,width,limit,segmenter) {
+    const chars=[], value=String(text||'');
+    const input=value.slice(0,2048).replace(/\r\n?/g,'\n');
+    let clipped=value.length>2048;
+    for (const part of segmenter ? segmenter.segment(input) : input) {
+      const token=segmenter ? part.segment : part;
+      if (!segmenter && chars.length && (/^[\p{M}\u200d\u{1F3FB}-\u{1F3FF}]/u.test(token) ||
+          chars.at(-1).endsWith('\u200d'))) {
+        chars[chars.length-1]+=token;
+        continue;
+      }
+      if (chars.length===384) { clipped=true; break; }
+      chars.push(token);
+    }
+    // The final cluster may have been cut by the UTF-16 input budget.
+    if (value.length>2048) chars.pop();
+    const lines=[];
+    let start=0;
+    while (start<chars.length && lines.length<limit) {
+      const newline=chars.indexOf('\n',start), end=newline<0?chars.length:newline;
+      const last=lines.length===limit-1;
+      const fit=(suffix)=>{
+        let lo=start,hi=end;
+        while(lo<hi) {
+          const mid=Math.ceil((lo+hi)/2);
+          if(ctx.measureText(chars.slice(start,mid).join('')+suffix).width<=width) lo=mid;
+          else hi=mid-1;
+        }
+        return lo;
+      };
+      let stop=fit('');
+      if (last && (stop<end || clipped || end+1<chars.length)) {
+        stop=fit('…');
+        lines.push(chars.slice(start,stop).join('').trimEnd()+'…');
+        break;
+      }
+      if (stop===start && stop!==end) {
+        lines.push('…'); // One oversized grapheme must not consume the entire card.
+        break;
+      }
+      lines.push(chars.slice(start,stop).join(''));
+      start=stop+(stop===end?1:0);
+    }
+    return lines.length?lines:[''];
   }
-  function makeCard(title, items, sub) {
-    var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
-    var x = c.getContext('2d');
+  function drawCard(canvas,title,items,sub,name) {
+    const x=canvas.getContext('2d');
+    if (!x) throw Error('no canvas');
+    const segmenter=graphemes();
+    const body='400 34px "Noto Serif TC", "Songti TC", serif';
+    x.font=body;
+    const rows=items.map(m=>({m,lines:cardLines(x,m.content,820,3,segmenter)}));
+    // Reclaim space from the ornament before reducing the excerpt.
+    const height=rows.reduce((h,row)=>h+67+row.lines.length*46,0);
+    let top=Math.min(790,1280-height);
+    const scale=(top-180)/610;
     var g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#111A2E'); g.addColorStop(.55, '#090E19'); g.addColorStop(1, '#070B14');
     x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    x.save();
+    x.translate(540,0);
+    x.scale(scale,scale);
+    x.translate(-540,0);
     var rg = x.createRadialGradient(540, 360, 10, 540, 360, 420); rg.addColorStop(0, 'rgba(174,200,245,.32)'); rg.addColorStop(1, 'rgba(174,200,245,0)');
     x.fillStyle = rg; x.fillRect(0, 0, 1080, 900);
+    x.restore();
     for (var i = 0; i < 160; i++) { x.fillStyle = 'rgba(226,239,255,' + (Math.random() * .5 + .1).toFixed(2) + ')'; var r = Math.random() * 1.6 + .3; x.beginPath(); x.arc(Math.random() * 1080, Math.random() * 1350, r, 0, 7); x.fill(); }
+    x.save();
+    x.translate(540,0);
+    x.scale(scale,scale);
+    x.translate(-540,0);
     x.strokeStyle = 'rgba(174,200,245,.35)'; x.lineWidth = 1.5; x.beginPath(); x.arc(540, 360, 150, 0, 7); x.stroke();
     x.strokeStyle = 'rgba(174,200,245,.18)'; x.beginPath(); x.ellipse(540, 360, 250, 70, -.3, 0, 7); x.stroke();
     var cg = x.createRadialGradient(500, 320, 4, 540, 360, 150); cg.addColorStop(0, 'rgba(226,239,255,.55)'); cg.addColorStop(.5, 'rgba(174,200,245,.12)'); cg.addColorStop(1, 'rgba(66,105,157,.05)');
     x.fillStyle = cg; x.beginPath(); x.arc(540, 360, 150, 0, 7); x.fill();
-    x.textAlign = 'center'; x.fillStyle = '#9AAAC3'; x.font = '500 24px "JetBrains Mono", ui-monospace, monospace';
-    x.fillText('MEMORY ARCHIVE · ' + (S.ch ? S.ch.name : ''), 540, 610);
-    x.fillStyle = '#E8EDF6'; x.font = '600 54px "Noto Serif TC", "Songti TC", serif'; x.fillText(title, 540, 690);
-    x.textAlign = 'left'; var y = 790;
-    items.slice(0, 4).forEach(function (m) {
-      x.fillStyle = '#CDB58A'; x.font = '500 22px "JetBrains Mono", monospace'; x.fillText(fmtD(m.createdAt) + '  ' + (KIND_EN[m.kind] || 'MEMORY'), 130, y); y += 44;
-      x.fillStyle = '#E8EDF6'; x.font = '400 34px "Noto Serif TC", "Songti TC", serif';
-      wrapLines(x, m.content, 820).slice(0, 3).forEach(function (l) { x.fillText(l, 130, y); y += 52; }); y += 28;
-    });
-    x.textAlign = 'center'; x.fillStyle = '#6F7E98'; x.font = '400 22px "Noto Sans TC", sans-serif'; x.fillText(sub || '餘溫 · WARMTH OS', 540, 1290);
-    return c;
+    x.restore();
+    x.textAlign='center'; x.fillStyle='#9AAAC3'; x.font='500 24px "JetBrains Mono", ui-monospace, monospace';
+    const label=cardLines(x,'MEMORY ARCHIVE · '+name,900,1,segmenter)[0];
+    x.fillText(label,540,top-180,900);
+    x.fillStyle='#E8EDF6'; x.font='600 54px "Noto Serif TC", "Songti TC", serif';
+    x.fillText(title,540,top-100,900);
+    x.textAlign='left';
+    for (const {m,lines} of rows) {
+      x.fillStyle='#CDB58A'; x.font='500 22px "JetBrains Mono", monospace';
+      x.fillText(fmtD(m.createdAt)+'  '+(KIND_EN[m.kind]||'MEMORY'),130,top);
+      x.fillStyle='#E8EDF6'; x.font=body;
+      top+=42;
+      for(const line of lines) { x.fillText(line,130,top,820); top+=46; }
+      top+=25;
+    }
+    x.textAlign='center'; x.fillStyle='#8796AF'; x.font='400 22px "Noto Sans TC", sans-serif';
+    x.fillText(sub||'餘溫 · WARMTH OS',540,1290,900);
   }
-  function saveCard(title, items, sub) {
-    var c = makeCard(title, items, sub);
-    c.toBlob(function (b) {
-      if (!b) { toast('卡片沒有做成功'); return; }
-      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '紀念卡-' + (S.ch ? S.ch.name : '') + '-' + title + '.png'; document.body.appendChild(a); a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      toast('紀念卡已下載（1080×1350）');
-    }, 'image/png');
+  // The owner, selected records and origin view must survive asynchronous
+  // PNG encoding. No download can be initiated by a stale callback.
+  let cardJob;
+  function cancelCard() {
+    const job=cardJob;
+    if (!job) return;
+    cardJob=null;
+    clearTimeout(job.timeout);
+    job.button.disabled=false;
+    job.button.removeAttribute('aria-busy');
+    job.canvas.width=job.canvas.height=0;
+  }
+  function saveCard(button,title,items,sub) {
+    if (cardJob || !S.ch) return;
+    const character=S.ch, owner=S.owner, version=S.hallVersion, name=character.name||'';
+    const current=()=>receiptVisible && !document.hidden && button.isConnected && !S.loading && !S.error &&
+      !S.revoked && W.isCurrentProfile?.()!==false && owner===S.owner && owner===W.draftOwner() &&
+      character===S.ch && character.id===S.cid && character.name===name && S.hallVersion===version &&
+      items.every(m=>{
+        const row=byId(m.id);
+        return row && row.characterId===S.cid && m.characterId===S.cid && row.content===m.content &&
+          row.kind===m.kind && row.createdAt===m.createdAt && !row.retracted && !m.retracted &&
+          (!sub || !locked(row));
+      });
+    if (!current()) return toast('記憶已變更，請重新開啟後再試。');
+    const canvas=document.createElement('canvas');
+    const job=cardJob={button,canvas};
+    button.disabled=true;
+    button.setAttribute('aria-busy','true');
+    function fail() {
+      if (cardJob!==job) return;
+      cancelCard();
+      toast('無法製作圖片，請稍後重試或使用文字匯出。');
+    }
+    job.timeout=setTimeout(fail,15000);
+    try {
+      canvas.width=1080; canvas.height=1350;
+      drawCard(canvas,title,items,sub,name);
+      canvas.toBlob(blob=>{
+        if (cardJob!==job) return;
+        if (!blob?.size || blob.type!=='image/png') return fail();
+        const valid=current();
+        cancelCard();
+        if (!valid) return;
+        let url;
+        const a=document.createElement('a');
+        try {
+          url=URL.createObjectURL(blob);
+          a.href=url;
+          const clean=value=>String(value).replace(/[\\/:*?"<>|\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'_');
+          a.download='紀念卡-'+clean(Array.from(name.slice(0,160)).slice(0,40).join(''))+'-'+clean(title)+'.png';
+          document.body.appendChild(a);
+          a.click();
+          toast('已送出紀念卡下載請求（1080×1350）');
+        } catch {
+          toast('瀏覽器無法下載圖片，請稍後重試。');
+        } finally {
+          a.remove();
+          if (url) setTimeout(()=>URL.revokeObjectURL(url),1500);
+        }
+      },'image/png');
+    } catch { fail(); }
+  }
+  window.addEventListener('pagehide',cancelCard);
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden)cancelCard(); });
+
+  function sliceCard(button) {
+    if (cardJob) return;
+    // Pick four directly. No second copy/sort of the complete timeline,
+    // no relationship events or implicitly selected locked records.
+    const chosen=[], locks=meta().locks;
+    for(const {m} of timeGroups().groups[S.tlSel]?.events||[]) {
+      if (!m || locks?.[m.id]) continue;
+      const place=chosen.findIndex(r=>m.importance>r.importance ||
+        m.importance===r.importance && m.createdAt>r.createdAt);
+      if (place<0 && chosen.length===4) continue;
+      chosen.splice(place<0?chosen.length:place,0,m);
+      if (chosen.length>4) chosen.pop();
+    }
+    if (!chosen.length) return toast('這段時間沒有可製卡的未鎖定記憶。');
+    saveCard(button,periodLabel(S.tlSel,S.tl).zh,chosen,'時光切片 · FRAGMENTS OF TIME');
   }
 
   // ---------- 03 記憶星圖 ----------
@@ -1244,8 +1414,7 @@
   }
 
   // ---------- 04 時光切片 ----------
-  function periodKey(t, mode) {
-    var d = new Date(t);
+  function periodKey(d, mode) {
     if (mode === 'year') return String(d.getFullYear());
     if (mode === 'month') return d.getFullYear() + '-' + pad(d.getMonth() + 1);
     if (mode === 'week') { var x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
@@ -1261,16 +1430,41 @@
     var wd = '週' + '日一二三四五六'.charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay());
     return { y: p[0], t: p[1] + '.' + p[2], zh: wd, h: (+p[1]) + ' 月 ' + (+p[2]) + ' 日 · ' + wd };
   }
-  function timeEvents() {
-    var ev = S.active.map(function (m) { return { at: m.createdAt, m: m }; });
-    ((S.rel && S.rel.log) || []).forEach(function (l) { ev.push({ at: l.at, rel: l }); });
-    // A milestone is already in S.active. Keep one entry at its original
-    // creation time, with the same visibility as the memory itself.
-    return ev.sort(function (a, b) { return b.at - a.at; });
+  // split() installs a fresh active list for each data revision. Keep one
+  // grouping for the visible timeline only, including the user's local zone.
+  let timeline;
+  function timeGroups() {
+    const log=S.rel?.log;
+    let zone;
+    try { zone=Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
+    zone=zone||new Date().getTimezoneOffset();
+    if (!timeline || timeline.active!==S.active || timeline.log!==log) {
+      const events=S.active.map(m=>({at:m.createdAt,m}));
+      for (const rel of log||[]) events.push({at:rel.at,rel});
+      events.sort((a,b)=>b.at-a.at);
+      timeline={active:S.active,log,events};
+    }
+    if (timeline.mode!==S.tl || timeline.zone!==zone) {
+      const groups=Object.create(null),order=[];
+      for(const event of timeline.events) {
+        const d=new Date(event.at),key=periodKey(d,S.tl);
+        if(!groups[key]) {
+          groups[key]={events:[],bars:[0,0,0,0,0,0,0],count:0};
+          order.push(key);
+        }
+        const group=groups[key];
+        group.events.push(event);
+        if (event.m) {
+          group.count++;
+          group.bars[d.getDay()]+=event.m.importance||1;
+        }
+      }
+      Object.assign(timeline,{mode:S.tl,zone,groups,order});
+    }
+    return timeline;
   }
   VIEWS.time = function () {
-    var ev = timeEvents(), groups = {}, order = [];
-    ev.forEach(function (e) { var k = periodKey(e.at, S.tl); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
+    const {groups,order}=timeGroups();
     S.periodPage = section(S.periodPage,order.length,PAGE_SIZE);
     var periods = order.slice(S.periodPage*PAGE_SIZE,(S.periodPage+1)*PAGE_SIZE);
     if (!periods.includes(S.tlSel)) { S.tlSel=periods[0] || null; S.timePage=0; }
@@ -1280,19 +1474,25 @@
     if (!order.length) return h + emptyBox();
     h += pager('period-page',S.periodPage,order.length,PAGE_SIZE,'日期');
     h += '<div class="mm-film" role="listbox" aria-label="時間切片">' + periods.map(function (k) {
-      var L = periodLabel(k, S.tl), n = groups[k].filter(function (e) { return e.m; }).length;
-      var bars = ''; var b = [0, 0, 0, 0, 0, 0, 0]; groups[k].forEach(function (e) { if (e.m) b[new Date(e.at).getDay()] += e.m.importance || 1; });
+      const L=periodLabel(k,S.tl), {count:n,bars:b}=groups[k];
+      let bars='';
       var mx = Math.max.apply(null, b) || 1; b.forEach(function (v) { bars += '<i style="height:' + Math.max(12, v / mx * 100) + '%;opacity:' + (v ? 1 : .25) + '"></i>'; });
-      return '<button class="mm-frame' + (S.tlSel === k ? ' on' : '') + '" data-m="tlsel" data-v="' + k + '" role="option" aria-selected="' + (S.tlSel === k) + '"><span class="y">' + esc(L.y) + '</span><span class="t">' + esc(L.t) + '</span><span class="zh">' + esc(L.zh) + '</span><span class="c">' + n + ' 段記憶</span><span class="bar">' + bars + '</span></button>';
+      return '<button class="mm-frame' + (S.tlSel === k ? ' on' : '') + '" data-m="tlsel" data-v="' + k + '" role="option" tabindex="' + (S.tlSel === k?0:-1) + '" aria-selected="' + (S.tlSel === k) + '"><span class="y">' + esc(L.y) + '</span><span class="t">' + esc(L.t) + '</span><span class="zh">' + esc(L.zh) + '</span><span class="c">' + n + ' 段記憶</span><span class="bar">' + bars + '</span></button>';
     }).join('') + '</div>';
-    var sel = groups[S.tlSel] || [], L2 = periodLabel(S.tlSel, S.tl);
+    return h+'<div class="mm-time-list">'+timeList(groups[S.tlSel]?.events||[])+'</div>';
+  };
+  function timeList(sel) {
+    const L2=periodLabel(S.tlSel,S.tl);
+    let h='';
     h += '<div class="mm-secthead" style="margin-top:8px"><h2>' + esc(L2.h || L2.zh) + '</h2><button class="mm-link" data-m="tlcard">製作紀念卡</button></div>';
+    h+='<p class="mm-note">依重要程度節錄最多 4 段未鎖定的記憶，每段最多 3 行。</p>';
     S.timePage=section(S.timePage,sel.length,PAGE_SIZE);
     var nav=pager('time-page',S.timePage,sel.length,PAGE_SIZE,'事件');
+    const locks=meta().locks;
     h+=nav+'<div class="mm-tl">';
     h += sel.slice(PAGE_SIZE*S.timePage,PAGE_SIZE*(S.timePage+1)).map(function (e) {
       if (e.m) {
-        const title=!locked(e.m) && e.m.card?.title;
+        const title=!locks?.[e.m.id] && e.m.card?.title;
         const badge=title && title!==e.m.title ? ' · '+esc(title) : '';
         return '<div class="mm-tli" style="--mat:' + CAT[category(e.m)].c + '"><div class="when">' + fmtFull(e.at) + badge + '</div>' + card(e.m) + '</div>';
       }
@@ -1300,8 +1500,42 @@
     }).join('');
     h += '</div>'+nav;
     return h;
-  };
+  }
   VIEWS.timeAfter = function () { var on = view.querySelector('.mm-frame.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); };
+
+  // Keep the horizontal filmstrip, keyboard focus and tabs intact. If
+  // anything rebuilt the timeline, reconcile the entire visible page.
+  function updateTime(focus) {
+    const block=view.querySelector('.mm-time-list');
+    const current=timeline?.groups;
+    if (S.view!=='time' || S.loading || S.error || !block || !current ||
+        current!==timeGroups().groups || !current[S.tlSel]) return render();
+    if (cardJob && block.contains(cardJob.button)) cancelCard();
+    block.innerHTML=timeList(current[S.tlSel].events);
+    if (focus) {
+      const last=view.querySelector('.mm-frame.on');
+      if(last && last!==focus) {
+        last.classList.remove('on');
+        last.setAttribute('aria-selected','false');
+        last.tabIndex=-1;
+      }
+      focus.classList.add('on');
+      focus.setAttribute('aria-selected','true');
+      focus.tabIndex=0;
+      focus.scrollIntoView({inline:'nearest',block:'nearest'});
+    }
+  }
+  view.addEventListener('keydown',e=>{
+    if (S.view!=='time' || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey ||
+        e.isComposing || !e.target.matches('[data-m=tlsel]')) return;
+    const frame=e.target,film=frame.parentElement;
+    const target=e.key==='Home'?film.firstElementChild:e.key==='End'?film.lastElementChild:
+      e.key==='ArrowLeft'?frame.previousElementSibling:e.key==='ArrowRight'?frame.nextElementSibling:null;
+    if (!target) return;
+    e.preventDefault();
+    target.focus({preventScroll:true});
+    target.click();
+  });
 
   // ---------- 06 記憶管理 ----------
   var PERMS = [
@@ -1774,6 +2008,7 @@
     sheetCtx={};
     stopPicker?.();
     stopPicker=null;
+    if (cardJob && sheetWrap.contains(cardJob.button)) cancelCard();
     sheetWrap.inert=true;
     const panel=sheetWrap.querySelector('.mm-sheet');
     panel?.style.setProperty('--mm-release',Math.max(0,from)+'px');
@@ -1987,7 +2222,7 @@
         return mutateMemory(b,byId(did),'?hard=1&characterId='+encodeURIComponent(S.cid),{method:'DELETE'},
           r=>r.indexed?'刪除了':'已刪除，搜尋索引未確認清除',()=>clearExpiry(did));
       case 'export': exportOne(m); return;
-      case 'card': saveCard(KIND[m.kind] || '一段記憶', [m]); return;
+      case 'card': saveCard(b,KIND[m.kind] || '一段記憶', [m]); return;
       case 'share': openShare(m); return;
       case 'share-to':
         var to = S.chars.filter(function (c) { return c.id === id; })[0];
@@ -2008,7 +2243,11 @@
         closeSheet(); W.back();
         return;
       case 'tl': S.tl = v; S.tlSel = null; S.periodPage=0; S.timePage=0; render(); return;
-      case 'tlsel': S.tlSel = v; S.timePage=0; render(); return;
+      case 'tlsel':
+        if (S.tlSel===v && !S.timePage) return;
+        S.tlSel=v; S.timePage=0;
+        updateTime(b);
+        return;
       case 'time-page': case 'period-page': case 'archive-page': case 'pending-page': {
         var [prop,sel] = {
           'time-page':['timePage','.mm-tl'],
@@ -2017,17 +2256,13 @@
           'pending-page':['pendingPage','#mm-pending']
         }[a];
         S[prop]=+v;
-        render();
+        if(a==='time-page') updateTime(); else render();
         var anchor=view.querySelector(sel);
         anchor?.scrollIntoView({block:'start'});
         anchor?.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
         return;
       }
-      case 'tlcard':
-        var items = timeEvents().filter(function (e) { return e.m && periodKey(e.at, S.tl) === S.tlSel; }).map(function (e) { return e.m; });
-        if (!items.length) { toast('這個切片沒有記憶'); return; }
-        saveCard(periodLabel(S.tlSel, S.tl).zh, items.sort(function (x, y) { return y.importance - x.importance; }), '時光切片 · FRAGMENTS OF TIME');
-        return;
+      case 'tlcard': return sliceCard(b);
       case 'lab': openLab(); return;
       case 'perm':
         var nv = b.getAttribute('aria-checked') !== 'true';
@@ -2290,7 +2525,7 @@
   });
   function activateReceipt(show) {
     receiptVisible=show;
-    if(!show){cancelPull();endPull();parkRefresh();parkStage();stopReceipt();return;}
+    if(!show){timeline=null;cancelCard();cancelPull();endPull();parkRefresh();parkStage();stopReceipt();return;}
     if(S.revoked)return;
     const token=W.memoryIntent?.take()??null;
     if(token!==null){
@@ -2314,6 +2549,8 @@
   window.addEventListener('pagehide',stopReceipt);
   window.addEventListener('pageshow', ev=>{ if(ev.persisted) planRefresh(0); });
   function clearHall() {
+    timeline=null;
+    cancelCard();
     window.MMShore?.reset?.();
     clearStageListener();
     parkedMode='';
@@ -2358,6 +2595,7 @@
     if ((ev.type==='memory_change' && ev.characterId===S.cid) ||
         (ev.type==='refresh' && (ev.reconnected || !ev.scope ||
           /^(?:core:privacy|character|memories|privacy|pause|all$|conversation|group_members)/.test(ev.scope)))) {
+      cancelCard();
       window.MM?.invalidateVector?.();
     }
     if ((ev.type === 'refresh' && (ev.reconnected || !ev.scope || ['memories','characters','all','core:privacy','privacy'].includes(ev.scope))) ||
