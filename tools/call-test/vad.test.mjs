@@ -6,7 +6,7 @@ import {runInNewContext} from "node:vm";
 const read=f=>readFileSync(new URL("../../"+f,import.meta.url));
 const bytes=Uint8Array.from(read("os/call-vad.wasm"));
 const mod=await WebAssembly.compile(bytes);
-assert.ok(bytes.byteLength<530000);
+assert.ok(bytes.byteLength<460000);
 assert.deepEqual(WebAssembly.Module.imports(mod).map(x=>[x.module,x.name]).sort(),[["env","exp"],["env","sin"]]);
 const {memory,score,init,reset}=new WebAssembly.Instance(mod,{env:Math}).exports;
 const buf=new Float32Array(memory.buffer,init(),512);
@@ -64,6 +64,29 @@ const run=(samples,rate)=>{
 const file=read("docs/angel-fm-takes/letter-1.wav");
 const offset=file.indexOf("data")+8;
 const voice=Int16Array.from({length:24000*4},(_,i)=>file.readInt16LE(offset+i*2));
+// Equal inputs must produce identical scores and spectra in both kernels.
+// Keep separate state for this check, including after a mid-stream reset.
+{
+  const [bytes]=WebAssembly.Module.customSections(mod,"warmth.simd");
+  assert.ok(bytes.byteLength<=4096);
+  const kernel=new WebAssembly.Module(bytes);
+  assert.deepEqual(WebAssembly.Module.imports(kernel).map(t=>t.name).sort(),["exp","memory"]);
+  const b=new WebAssembly.Instance(mod,{env:Math}).exports;
+  const f=new WebAssembly.Instance(kernel,{env:{exp:Math.exp,memory:b.memory}}).exports;
+  const a=new WebAssembly.Instance(mod,{env:Math}).exports;
+  const audio=m=>new Float32Array(m.memory.buffer,m.init(),512);
+  const fft=m=>new Uint32Array(m.memory.buffer,m.spectrum(),516);
+  const first=audio(a),second=audio(b),sa=fft(a),sb=fft(b);
+  for(let k=0;k<voice.length-768;k+=768){
+    if(k===768*47){a.reset();b.reset();}
+    for(let j=0;j<512;j++)first[j]=voice[k+Math.floor(j*1.5)]/32768;
+    second.set(first);
+    assert.equal(a.score(),f.score(b.base()));assert.deepEqual(sa,sb);
+  }
+  const scalar=sandbox.scorer(mod,a);
+  assert.notEqual(scalar,a.score);
+  assert.equal(sandbox.scorer({},a),a.score);
+}
 const x=run(voice,24000);
 assert.ok(x.some(v=>v>.8));
 assert.ok(run(Float32Array.from(voice,v=>v/32768*.03),24000).some(v=>v>.7));

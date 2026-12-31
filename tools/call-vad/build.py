@@ -17,6 +17,27 @@ HERE = Path(__file__).parent.resolve()
 DIGEST = "64cf7fecff23d5f1c4053940a94290b21959efae78b32b6e535f69758591797d"
 
 
+def encode(weights):
+    # Keep the half-precision sign and mantissa bit for bit. Seven common
+    # exponents fit in three bits. The escape carries all five exponent
+    # bits, including zero for subnormal numbers. LSB-first byte stream.
+    pending = width = 0
+    out = bytearray()
+    for half in weights:
+        exp = (half >> 10) & 31
+        code = exp - 8 if 8 <= exp < 15 else (exp << 3) | 7
+        word = (half & 1023) | ((half & 0x8000) >> 5) | (code << 11)
+        pending |= word << width
+        width += 14 if code < 7 else 19
+        while width >= 8:
+            out.append(pending & 255)
+            pending >>= 8
+            width -= 8
+    if width:
+        out.append(pending)
+    return out
+
+
 def pack(source, header):
     data = source.read_bytes()
     if hashlib.sha256(data).hexdigest() != DIGEST:
@@ -40,10 +61,20 @@ def pack(source, header):
     with header.open('w', encoding='ascii') as f:
         print('\n'.join(offsets), file=f)
         print(f'#define WEIGHTS {len(packed)}', file=f)
-        print('static const unsigned short packed[WEIGHTS] = {', file=f)
+        packed = encode(packed)
+        print('static const unsigned char packed[] = {', file=f)
         for i in range(0, len(packed), 16):
             print(','.join(map(str, packed[i:i + 16])) + ',', file=f)
         print('};', file=f)
+
+
+def uleb(n):
+    buf = bytearray()
+    while n >= 128:
+        buf.append(128 | (n & 127))
+        n >>= 7
+    buf.append(n)
+    return buf
 
 
 def main():
@@ -55,9 +86,18 @@ def main():
     cc = [opts.clang] if opts.clang else [sys.executable, '-m', 'ziglang', 'cc']
     with tempfile.TemporaryDirectory() as tmp:
         pack(opts.source, Path(tmp) / "weights.h")
-        subprocess.run([*cc, '-target', 'wasm32-freestanding', '-O3', '-nostdlib', '-fno-builtin',
-                        '-I', tmp, '-Wl,--no-entry', '-Wl,--export-memory', '-Wl,--strip-all',
-                        '-o', str(opts.output), str(HERE / 'voice.c')], check=True)
+        build = [*cc, '-target', 'wasm32-freestanding', '-O3', '-nostdlib', '-fno-builtin',
+                 '-I', tmp, '-Wl,--no-entry', '-Wl,--strip-all', str(HERE / 'voice.c')]
+        subprocess.run([*build, '-Wl,--export-memory', '-o', str(opts.output)], check=True)
+        # A small alternative score kernel, no copy of the coefficients.
+        # Older engines ignore this section and use the scalar implementation.
+        kernel = Path(tmp) / 'score.wasm'
+        subprocess.run([*build, '-msimd128', '-Wl,--import-memory', '-Wl,-z,stack-size=0',
+                        '-o', str(kernel)], check=True)
+        name = b'warmth.simd'
+        payload = uleb(len(name)) + name + kernel.read_bytes()
+        with opts.output.open('ab') as out:
+            out.write(b'\0' + uleb(len(payload)) + payload)
     opts.output.chmod(0o644)
 
 

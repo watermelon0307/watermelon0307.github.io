@@ -2,7 +2,21 @@
    Same-origin models, one active input, no storage or audio uploads.
    Silero VAD 6.3 weights. MIT license in vendor/silero/LICENSE.txt. */
 "use strict";
-let engine,input,fill=0,epoch=0,link;
+let engine,infer,input,fill=0,epoch=0,link;
+
+// The optional 3 KiB kernel uses the scalar module's linear memory. Keep
+// one set of coefficients and recurrent state, even on a non-SIMD engine.
+function scorer(module,core) {
+  try {
+    const [code]=WebAssembly.Module.customSections(module,"warmth.simd");
+    if(code) {
+      const kernel=new WebAssembly.Module(code);
+      const engine=new WebAssembly.Instance(kernel,{env:{memory:core.memory,exp:Math.exp}});
+      return engine.exports.score.bind(null,core.base());
+    }
+  }catch{ /* Non-SIMD webview or stripped optional section. */ }
+  return core.score;
+}
 
 async function start() {
   // Some installed shells serve WASM as octet-stream. Compile from bytes
@@ -11,8 +25,9 @@ async function start() {
     credentials:"omit",mode:"same-origin",redirect:"error"
   });
   if(!response.ok)throw Error();
-  const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{env:{sin:Math.sin,exp:Math.exp}});
+  const {instance,module}=await WebAssembly.instantiate(await response.arrayBuffer(),{env:{sin:Math.sin,exp:Math.exp}});
   engine=instance.exports;
+  infer=scorer(module,engine);
   input=new Float32Array(engine.memory.buffer,engine.init(),512);
   postMessage({ready:true});
 }
@@ -216,7 +231,7 @@ function feed(samples) {
       sum+=samples[i]*(Math.min(i+1,to)-Math.max(i,from));
     input[fill++]=sum*scale/step;
     if(fill===512) {
-      score=engine.score();
+      score=infer();
       if(!Number.isFinite(score)||score<0||score>1)throw Error();
       if(mode&EDGE)feedEdge();
       if(mode&YUE)updateHint(score);

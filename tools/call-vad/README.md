@@ -1,6 +1,8 @@
 # 通話中的本機人聲偵測
 
-`os/call-vad.wasm` 使用 [Silero VAD 6.3](https://github.com/snakers4/silero-vad/tree/v6.3) 的 16 kHz 權重。模型由 Silero Team 提供，詳見 [MIT 授權](../../vendor/silero/LICENSE.txt)。餘溫在 `voice.c` 實作單路推論，由 `build.py` 核對來源、調整卷積排列並轉存半精度權重。載入後以單精度運算。執行時只匯入正弦和指數函數。
+`os/call-vad.wasm` 使用 [Silero VAD 6.3](https://github.com/snakers4/silero-vad/tree/v6.3) 的 16 kHz 權重。模型由 Silero Team 提供，詳見 [MIT 授權](../../vendor/silero/LICENSE.txt)。餘溫在 `voice.c` 實作單路推論，由 `build.py` 核對來源、調整卷積排列並轉存半精度權重。常見指數用三個位元編碼，其他值保留原始指數，正負號和尾數完整保留。載入時還原為單精度運算。
+
+同一份檔案的 `warmth.simd` 自訂區段包含一個選用的向量化運算核心，與通用版共用同一份權重和狀態。通用版匯入正弦和指數函數，向量版只讀取該實例的記憶體及指數函數。引擎不支援 SIMD 或區段缺失時，使用通用版，無須多發網路請求。
 
 ## 重建
 
