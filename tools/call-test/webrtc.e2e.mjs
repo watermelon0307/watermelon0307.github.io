@@ -5,13 +5,15 @@ import {localBrowser,waitForPageState} from '../check/browser-fixture.mjs';
 const {base,browser,context,page,srv}=await localBrowser(undefined,[
   '--autoplay-policy=no-user-gesture-required','--allow-loopback-in-peer-connection',
   '--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'
-],{firefoxLoopback:process.env.RTC_FIREFOX==='1',serve(req,res,path){
+],{firefoxLoopback:process.env.RTC_FIREFOX==='1',firefoxImpair:process.env.RTC_IMPAIR==='1',serve(req,res,path){
   if (path!=='rtc')return;
   res.writeHead(200,{'content-type':'text/html;charset=utf-8'}).end('<div class="call" style="min-height:100px"><div class="top"></div><div class="subs"></div></div>');
   return true;
 }});
 const errors=[];
+let impairment;
 try {
+  if(process.env.RTC_IMPAIR==='1')impairment=await (await import('./loopback.mjs')).loopback(page);
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/rtc');
   await page.evaluate(()=>{
@@ -74,7 +76,27 @@ try {
       if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
         pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve();};
       });
-      return new Response(pc.localDescription.sdp,{headers:{'content-type':'application/sdp'}});
+      let answer=pc.localDescription.sdp;
+      if(window.pairAudioPorts) {
+        const source=p.client.pc;
+        if(source.iceGatheringState!=="complete")await new Promise(ok=>{
+          source.addEventListener("icegatheringstatechange",()=>{if(source.iceGatheringState==="complete")ok();});
+        });
+        // Use only a shared IPv4 host candidate. The fixture verifies
+        // the address against this test machine's own interfaces.
+        const candidate=/^a=candidate:\S+ 1 udp \d+ ([\d.]+) (\d+) typ host.*$/im;
+        const parse=c=>c.localDescription.sdp.match(candidate);
+        const a=parse(source),b=parse(pc);
+        if(!a||!b||a[1]!==b[1])throw new Error("missing same-host test route");
+        const gateway=await window.pairAudioPorts(a[1],[Number(a[2]),Number(b[2])]);
+        let keep=false;
+        answer=answer.split("\r\n").filter(line=>{
+          if(!line.startsWith("a=candidate:"))return true;
+          if(keep||!candidate.test(line))return false;
+          keep=true;return true;
+        }).join("\r\n").replace(candidate,x=>x.replace(" "+b[2]+" typ host"," "+gateway+" typ host"));
+      }
+      return new Response(answer,{headers:{'content-type':'application/sdp'}});
     };
     localStorage.setItem('warmth.local.call.engine','webrtc');
   });
@@ -357,6 +379,7 @@ try {
   assert.deepEqual(await page.evaluate(()=>[YWCall.state.paused,YWCall.state.status,
     YWCall.continueListening(),YWCall.state.paused,YWCall.state.status]),[true,"waiting",true,false,"listening"]);
   console.log("✓ Scheduled renewal retains track, explicit hold, language state and ordered context without replaying any audio.");
+  if(impairment)await impairment.exercise(until);
   if (process.env.RTC_BARGE_SAMPLES) await (await import("./barge.mjs")).exercise(page,until);
   // Optional real-time endurance run. The test exercises the same peer
   // continuously and checks the decoded audio in both directions, every
@@ -517,4 +540,4 @@ try {
   }),[true,links+2,false]);
   assert.deepEqual(errors,[]);
   console.log('✓ Two local WebRTC peers exchange Opus while captions stream. Commit after playout, cancel, mute and reject late permissions/SDP.');
-} finally {await context.close();await browser.close();srv.close();}
+} finally {impairment?.close();await context.close();await browser.close();srv.close();}

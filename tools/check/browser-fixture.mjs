@@ -11,7 +11,7 @@ const types={
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg',
   '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.mp3':'audio/mpeg'
 };
-export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false,timezoneId,persistentWebKit=false,desktopWebKit=false,firefoxLoopback=false}={}) {
+export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false,timezoneId,persistentWebKit=false,desktopWebKit=false,firefoxLoopback=false,firefoxImpair=false}={}) {
   const srv=createServer(async(req,res)=>{
     try {
       const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
@@ -38,6 +38,9 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
       }else{
         browser=firefoxLoopback?await firefox.launch({firefoxUserPrefs:{
           'media.peerconnection.ice.loopback':true,'media.peerconnection.ice.loopback-only':true,
+          // Only in the isolated, same-host impairment fixture. Its
+          // test page loads the repo and two fake peers exclusively.
+          ...(firefoxImpair?{'media.peerconnection.ice.obfuscate_host_addresses':false}:{}),
           'media.autoplay.default':0,'media.autoplay.blocking_policy':0
         }}):touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
         context=await browser.newContext(options);
