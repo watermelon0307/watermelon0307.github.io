@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be media, photos, batch, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, oversize, search, many, inbox, inboxMany, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be media, photos, batch, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, oversize, branches, branchUI, search, many, inbox, inboxMany, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','search','many','inbox','inboxMany','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','branches','branchUI','search','many','inbox','inboxMany','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -84,6 +84,7 @@ async function verify(mode) {
       await __yuwenLocal.flush();
     },mode==='inboxMany'?roster:20);
     if(lifecycle)return await lifecycle.lifecycle(page,empty,select);
+    if(mode==='branches')return await (await import('./chat-branches.mjs')).verifyBranches(page,baseline);
     if(mode==='batch')return await (await import('./chat-batch.mjs')).verifyPictureBatch(page);
     async function openMain() {
       await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
@@ -275,7 +276,7 @@ async function verify(mode) {
       assert.equal(values.localCopies,local?1:0);
       return values;
     }
-    if(mode==='editFocus')await page.evaluate(()=>{
+    if(mode==='editFocus'||mode==='branchUI')await page.evaluate(()=>{
       YWVecMemApp.db.run("UPDATE messages SET id='m_read_1_149',sender='user' WHERE id='read_1_149'");
     });
     if(mode==='panels')await page.evaluate(()=>{
@@ -326,6 +327,9 @@ async function verify(mode) {
       await (await import('./chat-visit.mjs')).verifyVisit(frame,select);
     } else if(mode==='historySwitch') {
       await (await import('./chat-history-switch.mjs')).historySwitch(frame,select);
+    } else if(mode==='branchUI') {
+      await select(frame,1);
+      await (await import('./chat-branch-actions.mjs')).checkBranchActions(page,frame,baseline);
     } else if(mode==='editFocus') {
       await select(frame,1);
       const draft=frame.locator('#draft');

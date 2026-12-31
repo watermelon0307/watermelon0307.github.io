@@ -3822,6 +3822,8 @@ class FIA {
     this.db.create_function("yw_inbox_page", ywInboxPage);
     this.db.create_function("yw_inbox_text", ywInboxText);
     this.db.create_function("yw_preview_test",ywPreviewTest);
+    this.db.create_function("yw_branch_id",()=>Ze("m_"));
+    this.db.create_function("yw_branch_meta",(meta,time)=>JSON.stringify({noMem:time,branchCopy:true,...ywFdCarry(meta)}));
   }
   finishOpen(ready) {
     if (!this.opening) return;
@@ -12147,34 +12149,97 @@ function YhA(e, A) {
   if (A.kind === "image") return t + (meta.video ? "[影片]" : "[圖片]");
   return (t + ywNL.pv(A).replace(/\n/g," ")).slice(0,60);
 }
-function ywBranchRows(db,source,messageId=null) {
-  return db.all(`SELECT m.id,m.sender,m.content,m.created_at,CASE WHEN instr(m.meta,'/uploads/fd_')>0 THEN m.meta END AS meta FROM messages m
+function ywBranchRows(db,source,messageId,mode) {
+  // One shared filter for previews, new branches and backups before editing.
+  // A full backup checks for an eligible successor but does not stop at the pivot.
+  const from=`FROM messages m
       LEFT JOIN messages pivot ON pivot.id=? AND pivot.conversation_id=m.conversation_id
-      LEFT JOIN turns t ON t.id=m.turn_id
+      LEFT JOIN turns t ON t.id=m.turn_id AND t.conversation_id=m.conversation_id
       WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
       AND m.created_at>? AND (? IS NULL OR (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid))
       AND (m.turn_id IS NULL OR m.variant=t.active_variant)
       AND m.sender IN ('user',?) AND json_extract(m.meta,'$.visit') IS NULL
-      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND COALESCE(json_extract(m.meta,'$.error'),0)=0
-      ORDER BY m.created_at,m.rowid`,messageId,source.id,Number(source.settings?.sealAt)||0,messageId,source.members[0]);
- }
+      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND COALESCE(json_extract(m.meta,'$.error'),0)=0`;
+  const params=[messageId,source.id,Number(source.settings?.sealAt)||0,
+    mode==='undo'?null:messageId,source.members[0]];
+  const order=" ORDER BY m.created_at,m.rowid";
+  if (mode==='compare') return db.raw.prepare("SELECT m.sender,m.content "+from+order).stmt(params);
+  // Preserve the order of equal timestamps. Keep 64-bit rowids as strings
+  // throughout. The synchronous transaction copies just these rows before
+  // yielding to the next edit. No message body leaves SQLite for this plan.
+  const rows=db.get(`SELECT json_group_array(pos) AS ids,max(ts) AS last,
+      max(selected) AS selected,max(later) AS later
+    FROM (SELECT CAST(m.rowid AS TEXT) AS pos,m.created_at AS ts,
+      m.id=pivot.id AS selected,(m.created_at,m.rowid)>(pivot.created_at,pivot.rowid) AS later
+      `+from+order+")",...params);
+  if (!rows?.selected || (mode==='undo' && !rows.later)) return null;
+  return {ids:JSON.parse(rows.ids),last:rows.last};
+}
 // 分支裡的文件訊息照樣點得開（跟原訊息共用同一份文字檔）
 function ywFdCarry(meta) {
   const {files,caption,fdHead}=String(meta||"").includes('"files"') ? st(meta,{}) : {};
   return Array.isArray(files) ? {files,...caption?{caption}:{},...fdHead?{fdHead}:{}} : {};
 }
 function ywSaveBranch(A,source,rows,messageId,name) {
-    const id=Ze("c_"),now=A.now().getTime(),last=rows.at(-1).created_at;
+    const id=Ze("c_"),now=A.now().getTime(),last=rows.last;
     const settings={branchOf:source.id,branchPoint:messageId,quiet:!!source.settings?.quiet};
     if(source.settings?.noRecall===true)settings.noRecall=true;   // 從完全隔離的頻道分出去，仍然是隔離的
     A.db.tx(()=>{
       A.db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at,last_read_at) VALUES(?,'direct',?,?,?,?,?,?)",
         id,name,JSON.stringify(source.members),JSON.stringify(settings),now,last,last);
-      for(const row of rows)A.db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
-        Ze("m_"),id,row.sender,row.content,row.created_at,JSON.stringify({noMem:now,branchCopy:true,...ywFdCarry(row.meta)}));
+      // SQLite spools INSERT..SELECT from the same table. Bound each
+      // spool and keep all batches inside the original transaction.
+      const plain=JSON.stringify({noMem:now,branchCopy:true});
+      for (let i=0;i<rows.ids.length;i+=512) {
+        const ids=rows.ids.slice(i,i+512);
+        A.db.run(`INSERT INTO messages(id,conversation_id,sender,content,created_at,meta)
+          SELECT yw_branch_id(),?,m.sender,m.content,m.created_at,
+            CASE WHEN instr(m.meta,'/uploads/fd_')>0 THEN yw_branch_meta(m.meta,?) ELSE ? END
+          FROM json_each(?) k CROSS JOIN messages m ON m.rowid=CAST(k.value AS INTEGER)
+          WHERE m.conversation_id=? ORDER BY k.key`,
+          id,now,plain,JSON.stringify(ids),source.id);
+        if (A.db.get("SELECT changes() AS n")?.n!==ids.length) throw Error("Incomplete branch");
+      }
       globalThis.YWChapters?.carry(A,ywChDeps,source.id,id,last);   // 封好的章節也帶一份：分出去的 TA 一樣接得上
     });
     return id;
+}
+// Keep both lists in the database. Read content only until the first
+// difference and the ten visible lines, then count the rest without
+// allocating messages. Close both statements even if the second fails.
+function ywCompareBranches(db,left,right) {
+  const sides=[], result={common:0};
+  try {
+    for (const [name,room] of [['left',left],['right',right]]) {
+      const rows=ywBranchRows(db,room,null,'compare');
+      const preview=result[name]={total:0,lines:[]};
+      sides.push({rows,preview});
+    }
+    let aligned=true;
+    while(true) {
+      let active=false, first,second;
+      for (const [i,s] of sides.entries()) {
+        if (s.done || !s.rows.step()) { s.done=true;continue; }
+        active=true;
+        ++s.preview.total;
+        if (!aligned && s.preview.lines.length===10) continue;
+        const [sender,text]=s.rows.get();
+        if (i===0) first={sender,text};
+        else second={sender,text};
+      }
+      if (!active) break;
+      if (aligned && first && second && first.sender===second.sender && first.text===second.text) {
+        ++result.common;
+        continue;
+      }
+      aligned=false;
+      if (first) result.left.lines.push({mine:first.sender==='user',text:first.text});
+      if (second) result.right.lines.push({mine:second.sender==='user',text:second.text});
+    }
+    return result;
+  } finally {
+    for (const s of sides) s.rows.free();
+  }
 }
 function ywBranchRoot(db,conv) {
   const seen=new Set();
@@ -45580,23 +45645,21 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const origin=left?.type==="direct"&&ywBranchRoot(A.db,left);
     if(!origin||right?.type!=="direct"||origin!==ywBranchRoot(A.db,right))
       return c.json({error:"只能比較同一原對話的分支"},400);
-    const a=ywBranchRows(A.db,left),b=ywBranchRows(A.db,right);
-    let common=0;
-    while(common<a.length&&common<b.length&&a[common].sender===b[common].sender&&a[common].content===b[common].content)common++;
-    const preview=rows=>({total:rows.length,lines:rows.slice(common,common+10).map(row=>({
-      mine:row.sender==="user",text:row.content
-    }))});
-    return c.json({common,left:preview(a),right:preview(b)});
+    return c.json(ywCompareBranches(A.db,left,right));
   }), i.post("/api/conversations/:id/branches", async c => {
     const {messageId,title}=await c.req.json();
     const source=Xn(A.db,c.req.param("id"));
     const name=typeof title==="string"?title.trim():"";
     if(source?.type!=="direct"||!name||name.length>48||typeof messageId!=="string")
       return c.json({error:"請選擇私聊訊息並輸入 1 至 48 字的分支名稱"},400);
-    const rows=ywBranchRows(A.db,source,messageId);
-    if(rows.at(-1)?.id!==messageId)return c.json({error:"找不到可用的分支起點"},404);
-    const id=ywSaveBranch(A,source,rows,messageId,name);
-    return c.json({id,count:rows.length});
+    try {
+      const rows=ywBranchRows(A.db,source,messageId,'copy');
+      if(!rows)return c.json({error:"找不到可用的分支起點"},404);
+      const id=ywSaveBranch(A,source,rows,messageId,name);
+      return c.json({id,count:rows.ids.length});
+    } catch {
+      return c.json({error:"無法完整儲存分支，請重試。"},500);
+    }
   }), i.post("/api/conversations/:id/channels", async c => {
     const body=await c.req.json().catch(()=>null);
     return ywRoomReply(c,()=>{
@@ -46082,10 +46145,13 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
     if(m!==f.content){
       const source=Xn(A.db,d.conversation_id);
-      if(source?.type==="direct"){
-        const rows=ywBranchRows(A.db,source);
-        const pivot=rows.findIndex(row=>row.id===f.id);
-        if(pivot>=0&&pivot<rows.length-1){
+      // A branch can only exist if at least one message sorts after
+      // the pivot. Check the end of the conversation index first. Keep
+      // the full visibility test for ties, exclusions and older edits.
+      if(source?.type==="direct" && A.db.get(`SELECT id=? AS final FROM messages
+          WHERE conversation_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1`,f.id,source.id)?.final!==1){
+        const rows=ywBranchRows(A.db,source,f.id,'undo');
+        if(rows){
           try {
             const result=A.db.tx(()=>{
               const name="編輯前 · "+A.now().toLocaleString("zh-TW");

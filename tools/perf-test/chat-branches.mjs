@@ -1,0 +1,145 @@
+// Exercise real loopback branch creation, edit, compare and transaction
+// rollback. Every history, attachment reference and profile is disposable.
+import assert from 'node:assert/strict';
+
+export async function verifyBranches(page,baseline) {
+  const n=Number(process.env.BRANCH_ROWS||1200);
+  assert.ok(Number.isSafeInteger(n) && n>=1000 && n<=100000);
+  const result=await page.evaluate(async ({n,baseline})=>{
+    const db=YWVecMemApp.db, cid='room_17';
+    const t=Date.now();
+    function check(ok,reason){ if(!ok)throw Error(reason) }
+    // Ignore the original 150 rows through the normal seal marker.
+    db.tx(()=>{
+      db.run("UPDATE conversations SET settings=? WHERE id=?",JSON.stringify({
+        sealAt:t-1,noRecall:true,quiet:true
+      }),cid);
+      db.run("INSERT INTO turns(id,conversation_id,active_variant,created_at) VALUES('branch-turn',?,1,?)",cid,t);
+      db.run(`WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<?)
+        INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,created_at,meta,deleted_at)
+        SELECT 'note_'||i,?,CASE WHEN i IN (7,8) THEN 'branch-turn' END,i=8,
+          CASE WHEN i=3 THEN 'someone' WHEN i%11=0 THEN 'reader_17' ELSE 'user' END,
+          CASE WHEN i=4 THEN 'image' ELSE 'text' END,
+          '海風拂過第'||i||'間窗。'||?,?+(i-1)/4,
+          CASE WHEN i=5 THEN '{"visit":true}' WHEN i=6 THEN '{"error":true}'
+          WHEN i=9 THEN '{"recalled":true}' WHEN i=10 THEN ? ELSE '{}' END,
+          CASE WHEN i=2 THEN ? END FROM seq ORDER BY i`,
+        n,cid,'測試字句。'.repeat(6),t,JSON.stringify({files:[{url:'/uploads/fd_1',name:'紙船.txt'}],
+          caption:'檔案仍在',fdHead:true,whisper:{t:'不分享'},original:'之前的文字'}),t);
+    });
+    const request=async(path,body,method='POST')=>{
+      const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},
+        ...(body==null?{}:{body:JSON.stringify(body)})});
+      return {status:r.status,data:await r.json()};
+    };
+    const create=messageId=>request('conversations/'+cid+'/branches',{messageId,title:'星期六'});
+    const edit=(id,text)=>request('messages/'+id,{text},'PUT');
+    const text=id=>db.get("SELECT content FROM messages WHERE id=?",id)?.content;
+    const counts=()=>db.get('SELECT (SELECT COUNT(*) FROM messages) AS messages, (SELECT COUNT(*) FROM conversations) AS rooms');
+    for (const id of ['read_17_1','note_2','note_3','note_4','note_5','note_6','note_7','note_9','read_15_150']) {
+      const attempt=await create(id);
+      check(attempt.status===404,'invalid branch pivot accepted '+id);
+    }
+    const start=counts();
+    const original=text('note_601'), prior=db.run;
+    // Simulate a storage failure after the copy has begun. Both writes
+    // and the pre-edit backup must disappear, even with a savepoint.
+    let writes=0;
+    db.run=function(sql,...args){
+      if (/INSERT INTO messages\(id,conversation_id,sender,content/i.test(sql) && ++writes===2)
+        throw Error('fixture: storage full');
+      return prior.call(this,sql,...args);
+    };
+    let failed;
+    try { failed=await edit('note_601','未完成'); }
+    finally { db.run=prior; }
+    check(failed.status===500 && writes===2 && text('note_601')===original &&
+      JSON.stringify(start)===JSON.stringify(counts()),'an interrupted edit changed the room');
+    const checkRoom=(id,pivot,count)=>{
+      const settings=JSON.parse(db.get('SELECT settings FROM conversations WHERE id=?',id).settings);
+      check(settings.branchOf===cid && settings.branchPoint===pivot && settings.quiet===true &&
+        settings.noRecall===true,'did not keep branch isolation');
+      const state=db.get(`SELECT count(*) AS n,sum(CASE WHEN
+          json_extract(meta,'$.branchCopy') AND json_extract(meta,'$.noMem') AND
+          turn_id IS NULL AND kind='text' AND sender IN ('user','reader_17')
+        THEN 0 ELSE 1 END) AS bad FROM messages WHERE conversation_id=?`,id);
+      check(state.n===count && !state.bad,'invalid copied rows '+state.n+' / '+count);
+      const file=JSON.parse(db.get("SELECT meta FROM messages WHERE conversation_id=? AND content LIKE '海風拂過第10間%' LIMIT 1",id).meta);
+      check(file.files?.[0]?.url==='/uploads/fd_1' && file.caption==='檔案仍在' && file.fdHead===true &&
+        !file.whisper && !file.original,'file fields did not match the copy policy');
+    };
+    if (!baseline) {
+      // A successful SQL statement can still have written fewer rows.
+      // Never expose a partial room, even through explicit branch creation.
+      db.run(`CREATE TEMP TRIGGER skip_copy BEFORE INSERT ON messages
+        WHEN json_extract(NEW.meta,'$.branchCopy')=1 AND NEW.content LIKE '海風拂過第10間%'
+        BEGIN SELECT RAISE(IGNORE); END`);
+      let short;
+      try { short=await create('note_601'); }
+      finally { db.run("DROP TRIGGER IF EXISTS skip_copy"); }
+      check(short.status===500 && short.data.error &&
+        JSON.stringify(start)===JSON.stringify(counts()),'incomplete branch committed');
+    }
+    const rows=await create('note_601');
+    check(rows.status===200 && rows.data.count===594,'invalid copy boundary '+rows.status+' / '+rows.data.count);
+    checkRoom(rows.data.id,'note_601',594);
+    const get=(id,off)=>db.get(`SELECT content FROM messages WHERE conversation_id=?
+      ORDER BY created_at,rowid LIMIT 1 OFFSET ?`,id,off)?.content;
+    check(get(rows.data.id,0)===text('note_1') && get(rows.data.id,1)===text('note_8') &&
+      get(rows.data.id,593)===original,'tie order changed');
+    await window.__yuwenLocal.flush(); // export reopens the sql.js handle
+    const all=db.all;
+    let across=0;
+    writes=0;
+    db.run=function(sql,...args){
+      if (/INSERT INTO messages\(id,conversation_id,sender,content/i.test(sql)) ++writes;
+      return prior.call(this,sql,...args);
+    };
+    db.all=function(sql,...args){
+      const result=all.call(this,sql,...args);
+      if (result.some(r=>r.id==='note_601')) across+=result.reduce((sum,r)=>sum+(r.content?.length||0),0);
+      return result;
+    };
+    const begin=performance.now();
+    let backup;
+    try { backup=await edit('note_601','更正後'); }
+    finally {db.all=all;db.run=prior;}
+    const ms=Math.round(performance.now()-begin), id=backup.data.branchId;
+    check(backup.status===200 && id && text('note_601')==='更正後','edit did not create backup');
+    checkRoom(id,'note_601',n-7);
+    check(get(id,593)===original && get(id,n-8)===text('note_'+n),'original text changed');
+    const made=counts();
+    const again=await edit('note_601','更正後');
+    check(again.status===200 && JSON.stringify(made)===JSON.stringify(counts()),
+      'retry duplicated the pre-edit backup');
+    let materialized=0;
+    db.all=function(sql,...args){
+      const rows=all.call(this,sql,...args);
+      if(rows.length>100 && rows[0]?.content) materialized+=rows.length;
+      return rows;
+    };
+    let compare;
+    const cmpStart=performance.now();
+    try { compare=await request('conversations/'+cid+'/compare/'+id,null,'GET'); }
+    finally { db.all=all; }
+    const cmp=Math.round(performance.now()-cmpStart);
+    const c=compare.data;
+    check(compare.status===200 && c.common===593 && c.left.total===n-7 && c.right.total===n-7 &&
+      c.left.lines[0].text==='更正後' && c.right.lines[0].text===original,'wrong branch comparison');
+    if (!baseline) {
+      check(writes===Math.ceil((n-7)/512),'unexpected number of insert batches '+writes);
+      check(!across,'loaded entire bodies '+across);
+      check(!materialized,'loaded both histories '+materialized);
+    }
+    check(c.left.lines.length===10 && c.right.lines.length===10,'preview size');
+    const prefix=await request('conversations/'+rows.data.id+'/compare/'+id,null,'GET');
+    check(prefix.data.common===594 && !prefix.data.left.lines.length && prefix.data.right.lines.length===10,
+      'shorter branch is a strict prefix');
+    const same=await request('conversations/'+rows.data.id+'/compare/'+rows.data.id,null,'GET');
+    check(same.data.common===594 && !same.data.left.lines.length && !same.data.right.lines.length,'same branch');
+    check((await request('conversations/'+cid+'/compare/room_16',null,'GET')).status===400,
+      'unrelated room reached preview');
+    return {n,ms,copied:n-7,writes,across,common:c.common,cmp,materialized};
+  },{n,baseline});
+  console.log('Branch edit',JSON.stringify(result));
+}

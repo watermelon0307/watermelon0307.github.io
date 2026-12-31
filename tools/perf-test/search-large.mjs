@@ -41,6 +41,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
     });
     await __yuwenLocal.flush();
   },{cid,variant,mixed});
+  if (process.env.SEARCH_EDITED==='1') return verifyEdits(page,cid,baseline);
   if (['blocked','delivery','offline'].includes(variant)) return verifyFailure(page,cid,variant,baseline);
   if (variant==='stall') return verifyStall(page,cid,baseline);
   if (variant==='focus') return (await import('./search-inbox-prepare.mjs')).verifySearchFocus(page,frame,cid,baseline);
@@ -163,6 +164,100 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
     assert.equal(run.active,false,'discard consumed large pages and query terms');
     assert.ok(run.direct<=1,'do not repeat the worker scan on the UI thread');
   }
+}
+
+// Editing a real message, rechecking a changed block and recording a
+// streaming checkpoint all use the same room and SQLite owner. Compare
+// ordered matches with the original cold path, never just the timing.
+async function verifyEdits(page,cid,baseline) {
+  const results=await page.evaluate(async ({cid,baseline})=>{
+    const db=YWVecMemApp.db, raw=db.raw;
+    const send=Worker.prototype.postMessage, all=db.all;
+    let pages=0,largest=0;
+    const times=[];
+    Worker.prototype.postMessage=function(data,...args){
+      if(data?.buffers && data.bounded) pages+=data.buffers.length;
+      return send.call(this,data,...args);
+    };
+    db.all=function(sql,...args){
+      const rows=all.call(this,sql,...args);
+      largest=Math.max(largest,rows.length);
+      return rows;
+    };
+    async function find(name,q,expected,flags={}) {
+      pages=0;
+      const start=performance.now();
+      const rq=new URLSearchParams({q,indexed:'1',...flags});
+      const req=await fetch('/api/conversations/'+encodeURIComponent(cid)+'/search?'+rq);
+      if(!req.ok) throw Error('lookup '+req.status);
+      const ids=(await req.json()).map(r=>r.id);
+      if (JSON.stringify(ids)!==JSON.stringify(expected))
+        throw Error(name+' hit mismatch '+JSON.stringify(ids));
+      // The digits in the old term occur in several blocks even when
+      // the full term has disappeared. Only recheck those candidate pages.
+      if (name!=='cold' && !baseline && pages>(name==='stale'?8:0)) throw Error(name+' copied '+pages+' pages');
+      times.push({name,pages,ms:Math.round(performance.now()-start)});
+    }
+    try {
+      await find('cold','第1則',['large_1']);
+      const hint=raw.searchBlocks;
+      if (!hint) throw Error('expected a bounded directory');
+      const last='large_100000';
+      largest=0;
+      const start=performance.now();
+      const updated=await fetch('/api/messages/'+last,{
+        method:'PUT',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({text:'一盞藍燈照著紙船'})
+      });
+      if (!updated.ok) throw Error('edit '+updated.status);
+      const edited=await updated.json();
+      if (edited.branchId || edited.id!==last || !edited.meta?.original?.includes('第100000則'))
+        throw Error('unexpected branch or missing original');
+      times.push({name:'edit',rows:largest,ms:Math.round(performance.now()-start)});
+      if (!baseline && (raw.searchBlocks!==hint || largest>512)) throw Error('unnecessary edit scan '+largest);
+      await find('new','紙船',[last]);
+      await find('stale','第100000則',[]);
+      // Additional historical updates on the same page use real bound SQL.
+      const id='large_99995';
+      db.run('UPDATE messages SET content = ?, meta = ? WHERE id = ?','另一盞藍燈',
+        JSON.stringify({sub:'楓樹轉寫',caption:'青色圖說'}),id);
+      await find('tie','藍燈',[last,id]);
+      await find('sub','楓樹轉寫',[id]);
+      await find('caption','青色圖說',[id],{kind:'text'});
+      db.run('UPDATE messages SET meta=? WHERE id=?',JSON.stringify({recalled:true}),id);
+      await find('recalled','另一盞藍燈',[]);
+      await find('old-caption','青色圖說',[],{kind:'text'});
+      if (!baseline && raw.searchBlocks!==hint) throw Error('lost unrelated pages');
+      db.run('UPDATE messages SET content=? WHERE id=?','另一張紙船','large_31555');
+      await find('other-block','紙船',[last,'large_31555']);
+      if (!baseline && raw.searchBlocks!==hint) throw Error('expected two changed blocks');
+      const other=db.get('SELECT id FROM messages WHERE conversation_id<>? LIMIT 1',cid);
+      if (!other) throw Error('expected a different room');
+      db.run('UPDATE messages SET content=? WHERE id=?','隔壁的紙船',other.id);
+      await find('other-room','紙船',[last,'large_31555']);
+      if (!baseline && raw.searchBlocks!==hint) throw Error('lost index during unrelated edit');
+      const stop=Error('abort edit');
+      try {
+        db.tx(()=>{
+          db.run('UPDATE messages SET content=? WHERE id=?','不存在的訊息',last);
+          throw stop;
+        });
+      } catch (error) {
+        if (error!==stop) throw error;
+      }
+      if (raw.searchBlocks) throw Error('rollback retained the edited index');
+      await find('cold','紙船',[last,'large_31555']);
+      db.run("UPDATE messages SET content='new' WHERE id='large_55555'");
+      if (raw.searchBlocks) throw Error('unknown statement kept directory');
+      return times;
+    } finally {
+      Worker.prototype.postMessage=send;
+      db.all=all;
+      raw.chatIndex?.close();
+      raw.searchBlocks?.release();
+    }
+  },{cid,baseline});
+  console.log('Edited search',JSON.stringify(results));
 }
 
 // Open the actual per-room picker, wait for preparation, then look for

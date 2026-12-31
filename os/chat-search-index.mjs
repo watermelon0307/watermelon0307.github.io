@@ -184,9 +184,40 @@ function large(owner,conversation) {
     saved.epoch===owner.chatSearchEpoch;
 }
 
+// A bound edit of one row does not reorder the archive. Erase all
+// information for its original 512-row block and make it a candidate
+// for every term until the directory expires. Actual text, including
+// captions and visibility flags, is always evaluated by the final SQL.
+// Text indexes and in-flight builds still retire on any historical edit.
+function invalidateBlock(owner,conversation,directory,sql,values) {
+  if (!Array.isArray(values) || !sql || sql.length>512 || owner.inTx ||
+      !owner.db?.prepare || owner.searchClosed || owner.db.getRowsModified?.()!==1) return false;
+  const match=/^UPDATE\s+messages\s+SET\s+(?:content\s*=\s*\?(\s*,\s*meta\s*=\s*\?)?|meta\s*=\s*\?)\s+WHERE\s+id\s*=\s*\?\s*;?$/i.exec(sql.trim());
+  if (!match || values.length!==(match[1]?3:2)) return false;
+  const id=values.at(-1);
+  if (typeof id!=='string' || !id || id.length>256 || id.includes('\0')) return false;
+  const blocks=globalThis.WarmthSearch?.blocks;
+  if (blocks?.format!==1 || blocks.BLOCK!==512 || blocks.WORDS!==1024) return false;
+  // The write has already finished. Limit this to a single primary-key
+  // lookup, without loading the message itself or re-entering write hooks.
+  const stmt=owner.db.prepare('SELECT rowid FROM messages WHERE id=? AND conversation_id=?');
+  try {
+    stmt.bind([id,conversation]);
+    if (!stmt.step()) return true;
+    const [pos]=stmt.get();
+    if (!Number.isSafeInteger(pos) || pos<directory.lo || pos>directory.hi) return false;
+    const at=Math.floor((pos-directory.lo)/blocks.BLOCK)*blocks.WORDS;
+    if (at+blocks.WORDS>directory.bits.length) return false;
+    directory.bits.fill(0xffffffff,at,at+blocks.WORDS);
+    return true;
+  } finally {
+    stmt.free();
+  }
+}
+
 // Retain at most one directory. Neither text, query strings nor result IDs
 // survive a large scan. Directory bytes are private to this owner and released
-// on edits, replacement, logout, backgrounding or expiry (whichever is first).
+// on unknown writes, replacement, logout, backgrounding or expiry.
 function rememberBlocks(owner,conversation,directory,range,signal) {
   if (signal?.aborted || !range || directory?.lo!==range.lo || directory.hi!==range.hi ||
       globalThis.navigator?.deviceMemory<=2 || globalThis.WarmthFluid?.policy?.preload===false ||
@@ -216,7 +247,8 @@ function rememberBlocks(owner,conversation,directory,range,signal) {
   owner.searchBlocks={
     release,claim,
     write(sql,values) {
-      if (hint.revision+1!==owner.messageRevision || !hint.tail?.noteWrite(sql,values)) {
+      if (hint.revision+1!==owner.messageRevision || !hint.tail ||
+          (!hint.tail.noteWrite(sql,values) && !invalidateBlock(owner,conversation,directory,sql,values))) {
         release();
         return;
       }

@@ -1007,10 +1007,14 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       },0);
     }
     let inboxRoster = null, rosterTimer = 0, rosterDirty = false, retiredInbox = false;
+    let branchStage = 0, lastQuickSave=null, lastQuickTimer;
     let groupsTimer, groupsRead, groupsDirty=false, groupsLoading=false, preempted=false;
     W.onVisibility(on=>{
       if (!on) cancelPicture?.();
       if (!on && affVisible) {
+        ++branchStage;
+        clearTimeout(lastQuickTimer);
+        lastQuickSave=null;
         groupsDirty=true;
         cancelGroups();
       }
@@ -1800,7 +1804,60 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // 已經開著同一段聊天就不再開一次（再開會把你正在打的字清掉；從角色設定回聊天時，晚到的「打開這段聊天」常會撞上）
     inst.__openConv = function (id) { var k = keyOfConv[id]; if (!k) return false; if (!(inst.state.view === 'chat' && inst.state.who === k)) inst.openChat(k); return true; };
     // 微信風格（wx.js）用：真的對話、角色與對應表
-    inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, reload: function () { return load(); } };
+    // The quick-save command and the long-press menu write through one
+    // per-room flight. A confirmed write survives navigation; its UI does not.
+    const branchWrites=new Set();
+    async function saveBranch(who, messageId, title, open) {
+      const id=convOf[who]?.id;
+      if (!id || !messageId || retiredInbox || !W.isCurrentProfile() || inst.__viewingConv()!==id) return;
+      const announce=text=>typeof inst.flash==='function' ? inst.flash(text) : W.toast(text);
+      if (branchWrites.has(id)) { announce('這段對話正在儲存中'); return; }
+      const step=inst.__xmApi?.roomTurn(), stage=branchStage;
+      const here=()=>!retiredInbox && W.isCurrentProfile() && affVisible && stage===branchStage &&
+        inst.__viewingConv()===id && (step==null || inst.__xmApi?.roomTurn()===step);
+      // The second click of a double tap can land after a small room
+      // already finished. Only suppress the exact same quick save in
+      // this visit. A new title, a new message or a retry still works.
+      if (!open && lastQuickSave?.id===id && lastQuickSave.step===step &&
+          lastQuickSave.title===title && lastQuickSave.messageId===messageId &&
+          performance.now()<lastQuickSave.until) {
+        announce('剛剛已儲存這份對話');
+        return;
+      }
+      let saved=false;
+      branchWrites.add(id);
+      try {
+        announce('正在儲存分支…');
+        const result=await W.api('/api/conversations/'+encodeURIComponent(id)+'/branches',
+          {method:'POST',body:{title,messageId}});
+        saved=true;
+        if (retiredInbox || !W.isCurrentProfile()) return;
+        if (!affVisible) { queueInbox(); return; }
+        // The write has committed. A read error must not invite a second copy.
+        try {
+          await inst.__live.reload();
+          if (!here()) return;
+          if (open && !inst.__xmApi?.sheet() && !inst.__openConv(result.id)) {
+            announce('分支已儲存，請重新整理清單');
+            return;
+          }
+          announce(open ? '已建立分支 · '+result.count+' 則文字' :
+            '存好了「'+title+'」，'+result.count+' 則文字。在世界線裡打開');
+        } catch {
+          if (here()) announce('分支已儲存，請重新整理清單');
+        }
+      } catch (error) {
+        if (here()) announce('無法儲存分支，'+(error?.message || '請重試。'));
+      } finally {
+        branchWrites.delete(id);
+        if (saved && !open && here()) {
+          clearTimeout(lastQuickTimer);
+          lastQuickSave={id,step,title,messageId,until:performance.now()+450};
+          lastQuickTimer=setTimeout(()=>{lastQuickSave=null;},450);
+        }
+      }
+    }
+    inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, saveBranch, reload: function () { return load(); } };
     // 親情線的角色（data.familyLock，例如大肥魚）：聊天室頂端好感度的等級名稱用親情版；原本那組的「心動／摯愛」是戀愛向
     var LV_LOVE = inst.LV, LV_KIN = ['初識', '熟悉', '親近', '信任', '依賴', '家人'];
     try {

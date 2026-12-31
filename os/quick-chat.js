@@ -759,8 +759,8 @@
       for (var i = th.length - 1; i >= 0 && !m; i--) if (/^m_/.test(String(th[i].sid || '')) && String(th[i].text || '').trim() && !th[i].recalled) m = th[i];
       if (!c || !m) { flash('還沒有可以存的對話'); return; }
       var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }, t = Q.cut(name || '存檔 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()), 48);
-      flash('正在存…');
-      api('/api/conversations/' + encodeURIComponent(c.id) + '/branches', { method: 'POST', body: { title: t, messageId: m.sid } }).then(function (r) { flash('存好了「' + t + '」，' + r.count + ' 則文字。在世界線裡打開'); return inst.__live.reload(); }).catch(function (e) { flash('沒有存成功：' + e.message); });
+      if (!inst.__live?.saveBranch) { flash('聊天元件尚未就緒，請重新開啟聊天'); return; }
+      inst.__live.saveBranch(who,m.sid,t,false);
     }
     function menuRun(k, m) { if (!inst.__xmRun) { flash('還在載入，等一下再試'); return; } var who = S().who; inst.__xmRun(k, null, who, m, m && m.sid, m && m.text || '', chOf(who)); }
 

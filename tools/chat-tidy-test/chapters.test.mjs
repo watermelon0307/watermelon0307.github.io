@@ -76,6 +76,8 @@ function world(){
     zA:(db,i)=>{const r=db.get('SELECT * FROM characters WHERE id=?',i);return r?{id:r.id,name:r.name,data:JSON.parse(r.data)}:null;},
     Xn:(db,i)=>{const r=db.get('SELECT * FROM conversations WHERE id=?',i);return r?{id:r.id,type:r.type,title:r.title,members:JSON.parse(r.members),settings:JSON.parse(r.settings)}:null;}};
   ctx.globalThis=ctx; vm.runInNewContext(code,ctx);
+  raw.function('yw_branch_id',()=>ctx.Ze('m_'));
+  raw.function('yw_branch_meta',(meta,time)=>JSON.stringify({noMem:time,branchCopy:true,...ctx.ywFdCarry(meta)}));
   const db=Object.assign(new ctx.X.Store(),{raw}); db.migrate(); db.migrate();
   let clock=1e9;
   const model={name:'fake',reply:'{"title":"那幾天","summary":"阿宇和小雪聊了很多。"}',async stream(q){asked.push(q);if(model.fail)throw Error(model.fail);return typeof model.reply==='function'?model.reply(q,asked.length):model.reply;}};
@@ -198,8 +200,8 @@ await ok('刪除聊天：章節一起清、封檔線歸零；選「保留 TA 記
 });
 await ok('分支：章節帶一份過去，原本那邊不動，分支裡再封接著算',async()=>{
   const w=world(); await w.call('POST','main/chapters',{to:'m4',title:'一',summary:'一。'}); await w.call('POST','main/chapters',{to:'m6',title:'二',summary:'二。'});
-  const from=w.conv('main'), rows=w.ywBranchRows(w.db,from,'m9'), id=w.ywSaveBranch(w.e,from,rows,'m9','另一條');
-  assert.deepEqual(rows.map(r=>r.id),['m7','m8','m9']); assert.deepEqual(w.live(id).map(c=>[c.no,c.title,c.carried]),[[1,'一',true],[2,'二',true]]); assert.match(C.note(w.e,w.D,w.conv(id)),/第 2 章「二」/);
+  const from=w.conv('main'), rows=w.ywBranchRows(w.db,from,'m9','copy'), id=w.ywSaveBranch(w.e,from,rows,'m9','另一條');
+  assert.deepEqual(Array.from(rows.ids,pos=>w.db.get('SELECT id FROM messages WHERE rowid=?',pos).id),['m7','m8','m9']); assert.deepEqual(w.live(id).map(c=>[c.no,c.title,c.carried]),[[1,'一',true],[2,'二',true]]); assert.match(C.note(w.e,w.D,w.conv(id)),/第 2 章「二」/);
   const last=w.db.get('SELECT id FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 1',id).id, r=await w.call('POST',id+'/chapters',{to:last,title:'三',summary:'三。'});
   assert.deepEqual(r.chapters.map(c=>[c.no,c.n,c.carried]),[[1,4,true],[2,2,true],[3,3,false]]); w.ywUnseal(w.e,id,{all:true}); assert.equal(w.live(id).length,2,'帶過來的不會跟著解開'); assert.equal(w.live('main').length,2);
 });

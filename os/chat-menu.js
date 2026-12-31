@@ -564,10 +564,13 @@
         const target=rows[Number(btn.dataset.index)];
         if (!target||convOf(who)?.id!==current.id||inst.state.who!==who) return;
         if(action==='compare'){
+          if (btn.disabled) return;
           btn.disabled=true;
+          btn.textContent='比較中…';
           try{
-            const result=await api('/api/conversations/'+encodeURIComponent(current.id)+'/compare/'+encodeURIComponent(target.id));
-            if(sheet!==panel||inst.state.who!==who)return;
+            const result=await api('/api/conversations/'+encodeURIComponent(current.id)+'/compare/'+encodeURIComponent(target.id),
+              {signal:roomSignal()});
+            if (sheet!==panel || inst.state.who!==who || convOf(who)?.id!==current.id) return;
             const {common,left,right}=result;
             function column(title,part){
               return '<section><b>'+esc(title)+' · '+part.total+' 則</b>'+
@@ -578,7 +581,12 @@
               '<p>只比較可見文字，各顯示差異起點後最多 10 則。</p><div class="xm-compare">'+
               column(current.title,left)+column(target.title,right)+'</div><button class="xm-btn" data-xm="return">返回分支管理</button>',
               '分支比較',()=>manageBranches(who));
-          }catch(err){btn.disabled=false;flash(err.message);}
+          } catch(err) {
+            if (sheet!==panel || inst.state.who!==who || convOf(who)?.id!==current.id) return;
+            btn.disabled=false;
+            btn.textContent='比較';
+            flash(err.message);
+          }
           return;
         }
         if(action==='switch'){
@@ -602,16 +610,11 @@
       if(k==='branches')return manageBranches(who);
       var mid = sid ? encodeURIComponent(sid) : '';
       if (k === 'branch') {
-        var source = convOf(who);
         var name = prompt('分支名稱（最多 48 字）\n複製封存線後到此處的可見文字，保留原對話。共用角色記憶，副本不重複納入記憶。');
         if (!name?.trim()) return;
         closeSheet();
-        api('/api/conversations/'+encodeURIComponent(source.id)+'/branches',{method:'POST',body:{title:name,messageId:sid}})
-          .then(async function (result) {
-            await live().reload();
-            if (inst.state.who===who) inst.__openConv(result.id);
-            flash('已建立分支 · '+result.count+' 則文字');
-          }).catch(function (err) { flash(err.message); });
+        if (!live()?.saveBranch) { flash('聊天元件尚未就緒，請重新開啟聊天'); return; }
+        live().saveBranch(who,sid,name.trim(),true);
         return;
       }
       if (k === 'react') {
@@ -743,19 +746,24 @@
           if (!t && !m.files) { flash('內容不能是空的'); return; }
           var body = { text: t };
           if (wEl) body.whisper = String(wEl.value || '').replace(/\s+/g, ' ').trim();
+          const visit=roomTurn;
           button.disabled=true;
           button.textContent='儲存中…';
           const fields=el.querySelectorAll('textarea');
           fields.forEach(field=>field.readOnly=true);
           api('/api/messages/' + mid, { method: 'PUT', body: body }).then(function (saved) {
+            if (W.isCurrentProfile?.()===false) return;
+            if (typeof saved?.branchId==='string')
+              live()?.reload().catch(()=>{ if(visit===roomTurn)flash('分支已儲存，請重新整理清單'); });
+            if (visit!==roomTurn) return;
             if(sheet===el)closeSheet();
             if (saved?.branchId) {
               flash('已編輯，原對話已保存在「編輯前」分支');
-              live().reload().catch(()=>flash('分支已儲存，請重新整理清單'));
               return;
             }
             flash(wEl && !body.whisper && wh ? '已編輯，悄悄話拿掉了' : '已編輯');
           }, function (err) {
+            if (visit!==roomTurn || W.isCurrentProfile?.()===false) return;
             if(sheet!==el){flash('編輯未儲存');return;}
             fields.forEach(field=>field.readOnly=false);
             button.disabled=false;
