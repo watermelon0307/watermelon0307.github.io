@@ -6,6 +6,8 @@
   const get=()=>window.YWCall;
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const paths={
+    search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+    next:'<path d="m9 6 6 6-6 6"/>',back:'<path d="m15 6-6 6 6 6"/>',
     display:'<rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8m-4-4v4m0-8V7m-3 3 3-3 3 3"/>',
     sound:'<path d="M11 4 5 9H2v6h3l6 5V4zM15 8a5.5 5.5 0 0 1 0 8M18 5a9.8 9.8 0 0 1 0 14"/>',
     mute:'<path d="M11 4 5 9H2v6h3l6 5V4zM16 9l6 6m0-6-6 6"/>',
@@ -129,7 +131,7 @@
     stopSolo();
     clearInterval(view?.meter);
     view?.pack?.ctrl?.abort();view?.turn?.ctrl?.abort();view?.wide?.ctrl?.abort();view?.sound?.ctrl?.abort();
-    view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();view?.diction?.();
+    view?.languageBack?.(false);view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();view?.diction?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
     node.close?.();node.remove();
@@ -344,16 +346,101 @@
     h+=block(stack('<label for="wcp-wake">指定喚醒詞</label><input type="text" id="wcp-wake" autocomplete="off" maxlength="20" data-pref="wake" value="'+esc(p.wake)+'" placeholder="選填"><small>設定後，叫到喚醒詞或角色名字才回覆。暫停與繼續指令始終有效。</small>'));
     return h+packPage(view,"turn")+packPage(view,"sound")+note("依轉錄、裝置和可取得的聲音線索判斷，無法保證分離所有背景人聲。沒有建立聲紋。")+button("reset","恢復感知預設","reset");
   }
+  const autoListen=()=>view.engine==="device"?"沿用上一輪":"自動偵測";
+  function chooseLocale(key,heading,hint=""){
+    const id=view.p[key],value=id?L().name(id):autoListen();
+    return '<button type="button" class="wcp-row wcp-locale" data-locale="'+key+'" data-title="'+heading+'">'+
+      lead(heading,hint)+'<span>'+esc(value)+icon("next",17)+'</span></button>';
+  }
+  // One list, on demand. Keep the parent sheet (including pending settings)
+  // mounted and restore its focus/scroll when a locale is picked or cancelled.
+  function languages(trigger){
+    const v=view,root=panel,l=L(),key=trigger.dataset.locale;
+    const value=v.p[key],listen=key==="listen",body=root.querySelector(".wcp-body");
+    const scroll=body.scrollTop,menu=document.createElement("div");
+    menu.className="wcp-languages";
+    menu.innerHTML='<div class="wcp-title"><button type="button" aria-label="返回語言設定">'+icon("back")+
+      '</button><div><h2 id="wcp-language">'+esc(trigger.dataset.title)+'</h2></div><output aria-live="polite"></output></div>'+
+      '<label>'+icon("search",19)+'<input type="search" aria-label="搜尋語言或代碼" placeholder="搜尋語言、方言或代碼" autocomplete="off" spellcheck="false" maxlength="64"></label>'+
+      '<div class="wcp-body"></div>';
+    const list=menu.querySelector(".wcp-body"),query=menu.querySelector("input"),total=menu.querySelector("output");
+    const common=[...new Set([value,"zh-TW","ja-JP","en-US","yue-HK","ko-KR","nan-TW","zh-CN"])].filter(Boolean);
+    function row(id){
+      const selected=value===id;
+      return '<button type="button" class="wcp-row" data-language="'+esc(id)+'" aria-pressed="'+selected+'">'+
+        '<b>'+esc(id?l.name(id):autoListen())+'</b><small>'+esc(id)+'</small>'+(selected?icon("tick",19):"")+'</button>';
+    }
+    function render(){
+      const text=query.value.trim(),ids=l.findLanguages(text);
+      const auto=listen&&(!text||autoListen().includes(text)||/^auto$/i.test(text));
+      const n=ids.length+Number(auto);
+      total.textContent=n+" 項";
+      list.innerHTML=text?(n?block((auto?row(""):"")+ids.map(row).join("")):
+        '<p class="wcp-empty">找不到符合的語言</p>'):
+        (auto?block(row("")):"")+title("常用語言")+block(common.map(row).join(""))+
+        title("其他語言與方言")+block(ids.filter(id=>!common.includes(id)).map(row).join(""));
+      list.scrollTop=0;
+    }
+    const vp=window.visualViewport;
+    function fit(){
+      if(!vp)return;
+      // Mobile keyboards can cover a fixed bottom sheet without changing dvh.
+      const lift=Math.max(0,window.innerHeight-vp.height-vp.offsetTop);
+      root.style.setProperty("--wcp-lift",lift>80&&vp.scale===1?lift+"px":"0px");
+      root.style.setProperty("--wcp-room",vp.scale===1?Math.floor(vp.height)+"px":"100dvh");
+    }
+    function dismiss(redraw=true){
+      vp?.removeEventListener("resize",fit);
+      vp?.removeEventListener("scroll",fit);
+      root.style.removeProperty("--wcp-lift");root.style.removeProperty("--wcp-room");
+      menu.remove();v.languageBack=null;
+      root.classList.remove("is-language");root.setAttribute("aria-labelledby","wcp-title");
+      if(!redraw||v!==view)return;
+      draw();
+      body.scrollTop=scroll;
+      body.querySelector("[data-locale="+key+"]")?.focus({preventScroll:true});
+    }
+    v.languageBack=dismiss;
+    root.classList.add("is-language");root.setAttribute("aria-labelledby","wcp-language");
+    root.append(menu);
+    menu.querySelector("button").onclick=()=>dismiss();
+    menu.onclick=e=>e.stopPropagation();
+    list.onclick=e=>{
+      if(v!==view||!current())return close();
+      const button=e.target.closest("[data-language]");
+      if(!button)return;
+      const id=button.dataset.language;
+      if((listen&&!id||Object.hasOwn(l.catalogue,id))&&id!==value)change(key,id);
+      dismiss();
+    };
+    query.oninput=render;
+    menu.onkeydown=e=>{
+      if(e.isComposing)return;
+      if(e.key==="Enter"&&e.target===query&&query.value.trim()){
+        e.preventDefault();list.querySelector("button")?.click();return;
+      }
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+        const choices=[query,...list.querySelectorAll("button")],i=choices.indexOf(e.target);
+        if(i<0)return;
+        e.preventDefault();
+        choices[i+(e.key==="ArrowDown"?1:-1)]?.focus();
+      }
+    };
+    vp?.addEventListener("resize",fit);
+    vp?.addEventListener("scroll",fit);
+    fit();render();
+    (matchMedia("(pointer:coarse)").matches?menu.querySelector("button"):query).focus({preventScroll:true});
+  }
   function languagePage() {
-    const p=view.p,l=L(),list=l.catalogue;
-    let h=block(choose("listen","聆聽語言",{"":view.engine==="device"?"沿用上一輪":"自動偵測",...list},p.listen,view.engine==="device"?"本機辨識每次啟動聆聽一種語言":null)+
+    const p=view.p,l=L();
+    let h=block(chooseLocale("listen","聆聽語言",view.engine==="device"?"本機辨識每次啟動聆聽一種語言":null)+
       choose("mode","回覆模式",l.modes,p.mode,p.mode==="auto"?"自動跟隨":null)+
-      choose("target",l.needsTarget(p.mode)||!p.follow?"回覆語言":"備援語言",list,p.target)+
-      (["bilingual","tri"].includes(p.mode)?choose("second","第二語言",list,p.second):"")+
-      (p.mode==="tri"?choose("third","第三語言",list,p.third):"")+
+      chooseLocale("target",l.needsTarget(p.mode)||!p.follow?"回覆語言":"備援語言")+
+      (["bilingual","tri"].includes(p.mode)?chooseLocale("second","第二語言"):"")+
+      (p.mode==="tri"?chooseLocale("third","第三語言"):"")+
       stack('<small>'+esc(l.modes[p.mode][1])+'</small>'));
     h+=title("即時字幕")+block(seg("captions","顯示方式",{original:"原文",translated:"翻譯",both:"雙語"},p.captions)+
-      (p.captions!=="original"?choose("subtitle","翻譯語言",list,p.subtitle,p.localCaptions||view.engine==="moss"?"使用已安裝的語言包":"翻譯會使用模型額度")+
+      (p.captions!=="original"?chooseLocale("subtitle","翻譯語言",p.localCaptions||view.engine==="moss"?"使用已安裝的語言包":"翻譯會使用模型額度")+
         check("localCaptions","只在裝置翻譯字幕","僅限角色通話字幕。缺少語言包時顯示原文。"):""));
     h+=button("study","通話複習卡","book");
     h+=title("語言切換")+block(
@@ -952,7 +1039,7 @@
     return h+button("reset","恢復演唱預設","reset");
   }
   function draw(reset=false) {
-    if (!panel||!view) return;
+    if (!panel||!view||view.languageBack) return;
     stopSolo();
     const tab=view.tab;
     for(const b of panel.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed",b.dataset.tab===tab);
@@ -1143,6 +1230,7 @@
     if (!current()) return close();
     const d=b.dataset;
     say("");
+    if(d.locale)return languages(b);
     if(d.audition)return audition(d.audition);
     if(d.side) {
       if(view.solo?.switchMix(d.side))chooseMix(d.side);
@@ -1261,11 +1349,14 @@
         node.querySelectorAll("[data-case]").forEach(b=>b.setAttribute("aria-pressed",view.sample===cases[+b.dataset.case][1]));
       }
     });
-    node.addEventListener("cancel",ev=>{ev.preventDefault();close();});
+    node.addEventListener("cancel",ev=>{
+      ev.preventDefault();
+      if(view?.languageBack)view.languageBack();else close();
+    });
     node.addEventListener("pointerdown",ev=>{
       if (ev.target!==node) return;
       const r=node.getBoundingClientRect();
-      if (ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom) close();
+      if (ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom) {if(view?.languageBack)view.languageBack();else close();}
     });
     const grip=node.firstElementChild;
     let start;

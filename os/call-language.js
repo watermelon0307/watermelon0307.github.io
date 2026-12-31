@@ -52,6 +52,55 @@
     const label=String(s||"").trim().toLowerCase().replaceAll("_","-");
     return lookup.get(label)||(/^[a-z]{2,3}-[a-z]{2,4}(-[a-z]{2})?$/.test(label) ? lookup.get(root(label)) : "")||"";
   }
+  // The large preference list is only indexed when explicitly searched.
+  // Keep names for UI discovery independent from speech/command parsing.
+  let searchIndex;
+  const foldName=value=>String(value).toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g,"").replace(/[\p{P}\s]+/gu,"");
+  function findLanguages(input){
+    const query=foldName(String(input??"").slice(0,64));
+    if(!query)return ids.slice();
+    // An exact BCP 47 primary subtag is more useful than arbitrary
+    // substrings in translations (e.g. "ja" also occurs in Punjabi).
+    if(/^[a-z]{2,3}$/.test(query)){
+      const family=ids.filter(id=>root(id)===query);
+      if(family.length)return family;
+    }
+    if(!searchIndex){
+      const names=new Map(ids.map(id=>[id,[id,catalogue[id]]]));
+      for(const [label,id] of lookup)names.get(id)?.push(label);
+      for(const code of ["en","zh-Hans","ja"]){
+        try{
+          const labels=new Intl.DisplayNames([code],{type:"language",fallback:"none"});
+          for(const [id,rows] of names){
+            const label=labels.of(id.split("-x-")[0]);
+            if(label)rows.push(label);
+          }
+        }catch{} // The catalogue and local aliases work without CLDR data.
+      }
+      const extra={zh:"中文 华语 華語",yue:"粵語 粤语 廣東話 广东话 Cantonese",nan:"台語 臺語 閩南語 台语 闽南语",
+        hak:"客家語 客語 客家话",ja:"日本語 にほんご 日語 日文",ko:"한국어 한국말 韓文 韩文",
+        en:"English 英文 英語",fr:"Français 法文",de:"Deutsch 德文",pt:"Português 葡文",es:"Español 西文",
+        it:"Italiano",ru:"Русский",ar:"العربية",th:"ภาษาไทย",vi:"TiếngViệt",hi:"हिन्दी"};
+      const dialects={"ja-x-kansai":"関西弁 Kansai 关西腔","ja-x-hakata":"博多弁 Hakata",
+        "ja-x-kyoto":"京ことば 京都弁 Kyoto","ko-x-busan":"부산말 Busan 釜山话",
+        "nan-x-teochew":"Teochew 潮州话","zh-x-sichuan":"四川話 四川话 重庆话 Sichuan",
+        "zh-x-dongbei":"东北话 Dongbei","wuu-CN":"上海話 上海话 Wu Shanghainese"};
+      for(const [id,label] of Object.entries(dialects))names.get(id)?.push(...label.split(" "));
+      searchIndex=ids.map(id=>{
+        const keys=names.get(id);
+        if(extra[root(id)])keys.push(...extra[root(id)].split(" "));
+        return [id,keys.map(foldName)];
+      });
+    }
+    const exact=[],prefix=[],other=[];
+    for(const [id,names] of searchIndex){
+      if(names.includes(query))exact.push(id);
+      else if(names.some(t=>t.startsWith(query)))prefix.push(id);
+      else if(names.some(t=>t.includes(query)))other.push(id);
+    }
+    return exact.concat(prefix,other);
+  }
   function name(id) {
     return catalogue[locale(id)]||"自動跟隨";
   }
@@ -668,6 +717,6 @@
     try { return await Promise.race([translate(),cancelled]); }
     finally { clearTimeout(timer);parent?.removeEventListener("abort",close); }
   }
-  window.WarmthPolyglot=Object.freeze({catalogue,addressedBody,compactSpeech,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,textReader,
+  window.WarmthPolyglot=Object.freeze({catalogue,findLanguages,addressedBody,compactSpeech,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,textReader,
     voiceLocale,deviceVoice,compatibility,ability,modes,needsTarget:m=>targetModes.has(m)||m==="native"});
 })();

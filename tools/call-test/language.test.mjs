@@ -226,3 +226,22 @@ for(const text of [
   "Spiegami come si dice parla in cinese.", "A palavra é português.", "การพูดเป็นภาษาอังกฤษ"
 ])assert.equal(L.command(text),"",text);
 console.log("✓ Thirteen more local command languages. Whole direct requests only, including restore and session locks.");
+
+// A search never becomes a voice command or changes the live router.
+{
+  const all=L.findLanguages("");
+  assert.equal(all.length,Object.keys(L.catalogue).length);
+  for(const id of all)assert.ok(L.findLanguages(id).includes(id));
+  for(const [q,id] of [["粵語","yue-HK"],["广东话","yue-HK"],["臺語","nan-TW"],["関西","ja-x-kansai"],
+    ["日本語","ja-JP"],["JA_jp","ja-JP"],["english","en-US"],["한국어","ko-KR"],["Français","fr-FR"],
+    ["francais","fr-FR"],["Español","es-ES"],["العربية","ar-SA"],["博多","ja-x-hakata"]]){
+    assert.equal(L.findLanguages(q)[0],id,q);
+  }
+  assert.equal(L.findLanguages("no-language-xyz").length,0);
+  for(const q of ["ja","ko","zh","en","nan","yue"])
+    assert.deepEqual(L.findLanguages(q),all.filter(id=>id.startsWith(q+"-")));
+  const stub={Intl:{}};stub.window=stub;
+  runInNewContext(readFileSync(new URL('../../os/call-language.js',import.meta.url),'utf8'),stub);
+  assert.equal(stub.WarmthPolyglot.findLanguages("英文")[0],"en-US");
+  console.log("✓ Search by code, dialect, script and alias with optional local display names.");
+}
