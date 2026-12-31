@@ -56,6 +56,7 @@
   }
   function arrange(score,p) {
     const tick=30/p.bpm,voices=[[],[],[]],lines=[],events=[];
+    const syllable=({round:"嗚",open:"啊"})[p.humColor];
     for (const n of score.notes) {
       const bar=Math.floor(n.tick/8),start=n.tick*tick;
       const breath=(n.tick+n.duration)%8===0;
@@ -64,7 +65,7 @@
       if(!lines[bar]) lines[bar]={start,text:"",end:0};
       const line=lines[bar];
       events.push({line:bar,k:line.text.length,start,dur});
-      line.text+=(answer||n.rests&1||!n.strength||!p.lead)?"·":line.text.length?"唔":"嗯";line.end=start+dur;
+      line.text+=(answer||n.rests&1||!n.strength||!p.lead)?"·":syllable||(line.text.length?"唔":"嗯");line.end=start+dur;
       const add=(i,pitch,level,offset=0)=>{
         if(!level||n.rests&(1<<i)||!n.strength)return;
         const key=pitch+p.shift;
@@ -79,23 +80,57 @@
     }
     return {voices,timeline:{lines,events,total:32*tick+.2,sync:"beat"}};
   }
+  // Additive source/filter hum. Interpolate from a closed nasal onset
+  // into a vowel's resonances. No sample, pitch trace, voiceprint or
+  // singer is loaded. Limit the upper partial for glide and vibrato.
+  function resonances(from,to,color,channel) {
+    const count=limit(Math.floor(10400/Math.max(from,to)),1,14);
+    const closed=new Float32Array(count+1),change=new Float32Array(count+1);
+    const scale=channel===1?.94:1.03;
+    const bell=(f,center,width)=>1/(1+((f-center*scale)/width)**2);
+    const amount=color==="open"?1:color==="round"?.65:.38;
+    let sum=0;
+    for(let h=2;h<=count;h++) {
+      const f=to*h;
+      const tone=(1.05+amount*.24)*h**-1.52;
+      // A notch over the low oral cavity and a broad upper nasal peak.
+      const nasal=(.42+1.1*bell(f,295,100)+1.3*bell(f,1130,196)+.84*bell(f,2440,233))*
+        (1-.69*bell(f,675,160));
+      const open=color==="open"?.55+2.25*bell(f,765,141)+1.88*bell(f,1280,135)+1.35*bell(f,2770,181):
+        color==="round"?.52+1.83*bell(f,385,116)+1.94*bell(f,890,154)+.85*bell(f,2350,196):
+        .45+1.4*bell(f,336,110)+1.36*bell(f,1050,180)+.76*bell(f,2450,213);
+      // Avoid an octave jump when the second harmonic happens to land
+      // right on a vowel peak, particularly on transposed high notes.
+      const ceiling=(color==="open"?.55:.33)*(2/h);
+      const gain=Math.min(ceiling,tone*open);
+      closed[h]=Math.min(ceiling,tone*nasal);
+      change[h]=gain-closed[h];
+      sum+=gain*gain;
+    }
+    return {count,closed,change,gain:1/Math.sqrt(1+.68*sum)};
+  }
   function voice(mix,part,channel,p,seed) {
-    let phase=0,lastPitch=0,noise=0;
+    let phase=0,lastPitch=0,noise=0,airLow=0,lastEnd=-1;
     const rand=random(seed^((channel+2)*91));
     const tone={natural:1,soft:.62,bright:1.23,ballad:.88,bold:1.57}[p.singStyle]||1;
     const expression=p.feeling/100,air=p.breath/100;
     const speed=5.05+rand()*.71,extent=.00022*p.vibrato;
     const pad=channel===2;
+    const color=channel?p.harmonyColor:p.humColor;
     for(const n of part) {
       const a=Math.round(n.start*rate),b=Math.round((n.start+n.dur)*rate);
       const glide=pad?0:Math.min(.069,n.dur*.19);
       const target=n.f*(channel===1?.998:1);
-      const from=lastPitch||target*.975;
+      const legato=n.start-lastEnd<.08;
+      const from=legato&&lastPitch?lastPitch:target*.975;
+      lastEnd=n.start+n.dur;
+      const tract=!pad&&resonances(from,target,color,channel);
+      const attack=legato?.016:.037;
       const gain=(pad?.21:channel?.31:.47)*n.vel/100;
       const motion=rand()*tau;
       for(let i=a;i<b;i++) {
         const t=(i-a)/rate,x=t/n.dur;
-        const envelope=fade(t/(pad?.009:.033))*fade((b-i)/rate/(pad?.045:.041));
+        const envelope=fade(t/(pad?.009:attack))*fade((b-i)/rate/(pad?.045:.029));
         let f=target,body;
         if (pad) {
           phase+=tau*f/rate;
@@ -104,10 +139,20 @@
           if (t<glide) f=from+(target-from)*fade(t/glide);
           f*=1+extent*fade((t-.041)/.168)*Math.sin(tau*speed*t+motion);
           phase+=tau*f/rate;
-          const s=Math.sin(phase),bright=tone*(.79+.17*Math.sin(3.2*x)-.12*x);
-          const harmonic=.27*Math.sin(2*phase+.32)+.14*Math.sin(3*phase+.22)+.057*Math.sin(5*phase)+.021*Math.sin(7*phase);
-          noise+=.31*((2*rand()-1)-noise);
-          body=(s+bright*harmonic+air*noise*(.075+.51*Math.exp(-t*19)))*
+          const s=Math.sin(phase),c=2*Math.cos(phase);
+          const open=fade(t/(legato?.052:.105))*fade((1-x)*5);
+          let prev=0,current=s,harmonic=0;
+          // sin(k*t) = 2*cos(t)*sin((k-1)*t) - sin((k-2)*t)
+          for(let h=2;h<=tract.count;h++) {
+            const next=c*current-prev;
+            harmonic+=next*(tract.closed[h]+open*tract.change[h]);
+            prev=current;current=next;
+          }
+          noise+=.39*((2*rand()-1)-noise);
+          airLow+=.18*(noise-airLow);
+          const bright=tone*(.75+.24*open-.16*x);
+          const airFlow=air*(noise-airLow)*(.082+(legato?.15:.56)*Math.exp(-t*17));
+          body=((s+bright*harmonic)*tract.gain+airFlow)*
             (1+expression*(.17*Math.sin(Math.PI*x)-.19*x));
         }
         mix[i]+=envelope*gain*body;

@@ -12,12 +12,13 @@
   const modes={hum:"本機哼唱",song:"原創歌曲",voice:"授權清唱"};
   const languages={"":"跟隨回覆","zh-TW":"台灣華語","zh-CN":"普通話","ja-JP":"日語","ko-KR":"韓語","en-US":"英語",
     "yue-HK":"粵語","nan-TW":"台語","es-ES":"西班牙語","fr-FR":"法語","de-DE":"德語"};
+  const colors={nasal:"嗯 · 鼻音",round:"嗚 · 圓唇",open:"啊 · 開口"};
   const styles={natural:"自然",soft:"柔和",bright:"活潑",ballad:"抒情",bold:"有力"};
   const genres={pop:"流行",jpop:"J-POP",folk:"民謠",acoustic:"木吉他",piano:"鋼琴",rock:"搖滾",electronic:"電子",jazz:"爵士",lofi:"Lo-fi"};
   const defaults=Object.freeze({
     singMode:"hum",songLanguage:"",singStyle:"natural",genre:"pop",
     bpm:90,shift:0,vibrato:45,breath:30,feeling:75,backing:0,harmony:0,lead:85,room:15,
-    handsFree:false
+    humColor:"nasal",harmonyColor:"round",handsFree:false
   });
   const clamp=(v,l,h,f)=>Number.isFinite(v)?Math.round(Math.max(l,Math.min(h,v))):f;
   const select=(list,k,d)=>Object.hasOwn(list,k)?k:d;
@@ -27,6 +28,8 @@
     d.bpm=clamp(x.bpm,55,175,d.bpm); d.shift=clamp(x.shift,-12,12,0);
     d.singStyle=select(styles,x.singStyle,d.singStyle);
     d.genre=select(genres,x.genre,d.genre);
+    d.humColor=select(colors,x.humColor,d.humColor);
+    d.harmonyColor=select(colors,x.harmonyColor,d.harmonyColor);
     d.songLanguage=select(languages,x.songLanguage,"");
     d.singMode=select(modes,x.singMode,d.singMode);
     d.handsFree=x.handsFree===true;
@@ -187,6 +190,86 @@
     });
     return {promise,cancel(){ if(!task)return;close();reject(Object.assign(new Error("cancelled"),{code:"cancelled"})); }};
   }
+  // Solo the current draft without interrupting a conversation, changing
+  // the bookmarked performance, opening a microphone or using a service.
+  // The rendering clock is also the loop clock, so the cursor never
+  // accumulates setInterval drift over successive bars.
+  function audition({score,prefs,lane,index,title,mode,sink="",allowed,done,cache}) {
+    const [,key,label]=parts[lane],n=score.notes[index];
+    const unit=30/prefs.bpm,bar=Math.floor(n.tick/8)*8;
+    const start=(mode==="note"?n.tick:mode==="loop"?bar:0)*unit;
+    const span=(mode==="note"?n.duration:mode==="loop"?8:32)*unit;
+    const exporting=mode==="stem";
+    let closed=false,ctx,src,job,began=0,timer;
+    const stop=(reason="")=>{
+      if(closed)return;
+      closed=true;clearTimeout(timer);
+      job?.cancel();job=null;
+      if(src) {
+        src.onended=null;
+        try {src.stop();src.disconnect();} catch {}
+        src=null;
+      }
+      if(ctx&&ctx.state!=="closed")ctx.close().catch(()=>{});
+      done(reason);
+    };
+    const valid=()=>!closed&&current()&&allowed();
+    const launch=async()=>{
+      if(!prefs[key])return stop("請先在混音調高"+label+"音量。");
+      const end=start+span;
+      if(!score.notes.some(x=>!muted(x,lane)&&x.strength&&x.tick*unit>=start-.0001&&x.tick*unit<end-.0001))
+        return stop("這段是休止。");
+      const isolated={...prefs,singMode:"hum",lead:0,harmony:0,backing:0,[key]:prefs[key]};
+      if(!exporting) {
+        ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
+        const jobs=[ctx.resume()];
+        if(sink) {
+          if(!ctx.setSinkId)return stop("無法使用通話的輸出裝置。");
+          jobs.push(ctx.setSinkId(sink));
+        }
+        await Promise.all(jobs);
+      }
+      if(!valid())return stop();
+      // One rendered WAV per lane inside this editor only. Edited scores
+      // are immutable snapshots, and the knob values are part of the key.
+      const identity=JSON.stringify(isolated);
+      let rendered=cache.get(lane);
+      if(rendered?.score!==score||rendered?.identity!==identity) {
+        job=perform(null,{score,prefs:isolated});
+        const p=await job.promise;
+        URL.revokeObjectURL(p.url);
+        if(!valid())return stop();
+        rendered={identity,score,rights:p.rights,blob:p.blob};
+        cache.set(lane,rendered);
+      }
+      if(exporting) {
+        if(!download({...rendered,song:{title:title+"－"+label}},"wav"))throw Error("download");
+        return stop();
+      }
+      const buffer=await ctx.decodeAudioData(await rendered.blob.arrayBuffer());
+      if(!valid())return stop();
+      src=ctx.createBufferSource();
+      src.buffer=buffer;
+      src.connect(ctx.destination);
+      if(mode==="loop") {
+        src.loop=true;src.loopStart=start;src.loopEnd=end;
+      }
+      src.onended=()=>stop();
+      began=ctx.currentTime;
+      src.start(began,start);
+      src.stop(began+span*(src.loop?8:1));
+      clearTimeout(timer);
+    };
+    timer=setTimeout(()=>stop("這次未能啟動試聽。"),15000);
+    // Defer callbacks for rests and missing tracks until the panel has
+    // installed its cancellation handle. The gesture is still current.
+    Promise.resolve().then(()=>{if(valid())return launch();stop();})
+      .catch(()=>stop(exporting?"無法匯出這條音軌。":"無法播放這段試聽。"));
+    return {mode,stop,position:()=>{
+      if(!src||!ctx||closed)return null;
+      return (start+(Math.max(0,ctx.currentTime-began)%span))/unit;
+    }};
+  }
   function download(p,kind) {
     if (!current()||!p?.rights||!p.blob) return false;
     const midi=kind==="midi";
@@ -199,6 +282,6 @@
     try { a.click(); } finally { setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
     return true;
   }
-  window.WarmthSinging=Object.freeze({settings,save,validate,defaults,styles,modes,languages,genres,
-    intent,request,voiceStyle,adjust,perform,download,parts,muted,audible,edit});
+  window.WarmthSinging=Object.freeze({settings,save,validate,defaults,styles,modes,languages,genres,colors,
+    intent,request,voiceStyle,adjust,perform,download,audition,parts,muted,audible,edit});
 })();

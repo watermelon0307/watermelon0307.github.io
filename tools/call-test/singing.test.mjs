@@ -116,3 +116,32 @@ assert.throws(()=>render(base,changes),/all muted/);
 changes.notes[0].levels=[1,0,0];
 assert.throws(()=>render(base,changes),/level/);
 console.log("✓ Three-part editor, invalid notes, untouched pitch, rests, grid boundaries and PCM cut points.");
+
+// Vary the nasal, round and open resonances without altering the score.
+// The fundamental must still be stronger than any of the next 4 peaks.
+function spectrum(take) {
+  const ch=new Int16Array(take.wav,44),duration=take.timeline.events[0].dur;
+  const a=Math.round(duration*.21*24000),b=Math.round(duration*.81*24000);
+  const f=440*2**((take.score.notes[0].pitch+take.prefs.shift-69)/12);
+  return Array.from({length:5},(_,i)=>{
+    let x=0,y=0;
+    for(let k=a;k<b;k++) {
+      const value=ch[k]/32768*(1-Math.cos(2*Math.PI*(k-a)/(b-a)));
+      const phase=f*(i+1)*2*Math.PI*k/24000;
+      x+=value*Math.sin(phase);y+=value*Math.cos(phase);
+    }
+    return 2*Math.hypot(x,y)/(b-a);
+  });
+}
+const colors=new Set();
+for(const [color,cue] of [["nasal","嗯"],["round","嗚"],["open","啊"]]) {
+  const sample=color==="nasal"?normal:render({...base,humColor:color},normal.score);
+  assert.deepEqual(sample.midi,normal.midi);
+  assert.equal(sample.timeline.lines[0].text[0],cue);
+  const [peak,...higher]=spectrum(sample);
+  assert.ok(peak>.22&&Math.max(...higher)<.72*peak);
+  colors.add(higher.map(x=>x.toFixed(3)).join(","));
+}
+assert.equal(colors.size,3);
+assert.equal(S.validate({humColor:"__proto__",harmonyColor:"../file"}).humColor,"nasal");
+console.log("✓ Distinct vowel spectra, stable fundamental and unchanged MIDI.");

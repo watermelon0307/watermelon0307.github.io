@@ -49,6 +49,8 @@ export async function exercise(p,shot) {
   assert.ok(!await p.evaluate(()=>Object.values(localStorage).some(v=>v.includes("新的第二行"))));
   await p.fill("#wcp-topic","天色漸藍");
   await set("bpm",72);await set("harmony",42);
+  await p.locator("[data-pref=humColor]").selectOption("round");
+  await p.locator("[data-pref=harmonyColor]").selectOption("open");
   await shot(p,"song-controls");
   await action("sing");
   await until(()=>YWCall.music.active&&YWCall.state.song?.time>.08);
@@ -109,7 +111,39 @@ export async function exercise(p,shot) {
   await click('button[data-grid="undo"]');
   await click('button[data-grid="undo"]');
   await click("button[data-step='1']");
+  await p.locator('.wcp-audition').evaluate(el=>el.scrollIntoView({block:"start"}));
+  const durations=await p.locator('.wcp-roll [data-note]').evaluateAll(nodes=>
+    nodes.map(el=>el.offsetWidth/Number(el.style.getPropertyValue("--ticks"))));
+  assert.ok(Math.max(...durations)-Math.min(...durations)<1);
   await shot(p,"song-grid");
+  const solo=id=>click('[data-audition="'+id+'"]');
+  const cue=()=>document.querySelector(".wcp-roll [aria-current=step]");
+  await solo("note");
+  await until(cue);
+  await until(()=>!document.querySelector(".wcp-roll [aria-current=step]"));
+  await solo("loop");
+  await until(cue);
+  assert.ok(await p.evaluate(()=>YWCall.music.paused&&!YWCall.music.active));
+  await shot(p,"song-loop");
+  await until(()=>document.querySelector(".wcp-roll [aria-current=step]")?.dataset.note==="1");
+  await until(()=>document.querySelector(".wcp-roll [aria-current=step]")?.dataset.note==="0");
+  await click('button[data-lane="2"]');
+  assert.equal(await p.locator("[data-audition][aria-pressed=true]").count(),0);
+  await solo("solo");
+  await until(()=>/音量/.test(document.querySelector(".wcp-feedback").textContent));
+  await click('button[data-lane="1"]');
+  await solo("solo");await until(cue);await solo("solo");
+  assert.equal(await p.locator("[data-audition][aria-pressed=true]").count(),0);
+  const [stem]=await Promise.all([p.waitForEvent("download",{timeout:6500}),solo("stem")]);
+  assert.equal(stem.suggestedFilename(),"天色漸藍－和聲.wav");
+  const wav=await readFile(await stem.path());
+  assert.equal(wav.toString("ascii",0,4),"RIFF");
+  assert.equal(wav.readUInt32LE(24),24000);
+  assert.equal(wav.length,44+Math.ceil(24000*(32*30/65+.2))*2);
+  assert.ok(wav.subarray(2000,-6000).some(x=>x>0));await stem.delete();
+  // Preview and export read edits, but do not commit them or start a call.
+  assert.equal(await p.evaluate(()=>YWCall.music.score.notes[0].pitch),result.score.notes[0].pitch);
+  await solo("loop");await until(cue);
   await action("apply");
   await until(()=>YWCall.music.active&&YWCall.state.song.time>.15);
   assert.equal(await p.evaluate(()=>YWCall.music.score.notes[0].pitch),result.score.notes[0].pitch+1);
@@ -130,6 +164,8 @@ export async function exercise(p,shot) {
   const key=await p.evaluate(()=>YWCall.music.storedId);
   const exported=await p.evaluate(async k=>[await YWSing.rehearsal(),await YWSing.rehearsal(k)],key);
   assert.equal(exported[0].some(x=>x.id===key&&x.title==="天色漸藍"),true);
+  assert.equal(exported[1].prefs.humColor,"round");
+  assert.equal(exported[1].prefs.harmonyColor,"open");
   assert.deepEqual(Object.keys(exported[1]).sort(),["bpm","id","prefs","score","title"]);
   assert.equal(exported[1].score.notes[0].pitch,result.score.notes[0].pitch+1);
   assert.equal(await p.evaluate(k=>YWSing.forget("another",k),key),false);
@@ -155,7 +191,9 @@ export async function exercise(p,shot) {
   assert.equal(await p.evaluate(()=>YWCall.sing("唱一段原創日文歌")),true);
   await until(()=>document.querySelector("dialog.wcp[open] select[data-pref=songLanguage]")?.value==="ja-JP");
   await p.keyboard.press("Escape");
-  assert.deepEqual(await p.evaluate(()=>audits),{mic:0,cloud:0,workers:3});
+  // Three original/tuning renders and two cached isolated lanes. Replaying
+  // or saving those drafts must not spin up additional synthesizers.
+  assert.deepEqual(await p.evaluate(()=>audits),{mic:0,cloud:0,workers:5});
   await p.evaluate(()=>{YWCall.sing("哼一段");YWCall.songControl({kind:"stop"});});
   await p.waitForTimeout(350);
   assert.equal(await p.evaluate(()=>YWCall.music.active||YWCall.music.preparing),false);

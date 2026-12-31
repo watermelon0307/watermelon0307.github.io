@@ -510,6 +510,8 @@ export function karaoke({ sheet, close, valid }, mixer) {
           breath: adjust(saved.breath, 0, 100, 15),
           feeling: adjust(saved.feeling, 0, 100, 70),
           singStyle: style,
+          humColor: ['round','open'].includes(saved.humColor) ? saved.humColor : 'nasal',
+          harmonyColor: ['nasal','open'].includes(saved.harmonyColor) ? saved.harmonyColor : 'round',
           room: adjust(saved.room, 0, 100, 12),
           lead: part === 'band' ? 0 : 80,
           backing: part === 'solo' ? 0 : 80,

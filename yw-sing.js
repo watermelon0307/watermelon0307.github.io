@@ -644,7 +644,7 @@
         const cur=req.result;
         if (!cur) {finish(list.sort((a,b)=>b.createdAt-a.createdAt));return;}
         const s=cur.value;
-        if(s.characterId===charId) list.push(full?s:{
+        if(s.characterId===charId) list.push(full?playable(s):{
           id:s.id,title:s.title,mode:s.mode,createdAt:s.createdAt,seconds:s.seconds,
           original:s.rights?.origin||'',vocal:s.rights?.vocal||'',lyrics:s.rights?.lyrics||'',editable:!!s.score,locale:s.locale||''
         });
@@ -672,7 +672,7 @@
             strength:n.strength,rests:n.rests,levels:n.levels?.slice(0,3)
           }));
           const prefs={};
-          for(const k of ['bpm','shift','singStyle','lead','backing','harmony','vibrato','breath','feeling','room'])
+          for(const k of ['bpm','shift','singStyle','lead','backing','harmony','vibrato','breath','feeling','room','humColor','harmonyColor'])
             prefs[k]=s.prefs?.[k];
           finish({...summary(s),score:{seed:s.score.seed,notes},prefs});
         };
@@ -689,12 +689,36 @@
     });
   }
   function dbAll(charId){return library(charId,true).catch(()=>[]);}
-  function dbPut(o) {
+  // Some WebKit stores support ArrayBuffer but abort Blob writes (including
+  // in ephemeral browsing). Keep the usual Blob representation by default.
+  // Only retry the local write after its aborted transaction was closed.
+  function playable(record) {
+    if(record?.audioStorage!=='buffer-v1')return record;
+    const read=v=>v?.bytes instanceof ArrayBuffer&&v.bytes.byteLength===v.size?
+      new Blob([v.bytes],{type:v.type}):null;
+    return {...record,blob:read(record.blob),takes:record.takes?.map(read)};
+  }
+  function putSong(record,original) {
     return transaction(true,(store,finish)=>{
-      if (!o.characterId||!o.blob?.size||!songOwner()) throw singError('cancelled');
-      store.put(o);
-      finish(o);
+      if(!record.characterId||!record.blob?.size||!songOwner())throw singError('cancelled');
+      store.put(record);
+      finish(original);
     });
+  }
+  async function dbPut(o) {
+    try { return await putSong(o,o); }
+    catch(error) {
+      if(!['UnknownError','DataCloneError'].includes(error?.name)||!songOwner())throw error;
+      const entries=new Map();
+      const encode=b=>{
+        if(!b?.arrayBuffer)throw error;
+        if(!entries.has(b))entries.set(b,b.arrayBuffer().then(bytes=>({bytes,size:b.size,type:b.type})));
+        return entries.get(b);
+      };
+      const [blob,takes]=await Promise.all([encode(o.blob),o.takes&&Promise.all(o.takes.map(encode))]);
+      if(!songOwner())throw singError('cancelled');
+      return putSong({...o,audioStorage:'buffer-v1',blob,takes},o);
+    }
   }
   function forgetSong(charId,id) {
     if(!charId||!id) return Promise.resolve(false);
@@ -711,8 +735,10 @@
     return transaction(false,(store,finish)=>{
       const req=store.get(id);
       req.onsuccess=()=>{
-        const s=req.result;
-        if(!songOwner()||s?.characterId!==character.id||!s.rights||!s.tl?.lines?.length||!s.blob?.size) return finish(null);
+        const row=req.result;
+        if(!songOwner()||row?.characterId!==character.id||!row.rights||!row.tl?.lines?.length)return finish(null);
+        const s=playable(row);
+        if(!s.blob?.size)return finish(null);
         finish({
           character,song:s.song,source:s.source,rights:s.rights,libId:id,
           blob:s.blob,seconds:s.seconds,kept:true,

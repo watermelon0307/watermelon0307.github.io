@@ -126,6 +126,7 @@
   function close() {
     if (!panel) return;
     const node=panel;
+    stopSolo();
     clearInterval(view?.meter);
     view?.pack?.ctrl?.abort();
     view?.study?.();view?.picker?.();view?.notes?.();
@@ -482,6 +483,10 @@
   function meter() {
     const v=view;
     clearInterval(v.meter);
+    if(v.tab==="music"&&v.inCall) {
+      v.meter=setInterval(()=>playhead(v),66);
+      return;
+    }
     const el=panel.querySelector("#wcp-meter"), out=panel.querySelector("#wcp-level");
     if (!el) return;
     v.meter=setInterval(()=>{
@@ -513,11 +518,72 @@
       '<polyline points="'+points.join(" ")+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function piano(n) {return ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][n%12]+(Math.floor(n/12)-1);}
+  const auditionLabels={note:"單音",loop:"循環小節",solo:"獨奏",stem:"匯出此軌"};
+  function auditionBar() {
+    return '<div class="wcp-grid-buttons wcp-audition">'+Object.entries(auditionLabels).map(([id,text])=>
+      '<button type="button" aria-pressed="false" data-audition="'+id+'">'+text+'</button>').join("")+'</div>';
+  }
+  function stopSolo() { view?.solo?.stop(); }
+  function canPlay(v,exporting=false) {
+    if(view!==v||!current()||v.tab!=="music"||v.origin!==get()?.music?.score)return false;
+    const s=get().state;
+    return exporting||(!document.hidden&&s.output&&s.phase==="idle"&&s.status!=="hearing"&&!s.speaking&&!s.leaving);
+  }
+  function audition(mode) {
+    const v=view,api=get(),same=v.solo?.mode===mode;
+    stopSolo();
+    if(same||!v.edit||v.origin!==api?.music?.score||!Object.hasOwn(auditionLabels,mode))return;
+    const exporting=mode==="stem";
+    if(!exporting) {
+      if(!api.state.output)return say("請先開啟通話聲音。");
+      if(api.music.active)api.songControl({kind:"pause"});
+    }
+    const allowed=()=>canPlay(v,exporting);
+    if(!allowed())return say("請等通話安靜時再試聽。");
+    const btn=panel.querySelector('[data-audition="'+mode+'"]');
+    btn.setAttribute("aria-pressed","true");
+    label(btn,exporting?"取消":"停止");
+    const done=reason=>{
+      if(view!==v)return;
+      v.solo=null;
+      btn.setAttribute("aria-pressed","false");label(btn,auditionLabels[mode]);
+      if(reason)say(reason);
+      playhead(v);
+    };
+    v.solo=music().audition({mode,score:v.edit,prefs:songPreferences(),index:v.note,lane:v.lane,
+      title:v.topic||api.music.name,sink:api.deviceInfo().outId,allowed,done,cache:v.stems});
+  }
+  function playhead(v) {
+    if(view!==v||!panel)return;
+    if(v.solo&&!canPlay(v,v.solo.mode==="stem"))return stopSolo();
+    const roll=panel.querySelector(".wcp-roll");
+    if(!roll||!v.edit)return;
+    const track=get()?.music;
+    let tick=v.solo?.position();
+    if(tick==null&&track?.active&&!v.editChanged&&track.score===v.origin)
+      tick=(get().state.song?.time??0)*track.prefs.bpm/30;
+    const i=tick==null?-1:v.edit.notes.findIndex(x=>tick>=x.tick&&tick<x.tick+x.duration);
+    const before=roll.querySelector('[aria-current="step"]');
+    const node=i<0?null:roll.children[i];
+    if(before!==node) {
+      before?.removeAttribute("aria-current");
+      node?.setAttribute("aria-current","step");
+      if(node&&v.solo) {
+        const left=node.offsetLeft,right=left+node.offsetWidth;
+        if(left<roll.scrollLeft||right>roll.scrollLeft+roll.clientWidth)
+          roll.scrollLeft=Math.max(0,left-12);
+      }
+    }
+    if(node) {
+      const n=v.edit.notes[i];
+      node.style.setProperty("--at",100*(tick-n.tick)/n.duration+"%");
+    }
+  }
   function songEditor(track,p) {
     if(!track?.score||p.singMode!=="hum")return "";
     const v=view,engine=music();
     if(v.origin!==track.score) {
-      v.origin=track.score;v.edit=JSON.parse(JSON.stringify(track.score));
+      v.origin=track.score;v.stems=new Map();v.edit=JSON.parse(JSON.stringify(track.score));
       v.note=0;v.lane=0;v.undo=[];v.editChanged=false;
     }
     const items=v.edit.notes;
@@ -527,18 +593,21 @@
     const off=engine.muted(n,v.lane),velocity=n.levels?.[v.lane]??n.strength;
     const lanes=engine.parts.map(([,key,text],i)=>
       '<button type="button" data-lane="'+i+'" aria-pressed="'+(i===v.lane)+'">'+text+(p[key]?"":" · 靜音")+'</button>').join("");
+    const pitches=items.map(x=>x[field]);
+    const low=Math.min(...pitches),high=Math.max(...pitches);
     const row=items.map((x,i)=>{
       const rest=engine.muted(x,v.lane);
-      const height=Math.min(89,Math.max(1,100-1.68*(x[field]-29)));
+      const height=46-(x[field]-(low+high)/2)*74/Math.max(24,high-low);
       return '<button type="button" data-note="'+i+'" class="'+(x.tick%8?"":"measure ")+(rest?"rest":"")+'" aria-pressed="'+(i===v.note)+
         '" aria-label="第 '+(i+1)+' 音 '+(rest?"休止":piano(x[field]+p.shift))+'，'+(x.duration/2)+' 拍" '+
-        'style="--y:'+height+'%;--power:'+(4+(x.levels?.[v.lane]??x.strength)/15).toFixed(2)+'px;flex-grow:'+x.duration+'"><i></i></button>';
+        'style="--y:'+height.toFixed(2)+'%;--power:'+(4+(x.levels?.[v.lane]??x.strength)/15).toFixed(2)+'px;--ticks:'+x.duration+'">'+
+        (x.tick%8?"":'<span aria-hidden="true">'+(1+x.tick/8)+'</span>')+'<i></i></button>';
     }).join("");
     const command=(id,label,disabled)=>'<button type="button" data-grid="'+id+'" '+(disabled?"disabled":"")+'>'+label+'</button>';
     const next=items[v.note+1],join=next&&Math.floor(next.tick/8)===Math.floor(n.tick/8);
     return title("旋律工作室","4 / 4 · 4 小節")+block(stack(
       '<div class="wcp-group" role="group" aria-label="編輯音軌">'+lanes+'</div>'+
-      '<div class="wcp-roll">'+row+'</div>'+
+      auditionBar()+'<div class="wcp-roll">'+row+'</div>'+
       '<div class="wcp-notes"><button type="button" data-step="-1" aria-label="降低一個半音" '+(off||n[field]<=30?"disabled":"")+'>−</button><span>第 '+(Math.floor(n.tick/8)+1)+
       ' 小節 · '+(n.duration/2)+' 拍 · <b>'+(off?"休止":piano(n[field]+p.shift))+
       '</b></span><button type="button" data-step="1" aria-label="升高一個半音" '+(off||n[field]>=88?"disabled":"")+'>＋</button></div>'+
@@ -573,6 +642,7 @@
     const track=get().music;
     const key=[track.active,track.preparing,track.mode,track.name,track.paused,track.storedId,track.score?.seed].join("|");
     if(!force&&target.dataset.key===key) return;
+    stopSolo();
     if(track.storedId&&track.storedId!==view.lastSaved) {
       view.lastSaved=track.storedId;view.library=null;loadLibrary();
     }
@@ -697,13 +767,16 @@
       slider("bpm","演唱速度",p.bpm,55,175)+
       (local||vc?slider("shift","升降調",p.shift,-12,12):"")+
       slider("vibrato","顫音",p.vibrato)+slider("breath","氣聲",p.breath)+slider("feeling","情緒表現",p.feeling));
-    if(local) h+=title("混音","本機")+block(slider("lead","主旋律",p.lead)+slider("harmony","和聲",p.harmony)+
+    if(local) h+=title("混音","本機")+block(
+      choose("humColor","主旋律音色",api.colors,p.humColor)+slider("lead","主旋律",p.lead)+
+      choose("harmonyColor","和聲音色",api.colors,p.harmonyColor)+slider("harmony","和聲",p.harmony)+
       slider("backing","伴奏",p.backing)+slider("room","空間殘響",p.room));
     else h+=note("節拍、氣聲、顫音及演唱風格會送作生成指示，實際效果取決於模型。成品存於這台裝置。");
     return h+button("reset","恢復演唱預設","reset");
   }
   function draw(reset=false) {
     if (!panel||!view) return;
+    stopSolo();
     const tab=view.tab;
     for(const b of panel.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed",b.dataset.tab===tab);
     label(panel.querySelector("h2"),titles[tab][0]);
@@ -889,6 +962,8 @@
     if (!current()) return close();
     const d=b.dataset;
     say("");
+    if(d.audition)return audition(d.audition);
+    stopSolo();
     if(d.action?.startsWith("pack-"))return packAction(d.action.slice(5));
     if(d.action==="notes") return notes();
     if(d.action==="study") return study();
@@ -950,6 +1025,7 @@
       if (el.matches("select[data-pref]")) {change(el.dataset.pref,el.value);draw();}
     });
     node.addEventListener("input",ev=>{
+      stopSolo();
       const el=ev.target;
       if(el.matches("[data-velocity]"))label(el.parentElement.querySelector("output"),el.value);
       if (!el.matches("input[data-pref],textarea[data-pref]")) return;
@@ -984,6 +1060,7 @@
     node.showModal();
     node.querySelector(".wcp-body").scrollTop=0;
   }
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopSolo();});
   document.addEventListener("yw:owner-leaving",close);
   window.addEventListener("pagehide",close);
 

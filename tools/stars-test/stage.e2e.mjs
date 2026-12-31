@@ -71,7 +71,7 @@ async function testScoreTransfer(p) {
   await p.addScriptTag({ url: '/yw-sing.js' });
   const titles = await p.evaluate(async () => {
     const worker = new Worker('/os/call-score.js');
-    const { score, wav } = await new Promise((resolve, reject) => {
+    const { score, wav, timeline } = await new Promise((resolve, reject) => {
       worker.onerror = reject;
       worker.onmessage = ({ data }) => resolve(data);
       worker.postMessage({
@@ -86,9 +86,14 @@ async function testScoreTransfer(p) {
       song: { title: '由通話帶來', lines: [{ text: 'private-words' }] },
       source: 'local',
       rights: { origin: 'local-score', vocal: 'synth', share: 'private' },
-      res: { mode: 'hum', score, prefs: { bpm: 98, shift: 1, singStyle: 'soft' } },
+      res: { mode: 'hum', score, timeline, prefs: { bpm: 98, shift: 1, singStyle: 'soft' } },
     };
-    await YWSing.keep(work, true);
+    const entry = await YWSing.keep(work, true);
+    const restored = await YWSing.recall(work.character, entry.id);
+    const before = new Uint8Array(wav);
+    const after = new Uint8Array(await restored.blob.arrayBuffer());
+    if (before.length !== after.length || before.some((x, i) => x !== after[i])) throw Error('stored PCM changed');
+    if (await YWSing.recall({ id: 'other' }, entry.id)) throw Error('wrong role');
     await YWSing.keep({ ...work, song: { title: '自動版本' } });
     await YWSing.keep({ ...work, song: { title: '雲端版本' }, source: 'online' }, true);
     return (await YWSing.rehearsal()).map(x => x.title);
