@@ -1813,7 +1813,7 @@ class Component extends DCLogic {
   }
   nid() { this._seq = Math.max(this._seq || 0, this.state.data.seq || 50) + 1; return this._seq; }
   componentDidMount() {
-    import(new URL('context-menu.js', document.baseURI).href).then(({registerMenu}) => {
+    (window.WOS?.contextMenus?.() || import(new URL('context-menu.js', document.baseURI).href)).then(({registerMenu}) => {
       if (this.menuUnmounted) return;
       this.unregisterMoment = registerMenu('article[data-moment]', node => {
         const data = this.state.data;
@@ -1839,7 +1839,7 @@ class Component extends DCLogic {
           {label:'回報',icon:'⚑',disabled:p.by==='me' ? '自己的動態' : '',run:valid(()=>window.WOS.go('Feedback.html#other&from=Moments&moment'))}
         ];
       });
-    });
+    }).catch(()=>{ /* With an older offline shell the other controls still work. */ });
     this._tok = this.lsGet('warmth.tokens'); this._sv = this.lsGet('warmth.neon.save'); this._cz = this.lsGet('warmth.neon.citizen');
     this._seq = this.state.data.seq || 50;
     this._momentChanged = event => {

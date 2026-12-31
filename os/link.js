@@ -3360,7 +3360,7 @@
   viewer.addEventListener('click', function (e) { if (e.target === viewer || e.target.tagName === 'IMG') closeViewer(); });
 
   // 長按（或右鍵、鍵盤 Enter）自己或別人的訊息：複製、撤回
-  import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
+  (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu,openMenuFor})=>{
     registerMenu('.lk-msg [data-menu]',messageActions);
     root.addEventListener('keydown',e=>{
       if ((e.key==='Enter' || e.key===' ') && e.target.matches('div[data-menu]')) {

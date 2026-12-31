@@ -262,7 +262,7 @@
         else if (a === 'pick') { e.preventDefault(); insert(b.getAttribute('data-e') || ''); }
       });
       // 顏文字：長按（或右鍵）＝複製／刪掉
-      import('./context-menu.js').then(({registerMenu})=>registerMenu('.emoc-kao[data-emo="pick"]',kaoActions))
+      (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu})=>registerMenu('.emoc-kao[data-emo="pick"]',kaoActions))
         .catch(()=>flashK('選單載入失敗，請重新整理'));
     }
     paintOn(root);

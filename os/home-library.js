@@ -471,7 +471,7 @@
     document.addEventListener('warmth:lang',localize);
     document.addEventListener('wos:shown',localize);
     window.addEventListener('languagechange',localize);
-    import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
+    (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu,openMenuFor})=>{
 
       // The primary press on an app belongs exclusively to drag. Keep the
       // secondary menu available to right-click and keyboard users.

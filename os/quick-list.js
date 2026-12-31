@@ -117,7 +117,7 @@
       tapT = setTimeout(function () { tapT = 0; pass = true; try { (r.isConnected ? r : layer.querySelector('[data-wx="open"][data-k="' + CSS.escape(c.key) + '"]') || r).click(); } finally { pass = false; } }, 250);
     }, true);
     // 長按名字 → 備註；通訊錄長按整列 → 快捷面板。和原本的長按選單共用同一套觸發
-    import('./context-menu.js').then(function (m) {
+    (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(function (m) {
       function name(node) {
         var r = rowKey(node), c = r && K.find(r.getAttribute('data-k')); if (!c) return [];
         if (!mine(c) || ges().name === 'off') return box.contains(r) ? K.actions(c, r) : [];
@@ -126,7 +126,7 @@
       m.registerMenu('.wx-row .tx > b > span, .wxt-row .tx > b > span, .cs-row .cs-name', name);
       m.registerMenu('.wx-cgrp [data-wx="open"], .cs-crow', function (node) { var c = K.find(node.getAttribute('data-k')); return mine(c) ? { present: function () { QC.panel(c.key); } } : []; });
       m.registerMenu('.wf-tabs [data-g]', function () { return { present: groups }; });
-    });
+    }).catch(function () { /* Old offline bridge. Swiping and ordinary taps still work. */ });
     // 長按空白處 → 批量管理
     var h = 0, hx = 0, hy = 0;
     function off() { clearTimeout(h); h = 0; }

@@ -1049,7 +1049,7 @@
   }
 
   // ---------- 點擊 ----------
-  import('./context-menu.js').then(({registerMenu})=>{
+  (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu})=>{
     registerMenu('.hb-card .hb-cover[data-id]',node=>{
       const id=node.dataset.id,c=S.byId[id];
       if(!c||!root.contains(node))return [];

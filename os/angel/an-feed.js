@@ -289,7 +289,7 @@
   });
   // 右鍵（電腦）與長按（手機、平板）：同一份動作。刪除、封鎖本身會再跳 ANGEL.NET 的確認框，這裡只標紅。
   try {
-    import(new URL('context-menu.js', document.baseURI).href).then(function (m) {
+    (window.WOS?.contextMenus?.() || import(new URL('context-menu.js', document.baseURI).href)).then(function (m) {
       m.registerMenu('.an-post[data-post]', function (node) {
         var p = POSTS.get(node.getAttribute('data-post'));
         if (!p || AN.sheetOpen()) return [];

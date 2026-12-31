@@ -272,7 +272,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='groups-vn')return new Response('offline',{status:503});
       return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     }
-    if(callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path.startsWith('os/vn') || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
+    if(callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path==='os/emoji.js' || path==='os/emoji-art.js' || path.startsWith('os/vn') || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
@@ -891,7 +891,7 @@ for(const mode of ['inbox','pages','shell','exact','private','changed','cut','sk
   }
   console.log('✓ story reader is tied to a visited public scene',mode);
 }
-for(const path of ['os/stk-plus.js','os/pinch-view.js','os/douyin-together.js','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs','yw-pcstudio.js'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
+for(const path of ['os/stk-plus.js','os/pinch-view.js','os/douyin-together.js','os/emoji.js','os/emoji-art.js','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs','yw-pcstudio.js'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
   const fault=path==='os/pinch-view.js'?'pinch-changed':'story-changed';
   const t=fixture(source==='corrupt'?fault:'ok',webcrypto);
   const cache=t.stores.get(source==='shell'?t.previous:ordinary);

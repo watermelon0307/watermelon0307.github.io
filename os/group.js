@@ -1447,7 +1447,7 @@
   }
 
   // ---------- 長按選單（群聊） ----------
-  import('./context-menu.js').then(({registerMenu})=>{
+  (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu})=>{
     registerMenu('.g-bub[data-mid], .xe-card[data-mid]', node=>messageActions(node.dataset.mid));
   }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
 

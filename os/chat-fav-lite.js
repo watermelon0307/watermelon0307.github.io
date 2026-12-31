@@ -24,7 +24,7 @@
   }
 
   const toast=window.WOS.toast;
-  import('./context-menu.js').then(({registerMenu})=>{
+  (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu})=>{
     registerMenu('.xp-bub',b=>{
       const txt=textOf(b), name=charName(b), mine=!!b.closest('.cr-mine');
       if (!txt) return [];

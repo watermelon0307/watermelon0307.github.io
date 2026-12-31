@@ -2697,7 +2697,7 @@
 
   // 讀檔：存檔格（場景縮圖＋肖像字＋日期＋那一句）
   function saveIdx(s) { var v = V, i = -1, any = -1; v.lines.forEach(function (l, j) { if (l.sid === s.sid) { if (any < 0) any = j; if ((l.part || 0) === (s.part || 0)) i = j; } }); return i >= 0 ? i : any; }
-  import('./context-menu.js').then(({registerMenu}) => {
+  (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu}) => {
     registerMenu('.vn-save[data-bookmark]', node => {
       const v = V, panel = v?.panel;
       if (!panel?.contains(node)) return [];
@@ -2737,7 +2737,7 @@
         }}
       ];
     });
-  });
+  }).catch(()=>{ /* With an older offline shell the other controls still work. */ });
   function openSaves(keep) {
     var v = V; if (!v) return;
     var list = saves(), pal = v.pal, A = v.A;

@@ -2961,7 +2961,7 @@
     };
     input.click();
   }
-  import('./context-menu.js').then(({registerMenu}) => {
+  (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu}) => {
     registerMenu('.th[data-a="open"]', node => {
       const p = DB.byId(node.dataset.id);
       if (!p || S.sel || node.closest('.sheet') || (p.priv && !DB.isUnlocked())) return [];
@@ -2995,7 +2995,7 @@
       // timer that suppresses the click after a context-menu gesture.
       longPress: node => !S.sel && !node.closest('.sheet')
     });
-  });
+  }).catch(()=>{ /* With an older offline shell the other controls still work. */ });
   $('#al-file').addEventListener('change', function (e) { var fs = Array.prototype.slice.call(e.target.files || []); if (fs.length) importSheet(fs); });
   // 也可以把檔案拖進來、或貼上剪貼簿裡的圖片
   document.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); document.body.classList.add('al-drop'); } });

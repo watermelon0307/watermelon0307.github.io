@@ -1220,8 +1220,23 @@ async function checkPreloadAfterReconnection(){
   const select=async()=>extensions.length-(await shell(build,extensions)).missing.length;
   const before=await select();
   if(chatApps||previous===root)assert.equal(before,extensions.length,'the old chat extensions are available before warming');
-  // Observe the initial load's own recovery. Only the browser emits
-  // online here. The harness does not request a reload or preload.
+  // On a constrained runner (e.g. a single CPU), balanced mode deliberately
+  // suppresses background traffic. Confirm that before changing modes in
+  // this disposable profile. Still require exactly one real worker warm-up,
+  // without a page reload or posting a preload message from the harness.
+  await page.waitForFunction(()=>navigator.onLine);
+  const constrained=await page.evaluate(()=>window.WarmthFluid?.policy?.adaptive &&
+    !WarmthFluid.policy.preload && WarmthFluid.config.mode==='balanced' && WarmthFluid.config.preload);
+  if(constrained){
+    await page.waitForTimeout(1600);
+    const state=await page.evaluate(()=>{
+      const silent=window.warmEvents.length===0;
+      const saved=WarmthFluid.save(WarmthFluid.preset('fast'));
+      return {silent,saved,allowed:WarmthFluid.policy.preload};
+    });
+    assert.deepEqual(state,{silent:true,saved:true,allowed:true});
+    pass('低資源模式下重連仍暫停額外下載，恢復預載須經設定切換');
+  }
   await page.waitForFunction(()=>navigator.onLine && window.warmEvents.length>0,null,{timeout:35000});
   await warmCache(build,[...extensions,...(startupFiles?.paths||[])],false);
   if(startup)report.startupReconnected=await startup.reconnected(startupFiles,auditCache);

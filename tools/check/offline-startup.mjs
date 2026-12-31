@@ -10,7 +10,7 @@ const probe='os/w3d-gpu.js';
 const callView=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const liveVoice='yw-moss-live.js';
 const onDemand=[liveVoice,'yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
-const viewers=['os/stk-plus.js','os/douyin-together.js','os/pinch-view.js','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
+const viewers=['os/emoji.js','os/emoji-art.js','os/stk-plus.js','os/douyin-together.js','os/pinch-view.js','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css","yw-city3d-guard.js"];
 const playback='yw-voice-out.js';
 const sound=['yw-voice-api.js','yw-stt.js','yw-audio.js'];
@@ -23,7 +23,7 @@ const changed=stale?[outdated,panel[0]]:[];
 export const unavailable=stale?panel[0]:null;
 export function oldVersion(path,bytes){
   return (changed.includes(path) || stale && path===identitySheet || mode==='voice' && (path===playback||path===sound[0]||path==='yw-stt.js'||path==='yw-audio.js') ||
-    mode==='inbox' && (path==='os/stk-plus.js'||path==='os/douyin-together.js') ||
+    mode==='inbox' && ['os/stk-plus.js','os/douyin-together.js','os/emoji.js','os/emoji-art.js'].includes(path) ||
     mode==='inbox' && inbox.includes(path) && path.endsWith('.js'))?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
 }
 export function setup(source,previous=source){
@@ -208,6 +208,10 @@ export async function verify(chat,files,audit,online=false){
   await chat.waitForFunction(()=>typeof window.WarmthVN?.open==='function' && window.top.__ywDiscover?.entries?.length===3);
   await chat.waitForFunction(()=>window.WXM?.kit && window.WarmthFriends && document.querySelector('.wx-nav'));
   assert.equal(await chat.evaluate(()=>!!window.__stkPlus && !!WOS.instance()?.__stkp),true);
+  // Opening the panel offline needs the actual text catalogue, not just
+  // a cached URL or the still-visible sticker tab.
+  await chat.waitForFunction(()=>window.__ywEmoji && window.YWKaomoji?.groups().some(group=>
+    group.k!=='mine' && window.YWKaomoji.list(group.k).length>0));
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceOut?.speakLong),'function');
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceAPI?.builtinMap),'function');
   assert.equal(await chat.evaluate(()=>typeof window.top.YWSTT?.dictate),'function');

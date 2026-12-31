@@ -169,7 +169,7 @@
     // ---------- 長按偵測 ----------
     var press = null, suppressUntil = 0, sharedMenu = false;
     // 共用觸發與註冊，保留角色主題、表情、版本和外掛動作的訊息抽屜。
-    import('./context-menu.js').then(function (menus) {
+    (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(function (menus) {
       menus.registerMenu('[data-xmid]', function (node) {
         if (!root.contains(node) || node.closest('.xp-ov,.xm-sheet')) return [];
         return { present: function () {

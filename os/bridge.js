@@ -2402,7 +2402,56 @@
     document.head.appendChild(link);
   }
 
+  // A failed dynamic import is cached by URL for the life of the page.
+  // Share a single installer per document. The queue only contains menu
+  // providers, never a user's tap or a reference to a selected conversation.
+  let menuJob, retryMenus;
+  function contextMenus(retry=false) {
+    if (menuJob) {
+      if (retry) retryMenus?.();
+      return menuJob;
+    }
+    let ready, visible=false, loading=false, attempt=0, timer=0;
+    menuJob=new Promise(done=>{ ready=done; });
+    const owner=draftOwner();
+    const current=()=>currentDraftProfile() && owner===draftOwner();
+    function resume() {
+      if (loading || !visible || detached || !current()) return;
+      // Allow a first offline lookup in the service worker cache.
+      if (attempt && navigator.onLine===false) return;
+      clearTimeout(timer);
+      loading=true;
+      const task=attempt ? import('./context-menu.js#retry-'+attempt) : import('./context-menu.js');
+      attempt++;
+      task.then(api=>{
+        stop();
+        off();
+        retryMenus=null;
+        if (current()) ready(api);
+      },()=>{
+        loading=false;
+        // One automatic retry, then only on reconnect, return to foreground
+        // or a new explicit request. Fragments don't change the shell key.
+        if (attempt===1 && visible && !detached && current() && navigator.onLine!==false)
+          timer=setTimeout(resume,850);
+      });
+    }
+    retryMenus=resume;
+    const off=bindHost(()=>{
+      window.addEventListener('online',resume);
+      return ()=>window.removeEventListener('online',resume);
+    });
+    // A speculative Moments frame can mount before receiving wos:cover.
+    const stop=onVisibility(show=>{
+      visible=show;
+      if (show) resume();
+      else clearTimeout(timer);
+    });
+    return menuJob;
+  }
+
   window.WOS = {
+    contextMenus,
     useTypeface,
     pageFile:pageFile,
     listenHost:listenHost, bindHost:bindHost, onOwnerChange:onOwnerChange, onVisibility:onVisibility,

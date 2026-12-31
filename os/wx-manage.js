@@ -221,8 +221,10 @@
       items.push(act('刪除聊天','×',()=>confirmDel(c,back),{danger:true,shortcut:'Delete'}));
       return items;
     }
-    const menuModule=import('./context-menu.js');
-    menuModule.then(({registerMenu})=>{
+    let openMenu;
+    const menuModule=W.contextMenus?.() || import('./context-menu.js');
+    menuModule.then(({registerMenu,openMenuFor})=>{
+      openMenu=openMenuFor;
       registerMenu('[data-wx="open"][data-k], [data-wx="q-open"][data-k]',row=>{
         if (!inbox.contains(row) || g?.mode) return [];
         end(); closeSwipe(true);
@@ -231,7 +233,12 @@
     }).catch(()=>W.toast('選單載入失敗，請重新整理'));
     function menu(c) {
       const back=Array.from(inbox.querySelectorAll('[data-k]')).find(el=>el.dataset.k===c.key) || inbox;
-      menuModule.then(({openMenuFor})=>openMenuFor(back,()=>conversationActions(c,back)));
+      if (!openMenu) {
+        W.contextMenus?.(true);
+        W.toast(navigator.onLine===false ? '暫時離線，連線後可再開啟選單' : '選單準備中，請稍後再試');
+        return;
+      }
+      openMenu(back,()=>conversationActions(c,back));
     }
     function confirmDel(c, back) {
       var room = channelOf(c);
@@ -523,8 +530,8 @@
     decorate();
     window.addEventListener('storage', function (e) { if (e.key === HK) repaint(); });
 
-    if (window.YWQL) window.YWQL.attach(); else document.addEventListener('yq:ready', function () { setTimeout(function () { if (window.YWQL) window.YWQL.attach(); }, 0); });
     window.WXM.kit = { holdPaint, cancelSwipe, syncRows: syncRows, setPin: setPin, markRead: markRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
+    if (window.YWQL) window.YWQL.attach(); else document.addEventListener('yq:ready', function () { setTimeout(function () { if (window.YWQL) window.YWQL.attach(); }, 0); });
     return { menu: function (k) { var c = find(k); if (c) menu(c); }, confirmDel: function (k) { var c = find(k); if (c) confirmDel(c); }, closeSwipe: closeSwipe };
   }
 

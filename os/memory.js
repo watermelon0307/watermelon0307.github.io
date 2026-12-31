@@ -765,7 +765,7 @@
     closeSheet();
     toast(next ? '本機記憶頁已鎖定，暫停到期封存' : '已解除鎖定');
   }
-  import('./context-menu.js').then(({registerMenu}) => {
+  (window.WOS?.contextMenus?.() || import('./context-menu.js')).then(({registerMenu}) => {
     registerMenu('[data-m="mem"][data-id]', node => {
       const m = byId(node.dataset.id);
       if (!m) return [];
@@ -781,7 +781,7 @@
         {label:'刪除', icon:'×', disabled:lock ? '請先解鎖' : '', run:guard(()=>act2('harddel',node))}
       ];
     });
-  });
+  }).catch(()=>{ /* With an older offline shell the other controls still work. */ });
   function figure(m) {
     if (!m.image) return '';
     return '<figure class="mm-fig"><span class="pic">' + picTag(m.image, m.imageName || '這段記憶的圖片') + '</span><figcaption>' + esc(m.imageName || '還沒取名字') + '</figcaption></figure>';
