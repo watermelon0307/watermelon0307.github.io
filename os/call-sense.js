@@ -264,7 +264,7 @@
       const hz=rate*cross/(2*n);
       const voiced=rms>=minimum&&hz>=45&&hz<=3500&&crest>1.54&&crest<7;
       this.shape=((this.shape<<1)|Number(voiced))&15;
-      const pitched=voiced&&frame(samples,rate).voice;
+      const pitched=voiced&&frame(samples,rate,probability==null).voice;
       this.periodic=((this.periodic<<1)|Number(pitched))&15;
       // Leading consonants can be unpitched and have much more high
       // frequency energy. Require a full 80 ms and a neural speech cue.
@@ -275,6 +275,9 @@
     // Match a delayed speech score to the previous four 20 ms frames
     // without asking for another duck or extending the cooldown.
     get recent(){return this.lock>=36;}
+    // Keep the cue until a reversible duck ends, even if the first
+    // vowel was softer than the energy gate for several frames.
+    get pendingVoice(){return this.lock>=29;}
     // A score may arrive before the next microphone frame. Reconsider
     // only the most recent shape, without advancing the speech clock.
     offer(probability) {
@@ -378,7 +381,7 @@
   }
   // Short-lived scalar cues from a caller-owned mono frame. Downsample
   // into a scratch buffer. No fingerprinting or speaker classification.
-  function frame(samples,rate=16000) {
+  function frame(samples,rate=16000,strict=false) {
     const stride=Math.max(1,Math.floor(rate/8000)),hz=rate/stride;
     const n=Math.min(Math.floor(samples.length/stride),Math.ceil(hz*.04));
     const a=new Float32Array(n),scale=samples.BYTES_PER_ELEMENT===2?1/32768:1;
@@ -394,7 +397,7 @@
     if (rms<.00028||n<96||z/n>.36) return f;
     mean/=n;
     for(let i=0;i<n;i++) a[i]-=mean;
-    let best=.46,period=0;
+    let best=strict ? .51 : .46,period=0;
     const last=Math.min(Math.floor(hz/75),Math.floor(n*.68));
     for (let lag=Math.max(3,Math.floor(hz/420));lag<=last;lag++) {
       let xy=0,x2=0,y2=0;
@@ -405,6 +408,18 @@
       // Prefer the shortest strong period instead of a sub-harmonic.
       const r=xy/Math.sqrt(x2*y2+1e-14)-lag*.00055;
       if(r>best) { best=r;period=lag; }
+    }
+    // A slow rumble can have its greatest correlation at the shortest
+    // searched lag. In the absence of a VAD score require a real peak
+    // above the correlation about half a period earlier.
+    if(strict&&period) {
+      const lag=Math.round(period*.55);
+      let xy=0,x2=0,y2=0;
+      for(let i=lag;i<n;i++){
+        const x=a[i],y=a[i-lag];
+        xy+=x*y;x2+=x*x;y2+=y*y;
+      }
+      if(xy/Math.sqrt(x2*y2+1e-14)>best-.18)return f;
     }
     if(period) { f.pitch=Math.round(hz/period); f.voice=true; }
     return f;

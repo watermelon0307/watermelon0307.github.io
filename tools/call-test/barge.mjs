@@ -68,12 +68,13 @@ export async function exercise(page,until) {
   // The two non-speech cases in dialogue.py use separate noise controls.
   const files=Array.from({length:requested},(_,i)=>i).filter(i=>!scripted||i!==37&&i!==38);
   const total=files.length;
-  const result=[];
+  const result=[],outage=process.env.RTC_BARGE_OUTAGE==='1';
   await page.evaluate(()=>{
     const c=p.client,ac=p.ac,volume=c.syncVolume.bind(c);
     p.testSource.gain.gain.value=0;
     p.preMute=volume;
     p.beforeFrame=c.audioFrame.bind(c);
+    const gate=c.endpoint.quietGate;
     c.audioFrame=(x,hz)=>{
       const k=p.probe;
       if(k&&k.enter==null&&ac.currentTime>=k.start-.04){
@@ -81,13 +82,21 @@ export async function exercise(page,until) {
         if(sum/x.length>(.006*k.vol)**2)k.enter=Math.round(1000*(ac.currentTime-k.start));
       }
       p.beforeFrame(x,hz);
+      if(k){
+        k.frames=(k.frames||0)+1;
+        k.gap=gate.score==null?(k.gap||0)+1:0;
+        if(k.gap){
+          k.missing=(k.missing||0)+1;
+          k.worst=Math.max(k.worst||0,k.gap);
+        }
+      }
     };
     c.syncVolume=()=>{
       const before=c.outputMuted;
       volume();
       const k=p.probe;
       if (!k||before===c.outputMuted) return;
-      k.rows.push({mute:c.outputMuted,ms:Math.round(1000*(ac.currentTime-k.start)),score:c.endpoint.quietGate.score});
+      k.rows.push({mute:c.outputMuted,ms:Math.round(1000*(ac.currentTime-k.start)),score:gate.score,gap:k.gap||0});
     };
     p.testMic=async(raw,kind,vol,visual)=>{
       const pre=visual&&kind==="voice"?44:16;
@@ -112,6 +121,11 @@ export async function exercise(page,until) {
     };
   });
   await until(()=>p.client.endpoint.quietGate.activity.ready&&p.client.inLevel<.002);
+  if(outage)await page.evaluate(()=>{
+    // Drop only local VAD scores. The microphone clock, Opus stream,
+    // recognition event channel and playout all remain live.
+    p.client.endpoint.quietGate.activity.observe=()=>null;
+  });
   const ambient=process.env.RTC_BARGE_NOISE;
   const noiseFiles=new Map();
   if(ambient) for(const [i,line] of readFileSync(resolve(ambient,"list.txt"),"utf8").trim().split("\n").entries()) {
@@ -143,7 +157,7 @@ export async function exercise(page,until) {
     await until(()=>!p.client.userSpeaking&&p.ending()-p.probe.commits===p.client.unsynced.length);
     const row=await page.evaluate(id=>{
       const {rows,commits}=p.probe;
-      const ret={input:p.probe.enter,ms:rows.find(r=>r.mute)?.ms??null,rows,cut:!p.client.playing,commits:p.ending()-commits};
+      const ret={frames:p.probe.frames,missing:p.probe.missing||0,worst:p.probe.worst||0,input:p.probe.enter,ms:rows.find(r=>r.mute)?.ms??null,rows,cut:!p.client.playing,commits:p.ending()-commits};
       p.probe=null;
       YWCall.interrupt();
       p.packet({type:'output_audio_buffer.stopped',response_id:id});
@@ -157,20 +171,25 @@ export async function exercise(page,until) {
     const data={i,kind,gain,...row};result.push(data);
     console.log("barge",JSON.stringify(data));
   }
-  await page.evaluate(()=>{
+  await page.evaluate(outage=>{
+    if(outage)delete p.client.endpoint.quietGate.activity.observe;
     p.client.syncVolume=p.preMute;p.client.audioFrame=p.beforeFrame;
     p.testSource.gain.gain.value=.035;
     if(YWCall.state.paused)YWCall.continueListening();
-  });
+  },outage);
   const voices=result.filter(r=>r.kind==="voice");
   const valid=voices.filter(r=>Number.isFinite(r.ms)&&r.ms>=0);
   const timings=valid.map(r=>r.ms).sort((a,b)=>a-b);
   const pct=p=>timings[Math.ceil(timings.length*p)-1];
   const other=result.filter(r=>r.kind!=="voice");
-  console.log("barge summary",JSON.stringify({reference:visual?"spectrum":scripted?"synthetic":"energy",total,detected:valid.length,before:voices.filter(r=>r.ms<0).length,
+  console.log("barge summary",JSON.stringify({outage,reference:visual?"spectrum":scripted?"synthetic":"energy",total,detected:valid.length,before:voices.filter(r=>r.ms<0).length,
     within150:valid.filter(r=>r.ms<=150).length,p50:pct(.5),p95:pct(.95),
     stopped:voices.filter(r=>r.cut).length,noiseDuck:other.filter(r=>r.rows.length).length,
     noiseInput:other.filter(r=>r.commits).length,noiseStop:other.filter(r=>r.cut).length}));
   assert.ok(other.filter(r=>!r.kind.startsWith("env/")).every(r=>!r.cut&&!r.commits),"synthetic noise never cuts or commits");
+  if(outage){
+    assert.ok(result.every(row=>row.frames>0&&row.missing===row.frames),"probed frames must have no model scores");
+    assert.ok(!result.some(row=>row.cut),"no permanent cancellation before recognition");
+  }
   assert.ok(valid.length>=total*.8,"at least 80% measured");
 }

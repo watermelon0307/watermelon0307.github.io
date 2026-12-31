@@ -136,7 +136,7 @@
     }
     reset() {
       this.on=false;this.burst=this.age=this.quiet=this.voiced=this.since=0;
-      this.spread=0;this.peak=0;
+      this.spread=0;this.peak=0;this.unverified=false;
       this.scored=this.strong=this.likely=this.sustained=0;
       this.preRoll.fill(0);this.next=0;
     }
@@ -145,7 +145,7 @@
     // an answer. An acoustic duck can still happen on the first burst.
     get confirmed(){
       return this.strong>=12||this.likely>=22||this.sustained>=32||
-        !this.scored&&this.voiced>=860;
+        !this.scored&&!this.unverified&&this.voiced>=860;
     }
     support(confidence) {
       if(confidence==null)return;
@@ -209,20 +209,23 @@
         !provisional||(!this.quietGate?.pending&&zc<3000);
       const quietStart=opts.playing&&confidence>=.94&&rms>=Math.max(.0018,this.floor*1.8);
       const voiced=soft||(quietStart||rms>=threshold)&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);
+      // If the detector drops out mid-answer, energy alone must not
+      // discard words. Only duck until we get a transcript or scores.
+      const unverified=!!(provisional&&opts.prefs?.nonverbal!==false&&this.quietGate?.activity);
       if(!this.on&&!voiced&&rms<.06) {
         this.floor=limit(this.floor+(rms-this.floor)*(rms<this.floor?.12:.012),.001,.013);
       }
       this.since+=20;
       if (!this.on) {
         this.burst=voiced?Math.min(100,this.burst+20):Math.max(0,this.burst-40);
-        const needed=opts.playing&&confidence>=.95?40:60;
-        const started=this.burst>=needed&&possible;
+        const needed=opts.playing&&(confidence>=.95||unverified&&this.quietGate.overlap?.recent)?40:60;
+        const started=this.burst>=needed&&possible&&(!unverified||this.quietGate.overlap?.pendingVoice);
         const short=this.shortStart(voiced?rms:0,opts.playing,confidence,started);
         if (!short&&!started) {
           if((!this.burst||!possible)&&this.since>6000) {this.reset();return "clear";}
           return "";
         }
-        this.on=true;this.support(confidence);
+        this.on=true;this.unverified=unverified;this.support(confidence);
         if(!short){this.peak=rms;this.age=this.voiced=this.burst;}
         return "start";
       }

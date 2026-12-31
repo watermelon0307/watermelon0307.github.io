@@ -57,3 +57,34 @@ timing.sort((a,b)=>a-b);
 const fast=timing.filter(t=>t<=150).length;
 assert.ok(fast>=76);
 console.log("160ms speech over",timing.length,"alignments. First cue in 150ms",fast,"p50",timing[39],"p95",timing[75]);
+
+// A detector gap allows a reversible pause, never an irreversible cut.
+// Exercise actual speech as well as motor rumble that can resemble the
+// lowest or highest lag of the pitch search.
+function missing(channel,rate){
+  const meter=new window.WarmthVoiceLink.Endpoint(),hop=rate/50;
+  const silent=new Float32Array(hop);
+  let raised=0,accepted=0;
+  for(let i=0;i<channel.length+rate;i+=hop) {
+    const x=channel.subarray(i,i+hop);
+    const action=meter.push(x.length===hop?x:silent,rate,{playing:true,prefs:{nonverbal:true}});
+    if(action==="start")raised++;
+    if(meter.on){
+      assert.ok(meter.unverified);
+      assert.equal(meter.confirmed,false,"no definitive cut from an unscored interval");
+    }
+    if(action==="commit")accepted++;
+    if(["drop","commit","split"].includes(action))meter.reset();
+  }
+  return {raised,accepted};
+}
+for(const hz of [16000,24000,44100,48000]){
+  const rumble=Float32Array.from({length:hz*2},(_,i)=>
+    (.01+.007*Math.sin(2*Math.PI*4*i/hz))*Math.sin(2*Math.PI*42*i/hz));
+  assert.equal(missing(rumble,hz).accepted,0);
+}
+for(const gain of [1,.35]){
+  const narration=Float32Array.from(pcm.subarray(0,8*24000),n=>gain*n/32768);
+  assert.ok(missing(narration,24000).accepted,"still passes speech to the transcription gate");
+}
+console.log("✓ Lost VAD scores allow reversible pauses, reject motor rumble and leave cancellation to the transcript.");
