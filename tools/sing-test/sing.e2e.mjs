@@ -122,8 +122,15 @@ async function quickCreate(p, name, intro, opening) {
 const thread = (mf) => mf.evaluate(() => { const i = WOS.instance(); return (i.state.threads[i.state.who] || []).map((m) => ({ id: m.id, sid: m.sid, from: m.from, xk: m.xk || '', text: m.text || '', sng: m.sng || null })); });
 async function waitFor(fn, label, ms) { for (let i = 0; i < (ms || 80); i++) { let v = null; try { v = await fn(); } catch (e) { v = null; } if (v) return v; await sleep(250); } ok(false, label + '（等太久）'); return null; }
 async function openChatOf(mf, name) {
+  // The list deliberately does not load the singing client. Wait for
+  // the person, open their thread and only then wait for its tools.
+  await mf.waitForFunction(n =>
+    Object.values(window.WOS?.instance?.()?.__live?.charOf || {}).some(c => c?.name === n), name);
   const k = await mf.evaluate((n) => { const i = WOS.instance(), L = i.__live; const k = Object.keys(L.charOf || {}).find((x) => L.charOf[x] && L.charOf[x].name === n); if (k) i.openChat(k); return k || null; }, name);
-  await sleep(1500);
+  await mf.waitForFunction(key => {
+    const i = WOS.instance();
+    return i?.state?.who === key && window.YWSingSvc && i.__ysg;
+  }, k);
   return k;
 }
 const watchFlash = (mf) => mf.evaluate(() => { const i = WOS.instance(); if (i.__fw) return; i.__fw = 1; window.__fl = []; const of = i.flash; if (typeof of === 'function') i.flash = function (t) { window.__fl.push(String(t)); return of.apply(this, arguments); }; });
@@ -217,7 +224,6 @@ async function main() {
     console.log('\n三、聊天室：請 TA 唱歌');
     await page(p, 'Main.dc.html');
     const mf = await waitFrame(p, 'Main.dc.html');
-    await mf.waitForFunction(() => window.YWSingSvc && WOS.instance() && WOS.instance().__ysg, null, { timeout: 30000 });
     await openChatOf(mf, '小雪'); await watchFlash(mf);
     ok(await openSingSheet(mf, p), '＋ › 請 TA 唱歌 → 唱你選的歌：打開唱歌的面板');
     await mf.setInputFiles('#ysgFile', songFile); await sleep(500);
@@ -276,7 +282,6 @@ async function main() {
     await boot(p);
     await page(p, 'Main.dc.html');
     const mf2 = await waitFrame(p, 'Main.dc.html');
-    await mf2.waitForFunction(() => WOS.instance() && WOS.instance().__ysg, null, { timeout: 30000 });
     await openChatOf(mf2, '小雪'); await sleep(1000);
     const after = (await thread(mf2)).filter((m) => m.xk === 'song');
     ok(after.length === 1 && after[0].sng.url === song.sng.url, '重新整理後，歌的訊息還在', after);
