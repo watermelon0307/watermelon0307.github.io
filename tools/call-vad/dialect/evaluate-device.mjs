@@ -29,6 +29,9 @@ if(mixed){
   assert.ok(["test","validation"].includes(mixed.split));
   assert.equal(mixed.rows.length,mixed.split==="test"?373:213);
 }
+const pace=process.env.DEVICE_PACE;
+if(pace)assert.ok(dialogue&&["natural","flash","studio"].includes(pace),
+  "Choose flash, natural or studio with DIALOGUE=1 and the synthetic fixtures");
 const limit=dialogue?.length??mixed?.rows.length??80;
 const count=Math.max(1,Math.min(limit,Number(process.argv[4])||dialogue?.length||mixed?.rows.length||5));
 const labels=dialogue?[]:mixed?mixed.rows.slice(0,count).map(r=>({
@@ -171,6 +174,14 @@ try{
   offline=true;
   if(labels.length&&!mic)await page.addScriptTag({url:base+"/yw-stt.js"});
   await page.evaluate(enableScoring);
+  if(pace){
+    const selected=await page.evaluate(value=>{
+      if(!WarmthRhythm.setMode(value))throw Error("Call mode not saved");
+      return stats.expectedMode=WarmthRhythm.mode();
+    },pace);
+    assert.equal(selected,pace);
+    console.log("call mode",selected);
+  }
   if(mic)await exercisePCM(page,count,labels);
   const warm=await page.evaluate(async()=>{
     const start=performance.now();

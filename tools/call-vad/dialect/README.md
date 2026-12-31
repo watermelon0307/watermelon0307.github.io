@@ -198,6 +198,19 @@ node "$D/report-device.mjs" voice.log turns/turns.json
 | 取得音訊至播放事件 | 30 | 23 | 55 |
 | 發言結尾至播放事件 | 30 | 2,131 | 3,614 |
 | 發言結尾至第一個非靜音訊號 | 30 | 2,172 | 3,629 |
+### 比較同一套裝置辨識下的三種通話模式
+
+使用上面產生的合成對話時，可指定角色通話的節奏。測試會在開麥前設好模式，並在每輪送出時核對通話實際使用的模式。使用的本機文字模型、生成設定和合成器相同，可以觀察等候、分句和播放的差異。供應商模型、付費語音通話與音質沒有參與這項比較。單次測量受機器負載影響，請勿從模式名稱推斷實測排序。
+
+```bash
+for pace in flash natural studio
+do
+  CALL_LOCAL_MODEL="$PWD/quantized" DEVICE_PACE="$pace" DIALOGUE=1 \
+    node "$D/evaluate-device.mjs" "$PACK" turns > "voice-$pace.log"
+  node "$D/report-device.mjs" "voice-$pace.log" turns/turns.json
+done
+```
+
 ### 裝置辨識速度比較
 
 一般網站沿用單執行緒。只有已具跨來源隔離、可共用 WASM 記憶體、回報至少四個邏輯核心且非行動裝置的瀏覽器，才會嘗試兩個執行緒。若裝置明確回報記憶體低於 4 GB，仍使用單執行緒。這個調整沿用現有頁面隔離政策，不改網站標頭。初始化失敗時會關閉舊 Worker，改從已經過完整性檢查的快取重試一次。開始解碼後不重送音訊。

@@ -116,6 +116,7 @@ export async function exercisePCM(page,count,labels=[]) {
         const text=JSON.parse(opts.body).text;
         if(!text)throw Error("missing text");
         if(stats.score)stats.answered+=text;
+        if(stats.expectedMode&&YWCall.state.mode!==stats.expectedMode)stats.errors.push("mode");
         const reply=YWCall.policy("device").locale;
         stats.decisions.push(reply);
         stats.policyMs.push(stats.endAt?Date.now()-stats.endAt:null);
