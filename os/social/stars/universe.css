@@ -2899,3 +2899,64 @@ html[data-wos-tone='mint']:not(.wk-night) #social .st-cta {
     }
   }
 }
+
+/* 原創歌房 */
+#social .st-ktv { gap: 12px; min-width: 0; }
+#social .st-ktv .st-stamp {
+  color: var(--accent);
+  font: 600 13px var(--wk-serif);
+  letter-spacing: .06em;
+}
+#social .st-ktv-scene {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(150deg, var(--highlight), var(--st-glass) 87%);
+  border: 1px solid var(--line);
+}
+#social .st-ktv-disc {
+  width: 48px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 4px var(--st-card),inset 0 0 0 5px var(--line);
+  background: var(--wash);
+  color: var(--accent);
+}
+#social .st-ktv-title {
+  display:block;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font: 600 17px/1.4 var(--wk-serif);
+}
+#social .st-ktv-time {font: 500 12px/1.3 ui-monospace,monospace;color:var(--accent)}
+#social .st-ktv-time:empty, #social .st-ktv-pitch:empty {display:none}
+#social .st-ktv progress {
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border: none;
+  background: var(--line);
+  accent-color:var(--accent);
+  border-radius: 100px;
+  overflow: hidden;
+}
+#social .st-ktv progress::-webkit-progress-bar {background:var(--line)}
+#social .st-ktv progress::-webkit-progress-value {background:var(--accent);border-radius:100px}
+#social .st-ktv progress::-moz-progress-bar {background:var(--accent);border-radius:100px}
+#social .st-ktv-lyric {color:var(--accent);text-align:center;font-weight:550;overflow-wrap:anywhere}
+#social .st-ktv-pitch {display:grid;grid-template-columns:1fr 42%;align-items:center;gap:8px}
+#social .st-ktv-gauge {height:6px;border-radius:8px;position:relative;background:linear-gradient(to right,var(--line),var(--active-fill) 49%,var(--active-fill) 51%,var(--line))}
+#social .st-ktv-gauge i {position:absolute;top:-4px;transform:translateX(-50%);width:5px;height:14px;border-radius:4px;background:var(--ink)}
+#social .st-ktv-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#social .st-ktv-actions:empty {display:none}
+#social .st-ktv-actions :is(.soft,.primary) {flex:1 1 auto}
+#social .st-ktv[data-playing=room] .st-tag {color:var(--active-ink);background:var(--active-fill)}
+.st-ktv-slider {width:100%;min-height:40px;accent-color:var(--accent)}
+@media (prefers-reduced-motion: no-preference) {
+  #social .st-ktv-disc.rotating {animation: st-ktv-spin 8s infinite linear}
+}
+@keyframes st-ktv-spin {to {transform: rotate(1turn)}}

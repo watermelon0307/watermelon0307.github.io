@@ -30,7 +30,7 @@ export const kinds = {
   language: '語言交換',
   trpg: '跑團房',
   blind: '多人盲盒',
-  sing: '清唱交流',
+  sing: '原創歌房',
 };
 const channels = Object.entries(kinds);
 const formats = {
@@ -42,7 +42,7 @@ const formats = {
   language: ['earth', 'language', '找一段想練習的日常對話。'],
   trpg: ['sparkles', 'fantasy', '選個角色，一起推進故事。'],
   blind: ['ghost', 'travel', '同意後隨機加入一間開放中的多人房。'],
-  sing: ['music-2', 'music', '輪流清唱自己的原創作品。'],
+  sing: ['music-2', 'music', '輪流清唱、播放原創伴奏，一起唱和。'],
 };
 function roomPreview(preset) {
   const banner = div('st-poster');

@@ -7,7 +7,7 @@ import { decodeAudio, endpoint, supported } from '../echo-voice.mjs';
 const id = (v) => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(v);
 const stopTracks = (stream) =>
   stream?.getTracks().forEach((t) => {
-    t.onended = null;
+    t.onended = t.onmute = null;
     t.stop();
   });
 export function prepareStageVoice({ valid, notice, fail, wake }) {
@@ -51,7 +51,135 @@ export function prepareStageVoice({ valid, notice, fail, wake }) {
   const live = () => alive() && ready && performance.now() - lastRoster < 6500;
   const listening = () => live() && audio.state === 'running' && gain.gain.value > 0;
 
+  // A local preview never reaches the sender. For a broadcast, capture the
+  // current seat grant and restore neither playback nor permission on rejoin.
+  let karaoke = false,
+    deck,
+    tuner;
+  const canSing = () => {
+    const track = stream?.getAudioTracks()[0];
+    return (
+      karaoke &&
+      live() &&
+      active &&
+      input &&
+      source &&
+      track?.enabled &&
+      !track.muted &&
+      track.readyState === 'live'
+    );
+  };
+  function stopMusic() {
+    const was = deck;
+    deck = null;
+    if (!was) return;
+    was.player.pause();
+    was.player.onended = was.player.onerror = null;
+    was.track.disconnect();
+    was.level.disconnect();
+    was.player.removeAttribute('src');
+    was.player.load();
+    URL.revokeObjectURL(was.url);
+    was.finish();
+  }
+  function stopTuner() {
+    if (!tuner) return;
+    try {
+      source?.disconnect(tuner);
+    } catch {}
+    tuner.disconnect();
+    tuner = null;
+  }
+  const mixer = {
+    get sharing() {
+      return !!deck?.shared;
+    },
+    get canShare() {
+      return !!canSing();
+    },
+    get playing() {
+      return !!deck && !deck.player.paused;
+    },
+    get seconds() {
+      return deck?.player.currentTime || 0;
+    },
+    get duration() {
+      return deck?.player.duration || 0;
+    },
+    stop: stopMusic,
+    seek(time) {
+      if (deck && Number.isFinite(time) && Number.isFinite(deck.player.duration))
+        deck.player.currentTime = Math.min(deck.player.duration, Math.max(0, time));
+    },
+    volume(value) {
+      if (deck && Number.isFinite(value))
+        deck.level.gain.setTargetAtTime(Math.max(0, Math.min(0.85, value)), audio.currentTime, 0.012);
+    },
+    permit(shared) {
+      if (!karaoke || !live() || (shared ? !canSing() : active)) return;
+      const epoch = record;
+      let used = false;
+      return async (file, offset, volume, finish) => {
+        if (used || !karaoke || !live() || (shared ? !canSing() || epoch !== record : active)) return false;
+        used = true;
+        stopMusic();
+        const player = new Audio(),
+          track = audio.createMediaElementSource(player),
+          level = audio.createGain();
+        const url = URL.createObjectURL(file);
+        const item = (deck = { player, track, level, shared, url, finish });
+        try {
+          player.playsInline = true;
+          player.preload = 'auto';
+          player.onended = player.onerror = () => {
+            if (deck === item) stopMusic();
+          };
+          track.connect(level);
+          level.channelCount = 1;
+          level.channelCountMode = 'explicit';
+          level.gain.value = 0;
+          mixer.volume(volume);
+          level.connect(gain);
+          // Feed the same clock to the monitor and the existing encrypted
+          // microphone path. No remote samples are fed back to the room.
+          if (shared) level.connect(input);
+          player.src = url;
+          if (offset > 0 && Number.isFinite(offset)) player.currentTime = offset;
+          await Promise.all([audio.resume(), player.play()]);
+          if (deck !== item) return false;
+          if (!live() || (shared ? !canSing() || epoch !== record : active)) {
+            stopMusic();
+            return false;
+          }
+          return true;
+        } catch {
+          if (deck === item) stopMusic();
+          return false;
+        }
+      };
+    },
+    listen(enabled) {
+      stopTuner();
+      if (!enabled || !canSing()) return;
+      // Only the user's already authorized microphone reaches the analyzer.
+      const tap = (tuner = audio.createAnalyser());
+      tap.fftSize = 2048;
+      const samples = new Float32Array(tap.fftSize);
+      source.connect(tap);
+      return (evaluate) => {
+        if (!canSing() || tuner !== tap) return null;
+        tap.getFloatTimeDomainData(samples);
+        try {
+          return evaluate(samples, audio.sampleRate);
+        } finally {
+          samples.fill(0);
+        }
+      };
+    },
+  };
   function silence() {
+    if (deck?.shared) stopMusic();
+    stopTuner();
     ++record;
     active = false;
     if (input) {
@@ -74,6 +202,7 @@ export function prepareStageVoice({ valid, notice, fail, wake }) {
     if (stopped) return;
     stopped = true;
     clearInterval(timer);
+    stopMusic();
     silence();
     if (socket) {
       socket.onclose = socket.onerror = socket.onopen = socket.onmessage = null;
@@ -129,6 +258,7 @@ export function prepareStageVoice({ valid, notice, fail, wake }) {
   // and the server re-confirmed their active speaker seat. It is never retried.
   async function capture() {
     if (!live() || stream) return false;
+    stopMusic();
     const epoch = ++record;
     let pending;
     try {
@@ -148,8 +278,17 @@ export function prepareStageVoice({ valid, notice, fail, wake }) {
       }
       const track = pending.getAudioTracks()[0];
       if (!track || track.readyState !== 'live') throw new Error();
+      stopMusic();
       stream = pending;
       track.onended = () => close('麥克風已中斷，已離開房間。');
+      if (karaoke)
+        track.onmute = () => {
+          if (stream === pending) {
+            stopMusic();
+            stopTuner();
+            notice();
+          }
+        };
       source = audio.createMediaStreamSource(stream);
       input = new AudioWorkletNode(audio, 'warmth-echo-voice', {
         numberOfInputs: 1,
@@ -252,6 +391,8 @@ export function prepareStageVoice({ valid, notice, fail, wake }) {
       !state.members.every((m) => id(m.id))
     )
       throw new Error('房間驗證已失效。');
+    karaoke = state.kind === 'sing';
+    if (deck && (!karaoke || (deck.shared && !canSing()))) stopMusic();
     if (!mine.mic || !mine.seat || mine.held) silence();
     // Apply removals and muting synchronously, before any asynchronous imports.
     for (const p of peers.values()) {
@@ -290,6 +431,9 @@ export function prepareStageVoice({ valid, notice, fail, wake }) {
     if (alive()) lastRoster = performance.now();
   }
   return {
+    get mixer() {
+      return karaoke ? mixer : null;
+    },
     stop,
     silence,
     capture,

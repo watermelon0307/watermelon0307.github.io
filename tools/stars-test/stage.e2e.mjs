@@ -8,6 +8,8 @@ const db = starsFixture(),
 const { launch, btn, click, visible, dlg, voiceCount, V, shot, wire, errors, browsers, details, remote } =
   pairedBrowsers(db, { stars: true });
 let A, B, C;
+const karaoke = process.env.TEST_KTV === '1';
+assert.ok(!karaoke || !remote, 'Singing tests use the isolated relay only.');
 const open = '正在收聽 · 麥克風關閉';
 async function audio(p, n = 3) {
   await p.waitForFunction((n) => window.metrics.packets >= n && window.metrics.loud > 0, n, {
@@ -23,6 +25,46 @@ async function mic(p) {
   await click(p, '同意並開麥');
   await status(p, true);
 }
+async function testLocalLyrics(p) {
+  // Short synthetic diagnostic signal. No song or recording is used.
+  const length = 8000 * 4,
+    wave = Buffer.alloc(44 + length * 2);
+  wave.write('RIFF');
+  wave.writeUInt32LE(wave.length - 8, 4);
+  wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16);
+  wave.writeUInt16LE(1, 20);
+  wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(8000, 24);
+  wave.writeUInt32LE(16000, 28);
+  wave.writeUInt16LE(2, 32);
+  wave.writeUInt16LE(16, 34);
+  wave.write('data', 36);
+  wave.writeUInt32LE(length * 2, 40);
+  for (let i = 0; i < length; i++) wave.writeInt16LE(i % 24 < 12 ? 5000 : -5000, 44 + i * 2);
+  await click(p, '歌單');
+  await dlg(p)
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'private-sample.wav', mimeType: 'audio/wav', buffer: wave });
+  await visible(p, 'private-sample');
+  await click(p, '伴奏設定');
+  await dlg(p)
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'sample.lrc',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('[00:00.01]<b>local-caption</b>'),
+    });
+  await click(p, '自己試聽');
+  await visible(p, '<b>local-caption</b>');
+  assert.equal(await p.locator('.st-ktv-lyric b').count(), 0);
+  assert.equal((await voiceCount(p)).opened, 0);
+  await click(p, '停止');
+  await click(p, '歌單');
+  await click(p, '移除第 2 首');
+  await dlg(p).getByRole('button', { name: '關閉', exact: true }).click();
+  await visible(p, '星光練習曲 · 1');
+}
 const peer = (p, where = '.st-seat') =>
   p
     .locator('button' + where)
@@ -36,7 +78,9 @@ try {
   await click(A, '語音房間');
   await click(A, '開房');
   await dlg(A).getByPlaceholder('替房間取一個名字').fill('月球背面的電台');
-  await dlg(A).getByLabel('房間類型', { exact: true }).selectOption('radio');
+  await dlg(A)
+    .getByLabel('房間類型', { exact: true })
+    .selectOption(karaoke ? 'sing' : 'radio');
   await click(A, '同意並開房');
   await visible(A, open);
   for (const p of [B, C]) {
@@ -47,6 +91,34 @@ try {
     assert.equal((await voiceCount(p)).opened, 0);
   }
   await visible(A, '3 人在場');
+  if (karaoke) {
+    await visible(B, 'WARMTH KTV');
+    await click(B, '合成導唱');
+    await click(B, '合成並加入歌單');
+    await visible(B, '星光練習曲 · 1');
+    await click(B, '自己試聽');
+    await visible(B, '只有我聽見');
+    await B.waitForFunction(() => document.querySelector('.st-ktv progress')?.value > 0.02);
+    assert.equal((await voiceCount(B)).opened, 0);
+    assert.equal(
+      wire.some((x) => x.includes('"packets"')),
+      false,
+    );
+    await shot(B, 'private-ktv');
+    await click(B, '停止');
+    await testLocalLyrics(B);
+    // Silence only this fixture's microphone before the mix. A decoded
+    // non-silent frame at A can now only be the explicitly played track.
+    await B.evaluate(() => {
+      const orig = AudioContext.prototype.createMediaStreamSource;
+      AudioContext.prototype.createMediaStreamSource = function (s) {
+        const node = this.createGain();
+        node.gain.value = 0;
+        orig.call(this, s).connect(node);
+        return node;
+      };
+    });
+  }
   await click(B, '申請上麥');
   await A.locator('.st-stage-top .st-bar').filter({ hasText: '申請上麥' }).locator('button').click();
   await click(A, '同意上麥');
@@ -61,8 +133,33 @@ try {
   await mic(A);
   await Promise.all([audio(B), audio(C)]);
   await mic(B);
-  await audio(A);
+  if (!karaoke) await audio(A);
   assert.equal((await voiceCount(C)).opened, 0);
+  if (karaoke) {
+    // Firefox optimizes the silent branch out of the graph. Wait for the
+    // seat grant and advancing audio clock, not silent packets at the host.
+    await visible(A, '嘉賓 · 開麥');
+    await audio(B, (await voiceCount(B)).packets + 4);
+    assert.equal(await A.evaluate(() => metrics.loud), 0);
+    await click(B, '練習音準');
+    await click(B, '開始練習');
+    await click(B, '播放給全房');
+    await click(B, '同意並播放');
+    assert.equal(await B.locator('.st-ktv').getAttribute('data-playing'), 'off');
+    await dlg(B).getByRole('checkbox').check();
+    await click(B, '同意並播放');
+    await visible(B, '全房播放中');
+    await B.waitForFunction(() => document.querySelector('.st-ktv progress')?.value > 0.02);
+    await audio(A);
+    await B.locator('.st-ktv').scrollIntoViewIfNeeded();
+    await shot(B, 'karaoke-night');
+    await click(B, '暫停播放');
+    await visible(B, '已暫停');
+    await click(B, '繼續全房播放');
+    await dlg(B).getByRole('checkbox').check();
+    await click(B, '同意並播放');
+    await visible(B, '全房播放中');
+  }
   await shot(A, 'stage');
   await shot(B, 'stage-night');
   console.log(
@@ -75,6 +172,25 @@ try {
   await peer(A);
   await click(A, '禁麥');
   await status(B, false);
+  if (karaoke) {
+    await btn(B, '自己試聽').waitFor();
+    assert.equal(await B.locator('.st-ktv').getAttribute('data-playing'), 'off');
+    assert.equal(await btn(B, '關閉音準').count(), 0);
+    assert.equal(
+      wire.some(
+        (s) =>
+          s.includes('星光練習曲') ||
+          s.includes('audio/wav') ||
+          s.includes('WARMTH KTV') ||
+          s.includes('local-caption') ||
+          s.includes('private-sample'),
+      ),
+      false,
+    );
+    console.log(
+      'PASS KTV · private preview, explicit performance rights, separate monitor, pause and moderator revocation',
+    );
+  }
   await peer(A);
   await click(A, '解除禁麥');
   await btn(B, '開啟麥克風').waitFor();

@@ -38,6 +38,7 @@ export async function connect(ctx, call, op, data, kinds) {
     own,
     state,
     media,
+    music,
     next,
     tick,
     asked = false,
@@ -76,6 +77,8 @@ export async function connect(ctx, call, op, data, kinds) {
     ++turn;
     clearTimeout(next);
     clearInterval(tick);
+    music?.dispose();
+    music = null;
     media?.changed();
     media?.stop();
     leaveRpc();
@@ -291,7 +294,7 @@ export async function connect(ctx, call, op, data, kinds) {
     const host = mine.seat === 1;
     for (const m of state.members) if (m.id !== state.self) known.add(m.id);
     info.replaceChildren(
-      stamp(state.kind === 'radio' ? 'radio' : 'headphones', kinds[state.kind]),
+      stamp(state.kind === 'radio' ? 'radio' : state.kind === 'sing' ? 'music-2' : 'headphones', kinds[state.kind]),
       tag(state.members.length + ' 人在場'),
       span('grow'),
       clock,
@@ -371,6 +374,11 @@ export async function connect(ctx, call, op, data, kinds) {
       );
     tools.push(quiet(host ? '關閉房間' : '離開', () => finish(), 'log-out'));
     actions.replaceChildren(...tools);
+    if (state.kind === 'sing' && music) {
+      if (!music.panel.isConnected) extras.replaceChildren(music.panel);
+      music.sync();
+      return;
+    }
     extras.replaceChildren();
     if (state.kind === 'study') {
       const running = state.focusUntil && Date.parse(state.focusUntil) > elapsed;
@@ -475,6 +483,17 @@ export async function connect(ctx, call, op, data, kinds) {
     if (!live()) return;
     joined = true;
     layout();
+    if (state.kind === 'sing') {
+      // Loading the singing mixer never delays the join/heartbeat or takes
+      // the microphone away from the stage's permission lifecycle.
+      import('./stage-ktv.mjs').then(({ karaoke }) => {
+        if (!live() || !media.mixer) return;
+        music = karaoke({ sheet, close, valid: live }, media.mixer);
+        draw(true);
+      }).catch(() => {
+        if (live()) extras.replaceChildren(note('無法載入伴奏，仍可輪流清唱。'));
+      });
+    }
     tick = setInterval(updateClock, 500);
     schedule();
   } catch (e) {
