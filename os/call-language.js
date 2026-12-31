@@ -78,6 +78,23 @@
   const targetModes=new Set(["fixed","bilingual","tri","interpret","travel","immersion","beginner","advanced","polite","pronunciation","local"]);
   const quotes=/「[^」\n]*」?|『[^』\n]*』?|“[^”\n]*”?|《[^》\n]*》?|"[^"\n]*"?|‘[^’\n]*’|(?:^|[ ]+)'[^'\n]+'/gu;
   const stripQuotes=s=>s.replace(quotes,m=>" ".repeat(m.length));
+  // Match the name itself, not the first comma. Speech input may omit
+  // separators entirely or punctuate both the greeting and the name.
+  function addressedBody(text,roleName,wake) {
+    const clean=text.trimStart();
+    const afterGreeting=clean.replace(/^(?:嗨|啊|欸|誒|诶|喂|那|請問|(?:hey|hi|hello)\b|ねえ|저기요)[,，、.\s]*/iu,"");
+    const names=[wake,roleName,"餘溫","余温","warmth"].map(s=>String(s||"").trim().toLowerCase()).filter(Boolean).sort((a,b)=>b.length-a.length);
+    for(const s of afterGreeting===clean?[clean]:[clean,afterGreeting]) {
+      for(const name of names) {
+        if(!s.slice(0,name.length).toLowerCase().startsWith(name))continue;
+        const end=s.slice(name.length);
+        if(/\p{Script=Latin}$/u.test(name)&&/^\p{Script=Latin}/u.test(end))continue;
+        return end.replace(/^(?:(?:さん|ちゃん|くん|씨|님)(?=[、,\s]))?[,，、.:!。！\s]*/u,"");
+      }
+    }
+    return null;
+  }
+
   // Only direct commands, never the words inside quotes, questions about a
   // phrase, song title, transcription, or an arbitrary generated instruction.
   function command(input) {
@@ -182,6 +199,17 @@
     return records;
   }
 
+  // Read-aloud text may contain a short work title. Do not let that
+  // suppress an otherwise independent stretch of Chinese narration.
+  // Direct quotations, incomplete or mixed titles remain excluded.
+  function narration(source) {
+    const quoted=[...source.matchAll(quotes)];
+    if(!quoted.length)return true;
+    if(quoted.length!==1||!/^《\p{Script=Han}{1,8}》$/u.test(quoted[0][0]))return false;
+    const count=stripQuotes(source).match(/\p{Script=Han}/gu)?.length||0;
+    return count>=Math.max(16,4*([...quoted[0][0]].length-2));
+  }
+
   function chunks(input,opts={}) {
     const records=[];
     // Indices always refer to the original, unnormalised transcript (UTF-16).
@@ -205,8 +233,12 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const round=x=>Math.round(x*1000)/1000;
   const latinLanguages=new Set("en fr es de it pt nl sv no nb sk sl pl hr cs ro id ms vi tr fi et lv lt el da ca gl af tl fil cy eu sq sw ha jv az".split(" "));
-  function detect(input,previous="zh-TW",opts={},meta={}) {
-    const source=String(input||"").slice(0,12000);
+  function detect(input,previous="zh-TW",opts={},meta={},roleName="") {
+    const raw=String(input||"").slice(0,12000);
+    const body=addressedBody(raw,roleName,opts.wake);
+    // Keep offsets pointing into the caller's original transcription.
+    // Addressing a role in another script does not change the language.
+    const source=body==null?raw:" ".repeat(raw.length-body.length)+body;
     const plain=stripQuotes(source).trim().replace(/[\p{P}\p{S}\s]+$/gu,"").replaceAll("’","'");
     const history=locale(previous)||"zh-TW";
     const parts=chunks(source,opts);
@@ -251,7 +283,15 @@
     if (parts.some(p=>p.dialect||p.words)) evidence="lexicon";
     if (recognizer&&!small) {
       const same=root(recognizer)===root(candidate);
-      if (same || weak&&latinLanguages.has(root(recognizer)) || probability>=.9&&ratio===1&&
+      // The generic zh tag from an ASR is not a vote against a more
+      // specific Chinese language evident in the transcript. Don't
+      // present that broad posterior as dialect confidence, either.
+      const broad=/^(?:zh(?:[-_]han[st])?|chi|zho|chinese|中文)$/i.test(String(meta.language));
+      const regional=broad&&["nan","yue","hak","wuu"].includes(root(candidate))&&
+        parts.some(p=>p.dialect===candidate);
+      if (regional) {
+        score=Math.min(score,probability??1); probability=null;
+      } else if (same || weak&&latinLanguages.has(root(recognizer)) || probability>=.9&&ratio===1&&
           (!candidate || root(candidate)==="zh"&&["ja","yue","hak","nan","wuu","zh"].includes(root(recognizer))
           || ["ar","ru","hi"].includes(root(candidate)) || candidate==="en-US"&&latinLanguages.has(root(recognizer)))) {
         if (!same || !candidate.includes("-x-")&&!["zh-TW","en-US","ja-JP"].includes(recognizer)) candidate=recognizer;
@@ -270,7 +310,7 @@
     if(opts.yueAudio===true&&opts.dialect!==false&&opts.detect!==false&&opts.nonverbal!==false&&
        !opts.listen&&meta.acousticYue===true&&!small&&pLen>=8&&root(candidate)==="zh"&&
        (!from||root(from)==="zh")&&parts.every(p=>root(p.locale)==="zh"&&!p.dialect)&&
-       source===stripQuotes(source)&&!instruction) {
+       !instruction&&narration(source)) {
       candidate="yue-HK";score=Math.min(score,.9);
       probability=null;evidence="acoustic";
     }
@@ -299,6 +339,7 @@
   class Router {
     constructor(ch,prefs={}) {
       this.role=voiceLocale(ch);
+      this.roleName=ch?.name||ch?.data?.name||"";
       this.lock="";
       this.prefs={};
       this.primary=locale(prefs.listen)||locale(prefs.initial)||"zh-TW";
@@ -330,7 +371,7 @@
     preview(text,meta={}) {
       const p=this.prefs;
       const lg=locale(p.listen);
-      const d=detect(text,this.primary,p,meta);
+      const d=detect(text,this.primary,p,meta,this.roleName);
       if (p.detect===false || lg&&p.mixed===false) {
         d.primary=lg||this.primary; d.changed=d.primary!==this.primary;
         d.uncertain=false; d.dialect=null; d.mixed=false; d.segments=[];
@@ -458,6 +499,6 @@
     try { return await Promise.race([translate(),cancelled]); }
     finally { clearTimeout(timer);parent?.removeEventListener("abort",close); }
   }
-  window.WarmthPolyglot=Object.freeze({catalogue,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,
+  window.WarmthPolyglot=Object.freeze({catalogue,addressedBody,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,
     voiceLocale,deviceVoice,compatibility,ability,modes,needsTarget:m=>targetModes.has(m)||m==="native"});
 })();

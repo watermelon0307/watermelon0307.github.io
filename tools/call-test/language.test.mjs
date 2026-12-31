@@ -46,6 +46,29 @@ for(const [s,id] of cases) {
   assert.equal(r.policy(role).locale,id);
 }
 // The optional acoustic cue is secondary, never a standalone classifier.
+// Broad ASR labels are not contradictory evidence for a Chinese variety.
+// A confidence from that label is not a confidence for a dialect.
+for(const [text,id] of [['有冇啲搞笑嘅電影呀？','yue-HK'],['仲未食飯添。','yue-HK'],['你食飽未？','nan-TW'],
+    ['今仔日欲去佗位？','nan-TW'],['𠊎想問你食飽吂？','hak-TW'],['儂好，阿拉今朝去白相。','wuu-CN']]) {
+  for(const language of ['zh','zho','zh-Hant']) {
+    const regional=L.detect(text,'en-US',{}, {language,languageConfidence:.99});
+    assert.equal(regional.primary,id,text);
+    assert.equal(regional.probability,null);
+    assert.equal(regional.evidence,'lexicon');
+    assert.equal(L.detect(text,'en-US',{}, {language,languageConfidence:.33}).primary,'en-US');
+  }
+}
+const named=new L.Router({name:'小川'},{wake:'小星星'});
+assert.equal(named.commit('小川，接下來請用日語回答。').reply,'ja-JP');
+assert.equal(named.commit('小星星，改用英文回答').reply,'en-US');
+assert.equal(named.commit('欸，餘溫，請恢復自動跟隨').reply,'zh-TW');
+assert.equal(named.commit('Hey Warmth, talk in Japanese').reply,'ja-JP');
+assert.equal(named.commit('小川，他說「用韓文回答我」。').reply,'ja-JP');
+const namedText='小川，Hello!';
+const hello=named.preview(namedText);
+assert.equal(hello.primary,'en-US');
+assert.equal(hello.mixed,false);
+assert.equal(namedText.slice(hello.segments[0].start,hello.segments[0].end),'Hello');
 const written='這個小鎮最有名的地方是一座古老的圖書館。';
 const ymeta={language:'zh',languageConfidence:.96,acousticYue:true};
 const local=opts=>new L.Router(role,{yueAudio:true,...opts});
@@ -61,6 +84,17 @@ for(const s of ['謝謝你。','我今天去 convenience store 買了水果。',
                  '朋友說「明天我們要去參觀圖書館」。','明天我們要去參觀圖書館，今日は何する？']) {
   assert.notEqual(local().commit(s,ymeta).evidence,'acoustic');
 }
+// An incidental Chinese title can appear in a long narration. A title
+// alone, a spoken quote and foreign words may not drive a switch.
+const narrative='今天上課時同學們介紹了《夏夜》裡面所描寫的城市風景。';
+assert.equal(local().commit(narrative,ymeta).reply,'yue-HK');
+for(const title of ['《夏日映画の風景》','《A Day》','《很長的一個外國作品標題》','「明天」','《明天》《雨》','《雨']) {
+  assert.notEqual(local().commit(narrative.replace('《夏夜》',title),ymeta).evidence,'acoustic');
+}
+assert.notEqual(local().commit('同學們今天討論了《夏夜》。',ymeta).evidence,'acoustic');
+const lowHint=local({initial:'en-US'}).commit(written,{...ymeta,languageConfidence:.78});
+assert.ok(lowHint.uncertain);
+assert.equal(lowHint.reply,'en-US');
 assert.equal(local().commit(written,{...ymeta,confidence:.15}).reply,'zh-TW');
 assert.equal(local({mode:'fixed',target:'ko-KR'}).commit(written,ymeta).reply,'ko-KR');
 assert.equal(local().commit('接下來都請用英文回答我的問題。',ymeta).reply,'en-US');
