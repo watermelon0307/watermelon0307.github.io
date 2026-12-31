@@ -60,8 +60,72 @@ function tai(text){
   return latin(text).replace(/^tsh/,"ch").replace(/h$/,"t")
     .replace(/nnt$/,"t").replace(/nn$/,"ng").replace(/oo/,"o");
 }
+
+// The spelling never leaves the editor. Read one fixed, signed-off
+// document, not a word-specific URL. Binary search avoids keeping
+// 124,919 JS keys and arrays alive in an active call.
+let english;
+export async function englishIndex(bytes) {
+  if(bytes.byteLength!==801566)throw Error("cmu");
+  const sha=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+  const hash=Array.from(sha,b=>b.toString(16).padStart(2,"0")).join("");
+  if(hash!=="71c99d0fbf51f15aea06b6680a50afac301f11728aefb3e5b391a62f0d566ded")throw Error("cmu");
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const data=await new Response(stream).text();
+  const mark="\n@WARMTH-CMU-1\n",symbols=data.indexOf(mark)+mark.length;
+  const first=data.indexOf("\n",symbols)+1;
+  const codes=data.slice(symbols,first-1).split(" ");
+  if(data.length!==2047248||codes.length!==69)throw Error("cmu");
+  return word=>{
+    const target=word.toLowerCase().replaceAll("’","'");
+    let lo=first,hi=data.length;
+    while(lo<hi){
+      const i=data.lastIndexOf("\n",((lo+hi)>>1)-1)+1;
+      const split=data.indexOf(" ",i),key=data.slice(i,split);
+      if(key>target)hi=i;
+      else{
+        lo=data.indexOf("\n",split)+1;
+        if(key===target){
+          return data.slice(split+1,lo-1).split("|")
+            .map(seq=>englishNotes(Array.from(seq,x=>codes[x.charCodeAt(0)-48])));
+        }
+      }
+    }
+    return [];
+  };
+}
+const clusters=new Set(("bl br bw by dr dw dy fl fr fy gl gr gw gy kl kr kw ky ly my ny pl pr py " +
+  "sk sl sm sn sp st sw sy tr tw ty vy shr thr thw skl skr skw sky spl spr spy str sty").split(" "));
+const consonant=token=>token==="HH"?"h":token==="JH"?"j":token.toLowerCase();
+// One vowel nucleus per note. Split consonant clusters at the longest
+// common English onset. Keep the dictionary's stress on the nucleus.
+function englishNotes(sounds){
+  const syllables=[];
+  let onset="",vowel="",middle=[];
+  for(const token of sounds){
+    if(!/\d$/.test(token)){middle.push(consonant(token));continue;}
+    let split=0;
+    if(vowel){
+      split=middle.length;
+      while(split>0&&(split===middle.length?middle.at(-1)!=="ng":clusters.has(middle.slice(split-1).join(""))))split--;
+      syllables.push(onset+vowel+middle.slice(0,split).join(""));
+    }
+    onset=middle.slice(split).join("");
+    vowel=token;
+    middle=[];
+  }
+  syllables.push(onset+vowel+middle.join(""));
+  return syllables;
+}
+async function englishSounds(){
+  return english??=fetch(new URL("./finder/cmu-en.bin",import.meta.url),{
+    credentials:"omit",referrerPolicy:"no-referrer",mode:"same-origin",redirect:"error"
+  }).then(r=>{if(!r.ok)throw Error();return r.arrayBuffer();})
+    .then(englishIndex).catch(e=>{english=null;throw e;});
+}
 let dictionary,cantonese;
 function readings(mode){
+  if(mode==="en")return englishSounds();
   if(mode==="yue"){
     return cantonese??=fetch(new URL("./finder/jyutping.json",import.meta.url),{
       credentials:"omit",referrerPolicy:"no-referrer",mode:"same-origin",redirect:"error"
@@ -77,14 +141,18 @@ function readings(mode){
   });
   return dictionary;
 }
-export async function parsePhrase(value,load=readings,mode="zh") {
+export async function parsePhrase(value,load=readings,mode="zh",selected={}) {
   const raw=value.normalize("NFKC").trim();
   if(raw.length>256)return {error:"請縮短這一段歌詞。"};
-  const parts=[],chars=Array.from(raw);
-  let index;
+  const parts=[],chars=Array.from(raw),variants=[];
+  let index,lookup;
+  if(mode==="en"&&/[A-Za-z]/.test(raw)){
+    try {lookup=await load("en");}
+    catch{return {error:"英文讀音表無法載入，請檢查網路和瀏覽器支援。"};}
+  }
   if(/\p{Script=Han}/u.test(raw)){
     if(mode==="nan")return {error:"台語請直接輸入台羅，音節之間用空格或連字號。"};
-    try {index=await load(mode);}
+    try {index=await load(mode==="en"?"zh":mode);}
     catch {return {error:"本機讀音表尚未就緒。可先用空格分開的拼音。"};}
   }
   const unsupported=ch=>({error:"「"+ch+"」"+(mode==="yue"?"請改用粵拼和 1–6 聲調數字。":
@@ -93,6 +161,18 @@ export async function parsePhrase(value,load=readings,mode="zh") {
     const letter=chars[i],c=hiragana(letter);
     if(/^[\s.,!?、。…・·，！？~—:;\-]$/u.test(c))continue;
     let text=letter,choices;
+    if(lookup&&/[a-zA-Z]/.test(c)){
+      while(/^[a-zA-Z]$/.test(chars[i+1]||"")||/^['’]$/.test(chars[i+1]||"")&&/^[a-zA-Z]$/.test(chars[i+2]||""))text+=chars[++i];
+      const options=lookup(text);
+      if(!options.length)return {error:"英文讀音表找不到「"+text+"」。請檢查拼字或換個詞。"};
+      const pick=Number.isInteger(selected[i])&&options[selected[i]]?selected[i]:0;
+      if(options.length>1)variants.push({word:text,key:i,pick,options});
+      for(const [j,sound] of options[pick].entries()){
+        parts.push({text:j?"· "+(j+1):text,choices:[sound]});
+      }
+      if(parts.length>32&&!variants.length)return {error:"每段最多可填 32 個音節。"};
+      continue;
+    }
     if(mora.has(c)){
       let phone=mora.get(c),next=hiragana(chars[i+1]||"");
       if(small[next]&&c!=="ん"){
@@ -117,16 +197,17 @@ export async function parsePhrase(value,load=readings,mode="zh") {
       const sounds=index.get(c).sounds;
       choices=mode==="yue"?yueSounds(sounds,chars,i):sounds.map(latin);
     }
-    else if(/\p{Script=Latin}/u.test(c)){
+    else if(mode!=="en"&&/\p{Script=Latin}/u.test(c)){
       while(/^[\p{Script=Latin}\p{M}\d]$/u.test(chars[i+1]||""))text+=chars[++i];
       choices=[mode==="nan"?tai(text):mode==="yue"&&/\d$/.test(text)?text.toLowerCase():latin(text)];
     }else return unsupported(letter);
     choices=[...new Set(choices.filter(s=>valid.test(s)))];
     if(!choices.length)return unsupported(text);
     parts.push({text,choices});
-    if(parts.length>32)return {error:"每段最多可填 32 個音節。"};
+    if(parts.length>32&&!variants.length)return {error:"每段最多可填 32 個音節。"};
   }
-  return {parts};
+  if(parts.length>32)return {error:"每段最多可填 32 個音節。",variants};
+  return variants.length?{parts,variants}:{parts};
 }
 
 // This editor is a child of the call panel's lifetime. Discard all text
@@ -135,29 +216,32 @@ export function openDiction({owner,score,index,lane,current,apply,closed}){
   const dialog=document.createElement("dialog");
   const slots=score.notes.slice(index).filter(n=>!(n.rests&(1<<lane))&&n.strength);
   const name=lane===0?"主旋律":"和聲";
-  let revision=0,done=false,choices=[];
+  let revision=0,done=false,choices=[],selected={};
   dialog.className="wcp wcp-diction"+(owner.classList.contains("night")?" night":"");
   dialog.setAttribute("aria-labelledby","wd-title");
   dialog.innerHTML='<div class="wd-head"><button type="button" data-cancel>取消</button>'+
     '<h2 id="wd-title">逐音配詞</h2><button type="button" data-apply disabled>填入</button></div>'+
     '<div class="wcp-body"><div class="wcp-block"><div class="wcp-stack">'+
     '<label class="wcp-line" for="wd-text">'+name+' · 從第 '+(index+1)+' 音開始<output></output></label>'+
-    '<label class="wcp-row">字音<select id="wd-lang" aria-label="配詞字音"><option value="zh">華語 · 拼音</option><option value="yue">粵語 · 粵拼</option><option value="nan">台語 · 台羅</option></select></label>'+
+    '<label class="wcp-row">字音<select id="wd-lang" aria-label="配詞字音"><option value="zh">華語 · 拼音</option><option value="yue">粵語 · 粵拼</option><option value="nan">台語 · 台羅</option><option value="en">英語 · 音節</option></select></label>'+
     '<textarea id="wd-text" rows="3" maxlength="256" autocomplete="off" autocapitalize="none" spellcheck="false" '+
     'placeholder="輸入漢字、假名、韓文或拼音"></textarea>'+
-    '<small>每個音節佔一個音符，自動跳過休止。拼音用空格分開，多音字可以選讀音。</small>'+
+    '<small class="wd-guide"></small><div class="wd-variants"></div>'+
     '<div class="wd-parts"></div><span class="wd-hint" role="status"></span>'+
     '</div></div><div class="wcp-block"><label class="wd-consent">'+
     '<input type="checkbox">這是我的原創歌詞，且有權用於演唱</label></div>'+
     '<p class="wcp-note">本機合成練習，讀音為近似值。樂譜和 MIDI 會保留拼讀音節。歌房不帶入自訂讀音。</p></div>';
   const pick=s=>dialog.querySelector(s);
   const input=pick("textarea"),list=pick(".wd-parts"),check=pick("input"),ok=pick("[data-apply]");
+  const variants=pick(".wd-variants"),guide=pick(".wd-guide");
+  const guideDefault="每個音節佔一個音符，自動跳過休止。拼音用空格分開，多音字可以選讀音。";
+  guide.textContent=guideDefault;
   const active=()=>!done&&dialog.open&&current();
   const update=()=>{ok.disabled=!(choices.length&&choices.length<=slots.length&&check.checked);};
   const counter=n=>{pick("output").textContent=n+" / "+slots.length;};
   function dismiss(){
     if(done)return;
-    done=true;revision++;input.value="";list.replaceChildren();choices=[];
+    done=true;revision++;input.value="";list.replaceChildren();variants.replaceChildren();choices=[];selected={};
     if(dialog.open)dialog.close();
     dialog.remove();
     closed();
@@ -165,13 +249,30 @@ export function openDiction({owner,score,index,lane,current,apply,closed}){
   async function preview(){
     const n=++revision;
     check.checked=false;choices=[];update();
-    list.replaceChildren();counter(0);
+    list.replaceChildren();variants.replaceChildren();counter(0);
     const status=pick(".wd-hint");status.textContent="";
     const mode=pick("#wd-lang").value;
-    input.placeholder=mode==="nan"?"lí hó · Tâi-uân":mode==="yue"?"輸入漢字或粵拼，如 nei5 hou2":"輸入漢字、假名、韓文或拼音";
-    const {parts,error}=await parsePhrase(input.value,readings,mode);
+    guide.textContent=mode==="en"?"美式讀音，每個音節佔一音。1 主重音、2 次重音、0 輕音。首次輸入英文時載入約 802 KB 的本機詞典。":guideDefault;
+    input.placeholder=mode==="en"?"輸入英文，可混合漢字、假名和韓文":mode==="nan"?"lí hó · Tâi-uân":mode==="yue"?"輸入漢字或粵拼，如 nei5 hou2":"輸入漢字、假名、韓文或拼音";
+    if(mode==="en"&&/[a-z]/i.test(input.value)&&!english)status.textContent="正在載入英語讀音表…";
+    const {parts,error,variants:alternates}=await parsePhrase(input.value,readings,mode,selected);
     if(!active()||n!==revision)return;
-    if(error){status.textContent=error;return;}
+    status.textContent=error||"";
+    for(const {key,word,pick,options} of alternates||[]){
+      const label=document.createElement("label"),select=document.createElement("select");
+      label.className="wcp-row";
+      label.append(word,select);
+      select.setAttribute("aria-label",word+" 的讀音");
+      for(const [j,option] of options.entries())select.append(new Option(option.join(" · "),j));
+      select.value=String(pick);
+      select.onchange=async()=>{
+        selected[key]=Number(select.value);
+        await preview();
+        if(active())variants.querySelectorAll("select")[alternates.findIndex(v=>v.key===key)]?.focus({preventScroll:true});
+      };
+      variants.append(label);
+    }
+    if(error)return;
     counter(parts.length);
     if(parts.length>slots.length){
       status.textContent="還差 "+(parts.length-slots.length)+" 個音符。可先切分音符或換個起點。";
@@ -194,8 +295,7 @@ export function openDiction({owner,score,index,lane,current,apply,closed}){
     }
     update();
   }
-  input.oninput=preview;
-  pick("#wd-lang").onchange=preview;
+  input.oninput=pick("#wd-lang").onchange=()=>{selected={};preview();};
   check.onchange=update;
   ok.onclick=()=>{
     if(active()&&!ok.disabled){const result=choices.slice();dismiss();apply(result);}

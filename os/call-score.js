@@ -42,6 +42,7 @@
   // Only canonical practice sounds and short phonetic tokens enter the
   // timeline and MIDI. A value of 17 follows the transposed MIDI key.
   const pronunciation=/^(?:(?:hm|m|ng|(?:gw|kw|ng|[bpmfdtnlgkhwzcsj])?(?:a(?:a?[iumnptk]|a?ng|a)?|e(?:[ikntu]|ng|o[int])?|i(?:[kmnptu]|ng)?|o(?:e(?:k|ng)?|[ikntu]|ng)?|u(?:[iknt]|ng)?|yu[nt]?))[1-6]|ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
+  const english=/^[bcdfghjklmnprstvwyz]{0,3}(?:A[AEHOWY]|E[HRY]|I[HY]|O[WY]|U[HW])[012][bcdfghjklmnprstvwyz]{0,7}$/;
   const symbols="·啊咿嗚欸喔啦咪呢哆唻發嗦西噠嚕哪";
   const phones=["","a","i","u","e","o","la","mi","ne","do","re","fa","so","si","ta","lu","na"];
   const fixedDo=[9,9,10,10,7,11,11,12,12,6,6,13];
@@ -63,7 +64,8 @@
       if(n.syllables!=null&&(!Array.isArray(n.syllables)||n.syllables.length!==2||
         ![n.syllables[0],n.syllables[1]].every(x=>Number.isInteger(x)&&x>=0&&x<=17)))throw Error("syllable");
       if(n.readings!=null&&(!Array.isArray(n.readings)||n.readings.length!==2||
-        ![n.readings[0],n.readings[1]].every(x=>x===""||typeof x==="string"&&x.length<=7&&pronunciation.test(x))))
+        ![n.readings[0],n.readings[1]].every(x=>x===""||typeof x==="string"&&
+          (x.length<=7&&pronunciation.test(x)||x.length<=13&&english.test(x)))))
           throw Error("reading");
       at+=n.duration;
     }
@@ -144,10 +146,14 @@
   // where a high register leaves few harmonics under the first formant.
   const vowels={
     a:[790,1230,2780],i:[300,2250,3000],u:[345,785,2310],
-    e:[490,1920,2580],o:[500,905,2490],v:[305,1670,2190]
+    e:[490,1920,2580],o:[500,905,2490],v:[305,1670,2190],
+    AA:[730,1090,2440],AE:[660,1720,2410],AH:[640,1190,2390],
+    AX:[495,1480,2490],AO:[570,840,2410],EH:[530,1840,2480],
+    ER:[490,1350,1690],IH:[390,1990,2550],IY:[275,2290,3020],
+    UH:[440,1020,2240],UW:[300,870,2240]
   };
   function resonances(from,to,color,channel,phone) {
-    const peaks=phone&&vowels[phone.at(-1)];
+    const peaks=phone&&(vowels[phone]||vowels[phone.at(-1)]);
     const count=limit(Math.floor(10400/Math.max(from,to)),1,14);
     const closed=new Float32Array(count+1),change=new Float32Array(count+1);
     const scale=channel===1?.94:1.03;
@@ -174,7 +180,16 @@
     }
     return {count,closed,change,gain:1/Math.sqrt(1+.68*sum)};
   }
+  const glides={AW:["AA","UH"],AY:["AA","IH"],EY:["EH","IY"],OW:["AO","UH"],OY:["AO","IH"]};
   function articulate(phone) {
+    const en=phone&&/^([a-z]*)([A-Z]{2})([012])([a-z]*)$/.exec(phone);
+    if(en){
+      const [,head,core,stress,tail]=en;
+      const [vowel,end]=glides[core]||[core==="AH"&&stress==="0"?"AX":core];
+      const onset=head.match(/^(?:sh|th|dh|ch|zh|.)/)?.[0]||"";
+      const lead=head.endsWith("w")?"u":head.endsWith("y")?"i":head.endsWith("r")?"ER":"";
+      return {onset,vowel,lead,end,tail,stress:+stress};
+    }
     if(/[1-6]$/.test(phone))phone=phone.slice(0,-1).replace(/^hm$/,"m").replace(/^([gk])w/,"$1u")
       .replace(/^j/,"y").replace(/yu/,"v").replace(/aa/,"a").replace(/oe|eo/,"e");
     if(!phone||phone==="n"||phone==="m"||phone==="ng")
@@ -215,21 +230,24 @@
       lastEnd=n.start+n.dur;
       // Small expressive bends centred on the composed pitch. Tone
       // digits are phonetic cues only and never change the MIDI note.
-      const bend=({2:.022,4:-.017,5:.014})[n.phone?.at(-1)]||0;
       const shape=articulate(n.phone);
+      const stress=shape.stress==null?1:[.83,1.09,.97][shape.stress];
+      const bend=shape.stress==null&&({2:.022,4:-.017,5:.014})[n.phone?.at(-1)]||0;
       const tract=!pad&&resonances(from,target,color,channel,shape.vowel);
       const entry=shape.lead&&resonances(from,target,color,channel,shape.lead);
       const exit=shape.end&&resonances(from,target,color,channel,shape.end);
-      const clipped=/^[ptk]$/.test(shape.tail);
+      const clipped=shape.stress==null?/^[ptk]$/.test(shape.tail):/[ptkbdg]$/.test(shape.tail);
+      const release=shape.stress!=null&&/(?:[szfv]|sh|th|ch|j)$/.test(shape.tail);
+      const sibilant=release&&/[sz]$/.test(shape.tail);
       // Consonants occupy a fraction of this note's time, never adding
       // latency or drifting relative to the other parts, lyrics or MIDI.
       const onset=shape.onset;
       const edge=onset?Math.min(n.dur*.28,({l:.034,m:.064,n:.052,d:.023,r:.017,f:.072,
         s:.081,t:.038,p:.046,b:.031,g:.032,k:.049,sh:.085,h:.066,ch:.078})[onset]||.057):0;
-      const fricative=/^(?:s|sh|f|h|x|z|c|q|zh|ch|ts|th|j)$/.test(onset);
+      const fricative=/^(?:s|sh|f|h|x|z|c|q|zh|ch|ts|th|j)$/.test(onset)||shape.stress!=null&&/^(?:v|dh)$/.test(onset);
       const plosive=/^(?:t|d|b|p|k|g|ph|kh)$/.test(onset);
       const attack=(fricative||plosive) ? .005 : legato?.016:.037;
-      const gain=(pad?.21:channel?.31:.47)*n.vel/100;
+      const gain=(pad?.21:channel?.31:.47)*n.vel/100*stress;
       const motion=rand()*tau;
       // Give both hot loops a chance to tier up even for a single short phrase.
       const atSample=i=> {
@@ -273,6 +291,8 @@
             const close=fade((x-.72)*5);
             const end=clipped?0:shape.tail==="ng"?.39:shape.tail==="m"?.32:.53;
             body*=1-(1-end)*close;
+            if(release&&x>.72)body+=(sibilant?(white-noise)*.29:(noise-airLow)*.41)*
+              fade((x-.72)*6)*fade((1-x)*14);
           }
         }
         mix[i]+=envelope*gain*body;

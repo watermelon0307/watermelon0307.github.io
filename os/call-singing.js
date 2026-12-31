@@ -19,7 +19,9 @@
     "啦 · la","咪 · mi","呢 · ne","哆 · do","唻 · re","發 · fa","嗦 · so","西 · si",
     "噠 · ta","嚕 · lu","哪 · na","固定唱名"]);
   const pronunciation=/^(?:(?:hm|m|ng|(?:gw|kw|ng|[bpmfdtnlgkhwzcsj])?(?:a(?:a?[iumnptk]|a?ng|a)?|e(?:[ikntu]|ng|o[int])?|i(?:[kmnptu]|ng)?|o(?:e(?:k|ng)?|[ikntu]|ng)?|u(?:[iknt]|ng)?|yu[nt]?))[1-6]|ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
-  const phone=value=>typeof value==="string"&&value.length<=7&&pronunciation.test(value);
+  const english=/^[bcdfghjklmnprstvwyz]{0,3}(?:A[AEHOWY]|E[HRY]|I[HY]|O[WY]|U[HW])[012][bcdfghjklmnprstvwyz]{0,7}$/;
+  const phone=value=>typeof value==="string"&&
+    (value.length<=7&&pronunciation.test(value)||value.length<=13&&english.test(value));
   function cue(n,lane,shift=0) {
     if(phone(n.readings?.[lane]))return n.readings[lane];
     const id=n.syllables?.[lane]||0;

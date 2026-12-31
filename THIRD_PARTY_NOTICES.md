@@ -1653,3 +1653,14 @@ WARMTH converted a subset of the public read-speech recordings to log-mel spectr
 The model in `os/call-text.wasm` uses the text splits of [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) by Google and the FLEURS contributors ([Conneau et al., 2022](https://arxiv.org/abs/2205.12446)) and [MASSIVE 1.1](https://github.com/alexa/massive) ([FitzGerald et al., 2022](https://arxiv.org/abs/2204.08582)). Copyright Amazon.com Inc. or its affiliates. MASSIVE includes and localizes parts of [SLURP](https://github.com/pswietojanski/slurp) by Bastianelli, Vanzo, Swietojanski and Rieser ([2020](https://aclanthology.org/2020.emnlp-main.588/)).
 
 These sources are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), including [SLURP's license](https://github.com/pswietojanski/slurp/blob/master/LICENSE.txt). We selected and normalized training transcripts, counted distinguishing character fragments, and encoded a limited set of numeric keys, language indices and quantized weights. These derived model weights are also available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source corpora, titles and authors remain credited to their respective contributors. No endorsement is implied. See [source versions, modifications and evaluation](tools/call-vad/polyglot/README.md).
+
+## 練唱的美式英語讀音表
+
+`os/finder/cmu-en.bin` 取自 [CMU Pronouncing Dictionary](https://www.speech.cs.cmu.edu/cgi-bin/cmudict) 公開的美式英語資料。Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved. [完整授權條文](vendor/cmudict/LICENSE)也附在解壓後的資料開頭。[再製步驟及修改說明](tools/call-vad/dialect/ENGLISH.md)。
+
+## 選用的本機聲音斷句與語言初判
+
+* [Pipecat Smart Turn v3.2 CPU](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93)，BSD 2-Clause。[版本與測試資料出處](tools/call-vad/dialect/TURN.md)。
+* [SpeechBrain ECAPA-TDNN](https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa/tree/0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9) 和 [krut42 的轉換](https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107/tree/f050aac33e6908a2da7a74f6dde9790b79b69673)，[Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)。保留標籤順序，改用空格分隔。原訓練集為 Jörgen Valk 與 Tanel Alumäe 的 VoxLingua107，IEEE SLT 2021，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[模型出處與對照測試](tools/call-vad/dialect/LANGUAGES.md)。
+
+以上兩組模型均由使用者選擇後從原站下載。網站未散發訓練錄音。

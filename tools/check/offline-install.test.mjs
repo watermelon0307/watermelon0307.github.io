@@ -6,7 +6,7 @@ import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto,createHash} from 'node:crypto';
 
-const callModels=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-text.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/finder/jyutping.json","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
+const callModels=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-text.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/finder/jyutping.json","os/finder/cmu-en.bin","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
 const callView=["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
@@ -195,7 +195,7 @@ const cityView=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
-  const type=path==='os/finder/jyutping.json'?'application/json':path.endsWith('.wasm')?'application/wasm':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'text/javascript';
+  const type=path==='os/finder/cmu-en.bin'?'application/octet-stream':path==='os/finder/jyutping.json'?'application/json':path.endsWith('.wasm')?'application/wasm':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'text/javascript';
   const res=new Response(content,{headers:{'content-type':type,etag:'"fixture"',...headers}});
   return Object.defineProperties(res,{type:{value:'basic'},url:{value:url}});
 }

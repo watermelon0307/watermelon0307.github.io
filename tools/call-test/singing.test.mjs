@@ -266,6 +266,27 @@ console.log("✓ Four-bar ensemble, active singer changes, individual timbres an
   assert.equal((await read("銀行")).parts[1].choices[0],"hong4");
   assert.ok((await read("sik9")).error);
   assert.ok((await read("關","nan")).error);
+  const {englishIndex}=await import("../../os/call-diction.mjs");
+  const lookup=await englishIndex(readFileSync(new URL("../../os/finder/cmu-en.bin",import.meta.url)));
+  const englishScore=JSON.parse(JSON.stringify(normal.score));
+  const phraseEn=await parsePhrase("automatic · breeze · record",()=>lookup,"en");
+  const phonesEn=phraseEn.parts.map(t=>t.choices[0]);
+  assert.equal(S.edit(englishScore,0,0,"phrase",phonesEn),true);
+  const en=render(base,englishScore);
+  for(const token of phonesEn)assert.ok(Buffer.from(en.midi).includes(Buffer.from(token)));
+  assert.equal(en.timeline.events[0].cue,"AO2");
+  for(const reading of ["AO1","AO0","UH2","AW2","strAY1","strAY1z","brIY1z"]){
+    englishScore.notes[0].readings[0]=reading;
+    const different=render(base,englishScore);
+    assert.equal(different.timeline.total,en.timeline.total);
+    assert.notDeepEqual(different.wav,en.wav);
+  }
+  for(const bad of ["ZZ1","EH","A2","!AH0","UH8","AH1AH0","AE0v~","strrIH1","AA0abcdefg"]){
+    assert.equal(S.edit(englishScore,0,0,"phrase",[bad]),false);
+    englishScore.notes[0].readings[0]=bad;
+    assert.throws(()=>render(base,englishScore),/reading/);
+  }
+  console.log("✓ English syllables, coda, stress and diphthongs use the same MIDI timeline and score validation.");
   const roman=await read("lí hó · Tâi-uân tsia̍h-pá--buē","nan");
   assert.deepEqual(roman.parts.map(x=>x.choices[0]),["li","ho","tai","uan","tsiat","pa","bue"]);
   const draft=JSON.parse(JSON.stringify(normal.score));
