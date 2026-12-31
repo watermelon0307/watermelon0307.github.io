@@ -125,6 +125,38 @@ export async function exercise(p,shot) {
   await click('button[data-grid="undo"]');
   assert.equal(await p.locator(".wcp-roll b").count(),0);
   await click('button[data-grid="scale"]');
+  await click("button[data-note='2']");
+  await click("[data-grid=phrase]");
+  const sheet=p.locator("dialog.wcp-diction[open]");
+  await sheet.waitFor();
+  const field=sheet.locator("textarea"),rights=sheet.locator("input"),apply=sheet.locator("[data-apply]");
+  await field.fill("la ".repeat(34));
+  await until(()=>document.querySelector(".wd-hint")?.textContent.includes("32"));
+  assert.equal(await apply.isDisabled(),true);
+  await field.fill("星光 音樂 そら 밤 ai");
+  await until(()=>document.querySelectorAll(".wd-parts label").length===8);
+  await rights.check();
+  assert.ok(await apply.isEnabled());
+  await sheet.locator('[aria-label*="樂的讀音"]').selectOption("yue");
+  assert.ok(await apply.isDisabled(),"the reading changed after approval");
+  await rights.check();
+  await shot(p,"song-words");
+  await apply.click();
+  await until(()=>!document.querySelector(".wcp-diction"));
+  const word=()=>p.locator('[data-note="2"] b').innerText();
+  assert.equal(await word(),"xing");
+  await click("[data-grid=undo]");
+  assert.notEqual(await word(),"xing");
+  await click("[data-grid=redo]");
+  assert.equal(await word(),"xing");
+  await p.locator("[data-syllable]").selectOption("0");
+  assert.equal(await p.locator('[data-note="2"] b').count(),0);
+  await click("[data-grid=undo]");
+  await click("[data-grid=phrase]");
+  await sheet.waitFor(); assert.equal(await field.inputValue(),"");
+  await field.fill("未使用"); await p.keyboard.press("Escape");
+  assert.ok(await p.locator("dialog.wcp[open]").isVisible());
+  await click("button[data-note='0']");
   await p.locator('.wcp-audition').evaluate(el=>el.scrollIntoView({block:"start"}));
   const durations=await p.locator('.wcp-roll [data-note]').evaluateAll(nodes=>
     nodes.map(el=>el.offsetWidth/Number(el.style.getPropertyValue("--ticks"))));
@@ -194,6 +226,12 @@ export async function exercise(p,shot) {
   assert.equal(await p.evaluate(()=>YWCall.music.prefs.bpm),65);
   assert.deepEqual(await p.evaluate(()=>{const {lowDb,midDb,highDb,compress}=YWCall.music.prefs;
     return [lowDb,midDb,highDb,compress];}),[-2,2,3,25]);
+  const readings=["xing","guang","yin","yue","so","ra","bam","ai"];
+  const currentWords=()=>p.evaluate(()=>YWCall.music.score.notes.slice(2,10).map(n=>n.readings?.[0]));
+  assert.deepEqual(await currentWords(),readings);
+  await until(()=>["xing","guang"].includes(document.querySelector(".yc-reading")?.textContent));
+  await shot(p,"song-sync");
+  assert.equal(await p.evaluate(()=>YWCall.music.rights.lyrics),"author");
   const amended=await p.evaluate(()=>YWCall.music.score.notes[1]);
   assert.equal(amended.pitch,second.pitch);assert.equal(amended.lower,second.lower-1);
   assert.deepEqual(amended.syllables,[17,7]);
@@ -204,6 +242,7 @@ export async function exercise(p,shot) {
     assert.equal(d.suggestedFilename(),"天色漸藍"+ext);
     const file=await readFile(await d.path());
     assert.equal(file.toString("ascii",0,4),header);
+    if(ext===".mid")assert.ok(file.includes(Buffer.from("xing"))&&!file.includes(Buffer.from("星光")));
     await d.delete();
   }
   await action("song-save");
@@ -211,6 +250,7 @@ export async function exercise(p,shot) {
   const key=await p.evaluate(()=>YWCall.music.storedId);
   const exported=await p.evaluate(async k=>[await YWSing.rehearsal(),await YWSing.rehearsal(k)],key);
   assert.equal(exported[0].some(x=>x.id===key&&x.title==="天色漸藍"),true);
+  assert.ok(exported[1].score.notes.every(n=>!("readings" in n)),"do not share private phonetics with a room");
   assert.equal(exported[1].prefs.highDb,3);
   assert.equal(exported[1].prefs.humColor,"round");
   assert.equal(exported[1].prefs.harmonyColor,"open");
@@ -225,6 +265,7 @@ export async function exercise(p,shot) {
   await shot(p,"song-library");
   await click(".wcp-works [data-recall]");
   await until(()=>YWCall.music.active&&YWCall.state.song.time>.07);
+  assert.deepEqual(await currentWords(),readings,"private songbook retains edited phonetics");
   assert.equal(await p.evaluate(()=>YWCall.music.storedId),key);
   assert.equal(await p.evaluate(()=>YWCall.music.score.notes[0].pitch),result.score.notes[0].pitch+1);
   await click(".wcp-library summary");
@@ -250,5 +291,5 @@ export async function exercise(p,shot) {
   await click(".call .ctrls .c.red");
   await until(()=>!YWCall.state.id);
   assert.deepEqual(await p.evaluate(()=>[YWCall.music.name,YWCall.music.active,!!document.querySelector(".yc-song"),audits.mic,audits.cloud]),["",false,false,0,0]);
-  console.log("✓ Wordless render, pitch and speed edits, pause/replay, downloads, songbook, cancellation, six viewports and hangup.");
+  console.log("✓ Local voice, private multilingual phonemes, pitch and speed edits, pause/replay, downloads, songbook, cancellation, six viewports and hangup.");
 }

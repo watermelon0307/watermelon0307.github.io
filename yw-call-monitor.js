@@ -2148,7 +2148,14 @@
         const notes=p.res.score.notes;
         el._dots.forEach((n,i)=>{
           const start=notes[i].tick;
-          n.classList.toggle("now",start<=beat&&start+notes[i].duration>beat);
+          const now=start<=beat&&start+notes[i].duration>beat;
+          n.classList.toggle("now",now);
+          if(now&&el._reading) {
+            const note=notes[i];
+            const lane=note.readings?.[0]&&!(note.rests&1)&&p.res.prefs.lead?0:1;
+            const word=!(note.rests&(1<<lane))&&(lane===0||p.res.prefs.harmony)&&note.readings?.[lane];
+            el._reading.textContent=word||"";
+          }
           n.classList.toggle("seen",start<=beat);
         });
       }
@@ -2207,7 +2214,7 @@
     if (el._song !== song) {
       el._song = song; G.li = -2;
       const roll = $(".yc-song-r", el); roll.style.transform = "";
-      el._dots=el._clock=null; el._s=el._beat=-1;
+      el._dots=el._clock=el._reading=null; el._s=el._beat=-1;
       const data=(af?.perf||G.perf)?.res;
       el.classList.toggle("yc-synth",!!data?.score);
       if(data?.score) {
@@ -2225,6 +2232,11 @@
         });
         const detail=document.createElement("div");detail.className="yc-clock";
         detail.append(data.prefs.bpm+" BPM");
+        if(notes.some(n=>n.readings?.some(Boolean))) {
+          el._reading=document.createElement("b");
+          el._reading.className="yc-reading";
+          detail.append(el._reading);
+        }
         el._clock=document.createElement("span");
         detail.append(el._clock);
         roll.replaceChildren(legend,detail);

@@ -53,7 +53,8 @@ const render=(options={},score=null,compare=false)=>{
   assert.ok(Math.max(...env)<1&&Math.max(...env)>.04);
   assert.equal(timeline.lines.length,4);
   assert.equal(timeline.events.length,out.score.notes.length);
-  assert.equal(timeline.lines.map(l=>l.text).join('').length,timeline.events.length);
+  if(!score?.notes.some(n=>n.readings))assert.equal(timeline.lines.map(l=>l.text).join('').length,timeline.events.length);
+  else for(const e of timeline.events)if(e.cue)assert.ok(timeline.lines[e.line].text.startsWith(e.cue,e.k));
   assert.ok(timeline.events.at(-1).start+timeline.events.at(-1).dur<timeline.total);
   return out;
 };
@@ -250,3 +251,48 @@ assert.throws(()=>partTest("choir",[...chPatches,...chPatches]),/ensemble/);
 assert.throws(()=>partTest("choir",[{...chPatches[0],breath:101},chPatches[1]]),/patch/);
 assert.throws(()=>partTest("invalid"),/ensemble/);
 console.log("✓ Four-bar ensemble, active singer changes, individual timbres and numbered MIDI parts.");
+
+{
+  const {parsePhrase}=await import("../../os/call-diction.mjs");
+  const {makeIndex}=await import("../../os/finder/pinyin.mjs");
+  const index=makeIndex(JSON.parse(readFileSync(new URL("../../os/finder/readings.json",import.meta.url))));
+  let requests=0;
+  const load=()=>{requests++;return index;};
+  const asSounds=async s=>(await parsePhrase(s,load)).parts.map(t=>t.choices[0]);
+  assert.deepEqual(await asSounds("kā, きゃ ふぅ リン そーっ と 밤"),["ka","kya","fu","ri","n","so","ot","to","bam"]);
+  assert.deepEqual(await asSounds("ni3 ǚ ai lo しゅ ちょ つ しゃっくり"),["ni","v","ai","lo","shu","cho","tsu","shat","ku","ri"]);
+  assert.equal(requests,0);
+  const phrase=await parsePhrase("星光 · 樂",load);
+  assert.equal(requests,1);
+  assert.deepEqual(phrase.parts.map(({choices})=>choices),[["xing"],["guang"],["le","yue"]]);
+  for(const invalid of ["星".repeat(33),"っ","<svg>","abcdefg","123","/","⭐", "la ".repeat(90)])
+    assert.ok((await parsePhrase(invalid,load)).error,invalid);
+  assert.ok((await parsePhrase("星",()=>{throw Error();})).error);
+  const score=JSON.parse(JSON.stringify(normal.score));
+  assert.equal(S.edit(score,1,0,"rest"),true);
+  const before=JSON.stringify(score);
+  for(const bad of [[],null,[null],["<a>"],[undefined],["longerthan7"],["ni hao"],Array(1),score.notes.map(()=>"la")])
+    assert.equal(S.edit(score,0,0,"phrase",bad),false);
+  assert.equal(JSON.stringify(score),before);
+  assert.equal(S.edit(score,0,2,"phrase",["mi"]),false);
+  assert.equal(S.edit(score,0,0,"phrase",["xing","guang","yue","chun","shat","wo","an","nieng","yu","ng"]),true);
+  assert.equal(score.notes[1].readings,undefined);
+  assert.equal(S.cue(score.notes[2],0),"guang");
+  assert.equal(S.edit(score,0,1,"phrase",["bam","li"]),true);
+  const take=render({...base,harmony:60},score);
+  assert.equal(take.timeline.events[0].cue,"xing");
+  assert.equal(take.timeline.events[1].cue,"");
+  assert.equal(take.timeline.events[2].cue,"guang");
+  for(const word of ["xing","guang","bam","shat","nieng"])assert.ok(Buffer.from(take.midi).includes(Buffer.from(word)));
+  assert.equal(S.edit(score,0,1,"syllable",0),true);
+  assert.equal(S.cue(score.notes[0],1),"");
+  assert.equal(S.cue(score.notes[0],0),"xing");
+  assert.equal(S.edit(score,0,0,"scale"),true);
+  assert.equal(score.notes[0].readings,undefined);
+  assert.equal(S.cue(score.notes[1],1),"li");
+  for(const invalid of [["xing"],["a","i","u"],["meta",""],["<a>",""],["ai",1],Array(2),[{},{}]]) {
+    score.notes[0].readings=invalid;
+    assert.throws(()=>render(base,score),/reading/);
+  }
+  console.log("✓ Private Mandarin, kana, Hangul and phonetic underlay, rests, undo boundaries, validated readings and MIDI.");
+}

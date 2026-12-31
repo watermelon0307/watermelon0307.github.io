@@ -39,8 +39,9 @@
     }
     return {seed,notes:score};
   }
-  // Original practice syllables only. Never evaluate or send arbitrary
-  // text from a score. A value of 17 follows the transposed MIDI key.
+  // Only canonical practice sounds and short phonetic tokens enter the
+  // timeline and MIDI. A value of 17 follows the transposed MIDI key.
+  const pronunciation=/^(?:ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
   const symbols="·啊咿嗚欸喔啦咪呢哆唻發嗦西噠嚕哪";
   const phones=["","a","i","u","e","o","la","mi","ne","do","re","fa","so","si","ta","lu","na"];
   const fixedDo=[9,9,10,10,7,11,11,12,12,6,6,13];
@@ -61,6 +62,9 @@
         !n.levels.every(x=>Number.isInteger(x)&&x>=1&&x<=127)))throw Error("level");
       if(n.syllables!=null&&(!Array.isArray(n.syllables)||n.syllables.length!==2||
         ![n.syllables[0],n.syllables[1]].every(x=>Number.isInteger(x)&&x>=0&&x<=17)))throw Error("syllable");
+      if(n.readings!=null&&(!Array.isArray(n.readings)||n.readings.length!==2||
+        ![n.readings[0],n.readings[1]].every(x=>x===""||typeof x==="string"&&x.length<=7&&pronunciation.test(x))))
+          throw Error("reading");
       at+=n.duration;
     }
     if (at!==32) throw Error("length");
@@ -76,14 +80,14 @@
       if(!lines[bar]) lines[bar]={start,text:"",end:0};
       const line=lines[bar];
       const id=syllableId(n,0,n.pitch+p.shift);
-      const cue=id&&!(n.rests&1)&&n.strength?symbols[id]:"";
+      const cue=!(n.rests&1)&&n.strength?n.readings?.[0]||(id?symbols[id]:""):"";
       events.push({line:bar,k:line.text.length,start,dur,cue});
-      line.text+=(answer||n.rests&1||!n.strength||!p.lead)?"·":cue||syllable||(line.text.length?"唔":"嗯");
+      line.text+=(answer||n.rests&1||!n.strength||!p.lead)?"·":cue&&n.readings?.[0]?cue+" ":cue||syllable||(line.text.length?"唔":"嗯");
       line.end=start+dur;
       const add=(i,pitch,level,offset=0)=>{
         if(!level||n.rests&(1<<i)||!n.strength)return;
         const key=pitch+p.shift;
-        const phone=i===2?"":phones[syllableId(n,i,key)];
+        const phone=i===2?"":n.readings?.[i]||phones[syllableId(n,i,key)];
         voices[i].push({key,phone,start:start+offset,dur:Math.max(.07,dur-offset),
           tick:n.tick,held:n.duration,f:frequency(key),vel:limit(Math.round(level*(n.levels?.[i]??n.strength)/100),1,127)});
       };
@@ -140,7 +144,7 @@
   // where a high register leaves few harmonics under the first formant.
   const vowels={
     a:[790,1230,2780],i:[300,2250,3000],u:[345,785,2310],
-    e:[490,1920,2580],o:[500,905,2490]
+    e:[490,1920,2580],o:[500,905,2490],v:[305,1670,2190]
   };
   function resonances(from,to,color,channel,phone) {
     const peaks=phone&&vowels[phone.at(-1)];
@@ -170,6 +174,15 @@
     }
     return {count,closed,change,gain:1/Math.sqrt(1+.68*sum)};
   }
+  function articulate(phone) {
+    if(!phone||phone==="n"||phone==="m"||phone==="ng")
+      return {onset:"",vowel:"",tail:"",hum:!!phone};
+    const [,start,core,tail]=phone.match(/^(v(?=[aiueo])|[^aiueov]*)([aiueov]+)(.*)$/);
+    const onset=start.replace(/y$/,"");
+    const glide=start.endsWith("y")?"i":start==="w"?"u":"";
+    const peak=core.length===3?1:core[0]==="i"||core[0]==="u"?core.length-1:0;
+    return {onset,vowel:core[peak],lead:glide||core.slice(0,peak),end:core.slice(peak+1),tail};
+  }
   function voice(mix,part,channel,p,seed) {
     let phase=0,lastPitch=0,noise=0,airLow=0,lastEnd=-1;
     const rand=random(seed^((channel+2)*91));
@@ -185,12 +198,18 @@
       const legato=n.start-lastEnd<.08;
       const from=legato&&lastPitch?lastPitch:target*.975;
       lastEnd=n.start+n.dur;
-      const tract=!pad&&resonances(from,target,color,channel,n.phone);
+      const shape=articulate(n.phone);
+      const tract=!pad&&resonances(from,target,color,channel,shape.vowel);
+      const entry=shape.lead&&resonances(from,target,color,channel,shape.lead);
+      const exit=shape.end&&resonances(from,target,color,channel,shape.end);
+      const clipped=/^[ptk]$/.test(shape.tail);
       // Consonants occupy a fraction of this note's time, never adding
       // latency or drifting relative to the other parts, lyrics or MIDI.
-      const onset=n.phone.length>1?n.phone[0]:"";
-      const edge=onset?Math.min(n.dur*.28,({l:.034,m:.064,n:.052,d:.023,r:.017,f:.072,s:.081,t:.038})[onset]):0;
-      const fricative=onset==="s"||onset==="f",plosive=onset==="t"||onset==="d";
+      const onset=shape.onset;
+      const edge=onset?Math.min(n.dur*.28,({l:.034,m:.064,n:.052,d:.023,r:.017,f:.072,
+        s:.081,t:.038,p:.046,b:.031,g:.032,k:.049,sh:.085,h:.066,ch:.078})[onset]||.057):0;
+      const fricative=/^(?:s|sh|f|h|x|z|c|q|zh|ch|ts|th|j)$/.test(onset);
+      const plosive=/^(?:t|d|b|p|k|g|ph|kh)$/.test(onset);
       const attack=(fricative||plosive) ? .005 : legato?.016:.037;
       const gain=(pad?.21:channel?.31:.47)*n.vel/100;
       const motion=rand()*tau;
@@ -206,13 +225,18 @@
           f*=1+extent*fade((t-.041)/.168)*Math.sin(tau*speed*t+motion);
           phase+=tau*f/rate;
           const s=Math.sin(phase),c=2*Math.cos(phase);
-          const open=n.phone?fade((t-edge*.56)/(edge?.037:.022))*fade((1-x)*8):
+          const open=shape.hum?0:n.phone?fade((t-edge*.56)/(edge?.037:.022))*fade((1-x)*(shape.tail?4:8)):
             fade(t/(legato?.052:.105))*fade((1-x)*5);
+          const fromLead=entry?1-fade((t-edge)/Math.min(.11,n.dur*.32)):0;
+          const toEnd=exit?fade((x-.57)*3.6):0;
           let prev=0,current=s,harmonic=0;
           // sin(k*t) = 2*cos(t)*sin((k-1)*t) - sin((k-2)*t)
           for(let h=2;h<=tract.count;h++) {
             const next=c*current-prev;
-            harmonic+=next*(tract.closed[h]+open*tract.change[h]);
+            let change=tract.change[h];
+            if(fromLead)change+=fromLead*(entry.change[h]-change);
+            if(toEnd)change+=toEnd*(exit.change[h]-change);
+            harmonic+=next*(tract.closed[h]+open*change);
             prev=current;current=next;
           }
           const white=2*rand()-1;
@@ -225,12 +249,19 @@
           if(edge&&t<edge) {
             const u=t/edge;
             if(fricative||plosive) {
-              const hiss=onset==="s"?(white-noise)*.48:onset==="f"?(noise-airLow)*.53:
-                (white-noise)*(onset==="d"?.34:.61)*Math.exp(-u*4.5);
+              const hiss=fricative ?
+                onset==="s"?(white-noise)*.48:onset==="f"?(noise-airLow)*.53:
+                onset==="h"?noise*.41:(white-airLow)*.35*(onset.length===2?fade(u*4):1):
+                (white-noise)*("dbg".includes(onset)?.34:.61)*Math.exp(-u*4.5);
               const transition=fade((u-.45)/.55);
               body=hiss*(1-transition)+body*transition;
             } else if(onset==="r") body*=1-.86*Math.sin(Math.PI*u)**2;
             else body*=1-(onset==="m"?.64:onset==="n"?.47:.27)*(1-fade(u));
+          }
+          if(shape.tail) {
+            const close=fade((x-.72)*5);
+            const end=clipped?0:shape.tail==="ng"?.39:shape.tail==="m"?.32:.53;
+            body*=1-(1-end)*close;
           }
         }
         mix[i]+=envelope*gain*body;

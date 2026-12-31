@@ -129,7 +129,7 @@
     stopSolo();
     clearInterval(view?.meter);
     view?.pack?.ctrl?.abort();
-    view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();
+    view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();view?.diction?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
     node.close?.();node.remove();
@@ -643,6 +643,7 @@
     if(!track?.score||p.singMode!=="hum")return "";
     const v=view,engine=music();
     if(v.origin!==track.score) {
+      v.diction?.();
       v.origin=track.score;v.stems=new Map();v.edit=JSON.parse(JSON.stringify(track.score));
       v.note=0;v.lane=0;v.undo=[];v.redo=[];v.editChanged=false;
     }
@@ -666,12 +667,15 @@
     }).join("");
     const command=(id,label,disabled)=>'<button type="button" data-grid="'+id+'" '+(disabled?"disabled":"")+'>'+label+'</button>';
     const next=items[v.note+1],join=next&&Math.floor(next.tick/8)===Math.floor(n.tick/8);
+    const custom=n.readings?.[v.lane];
     const articulation=v.lane===2?"":'<div class="wcp-phoneme"><label>音節<select data-syllable '+(off?"disabled":"")+'>'+
-      engine.syllables.map((s,i)=>'<option value="'+i+'" '+((n.syllables?.[v.lane]||0)===i?"selected":"")+'>'+s+'</option>').join("")+
-      '</select></label>'+command("scale","整軌唱名",items.every(x=>x.syllables?.[v.lane]===17))+'</div>';
+      (custom?'<option value="" selected disabled>'+esc(custom)+'</option>':"")+
+      engine.syllables.map((s,i)=>'<option value="'+i+'" '+(!custom&&(n.syllables?.[v.lane]||0)===i?"selected":"")+'>'+s+'</option>').join("")+
+      '</select></label>'+command("scale","整軌唱名",items.every(x=>x.syllables?.[v.lane]===17))+
+      command("phrase","逐音配詞",off)+'</div>';
     return title("旋律工作室","4 / 4 · 4 小節")+block(stack(
       '<div class="wcp-group" role="group" aria-label="編輯音軌">'+lanes+'</div>'+
-      auditionBar()+'<div class="wcp-roll'+(items.some(x=>x.syllables?.[v.lane])?" with-cues":"")+'">'+row+'</div>'+
+      auditionBar()+'<div class="wcp-roll'+(items.some(x=>x.syllables?.[v.lane]||x.readings?.[v.lane])?" with-cues":"")+'">'+row+'</div>'+
       '<div class="wcp-notes"><button type="button" data-step="-1" aria-label="降低一個半音" '+(off||n[field]<=30?"disabled":"")+'>−</button><span>第 '+(Math.floor(n.tick/8)+1)+
       ' 小節 · '+(n.duration/2)+' 拍 · <b>'+(off?"休止":piano(n[field]+p.shift))+
       '</b></span><button type="button" data-step="1" aria-label="升高一個半音" '+(off||n[field]>=88?"disabled":"")+'>＋</button></div>'+
@@ -683,6 +687,23 @@
       '<small>切分與併拍會同步調整三軌節奏。併拍保留前一音。</small>'))+
       button("mix","套用音符與調音","sliders")+
       (v.inCall&&track.rights?.origin==="local-score"?button("solo-take","獨唱練習 · 錄四小節","mic"):"");
+  }
+  async function assignWords() {
+    const v=view;
+    if(!v?.edit||v.diction||v.loadingWords||v.lane>1)return;
+    const {origin,edit,note,lane}=v;
+    const active=()=>v===view&&current()&&v.tab==="music"&&v.edit===edit&&get()?.music?.score===origin&&
+      v.note===note&&v.lane===lane;
+    v.loadingWords=true;
+    try {
+      const {openDiction}=await import("./call-diction.mjs");
+      if(!active())return;
+      v.diction=openDiction({owner:panel,score:edit,index:note,lane,current:active,
+        closed:()=>{v.diction=null;},
+        apply:phones=>{if(active())scoreChange("phrase",phones);}
+      });
+    } catch {if(active())say("逐音配詞暫時無法開啟。");}
+    finally {v.loadingWords=false;}
   }
   function scoreChange(action,value) {
     const v=view;
@@ -707,6 +728,7 @@
     const target=panel?.querySelector(".wcp-transport");
     if (!target||!current()) return;
     const track=get().music;
+    if(view.diction&&view.origin!==track.score)view.diction();
     const key=[track.active,track.preparing,track.mode,track.name,track.paused,track.storedId,track.score?.seed].join("|");
     if(!force&&target.dataset.key===key) return;
     stopSolo();
@@ -1053,7 +1075,8 @@
       view.note=+d.note;syncSong(true);
     } else if(d.lane!=null) {
       view.lane=+d.lane;syncSong(true);
-    } else if(d.grid) scoreChange(d.grid);
+    } else if(d.grid==="phrase") assignWords();
+    else if(d.grid) scoreChange(d.grid);
     else if(d.step) scoreChange("pitch",Number(d.step));
     else if (d.action?.startsWith("song-")) {
       const action=d.action.slice(5),exporting=action==="export"||action==="midi";

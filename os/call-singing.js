@@ -18,7 +18,10 @@
   const syllables=Object.freeze(["跟隨音色","啊 · a","咿 · i","嗚 · u","欸 · e","喔 · o",
     "啦 · la","咪 · mi","呢 · ne","哆 · do","唻 · re","發 · fa","嗦 · so","西 · si",
     "噠 · ta","嚕 · lu","哪 · na","固定唱名"]);
+  const pronunciation=/^(?:ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
+  const phone=value=>typeof value==="string"&&value.length<=7&&pronunciation.test(value);
   function cue(n,lane,shift=0) {
+    if(phone(n.readings?.[lane]))return n.readings[lane];
     const id=n.syllables?.[lane]||0;
     if(id===17)return "哆哆唻唻咪發發嗦嗦啦啦西"[(n[parts[lane][0]]+shift)%12];
     return id?syllables[id]?.[0]||"":"";
@@ -161,14 +164,36 @@
         if(!Number.isInteger(value)||value<1||value>127||unit.levels?.[lane]===value)return false;
         unit.levels=[...(unit.levels||[unit.strength,unit.strength,unit.strength])];
         unit.levels[lane]=value;break;
+      case "phrase": {
+        if(lane!==0&&lane!==1||!Array.isArray(value)||!value.length||value.length>32||
+           !Array.from(value).every(phone))return false;
+        const targets=list.slice(index).filter(n=>!muted(n,lane)&&n.strength);
+        if(targets.length<value.length||value.every((x,i)=>targets[i].readings?.[lane]===x))return false;
+        value.forEach((x,i)=>{
+          const n=targets[i];
+          n.readings=[...(n.readings||["",""])];
+          n.readings[lane]=x;
+          if(n.syllables) {
+            n.syllables=[...n.syllables];
+            n.syllables[lane]=0;
+            if(!n.syllables.some(Boolean))delete n.syllables;
+          }
+        });
+        break;
+      }
       case "syllable":
       case "scale": {
         if(lane!==0&&lane!==1)return false;
         const auto=action==="scale",id=auto?17:value;
         if(!Number.isInteger(id)||id<0||id>=syllables.length)return false;
         const targets=auto?list:[unit];
-        if(targets.every(n=>(n.syllables?.[lane]??0)===id))return false;
+        if(targets.every(n=>(n.syllables?.[lane]??0)===id&&!n.readings?.[lane]))return false;
         for(const n of targets) {
+          if(n.readings?.[lane]) {
+            n.readings=[...n.readings];
+            n.readings[lane]="";
+            if(!n.readings.some(Boolean))delete n.readings;
+          }
           const pair=[...(n.syllables||[0,0])];
           pair[lane]=id;
           if(pair[0]||pair[1])n.syllables=pair;
@@ -207,13 +232,17 @@
           close();
           const blob=new Blob([o.wav],{type:"audio/wav"});
           const song={title:opts.topic||"星光小調",bpm:o.prefs.bpm,lines:o.timeline.lines.map(({text})=>({text,syl:Array.from(text)}))};
+          // Explicitly underlaid readings share the private lyric path.
+          // Never place them in the call transcript or request translation.
+          const written=o.score.notes.some(n=>n.readings?.some(Boolean));
+          if(written)song.authored=true;
           const dry=opts.compare&&o.dry?new Blob([o.dry],{type:"audio/wav"}):null;
           resolve({character:role,song,source:"local",...dry&&{dry},blob,url:URL.createObjectURL(blob),seconds:o.timeline.total,
-            rights:{origin:"local-score",share:"private",vocal:"synth",generatedAt:Date.now()},
+            rights:{origin:"local-score",share:"private",vocal:"synth",generatedAt:Date.now(),...written&&{lyrics:"author"}},
             res:{env:o.env,timeline:o.timeline,mode:"hum",singer:"合成哼唱",fmt:"wav",score:o.score,prefs:o.prefs,midi:o.midi}});
         };
-        // No names, chat details, character IDs or voice samples ever go
-        // to the synthesizer. Each role contributes five synth settings.
+        // The score can include validated phonetic cues. Never forward
+        // original lyrics, chat history, character IDs or voice recordings.
         const group=opts.choir;
         let choir;
         if(group) {
