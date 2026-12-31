@@ -9,10 +9,11 @@ const baseline=process.env.CALL_START_BASELINE==='1';
 const requests=[],errors=[];
 let block=false,mode='ok',release;
 const late=process.env.CALL_LATE_LIVE==='1';
-let liveRelease, failLive=late;
+let liveRelease, failLive=late,releaseVisual;
 async function serve(req,res,path,type){
   if (!names.includes(path))return;
   requests.push(path);
+  if(path==='yw-call-l2d.js'&&!releaseVisual)await new Promise(ok=>{releaseVisual=ok});
   if (path==='yw-moss-live.js' && failLive) {
     if (!liveRelease) await new Promise(ok=>{liveRelease=ok});
     res.writeHead(503,{'Content-Type':type,'Cache-Control':'no-store'}).end('offline');
@@ -55,14 +56,14 @@ try {
       const {character}=await (await post('/api/characters',{name:'曉文',data:{opening:'你好。'}})).json();
       return character.id;
     });
-    async function dial(key){
-      await page.evaluate(({key,id})=>{
+    async function dial(key,status='ringing'){
+      await page.evaluate(({key,id,status})=>{
         const now=Date.now();
-        const state={id:key,status:'ringing',kind:'wake',attempt:1,reason:'只在本機的測試通話',transcript:[],
+        const state={id:key,status,kind:'wake',attempt:1,reason:'只在本機的測試通話',transcript:[],
           characterId:id,createdAt:now,ringingAt:now};
         YWVecMemApp.db.run("INSERT INTO collection(kind,id,data,created_at) VALUES('call',?,?,?)",key,JSON.stringify(state),now);
         WarmthOS.openApp('#/call/'+key);
-      },{key,id});
+      },{key,id,status});
     }
     async function decline(key){
       await page.locator('#root .call button').filter({hasText:/拒接/}).first().click();
@@ -94,14 +95,17 @@ try {
     mode='ok';
     await retry.click();
     await accept.waitFor();
+    const visuals=['yw-call-l2d.css','yw-call-avatar.js','yw-call-l2d.js'];
+    assert.ok(![...visuals,'yw-moss-live.js'].some(f=>requests.includes(f)));
     if(late){
-      // Keep the decoder request stalled while the user can answer/decline.
-      assert.ok(liveRelease);
       await decline('retry_call');
-      liveRelease();
-      await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/yw-moss-live.js')));
       await page.evaluate(()=>localStorage.setItem('yw_call_engine','moss'));
       await dial('live_retry');
+      await page.locator('#root .call [aria-busy=true]').waitFor();
+      for(let i=0;i<300&&!liveRelease;i++)await new Promise(ok=>setTimeout(ok,20));
+      assert.ok(liveRelease);
+      assert.equal(await accept.count(),0);
+      liveRelease();
       await retry.waitFor();
       assert.equal(await accept.count(),0);
       failLive=false;
@@ -109,17 +113,29 @@ try {
       await accept.waitFor();
       assert.equal(await page.evaluate(()=>YWMossLive.enabled()),true);
     }
-    await page.waitForFunction(()=>window.YWCall?.__moss);
     const loaded=await page.evaluate(()=>[!!window.YWCall?.__moss,!!window.YWCallAvatar,!!window.YWCallL2D,!!window.YWCallExtra,
       ...['monitor','l2d','extras'].map(key=>document.querySelectorAll('link[rel=stylesheet][href*="yw-call-'+key+'.css"]').length)]);
-    assert.deepEqual(loaded,[true,true,true,true,1,1,1]);
+    assert.deepEqual(loaded,[late,false,false,true,1,0,1]);
     await decline(late?'live_retry':'retry_call');
     const size=requests.length;
     await dial('hot_call');
     await accept.waitFor();
     await decline('hot_call');
     assert.equal(requests.length,size);
-    for(const file of names.slice(1))assert.equal(requests.filter(r=>r===file).length,late&&file==="yw-moss-live.js"?3:1,file);
+    assert.ok(!visuals.some(f=>requests.includes(f)),"ringing should never fetch a stage");
+    // The call is already active. Block the renderer until after hangup,
+    // then make sure its late evaluation cannot reopen the call.
+    await dial('render_late','active');
+    const hangup=page.locator('#root .call button').filter({hasText:'掛斷'}).first();
+    await hangup.waitFor();
+    for(let i=0;i<300&&!releaseVisual;i++)await new Promise(ok=>setTimeout(ok,20));
+    assert.ok(releaseVisual);
+    await hangup.click();
+    await page.waitForFunction(()=>!document.querySelector('#root .call'));
+    releaseVisual();
+    await page.waitForFunction(()=>window.YWCallAvatar&&window.YWCallL2D);
+    assert.equal(await page.evaluate(()=>!!(window.YWCall?.state?.id||document.querySelector('.ycl-stage'))),false);
+    for(const file of names.slice(1))assert.equal(requests.filter(r=>r===file).length,file==="yw-moss-live.js"?(late?2:0):1,file);
     assert.equal(await page.evaluate(()=>permissionsAsked),0);
     console.log('PASS cancel while loading, retry 503 and incomplete module, hot reuse, declined records, no device access');
   }
@@ -127,5 +143,6 @@ try {
 }finally{
   if(release)release();
   if(liveRelease)liveRelease();
+  if(releaseVisual)releaseVisual();
   await context.close();await browser.close();srv.close();
 }

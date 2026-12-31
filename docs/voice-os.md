@@ -25,6 +25,10 @@
 
 真實轉錄可能沒有標點或把一句話切成幾段。若角色先接話，可直接插話或點頭像。設定中的「安靜聆聽」會等問題或角色稱呼，適合較長的敘述。真人的加密通話和語音房不會自動接入角色的語音辨識、語言學習或記憶。
 
+### 來電時
+
+收到來電時，可先接聽或拒接。一般通話不下載 MOSS，只有選用 MOSS 或開啟它的設定頁時才載入。接通後有需要再載入 Live2D 與自訂形象的顯示程式。顯示程式載入慢或失敗時，仍可看靜態頭像並掛斷。
+
 ## 選擇引擎
 
 | 選項 | 辨識與說話方式 | 限制 |
@@ -127,6 +131,8 @@ for test in tools/call-test/*.test.mjs
 do
   node "$test" || exit 1
 done
+node tools/call-test/on-demand.e2e.mjs
+CALL_LATE_LIVE=1 node tools/call-test/on-demand.e2e.mjs
 CALL_PANEL=1 node tools/call-test/call.e2e.mjs
 CALL_SONG=1 node tools/call-test/call.e2e.mjs
 node tools/group-call-test/group-call.e2e.mjs

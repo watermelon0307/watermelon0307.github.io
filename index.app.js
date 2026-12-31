@@ -49890,13 +49890,22 @@ const ywCallAssets = (() => {
     './yw-call-extras.js':()=>!!window.YWCallExtra?.view
   };
   const asset=ywViewAssets('meta[name="yw-call-styles"]',check);
-  let loaded=false, pending, attempt=0, albumAttempt=0;
+  let loaded=false, pending, attempt=0, albumAttempt=0, visualAttempt=0;
   function extras() {
     return asset('./yw-call-extras.js',++albumAttempt);
   }
-  // A normal call stays available if the optional live voice module is
-  // slow. Never route a selected live call to a different engine just
-  // because its script is missing. Let the caller retry the missing file.
+  // Declining an incoming call never needs a model stage. Once connected
+  // the static portrait and controls stay usable even if this CSS or a
+  // renderer is unavailable. A late style cannot reopen a closed call.
+  async function visuals(current) {
+    const n=++visualAttempt;
+    try {
+      await asset('./yw-call-l2d.css',n);
+      if (!current()) return;
+      await Promise.allSettled([asset('./yw-call-avatar.js',n),asset('./yw-call-l2d.js',n)]);
+    } catch { /* static portrait */ }
+  }
+  // Never route a selected live call to another engine on load failure.
   function needsLive() {
     try { return !window.YWCall?.__moss && (localStorage.getItem("warmth.local.call.engine") || localStorage.getItem('yw_call_engine'))==='moss'; }
     catch { return false; }
@@ -49913,26 +49922,23 @@ const ywCallAssets = (() => {
     if (pending) return pending;
     if (loaded && !needsLive() && !needsRtc() && !needsScribe()) return Promise.resolve();
     const n=++attempt;
-    const live=asset('./yw-moss-live.js',n);
     const required=needsLive();
-    if (!required) live.catch(()=>{});
-    asset('./os/call-singing.js',n).catch(()=>{});
-    // Optional decoder. A missing module must not block a call or its controls.
-    if (!window.YWVoiceStream) asset('./os/voice-stream.js',n).catch(()=>{});
     pending=Promise.all([
       asset('./os/call-panel.js',n),asset('./os/call-panel.css',n),
       asset('./os/call-language.js',n),asset('./os/call-sense.js',n),
       asset('./os/call-rhythm.js',n),
       needsRtc()||needsScribe()?asset('./os/call-stream.js',n):null,
       needsRtc()?asset('./os/call-webrtc.js',n):needsScribe()?asset('./os/call-scribe.js',n):null,
-      asset('./yw-call-monitor.css',n), asset('./yw-call-l2d.css',n),
-      asset('./yw-call-extras.css',n), asset('./yw-call-monitor.js',n),
-      asset('./yw-call-l2d.js',n), extras(), asset('./yw-call-avatar.js',n), required ? live : null
+      asset('./yw-call-monitor.css',n), asset('./yw-call-extras.css',n),
+      asset('./yw-call-monitor.js',n), extras(), required ? asset('./yw-moss-live.js',n) : null
     ]).then(()=>{
       window.dispatchEvent(new Event('yw:call-runtime'));
       if (needsLive()) throw new Error('view_module');
       loaded=true;
     }).finally(()=>{ pending=null; });
+    // Optional modules start behind the controls and selected transport.
+    asset('./os/call-singing.js',n).catch(()=>{});
+    if (!window.YWVoiceStream) asset('./os/voice-stream.js',n).catch(()=>{});
     return pending;
   }
   // Removing an older photo from call history also works before opening
@@ -49948,7 +49954,7 @@ const ywCallAssets = (() => {
       return window.YWCallExtra.forget(url,current);
     }
   });
-  return {load,get ready(){return loaded && !needsLive() && !needsRtc() && !needsScribe();}};
+  return {load,visuals,get ready(){return loaded && !needsLive() && !needsRtc() && !needsScribe();}};
 })();
 // One registration per page. register() checks status, redirects and MIME
 // itself. A separate HEAD doubles the trip and can fail on GET-only hosts.

@@ -840,6 +840,12 @@ function pTA() {
     return ()=>{live=false;};
   },[e,media]), M.useEffect(()=>{
     const owner=session.current;
+    if (!current(owner) || media!=='ready' || n?.status!=='active' || n.id!==e) return;
+    let mounted=true;
+    ywCallAssets.visuals(()=>mounted && current(owner) && !owner.left);
+    return ()=>{mounted=false;};
+  },[e,media,n?.id,n?.status]), M.useEffect(()=>{
+    const owner=session.current;
     if (!current(owner) || media!=='ready' || !n || owner.opening==null) return;
     const play=owner.opening;
     owner.opening=null;
