@@ -701,27 +701,39 @@
         var cfg = { img: img, frame: frameK, cap: cap, pre: 0 };
         var inst = homeInst();
         if (inst) {
-          var same = (inst.state.wl || []).filter(function (w) { return w.k === 'photo' && w.sz === sz && w.c && w.c.frame === frameK; });
-          if (same.length) { inst.wCfg(same[same.length - 1].id, cfg); done(); return; }
-          var before = (inst.state.wl || []).map(function (w) { return w.id; });
-          inst.wAdd('photo', sz);
-          setTimeout(async function () {
-            try{await verify();}catch(e){toast(e.message);return;}
-            var nw = (inst.state.wl || []).filter(function (w) { return w.k === 'photo' && before.indexOf(w.id) < 0; })[0];
-            if (!nw) { toast('主畫面放滿了，先移除一些小組件吧'); return; }
-            inst.wCfg(nw.id, cfg); done();
-          }, 120);
+          if (!inst.deskCurrent?.()) { toast('桌面狀態已改變，請重新開啟'); return; }
+          if (inst._deskProblem) { toast(inst.deskMessage()); return; }
+          const same=(inst.state.wl||[]).filter(w=>w.k==='photo' && w.sz===sz && w.c?.frame===frameK);
+          // The new photo and the page it belongs on are one change. Don't
+          // mark the album entry until Home confirms the write.
+          const ok=same.length ? inst.wCfg(same[same.length-1].id,cfg,true) : inst.wAdd('photo',sz,cfg);
+          if (!ok) { toast(inst._deskProblem?inst.deskMessage():'主畫面放滿了，先移除一些小組件吧'); return; }
+          done();
           return;
         }
-        // 單獨打開相簿（沒有主畫面）：直接寫進主畫面的設定，下次打開主畫面就有
+        // 單獨開啟相簿時保留未知格式，不用空清單取代無法讀取的資料。
         try {
-          var o = JSON.parse(localStorage.getItem('warmth.home.widgets') || 'null') || { v: 1, seq: 4, list: [] };
-          if (!Array.isArray(o.list)) o.list = [];
-          var ex = o.list.filter(function (w) { return w.k === 'photo' && w.sz === sz && w.c && w.c.frame === frameK; })[0];
-          if (ex) ex.c = Object.assign({}, ex.c, cfg);
-          else { o.seq = (+o.seq || o.list.length + 1); o.list.push({ id: 'w' + o.seq, k: 'photo', sz: sz, p: 0, st: { sk: 'glass', c: 0, op: 100, r: 28, f: 'sans', ink: 'auto' }, c: cfg }); o.seq++; }
-          o.v = 1; localStorage.setItem('warmth.home.widgets', JSON.stringify(o)); done();
-        } catch (e) { toast('裝置空間不夠，小組件沒有存到'); }
+          const key='warmth.home.widgets', raw=localStorage.getItem(key);
+          const o=raw===null ? {v:1,seq:4,list:[]} : JSON.parse(raw);
+          if (o?.v!==1 || !Array.isArray(o.list) || o.list.some(w=>!w?.id || typeof w.k!=='string')) {
+            toast('無法讀取桌面，已保留原檔'); return;
+          }
+          const ex=o.list.find(w=>w.k==='photo' && w.sz===sz && w.c?.frame===frameK);
+          if (ex) ex.c={...ex.c,...cfg};
+          else {
+            const used=new Set(o.list.map(w=>String(w.id)));
+            o.seq=Number.isSafeInteger(o.seq) && o.seq>0 && o.seq<1e9 ? o.seq : o.list.length+1;
+            while (used.has('w'+o.seq)) o.seq++;
+            o.list.push({id:'w'+o.seq++,k:'photo',sz:sz,p:0,st:{sk:'glass',c:0,op:100,r:28,f:'sans',ink:'auto'},c:cfg});
+          }
+          if (localStorage.getItem(key)!==raw || AL.W?.isCurrentProfile?.()===false || window.top.ywLock?.writable?.()===false) {
+            toast('桌面已更新，請再試一次'); return;
+          }
+          const saved=JSON.stringify(o);
+          localStorage.setItem(key,saved);
+          if (localStorage.getItem(key)!==saved) { toast('桌面尚未儲存，請再試一次'); return; }
+          done();
+        } catch (e) { toast(e instanceof SyntaxError?'無法讀取桌面，已保留原檔':'裝置空間不夠，小組件沒有存到'); }
       }, function () { toast('照片讀不出來'); });
       function done() {
         ids2.forEach(function (id) { var p = DB.byId(id); if (p && kind === 'polaroid' && p.kind.indexOf('polaroid') < 0) { DB.put({...p,kind:p.kind.concat('polaroid')}).catch(e=>toast(e.message||'相簿未儲存')); } });

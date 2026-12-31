@@ -215,7 +215,7 @@
 
   // 主畫面：相簿把照片放成桌面小工具（寫 warmth.home.widgets）時，主畫面馬上換上新的小組件
   W.adapt('Home', function (inst) {
-    if (!inst || typeof inst.wLoad !== 'function') return;
+    if (!inst || inst.readDesktop || typeof inst.wLoad !== 'function') return;
     window.addEventListener('storage', function (e) {
       if (e.key !== 'warmth.home.widgets' || inst.state.edit) return;   // 正在編輯桌面時不打斷
       try { var r = inst.wLoad(); inst.setState({ wl: r.wl, wseq: r.wseq }); } catch (er) { /* 略過 */ }

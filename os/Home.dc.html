@@ -1287,7 +1287,7 @@ class Component extends DCLogic {
   wMk(k, sz, p, id) { return { id, k, sz, p, st: this.wDefSt(), c: this.wDefCfg(k) }; }
   wDefault() { return [this.wMk('wx', 's', 0, 'w1'), this.wMk('bottle', 's', 0, 'w3'), this.wMk('mail', 's', 0, 'w2')]; }   // 天氣瓶預設就在桌面、天氣旁邊
   wClean(o) {
-    if (!o || typeof o !== 'object' || !this.WT[o.k]) return null;
+    if (!o || typeof o !== 'object' || !Object.hasOwn(this.WT,o.k)) return null;
     const T = this.WT[o.k], sz = T[1].indexOf(o.sz) >= 0 ? o.sz : T[1][0], st = Object.assign(this.wDefSt(), o.st && typeof o.st === 'object' ? o.st : {}), c = Object.assign(this.wDefCfg(o.k), o.c && typeof o.c === 'object' ? o.c : {});
     if (!this.WSK.some((x) => x[0] === st.sk)) st.sk = 'glass';
     st.c = Math.max(0, Math.min(this.WCOL.length - 1, Math.round(+st.c) || 0)); st.op = Math.max(30, Math.min(100, Math.round(+st.op) || 100)); st.r = Math.max(8, Math.min(40, Math.round(+st.r) || 28));
@@ -1299,14 +1299,152 @@ class Component extends DCLogic {
     if (o.k === 'todo') c.items = (Array.isArray(c.items) ? c.items : []).filter((x) => x && typeof x.t === 'string').slice(0, 8).map((x) => ({ t: x.t.slice(0, 24), d: !!x.d }));
     return { id: String(o.id || ''), k: o.k, sz, p: Math.max(0, Math.min(4, Math.round(+o.p) || 0)), st, c };
   }
-  wLoad() {
-    let o = null;
-    try { o = JSON.parse(window.localStorage.getItem('warmth.home.widgets') || 'null'); } catch (e) { o = null; }
-    if (!o || o.v !== 1 || !Array.isArray(o.list)) return { wl: this.wDefault(), wseq: 4 };
-    const seen = {}, wl = o.list.map((x) => this.wClean(x)).filter((x) => x && x.id && !seen[x.id] && (seen[x.id] = 1));
-    return { wl, wseq: Math.max(+o.seq || 0, wl.length + 1) };
+  // The same launcher can outlive a settings edit in another window.
+  // Pin the exact values used to build it. Never infer permission
+  // to replace a new format from the defaults displayed by this version.
+  deskCurrent() {
+    try {
+      return !this._homeRetired && window.WOS?.isCurrentProfile?.()!==false &&
+        this._deskOwner===(window.WOS?.draftOwner?.()||'') &&
+        window.parent?.ywLock?.writable?.()!==false;
+    } catch { return false; }
   }
-  wSave(wl, seq) { try { window.localStorage.setItem('warmth.home.widgets', JSON.stringify({ v: 1, seq: seq || this.state.wseq, list: wl || this.state.wl })); } catch (e) { this.flash('裝置空間不足，小組件沒有存到'); } }
+  deskProblem(code) {
+    this._deskProblem=code;
+    if (this._homeMounted && this.deskCurrent()) this.flash(this.deskMessage());
+    return false;
+  }
+  deskMessage() {
+    const c=window.WarmthDesk?.languageIndex?.()||0;
+    if(this._deskProblem==='conflict')return ['桌面已有其他修改，請按「＋」查看','桌面已有其他修改，请按「＋」查看','他の画面で変更されました。＋で確認','다른 화면에서 변경됐어요. +에서 확인하세요','Home changed elsewhere. Tap + to review.'][c];
+    if(this._deskProblem==='storage')return ['桌面尚未儲存，請按「＋」重試','桌面尚未保存，请按「＋」重试','未保存です。＋で再試行','저장되지 않았어요. +에서 다시 시도하세요','Home isn’t saved. Tap + to retry.'][c];
+    return ['桌面無法讀取，已保留原檔。請按「＋」查看','桌面无法读取，已保留原文件。请按「＋」查看','元データを保持しています。＋で確認','원본을 보관했어요. +에서 확인하세요','Home could not load. Original kept. Tap + to review.'][c];
+  }
+  readDesktop() {
+    if (!this._deskBase) this._deskOwner=window.WOS?.draftOwner?.()||'';
+    const base=this._deskBase={};
+    this._deskProblem='';
+    this._deskChanged=false;
+    this._deskUndo=this._deskRetry=null;
+    try {
+      base.layout=localStorage.getItem('warmth.home.layout');
+      base.widgets=localStorage.getItem('warmth.home.widgets');
+      base.flags=localStorage.getItem('warmth.widgets');
+    } catch {
+      this._deskProblem='unavailable';
+      return {};
+    }
+    const record=v=>v && typeof v==='object' && !Array.isArray(v);
+    const list=v=>Array.isArray(v) && v.every(x=>typeof x==='string' && x && !Object.hasOwn(Object.prototype,x));
+    let layout,widgets;
+    try {
+      const p=JSON.parse(base.layout);
+      if (base.layout!=null) {
+        if (!record(p) || p.v!==1 || !record(p.L) || !Array.isArray(p.L.pages) ||
+            !p.L.pages.every(list) || !list(p.L.dock) || (p.lib!=null && !list(p.lib)) ||
+            (p.sc!=null && (!Number.isSafeInteger(+p.sc) || +p.sc<0 || +p.sc>(window.WarmthDesk?.VER||2))) ||
+            (p.F!=null && (!record(p.F) || Object.entries(p.F).some(([k,v])=>
+              Object.hasOwn(Object.prototype,k) || !record(v) || !list(v.apps))))) throw Error('unsupported layout');
+        layout=p;
+      }
+    } catch { this._deskProblem='format'; }
+    try {
+      const w=JSON.parse(base.widgets);
+      if (base.widgets!=null) {
+        if (!record(w) || w.v!==1 || !Array.isArray(w.list)) throw Error('unsupported widgets');
+        const ids=new Set();
+        for (const x of w.list) {
+          if (!record(x) || !x.id || (typeof x.id!=='string' && !Number.isSafeInteger(x.id)) ||
+              ids.has(String(x.id)) || Object.hasOwn(Object.prototype,x.id) ||
+              typeof x.k!=='string' || !Object.hasOwn(this.WT,x.k)) throw Error('unsupported widget');
+          ids.add(String(x.id));
+        }
+        widgets=w;
+      }
+    } catch { this._deskProblem='format'; }
+    return {layout,widgets};
+  }
+  revealWidgets(lay) {
+    const visible=window.WarmthDesk?.visibleWidgets?.(lay.wl)||lay.wl;
+    // A locked app must not lose its manually placed widgets when an
+    // unrelated sticky note is changed. Never render these while locked.
+    this._deskParked=this._deskBase.widgets===null ? [] : lay.wl.filter(w=>!visible.includes(w));
+    lay.wl=visible;
+  }
+  widgetImage(wl,seq) {
+    const list=(wl||this.state.wl).slice();
+    for (const w of this._deskParked||[]) if(!list.some(x=>x.id===w.id)) list.push(w);
+    return JSON.stringify({v:1,seq:seq||this.state.wseq,list});
+  }
+  writeDesktop(next) {
+    if (!this.deskCurrent()) return false;
+    const base=this._deskBase, keys={layout:'warmth.home.layout',widgets:'warmth.home.widgets'};
+    this._deskChanged=true;
+    if (this._deskProblem && this._deskProblem!=='storage') return this.deskProblem(this._deskProblem);
+    if (this._deskRetry) next={...this._deskRetry,...next};
+    if (next.flags!==undefined) keys.flags='warmth.widgets';
+    const written=[];
+    try {
+      const entries=Object.keys(keys);
+      if (entries.some(k=>localStorage.getItem(keys[k])!==base[k])) return this.deskProblem('conflict');
+      // Releasing space before using it gives a paired change its best
+      // chance of fitting. Remember only this short synchronous attempt.
+      const delta=k=>next[k].length-(base[k]?.length||0);
+      const changed=entries.filter(k=>next[k]!==undefined && next[k]!==base[k]).sort((a,b)=>delta(a)-delta(b));
+      for (const k of changed) {
+        if (!this.deskCurrent() || localStorage.getItem(keys[k])!==base[k]) throw Error('changed');
+        localStorage.setItem(keys[k],next[k]);
+        written.push(k);
+        if (localStorage.getItem(keys[k])!==next[k]) throw Error('write failed');
+      }
+      if (!this.deskCurrent() || entries.some(k=>localStorage.getItem(keys[k])!==(next[k]??base[k]))) throw Error('changed');
+      Object.assign(base,next);
+      if (next.flags!==undefined) this._flagRaw=next.flags;
+      this._deskRetry=null;
+      this._deskChanged=false;
+      this._deskProblem='';
+      return true;
+    } catch {
+      // A failed paired write must not leave icons and widgets on different
+      // pages. Never roll back over a newer value from another tab.
+      for (const k of written.reverse()) try {
+        if (!this.deskCurrent() || localStorage.getItem(keys[k])!==next[k]) continue;
+        if (base[k]===null) localStorage.removeItem(keys[k]);
+        else localStorage.setItem(keys[k],base[k]);
+      } catch {}
+      try {
+        if (Object.keys(keys).some(k=>localStorage.getItem(keys[k])!==base[k]))
+          return this.deskProblem('conflict');
+      } catch {}
+      this._deskRetry=next;
+      return this.deskProblem('storage');
+    }
+  }
+  wLoad(o) {
+    if (arguments.length===0) {
+      try { o=JSON.parse(localStorage.getItem('warmth.home.widgets')); } catch {}
+    }
+    if (!o || o.v !== 1 || !Array.isArray(o.list)) return { wl: this.wDefault(), wseq: 4 };
+    const seen = new Set(), wl = o.list.map((x) => this.wClean(x)).filter(x=>x && x.id && !seen.has(x.id) && seen.add(x.id));
+    let wseq = Math.max(Number.isSafeInteger(o.seq) ? o.seq : 0, wl.length + 1);
+    if (wseq>1e9) wseq=wl.length+1;
+    for(const w of wl) if(/^w[0-9]{1,9}$/.test(w.id)) wseq=Math.max(wseq,+w.id.slice(1)+1);
+    return { wl, wseq };
+  }
+  cancelWidgetSave() {
+    clearTimeout(this._wsT);
+    this._wsPending=null;
+  }
+  flushWidgets() {
+    const job=this._wsPending;
+    if (!job) return true;
+    return this.wSave(job.wl,job.seq);
+  }
+  wSave(wl, seq) {
+    this._deskUndo=null;
+    this.cancelWidgetSave();
+    return this.writeDesktop({widgets:this.widgetImage(wl,seq)});
+  }
   wPack(list) {
     const occ = [], pos = {}; let rows = 0;
     const free = (r, c, w, h) => { for (let i = r; i < r + h; i++) for (let j = c; j < c + w; j++) if (j > 1 || (occ[i] && occ[i][j])) return false; return true; };
@@ -1332,28 +1470,44 @@ class Component extends DCLogic {
     return { L: { pages: L.pages.filter((pg, i) => keep[i]), dock: L.dock }, wl: wl.map((w) => (map[w.p] === undefined || map[w.p] === w.p ? w : Object.assign({}, w, { p: map[w.p] }))) };
   }
   wCommit(wl, extra, msg) {
+    if (!this.deskCurrent()) return false;
     const s = this.state, r = this.trimW(this.norm(s.L, wl), wl), patch = Object.assign({ wl: r.wl, L: r.L }, extra || {});
     patch.page = Math.min(patch.page !== undefined ? patch.page : s.page, r.L.pages.length - 1);
-    this.setState(patch); this.wSave(r.wl, patch.wseq); this.saveLay(r.L); this.wSyncOut(r.wl);
+    this.setState(patch); if(!this.saveLay(r.L,null,null,undefined,null,r.wl,patch.wseq,s.wl)) return false;
     if (msg) this.flash(msg);
   }
-  wAdd(k, sz) {
-    const s = this.state, T = this.WT[k]; if (!T) return;
+  wAdd(k, sz, cfg) {
+    const s = this.state, T = this.WT[k]; if (!Object.hasOwn(this.WT,k) || !this.deskCurrent()) return false;
     sz = T[1].indexOf(sz) >= 0 ? sz : T[1][0];
     const id = 'w' + s.wseq, pages = s.L.pages.length, order = [s.page].concat(Array.from({ length: Math.max(pages, 1) }, (v, i) => i).filter((i) => i !== s.page));
     let p = order.find((i) => this.wFits(i, this.wOn(i, s.wl).concat([{ id, sz }])));
     if (p === undefined) { if (pages >= 5) { this.flash('主畫面已經放滿了，先移除一些小組件吧'); return; } p = pages; }
-    const L = p >= pages ? { pages: s.L.pages.concat([[]]), dock: s.L.dock } : s.L, wl = s.wl.concat([this.wMk(k, sz, p, id)]);
+    const item=this.wMk(k,sz,p,id);
+    if (cfg) item.c={...item.c,...cfg};
+    const L = p >= pages ? { pages: s.L.pages.concat([[]]), dock: s.L.dock } : s.L, wl = s.wl.concat([this.wClean(item)]);
     const r = this.trimW(this.norm(L, wl), wl);
-    this.setState({ wl: r.wl, L: r.L, wseq: s.wseq + 1, page: p, libOn: false, wNew: id }); this.wSave(r.wl, s.wseq + 1); this.saveLay(r.L); this.wSyncOut(r.wl);
+    this.setState({ wl: r.wl, L: r.L, wseq: s.wseq + 1, page: p, libOn: false, wNew: id }); if(!this.saveLay(r.L,null,null,undefined,null,r.wl,s.wseq+1,s.wl)) return false;
     this.later(900, () => { if (this.state.wNew === id) this.setState({ wNew: null }); });
     this.flash('已把「' + T[0] + '」放到第 ' + (p + 1) + ' 頁');
     if (k === 'cycle' || k === 'wx') this.later(30, () => this.extRead());
+    return true;
   }
   wRm(id) { const s = this.state, w = s.wl.find((x) => x.id === id); if (!w) return; this.wCommit(s.wl.filter((x) => x.id !== id), { wed: s.wed === id ? null : s.wed }, '已移除「' + this.WT[w.k][0] + '」'); }
-  wUpd(id, fn) { const s = this.state, wl = s.wl.map((x) => (x.id === id ? this.wClean(Object.assign({}, x, fn(x))) : x)); this.setState({ wl }); clearTimeout(this._wsT); this._wsT = setTimeout(() => this.wSave(this.state.wl), 250); }
-  wSt(id, patch) { this.wUpd(id, (x) => ({ st: Object.assign({}, x.st, patch) })); }
-  wCfg(id, patch) { this.wUpd(id, (x) => ({ c: Object.assign({}, x.c, patch) })); }
+  wUpd(id,fn,now=false) {
+    if (!this.deskCurrent()) return false;
+    const s=this.state, list=this._wsPending?.wl||s.wl;
+    if (!list.some(x=>x.id===id)) return false;
+    this._deskUndo=null;
+    const wl=list.map(x=>x.id===id ? this.wClean({...x,...fn(x)}) : x);
+    this._wsPending={wl,seq:s.wseq};
+    this.setState({wl});
+    clearTimeout(this._wsT);
+    if (now) return this.flushWidgets();
+    this._wsT=setTimeout(()=>this.flushWidgets(),250);
+    return true;
+  }
+  wSt(id,patch) { return this.wUpd(id,x=>({st:{...x.st,...patch}})); }
+  wCfg(id,patch,now=false) { return this.wUpd(id,x=>({c:{...x.c,...patch}}),now); }
   wSize(id, sz) {
     const s = this.state, w = s.wl.find((x) => x.id === id); if (!w || w.sz === sz || this.WT[w.k][1].indexOf(sz) < 0) return;
     const on = this.wOn(w.p, s.wl).map((x) => (x.id === id ? Object.assign({}, x, { sz }) : x));
@@ -1374,13 +1528,13 @@ class Component extends DCLogic {
     if (!this.wFits(np, this.wOn(np, s.wl).concat([moved]))) { this.flash('第 ' + (np + 1) + ' 頁放不下了'); return; }
     const L = np >= pages ? { pages: s.L.pages.concat([[]]), dock: s.L.dock } : s.L, wl = s.wl.filter((x) => x.id !== id).concat([moved]);
     const r = this.trimW(this.norm(L, wl), wl), nw = r.wl.find((x) => x.id === id);
-    this.setState({ wl: r.wl, L: r.L, page: nw ? nw.p : s.page }); this.wSave(r.wl); this.saveLay(r.L);
+    this.setState({ wl: r.wl, L: r.L, page: nw ? nw.p : s.page }); if(!this.saveLay(r.L,null,null,undefined,null,r.wl)) return false;
     this.flash('移到第 ' + ((nw ? nw.p : np) + 1) + ' 頁');
   }
   wTheme(i) {
     const t = this.DTH[i]; if (!t) return;
     const s = this.state, wl = s.wl.map((x) => Object.assign({}, x, { st: Object.assign({}, x.st, t[3]) }));
-    this.setState({ wl }); this.wSave(wl); this.wallSet(this.wallPreset(t[2]));
+    this.setState({ wl }); if(!this.wSave(wl)) return false; this.wallSet(this.wallPreset(t[2]));
     this.flash('已套用「' + t[0] + '」');
   }
   // ---------- 外部資料（其他 App 存在這台裝置上的資料）----------
@@ -1444,7 +1598,14 @@ class Component extends DCLogic {
     const wn = this.wallKey();   // 日夜；整套主題的桌布直橫也不同張
     if (wr !== this._wallRaw || wn !== this._wallNight) { const tn = wn !== this._wallNight; this._wallRaw = wr; this._wallNight = wn; const w = this.wallParse(js(wr)); if (tn || JSON.stringify(w) !== JSON.stringify(this.state.wall)) this.setState({ wall: w }); }
     const fr = get('warmth.widgets');
-    if (fr !== this._flagRaw) { this._flagRaw = fr; this.wSyncIn(js(fr)); }
+    if (fr!==this._flagRaw) {
+      this._flagRaw=fr;
+      if (this._deskRetry?.flags!==undefined && fr!==this._deskBase.flags) this.deskProblem('conflict');
+      else {
+        this._deskBase.flags=fr;
+        if (!this._deskProblem) this.wSyncIn(js(fr));
+      }
+    }
     this.cyRead(get);
     this.wxRead(get,cityData);
     this._widgetKeys=keys;
@@ -1476,14 +1637,21 @@ class Component extends DCLogic {
     });
     if (!changed) return;
     const r = this.trimW(this.norm(L, wl), wl);
-    this.setState({ wl: r.wl, L: r.L, wseq: seq, page: Math.min(s.page, r.L.pages.length - 1) }); this.wSave(r.wl, seq); this.saveLay(r.L);
+    this.setState({ wl: r.wl, L: r.L, wseq: seq, page: Math.min(s.page, r.L.pages.length - 1) }); return this.saveLay(r.L,null,null,undefined,null,r.wl,seq);
   }
-  wSyncOut(wl) {
-    let f = null; try { f = JSON.parse(window.localStorage.getItem('warmth.widgets') || 'null'); } catch (e) { f = null; }
-    if (!f || typeof f !== 'object') f = {};
-    const nf = Object.assign({}, f); ['status', 'mood', 'listen'].forEach((k) => { nf[k] = wl.some((x) => x.k === k); });
-    const raw = JSON.stringify(nf); if (raw === JSON.stringify(f)) return;
-    try { window.localStorage.setItem('warmth.widgets', raw); this._flagRaw = raw; } catch (e) {}
+  // Only a change to one of the three setting switches should touch
+  // warmth.widgets. A new photo or a text edit must not reset the others.
+  widgetFlags(before,wl) {
+    const diff={};
+    for (const key of ['status','mood','listen']) {
+      const on=wl.some(w=>w.k===key);
+      if (before.some(w=>w.k===key)!==on) diff[key]=on;
+    }
+    if (!Object.keys(diff).length) return;
+    const raw=this._deskRetry?.flags??this._deskBase.flags;
+    const flags=raw===null ? {} : JSON.parse(raw);
+    if (!flags || typeof flags!=='object' || Array.isArray(flags)) throw Error('invalid widget settings');
+    return JSON.stringify({...flags,...diff});
   }
   // ---------- 桌布 ----------
   wallPresets() { return [this.WPM].concat(this.WPS.map((v, i) => Object.assign({ id: 'wp' + i }, v)), this.WPX); }
@@ -1522,8 +1690,8 @@ class Component extends DCLogic {
     if (!/^image\//.test(f.type || 'image/')) { this.flash('請選一張圖片'); return; }
     try {
       const url = URL.createObjectURL(f), im = new Image();
-      im.onload = () => { try { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const u = cv.toDataURL('image/jpeg', 0.82); this.wallSet({ id: 'upload', bg: 'url("' + u + '") center / cover no-repeat', blur: 0, dim: 10, orb: false }); this.flash('已換成你的照片'); this.wpMineAdd(u); } catch (x) { this.flash('這張圖片讀不出來'); } try { URL.revokeObjectURL(url); } catch (x) {} };
-      im.onerror = () => this.flash('這張圖片讀不出來'); im.src = url;
+      im.onload = () => { if (!this.deskCurrent()) { URL.revokeObjectURL(url);return; } try { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const u = cv.toDataURL('image/jpeg', 0.82); this.wallSet({ id: 'upload', bg: 'url("' + u + '") center / cover no-repeat', blur: 0, dim: 10, orb: false }); this.flash('已換成你的照片'); this.wpMineAdd(u); } catch (x) { this.flash('這張圖片讀不出來'); } try { URL.revokeObjectURL(url); } catch (x) {} };
+      im.onerror = () => { URL.revokeObjectURL(url); if (this.deskCurrent()) this.flash('這張圖片讀不出來'); }; im.src = url;
     } catch (x) { this.flash('這張圖片讀不出來'); }
     try { e.target.value = ''; } catch (x) {}
   }
@@ -1532,8 +1700,8 @@ class Component extends DCLogic {
     if (!/^image\//.test(f.type || 'image/')) { this.flash('請選一張圖片'); return; }
     try {
       const url = URL.createObjectURL(f), im = new Image();
-      im.onload = () => { try { const k = Math.min(1, 640 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); this.wCfg(id, { img: cv.toDataURL('image/jpeg', 0.84) }); } catch (x) { this.flash('這張圖片讀不出來'); } try { URL.revokeObjectURL(url); } catch (x) {} };
-      im.onerror = () => this.flash('這張圖片讀不出來'); im.src = url;
+      im.onload = () => { if (!this.deskCurrent()) { URL.revokeObjectURL(url);return; } try { const k = Math.min(1, 640 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); this.wCfg(id, { img: cv.toDataURL('image/jpeg', 0.84) }); } catch (x) { this.flash('這張圖片讀不出來'); } try { URL.revokeObjectURL(url); } catch (x) {} };
+      im.onerror = () => { URL.revokeObjectURL(url); if (this.deskCurrent()) this.flash('這張圖片讀不出來'); }; im.src = url;
     } catch (x) { this.flash('這張圖片讀不出來'); }
     try { e.target.value = ''; } catch (x) {}
   }
@@ -2048,7 +2216,7 @@ class Component extends DCLogic {
     const now = Date.now(), H = 3600000, D = 86400000, lay = this.loadLay();
     // Filter before the very first paint. Mounting a hidden legacy w3 for
     // one render starts an otherwise unused 3D download. No storage write.
-    if (window.WarmthDesk && window.WarmthDesk.visibleWidgets) lay.wl = window.WarmthDesk.visibleWidgets(lay.wl);
+    this.revealWidgets(lay);
     return {
       now, wxv: null, wxBusy: false, phone: false, tab: 'recent', rf: 'all', contact: null, dial: '',
       call: null, secs: 0, mute: false, spk: false, vid: false, pip: 1, pipD: null, qm: false, qtext: '', sent: null,
@@ -2184,6 +2352,7 @@ class Component extends DCLogic {
     this._cancelHomePointer = e => {
       if (e.type==='visibilitychange' && !document.hidden) return;
       if (e.type==='keydown' && e.key!=='Escape') return;
+      if (e.type!=='keydown') this.flushWidgets();
       this._editTap=this._dropAt=null;
       if(e.type==='keydown' && this.g) e.preventDefault();
       this.cancelHomePointer();
@@ -2205,6 +2374,7 @@ class Component extends DCLogic {
     try { window.addEventListener('storage', this._onSt); window.addEventListener('resize', this._readWidgets); } catch (x) {}
     this._onMy = (e) => this.myAppsSync(e); try { window.addEventListener('storage', this._onMy); } catch (x) {}
     this._homeMounted=true;
+    if(this._deskProblem) this.deskProblem(this._deskProblem);
     this.syncHomePulse();
     this.syncWidgetModules();
   }
@@ -2256,6 +2426,8 @@ class Component extends DCLogic {
   }
   stopHomePulse() {
     this._homeRetired=true;
+    this.cancelWidgetSave();
+    this._deskRetry=this._deskUndo=this._deskBase=this._deskParked=null;
     this.syncWidgetModules();
     this._extInputs=this._wxKey=this._widgetKeys=this._sourceList=null;
     clearInterval(this.tick); this.tick=0;
@@ -2409,6 +2581,7 @@ class Component extends DCLogic {
   }
   componentWillUnmount() {
     this._overlays?.clear();
+    this.flushWidgets();
     this.retireHomePhone();
     clearTimeout(this._sideT); window.removeEventListener('resize', this._side); document.removeEventListener('wos:mounted', this._side);
     if (this._widgetEvents) this._widgetEvents.forEach(ev => document.removeEventListener(ev,this._resumeWidgets));
@@ -2512,7 +2685,7 @@ class Component extends DCLogic {
     }
     return { pages, dock };
   }
-  trim(L) { const wl = (this.state && this.state.wl) || [], r = this.trimW(L, wl); if (this.state && r.wl.some((w, i) => w !== wl[i])) { this.setState({ wl: r.wl }); this.wSave(r.wl); } return r.L; }
+  trim(L) { const wl = (this.state && this.state.wl) || [], r = this.trimW(L, wl); if (this.state && r.wl.some((w, i) => w !== wl[i])) { this.setState({ wl: r.wl }); this._wsPending={wl:r.wl,seq:this.state.wseq}; } return r.L; }
   where(L, id) {
     const d = L.dock.indexOf(id);
     if (d >= 0) return { z: 'dock', i: d };
@@ -2936,11 +3109,17 @@ class Component extends DCLogic {
   CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', weather: 'l', diary: 'l', gifts: 'l', farm: 'p', games: 'p', travel: 'p', space: 'p', notes: 't', clock: 't', map: 't', wallet: 't', market: 't', academy: 't', neon: 'p', sms: 's', couple: 's' };
   FN = { s: '社交', m: '影音', l: '生活', t: '工具', p: '娛樂' };
   loadLay(appsReady=false) {
+    const {layout,widgets}=this.readDesktop();
+    try { return this.buildLay(appsReady,layout,widgets); }
+    catch {
+      this._deskProblem='format';
+      return this.buildLay(true,null,null);
+    }
+  }
+  buildLay(appsReady,o,widgets) {
     if (!appsReady) this.myAppsMerge();
     const D = window.WarmthDesk;
-    const W = this.wLoad(), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
-    let o = null;
-    try { o = JSON.parse(window.localStorage.getItem('warmth.home.layout') || 'null'); } catch (e) { o = null; }
+    const W = this.wLoad(widgets), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
     if (D && o && o.L) D.ids(o).forEach((id) => { const a = !this.A[id] && D.app(id); if (a) this.A[id] = a; });   // 捷徑（sc_）只有擺在桌面上的才進 A 表
     W.wl = this.wDuoOnce(W.wl, W.wseq, o && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.pages[0]) ? o.L.pages[0].length : this.DEF.pages[0].length);
     const F0 = {}, n0 = {}, r0 = fit(this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))), F0, n0)), out = { L: r0.L, F: F0, lib: [], fseq: n0.seq, wl: r0.wl, wseq: W.wseq };
@@ -3014,23 +3193,48 @@ class Component extends DCLogic {
   }
   myAppsDef(L) { Object.keys(this.A).forEach((k) => { if (k.indexOf('my_') === 0) L.pages[L.pages.length - 1].push(k); }); return L; }
   // 應用中心改了清單（別的畫面寫 localStorage 會收到 storage 事件）：重新排一次
+  reloadDesktop(save=false) {
+    if (!this.deskCurrent()) return false;
+    this.cancelHomePointer();
+    this.cancelWidgetSave();
+    const dirty=this._deskChanged, lay=this.loadLay();
+    if (this._deskProblem) {
+      this._deskChanged=dirty;
+      return this.deskProblem(this._deskProblem);
+    }
+    this.revealWidgets(lay);
+    this.setState({...lay, wed:null, fo:null, foStyle:false, edit:false, wNew:null,
+      page:Math.max(0, Math.min(this.state.page||0,lay.L.pages.length-1))});
+    return !save || this.saveLay(lay.L,lay.F,lay.lib,lay.fseq);
+  }
   myAppsSync(e) {
-    if (e && e.key !== null && /(^|:)warmth\.home\.layout$/.test(String(e.key))) {   // 「我的 → 桌面與捷徑」套用、或還原存檔：照新的排版重畫
-      if (this.state.dr) return;
-      const lay = this.loadLay();
-      this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, fo: null, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
+    const key=String(e?.key||'');
+    if (key && !/(^|:)warmth\.(home\.(layout|widgets)|market\.builtin|myapps)$/.test(key)) return;
+    if (!this.deskCurrent()) return;
+    if (!key || /(^|:)warmth\.home\.(layout|widgets)$/.test(key)) {
+      const base=this._deskBase;
+      try {
+        if (localStorage.getItem('warmth.home.layout')===base.layout &&
+            localStorage.getItem('warmth.home.widgets')===base.widgets) {
+          if (key) return;
+        } else {
+          if (this._wsPending || this._deskChanged || this.state.edit || this.state.wed || this.state.fo || this.state.libOn) {
+            this.cancelHomePointer();
+            this.cancelWidgetSave();
+            this._deskChanged=true;
+            return this.deskProblem('conflict');
+          }
+          return this.reloadDesktop();
+        }
+      } catch { return this.deskProblem('unavailable'); }
+    }
+    if (!this.flushWidgets() || this._deskProblem) return;
+    if (/(^|:)warmth\.market\.builtin$/.test(key)) {
+      // A marketplace change can add and remove widgets as well as apps.
+      this.reloadDesktop(true);
       return;
     }
-    if (e && e.key !== null && /(^|:)warmth\.market\.builtin$/.test(String(e.key))) {   // 應用中心裝了／移除了內建 App：重新排一次
-      const lay = this.loadLay();
-      this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
-      this.saveLay(lay.L, lay.F, lay.lib, lay.fseq);
-      return;
-    }
-    if (e && e.key !== null && !/(^|:)warmth\.myapps$/.test(String(e.key))) return;   // 小號的鍵會是 idn:<id>:warmth.myapps
-    if (!this.myAppsMerge()) return;
-    const lay = this.loadLay(true);
-    this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
+    if (this.myAppsMerge()) this.reloadDesktop();
   }
   // 收掉的 App → 接手的 App（2026-12）：「MCP 控制中心」（mcp）併進「萬物互聯」；「外賣」（eats）收掉，外賣改在萬物互聯的「外賣」分頁（Connect.html#food）。
   // 舊排版裡的收掉的 App：接手的 App 還沒擺在主畫面、資料夾或 Dock 上，就接手它的位置；已經擺了就直接拿掉
@@ -3057,34 +3261,39 @@ class Component extends DCLogic {
   wDuoOnce(wl, seq, apps0) {
     let done = true;
     try { done = window.localStorage.getItem('warmth.home.duo') === '1'; } catch (e) { done = true; }
-    if (done || wl.some((w) => w.k === 'duo') || apps0 > 4) return wl;
+    if (done || this._deskProblem || !this.deskCurrent() || wl.some((w) => w.k === 'duo') || apps0 > 4) return wl;
     const nl = [this.wMk('duo', 'm', 0, 'wduo')].concat(wl);
     if (!this.wFits(0, this.wOn(0, nl))) return wl;
-    try { window.localStorage.setItem('warmth.home.duo', '1'); } catch (e) { return wl; }
-    this.wSave(nl, seq);
+    if (!this.wSave(nl,seq)) return wl;
+    try { window.localStorage.setItem('warmth.home.duo', '1'); } catch {}
     return nl;
   }
   deskImage(s) {
     return JSON.stringify({ v: 1, sc: window.WarmthDesk ? window.WarmthDesk.VER : 1, L: s.L, F: s.F, lib: s.lib, fseq: s.fseq });
   }
-  saveLay(L, F, lib, fseq, was) {
-    const s = this.state, W = window.WOS;
-    // A toast can survive another drag, an app switch or a storage event.
-    // Only this change can be reversed. Never persist an undo snapshot.
-    this._deskUndo = null;
-    if (W?.isCurrentProfile?.()===false) return;
-    let after, stored;
-    try {
-      after = this.deskImage({ L: L || s.L, F: F || s.F, lib: lib || s.lib, fseq: fseq === undefined ? s.fseq : fseq });
-      window.localStorage.setItem('warmth.home.layout', after);
-      stored = after;
-    } catch (e) {
-      this.flash('桌面無法儲存，請先檢查裝置空間');
-      if (!was || !after) return;
-      // Quota exceeded: an in-memory change can still be undone.
-      try { stored = window.localStorage.getItem('warmth.home.layout'); } catch (ignored) { return; }
+  saveLay(L,F,lib,fseq,was,wl,seq,beforeWidgets) {
+    const s=this.state, W=window.WOS;
+    this._deskUndo=null;
+    if (!this.deskCurrent()) return false;
+    const job=wl ? {wl,seq} : this._wsPending;
+    const layout=this.deskImage({L:L||s.L,F:F||s.F,lib:lib||s.lib,fseq:fseq??s.fseq});
+    const next={layout};
+    if (job) next.widgets=this.widgetImage(job.wl,job.seq);
+    this.cancelWidgetSave();
+    if (beforeWidgets) try {
+      const flags=this.widgetFlags(beforeWidgets,wl);
+      if (flags!==undefined) next.flags=flags;
+    } catch {
+      this._deskChanged=true;
+      return this.deskProblem('format');
     }
-    if (was) this._deskUndo = { was, after, stored, owner: W?.draftOwner?.() };
+    const ok=this.writeDesktop(next);
+    // A toast can survive another edit, an app switch or a storage event.
+    // Preserve the ability to undo even an in-memory change after quota.
+    if (was && (ok || this._deskProblem==='storage')) {
+      this._deskUndo={was,after:layout,stored:this._deskBase.layout,owner:W?.draftOwner?.(),widgets:job&&this._deskBase.widgets,paired:!!job};
+    }
+    return ok;
   }
   isF(id) { return !!(id && this.state.F[id]); }
   folderName(target) { return this.FN[this.CATS[target]] || (/^(chizu|sc_)/.test(target) ? '芝芝' : '資料夾'); }
@@ -3130,7 +3339,7 @@ class Component extends DCLogic {
     }
     const L = this.trim(this.norm(base));
     this.setState({ L, F, fseq, dr: null, page: Math.min(s.page, L.pages.length - 1) });
-    this.saveLay(L, F, s.lib, fseq);
+    if (!this.saveLay(L,F,s.lib,fseq)) return false;
     if (open) {
       document.dispatchEvent(new Event('wos:folder-created'));
       this.later(window.WarmthMotion?.ms(280) ?? 280, () => {
@@ -3283,7 +3492,7 @@ class Component extends DCLogic {
     delete F[fid];
     const L=this.norm({pages,dock});
     this.setState({L,F,fo:null,foStyle:false});
-    this.saveLay(L,F);
+    if (!this.saveLay(L,F)) return false;
     this.flash('資料夾已解散，App 都留在桌面');
   }
   // A detached icon is still in the drag snapshot until a valid drop.
@@ -3320,7 +3529,7 @@ class Component extends DCLogic {
     this.setState({L,F,fo:closed?null:fid,foP:closed?0:this.fdPage(F[fid],s.foP),page:Math.min(p,L.pages.length-1)},()=>{
       if(this.state.fo===(closed?null:fid)) this.focusShortcut(next,!closed);
     });
-    this.saveLay(L,F);
+    if (!this.saveLay(L,F)) return false;
     this.flash(closed?'資料夾只剩一個 App，已經解散':'已把「'+this.A[id].n+'」移到主畫面');
   }
   tapApp(id) {
@@ -3328,15 +3537,15 @@ class Component extends DCLogic {
     if (!this.state.edit && id === 'phone') this.setState({ phone: true, missed: 0 });
   }
   removeApp(id) {
-    const s = this.state, lib = id.indexOf('sc_') === 0 ? s.lib : s.lib.concat([id]), was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page };
+    const s = this.state, lib = id.indexOf('sc_') === 0 ? s.lib : s.lib.concat([id]), was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page, wl:s.wl, wseq:s.wseq };
     const L = this.trim({ pages: s.L.pages.map((p) => p.filter((x) => x !== id)), dock: s.L.dock.filter((x) => x !== id) });
     this.setState({ L, lib, page: Math.min(s.page, L.pages.length - 1) });
-    this.saveLay(L, null, lib, undefined, was);
+    if (!this.saveLay(L,null,lib,undefined,was)) return false;
     if (this.removed) this.removed(this.A[id].n, was);   // 底下一行「已移除」＋復原（home-library.js）
   }
   // 「＋」面板按套用：一次加、一次移除。只動圖示，功能和資料都在。先放目前這一頁，放不下往後找，都滿了開新的一頁。回傳套用前的排版（給「復原」）
   deskApply(add, del) {
-    const D = window.WarmthDesk, s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page };
+    const D = window.WarmthDesk, s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page, wl:s.wl, wseq:s.wseq };
     add.forEach((id) => { const a = !this.A[id] && D.app(id); if (a) this.A[id] = a; });
     add = add.filter((id) => this.A[id]);
     let r = D.change({ L: s.L, F: s.F, lib: s.lib }, [], del);
@@ -3363,19 +3572,21 @@ class Component extends DCLogic {
   }
   deskUndo(w) {
     const entry = this._deskUndo, W = window.WOS;
-    if (!entry || entry.was !== w || W?.isCurrentProfile?.()===false || W?.draftOwner?.() !== entry.owner) return false;
+    if (!entry || entry.was !== w || !this.deskCurrent() || W?.draftOwner?.() !== entry.owner) return false;
     this._deskUndo = null;
+    const wl=entry.paired?w.wl:undefined;
     try {
       if (this.state.dr || entry.after !== this.deskImage(this.state) ||
-          window.localStorage.getItem('warmth.home.layout') !== entry.stored) return false;
-    } catch (e) { return false; }
-    this.setState({ L: w.L, F: w.F, lib: w.lib, fseq: w.fseq, nu: [], page: Math.min(w.page, w.L.pages.length - 1) });
-    this.saveLay(w.L, w.F, w.lib, w.fseq);
-    return true;
+          window.localStorage.getItem('warmth.home.layout') !== entry.stored ||
+          (wl && localStorage.getItem('warmth.home.widgets')!==entry.widgets)) return false;
+    } catch { return false; }
+    this.setState({L:w.L,F:w.F,lib:w.lib,fseq:w.fseq,nu:[],page:Math.min(w.page,w.L.pages.length-1),
+      ...(wl?{wl,wseq:w.wseq}:{})});
+    return this.saveLay(w.L,w.F,w.lib,w.fseq,null,wl,w.wseq);
   }
   // 恢復預設排列：圖示回到核心應用；小組件、改過的名字和圖示都不動
   deskReset() {
-    const s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page }, F = {}, num = { seq: s.fseq }, L0 = this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))), F, num), mp = s.wl.reduce((m, w) => Math.max(m, w.p), 0);
+    const s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page, wl:s.wl, wseq:s.wseq }, F = {}, num = { seq: s.fseq }, L0 = this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))), F, num), mp = s.wl.reduce((m, w) => Math.max(m, w.p), 0);
     while (L0.pages.length <= mp) L0.pages.push([]);
     const L = this.trim(this.norm(L0)), on = L.pages.concat([L.dock], Object.keys(F).map((k) => F[k].apps)).reduce((a, p) => a.concat(p), []), off = this.offHome(), lib = Object.keys(this.A).filter((x) => x.indexOf('sc_') !== 0 && on.indexOf(x) < 0 && !off[x]);   // 還沒取得的不記進「已移除」，之後取得了才放得上來
     this.setState({ L, F, lib, fseq: num.seq, nu: [], edit: false, fo: null, page: 0 });

@@ -35,6 +35,7 @@ export function reset(ctx, row) {
     if (!I) return;
     const was = I.deskReset();
     sync();
+    if (I._deskProblem) return ctx.W.toast(I.deskMessage());
     ctx.snack(D('reset.done'), D('undo'), () => undo(ctx, I, was));
   }));
   box.append(el('p', '', D('reset.ask')), act);
@@ -53,6 +54,7 @@ export function mount(host, ctx) {
     if (!I) return;
     const [add, del] = pick.diff(), was = I.deskApply(add, del);
     sync();
+    if (I._deskProblem) return W.toast(I.deskMessage());
     ctx.snack(D('done'), D('undo'), () => undo(ctx, I, was));
   });
   const quiet = { W: { toast() {} }, H, T };

@@ -36,9 +36,9 @@ try {
   assert.equal(ids.length,24)
   assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
   assert.deepEqual(await checked(),['folders','tasks'])
-  assert.equal(await el('.sheet').count(),20)
+  assert.equal(await el('.sheet').count(),24)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:20},(_,i)=>String(i+1).padStart(2,'0')+' / 20'))
+    Array.from({length:24},(_,i)=>String(i+1).padStart(2,'0')+' / 24'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -211,6 +211,7 @@ try {
   for(const [key,sets] of [
     ['previews',[['previews',200]]],
     ['library',[['library',240],['idle',48]]],
+    ['chatprep',[['prepare',1792],['previewwork',32]]],
     ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
   ]) {
     const method=el('#lab-'+key)
@@ -220,7 +221,7 @@ try {
     await page.evaluate(()=>document.documentElement.style.fontSize='')
     for(const [group,n] of sets) {
       const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
-      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+'-20261231-v11033.csv')
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
       const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
       assert.equal(data.length,n)
       assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
@@ -233,6 +234,38 @@ try {
     return (values[k]+values[Math.floor((values.length-1)/2)])/2
   }
   const labs=['Chromium','WebKit']
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery'])
+  const room=await el('#chat-cost .bar b').allTextContents()
+  const scope=el('#lab-worldscope')
+  await scope.locator('summary').tap()
+  await page.evaluate(()=>document.documentElement.style.fontSize='125%')
+  await fit()
+  await page.evaluate(()=>document.documentElement.style.fontSize='')
+  for (const [i,engine] of labs.entries()){
+    const grid=await scope.locator('table').nth(i).locator('tbody tr').evaluateAll(rows=>
+      rows.map(row=>[...row.querySelectorAll('td')].map(cell=>Number(cell.textContent))))
+    for (const [v,version] of ['1.10.48-touch','1.10.51'].entries()){
+      const mine=r=>r[0]===engine && r[1]===version
+      const data=series.prepare.filter(mine)
+      const times=data.filter(r=>r[3]==='readyNext').map(r=>Number(r[5]))
+      assert.equal(times.length,56)
+      assert.equal(series.previewwork.filter(mine).length,8)
+      assert.ok(Math.abs(halves(times)-Number(room[i*2+v]))<.006)
+      for(const [k,name] of ['plain','regex','group'].entries()) {
+        const values=data.filter(r=>r[3]===name+'Worker').map(r=>Number(r[5])).sort((a,b)=>a-b)
+        assert.equal(values.length,8)
+        assert.equal(grid[2*k][v],halves(values))
+        assert.equal(grid[2*k+1][v],values[5])
+        const flags=data.filter(r=>r[3]===name+'Private')
+        assert.equal(flags.length,8)
+        if(v===1)assert.ok(flags.every(r=>Number(r[5])===0))
+      }
+    }
+  }
+  await scope.locator('summary').tap()
+  assert.match(await el('#desktop-recovery').innerText(),/下載目前排列[\s\S]*重新讀取[\s\S]*重試儲存/)
+  assert.match(await el('#keep-sms').innerText(),/另存副本[\s\S]*重試儲存/)
+
   const previews=await el('#repeat-search .bar b').allTextContents()
   const library=await el('#library-cost .bar b').allTextContents()
   const cycles=await el('#endurance .bar b').allTextContents()

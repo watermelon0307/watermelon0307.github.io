@@ -48,6 +48,62 @@ export function open(inst, W, tab, ui) {
   })
   body.append(head, seg, sc, wg)
   panel.append(foot)
+  wrap.addEventListener('click', (e) => { if (e.target.dataset.a === 'close') close() })
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); close() } })
+  live = { wrap, close }
+  inst.setState({ libOn: true })
+  // Keep the problem visible after the toast. A failed write remains
+  // private to this Home until the owner retries, downloads or discards it.
+  if (inst._deskProblem) {
+    const area=el('section','dk-recovery')
+    area.tabIndex=-1
+    const status=el('p','dk-tip')
+    status.setAttribute('role','status')
+    const active=()=>live?.wrap===wrap && inst.deskCurrent()
+    function recover() {
+      const why=inst._deskProblem
+      status.textContent=T(why==='storage'?'unsaved':why==='conflict'?'other':'preserved')
+      area.replaceChildren(status)
+      if (why==='storage' && inst._deskRetry) area.append(button('wk-btn', T('retry'), ()=>{
+        if (!active()) return
+        if (!inst.writeDesktop({})) { recover(); W.toast(inst.deskMessage()); return }
+        close()
+        W.toast(T('done'))
+      }))
+      const download=button('dk-link',T('export'),()=>{
+        if (!active()) return
+        const a=el('a')
+        let url
+        try {
+          const data={format:'warmth-home',v:1,layout:JSON.parse(inst.deskImage(inst.state)),
+            widgets:JSON.parse(inst.widgetImage())}
+          url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+          a.download='warmth-home.json'
+          a.href=url
+          area.append(a)
+          a.click()
+        } catch { W.toast(T('failed')) }
+        finally { a.remove(); if(url)setTimeout(()=>URL.revokeObjectURL(url),30000) }
+      })
+      area.append(el('p','dk-tip',T('privacy')),download)
+      area.append(button('dk-link',T('read'),()=>{
+        if (!active()) return
+        const reload=()=>{
+          if (!active()) return
+          if (inst.reloadDesktop()) close()
+          else { recover(); W.toast(inst.deskMessage()) }
+        }
+        if (!inst._deskChanged) return reload()
+        area.replaceChildren(el('p','dk-tip',T('discard')),button('wk-btn-ghost',T('cancel'),recover),button('wk-btn',T('read'),reload))
+        area.querySelector('button').focus()
+      }))
+      area.focus({preventScroll:true})
+    }
+    body.replaceChildren(head,area)
+    foot.remove()
+    recover()
+    return
+  }
 
   function undo(was) {
     if (inst.deskUndo(was) === false) W.toast(T('changed'))
@@ -57,6 +113,7 @@ export function open(inst, W, tab, ui) {
     go.disabled = true
     const [add, del] = pick.diff(), was = inst.deskApply(add, del)
     close()
+    if (inst._deskProblem) return W.toast(inst.deskMessage())
     snack(T('done'), T('undo'), () => undo(was))
   })
   const pick = picker(sc, D.ids(inst.state), (add, del) => { note.textContent = count(add, del); go.disabled = !(add.length + del.length) })
@@ -69,6 +126,7 @@ export function open(inst, W, tab, ui) {
       if (live?.wrap !== wrap) return
       const was = inst.deskReset()
       close()
+      if (inst._deskProblem) return W.toast(inst.deskMessage())
       snack(T('reset.done'), T('undo'), () => undo(was))
     }))
     foot.lastChild.focus({ preventScroll: true })
@@ -104,10 +162,7 @@ export function open(inst, W, tab, ui) {
     sheet.close()
     setTimeout(() => wrap.remove(), 260)
   }
-  wrap.addEventListener('click', (e) => { if (e.target.dataset.a === 'close') close() })
-  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); close() } })
-  live = { wrap, close }
-  inst.setState({ libOn: true })
+
   show(tab === 'w' ? 'w' : 'sc')
 }
 export const close = () => live?.close()

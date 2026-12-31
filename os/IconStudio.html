@@ -323,14 +323,29 @@ html.is-embed .toast { top: 14px; }
   }
   // 主畫面小組件：全部換成「漫畫網點」（跟主畫面「桌面風格」同一份設定：warmth.home.widgets）
   function dddWidgets(c) {
-    var o = jget('warmth.home.widgets'); if (!o || !Array.isArray(o.list)) return;
+    let raw, o;
+    try {
+      if (window.WOS?.isCurrentProfile?.()===false || window.top.ywLock?.writable?.()===false) return false;
+      raw=localStorage.getItem('warmth.home.widgets');
+      if (raw===null) return true;
+      o=JSON.parse(raw);
+      if (o?.v!==1 || !Array.isArray(o.list) || o.list.some(w=>!w?.id || typeof w.k!=='string')) return false;
+    } catch { return false; }
     o.list = o.list.map(function (w) { return Object.assign({}, w, { st: Object.assign({}, w.st || {}, { sk: 'comic', c: c, f: 'sans', ink: c === 10 ? 'dark' : 'light', r: 14, op: 100 }) }); });
-    try { localStorage.setItem('warmth.home.widgets', JSON.stringify(o)); } catch (e) { /* 略過 */ }
+    try {
+      const key='warmth.home.widgets', next=JSON.stringify(o);
+      if (localStorage.getItem(key)!==raw) return false;
+      if (next!==raw) localStorage.setItem(key,next);
+      return localStorage.getItem(key)===next;
+    } catch { return false; }
   }
   function hdWalls() {
     var P = hdPack(), nt = hdNight();
     if (hdSetHome({ id: nt ? P.homeN : P.home }) && hdSetChat(nt ? P.chatN : P.chat)) {
-      if (P.theme) { dddChatTheme(P.theme); dddWidgets(P.desk); }
+      if (P.theme) {
+        dddChatTheme(P.theme);
+        if (!dddWidgets(P.desk)) { toast('已更換桌布，小組件未儲存'); renderBody(); renderPreview(); return; }
+      }
       toast(P.theme ? '已換上配套的桌布、聊天主題和小組件' : '已換上配套的桌布和聊天背景'); renderBody(); renderPreview();
     }
   }

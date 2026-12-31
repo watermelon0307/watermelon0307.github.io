@@ -10,6 +10,11 @@
 .dk-head h3{margin:0;font:600 20px/1.3 var(--wk-serif);letter-spacing:.02em}
 .dk-pane{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:14px}
 
+.dk-recovery{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;text-align:center;padding:4px 0 max(16px,env(safe-area-inset-bottom))}
+.dk-recovery .dk-tip{margin:0 auto 12px;max-width:31em;line-height:1.55;font-size:14px;overflow-wrap:anywhere}
+.dk-recovery .wk-btn,.dk-recovery .wk-btn-ghost{display:block;margin:8px auto 18px;min-height:44px;height:auto;white-space:normal}
+.dk-recovery .dk-link{line-height:1.35}
+
 /* 挑選格 */
 .dk-q{flex:none;display:flex;align-items:center;gap:9px;height:44px;padding:0 15px;border-radius:14px;background:var(--wk-well);color:var(--wk-ink-3)}
 .dk-q:focus-within{outline:2px solid var(--wk-acc);outline-offset:1px}

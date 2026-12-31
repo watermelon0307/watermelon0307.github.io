@@ -211,11 +211,11 @@
       } catch (e) { return false; }
     }
     var add0 = inst.wAdd;
-    inst.wAdd = function (k, sz) { if (k === 'bottle' && beside(sz)) return; return add0.call(inst, k, sz); };
+    inst.wAdd = function (k, sz) { if (k === 'bottle' && beside(sz)) return; return add0.apply(inst, arguments); };
     /* 天氣瓶 App 的「放到主畫面」 */
     function consume() {
       var v = null; try { v = window.localStorage.getItem(ADD_KEY); } catch (e) { v = null; }
-      if (!v) return;
+      if (!v || inst.deskCurrent?.()===false || inst._deskProblem) return;
       try { window.localStorage.removeItem(ADD_KEY); } catch (e) { /* 略過 */ }
       var s = inst.state; if (!s || !Array.isArray(s.wl) || s.wl.some(function (w) { return w.k === 'bottle'; })) return;
       inst.wAdd('bottle', 's');
