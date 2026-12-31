@@ -13,9 +13,14 @@ const between=(start,end)=>{
 };
 const pending=[],cards=[],memories=[],stores=[];
 const context={
-  AbortController,st:JSON.parse,cv:String,Wi(){},ywCrOn:()=>false,ywCallMark(){},ywTouchCtx(){},ywMP:()=>({longTerm:true}),
+  AbortController,st:(x,fallback)=>x==null?fallback:JSON.parse(x),cv:String,Wi(){},ywCrOn:()=>false,ywCallMark(){},ywTouchCtx(){},ywMP:()=>({longTerm:true}),
   Rt:()=>({id:'chat'}),ot:()=>({nickname:'測試'}),zA:()=>null,
-  Et(e,m){cards.push(m.meta.callId);},$s(e,id,m){memories.push(m.content);},
+  Et(e,m){cards.push(m.meta.callId);},
+  // Hangup now goes through the privacy-checked note writer. Its policy
+  // permutations have a separate test in notes.test.mjs.
+  ywMainRow:db=>db.get("SELECT settings FROM conversations WHERE id='chat'"),
+  ywPMSecret:text=>text,ywSensHold:()=>false,ywMemoryChanged(){},
+  ywMemPut(e,id,m,opts){memories.push({id,text:m.content,source:opts.source});return 'added';},
   OJ(e,c,text,ctrl){
     return new Promise(resolve=>pending.push({id:c.id,text,resolve,signal:ctrl?.ac.signal}));
   },
@@ -77,6 +82,16 @@ try {
   last('consented').resolve('好');
   await consented;await calls.end(e,'consented');
   assert.equal(memories.length,1,'explicit opt-in can save a note');
+  assert.equal(memories[0].source,'call');
+  assert.equal(memories[0].id,'c');
+  assert.match(memories[0].text,/記得這個測試/);
+
+  const hidden=create();
+  hidden.db.run("INSERT INTO conversations(id,settings) VALUES('chat',?)",JSON.stringify({noRecall:true}));
+  add(hidden,'noRecall');
+  const detail=calls.say(hidden,'noRecall','不加入回憶');
+  last('noRecall').resolve('好');await detail;await calls.end(hidden,'noRecall');
+  assert.equal(memories.length,1,'the main conversation can block consent');
 
   // 聊天設成「只看不記」：掛斷照樣留通話卡片，但不寫進 TA 的記憶
   const quiet=create();quiet.db.run("INSERT INTO conversations(id,settings) VALUES('chat','{\"quiet\":true}')");
