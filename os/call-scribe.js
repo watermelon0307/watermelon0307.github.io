@@ -146,11 +146,33 @@
       this.parts=[];this.voiced=0;this.kind="";this.last=0;this.probability=null;
       this.final(text,meta);
     }
+    // Charged separately. Never inherit consent across a mic lease. The
+    // previewed list must still match the saved role before going on wire.
+    terms(){
+      if(!this.ready||this.closed)return;
+      const current=this.vocab,enabled=!!current;
+      const read=()=>WarmthRhythm.dictionary(WarmthRhythm.dna(this.opts.cid)).map(([word])=>word);
+      const words=Object.freeze(current||read());
+      return {enabled,words,busy:!!this.updating,apply:()=>{
+        if(!this.ready||this.closed||this.updating||this.vocab!==current||
+          window.YWIdn?.isCurrent?.()===false||window.ywLock?.writable?.()===false||
+          !WarmthCallContext.scribe(this.id,this.opts.cid)||!words.length||
+          !enabled&&JSON.stringify(read())!==JSON.stringify(words))return false;
+        const list=enabled?[]:words;
+        return new Promise(resolve=>{
+          this.updating={list,resolve};
+          this.termsTimer=setTimeout(()=>this.fail("cloud-terms"),6000);
+          try{this.ws.send(JSON.stringify({message_type:"update_keyterms",keyterms:list}));}
+          catch{this.fail("cloud-terms");}
+        });
+      }};
+    }
     message(m) {
       const type=String(m?.message_type||"");
       if(type==="session_started") {
         if(this.ready)return;
         if(m.config?.model_id&&m.config.model_id!=="scribe_v3_live")return this.fail("cloud-key");
+        if(m.config?.keyterms?.length)return this.fail("cloud-terms");
         clearTimeout(this.timer);
         this.ready=true;this.lastMessage=Date.now();
         this.stream.getAudioTracks()[0].enabled=true;
@@ -162,6 +184,15 @@
         return;
       }
       this.lastMessage=Date.now();
+      if(type==="keyterms_updated"||type==="keyterms_update_rejected"){
+        const job=this.updating,ok=type==="keyterms_updated";
+        if(!job)return;
+        if(ok?m.keyterm_count!==job.list.length:!job.list.length)return this.fail("cloud-terms");
+        this.updating=null;clearTimeout(this.termsTimer);
+        if(ok)this.vocab=job.list.length?job.list:null;
+        job.resolve(ok);this.opts.onTerms?.();
+        return;
+      }
       if(type==="auth_error")return this.fail("cloud-key");
       if(/quota|rate_limit|too_many/i.test(type))return this.fail("cloud-quota");
       if(/error|limit|expired|closed/.test(type))return this.fail("cloud-network");
@@ -197,6 +228,8 @@
     close() {
       if(this.closed)return;
       this.closed=true;this.ready=false;
+      clearTimeout(this.termsTimer);
+      this.updating?.resolve(false);this.updating=this.vocab=null;
       clearTimeout(this.timer);clearInterval(this.watch);this.controller.abort();
       if(this.ws) {
         this.ws.onmessage=this.ws.onerror=this.ws.onclose=null;
@@ -215,6 +248,8 @@
       stream:{get:()=>session.stream},
       level:{get:()=>session.level},
       prediction:{get:()=>session.probability},
+      terms:{get:()=>session.terms()},
+      termsMode:{get:()=>session.ready?(session.vocab?"active":"available"):""},
       connected:{get:()=>!!session.ready}
     });
     session.start();

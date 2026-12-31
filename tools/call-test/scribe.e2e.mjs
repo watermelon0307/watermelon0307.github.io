@@ -6,6 +6,8 @@ const {browser,page,base,srv}=await localBrowser(undefined,["--autoplay-policy=n
 const errors=[];
 const until=fn=>waitForPageState(page,fn,undefined,{timeout:4900,polling:15});
 let stream,frames=0,bad=0;
+const terms=[];
+let policy="ok";
 const send=(message_type,text,turn_probability)=>stream.send(JSON.stringify({message_type,text,turn_probability}));
 try {
   page.on("pageerror",e=>errors.push(e.message));
@@ -14,6 +16,13 @@ try {
     stream=r;
     r.onMessage(text=>{
       const e=JSON.parse(text);
+      if(e.message_type==="update_keyterms"){
+        terms.push(e.keyterms);
+        assert.deepEqual(Object.keys(e).sort(),["keyterms","message_type"]);
+        if(policy==="reject")r.send(JSON.stringify({message_type:"keyterms_update_rejected",reason:"invalid_keyterm"}));
+        if(policy==="ok")r.send(JSON.stringify({message_type:"keyterms_updated",keyterm_count:e.keyterms.length}));
+        return;
+      }
       if(e.message_type!=="input_audio_chunk"||e.sample_rate!==24000||Buffer.from(e.audio_base_64,"base64").length!==1920)bad++;
       frames++;
     });
@@ -56,12 +65,13 @@ try {
       }
     };
   });
-  for (const name of ["yw-call-turn","os/call-sense","os/call-language","os/call-rhythm","os/call-scribe","os/call-stream","yw-call-monitor"])
+  for (const name of ["yw-call-turn","os/call-sense","os/call-language","os/call-rhythm","os/call-scribe","os/call-stream","yw-call-monitor","os/call-panel"])
     await page.addScriptTag({url:base+"/"+name+".js"});
   assert.deepEqual(await page.evaluate(()=>{
     window.WarmthVoiceLink={...WarmthVoiceLink,Endpoint:class extends WarmthVoiceLink.Endpoint{
       constructor(){super();p.meter=this;}
     }};
+    WarmthRhythm.save("role",{words:"星之來信 = 發音限定\nMinecraft"});
     YWCall.speak(p.x,"");const intro=[p.access,p.signs,p.connections];
     YWCall.toggleMic(p.x);return intro;
   }),[0,0,0]);
@@ -76,6 +86,36 @@ try {
   assert.equal(params.language_code,undefined);
   assert.equal(params.keyterms,undefined);
   assert.equal(params.diarize,undefined);
+  await page.addStyleTag({url:base+"/os/call-panel.css"});
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>WarmthCallPanel.open("call","role",true));
+  const opt=page.locator('[data-action="scribe-terms"]');
+  await opt.waitFor({timeout:4900});
+  assert.match(await opt.locator("..").innerText(),/20%/);
+  assert.doesNotMatch(await opt.locator("..").innerText(),/發音限定/);
+  await opt.evaluate(b=>b.click());
+  assert.deepEqual(terms,[],"no opt-in from a synthetic event");
+  await page.evaluate(()=>WarmthRhythm.save("role",{words:"Mio = 專用念法\nMinecraft"}));
+  await opt.click();
+  await until(()=>document.querySelector('[data-action="scribe-terms"]').parentNode.innerText.includes("Mio"));
+  assert.deepEqual(terms,[],"do not send a changed list");
+  await page.evaluate(()=>WarmthCallPanel.open("call","role",true));
+  if(process.env.CHAT_SHOTS) {
+    const {mkdir}=await import('node:fs/promises');
+    await mkdir(process.env.CHAT_SHOTS,{recursive:true});
+    await opt.scrollIntoViewIfNeeded();
+    await page.screenshot({path:process.env.CHAT_SHOTS+"/scribe-terms.png"});
+  }
+  policy="reject";
+  await opt.click();
+  await until(()=>!YWCall.scribeTerms.busy&&!document.querySelector('[data-action="scribe-terms"]').disabled);
+  assert.deepEqual(terms,[["Minecraft","Mio"]]);
+  assert.equal(await page.evaluate(()=>YWCall.scribeTerms.enabled),false);
+  policy="ok";
+  await opt.click();await until(()=>YWCall.scribeTerms.enabled&&YWCall.scribeMode==="active");
+  await opt.click();await until(()=>!YWCall.scribeTerms.enabled&&YWCall.scribeMode==="available");
+  assert.deepEqual(terms,[["Minecraft","Mio"],["Minecraft","Mio"],[]]);
+  await page.evaluate(()=>WarmthCallPanel.close());
   send("partial_transcript","我今天想",.32);
   await until(()=>YWCall.turnPrediction===.32&&p.mine==="我今天想");
   send("eager_end_of_turn","我今天想去",.8);
@@ -104,17 +144,26 @@ try {
   send("quota_exceeded");
   await until(()=>p.typing&&!p.mic);
   assert.deepEqual(await page.evaluate(()=>[p.stream.getTracks()[0].readyState,p.connections,p.signs,p.access]),["ended",1,1,1]);
-  await page.evaluate(()=>{p.allowed=false;p.typing=false;YWCall.toggleMic(p.x);});
+  await page.evaluate(()=>{p.typing=false;YWCall.toggleMic(p.x);});
+  await until(()=>!!YWCall.scribeTerms);
+  assert.equal(await page.evaluate(()=>YWCall.scribeTerms.enabled),false);
+  assert.equal(terms.length,3,"previous paid confirmation must not carry over");
+  await page.evaluate(()=>WarmthCallPanel.open("call","role",true));
+  await opt.click();await until(()=>YWCall.scribeTerms.enabled);
+  policy="reject";
+  await opt.click();await until(()=>!p.mic&&p.typing);
+  assert.deepEqual(await page.evaluate(()=>[p.stream.getAudioTracks()[0].readyState,p.alerts.at(-1)]),["ended","已關閉 Scribe 收音"]);
+  await page.evaluate(()=>{WarmthCallPanel.close();p.allowed=false;p.typing=false;YWCall.toggleMic(p.x);});
   await until(()=>p.typing&&!p.mic);
-  assert.equal(await page.evaluate(()=>p.access),1);
+  assert.equal(await page.evaluate(()=>p.access),2);
   const late=await page.evaluate(async()=>{
     p.allowed=true;p.delay=true;YWCall.toggleMic(p.x);YWCall.stop();p.resume();
     await new Promise(ok=>setTimeout(ok,120));
     return [p.signs,p.connections,p.access,p.stream.getTracks()[0].readyState,Object.values(localStorage).join("").includes("sutkn_")];
   });
-  assert.deepEqual(late,[1,1,2,"ended",false]);
+  assert.deepEqual(late,[2,2,3,"ended",false]);
   assert.deepEqual(errors,[]);
-  console.log("✓ Scribe v3 Live fixture:",frames,"PCM packets, partial + resume, no early answer or silent retry, mixed script, quota and late permission.");
+  console.log("✓ Scribe v3 Live fixture:",frames,"PCM packets, per-lease keyterm consent, rejected and cleared terms, partial + resume, no early answer or silent retry, mixed script, quota and late permission.");
 } catch(e) {
   console.error(await page.evaluate(()=>({access:p.access,connections:p.connections,calls:p.signs,alerts:p.alerts,state:YWCall.state,
     meter:p.meter,mine:p.mine,models:p.models.map(m=>m.text)})),errors,frames);throw e;

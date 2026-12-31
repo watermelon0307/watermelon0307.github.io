@@ -755,7 +755,7 @@ const CALL_COPIES = [
   ["os/call-diction.mjs",16429,"d37de0dad229810388b2a6dd1dcf2f56b38eb901f64e45d39eb3ad59ef2dedfd"],
   ["os/call-turn.mjs",5541,"b42f4f451120404c5d01556cc4b5be893071521211571d3a842f4e0334e3aa0d"],
   ["os/call-turn-worker.mjs",4221,"6b3d6320ad5380afa6771d61ea47358e761f6ffb9de61ce1f91fbdf1a9f87a5e"],
-  ["os/call-panel.js",77903,"8af535f6acb0a933005cea3a9918d4e368dba973fa8fd6b17db4f1c404a4fb9b"],
+  ["os/call-panel.js",79398,"dd3d5dd9c07a033b7b615d59f59e3c97ac27d07ce4faac9ed4a1d6ed9f6c105f"],
   ["os/call-singing.js",28600,"653c15e8f8d6b17027fcd6b3a6fce10ca5b2e134d52fa8e73cf936e25f0a21b8"],
   ["os/call-score.js",21372,"b4db290a369e4db248bf97a44f217273355d86679876a218efdaa57a565ec85c"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
@@ -779,7 +779,7 @@ const CALL_COPIES = [
   ["vendor/ort/ort-wasm-simd-threaded.mjs",24738,"30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"],
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
-  ["os/call-scribe.js",10351,"969e454a9a8ff068c614bfd22492079ba5e45582785ad303b7cd07f34744536a"],
+  ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68187,"e2da29105fca35a8658363a94a26849d962894b285e169d168ddfdcdbaefb637"]
 ]; // call copies
 const STARTUP_VERSION = "2026-12-31-v11056-voice";
@@ -801,7 +801,7 @@ const STARTUP_COPIES = [
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
   ["yw-call-monitor.css",34373,"e91294d2da583b191aea79520e812db13f0e96c2076776208b32c7f8c1e4c822"],
-  ["yw-call-monitor.js",150109,"5f8272d023741ce7c99d1a9954ac870dd474ab49e83f06715cadaf9974bcab87"],
+  ["yw-call-monitor.js",150387,"a7dd17c0bb9f674b1c77078b64c295b42b30901ea846e5fdb104d131682c9896"],
   ["yw-call-turn.js",25752,"4cc4baf6372f9e76ad1bf4e09be22551a576fccf8f37370f61e3f282e284c908"],
   ["yw-say.js",33676,"c045b838bee8ed2e59354658e1f8b52bf516799c298199f2aaac1b82c5db568c"],
   ["yw-call-extras.css",8268,"fab65f5448c6a82fd39adec0fc5cdfa64c3f6129c70ad200f8bd60ac81ab0942"],

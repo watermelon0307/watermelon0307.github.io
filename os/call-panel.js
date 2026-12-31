@@ -118,7 +118,7 @@
     const status=s.paused?"等待指示":s.phase==="sing" ?
       (s.song?.needTap?"等待播放":s.song?.duck?"正在聆聽":s.song?.st==="play"?(s.song.mode==="hum"?"本機哼唱":"正在演唱"):"準備演唱") :
       s.fallback||states[s.status]||(s.micOn?"正在聆聽":"麥克風已關閉");
-    label(v.state,status);
+    label(v.state,status+(get().scribeMode==="active"?" · 付費辨識詞":""));
     const p=get().preferences || V().settings();
     label(v.lang,language(p,get().perception));
     label(v.mode,({fast:"快速",natural:"自然",patient:"耐心"})[p.sensitivity]);
@@ -265,6 +265,15 @@
       if(v===view&&current())draw();
     }
   }
+  function scribeTerms(){
+    const t=view.terms=get()?.scribeTerms;
+    if(!t?.words.length)return "";
+    return block(stack('<b>專屬辨識詞 · '+(t.enabled?'已啟用':'未啟用')+'</b><span>'+
+      esc(t.words.join("、"))+'</span><small>只將上列已儲存的詞交給 ElevenLabs。依官方定價，套用期間轉錄費加收 20%。'+
+      '從下一段生效，關麥即解除。</small>'+
+      '<button type="button" class="wcp-action" data-action="scribe-terms"'+(t.busy?' disabled':'')+'>'+
+      (t.busy?'正在確認…':t.enabled?'停用辨識詞':'同意加費，本次開啟')+'</button>'));
+  }
   function callPage() {
     const v=view;
     const P=R(),engines=P.engines,modes=Object.fromEntries(Object.entries(P.modes).map(([k,m])=>[k,m.name]));
@@ -281,8 +290,9 @@
       h+=block(stack(pairs([["通話引擎",engines[transport]],["麥克風",active.status==="preparing"?"準備中":active.status==="reconnecting"?"暫停收音":active.micOn?"收音中":"已關閉"]]))+
         stack('<small>'+esc(engineInfo[transport])+'</small>'));
       h+=devices();
+      v.scribeMode=get()?.scribeMode;
       if(transport==="scribe")h+=block(stack('<div class="wcp-line">服務端發言結束預測<output id="wcp-prediction">—</output></div>'+
-        '<small>語言、降噪及雲端斷句設定於下次開麥生效。</small>'));
+        '<small>語言、降噪及雲端斷句設定於下次開麥生效。</small>'))+scribeTerms();
     } else {
       const info=["webrtc","socket","smart"].includes(v.engine)?
         (v.realtime?"可使用個人 OpenAI 金鑰":"尚未連接個人 OpenAI 金鑰"):v.engine==="scribe"?(v.scribe?"可使用個人 ElevenLabs 金鑰":"尚未連接個人 ElevenLabs 金鑰"):"";
@@ -378,6 +388,7 @@
       block(slider("speed","自然語速",d.speed,.75,1.35,.05)+slider("pitch","語調起伏",d.pitch)+
         slider("pause","自然停頓",d.pause)+slider("emotion","語氣表現",d.emotion)+slider("filler","口語助詞",d.filler))+
       title("專屬發音")+block(stack('<textarea aria-label="專屬發音" maxlength="800" data-pref="words" rows="3" placeholder="餘溫 = 余溫">'+esc(d.words)+'</textarea><small>每行一詞，最多 12 項。用等號指定念法，保留原文字幕。</small>'))+
+      (view.engine==="scribe"?note("儲存後，在 Scribe 收音時可從「通話」另行啟用付費辨識詞。"):"")+
       note("只對選定角色生效。語調和風格是說話偏好，實際呈現視語音引擎而定。")+button("reset","恢復角色預設","reset");
   }
   const cases=[
@@ -523,11 +534,13 @@
       return;
     }
     const el=panel.querySelector("#wcp-meter"), out=panel.querySelector("#wcp-level");
-    if (!el) return;
+    if (!el&&!panel.querySelector("#wcp-prediction")) return;
     v.meter=setInterval(()=>{
       if (document.hidden||view!==v||!current()) return;
       const live=panel.querySelector("#wcp-prediction"),prediction=get()?.turnPrediction;
+      if(live&&(v.scribeMode!==get()?.scribeMode||v.terms?.busy&&!get()?.scribeTerms?.busy)){draw();return;}
       if(live)live.textContent=Number.isFinite(prediction)?Math.round(prediction*100)+"%":"—";
+      if(!el)return;
       const rms=get()?.inputLevel||0;
       el.value=Math.min(1,rms*5);
       label(out,!get().state.micOn?"已靜音":rms<.0001?"安靜":Math.round(20*Math.log10(rms))+" dBFS");
@@ -1139,6 +1152,17 @@
     if(d.action?.startsWith("pack-"))return packAction(d.action.slice(5));
     if(d.action?.startsWith("turn-"))return packAction(d.action.slice(5),"turn");
     if(d.action?.startsWith("wide-"))return packAction(d.action.slice(5),"wide");
+    if(d.action==="scribe-terms"){
+      const v=view,t=v.terms;
+      if(!v.inCall||!t||!ev.isTrusted||b.disabled)return;
+      b.disabled=true;label(b,"正在確認…");
+      Promise.resolve().then(()=>t.apply()).catch(()=>false).then(ok=>{
+        if(view!==v||!current())return;
+        draw();
+        say(ok?(t.enabled?"已停用，當前語段仍依舊設定。":"已啟用辨識詞"):"未能更新，請確認連線與詞表。");
+      });
+      return;
+    }
     if(d.action==="clear-metrics"){get()?.clearMetrics?.();draw();say("計時資料已清除");return;}
     if(d.action==="notes") return notes();
     if(d.action==="study") return study();

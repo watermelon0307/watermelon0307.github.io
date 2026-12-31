@@ -1661,7 +1661,7 @@
     const onError = live(code => {
       stopMic();
       if (S.x) {
-        const h = hint(code);
+        const h = code==="cloud-terms" ? {title:"已關閉 Scribe 收音",body:"尚未確認辨識詞的計費狀態。"} : hint(code);
         S.x.mic(false); S.x.typing(true);
         S.x.toast({ title: h.title, body: /打字/.test(h.body) ? h.body : h.body + " 先幫你切到打字，通話不會斷。" });
       }
@@ -1670,7 +1670,7 @@
     try {
       const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
       const off = listen(live(onFinal), live(onInterim), true, {
-        id:S.id,cid:S.ch.id,hints, localOnly, pack, onState: live(onState), onOverlap:live(anticipate), onError, sense:S.sense,
+        id:S.id,cid:S.ch.id,hints, localOnly, pack, onTerms:live(paint), onState: live(onState), onOverlap:live(anticipate), onError, sense:S.sense,
         playing:()=>!!(cur||G.on||F.playing),
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
       });
@@ -2675,6 +2675,8 @@
     get voice() { return voiceOf(); },
     get perception() { return S.sense?.state||null; },
     get turnPrediction() { return S.stopListen?.prediction??null; },
+    get scribeMode() { return S.stopListen?.termsMode||""; },
+    get scribeTerms() { return S.micOn&&S.engine==="scribe"?S.stopListen?.terms:null; },
     get metrics() { return rhythm()?.stats() || {}; },
     get latency() {
       for(let i=turns.length-1;i>=0;i--){
