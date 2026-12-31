@@ -71,6 +71,8 @@ done
 
 若要在上面的通話測試一併驗證這條路徑，先把此模型放到專案外的測試目錄，然後在執行 `evaluate-device.mjs` 時另加 `DEVICE_SOUND=1`。測試在隔離的瀏覽器中，以本機鏡像走完設定頁下載、測速、勾選、數十段通話輸入、關麥和刪除。下載完模型後鏡像拒絕新的模型請求。測試報表的 `soundChecks` 計入附帶偵測工作的轉錄片段所在錄音，`soundFlags` 則只記下轉錄時已有雜音旗標的錄音。旗標和實際阻止回覆要分開解讀。
 
+使用 `DEVICE_SOUND=1` 時另記錄整通測試的 `sound jobs`。這一列只統計次數。開啟模型成功和失敗分別是 `opened` 和 `unavailable`，實際送入模型和回傳的視窗數為 `requested` 和 `returned`，其中耗時超過 400 ms 的記入 `late`，其餘回傳疑似雜音的記入 `positive`。`failed` 包含被中止或遭拒的作業。前段判斷一旦沒有把握，就可能結束檢查，因此有模型運算的錄音不一定會計入 `soundChecks`。紀錄不包含辨識文字或音訊，也不會插入正式通話。
+
 ```bash
 model=yamnet_wave15600.onnx
 url=https://huggingface.co/bragigmbh/yamnet-onnx/resolve/7491847842ee104f8639d82e3b3d9df359bd03a9

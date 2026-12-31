@@ -37,6 +37,24 @@ const rows=lines.filter(s=>s.startsWith(live?"mic {":'{"i":')).map((s,i)=>{
   return r;
 });
 assert.ok(rows.length&&rows.length<=80);
+const sounds=lines.filter(line=>line.startsWith("sound jobs "));
+function soundSummary(a){
+  return {
+    soundChecks:a.filter(r=>r.results.some(x=>typeof x.filteredSound==="boolean")).length,
+    soundFlags:a.filter(r=>r.results.some(x=>x.filteredSound===true)).length
+  };
+}
+if(sounds.length){
+  assert.equal(sounds.length,1);
+  assert.ok(live);
+  const jobs=JSON.parse(sounds[0].slice("sound jobs ".length));
+  const fields=["opened","unavailable","requested","returned","late","positive","failed"];
+  assert.deepEqual(Object.keys(jobs).sort(),fields.sort());
+  for(const field of fields)assert.ok(Number.isSafeInteger(jobs[field])&&jobs[field]>=0);
+  assert.ok(jobs.opened+jobs.unavailable>0);
+  assert.ok(jobs.returned+jobs.failed<=jobs.requested&&jobs.positive+jobs.late<=jobs.returned);
+  console.log(JSON.stringify({jobs,...soundSummary(rows)}));
+}
 if(noise.length||scenes.length){
   assert.ok(!dialogue&&noise.length===1&&scenes.length===rows.length);
   const [,snr,count]=noise[0].split(" ");
@@ -83,8 +101,7 @@ if(dialogue) {
   console.log(JSON.stringify({
     playback,n:rows.length,full:rows.length===dialogue.length,sourceMs:rows.reduce((sum,r)=>sum+r.duration,0),
     onsets:rows.filter(r=>r.onsets>0).length,
-    soundChecks:rows.filter(r=>r.results.some(x=>typeof x.filteredSound==="boolean")).length,
-    soundFlags:rows.filter(r=>r.results.some(x=>x.filteredSound===true)).length,
+    ...soundSummary(rows),
     decoded:rows.filter(r=>r.results.length).length,
     triggered:rows.filter(r=>r.decisions.length).length,
     waiting:rows.filter(r=>r.waiting).length,
@@ -104,6 +121,7 @@ else for(const lang of [...locale,...new Set(rows.filter(r=>r.kind).map(r=>r.kin
   }
   if(live)Object.assign(report,{
     matchedExactlyOne:a.filter(r=>r.matched&&r.decisions.length===1).length,
+    ...(sounds.length?soundSummary(a):{}),
     noReply:a.filter(r=>!r.decisions.length).length,
     multiple:a.filter(r=>r.decisions.length>1).length,
     missed:a.filter(r=>!r.matched).map(r=>r.i),

@@ -67,6 +67,32 @@ export async function installFromPanel(page,base) {
 }
 
 export async function exercisePCM(page,count,labels=[]) {
+  // Observe counts only in this isolated test page. A leading noise check
+  // may rule out a veto without leaving any ticket on the final transcript.
+  // Never log PCM, transcripts, intermediate class scores or participant IDs.
+  if(process.env.DEVICE_SOUND==="1")await page.evaluate(()=>{
+    const m=stats.soundMetrics={opened:0,unavailable:0,requested:0,returned:0,
+      late:0,positive:0,failed:0};
+    const open=local.soundPack.open;
+    local.soundPack.open=async(...args)=>{
+      let model;
+      try {model=await open(...args);}catch(error){m.unavailable++;throw error;}
+      const run=model.decode.bind(model);
+      m.opened++;
+      model.decode=(...input)=>{
+        const start=performance.now();
+        m.requested++;
+        const result=run(...input);
+        result.then(noise=>{
+          m.returned++;
+          if(performance.now()-start>400)m.late++;
+          else if(noise===true)m.positive++;
+        },()=>{m.failed++;});
+        return result;
+      };
+      return model;
+    };
+  });
   await page.evaluate(()=>{
     Object.assign(localStorage,{yw_call_hum:"off",yw_call_idle:"off",yw_call_bye:"off"});
     Object.defineProperty(window,"speechSynthesis",{configurable:true,value:{
@@ -199,5 +225,11 @@ export async function exercisePCM(page,count,labels=[]) {
     return {ended,pending:YWSTT.voice!=null,calls:t.calls};
   });
   assert.deepEqual(closed,{ended:true,pending:false,calls:1});
+  if(process.env.DEVICE_SOUND==="1"){
+    const m=await page.evaluate(()=>stats.soundMetrics);
+    console.log("sound jobs",JSON.stringify(m));
+    assert.ok(m.opened+m.unavailable>0,"Sound pack enabled but never requested");
+    assert.ok(m.returned+m.failed<=m.requested&&m.positive+m.late<=m.returned);
+  }
   console.log("PASS one device microphone, no audio uploads, owner cleanup.");
 }
