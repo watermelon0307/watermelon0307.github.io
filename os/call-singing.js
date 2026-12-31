@@ -195,6 +195,28 @@
     const notes=sectionsList.flatMap((list,i)=>list.map(n=>({...n,tick:i*32+n.tick%32})));
     return {score:{seed:score.seed,notes},index:notes.findIndex(n=>n.tick===at*32)};
   }
+  // Add an explicitly approved four-bar transcription. Only copy note
+  // fields. The original score remains available to the editor's undo.
+  function fromTake(score,part,notes) {
+    const count=sections(score);
+    if(!Number.isInteger(part)||part<0||part>=count||!Array.isArray(notes)||notes.length>32)return;
+    const replace=count===maxSections,offset=(part+(replace?0:1))*32;
+    let ticks=0,sound=false;
+    const line=[];
+    for(const n of notes){
+      if(!n||n.tick!==ticks||!Number.isInteger(n.duration)||n.duration<1||n.duration>8||
+         ticks%8+n.duration>8||!Number.isInteger(n.pitch)||n.pitch<30||n.pitch>88||
+         !Number.isInteger(n.strength)||n.strength<1||n.strength>127||![6,7].includes(n.rests))return;
+      if(n.rests===6)sound=true;
+      line.push({tick:offset+ticks,duration:n.duration,pitch:n.pitch,strength:n.strength,rests:n.rests,
+        lower:53,bass:48,fromHum:true});
+      ticks+=n.duration;
+    }
+    if(!sound||ticks!==32)return;
+    const before=score.notes.filter(n=>n.tick<offset);
+    const after=score.notes.filter(n=>n.tick>=offset+(replace?32:0)).map(n=>({...n,tick:n.tick+(replace?0:32)}));
+    return {index:before.length,score:{seed:score.seed,notes:[...before,...line,...after]}};
+  }
   // Each vertical slice shares the clock across all three tracks. Split and
   // join operate on this grid. Pitch, attack and rest are track-specific.
   function edit(score,index,lane,action,value) {
@@ -287,7 +309,8 @@
           if(written)song.authored=true;
           const dry=opts.compare&&o.dry?new Blob([o.dry],{type:"audio/wav"}):null;
           resolve({character:role,song,source:"local",...dry&&{dry},blob,url:URL.createObjectURL(blob),seconds:o.timeline.total,
-            rights:{origin:"local-score",share:"private",vocal:"synth",generatedAt:Date.now(),...written&&{lyrics:"author"}},
+            rights:{origin:"local-score",share:"private",vocal:"synth",generatedAt:Date.now(),...written&&{lyrics:"author"},
+              ...o.score.notes.some(n=>n.fromHum===true)&&{melody:"self"}},
             res:{env:o.env,timeline:o.timeline,mode:"hum",singer:"合成哼唱",fmt:"wav",score:o.score,prefs:o.prefs,midi:o.midi}});
         };
         // The score can include validated phonetic cues. Never forward
@@ -439,5 +462,5 @@
     return true;
   }
   window.WarmthSinging=Object.freeze({settings,save,validate,defaults,styles,modes,languages,genres,colors,
-    intent,request,voiceStyle,adjust,perform,download,audition,parts,muted,audible,edit,syllables,cue,sequence,sections,passage,maxSections});
+    intent,request,voiceStyle,adjust,perform,download,audition,parts,muted,audible,edit,syllables,cue,sequence,sections,passage,fromTake,maxSections});
 })();

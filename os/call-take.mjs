@@ -1,6 +1,6 @@
 // One-person overdub inside a live AI call. No chat, network, persistence
 // or remote tracks. Only the dedicated, unconnected microphone is captured.
-import { guide, pitch, measure } from './call-practice.mjs';
+import { guide, pitch, measure, humNotes, noteName } from './call-practice.mjs';
 
 const captureURL = new URL('./call-capture.js', import.meta.url);
 
@@ -55,7 +55,7 @@ const slider = (name, key, lo, hi, value, step) =>
   '<label><span class="wcp-line">' + name + '<output></output></span><input type="range" aria-label="' + name +
   '" data-mix="' + key + '" min="' + lo + '" max="' + hi + '" value="' + value + '" step="' + step + '"></label>';
 
-export function openTake({ lease, score, prefs, title, night, sink, input, done }) {
+export function openTake({ lease, score, prefs, title, night, sink, input, done, part=0, full=false, write }) {
   const singing = window.WarmthSinging;
   const node = document.createElement('dialog');
   node.className = 'wcp wcp-take' + (night ? ' night' : '');
@@ -71,8 +71,10 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     '<small data-heard></small><div class="wcp-key" hidden><span>導唱</span><span>我的音高</span></div></div>' +
     '<progress aria-label="練唱進度" max="1" value="0"></progress>' +
     '<div class="wcp-line"><b role="status"></b><small data-clock></small></div></div></div>' +
-    '<section data-consent><p class="wcp-note">請戴上耳機，找個沒有旁人的地方。只錄自己的聲音。預備兩拍後開始錄，四小節後自動關麥。</p>' +
-    '<div class="wcp-block"><label class="wcp-row"><span>我同意這次在裝置上錄下自己的演唱</span>' +
+    '<section data-consent><p class="wcp-note">請戴上耳機，找個沒有旁人的地方。只錄自己的原創演唱。預備兩拍後開始錄，四小節後自動關麥。</p>' +
+    '<div class="wcp-block"><label class="wcp-row">練唱方式<select data-mode aria-label="練唱方式">'+
+    '<option value="guide">跟著導唱</option><option value="free">自由哼唱</option></select></label>'+
+    '<label class="wcp-row"><span>我同意這次在裝置上錄下自己的演唱</span>' +
     '<input type="checkbox" aria-label="同意本次獨唱錄音"></label></div>' +
     '<button class="wcp-do" data-take="record" disabled>開啟麥克風並錄音</button></section>' +
     '<button class="wcp-action" data-take="cancel" hidden>取消錄音</button>' +
@@ -82,12 +84,24 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     '<div class="wcp-toolbar"><button class="wcp-do" data-take="play">試聽合唱</button>' +
     '<button class="wcp-action" data-take="reset">清除重錄</button></div>' +
     '<div class="wcp-toolbar"><button class="wcp-action" data-take="dry">匯出人聲</button>' +
-    '<button class="wcp-action" data-take="mix">匯出合唱</button></div></section>' +
+    '<button class="wcp-action" data-take="mix">匯出合唱</button></div>'+
+    '<button class="wcp-action" data-take="extract">哼唱轉音符</button>'+
+    '<div class="wcp-block" data-trace hidden><div class="wcp-stack">'+
+    '<strong data-summary aria-live="polite"></strong><div class="wcp-motif"></div><span data-change></span>'+
+    '<button class="wcp-do" data-take="write">確認是我的原創旋律，寫入樂譜</button></div></div></section>' +
     '<p class="wcp-note">只在本機處理，關閉、切換到背景或掛斷即清除。匯出的 WAV 會留在裝置上。</p></div>';
   const find = sel => node.querySelector(sel);
   const action = name => find('[data-take="' + name + '"]');
   const ctrl = key => find('[data-mix="' + key + '"]');
-  const checked = find('input[type=checkbox]');
+  const checked = find('input[type=checkbox]'), mode=find('[data-mode]');
+  const free=()=>mode.value==='free';
+  let revision=0, pending;
+  const trace=find('[data-trace]'), motif=find('.wcp-motif'), summary=find('[data-summary]');
+  function discard(){
+    revision++;pending=null;trace.hidden=true;
+    motif.replaceChildren();action('extract').disabled=false;
+    action('write').disabled=true;
+  }
   const progress = find('progress'), clock = find('[data-clock]'), status = find('[role=status]');
   const target = find('[data-target]'), bar = find('[data-bar]'), heard = find('[data-heard]');
   find('[data-name]').textContent = String(title || '星光小調').slice(0, 45);
@@ -104,6 +118,12 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     'M'+(10*n.tick+3)+' '+y(n.pitch+prefs.shift)+'h'+(10*n.duration-6)).join(' '));
   const samples = [];
   function drawCurve(advance=0) {
+    if(free()){
+      points.setAttribute('d',samples.filter(s=>s.time>=advance&&s.time-advance<=length).map(({time,sample})=>
+        'M'+(320*(time-advance)/length).toFixed(1)+' '+Math.min(56,Math.max(2,29-(sample.midi-61))).toFixed(1)+'h.8').join(' '));
+      find('.wcp-key').hidden=true;
+      return samples.length?'可將原創哼唱轉成音符':'';
+    }
     const rating = measure();
     let d = '', last = -1;
     for(const {time,sample} of samples) {
@@ -134,6 +154,11 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
       set(bar, '預備 · 麥克風已開啟');
       return;
     }
+    if(free()){
+      const tick=Math.min(15,Math.floor(time*bpm/60));
+      set(target,String(tick%4+1));set(bar,'第 '+(1+Math.floor(tick/4))+' 小節 · 自由哼唱');
+      return;
+    }
     const ref = guide(score, bpm, time, prefs.shift);
     const cue = ref && singing.cue(score.notes[ref.index], 0, prefs.shift);
     set(target, ref ? (cue ? cue + ' · ' : '') + ref.label : '—');
@@ -142,7 +167,7 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
   function stopPlayback() {
     stopSource(playback);
     playback = null;
-    action('play').textContent = '試聽合唱';
+    action('play').textContent = !+ctrl('guide').value?'試聽人聲':!+ctrl('mic').value?'試聽導唱':'試聽合唱';
     if (!ended && take) {
       cursor.setAttribute('visibility','hidden');
       set(target, '♪'); set(bar, '已完成 · 4 小節');
@@ -176,7 +201,7 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     clearInterval(timer);
     stopInput(); stopPlayback(); job?.cancel();
     take?.fill(0); take = null;
-    master = backing = null;
+    master = backing = null;discard();
     samples.length=0;
     ctx?.close().catch(() => {});
     document.removeEventListener('visibilitychange', visibility);
@@ -188,7 +213,7 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
   function visibility() { if (document.hidden) close(); }
   function reset(message) {
     stopInput(); stopPlayback();
-    take?.fill(0); take = null; result = '';
+    take?.fill(0); take = null; result = '';discard();
     find('[data-consent]').hidden = false;
     find('[data-mixer]').hidden = action('cancel').hidden = true;
     checked.checked = false;
@@ -196,7 +221,7 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     action('record').disabled = true;
     samples.length=0;
     points.setAttribute('d','');cursor.setAttribute('visibility','hidden');find('.wcp-key').hidden=true;
-    ctrl('offset').value='0';ctrl('mic').value='100';ctrl('guide').value='55';
+    ctrl('offset').value='0';ctrl('mic').value='100';ctrl('guide').value=free()?0:55;
     progress.value = 0;
     set(clock, length.toFixed(1) + ' s'); set(target, '♪'); set(bar, '4 小節'); set(heard, '');
     show(message);
@@ -209,11 +234,13 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     result = '';
     stopInput();
     action('cancel').hidden = true;
+    action('extract').hidden=!write;
     find('[data-mixer]').hidden = false;
     readout(length); updateMix();
     action('play').focus({preventScroll:true});
   }
   async function record() {
+    if (document.hidden) return close();
     if (!checked.checked || !master || work || take || !valid()) return;
     checked.checked = false;
     find('[data-consent]').hidden = true;
@@ -262,7 +289,7 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
       w.silence = ctx.createGain(); w.silence.gain.value = 0;
       w.input.connect(reader).connect(w.silence).connect(ctx.destination);
       const src = w.source = ctx.createBufferSource();
-      src.buffer = backing; src.connect(ctx.destination);
+      src.buffer = backing; if(!free())src.connect(ctx.destination);
       w.samples = new Float32Array(Math.round(length * rate));
       w.start = Math.ceil((ctx.currentTime + 120 / bpm) * rate);
       reader.onprocessorerror = () => fail('收音中斷，已關閉麥克風。');
@@ -280,7 +307,7 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
         if (next >= w.samples.length) finished(w);
       };
       reader.port.postMessage(1);
-      src.start(w.start / rate, 0, length);
+      if(!free())src.start(w.start / rate, 0, length);
       clearTimeout(w.deadline);
       w.deadline = setTimeout(()=>fail('錄音逾時，已關閉麥克風。'),Math.ceil(1000*(length+120/bpm))+1100);
     } catch(e) {
@@ -302,7 +329,7 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     w.at = end;
     const sample = pitch(w.samples.subarray(end-span,end),ctx.sampleRate);
     const time = (end-span/2)/ctx.sampleRate;
-    const ref = guide(score,bpm,time,prefs.shift);
+    const ref = !free()&&guide(score,bpm,time,prefs.shift);
     if(sample){samples.push({time,sample});drawCurve();}
     const cents = w.rating.sample(ref,sample);
     set(heard,sample?'我的音高　'+sample.label+(cents==null?'':'　'+(cents>0?'+':'')+Math.round(cents)+' 音分'):'');
@@ -316,11 +343,43 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     ctrl('offset').previousElementSibling.querySelector('output').textContent =
       ms === 0 ? '同步' : (ms>0?'提早 ':'延後 ')+Math.abs(ms)+' ms';
     for(const key of ['mic','guide'])ctrl(key).previousElementSibling.querySelector('output').textContent=ctrl(key).value+'%';
-    action('mix').disabled = action('play').disabled = !(+ctrl('mic').value || +ctrl('guide').value);
+    action('play').disabled = !(+ctrl('mic').value || +ctrl('guide').value);
+    action('mix').disabled = !(+ctrl('mic').value && +ctrl('guide').value);
   }
   function mix() {
     return blend(take, backing.getChannelData(0), +ctrl('mic').value / 100,
       +ctrl('guide').value / 100, Math.round(+ctrl('offset').value*ctx.sampleRate/1000));
+  }
+  async function extract(){
+    if(!take||!valid()||!write||action('extract').disabled)return;
+    stopPlayback();discard();const id=revision;
+    const active=()=>id===revision&&valid()&&!!take;
+    trace.hidden=false;action('extract').disabled=true;action('write').hidden=true;
+    set(summary,'本機整理音高與拍點…');set(find('[data-change]'),'');
+    try{
+      const data=await humNotes(take,ctx.sampleRate,bpm,prefs.shift,+ctrl('offset').value/1000,active);
+      if(!active())return;
+      if(!data?.count){
+        set(summary,data?.skipped?'音高超出樂譜範圍，請調整升降調。':'沒有聽到穩定的音高，可以試著拉長尾音。');
+      }else{
+        pending=data.notes;
+        set(summary,'四小節 · '+data.count+' 音 · 八分音符對齊');
+        for(const n of pending){
+          const mark=document.createElement('span');
+          mark.style.gridColumn='span '+n.duration;
+          const rest=!!(n.rests&1);
+          mark.textContent=rest?'·':noteName(n.pitch+prefs.shift);
+          mark.setAttribute('aria-label',(rest?'休止':mark.textContent)+' '+n.duration/2+' 拍');
+          motif.append(mark);
+        }
+        set(find('[data-change]'),(full?'已滿八段，取代第 '+(part+1)+' 段。':'接在第 '+(part+1)+' 段之後。')+
+          '只寫入主旋律，音高不穩處留白。'+(data.skipped?'超出音域的音已略過。':'')+
+          '確認後清除錄音，樂譜可復原。');
+        action('write').hidden=false;action('write').disabled=false;
+      }
+      trace.scrollIntoView({block:'nearest'});
+    }catch{if(active())set(summary,'無法整理旋律，錄音仍可試聽。');}
+    finally{if(active())action('extract').disabled=false;}
   }
   async function play() {
     if (playback) return stopPlayback();
@@ -351,6 +410,13 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
   node.addEventListener('close',close);
   node.addEventListener('input',e=>{
     if(e.target===checked)action('record').disabled = !checked.checked||!master;
+    if(e.target===mode&&!work&&!take){
+      checked.checked=false;action('record').disabled=true;
+      ctrl('guide').value=free()?0:55;
+      find('.wcp-pitches').style.visibility=free()?'hidden':'';
+      show(free()?'只看拍點，不播放導唱':'麥克風已關閉');
+    }
+    if(e.target===ctrl('offset'))discard();
     if(e.target.matches('[data-mix]'))updateMix();
   });
   node.addEventListener('click',e=>{
@@ -360,6 +426,11 @@ export function openTake({ lease, score, prefs, title, night, sink, input, done 
     else if (key==='record')record();
     else if (key==='cancel')reset('已取消，沒有儲存。');
     else if (key==='play')play();
+    else if (key==='extract')extract();
+    else if (key==='write'&&pending&&!action('write').disabled){
+      if(write(pending))close();
+      else {discard();show('樂譜已更新，請重新開啟練唱。');}
+    }
     else if (key==='reset')reset('已清除，可再錄一次。');
     else if (key==='dry'||key==='mix')save(key==='dry');
   });

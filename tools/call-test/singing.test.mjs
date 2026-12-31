@@ -420,3 +420,27 @@ console.log("✓ Four-bar ensemble, active singer changes, individual timbres an
   assert.equal(out.timeline.events.at(-1).line,7);
   console.log("✓ Phrase variations, order, bounded duration, aligned 32-bar PCM, choir and MIDI clocks");
 }
+
+{
+  const start=JSON.stringify(normal.score);
+  const fake=Array.from({length:4},(_,i)=>({tick:8*i,duration:8,pitch:57,strength:80,rests:i===0?6:7,raw:"do-not-copy"}));
+  const next=S.fromTake(normal.score,0,fake);
+  assert.equal(JSON.stringify(normal.score),start);
+  assert.equal(next.index,normal.score.notes.length);
+  assert.equal(S.sections(next.score),2);
+  assert.ok(!JSON.stringify(next).includes("do-not-copy"));
+  const first=next.score.notes[next.index];
+  assert.ok(first.fromHum&&first.rests===6&&first.pitch===57&&first.tick===32);
+  assert.equal(render(base,next.score).timeline.lines.length,8);
+  const invalid=[null,[],fake.slice(1),[...fake,null],fake.map(n=>({...n,rests:7})),
+    fake.map(n=>({...n,pitch:128})),fake.map(n=>({...n,duration:7})),fake.map(n=>({...n,rests:1}))];
+  for(const item of invalid)assert.equal(S.fromTake(normal.score,0,item),undefined);
+  for(const bad of [undefined,-1,1,.1])assert.equal(S.fromTake(normal.score,bad,fake),undefined);
+  let full=normal.score;
+  for(let i=1;i<8;i++)full=S.sequence(full,0,"repeat").score;
+  const updated=S.fromTake(full,2,fake);
+  assert.equal(S.sections(updated.score),8);
+  assert.equal(updated.score.notes[updated.index].tick,64);
+  for(let i=0;i<8;i++)if(i!==2)assert.equal(JSON.stringify(S.passage(updated.score,i)),JSON.stringify(S.passage(full,i)));
+  console.log("✓ Personal melody insertion, maximum-length replacement, neighbouring phrases, input validation and isolated note fields.");
+}

@@ -186,6 +186,10 @@ dialog.wcp .wcp-roll button i{left:2px;width:calc(100% - 4px)}
 dialog.wcp .wcp-roll button span{position:absolute;top:-18px;left:4px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--primary)}
 dialog.wcp-take{height:auto;max-height:92dvh;z-index:2}
 dialog.wcp-take .wcp-title [data-take=leave]{font:400 26px/1 var(--wp-sans)}
+dialog.wcp-take [data-trace]{scroll-margin:12px}
+dialog.wcp-take [data-trace] [data-change]{font-size:14px;line-height:1.65;color:var(--mute)}
+dialog.wcp-take .wcp-motif{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+dialog.wcp-take .wcp-motif span{background:var(--select);color:var(--primary);text-align:center;line-height:2.3;font-size:clamp(11px,3vw,14px);border-radius:5px}
 dialog.wcp-take [data-name]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:69%}
 dialog.wcp-take .wcp-stage{display:flex;align-items:center;flex-direction:column;gap:3px;padding:10px;border-radius:14px;background:var(--select)}
 dialog.wcp-take [data-target]{font:600 32px/1.25 var(--wp-book);color:var(--primary);font-variant-numeric:tabular-nums}

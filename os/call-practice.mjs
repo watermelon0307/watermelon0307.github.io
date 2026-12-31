@@ -107,3 +107,62 @@ export function measure() {
     },
   };
 }
+
+// Re-use the caller's one authorised take, never the guide or monitor mix.
+// Read only after a tap. A cell covers one eighth note on the score's beat
+// clock. Reject diffuse pitch or a mostly empty cell instead of filling it.
+export async function humNotes(pcm,rate,bpm,shift,advance,active=()=>true) {
+  if(!Number.isFinite(rate)||rate<8000||rate>192000||!(pcm instanceof Float32Array)||
+     !Number.isInteger(bpm)||bpm<55||bpm>175||Math.abs(960*rate/bpm-pcm.length)>.500001||
+     !Number.isInteger(shift)||Math.abs(shift)>12||!Number.isFinite(advance)||Math.abs(advance)>.5)return;
+  const beat=30/bpm,span=Math.round(.064*rate);
+  const windows=Math.max(5,Math.min(13,Math.round(beat*25)));
+  const notes=[];
+  let count=0,skipped=0,work=performance.now();
+  for(let tick=0;tick<32;tick++){
+    const votes=[];
+    let power=0;
+    const at=(phase)=>Math.round(((tick+phase)*beat+advance)*rate);
+    for(let k=0;k<windows;k++){
+      if(!active())return;
+      const start=at(.12+.76*(k+.5)/windows)-Math.floor(span/2);
+      if(start<0||start+span>pcm.length)continue;
+      const v=pitch(pcm.subarray(start,start+span),rate);
+      if(v)votes.push(v.midi+v.cents/100);
+      if(performance.now()-work>7){
+        await new Promise(r=>setTimeout(r,0));
+        work=performance.now();
+      }
+    }
+    if(!active())return;
+    votes.sort((a,b)=>a-b);
+    const median=votes[Math.floor(votes.length/2)];
+    let key=Math.round(median)-shift;
+    const stable=votes.filter(x=>Math.abs(x-median)<=.68);
+    let sound=stable.length>windows/2;
+    if(sound&&(key<30||key>88)){skipped++;sound=false;}
+    const prev=notes.at(-1);
+    // Separate similarly pitched syllables if there is an audible gap.
+    let gap=false;
+    if(sound){
+      const from=Math.max(0,at(.2)),to=Math.min(pcm.length,at(.8));
+      for(let i=from;i<to;i++)power+=pcm[i]**2;
+      power=Math.sqrt(power/Math.max(1,to-from));
+      const a=Math.max(0,at(-.09)),b=Math.min(pcm.length,at(.09));
+      let edge=0;
+      for(let i=a;i<b;i++)edge+=pcm[i]**2;
+      gap=edge/Math.max(1,b-a)<power*power*.025;
+      // A singer near the boundary between two keys can round differently
+      // from frame to frame. Keep the sustained note within a narrow band.
+      if(!gap&&prev?.rests===6&&Math.abs(median-shift-prev.pitch)<.64)key=prev.pitch;
+    }
+    if(tick%8&&(sound?prev.rests===6&&prev.pitch===key&&!gap:prev.rests===7)){
+      prev.duration++;
+      continue;
+    }
+    const level=sound?Math.round(66+Math.min(45,Math.sqrt(power)*83)):80;
+    notes.push({tick,duration:1,pitch:sound?key:60,lower:53,bass:48,strength:level,rests:sound?6:7});
+    if(sound)count++;
+  }
+  return {notes,count,skipped};
+}

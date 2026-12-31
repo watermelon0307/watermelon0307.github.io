@@ -114,16 +114,54 @@ export async function exercise(p,shot) {
     files.push(file);await d.delete();
   }
   assert.ok(!files[0].equals(files[1]));
+  await button("extract").click();
+  await wait(()=>!document.querySelector(".wcp-take [data-take=write]").disabled);
+  assert.ok(await p.locator(".wcp-motif span").count()>=4);
+  await p.locator("input[data-mix=offset]").evaluate(el=>{
+    el.value="125";el.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  assert.ok(!await button("write").isVisible(),"old melody after re-aligning");
   await button("reset").click();
   assert.equal(await box.isChecked(),false);
   assert.ok(!await button("dry").isVisible());
+  const count=await p.locator(".wcp-roll button").count();
+  await box.check();
+  await p.locator(".wcp-take [data-mode]").selectOption("free");
+  assert.ok(!await box.isChecked()&&await button("record").isDisabled());
+  await begin("allow");
+  await wait(()=>document.querySelector(".wcp-take")?.dataset.recording==="active");
+  await wait(()=>!document.querySelector(".wcp-take [data-mixer]").hidden,11000);
+  assert.deepEqual(await state(),[4,["ended","ended","ended"],false]);
+  assert.equal(await p.locator("input[data-mix=guide]").inputValue(),"0");
+  await button("extract").click();
+  await wait(()=>!document.querySelector(".wcp-take [data-take=write]").disabled);
+  assert.ok((await p.locator(".wcp-motif").textContent()).includes("A3"));
+  assert.ok(await button("mix").isDisabled());
+  await shot(p,"take-phrase");
+  await p.setViewportSize({width:320,height:568});
+  const fit=await p.locator(".wcp-take").evaluate(node=>[node,node.querySelector(".wcp-body"),
+    node.querySelector(".wcp-motif"),...node.querySelectorAll(".wcp-motif span")]
+    .every(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(fit,"narrow pitch preview");
+  await p.setViewportSize({width:390,height:844});
+  await button("write").click();
+  await wait(()=>!document.querySelector(".wcp-take"));
+  const updated=await p.locator(".wcp-roll button").count();
+  assert.ok(updated>=count+4);
+  assert.equal(await p.locator(".wcp-roll button").nth(count).getAttribute("aria-pressed"),"true");
+  await p.click("[data-grid=undo]");
+  assert.equal(await p.locator(".wcp-roll button").count(),count);
+  await p.click("[data-grid=redo]");
+  assert.equal(await p.locator(".wcp-roll button").count(),updated);
+  await p.click("[data-grid=undo]");
+  await opens();
   await begin("allow");
   await wait(()=>document.querySelector(".wcp-take")?.dataset.recording==="active");
   await p.evaluate(()=>{
     Object.defineProperty(document,"hidden",{value:true,configurable:true});
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await wait(()=>__take.tracks[2].readyState==="ended"&&!document.querySelector(".wcp-take"));
+  await wait(()=>__take.tracks[3].readyState==="ended"&&!document.querySelector(".wcp-take"));
   await p.evaluate(()=>{
     delete document.hidden;
     document.dispatchEvent(new Event("visibilitychange"));
@@ -132,10 +170,10 @@ export async function exercise(p,shot) {
   if(!await p.locator('[data-action="solo-take"]').count())await p.click(".wp-music");
   await opens();
   await begin("delay");
-  await wait(()=>__take.tracks.length===4);
+  await wait(()=>__take.tracks.length===5);
   await p.evaluate(()=>{YWCall.stop();__take.accept();});
   await wait(()=>__take.tracks.every(t=>t.readyState==="ended"));
   assert.deepEqual(await p.evaluate(()=>[YWCall.state.id,!!document.querySelector(".wcp-take"),__take.posts]),["",false,[]]);
   await p.evaluate(()=>__take.audio.close());
-  console.log("✓ Consent, denied and late capture, four-bar worklet, time shift, separate WAVs, hidden, hang-up and zero media uploads.");
+  console.log("✓ Consent, denied and late capture, four-bar worklet, time shift, separate WAVs, in-editor humming, undo, hidden, hang-up and zero media uploads.");
 }

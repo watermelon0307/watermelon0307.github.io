@@ -639,7 +639,15 @@
       const part=Math.floor(v.edit.notes[v.note].tick/32);
       const excerpt=music().passage(v.edit,part);
       if(!excerpt)return;
-      v.take=openTake({lease,score:excerpt,prefs:songPreferences(),title:v.topic||api.music.name,
+      const before=v.edit,full=music().sections(before)===music().maxSections;
+      v.take=openTake({lease,score:excerpt,prefs:songPreferences(),title:v.topic||api.music.name,part,full,
+        write(notes){
+          if(!canPlay(v)||!v.take||!lease.valid()||v.edit!==before)return false;
+          const next=music().fromTake(before,part,notes);
+          if(!next)return false;
+          scoreChange("fromTake",next);
+          return v.edit===next.score;
+        },
         night:panel.classList.contains("night"),sink:api.deviceInfo().outId,input:api.deviceInfo().inId,done(){v.take=null;}});
     } catch { if(v===view)say("無法開啟獨唱練習，可改用分軌匯出。"); }
     finally {v.loadingTake=false;if(!v.take)lease.release();}
@@ -767,7 +775,9 @@
       v.edit=prev.score;v.note=prev.index;v.lane=prev.lane;
     } else {
       let copy;
-      if(action==="sequence") {
+      if(action==="fromTake"){
+        copy=value.score;v.note=value.index;v.lane=0;
+      }else if(action==="sequence") {
         const next=music().sequence(v.edit,v.note,value);
         if(!next)return;
         copy=next.score;v.note=next.index;
@@ -781,7 +791,7 @@
     }
     v.editChanged=JSON.stringify(v.edit)!==JSON.stringify(v.origin);
     syncSong(true);
-    if(["sequence","undo","redo"].includes(action))revealNote();
+    if(["sequence","undo","redo","fromTake"].includes(action))revealNote();
   }
   function syncSong(force=false) {
     const target=panel?.querySelector(".wcp-transport");
