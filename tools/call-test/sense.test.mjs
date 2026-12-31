@@ -108,6 +108,36 @@ for (const t of ['嗯嗯','對啊','原來如此','係呀','OK','Yeah','I see','
   assert.ok(plan("どう思う？",{},"natural",0,1200).wait<110);
   assert.equal(plan("我還沒說完。").action,"hold");
 }
+{
+  // End punctuation may be inferred per device chunk. Test total
+  // budgets from the end of speech, including time already spent in ASR.
+  const fragment={localModel:true,voicedMs:1250,prosody:{pitch:.4,energy:-.2,pause:210}};
+  const test=(meta,ctx={},text='還有一種顏色。',overrides={})=>
+    V.decide(text,{...fragment,...meta},{mode:'natural',quiet:670,...ctx},{...prefs,...overrides});
+  const pair={clauses:1,spacing:465};
+  assert.ok(test({}).wait>220);
+  assert.equal(test({},{quiet:1500}).wait,0);
+  assert.equal(test({prosody:{pitch:-.3,energy:-.52}}).wait,0);
+  assert.ok(test({prosody:{pitch:-.3,energy:.23}}).wait>130);
+  assert.ok(test({prosody:null,voicedMs:1700},pair).wait>275);
+  assert.equal(test({prosody:null,voicedMs:3200},pair).wait,0);
+  assert.equal(test({turnHint:{score:.98}},pair,undefined,{turnAudio:true}).wait,0);
+  assert.ok(test({turnHint:{score:.98}},pair).wait>200);
+  assert.equal(test({localModel:false},pair).wait,0);
+  assert.equal(test({},pair,'你說呢？').wait,0);
+  assert.equal(test({},pair,'不是星期三，是星期五。').wait,0);
+  assert.equal(test({},pair,'先等等，我還沒說完。').action,'hold');
+  assert.equal(test({},{...pair,afterQuestion:true}).wait,0);
+  for(const toggle of ['patience','semantic'])assert.equal(test({},pair,undefined,{[toggle]:false}).wait,0);
+  assert.ok(test({},{...pair,mode:'flash'}).wait<test({},pair).wait);
+  const s=new V.Session({},{simulate:true,prefs});
+  s.plan('首先是青色。',{startAt:2000,endAt:4500},{quiet:900});
+  const second=s.plan('接著是藍色。',{...fragment,prosody:{},startAt:5000,endAt:6250},{quiet:850});
+  assert.ok(second.wait>100);
+  s.commit('首先是青色。接著是藍色。');
+  assert.equal(s.plan('最後是棕色。',{...fragment,prosody:{},startAt:6800,endAt:8050},{quiet:850}).wait,0);
+  s.close();
+}
 const opts={...prefs,learn:true};
 const d=V.decide('我今天去學校了。'), q=V.decide('你覺得呢？');
 assert.ok(d.wait>q.wait&&q.wait<100);

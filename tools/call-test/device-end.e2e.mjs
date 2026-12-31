@@ -111,6 +111,9 @@ try{
       high=0;
       push(audio,hz,rms){
         if(rms>.15)this.high++;
+        // Inspect the real PCM ring one frame before the gate updates it.
+        if(this.high===4)fixture.onset=YWSTT.voice?.emerging;
+        if(this.high===15)fixture.sustained=YWSTT.voice?.emerging;
         const gap=this.high>=10&&this.high<=13;
         if(gap)fixture.gaps=(fixture.gaps||0)+1;
         this.pending=gap;
@@ -125,6 +128,7 @@ try{
   await page.waitForFunction(()=>fixture.gaps>=4);
   await page.waitForTimeout(850);
   assert.equal(await page.evaluate(()=>fixture.live),false);
+  assert.deepEqual(await page.evaluate(()=>[fixture.onset,fixture.sustained,YWSTT.voice?.emerging]),[true,false,false]);
   assert.equal(await page.evaluate(()=>fixture.work.length),0);
   await page.evaluate(()=>{fixture.offline=true;fixture.sequence([[0,.72]]);});
   assert.equal((await end(1)).final.length,1);

@@ -1048,7 +1048,21 @@
       wd = setTimeout(function () { watch(true); }, 1400);
      }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); settle(); } });
     }
-    var me = live = { get ready() {return !pack || !!device;}, get pending() { return schedule ? pending : 0; }, get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
+    // A reply timer can expire in the 40–100 ms before a fresh onset
+    // is confirmed. Expose just one hint, never the microphone history.
+    function emerging() {
+      if (!call || speaking || muted || stopped || hist.length < 2) return false;
+      var n = hist.length, recent = 0, total = 0;
+      if (hist[n - 1] !== 2 && hist[n - 2] !== 2) return false;
+      // A sustained sound which the voice gate has already declined
+      // is not a *new* onset. Never extend every turn for a loud fan.
+      for (var i = 1; i <= Math.min(n, 10); i++) if (hist[n - i] === 2) {
+        if (i <= 4) recent++;
+        if (++total >= 7) return false;
+      }
+      return recent >= 2;
+    }
+    var me = live = { get emerging() {return emerging();}, get ready() {return !pack || !!device;}, get pending() { return schedule ? pending : 0; }, get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
     if (pack) {
       say('preparing');
       import('./os/call-pack.mjs').then(async function (model) {
@@ -1566,7 +1580,7 @@
     get supported() { return HAS_REC; },
     get ios() { return IOS; },
     level: rms,
-    get voice() { return live ? { on: live.on, ms: live.ms, quiet: live.quiet, pending: live.pending, ready: live.ready } : null; },
+    get voice() { return live ? { on: live.on, emerging: live.emerging, ms: live.ms, quiet: live.quiet, pending: live.pending, ready: live.ready } : null; },
     auto: auto,
     listen: listen,
     listenBrowser: listenBrowser,

@@ -26,8 +26,8 @@ try {
     }});
     window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
     window.YWSTT={engine:'browser',ios:true,canListen:true,auto(end,partial,_,o){
-      p.finish=end;p.partial=partial;p.listen=()=>o.onState('listening','browser');
-      p.talk=()=>o.onState('speaking','browser');p.listen();
+      p.finish=end;p.partial=partial;p.listen=(engine='browser')=>o.onState('listening',engine);
+      p.talk=(engine='browser')=>o.onState('speaking',engine);p.listen();
       return {abort(){p.release++;}};
     }};
     p.say=(text,confidence=1)=>{
@@ -148,6 +148,28 @@ try {
       p.say('圖書館。');await p.until(()=>p.live);
       r.reason=p.model.at(-1).text;
       C.interrupt();
+      // The second onset reaches the speech threshold just after
+      // dispatch would normally run. Neither phrase may be lost.
+      let probes=0;
+      const count=p.model.length;
+      YWSTT.voice={get emerging(){
+        probes++;
+        if(probes===1)queueMicrotask(()=>p.talk('cloud'));
+        return true;
+      }};
+      p.talk('cloud');p.listen('cloud');
+      p.finish('我想買一盒。',{endAt:Date.now()-1800});
+      await p.until(()=>probes>0);
+      await wait(210);
+      r.emerging=p.model.length===count;
+      p.listen('cloud');
+      p.finish('是藍色的。',{endAt:Date.now()-1800});
+      // If the signal remained high but no speech followed, the
+      // extra grace period must expire without another probe.
+      await p.until(()=>p.live);
+      r.resolved=probes===2&&p.model.length===count+1&&p.model.at(-1).text==='我想買一盒。是藍色的。';
+      delete YWSTT.voice;
+      C.interrupt();
       const languages=[];
       for(const t of ['我今天去學校了。','うん、今日ずっと忙しかった。','OK','What kind of movies do you recommend?',
                       '有冇啲搞笑嘅電影呀？','한국 영화는 어때?','「ありがとう」是什麼意思？','用英文回答我','你覺得呢？','不用了，恢復自動跟隨。']) {
@@ -171,7 +193,7 @@ try {
     });
     assert.deepEqual(result,{
       languages:'zh-TW/zh-TW ja-JP/ja-JP ja-JP/ja-JP en-US/en-US yue-HK/zh-HK ko-KR/ko-KR zh-TW/zh-TW en-US/en-US en-US/en-US zh-TW/zh-TW',
-      reserved:true,tail:true,noTail:true,incomplete:true,reason:'我今天想去……圖書館。',
+      reserved:true,tail:true,noTail:true,emerging:true,resolved:true,incomplete:true,reason:'我今天想去……圖書館。',
       feedback:true,skipped:true,foreignStop:true,heldUntilResponse:true,
       deliberate:true, joined:'我今天本來想說……我想學日語。',held:true,cut:true,heard:'這是第',
       remaining:'這是第一個句子。',muted:true,late:true,preplay:'',

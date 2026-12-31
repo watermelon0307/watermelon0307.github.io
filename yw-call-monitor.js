@@ -1398,9 +1398,15 @@
     for (let i = 0; i < n; i++) if (b.indexOf(a.slice(i, i + 2)) >= 0) hit++;
     return n >= 2 && hit / n >= 0.7;
   }
-  function flush() {
+  function flush(rechecked=false) {
     clearTimeout(S.mergeT);
     if (!S.x || !S.micOn || S.deliberate || S.userVoice || S.waitResult) return;
+    // Give a possible new onset one short window to become speech.
+    // A confirmed onset cancels mergeT. A click cannot renew this timer.
+    if (!rechecked && pcmInput() && S.sense?.prefs.patience && window.YWSTT?.voice?.emerging) {
+      S.mergeT=setTimeout(()=>flush(true),140);
+      return;
+    }
     const t=S.acc.trim(); S.acc="";
     if (t) ask(t,{byVoice:true});
     else if (S.prefix) ask("",{byVoice:false,again:true});

@@ -595,6 +595,20 @@
     const phrase=meta.voicedMs>0?clamp((2200-meta.voicedMs)/1000,0,1):0;
     const spacing=kind==="complete"&&p.patience&&ctx.clauses>=2&&ctx.spacing>=350
       ?Math.min(1450,ctx.spacing+320)*phrase*(m==="flash"?.7:1):0;
+    // A chunk recognizer often adds a full stop to *each* slice of a
+    // list. Already on the second short clause, reuse the observed
+    // within-turn gap. On a single clause require a rising tail or a
+    // break inside the phrase. The decoder usually consumes this budget.
+    let carry=0;
+    if (meta.localModel&&kind==="complete"&&p.patience&&p.semantic&&
+        !ctx.speaking&&!ctx.expectAnswer&&!ctx.afterQuestion&&meta.voicedMs>0&&
+        (acousticEnd==null||acousticEnd<.85)) {
+      const prior=ctx.clauses>0?clamp(ctx.spacing,0,1500,0):0;
+      const list=(660+prior*.8)*clamp((prior-150)/160,0,1)*clamp((2600-meta.voicedMs)/750,0,1);
+      const tail=clamp(Math.max(rising/.43,energy/.28,(clamp(cues.pause,0,1000,0)-120)/220),0,1);
+      const lingering=1050*tail*clamp((2300-meta.voicedMs)/820,0,1);
+      carry=Math.min(1650,Math.max(list,lingering)*(m==="flash"?.7:1)*a);
+    }
     // In isolation the Japanese topic marker は can be punctuated as
     // a question by the recognizer. It is often followed by a predicate.
     // Give the speaker one beat, then allow a genuine short question.
@@ -610,7 +624,7 @@
     // acoustic edge, not additional delay after transcription.
     const beat=kind==="complete"&&!meta.continues&&p.semantic&&p.patience&&p.prosody&&p.nonverbal&&
       meta.turnHint?.continuing===true?Math.min(740,480*a):0;
-    const goal=Math.round(Math.max(beat,uncertain,topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
+    const goal=Math.round(Math.max(carry,beat,uncertain,topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
     // A definitive endpoint or a recognizer's own final is useful evidence
     // but a previous chunk arriving mid-speech is never a hand-off.
     const wait=Math.round(clamp(goal-age,0,2200));
