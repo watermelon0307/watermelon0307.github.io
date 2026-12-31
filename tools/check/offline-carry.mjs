@@ -320,7 +320,8 @@ for (const path of callAssets) {
   const data=await readFile(new URL(path,root));
   assert.ok(data.length>0&&data.length<=(path===englishDict?800:path==='os/call-vad.wasm'?512:192)*1024,path);
   if (path.endsWith('.wasm')) assert.ok(WebAssembly.validate(data),path);
-  // Keep the optional text tables separate from the call implementation.
+  // Diction dictionaries have independent file budgets. Include the local
+  // language classifier in the same total as the other voice classifiers.
   if(path===jyutping){
     assert.ok(data.length<=128*1024);
     assert.equal(JSON.parse(data).syllables.length,1869);
@@ -328,7 +329,8 @@ for (const path of callAssets) {
     assert.equal(data.length,801566);
     assert.equal(createHash("sha256").update(data).digest("hex"),"71c99d0fbf51f15aea06b6680a50afac301f11728aefb3e5b391a62f0d566ded");
   }else if(path==='os/call-text.wasm'){
-    // Optional language data, bounded separately like the Jyutping table.
+    assert.ok(data.length<=152*1024,"Unexpected language classifier size");
+    callBytes+=data.length;
     const detector=await readFile(new URL("os/call-sense.js",root),"utf8");
     assert.ok(detector.includes("data.byteLength!=="+data.length));
     assert.ok(detector.includes(createHash("sha256").update(data).digest("hex")));
@@ -338,9 +340,10 @@ for (const path of callAssets) {
   if(ort.has(path))assert.equal(hash,ort.get(path),path);
   callCopies.push('  '+JSON.stringify([path,data.length,hash]));
 }
-// Local overdubs, pitch practice and lyric entry share the same byte budget.
+// One shared budget for optional call features and all five detectors.
+// Previously 1220 KiB of code and up to 192 KiB of text detector separately.
 assert(loaderBytes<=77*1024,'Unexpected size of pinned optional ASR loaders');
-assert(callBytes<=1220*1024 && callCopies.length<=33,'Call module budget exceeded');
+assert(callBytes<=1400*1024 && callCopies.length<=33,`Call module budget exceeded (${callBytes} bytes, ${callCopies.length} files)`);
 const callHeader='const CALL_COPIES = [\n',callFooter=']; // call copies';
 assert.equal(coreStamped.split(callHeader).length,2);
 assert.equal(coreStamped.split(callFooter).length,2);
@@ -627,5 +630,5 @@ if(entryHtml!==document){
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+(total+wallSize+portraitSize)+' bytes');
-console.log((callCopies.length-2)+' optional call modules, '+callBytes+' bytes plus '+loaderBytes+' bytes of optional ORT loaders and the on-demand English, Jyutping and language tables');
+console.log((callCopies.length-2)+' optional call modules, '+callBytes+' bytes plus '+loaderBytes+' bytes of optional ORT loaders and the on-demand English and Jyutping tables');
 console.log(rows.length+' startup files, '+size+' bytes, '+version);
