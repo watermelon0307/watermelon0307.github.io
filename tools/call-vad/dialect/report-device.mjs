@@ -79,6 +79,32 @@ function times(a) {
     return {n:values.length,p50:at(.5),p95:at(.95)};
   }
 }
+// Pair each measured submission with its own ASR result. Subtracting two
+// independent p95s does not tell us the p95 of the actual hand-off.
+function dispatch(group) {
+  const lag=[],unopposed=[];
+  let aligned=0,edges=0;
+  for(const r of group){
+    const last=r.results.at(-1);
+    if(r.decisions.length===1&&last?.reply&&Number.isFinite(r.policyMs?.[0])) {
+      const ms=r.policyMs[0]-last.ms;
+      if(ms>=0)lag.push(ms);
+    }
+    if(!Array.isArray(r.starts)||r.starts.length<2||r.starts.length!==r.results.length)continue;
+    if(!r.results.every((s,i)=>s.timing&&s.timing.start<=s.timing.end&&s.timing.end<=s.timing.received&&
+        s.timing.received-s.timing.end===s.ms&&r.starts[i]<=s.timing.end))continue;
+    aligned++;
+    for(let i=1;i<r.starts.length;i++){
+      const left=r.results[i-1];
+      edges++;
+      // Only ordinary clauses which returned before a new onset, without
+      // another decode queued. Some files contain two complete sentences.
+      if(left.kind==="complete"&&!left.pending&&left.timing.received<r.starts[i])unopposed.push(left);
+    }
+  }
+  return {singleDispatchMs:times(lag),...(aligned?{boundaries:{aligned,edges,
+    available:unopposed.length,released:unopposed.filter(s=>s.reply).length}}:{})};
+}
 function errors(group,k) {
   if(!group.every(r=>r[k]?.[1]>0))return;
   const edits=group.reduce((n,r)=>n+r[k][0],0);
@@ -120,6 +146,7 @@ else for(const lang of [...locale,...new Set(rows.filter(r=>r.kind).map(r=>r.kin
     report.noise=lang;delete report.lang;
   }
   if(live)Object.assign(report,{
+    ...dispatch(a),
     matchedExactlyOne:a.filter(r=>r.matched&&r.decisions.length===1).length,
     ...(sounds.length?soundSummary(a):{}),
     noReply:a.filter(r=>!r.decisions.length).length,

@@ -131,6 +131,7 @@ export async function exercisePCM(page,count,labels=[]) {
   });
   for(const name of ["yw-call-turn.js","yw-call-monitor.js"])
     await page.addScriptTag({url:new URL(name,page.url()).href});
+  if(process.env.DEVICE_TIMING==="1")await page.evaluate(()=>{stats.timing=true;});
   const warm=await page.evaluate(async()=>{
     const t=window.stats,start=performance.now();
     const ac=t.ac=new AudioContext({sampleRate:48000});
@@ -153,6 +154,16 @@ export async function exercisePCM(page,count,labels=[]) {
         const row={asr:meta.language,local:meta.localModel,chars:text.length,
           confidence:Math.round(100*meta.languageConfidence),wordPeak:meta.wordPeak==null?null:Math.round(100*meta.wordPeak),early:!!meta.earlyDecode,
           ms:meta.sttAt-meta.endAt,audioMs:meta.voicedMs,pending:meta.pendingChunks};
+        if(t.timing){
+          const tail=text.trim().slice(-1);
+          row.timing={
+            start:meta.startAt-t.begin,end:meta.endAt-t.begin,received:meta.sttAt-t.begin,
+            punctuation:/[?!…？！。.,，:：、;；]/u.test(tail)?tail:null,
+            pitch:Math.round(100*(meta.prosody?.pitch||0)),
+            level:Math.round(100*(meta.prosody?.energy||0)),pause:meta.prosody?.pause,
+            continuing:!!meta.turnHint?.continuing,split:!!meta.continues
+          };
+        }
         if(meta.turnHint){
           row.acousticEnd=Number.isFinite(meta.turnHint.score)?Math.round(100*meta.turnHint.score):null;
           row.acousticMs=meta.turnHint.ms;
@@ -167,7 +178,10 @@ export async function exercisePCM(page,count,labels=[]) {
         draft(text);
       },continuous,{...opts,onState:(state,engine)=>{
         if(engine!=="pack")t.errors.push("wrong engine");
-        if(state==="speaking")t.onsets++;
+        if(state==="speaking"){
+          t.onsets++;
+          if(t.timing&&t.starts)t.starts.push(Date.now()-t.begin);
+        }
         if(state==="listening"&&YWSTT.voice?.ready)t.ready=true;
         onState(state,engine);
       },onError:c=>{t.errors.push(c);onError(c);}});
@@ -190,6 +204,7 @@ export async function exercisePCM(page,count,labels=[]) {
       source.buffer=buf;
       source.connect(t.out);
       const end=new Promise(resolve=>source.onended=resolve);
+      if(t.timing){t.begin=Date.now();t.starts=[];}
       source.start(ac.currentTime+.5);
       await end;source.disconnect();
       await new Promise(r=>setTimeout(r,960));
@@ -206,7 +221,7 @@ export async function exercisePCM(page,count,labels=[]) {
       const edit=difference(t.recognized,ref),sentEdit=difference(t.answered,ref);
       const mixed=measureMixed(t.recognized,ref);
       t.recognized=t.answered="";
-      return {i,mixed,soundAt:t.soundAt,segments:t.segments,turn:t.turn,duration:raw.length/16,results:t.results,partial:t.partial,onsets:t.onsets,edit,sentEdit,
+      return {i,mixed,starts:t.starts,soundAt:t.soundAt,segments:t.segments,turn:t.turn,duration:raw.length/16,results:t.results,partial:t.partial,onsets:t.onsets,edit,sentEdit,
         waiting:YWCall.state.waiting,decisions:t.decisions,policyMs:t.policyMs,routing:t.routing,
         pending:YWSTT.voice?.pending,status:t.statusChecks,errors:t.errors,calls:t.calls,posts:t.posts};
     },[i,labels[i]]);
