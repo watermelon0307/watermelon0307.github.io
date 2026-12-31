@@ -98,6 +98,27 @@ try{
     visible:top.WarmthOS.studioVisible(window), active:top.YWVecMemApp.db.raw.inboxObservers?.size,
     exceptions:window.except
   }));
+  if(count>12){
+    // offsetHeight alone misses the 390-point canvas transform. Check
+    // the actual hit rectangles at both portrait and landscape scales.
+    for(const [width,height] of [[320,568],[568,320],[390,844]]){
+      await page.setViewportSize({width,height});
+      await f.waitForFunction(w=>innerWidth===w,width);
+      await f.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      const targets=await f.evaluate(()=>{
+        const panel=document.getElementById('sdpanel'),strip=document.querySelector('.st-people');
+        const sizes=[...document.querySelectorAll('.st-people input, .st-people button, .st-excerpt button')].map(el=>{
+          const box=el.getBoundingClientRect();
+          return [box.width,box.height];
+        });
+        return {sizes,overflow:Math.max(panel.scrollWidth-panel.clientWidth,strip.scrollWidth-strip.clientWidth)};
+      });
+      console.log('touch',width,height,JSON.stringify(targets));
+      assert.equal(targets.sizes.length,4);
+      assert.ok(targets.sizes.every(([w,h])=>w>=44&&h>=44));
+      assert.ok(targets.overflow<=1);
+    }
+  }
   const last=count-1;
   const topActor='tester'+last;
   const rows=await page.evaluate(()=>reads.filter(r=>r.path!=='/api/characters?view=labels'));

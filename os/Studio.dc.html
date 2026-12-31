@@ -27,14 +27,19 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .35s,color .35s,box-shadow .35s}
 input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placeholder{color:inherit;opacity:.45}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
-.st-people,.st-excerpt{display:flex;align-items:center;gap:6px;margin:6px 0 10px}
-.st-people input{flex:1;min-width:0;max-width:100%;font:inherit;font-size:16px;box-sizing:border-box;height:38px;border:0;border-radius:12px;padding:0 10px;color:var(--wk-ink);background:var(--wk-surface-2)}
-.st-people button,.st-excerpt button{flex:none;min-width:38px;height:38px;border-radius:12px;font-size:22px;line-height:1}
+/* The outer phone canvas can shrink. Measure the target after scaling. */
+.st-people,.st-excerpt{
+  --st-tap:clamp(44px,calc(44.1px / var(--wos-s,1)),96px);
+  --st-type:clamp(1,calc(1 / var(--wos-s,1)),1.5);
+  display:flex;align-items:center;gap:6px;margin:6px 0 10px
+}
+.st-people input{flex:1;min-width:0;max-width:100%;font:inherit;font-size:calc(16px * var(--st-type));box-sizing:border-box;height:var(--st-tap);border:0;border-radius:12px;padding:0 10px;color:var(--wk-ink);background:var(--wk-surface-2)}
+.st-people button,.st-excerpt button{flex:none;min-width:var(--st-tap);min-height:var(--st-tap);border-radius:12px;font-size:calc(22px * var(--st-type));line-height:1}
 .st-people button[aria-disabled=true]{opacity:.46}
-.st-people span,.st-excerpt span{font-size:12px;line-height:1.5;color:var(--wk-ink-2);overflow-wrap:anywhere}
+.st-people span,.st-excerpt span{font-size:calc(12px * var(--st-type));line-height:1.5;color:var(--wk-ink-2);overflow-wrap:anywhere}
 .st-people span{font-variant-numeric:tabular-nums;white-space:nowrap}
 .st-excerpt{justify-content:space-between;gap:10px}
-.st-excerpt button{font-size:13px;font-weight:600;padding:0 12px}
+.st-excerpt button{font-size:calc(13px * var(--st-type));font-weight:600;padding:0 12px;max-width:58%;overflow-wrap:anywhere}
 .st-excerpt button[aria-pressed=true]{background:var(--wk-acc-soft);color:var(--wk-acc)}
 .gls{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);backdrop-filter:var(--wk-blur);-webkit-backdrop-filter:var(--wk-blur);color:var(--wk-ink)}
 .gc{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
