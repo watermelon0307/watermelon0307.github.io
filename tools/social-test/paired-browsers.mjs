@@ -148,7 +148,10 @@ export function pairedBrowsers({ rpc }, { stars = false } = {}) {
     await p.route('**/*', async (route) => {
       const req = route.request();
       const url = req.url();
-      if (url.startsWith(base + '/') && req.method() === 'GET') return route.continue();
+      // WebKit also intercepts local object URLs used for audio previews.
+      // They never reach a network origin. Keep the same loopback boundary.
+      if ((url.startsWith(base + '/') || url.startsWith('blob:' + base + '/')) && req.method() === 'GET')
+        return route.continue();
       if (!url.startsWith(supabaseUrl + '/rest/v1/rpc/warmth_link_')) return route.abort();
       const fn = url.split('warmth_link_').pop();
       if (!/^[a-z_]+$/.test(fn)) return route.abort();
