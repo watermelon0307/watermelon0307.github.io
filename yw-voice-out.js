@@ -57,7 +57,7 @@
   var TP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
   if (!TP || typeof TP.play !== 'function') return;
 
-  var VERSION = '1.2.2';
+  var VERSION = '1.3.0';
   var MARK = '__ywVoHook';        // 這個原型／文件已經掛上了
   var KEY = '__ywVo';             // 元素上：正在代播的狀態
   var POOL = 4;                   // 預先啟動的播放器數量（同時代播的上限）
@@ -603,7 +603,11 @@
         status()＝/api/tts 回的 HTTP 狀態（204／404＝沒有雲端聲音；0＝沒有送出或連不上）。
       超過 600 字的只念前 600 字（截在句子結束的地方）；長文請用 speakLong，分段送、每段帶上一段 prev。
       text 會先用 clean() 清過（tags: true＝留著方括號的英文語氣標記）；清完沒有字可唸（整句都是舞台指示）回報 'played' */
-  function speak(o) {
+  function speak(o) { return lineHandle(o, false); }
+  // Same cancellation, owner and usage limits as speak(). Start is one-shot.
+  function prepare(o) { return lineHandle(o, true); }
+  function lineHandle(o, prepareOnly) {
+    var waiting = prepareOnly, advance = null;
     o = o || {};
     var raw = String(o.text == null ? '' : o.text).trim(), N = window.YWSay, text = clean(raw, { tags: !!o.tags }), id = o.characterId;
     text = N && N.cut ? N.cut(text, 600) : prefix(text, 600);   // 太長：截在句子結束的地方
@@ -614,11 +618,12 @@
       var settled = false, startedAt = 0;
       h.settle = function (r) {
         if (settled) return; settled = true;
+        advance = null;
         remove(speaks, h); clearTimeout(h.guard);
         if (signal) signal.removeEventListener("abort", h.stop);
         if (h.ac) { try { h.ac.abort(); } catch (e) { /* 略過 */ } h.ac = null; }   // 語音還在做就被停掉：請求一起取消，不用白做
         if (h.ducked) { h.ducked = false; duckOst(false); }
-        if (h.el) { try { h.el.onended = h.el.onerror = null; h.el.pause(); h.el.removeAttribute('src'); h.el.load(); } catch (e) { /* 略過 */ } }
+        if (h.el) { try { h.el.onplaying = h.el.onended = h.el.onerror = null; h.el.pause(); h.el.removeAttribute('src'); h.el.load(); } catch (e) { /* 略過 */ } }
         if (h.url) { try { URL.revokeObjectURL(h.url); } catch (e) { /* 略過 */ } }
         resolve(r);
       };
@@ -632,43 +637,94 @@
       if (o.voice && typeof o.voice === 'object') body.voice = o.voice;
       var pv = typeof o.prev === 'string' ? clean(o.prev, { tags: !!o.tags }) : '';
       if (pv) body.prev = pv.slice(-240).replace(/^[\uDC00-\uDFFF]/, "");   // F2：上一段（後端 /api/tts 的 ywPrev），分段念的時候語氣接得上
-      try { req.body = JSON.stringify(body); } catch (err) { h.settle("none"); return; }
       try { if (typeof AbortController === 'function') { h.ac = new AbortController(); req.signal = h.ac.signal; } } catch (e) { h.ac = null; }
+      var driver = null;
+      // Callers that analyse the original audio still get a full Blob.
+      if (!waiting && o.stream === true && h.ac && !o.onaudio) try {
+        var transport = window.YWVoiceStream || h.owner?.YWVoiceStream;
+        if (transport?.supported?.()) { driver = transport; body.stream = true; }
+      } catch (e) { /* 解碼器不可用，仍可播放完整音檔 */ }
+      try { req.body = JSON.stringify(body); } catch (err) { h.settle("none"); return; }
       // Bound preparation separately from playback. A stalled request or
       // body read must not retain a speaker or start an automatic retry.
       h.guard = setTimeout(function () { h.settle("none"); }, SPEAK_MS);
       var request;
       try { request = window.fetch("/api/tts", req); }
       catch (err) { h.settle("none"); return; }
-      Promise.resolve(request).then(function (res) {
-        if (settled) return null;
-        h.status = res ? res.status : 0;
-        if (!res || res.status !== 200) { h.settle('none'); return null; }
-        return res.blob();
-      }).then(function (blob) {
-        h.ac = null;   // 音檔已經拿到：之後不用取消請求
-        if (settled) return;
+      function current() {
+        if (!settled && blocked(h.owner, signal)) h.stop();
+        return !settled;
+      }
+      function began() {
+        if (!current() || startedAt) return;
+        startedAt = Date.now(); h.ducked = true; duckOst(true);
         clearTimeout(h.guard);
-        if (blocked(h.owner, signal)) { h.stop(); return; }
-        if (!blob || !blob.size) { h.settle("none"); return; }
+        h.guard = setTimeout(function () { h.settle('played'); }, SPEAK_MS);
+        if (typeof o.onstart === 'function') { try { o.onstart(); } catch (e) { /* 略過 */ } }
+      }
+      function element() {
         var a = document.createElement('audio');
-        h.url = URL.createObjectURL(blob); h.el = a;
-        a.preload = 'auto'; a.volume = clamp01(o.volume == null ? 1 : o.volume); a.src = h.url;
-        a.onended = function () { h.settle('played'); };
-        a.onerror = function () { h.settle(startedAt ? 'played' : 'none'); };
-        h.guard = setTimeout(function () { h.settle(startedAt ? 'played' : 'none'); }, SPEAK_MS);
-        if (typeof o.onaudio === 'function') { try { o.onaudio(blob, a); } catch (e) { /* 略過 */ } }
-        if (settled) return;
-        if (blocked(h.owner, signal)) { h.stop(); return; }
-        var pr = a.play();   // 一般瀏覽器直接播；被擋的話上面的包裝會接手
-        if (pr && pr.then) pr.then(function () {
-          if (settled) return;
-          startedAt = Date.now(); h.ducked = true; duckOst(true);
-          if (typeof o.onstart === 'function') { try { o.onstart(); } catch (e) { /* 略過 */ } }
-        }, function () { h.settle('none'); });
-      }).catch(function () { h.settle('none'); });
+        a.preload = 'auto'; a.volume = clamp01(o.volume == null ? 1 : o.volume);
+        return a;
+      }
+      function attach(a) {
+        if (typeof o.onplayer === 'function') { try { o.onplayer(a); } catch (e) { /* 略過 */ } }
+        return current();
+      }
+      function playFile(blob) {
+        if (!current()) return;
+        try {
+          var a = h.el = element();
+          h.url = URL.createObjectURL(blob); a.src = h.url;
+          a.onended = function () { h.settle('played'); };
+          a.onerror = function () { h.settle(startedAt ? 'played' : 'none'); };
+          clearTimeout(h.guard);
+          h.guard = setTimeout(function () { h.settle(startedAt ? 'played' : 'none'); }, SPEAK_MS);
+          if (typeof o.onaudio === 'function') { try { o.onaudio(blob, a); } catch (e) { /* 略過 */ } }
+          if (!current() || !attach(a)) return;
+          var pr = a.play();
+          if (pr && pr.then) pr.then(began,function () { h.settle('none'); });
+          else a.onplaying = began;
+        } catch (e) { h.settle('none'); }
+      }
+      function ready(blob) {
+        h.ac = null;
+        if (!current()) return;
+        if (!blob || !blob.size) { h.settle('none'); return; }
+        // A prepared turn owns its file. Never depend on a second /api/tts
+        // request finding it in cache (non-MP3, no space or lost response).
+        if (waiting) advance = function () { playFile(blob); };
+        else playFile(blob);
+      }
+      Promise.resolve(request).then(function (res) {
+        if (!current()) {
+          try { res?.body?.cancel?.()?.catch?.(function () {}); } catch (e) {}
+          return;
+        }
+        h.status = res ? res.status : 0;
+        if (!res || res.status !== 200) { h.settle('none'); return; }
+        if (!driver || !driver.streamed(res)) return res.blob().then(ready);
+        var audio = element();
+        // The stream driver owns the decoder until it ends, aborts, or
+        // hands the already received data back for complete-file playback.
+        driver.play(audio,res,{
+          signal:h.ac.signal, rate:1,
+          started:function () { if (current() && attach(audio)) began(); },
+          fallback:ready,
+          ended:function () { h.settle('played'); },
+          failed:function (heard) { h.settle(heard ? 'played' : 'none'); }
+        });
+      }).catch(function () { h.settle(startedAt ? 'played' : 'none'); });
     });
-    return { done: done, stop: h.stop, status: function () { return h.status; } };
+    var line = { done: done, stop: h.stop, status: function () { return h.status; } };
+    if (prepareOnly) line.start = function () {
+      if (!waiting) return;
+      waiting = false;
+      var play = advance;
+      advance = null;
+      if (play) play();
+    };
+    return line;
   }
 
   // ---------- 長文分段念（F2 深夜故事）：每段最多 600 字、切在句子結束的地方，逐段送 /api/tts、每段帶上一段 prev ----------
@@ -847,6 +903,7 @@
     /** 這個元素不要代播（例如自己用 Web Audio 控制音量的背景音樂） */
     ignore: function (el) { try { if (el) ignored.add(el); } catch (e) { /* 略過 */ } },
     speak: speak,
+    prepare: prepare,
     /** 長文分段念（每段最多 600 字、帶上一段 prev）和分段的規則：speakLong(o)、parts(text, max) */
     speakLong: speakLong,
     parts: parts,

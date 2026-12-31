@@ -3,7 +3,7 @@ import {tokens,positions,evaluate,insert,semanticScores} from './world-engine.js
 const $=s=>document.querySelector(s), main=$('main'), W=window.WOS
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const city=new URLSearchParams(location.search)
-const uid=()=>crypto.randomUUID()
+const uid=()=>W?.hostUUID?.()||crypto.randomUUID()
 const colors=['#8ca9de','#c5b9e8','#a9cabb','#e9d5b9','#e6b9c3']
 const categories='世界觀 人物 地理 人際關係 歷史 事件 道具 能力 世界線 秘密 語言習慣 防OOC 環境 組織 系統規則 劇情'.split(' ')
 const types=['原創世界','動漫世界','平行世界','劇情世界']
@@ -120,6 +120,8 @@ function simCtx(v=simDream){
 }
 function resetSimulation(){simulation={};future=null;round=1;selectedCase=null;latestHits=null}
 const status=(text,bad=false)=>{$('#status').textContent=text;$('#status').classList.toggle('fail',bad)}
+const owner=W?.draftOwner?.()
+const current=()=>W?.isCurrentProfile?.()!==false && W?.draftOwner?.()===owner
 let dirty=false,pending,timer
 function change(){
   dirty=true
@@ -128,12 +130,15 @@ function change(){
   timer=setTimeout(flush,360)
 }
 async function flush(){
+  clearTimeout(timer)
+  timer=null
   if(pending)return pending
   pending=(async()=>{
     while(dirty){
       dirty=false
       try{
         status('正在儲存到本機')
+        if(!current())throw Error('已切換帳號，請重新開啟世界書。')
         const result=await W.api('/api/world-studio',{method:'PUT',body:data})
         data.revision=result.revision
       }catch(err){dirty=true;status(err.message,true);return false}
@@ -423,13 +428,26 @@ $('#back').onclick=async()=>{
   if(b){if(pane==='detail'&&matchMedia('(max-width:840px)').matches)pane='list';else open(null);render()}
   else if(!dirty&&!pending||await flush())W.back()
 }
-addEventListener('pagehide',()=>{if(dirty)flush()})
+// A 360 ms save may still be queued when the app is parked. A failed
+// checkpoint retains the editor. Only a new edit or an explicit save retries it.
+function settle(){
+  if(dirty && timer!=null && !pending)void flush()
+}
+document.addEventListener('wos:before-update',event=>{
+  if(!dirty && !pending)return
+  event.preventDefault()
+  settle()
+})
+addEventListener('wos:park',settle)
+addEventListener('pagehide',settle)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)settle()})
 async function loadStudio(){
   main.textContent='正在讀取世界書…'
   try{
     if(!W.live)throw Error('請從餘溫主畫面的 App 資料庫開啟世界書。')
-    ;[data,chars,conversations]=await Promise.all([W.api('/api/world-studio'),W.api('/api/characters'),
-      W.api('/api/conversations').catch(()=>[])])
+    ;[data,chars,conversations]=await Promise.all([W.api('/api/world-studio'),W.api('/api/characters?view=labels'),
+      W.api('/api/conversations?view=labels').catch(()=>[])])
+    if(!current())throw Error('已切換帳號，請重新開啟世界書。')
     if(!Array.isArray(conversations))conversations=[]
     if(!data.books.length&&!data.revision){
       const x=book('新霓市')

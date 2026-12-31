@@ -207,17 +207,37 @@
   function resumeSoon() { clearTimeout(C.holdT); C.holdT = setTimeout(() => { if (C && !C.voice) resume(); else if (C) resumeSoon(); }, 4500); }
   function resume() { if (!C?.held) return; C.held = false; clearTimeout(C.holdT); try { player()?.play()?.catch(() => {}); } catch { /* 換下一句 */ } }
   const clean = t => TOP.YWVoiceOut?.clean ? TOP.YWVoiceOut.clean(String(t || '')) : String(t || '').replace(/[（(\[【][^）)\]】]*[）)\]】]/g, '').trim();
-  /** 下一句先請語音服務做好（和播放時同一個請求，後端有快取），輪到時不用再等 */
+  // Share the single speech handle between preparation and playback. The
+  // queued line must never start or touch a later call after interruption.
+  function voiceOptions(m) {
+    const call = C, id = m.id;
+    const current = () => C === call && call.sound && call.phase === 'live' && call.cur?.m.id === id;
+    const player = el => { if (current()) call.cur.el = el; };
+    const options = {
+      text: m.content, characterId: m.sender, owner: window, stream: true, onplayer: player,
+      onstart() {
+        if (!current()) return;
+        // The microphone may have opened while this line was buffering.
+        if (call.voice && call.engine === 'cloud' && barge()) hold();
+        call.used.voice++;
+        paintState();
+        setTimeout(() => { if (current()) warm(); }, 300);
+      }
+    };
+    // An older offline shell only exposes the complete-file callback.
+    if (!TOP.YWVoiceOut.prepare) options.onaudio = (_, el) => player(el);
+    return options;
+  }
   function warm() {
     const m = C.queue[0];
-    if (!m || !C.sound || C.ready || !TOP.YWVoiceOut) return;
-    const text = clean(m.content); if (!text) return;
-    const ac = new AbortController();
-    const done = W.host.fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: (TOP.YWSay?.cut ? TOP.YWSay.cut(text, 600) : text.slice(0, 600)), characterId: m.sender }), signal: ac.signal })
-      .then(r => r.blob?.()).catch(() => {});
-    C.ready = { id: m.id, ac, done };
+    if (!m || !C.sound || C.ready || !TOP.YWVoiceOut?.prepare || !clean(m.content)) return;
+    C.ready = { id: m.id, line: TOP.YWVoiceOut.prepare(voiceOptions(m)) };
   }
-  function dropWarm() { C.ready?.ac.abort(); C.ready = null; }
+  function dropWarm() {
+    const queued = C.ready;
+    C.ready = null;
+    queued?.line.stop();
+  }
   async function browserVoice(cur) {   // 沒有雲端聲音：這台裝置的系統朗讀
     if (!('speechSynthesis' in window)) return false;
     const c = await (C.who[cur.m.sender] ||= W.api('/api/characters/' + encodeURIComponent(cur.m.sender)).catch(() => null));
@@ -247,14 +267,15 @@
     C.held = false; C.last = m;
     TOP.YWSTT?.playback?.(true);
     paintState();
-    if (C.ready?.id === m.id) { await C.ready.done; }
-    if (C?.ready) C.ready = null;
-    if (cur.over) return;
+    if (C.ready && (C.ready.id !== m.id || !C.sound || !TOP.YWVoiceOut?.speak)) dropWarm();
     let said = false;
     if (C.sound) {
       if (TOP.YWVoiceOut?.speak) {
-        cur.h = TOP.YWVoiceOut.speak({ text: m.content, characterId: m.sender, owner: window,
-          onaudio: (_, el) => { cur.el = el; }, onstart: () => { C.used.voice++; paintState(); setTimeout(() => { if (C && C.cur === cur) warm(); }, 300); } });
+        if (C.ready) {
+          cur.h = C.ready.line;
+          C.ready = null;
+          cur.h.start();
+        } else cur.h = TOP.YWVoiceOut.speak(voiceOptions(m));
         const r = await cur.h.done; cur.el = null; cur.h = null;
         if (cur.over) return;
         said = r === 'played';
@@ -282,7 +303,12 @@
     const cur = C?.cur; if (!cur) return null;
     const n = [...cur.text].length, el = cur.el;
     let part = 0;
-    if (el && el.duration > 0) part = el.currentTime / el.duration; else if (cur.est) part = (Date.now() - cur.at) / cur.est;
+    // MediaSource can report Infinity until the last packet arrives.
+    // Use the same per-character estimate as system speech while live.
+    if (el && el.currentTime > 0) {
+      const seconds = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : Math.max(1, n * 0.23);
+      part = el.currentTime / seconds;
+    } else if (cur.est) part = (Date.now() - cur.at) / cur.est;
     cur.over = true; C.cur = null; C.held = false; clearTimeout(C.holdT); C.lastText = cur.text; C.lastEnd = Date.now();
     try { cur.h?.stop(); } catch { /* 已經停了 */ } cur.quit?.();
     TOP.YWSTT?.playback?.(false);
@@ -382,12 +408,27 @@
     }
     if (ev.type === 'message_update') {
       C.lines = C.lines.map(x => x.id === ev.message.id ? ev.message : x);
-      if (C.cur?.m.id === ev.message.id) C.cur.m = ev.message;
+      const index = C.queue.findIndex(m => m.id === ev.message.id);
+      if (index >= 0) {
+        const old = C.queue[index], next = ev.message;
+        if (next.meta?.recalled || next.kind !== 'text' || next.sender !== old.sender) {
+          if (C.ready?.id === old.id) dropWarm();
+          C.queue.splice(index, 1);
+        } else {
+          if (next.content !== old.content && C.ready?.id === old.id) dropWarm();
+          C.queue[index] = next;
+        }
+      }
+      if (C.cur?.m.id === ev.message.id) {
+        if (ev.message.meta?.recalled || ev.message.content !== C.cur.text) { stopLine(); pump(); }
+        else C.cur.m = ev.message;
+      }
       return paintState();
     }
     if (ev.type === 'messages_removed') {
       const gone = new Set(ev.ids || []);
       C.lines = C.lines.filter(x => !gone.has(x.id)); C.queue = C.queue.filter(x => !gone.has(x.id));
+      if (C.ready && gone.has(C.ready.id)) dropWarm();
       if (C.fail && gone.has(C.fail.id)) C.fail = null;
       if (C.cur && gone.has(C.cur.m.id)) { stopLine(); pump(); }
       paint();
@@ -681,7 +722,7 @@
     flip(b) { const k = b.dataset.k; pref[k] = !pref[k]; write(PREF, pref); const y = $('.gc-lobby').scrollTop; lobby(); $('.gc-lobby').scrollTop = y; $(`[data-c="flip"][data-k="${k}"]`)?.focus({ preventScroll: true }); },
     mic() { if (C.mic) { micOff(); C.wantMic = false; if (C.acc) merge(60); paint(); if (!C.acc) pump(); } else { C.wantMic = true; C.typing = false; micOn(); } },
     cam() { if (C.cam) { camOff(); C.wantCam = false; paint(); } else camOn(); },
-    sound() { C.sound = !C.sound; pref.sound = C.sound; write(PREF, pref); if (!C.sound && C.cur) { const m = C.cur.m; stopLine(); C.queue.unshift(m); dropWarm(); pump(); } paint(); },
+    sound() { C.sound = !C.sound; pref.sound = C.sound; write(PREF, pref); if (!C.sound) { dropWarm(); if (C.cur) { const m = C.cur.m; stopLine(); C.queue.unshift(m); pump(); } } paint(); },
     typing() { C.typing = !C.typing; paint(); if (C.typing) $('#gc-text')?.focus(); else pump(); },
     who(b) { dirSheet(); $(`.gc-dir li[data-id="${CSS.escape(b.dataset.id)}"]`)?.scrollIntoView({ block: 'center' }); },
     more() { C.autoLeft = Math.max(0, pref.auto - 1); round(); },

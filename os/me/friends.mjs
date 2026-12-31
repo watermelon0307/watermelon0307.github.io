@@ -9,7 +9,274 @@ const QUICK = [
 ];
 const COLORS = ['#A9B8F0', '#E7A8B8', '#8FCFC4', '#E3C68C', '#B9A7E0', '#9CC7E8', '#E9B08F', '#A8CF9A'], MOST = 12, LONG = 8;
 
+// One read-only directory for the visitors pane and the friends pane. Never
+// store pictures, role biographies or cross-account revision tokens on disk.
+let directory;
+export function contacts(ctx) {
+  if (!directory) directory = createDirectory(ctx);
+  return directory;
+}
+
+function createDirectory(ctx) {
+  const { W } = ctx;
+  let visible = !W.onVisibility, closed = false, rows = null, revision = '';
+  let request, images, frame = 0;
+  const pending = new Map(), cards = new WeakMap();
+  const observer = window.IntersectionObserver && new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!target.isConnected) { forget(target); continue; }
+      if (!isIntersecting) { pending.delete(target); continue; }
+      queue(target);
+    }
+  }, { rootMargin: '140px' });
+
+  function forget(el) {
+    observer?.unobserve(el);
+    pending.delete(el);
+    cards.delete(el);
+    el.removeAttribute('data-contact-picture');
+  }
+  function release(host) {
+    for (const el of host.querySelectorAll('[data-contact-picture]')) forget(el);
+  }
+  function queue(el) {
+    const row = cards.get(el);
+    if (!row || closed || !visible) return;
+    pending.set(el, row);
+    if (!frame && !images) frame = requestAnimationFrame(flush);
+  }
+  function face(el, c) {
+    if (closed) return;
+    ctx.face(el, c);
+    if (!c.deferred) return;
+    cards.set(el, c);
+    el.setAttribute('data-contact-picture', '');
+    if (observer) { if (visible) observer.observe(el); }
+    else queue(el);
+  }
+  async function flush() {
+    frame = 0;
+    if (closed || !visible || !pending.size || images) return;
+    const batch = [], ids = new Set();
+    for (const [el, row] of pending) {
+      pending.delete(el);
+      if (!el.isConnected || cards.get(el) !== row) continue;
+      batch.push([el, row]);
+      ids.add(row.id);
+      if (ids.size >= 24) break;
+    }
+    if (!ids.size) return;
+    const ctrl = images = new AbortController();
+    const query = new URLSearchParams({ view: 'friend-cards', since: revision });
+    for (const id of ids) query.append('avatar', id);
+    try {
+      const result = await W.api('/api/characters?' + query, { signal: ctrl.signal });
+      if (images !== ctrl || !Array.isArray(result)) return;
+      const byId = new Map(result.map(c => [c.id, c.avatar]));
+      for (const [el, row] of batch) {
+        if (cards.get(el) !== row || !el.isConnected) continue;
+        forget(el);
+        const avatar = byId.get(row.id);
+        if (avatar) ctx.face(el, { ...row, avatar });
+      }
+    } catch { /* Retain initials, never replace the whole list on an image error. */ }
+    finally {
+      if (images === ctrl) {
+        images = null;
+        if (visible && pending.size && !frame) frame = requestAnimationFrame(flush);
+      }
+    }
+  }
+  function cancelPictures() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    pending.clear();
+    images?.abort();
+    images = null;
+  }
+  function cancel() {
+    request?.ctrl.abort();
+    request = null;
+    cancelPictures();
+  }
+  W.onVisibility?.(on => {
+    visible = on;
+    if (!on) { cancel(); observer?.disconnect(); return; }
+    for (const el of document.querySelectorAll('[data-contact-picture]')) {
+      if (observer) observer.observe(el);
+      else queue(el);
+    }
+  });
+  W.onOwnerChange?.(() => {
+    closed = true;
+    cancel();
+    observer?.disconnect();
+    rows = null;
+    revision = '';
+  });
+
+  async function list() {
+    if (!visible || closed || !W.live) return null;
+    if (request) return request.promise;
+    const ctrl = new AbortController();
+    const url = '/api/characters?view=friend-cards' + (revision ? '&since=' + encodeURIComponent(revision) : '');
+    const promise = W.api(url, { signal: ctrl.signal }).then(result => {
+      if (ctrl.signal.aborted || closed || !result) return null;
+      if (result.unchanged && result.revision === revision) return rows;
+      if (Array.isArray(result)) {
+        // A previous engine may ignore view=. Immediately discard unused data.
+        const seen = new Set(), next = [];
+        for (const c of result) {
+          if (!c?.id || !c.name || c.kind === 'npc') continue;
+          const key = window.WarmthChars.key(c);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          next.push({ id: c.id, name: c.name, avatar: c.avatar,
+            data: { blocked: !!c.data?.blocked, relation: c.data?.relation } });
+        }
+        rows = next;
+        revision = '';
+      } else {
+        if (!Array.isArray(result.rows) || !result.revision) return null;
+        rows = result.rows;
+        revision = result.revision;
+      }
+      cancelPictures();
+      return rows;
+    }).catch(() => null).finally(() => { if (request?.ctrl === ctrl) request = null; });
+    request = { ctrl, promise };
+    return promise;
+  }
+  W.on?.(ev => {
+    if (ev?.type === 'refresh' && (!ev.scope || /^(all$|characters?($|:))/.test(ev.scope))) {
+      request?.ctrl.abort();
+      request = null;
+    }
+  });
+  return { list, face, release };
+}
+// #stmain owns the native scroll. Keep the focused button until focus moves,
+// and keep its DOM position relative to neighboring rows (including on Tab).
+export function showRows(ctx, host, items, makeRow) {
+  const people = contacts(ctx);
+  if (items.length <= 42) {
+    host.replaceChildren(...items.map(makeRow));
+    return () => people.release(host);
+  }
+  const sc = ctx.W.root().querySelector('#stmain'), slots = new Map();
+  let active = !ctx.W.onVisibility, stopped = false, frame = 0, step = 60;
+  host.replaceChildren();
+  host.classList.add('me-window');
+  host.setAttribute('role', 'list');
+  host.style.height = (items.length * step) + 'px';
+  const limit = n => Math.max(0, Math.min(items.length - 1, n));
+  const selected = el => el?.closest?.('.me-slot');
+  const sync = () => {
+    if (stopped || !active || frame) return;
+    frame = requestAnimationFrame(paint);
+  };
+  const size = window.ResizeObserver && new ResizeObserver(changes => {
+    if (!active || stopped) return;
+    let next = step;
+    for (const entry of changes) {
+      if (entry.target !== host && entry.target !== sc)
+        next = Math.max(next, Math.ceil(entry.contentRect.height));
+    }
+    if (next !== step) {
+      step = next;
+      host.style.height = (items.length * step) + 'px';
+      for (const [i, slot] of slots) slot.style.top = (i * step) + 'px';
+    }
+    sync();
+  });
+  function add(i) {
+    if (slots.has(i)) return slots.get(i);
+    const slot = document.createElement('div');
+    slot.className = 'me-slot';
+    slot.dataset.index = i;
+    slot.style.top = (i * step) + 'px';
+    slot.setAttribute('role', 'listitem');
+    slot.setAttribute('aria-posinset', i + 1);
+    slot.setAttribute('aria-setsize', items.length);
+    slot.append(makeRow(items[i]));
+    let next = null;
+    for (let el = host.lastElementChild; el && Number(el.dataset.index) > i; el = el.previousElementSibling) next = el;
+    host.insertBefore(slot, next);
+    slots.set(i, slot);
+    size?.observe(slot);
+    return slot;
+  }
+  function paint() {
+    frame = 0;
+    if (stopped || !active || !host.isConnected || !host.clientWidth) return;
+    const y = sc.getBoundingClientRect().top - host.getBoundingClientRect().top;
+    const start = limit(Math.floor(y / step) - 6), end = limit(Math.ceil((y + sc.clientHeight) / step) + 6);
+    const focused = selected(document.activeElement);
+    for (const [i, slot] of slots) {
+      if ((i >= start && i <= end) || slot === focused) continue;
+      size?.unobserve(slot);
+      people.release(slot);
+      slot.remove();
+      slots.delete(i);
+    }
+    for (let i = start; i <= end; i++) add(i);
+  }
+  function navigate(event) {
+    if (event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
+    const focus = selected(event.target);
+    if (!focus || !host.contains(focus)) return;
+    const i = Number(focus.dataset.index);
+    let next;
+    switch (event.key) {
+      case 'Home': next = 0; break;
+      case 'End': next = items.length - 1; break;
+      case 'ArrowUp': next = i - 1; break;
+      case 'ArrowDown': next = i + 1; break;
+      case 'Tab':
+        next = i + (event.shiftKey ? -1 : 1);
+        if (next !== limit(next) || slots.has(next)) return;
+        break;
+      default: return;
+    }
+    const b = add(limit(next)).querySelector('button');
+    if (!b) return;
+    event.preventDefault();
+    b.focus({ preventScroll: true });
+    b.scrollIntoView({ block: 'nearest' });
+    sync();
+  }
+  const off = ctx.W.onVisibility?.(on => { active = on; if (on) sync(); });
+  sc.addEventListener('scroll', sync, { passive: true });
+  host.addEventListener('keydown', navigate);
+  host.addEventListener('focusout', sync);
+  size?.observe(sc);
+  size?.observe(host);
+  sync();
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(frame);
+    off?.();
+    sc.removeEventListener('scroll', sync);
+    host.removeEventListener('keydown', navigate);
+    host.removeEventListener('focusout', sync);
+    size?.disconnect();
+    people.release(host);
+    host.classList.remove('me-window');
+    host.removeAttribute('role');
+    host.style.removeProperty('height');
+    host.replaceChildren();
+    slots.clear();
+  };
+}
+
 export function mount(el, ctx) {
+  const people = contacts(ctx);
+  let dispose, retired = false;
+  function rowsCard(rows, render) {
+    const host = card();
+    dispose = showRows(ctx, host, rows, render);
+    return host;
+  }
   const { W, H, T } = ctx, { esc, icon, line } = H, C = window.WarmthChars;
   const Q = () => { try { return H.host().YWQuick || null; } catch (e) { return null; } };
   let tab = 'all', q = '', list = null, turn = 0, pro = null, at = null, wrap = null, sheet = null, edit = '';
@@ -32,7 +299,7 @@ export function mount(el, ctx) {
     if (!end) b.type = 'button';
     b.className = 'me-frow'; b.dataset.id = c.id;
     b.innerHTML = '<span class="me-face"></span><span><b></b><small></small></span>' + (end ? '' : H.CHEV);
-    ctx.face(b.querySelector('.me-face'), c);
+    people.face(b.querySelector('.me-face'), c);
     b.querySelector('b').textContent = ctx.nameOf(c);
     const s = b.querySelector('small');
     if (sub) s.textContent = sub; else s.remove();
@@ -41,6 +308,10 @@ export function mount(el, ctx) {
   }
 
   function draw() {
+    if (retired) return;
+    dispose?.();
+    dispose = null;
+    people.release(box);
     W.root().querySelector('#stmain').dataset.fr = tab;   // 下面「封鎖紀錄」那一列只在黑名單出現
     for (const b of el.querySelectorAll('[data-t]')) b.setAttribute('aria-selected', String(b.dataset.t === tab));
     $('.sh-search').hidden = tab !== 'all' || friends().length < 7;
@@ -50,7 +321,7 @@ export function mount(el, ctx) {
   function drawAll() {
     const all = friends(), K = Q(), hit = all.filter((c) => !q || (K ? K.match(c.id, c.name, q) : c.name.includes(q)));
     if (!all.length) return [empty(PEOPLE, T('me.f.none'), btn('me-btn p', T('me.f.new'), (b) => W.go('Create.html', b)))];
-    const out = [hit.length ? card(...hit.map((c) => person(c, [String((c.data && c.data.relation) || '').slice(0, 16), grp(c)].filter(Boolean).join(' · ')))) : empty(PEOPLE, T('me.f.nofind'))];
+    const out = [hit.length ? rowsCard(hit, (c) => person(c, [String((c.data && c.data.relation) || '').slice(0, 16), grp(c)].filter(Boolean).join(' · '))) : empty(PEOPLE, T('me.f.nofind'))];
     out.push(card(
       line('f-perm', 'M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6zM9.5 12l2 2 3.5-3.8', T('me.f.perm'), T('me.r.init.s'), (b) => W.go('Proactive.html', b)),
       line('f-new', 'M10 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 19.5a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6', T('me.f.new'), '', (b) => W.go('Create.html', b))
@@ -60,13 +331,13 @@ export function mount(el, ctx) {
   function drawBlack() {
     const l = (list || []).filter(blocked);
     if (!l.length) return [empty('M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM6 6l12 12', T('me.f.noblack'))];
-    return [card(...l.map((c) => person(c, '', btn('me-btn', T('me.f.unblock'), () => block(c, false)))))];
+    return [rowsCard(l, (c) => person(c, '', btn('me-btn', T('me.f.unblock'), () => block(c, false))))];
   }
 
   // ---------- 分組：點名稱改名與換色，點成員開小面板 ----------
   function drawGroups() {
     const g = groups(), all = friends(), out = [];
-    const chips = (l) => { const n = document.createElement('div'); n.className = 'me-gm'; n.append(...l.map((c) => { const b = btn('', '', () => detail(c)); b.innerHTML = '<span class="me-face"></span><span></span>'; ctx.face(b.firstChild, c); b.lastChild.textContent = ctx.nameOf(c); return b; })); return n; };
+    const chips = (l) => { const n = document.createElement('div'); n.className = 'me-gm'; n.append(...l.map((c) => { const b = btn('', '', () => detail(c)); b.innerHTML = '<span class="me-face"></span><span></span>'; people.face(b.firstChild, c); b.lastChild.textContent = ctx.nameOf(c); return b; })); return n; };
     for (const [name, color] of g) {
       const l = all.filter((c) => grp(c) === name), head = document.createElement('button');
       head.type = 'button'; head.className = 'me-gh'; head.setAttribute('aria-expanded', String(edit === name));
@@ -128,19 +399,32 @@ export function mount(el, ctx) {
       wrap.addEventListener('click', (e) => { if (e.target.dataset && e.target.dataset.a === 'close') shut(); });
       wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } });
     }
+    people.release(wrap);
+    pro = null;
     at = c;
     const name = ctx.nameOf(c);
     sheet.open('<div class="ms-h"><span class="me-face"></span><h3>' + esc(name) + '</h3></div><div class="ms-quick">' + QUICK.map(([k, d]) => '<button type="button" data-q="' + k + '">' + icon(d, 21) + '<span>' + esc(T('me.f.' + k)) + '</span></button>').join('') + '</div><div class="gc ms-perm"></div><p class="ms-note"></p><div class="ms-g"></div><div class="ms-b"></div>', '', name);
-    ctx.face(wrap.querySelector('.ms-h .me-face'), c);
+    people.face(wrap.querySelector('.ms-h .me-face'), c);
     wrap.querySelector('.ms-quick').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) quick(b.dataset.q, c, b); });
     perms(c); chips(c); foot(c, false);
-    proactive().then(() => { if (at === c) perms(c); });
+    proactive(c);
   }
-  function shut() { if (!at) return false; at = null; sheet.close(); return true; }
+  function shut() {
+    if (!at) return false;
+    policy?.abort();
+    policy = at = pro = null;
+    people.release(wrap);
+    sheet.close();
+    return true;
+  }
   async function quick(k, c, b) {
     if (k === 'msg') {
       let id = '';
-      try { const l = await W.api('/api/conversations'); id = ((Array.isArray(l) ? l : []).find((x) => x && x.type === 'direct' && (x.members || [])[0] === c.id) || {}).id || ''; } catch (e) { id = ''; }
+      try {
+        const result = await W.api('/api/characters?view=agent&actor=' + encodeURIComponent(c.id));
+        id = result?.conversationId || '';
+      } catch { /* 先開聊天列表 */ }
+      if (retired || at !== c) return;
       shut();
       const I = H.host().WarmthIsland;
       if (id && I && I.openConv) { I.openConv(id); return; }
@@ -155,11 +439,44 @@ export function mount(el, ctx) {
     shut();
     W.go(k === 'life' ? 'LifeFile.html' : 'Create.html');
   }
-  const proactive = async () => { try { pro = await W.api('/api/proactive'); } catch (e) { pro = null; } };
+  const policyURL = c => '/api/proactive?view=friend&actor=' + encodeURIComponent(c.id);
+  let policy;
+  const saving = new Set();
+  async function proactive(c) {
+    policy?.abort();
+    const ctrl = policy = new AbortController();
+    try {
+      const prefs = await W.api(policyURL(c), { signal: ctrl.signal });
+      if (retired || at !== c || policy !== ctrl || saving.has(c.id)) return;
+      pro = prefs;
+      perms(c);
+    } catch { /* 保留可用的本機設定 */ }
+    finally { if (policy === ctrl) policy = null; }
+  }
   /** 開關寫回「主動訊息」那一份；「顯示 TA 的動態」和朋友圈的「不看 TA」同一個 */
   function perms(c) {
     const p = pro && (pro.chars || []).find((x) => x.id === c.id), key = C.key(c), host = wrap.querySelector('.ms-perm'), note = wrap.querySelector('.ms-note');
-    const put = async (patch) => { try { await W.api('/api/proactive', { method: 'PUT', body: { chars: [Object.assign({ id: c.id }, patch)] } }); } catch (e) { W.toast(T('me.p.bad', { e: e.message })); return false; } await proactive(); if (at === c) perms(c); ctx.row('initpolicy').load(); };
+    const put = async (patch) => {
+      if (retired || at !== c || saving.has(c.id)) return false;
+      saving.add(c.id);
+      for (const b of host.querySelectorAll('button')) b.disabled = true;
+      try {
+        const result = await W.api(policyURL(c), { method: 'PUT', body: { chars: [{ id: c.id, ...patch }] } });
+        if (!retired && at?.id === c.id) {
+          policy?.abort();
+          policy = null;
+          pro = result;
+          perms(at);
+        }
+        if (!retired) ctx.row('initpolicy').load();
+      } catch (e) {
+        if (!retired) W.toast(T('me.p.bad', { e: e.message }));
+        return false;
+      } finally {
+        saving.delete(c.id);
+        if (at?.id === c.id) for (const b of host.querySelectorAll('button')) b.disabled = false;
+      }
+    };
     const rows = p ? [['msg', p.allow, (on) => put({ allow: on })]].concat(p.allow ? [['call', !p.callOff, (on) => put({ callOff: !on })], ['video', !p.videoOff && !p.callOff, (on) => put(on ? { videoOff: false, callOff: false } : { videoOff: true })]] : []) : [];
     rows.push(['feed', !((H.json('warmth.moments') || {}).muted || {})[key], (on) => mute(key, !on)]);
     host.replaceChildren(...rows.map(([k, on, run]) => {
@@ -204,23 +521,37 @@ export function mount(el, ctx) {
     if (!quiet) ctx.snack(T(on ? 'me.f.in' : 'me.f.out', { n: ctx.nameOf(c) }), T('me.f.undo'), () => block(c, !on, true));
   }
 
-  async function load() {
-    const t = turn = Math.max(0, turn) + 1, l = await C.list();
-    if (t !== turn) return;
+  async function load(refresh = false) {
+    if (retired) return;
+    const t = turn = Math.max(0, turn) + 1, l = await people.list();
+    if (retired || t !== turn) return;
+    if (refresh && list && (!l || l === list)) return;
     if (l) list = l; else if (!list) turn = -1;
-    draw();
+    if (at && !list?.some(c => c.id === at.id && blocked(c) === blocked(at))) shut();
+    if (!refresh || !edit) draw();
   }
-  C.on(load);
   const K0 = Q();
   if (K0 && K0.on) W.bindHost(() => K0.on(() => { if (!edit) draw(); }));
-  if (W.onOwnerChange) W.onOwnerChange(() => { list = pro = null; edit = ''; shut(); load(); });
+  W.onOwnerChange?.(() => {
+    retired = true;
+    ++turn;
+    list = pro = null;
+    q = edit = '';
+    shut();
+    if (wrap) { people.release(wrap); wrap.replaceChildren(); }
+    dispose?.();
+    people.release(el);
+    el.replaceChildren();
+  });
   draw();
 
   return {
+    refreshContacts: () => load(true),
     async show(part) {
       if (part && part.startsWith('id:')) tab = 'all'; else if (part !== null) tab = /^(group|black)$/.test(part) ? part : 'all';
       if (part !== null) { edit = ''; q = input.value = ''; }
-      await load();
+      await load(part === null);
+      if (retired) return;
       if (part && part.startsWith('id:')) { const c = (list || []).find((x) => x.id === part.slice(3)); if (c) detail(c); }
     },
     back() { if (shut()) return true; if (edit) { edit = ''; draw(); return true; } return false; }

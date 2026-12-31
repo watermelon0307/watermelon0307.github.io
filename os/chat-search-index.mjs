@@ -568,10 +568,10 @@ export async function candidates(db, conversation, needle, includeCaption, signa
 const PREVIEW_WINDOW=3*PAGE;
 
 // Fold a bounded batch once. Newlines keep normalization contexts separate.
-// Plain rows include both potential empty fields (caption and subtitle).
-// For other short rows use the same projection as the actual predicate.
-// Long values and embedded NULs must never truncate a later row. Test them
-// individually and mark the page ineligible for caching, even on a miss.
+// Grouped plain rows only search the body. The classic picker also
+// includes empty caption and subtitle slots. Older engines terminate SQL
+// callbacks at NUL, so test those records individually there. The current
+// engine can pass the complete length without scanning each row twice.
 // Never grant a hit, send message text across a frame, or skip an uncertain
 // page. The normal per-message query remains authoritative.
 function emptyPreview(db,plan,cursor,range,values,prepare=false) {
@@ -594,9 +594,9 @@ function emptyPreview(db,plan,cursor,range,values,prepare=false) {
     ${reuse?'yw_preview_test':'yw_page_match'}(COALESCE(group_concat(sample,char(10)),''),?) AS possible FROM (
       SELECT CASE WHEN ${preview.eligible} THEN
         CASE WHEN typeof(m.content)='text' AND length(CAST(m.content AS BLOB))<=1024
-          AND instr(m.content,char(0))=0 AND (m.meta IS NULL OR m.meta='{}' OR
+          ${db.raw.countedSearchText?'':'AND instr(m.content,char(0))=0'} AND (m.meta IS NULL OR m.meta='{}' OR
             (length(CAST(m.meta AS BLOB))<=1024 AND instr(m.meta,'\\u0000')=0)) THEN
-            CASE WHEN m.kind='text' AND (m.meta IS NULL OR m.meta='{}') THEN m.content||'  '
+            CASE WHEN m.kind='text' AND (m.meta IS NULL OR m.meta='{}') THEN ${preview.grouped?'m.content':"m.content||'  '"}
               ELSE ${preview.body} END
           WHEN ${prepare?"0":preview.match} THEN char(1) ELSE char(2) END END AS sample
         ${source} LIMIT ${PREVIEW_WINDOW})`,prepare?"":needle,...bindings,...values);

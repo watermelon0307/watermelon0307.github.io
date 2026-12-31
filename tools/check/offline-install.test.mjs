@@ -523,6 +523,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
     assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,'os/Onboarding.dc.html',games,hub,museum,groups,linkApp,socialApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.ok(APP_REOPEN.find(b=>b[0]===groupCall).includes('os/voice-stream.js'),'group calls reopen with the streaming decoder');
     const guide=APP_REOPEN.find(b=>b[0]==='os/Onboarding.dc.html');
     for (const file of guide) {
       assert.ok(listed.has(scope+file)&&statSync(new URL('../../'+file,import.meta.url)).isFile(),file);

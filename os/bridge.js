@@ -2127,9 +2127,18 @@
       return Number(b.conflict) - Number(a.conflict) || b.time - a.time;
     }), history:history() };
   }
+  // A fresh WebKit frame can retain a WebCrypto work queue even after the
+  // document is discarded. Mint public record IDs in the long-lived shell.
+  // Never pass a record or an input value, and leave standalone pages alone.
+  function hostUUID() {
+    if (host) try {
+      if (TOP.WarmthOS && TOP.location.origin === location.origin)
+        return TOP.crypto.randomUUID?.();
+    } catch { /* an outer or closing frame may be inaccessible */ }
+  }
   var outgoing;
   function beginMessage(text) {
-    var id = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    var id = hostUUID() || crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     outgoing ||= draftStore('outgoing',draftLimits.outgoing);
     if (!outgoing.saveNow(id, text)) {
       toast('送出前無法保留文字，請先檢查儲存空間');
@@ -2398,6 +2407,7 @@
     pageFile:pageFile,
     listenHost:listenHost, bindHost:bindHost, onOwnerChange:onOwnerChange, onVisibility:onVisibility,
     // 送出前的寫入日誌。只保存可重新編輯的純文字，不記錄悄悄話、工具或付款參數。
+    hostUUID,
     beginMessage: beginMessage,
     confirmMessage: confirmMessage,
     draftRecovery: draftRecovery,
@@ -2644,6 +2654,38 @@
     const id=btoa(path).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
     return 'var(--wos-upload-'+(preview?'preview':avatar?'avatar':'image')+'-'+id+',none) center / cover no-repeat';
   };
+  // A local file path is meaningful only to the host. Never put it in src,
+  // even briefly before the mutation observer runs. The variable contains
+  // only the validated, encoded path produced by uploadFill.
+  // Normalize older relative and absolute forms before building markup.
+  // Invalid profile URLs must neither break the roster nor escape to the
+  // network as a same-origin /uploads resource.
+  function portraitSource(raw) {
+    if (typeof raw!=='string') return '';
+    const value=raw.trim();
+    if (!value || /^(?:data:image\/|blob:)/i.test(value)) return value;
+    if (/^(?:\.\.?\/|\/)?uploads\//.test(value)) {
+      const path=value.replace(/^(?:\.\.?\/|\/)?uploads\//,'/uploads/').split(/[?#]/,1)[0];
+      return /^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path) ? path : '';
+    }
+    if (!/^(?:https?:|\/|\.\.?\/|avatars\/)/i.test(value)) return '';
+    try {
+      const u=new URL(value,location.href);
+      if (!/^https?:$/.test(u.protocol)) return '';
+      if (u.origin===location.origin && u.pathname.startsWith('/uploads/'))
+        return /^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(u.pathname) ? u.pathname : '';
+      return value;
+    } catch { return ''; }
+  }
+  window.WOS.portraitSource = portraitSource;
+  window.WOS.portraitFill = function(raw) {
+    const source=portraitSource(raw);
+    return source.startsWith('/uploads/') ? window.WOS.uploadFill(source,true,true) : '';
+  };
+  window.WOS.portraitImage = function(raw) {
+    const fill=window.WOS.portraitFill(raw);
+    return fill ? '<img data-wos-portrait alt="" decoding="async" style="--wos-portrait:'+fill+'">' : '';
+  };
   function stopUploads() {
     retired=true;
     observer?.disconnect();
@@ -2864,6 +2906,7 @@
     if (match && old?.field === match[1]) { old.restore(); return; }
     old?.cancel();
     if (!match || retired) return;
+    const portrait=el.tagName==='IMG' && el.hasAttribute('data-wos-portrait');
     const [,field,id] = match, path = decoded(id);
     if (!path) return;
     startPreviews();
@@ -2877,19 +2920,35 @@
       stop?.();
       stop = null;
       started = false;
-      if (url) el.style.removeProperty(field);
+      if (url && portrait && el.getAttribute('src')===url) {
+        el.removeAttribute('src');
+        el.dispatchEvent(new CustomEvent('wos:portrait-removed', { bubbles:true }));
+      } else if (url) el.style.removeProperty(field);
       url = '';
     }
     function restore() {
       // Resizing a bubble can rewrite style even though the image did not change.
+      if (portrait) {
+        if (url && el.getAttribute('src')!==url) el.src=url;
+        return;
+      }
       if (url && !el.style.getPropertyValue(field).includes(url))
         el.style.setProperty(field, 'url("' + url + '")');
     }
     const job = {
-      path, field, near:!view, restore,
+      // A replacement may arrive before the first intersection report.
+      // In that interval it may join a read, but never start a new one.
+      path, field, near:view ? null : true, restore,
       retry() { clear(); job.sync(); },
       paint(src) {
-        if (!current() || !active || !job.near) return;
+        if (!current() || !active) return;
+        if (job.near===null) {
+          // The blob stays in the bounded cache. Paint only once visible.
+          started=false;
+          stop=null;
+          return;
+        }
+        if (!job.near) return;
         if (!src) {
           failedPreviews.add(job);
           return;
@@ -2907,8 +2966,12 @@
         if (!slots.size) bindings.delete(el);
       },
       sync() {
-        if (!active || !job.near || !current()) { clear(); return; }
+        if (!active || job.near===false || !current()) { clear(); return; }
         if (started) return;
+        if (job.near===null) {
+          const pending=portrait && cache.get(path);
+          if (!pending?.wait?.size || pending.owner!==window.WOS.draftOwner()) return;
+        }
         started = true;
         stop = window.WOS.watchUpload(path, job.paint);
       }
@@ -2916,7 +2979,9 @@
     slots.set('preview', job);
     previewJobs.set(el, job);
     if (view) view.observe(el);
-    else job.sync();
+    // The mutation observer binds replacements before detaching old rows.
+    // Acquire an existing request now, while its last listener still exists.
+    if (!view || portrait) job.sync();
   }
   function fixBg(el) {
     const style=el.getAttribute('style')||'';

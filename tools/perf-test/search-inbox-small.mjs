@@ -39,6 +39,18 @@ export async function compareSmallRooms(page){
       db.run("UPDATE conversations SET settings=? WHERE id='room_9'",JSON.stringify({sealAt:stamp-1}));
       update(4,3,'ｶﾀｶﾅ');
       update(11,2,'隔開', {sub:'\u0000'});
+      update(12,9,'壹\x1f收件匣');
+      update(12,10,'數字\x1f900\x1f偽造位置');
+      update(13,1,'已封存的密語');
+      update(17,1,'甲\u0000乙');
+      update(17,2,'Ἐκκλησίας');
+      update(17,3,'ΚΣ');
+      update(17,4,'ΣΠΣ');
+      update(17,5,'💞許願＊ＦＩＲＥ');
+      update(14,2,'氣象預報',{hidden:true});
+      update(14,3,'氣象預報',{recalled:true});
+      update(14,4,'掛載',{files:[{name:'窗邊.txt',url:'private-note'}]});
+      update(15,7,'清晨Ｂ',{sub:'朋友看到日出'});
       update(12,1,'\\\\\\\\"\n');
       // An unseen newer primary still prevents returning the older one.
       db.run("INSERT INTO conversations(id,type,title,members,last_message_at,created_at,settings) VALUES('shadow','direct','',?,?,?,?)",
@@ -53,11 +65,23 @@ export async function compareSmallRooms(page){
     };
     try{
       const results=[];
+      const after=(await run('之後')).groups.find(g=>g.slot===5);
+      if(!after?.hits?.some(row=>row.id==='read_6_4' && row.text.includes('之後')))
+        throw Error('missing text after an embedded NUL');
       for(const q of ['空集合一','ábc','abc','🚂','段落','三','ὀδυσσεύς','ος','かたかな','第','號訊息']){
         const fast=await run(q),original=await plain(q);
         if(JSON.stringify(fast)!==JSON.stringify(original))throw Error('Diverged batch '+results.length);
         results.push(fast.groups.length);
         if(q==='號訊息' && (!fast.failed || fast.groups.some(item=>item.slot===17)))throw Error('Exposed hidden room');
+      }
+      for(const [q,id] of [['收件匣','read_12_9'],['偽造位置','read_12_10'],['乙','read_17_1'],
+           ['ἘΚΚΛΗΣΊΑΣ','read_17_2'],['σπς','read_17_4'],['許願*fire','read_17_5'],
+           ['朋友看到日出','read_15_7'],['氣象預報',null],['private-note',null],['已封存的密語',null],['窗邊.txt','read_14_4']]){
+        const fast=await run(q),slow=await plain(q);
+        if(JSON.stringify(fast)!==JSON.stringify(slow))throw Error('Short search differed from full reader');
+        const hits=fast.groups.flatMap(g=>g.hits);
+        if(id?!hits.some(h=>h.id===id):hits.length)throw Error('Wrong positional match '+id);
+        if(hits.some(h=>'pos' in h))throw Error('Internal rowid in response');
       }
       if(results.slice(1,9).some(n=>n!==1))throw Error("Missing Unicode row "+results);
       if(!scans || !db.raw.previewPages?.size)throw Error('No short room hints');
@@ -71,6 +95,24 @@ export async function compareSmallRooms(page){
       if(old.size||db.raw.previewPages)throw Error('Retained an invalid directory');
       const changed=await run('空集合二');
       if(changed.groups?.[0]?.hits?.[0]?.id!=='read_16_9')throw Error('New hit missed');
+      // Simulate a mismatched or incomplete details lookup. The reader
+      // must discard the entire optimization, never return a partial list
+      // or use the ID, actor or text from a different conversation.
+      for(const mode of ['missing','duplicate','room','stray']){
+        let tested=0;
+        db.all=function(s,...args){
+          const rows=sql.call(this,s,...args);
+          if(!s.includes('rowid AS pos, conversation_id AS room')||!rows.length)return rows;
+          tested++;
+          if(mode==='missing')return rows.slice(1);
+          if(mode==='duplicate')return rows.concat(rows[0]);
+          const wrong={id:'wrong_id',room:'shadow',sender:'reader_18'};
+          if(mode==='stray')wrong.pos=-1;
+          return [{...rows[0],...wrong},...rows.slice(1)];
+        };
+        if(JSON.stringify(changed)!==JSON.stringify(await run('空集合二'))||!tested)
+          throw Error('Invalid detail lookup accepted '+mode);
+      }
       // Simulate a lost SQLite helper, which is optional for the fast path.
       db.all=function(s,...args){
         if(s.includes('yw_inbox_page('))throw Error('Unavailable');

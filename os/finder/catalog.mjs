@@ -185,16 +185,17 @@ export function previewDirectory(owner,current) {
 
 // Keys encode the current rooms, actors and erase boundaries only. As for
 // long transcripts, there is never a positive result in the directory.
-function inboxHint(directory,rooms,needle,read) {
+function inboxHint(directory,rooms,needle,read,prepare) {
   const format=globalThis.WarmthSearch?.blocks;
-  const use=()=>format?.format===1 && format.missesPage && needle.length>=2 &&
+  const use=()=>format?.format===1 && format.missesPage && (prepare || needle.length>=2) &&
     !globalThis.document?.hidden && !(globalThis.navigator?.deviceMemory<=2) &&
     globalThis.WarmthFluid?.policy?.preload===true;
-  if (!use()) return read(false);
+  if (!use()) return prepare ? new Map() : read(false);
   const key=JSON.stringify(["inbox",rooms]);
   const saved=directory.read(key);
+  if (prepare && saved) return new Map();
   const skip=!!(saved && format.missesPage(saved.bits,needle));
-  globalThis.WarmthFluid?.countSearchPage?.(skip);
+  if (!prepare) globalThis.WarmthFluid?.countSearchPage?.(skip);
   if (skip) {
     return new Map(rooms.map(([id])=>[id,{rows:[],amount:0}]));
   }
@@ -214,8 +215,8 @@ function inboxHint(directory,rooms,needle,read) {
 // unavailable function or older database uses the ordinary reader.
 function readShort(db,rooms,plan,directory) {
   if (!rooms.length || rooms.length>6) return new Map();
-  const {line,where,needle}=plan;
-  if (!needle || needle.includes("\0")) return new Map();
+  const {line,where,needle,prepare}=plan;
+  if ((!prepare && !needle) || needle.includes("\0")) return new Map();
   function read(remember) {
     const out=new Map();
     const rows=db.all(`WITH batch AS MATERIALIZED (
@@ -225,9 +226,9 @@ function readShort(db,rooms,plan,directory) {
       SELECT r.id, CASE WHEN NOT EXISTS(
         SELECT 1 FROM messages WHERE conversation_id=r.id AND created_at>r.seal LIMIT 1 OFFSET 383
       ) THEN (
-        SELECT yw_inbox_page(json_group_array(json_array(id,sender,ts,body)),?,?) FROM (
-          SELECT CASE WHEN typeof(m.id)='text' AND length(CAST(m.id AS BLOB))<=1024 THEN m.id END AS id,
-            m.sender,m.created_at AS ts, CASE WHEN typeof(m.content)='text'
+        SELECT yw_inbox_page(count(*),group_concat(COALESCE(body,char(2)),char(31)),
+          ${prepare?"NULL":"group_concat(pos)"},?,?) FROM (
+          SELECT m.rowid AS pos, CASE WHEN typeof(m.content)='text'
             AND length(CAST(m.content AS BLOB))<=1024
             AND (m.meta IS NULL OR length(CAST(m.meta AS BLOB))<=2048) THEN ${line} END AS body
           FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
@@ -240,11 +241,70 @@ function readShort(db,rooms,plan,directory) {
         out.set(id,{amount:0,rows:[],bits:new Uint32Array(result.slice().buffer)});
       else if (typeof result==="string") out.set(id,JSON.parse(result));
     }
+    // Match bodies and integer positions travel separately. Resolve only
+    // the first three excerpts per room here, before yielding, against the
+    // same SQLite revision. At most 18 rows per lookup. Room ownership is
+    // checked again and rowids never leave this function.
+    const selected=new Map();
+    for (const [room,{rows}] of out) {
+      for (const row of rows) {
+        if (selected.has(row.pos)) return new Map();
+        selected.set(row.pos,{room,row});
+      }
+    }
+    if (selected.size) {
+      const details=db.all(`SELECT rowid AS pos, conversation_id AS room, sender, created_at AS ts,
+          CASE WHEN typeof(id)='text' AND length(CAST(id AS BLOB))<=1024 THEN id END AS id
+        FROM messages WHERE rowid IN (SELECT value FROM json_each(?))`,JSON.stringify([...selected.keys()]));
+      for (const {pos,id,room,sender,ts} of details) {
+        const ref=selected.get(pos);
+        if (!ref || ref.room!==room || typeof id!=="string" || id.includes("\0")) return new Map();
+        Object.assign(ref.row,{id,sender,createdAt:ts});
+        selected.delete(pos);
+      }
+      if (selected.size) return new Map();
+    }
     return out;
   }
   try {
-    return inboxHint(directory,rooms,needle,read);
+    return inboxHint(directory,rooms,needle,read,prepare);
   } catch { return new Map(); }
+}
+
+// A local, cancellable negative index for a focused inbox. There is no
+// result list here: even a possible match still uses the normal authorized
+// reader. Keep exactly the query's batch boundaries, including absent rooms.
+export async function prepareShort({db,roster,initial,current,clock,projection}) {
+  if (!Array.isArray(roster) || roster.length<3 || roster.length>256 || !current()) return;
+  const now=()=>performance.now();
+  const start=now(), directory=previewDirectory(db.raw,current);
+  const plan={...projection,needle:"",prepare:true};
+  let since=start;
+  const more=()=>now()-start<800 && current();
+  for (let i=0;i<roster.length && more();i+=32) {
+    const selected=roster.slice(i,i+32);
+    if (selected.length<3) break;
+    const allowed=i ? previewChannels(db,selected,clock()) : initial;
+    for(let slot=0;slot<selected.length;slot+=6) {
+      if(now()-since>=4) {
+        if(globalThis.scheduler?.postTask) await scheduler.postTask(()=>{}, {priority:"background"});
+        else await new Promise(resolve=>setTimeout(resolve,0));
+        since=now();
+      }
+      if(!more())return;
+      const chunk=shortChannels(selected,allowed,slot);
+      readShort(db,chunk,plan,directory);
+    }
+  }
+}
+
+function shortChannels(requested,allowed,slot) {
+  const chunk=[];
+  for(const [room,member] of requested.slice(slot,slot+6)){
+    const entry=allowed.get(room);
+    if(entry?.actor.id===member)chunk.push([room,member,entry.seal]);
+  }
+  return chunk;
 }
 
 // Recheck the actor, membership and seal before warming or querying.
@@ -292,12 +352,7 @@ export async function chatPreviews({db,input,current,now,kinds,read,yieldTask,ba
     if(performance.now()-since>5){await yieldTask();since=performance.now()}
     guard()
     if(plan && slot%6===0){
-      const chunk=[]
-      for(const [room,member] of input.rooms.slice(slot,slot+6)){
-        const entry=allowed.get(room)
-        if(entry?.actor.id===member)chunk.push([room,member,entry.seal])
-      }
-      short=readShort(db,chunk,plan,directory)
+      short=readShort(db,shortChannels(input.rooms,allowed,slot),plan,directory)
       guard()
     }
     const channel=allowed.get(id)
@@ -413,20 +468,20 @@ const columns=(scan=false,term=false)=>`m.rowid AS pos,m.id,m.conversation_id AS
 // message. A newline prevents adjacent strings from combining. char(1)
 // always forces the complete query (including a literal control byte).
 // Never return this scratch text, a positive result, or a row id as a hit.
-// A single long reply, voice note or embedded NUL must not force a
-// second scan of every row. Use the same per-message predicate for those
-// rows. ?1 reuses the normalized term already bound by pageMatch.
+// Only older engines need the per-row NUL guard. Counted callbacks
+// already see every byte in a page. Voice and long rows still use the
+// exact predicate. ?1 is the normalized term bound by pageMatch.
 const rare=value=>`CASE WHEN length(CAST(${value} AS BLOB))<=65536
   AND instr(yw_fold(${value}),?1)>0 THEN char(1) END`
-const piece=`CASE WHEN ${shareable} AND (m.turn_id IS NULL OR EXISTS (
+const pagePiece=db=>`CASE WHEN ${shareable} AND (m.turn_id IS NULL OR EXISTS (
       SELECT 1 FROM turns t WHERE t.id=m.turn_id
       AND t.conversation_id=m.conversation_id AND t.active_variant=m.variant
     )) THEN
     CASE WHEN m.kind='voice' THEN ${rare(body)}
-      WHEN typeof(m.content)='text' AND length(CAST(m.content AS BLOB))<=1024 AND instr(m.content,char(0))=0
+      WHEN typeof(m.content)='text' AND length(CAST(m.content AS BLOB))<=1024 ${db.raw?.countedSearchText?'':'AND instr(m.content,char(0))=0'}
         THEN m.content ELSE ${rare('m.content')} END END`
 const pageMatch=`CASE WHEN sample IS NOT NULL THEN yw_page_match(sample,?) ELSE 0 END AS possible`
-const boundary=`SELECT first,n,${pageMatch}
+const scanBoundary=piece=>`SELECT first,n,${pageMatch}
   FROM (SELECT min(pos) AS first,count(*) AS n,group_concat(piece,char(10)) AS sample FROM (
     SELECT rowid AS pos,CASE WHEN deleted_at IS NULL AND kind IN ('text','voice')
         AND conversation_id IN (SELECT value FROM json_each(?)) THEN ${piece} END AS piece
@@ -445,6 +500,7 @@ const scanSQL=`SELECT ${columns(true)}
 // every page of a bulk import. Seek into the tied millisecond by rowid,
 // then continue with strictly older times (even on an empty tied page).
 function timeline(db,id,range,term,start){
+  const piece=term&&pagePiece(db)
   const [from,until]=range||[0,Number.MAX_SAFE_INTEGER]
   const size=term?BATCH:LIMIT+1
   let [time,pos]=start?.before||[until,null]
@@ -499,6 +555,7 @@ const SCAN_WINDOW=6*BATCH
 const cut=`SELECT min(rowid) AS first,count(*) AS n FROM
   (SELECT rowid FROM messages WHERE rowid<? ORDER BY rowid DESC LIMIT ?)`
 function acrossRooms(db,channels,term,start){
+  const boundary=scanBoundary(pagePiece(db))
   let cursor=typeof start==='number'&&start?start:Number.MAX_SAFE_INTEGER
   const allowed=JSON.stringify([...channels.keys()])
   let inspectUntil=null

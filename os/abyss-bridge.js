@@ -73,13 +73,51 @@
   try { box = window.frameElement && window.frameElement.parentElement; } catch (e) { box = null; }
   var quiet = false, quietT = 0, boostT = 0;
   if (host && box && box.classList.contains('wall')) { window.__wosWall = WALL; quiet = true; }   // 重新整理後直接當桌布：一開始就是這個視角、不出聲
-  var raf = window.requestAnimationFrame.bind(window), parked = [], covered = false, slow = false, lastT = 0, drawn = 0;
+  // One native frame per scene. All callbacks in a frame see the same
+  // timestamp; a measurement must not starve a render or count as a second
+  // frame. Keep IDs cancellable while covered and during the 30 Hz throttle.
+  var raf = window.requestAnimationFrame.bind(window);
+  var cancel = window.cancelAnimationFrame.bind(window);
+  var frame = null, callbacks = new Map(), sequence = 0;
+  var covered = false, slow = false, lastT = -Infinity, drawn = 0;
+  function schedule() {
+    if (!covered && frame === null && callbacks.size) frame = raf(tick);
+  }
+  function pauseFrames() {
+    if (frame !== null) cancel(frame);
+    frame = null;
+  }
+  function tick(t) {
+    frame = null;
+    if (covered) return;
+    if (slow && performance.now() >= boostT && t - lastT < 31) { schedule(); return; }
+    lastT = t;
+    // The callbacks they schedule belong to the *next* frame. A callback
+    // may also cancel another entry that has not yet run in this frame.
+    var limit = sequence;
+    for (var entry of callbacks) {
+      if (entry[0] > limit || covered) break;
+      callbacks.delete(entry[0]);
+      try { entry[1].call(window, t); }
+      catch (error) {
+        if (typeof window.reportError === 'function') window.reportError(error);
+        else setTimeout(function () { throw error; }, 0);
+      }
+    }
+    if (!covered && glOK && window.__ready && !liveSent && ++drawn >= 3) scenePainted();
+    schedule();
+  }
   window.requestAnimationFrame = function (cb) {
-    if (covered) { parked.push(cb); return 0; }
-    var run = function (t) { drawn++; cb(t); };
-    if (!slow || performance.now() < boostT) return raf(run);
-    return raf(function step(t) { if (t - lastT < 31) { raf(step); return; } lastT = t; run(t); });
+    if (typeof cb !== 'function') throw new TypeError('Expected a frame callback');
+    var id = ++sequence;
+    callbacks.set(id, cb);
+    schedule();
+    return id;
   };
+  window.cancelAnimationFrame = function (id) {
+    if (callbacks.delete(Number(id)) && !callbacks.size) pauseFrames();
+  };
+
   var medias = new Set(), ctxs = new Set(), resumeMedia = [], muted = false;
   var origPlay = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () { medias.add(this); if (muted) return Promise.resolve(); return origPlay.apply(this, arguments); };
@@ -119,32 +157,48 @@
     covered = v;
     try { document.documentElement.classList.toggle('wos-covered', v); } catch (e) {}   // Abyss.html 的 CSS 動畫跟著停
     setMuted(covered || quiet);
-    if (!v) {
-      var q = parked; parked = [];
-      q.forEach(function (cb) { window.requestAnimationFrame(cb); });
-    }
+    if (v) pauseFrames();
+    else { lastT = -Infinity; schedule(); }
   }
-  // 開場剛變成桌布時，等手機浮上來（約 1 秒）再停掉音樂，跟以前開場層收掉的時間一樣
   function setQuiet(v) {
     if (!v) { clearTimeout(quietT); quietT = 0; if (quiet) { quiet = false; setMuted(covered); } return; }
     if (quiet || quietT) return;
     quietT = setTimeout(function () { quietT = 0; quiet = true; setMuted(true); }, 900);
   }
   function watchCover() {
-    var win = box;
-    if (!win) return;
-    // 手機上被蓋住的主畫面會藏起來（hid）；平板上夢境桌面留在 App 視窗後面當背景（covered），一樣停止繪製
-    var check = function () {
-      var wall = !!host && win.classList.contains('wall');
+    var win = box, parked = false;
+    function check() {
+      var wall = !!host && win && win.classList.contains('wall');
       window.__wosWall = wall ? WALL : null;
       setQuiet(wall);
-      slow = !!host && !win.classList.contains('front');
-      setCovered(win.classList.contains('hid') || win.classList.contains('covered'));
-    };
-    new MutationObserver(check).observe(win, { attributes: true, attributeFilter: ['class'] });
-    check();
+      slow = !!host && !!win && !win.classList.contains('front');
+      setCovered(parked || document.hidden || !!win && (win.classList.contains('hid') || win.classList.contains('covered')));
+      if (!panelVisible() && panelObserver) {
+        panelObserver.disconnect();
+        panelObserver = null;
+        ++panelRequest;
+        real = {};
+      }
+    }
+    var observer = new MutationObserver(check);
+    function connect() {
+      if (win) observer.observe(win, { attributes: true, attributeFilter: ['class'] });
+      check();
+    }
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pagehide', function (event) {
+      parked = true;
+      observer.disconnect();
+      setCovered(true);
+      if (!event.persisted) callbacks.clear();
+    });
+    window.addEventListener('pageshow', function () {
+      if (parked) { parked = false; connect(); }
+    });
+    connect();
   }
   if (quiet) setMuted(true);
+  watchCover();
 
   // 手機動態桌布：主畫面空白處的觸控（外殼換算好這個畫面的座標）交給開場自己的 #touch——
   // 點一下＝漣漪、拖曳＝一路細波、按住＝一圈圈擴散，跟開場時摸湖面一樣
@@ -163,6 +217,19 @@
   // 真的畫出來了（WebGL 有起來、畫了幾格）才告訴外殼 live：手機主畫面這時才把靜態桌布淡掉，不會先露出一片黑；
   // iOS 偶爾會收回背景分頁的 WebGL，收回時告訴外殼 lost，外殼改回靜態桌布並重新載入
   var glOK = false, liveSent = false;
+  function scenePainted() {
+    if (liveSent || !host || !host.dream) return;
+    liveSent = true;
+    try { host.dream('live', null, window); } catch (e) {}
+  }
+  document.addEventListener('warmth:lake-painted', function (e) {
+    if (e.target === document.getElementById('gl')) scenePainted();
+  });
+  document.addEventListener('warmth:lake-lost', function (e) {
+    if (panelVisible() || !host || !host.dream || e.target !== document.getElementById('gl')) return;
+    e.preventDefault();
+    host.dream('lost', null, window);
+  });
   var origGet = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type) {
     var c = origGet.apply(this, arguments);
@@ -172,20 +239,6 @@
     }
     return c;
   };
-  function watchLive() {
-    if (!host || !host.dream) return;
-    var d0 = -1;
-    (function wait() {
-      if (liveSent) return;
-      if (!(window.__ready && glOK)) { setTimeout(wait, 120); return; }
-      if (d0 < 0) d0 = drawn;
-      if (drawn - d0 < 3) { setTimeout(wait, 60); return; }   // 它自己的繪製真的跑了幾格（被蓋住時不算）
-      liveSent = true;
-      try { host.dream('live', null, window); } catch (e) {}
-    })();
-  }
-
-  // ---------- 5. 打開真的畫面 ----------
   var PAGES = { letters: 'Letters', moments: 'Moments', mood: 'Mood', memories: 'Photos', closet: 'Closet', city: 'NeonCity', clock: 'Clock', companion: 'Main', phone: 'Home', music: 'Music', settings: 'Settings' };
   var lastRect = null;
   function rectOf(el) {
@@ -215,7 +268,11 @@
   }, true);
 
   // ---------- 6. 真的 AI 與角色 ----------
-  var real = { pill: '', name: '', sub: '', avatar: '' };
+  var real = { pill: '' };
+  var panelObserver, panelRequest = 0;
+  function panelVisible() {
+    return !host || !box || !box.classList.contains('wos-opening') || box.classList.contains('front');
+  }
   // 簡體中文時 yw-hans.js 會把畫面上的字轉成簡體。這裡如果還拿繁體原文去比，就會「我改回繁體 → 它又轉成簡體 → 我再改回去」
   // 永遠停不下來，而且都發生在同一輪微任務裡，整個分頁直接卡死（按不了「輕觸，進入夢境」）。
   // 所以：要寫的字先轉成畫面上該有的樣子，畫面上已經是那個樣子就不動。
@@ -228,10 +285,6 @@
   }
   function apply() {
     put(document.querySelector('#modelPill'), real.pill);
-    put(document.querySelector('#wAiName'), real.name);
-    put(document.querySelector('#wAiSub'), real.sub);
-    var av = document.querySelector('#wAiAvatar');
-    if (av && real.avatar && av.getAttribute('src') !== real.avatar) av.setAttribute('src', real.avatar);
     var chips = document.querySelector('#welcomeChips');
     if (chips && real.pill && chips.textContent !== real.pill && chips.textContent !== shown(real.pill)) { var sp = document.createElement('span'); sp.textContent = shown(real.pill); chips.replaceChildren(sp); }
     put(document.querySelector('#acctLine'), '已用 WARMTH 帳號登入' + (nick ? '：' + nick : ''));
@@ -240,18 +293,23 @@
     // 「連結 AI」交給 WARMTH 的 AI 與語音，這兩顆按鈕只改名字與頭像
     ['#editProfile', '#welcomeEdit'].forEach(function (sel) { put(document.querySelector(sel), '修改名字與頭像'); });
   }
-  function loadReal() {
-    if (!host || !host.fetch) return;
-    var j = function (r) { return r && r.ok ? r.json() : null; };
-    Promise.all([host.fetch('/api/providers').then(j).catch(function () { return null; }), host.fetch('/api/characters').then(j).catch(function () { return null; })]).then(function (r) {
-      var pv = r[0], list = (pv && pv.providers) || [], d = null;
-      list.forEach(function (p) { if (p.id === (pv && pv.defaultId)) d = p; });
-      var chars = Array.isArray(r[1]) ? r[1] : [], c = chars[0] || null;
+  function loadReal(refresh) {
+    // Only the welcome chip is visible. #desktop is hidden by the OS.
+    // An opening must not read any character rows or unlock provider keys.
+    var app = document.getElementById('app');
+    if (!host || !host.fetch || !panelVisible() || !app || app.dataset.state !== 'welcome') return;
+    if (!refresh && panelRequest) return;
+    var request = ++panelRequest;
+    host.fetch('/api/providers?view=label').then(function (response) {
+      return response && response.ok ? response.json() : null;
+    }).then(function (info) {
+      if (!info || request !== panelRequest || !panelVisible() || app.dataset.state !== 'welcome') return;
+      if (window.YWIdn && window.YWIdn.isCurrent && !window.YWIdn.isCurrent()) return;
+      var d = info.provider;
       real.pill = d ? (d.name || 'AI') + ' · ' + (d.model || '') : '尚未連結 AI';
-      real.name = c ? c.name : (d ? 'AI 陪伴' : '尚未連結 AI');
-      real.sub = d ? 'TA 在月光下等你說話' : '在「我的 → 連線與服務 → AI 設定」連結你的 AI';
-      real.avatar = c && typeof c.avatar === 'string' && /^(https?:|data:image\/|blob:|\/)/.test(c.avatar) ? c.avatar : '';
       apply();
+    }).catch(function () {
+      if (request === panelRequest) panelRequest = 0;
     });
   }
 
@@ -260,16 +318,21 @@
   function report() {
     if (!host || !host.dream) return;
     var app = document.getElementById('app'), th = document.documentElement.dataset.theme || 'abyss';
+    if (app && app.dataset.state === 'welcome') loadReal();
     try { host.dream(app ? app.dataset.state : 'boot', NIGHT[th] || NIGHT.abyss); } catch (e) {}
   }
   function ready() {
     if (host && host.screenReady) { try { host.screenReady('Abyss', document.title, window); } catch (e) {} }
   }
   document.addEventListener('DOMContentLoaded', function () {
-    watchCover();
-    watchLive();
-    loadReal();
-    new MutationObserver(apply).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'hidden'] });
+    // The welcome screen becomes a wallpaper after the opening. Decorative
+    // scenes need neither the account's settings nor its character roster.
+    if (!panelVisible()) { ready(); return; }
+    apply();
+    panelObserver = new MutationObserver(apply);
+    document.querySelectorAll('#modelPill,#welcomeChips,#acctLine,#logoutBtn,#editProfile,#welcomeEdit').forEach(function (el) {
+      panelObserver.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+    });
     var app = document.getElementById('app');
     if (app) new MutationObserver(report).observe(app, { attributes: true, attributeFilter: ['data-state'] });
     // 穿越動畫到了原本要組出桌面的那一刻（桌面加上 .on）：告訴外殼露出手機主畫面
@@ -293,8 +356,8 @@
     report();
     setTimeout(ready, 60);
   });
-  window.addEventListener('warmth:enter', function () { try { LS && LS.setItem('warmth.intro.seen', String(Date.now())); } catch (e) {} loadReal(); report(); });
-  window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') loadReal(); });
+  window.addEventListener('warmth:enter', function () { try { LS && LS.setItem('warmth.intro.seen', String(Date.now())); } catch (e) {} report(); });
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') loadReal(true); });
 
   // ---------- 8. 開場自己的設定面板：主題多一個「紫晶之心」 ----------
   // 紫晶之心是另一頁（Amethyst.html），Abyss.html 的打包程式不認得這個主題：按鈕等它把原本六顆綁好之後才加（不會被它綁到），

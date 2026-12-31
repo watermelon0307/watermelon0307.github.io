@@ -650,12 +650,15 @@
         (W.navigator.connection && W.navigator.connection.saveData))) pixelLimit = 1;
     slowFrames = lastDraw = 0;
   }
+  // A suspended tab is not a slow frame. Reset its clock explicitly so a
+  // genuinely overloaded foreground renderer can still downshift below 1 FPS.
+  if (!inWorker) D.addEventListener('visibilitychange', function () { slowFrames = lastDraw = 0; });
   function sampleDraw() {
-    if (!automatic || pixelLimit <= 0.85) return;
+    if (!automatic || pixelLimit <= 0.85 || D.hidden) return;
     // Count submitted frames, not scheduled callbacks. A busy graphics
     // worker can be slow even with perfectly regular UI frame callbacks.
     var now = performance.now(), elapsed = now - lastDraw;
-    slowFrames = lastDraw && elapsed > 42 && elapsed < 1000 ? slowFrames + 1 : 0;
+    slowFrames = lastDraw && elapsed > 42 ? slowFrames + 1 : 0;
     lastDraw = now;
     if (slowFrames >= 3) {
       pixelLimit = Math.min(pixelLimit, W.devicePixelRatio || 1);

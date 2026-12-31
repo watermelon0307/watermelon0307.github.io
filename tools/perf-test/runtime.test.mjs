@@ -179,6 +179,9 @@ const epoch=ctx.runtime.epoch();
 // outstanding reads, but shouldn't make a still-durable file look absent.
 const clip='/data/tts/'+'a'.repeat(40)+'.mp3';
 assert.ok(ywSpeechCache.generated(clip));
+assert.ok(ywSpeechCache.generated(clip.replace('.mp3','.al.json')));
+assert.ok(!ywSpeechCache.generated(clip.replace('.mp3','.json')));
+assert.ok(!ywSpeechCache.generated('/data/tts/subtitles.al.json'));
 assert.ok(!ywSpeechCache.generated('/data/tts/voice-note.mp3'));
 assert.ok(!ywSpeechCache.generated('/data/uploads/'+clip.split('/').at(-1)));
 // A profile retry gets its own clip index. The batch reader must not use
@@ -557,15 +560,19 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
   const first=device();
   first.ready();
   assert.equal(first.callbacks.size,1,'observe the first visible home');
+  assert.equal(first.engine.checkingHome,true);
   first.ready();
   first.engine.sample();
   assert.equal(first.callbacks.size,1,'do not start overlapping samples even if the handle is zero');
   first.step(2500);
   assert.equal(first.engine.policy.adaptive,false,'first paint alone cannot prove repeated stalls');
+  assert.equal(first.engine.policy.pauseAutoWall,false);
   first.step(1500);
   assert.equal(first.callbacks.size,0);
   assert.equal(first.engine.policy.adaptive,true);
   assert.equal(first.engine.policy.preload,false);
+  assert.equal(first.engine.policy.pauseAutoWall,true);
+  assert.equal(first.engine.checkingHome,false);
   assert.equal(first.html.get('data-fluid-clear'),true);
   assert.equal(first.engine.config.glass,true);
   assert.equal(first.engine.snapshot().frame.n,1);
@@ -604,6 +611,14 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
   sparse.engine.sample(true);
   sparse.run(16);
   assert.equal(sparse.engine.policy.adaptive,false);
+  assert.equal(sparse.engine.policy.preload,true);
+  assert.equal(sparse.engine.policy.pauseAutoWall,true,'static desktop recovery must not retry heavy scenes');
+  assert.equal(sparse.writes.length,0,'the fallback is scoped to this document');
+  assert.equal(sparse.engine.save({mode:'ultra'}),true);
+  assert.equal(sparse.engine.policy.pauseAutoWall,false,'explicit quality selection');
+  assert.equal(sparse.engine.save({mode:'balanced'}),true);
+  assert.equal(sparse.engine.policy.pauseAutoWall,true);
+  assert.equal(device().engine.policy.pauseAutoWall,false);
 
   const isolated=device();
   isolated.ready();
@@ -618,6 +633,7 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
   isolated.engine.sample(true);
   isolated.run(33);
   assert.equal(isolated.engine.policy.adaptive,true);
+  assert.equal(isolated.engine.policy.pauseAutoWall,true);
 
   for(const event of ['visibilitychange','pagehide']){
     const tab=device();
@@ -628,6 +644,7 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
       tab.document.hidden=false;
     }else tab.window.dispatchEvent(new Event(event));
     assert.equal(tab.callbacks.size,0,'cancel the zero-valued first request');
+    assert.equal(tab.engine.checkingHome,false);
     tab.step(5000);
     assert.equal(tab.engine.policy.adaptive,false);
   }
@@ -636,5 +653,44 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
     assert.equal(v.callbacks.size,0,'skip a hidden home and explicit performance modes');
     assert.deepEqual(v.writes,[]);
   }
+  for(const when of ['before','during','bfcache','navigation']){
+    const tab=device('balanced',when==='before');
+    if(when==='navigation')tab.engine.sample(true);
+    tab.ready();
+    if(when==='navigation'){
+      assert.ok(tab.engine.checkingHome,'wait for navigation first');
+      for(let i=0;i<114;i++)tab.step(16);
+      assert.ok(tab.engine.checkingHome,'start a separate opening sample');
+    }else{
+      if(when==='during')tab.step(1000);
+      tab.document.hidden=true;
+      tab.document.dispatchEvent(new Event('visibilitychange'));
+      if(when==='bfcache')tab.window.dispatchEvent(new Event('pagehide'));
+      tab.step(60000);
+      assert.equal(tab.callbacks.size,0);
+      tab.document.hidden=false;
+      if(when==='bfcache')tab.window.dispatchEvent(new Event('pageshow'));
+      tab.document.dispatchEvent(new Event('visibilitychange'));
+    }
+    assert.ok(tab.engine.checkingHome,'lost budget check '+when);
+    assert.equal(tab.callbacks.size,1,'a single restarted sample');
+    tab.step(1200);
+    assert.equal(tab.engine.policy.adaptive,false,'do not count hidden time');
+    tab.step(1200);
+    assert.equal(tab.engine.policy.pauseAutoWall,true);
+    assert.equal(tab.engine.checkingHome,false);
+    tab.document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(tab.callbacks.size,0,'do not resample completed probes');
+    assert.equal(tab.writes.length,0);
+  }
+  const changed=device();
+  changed.ready();
+  changed.document.hidden=true;
+  changed.document.dispatchEvent(new Event('visibilitychange'));
+  changed.engine.save({mode:'ultra'});
+  changed.document.hidden=false;
+  changed.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(changed.engine.checkingHome,false);
+  assert.equal(changed.callbacks.size,0);
   console.log('✓ 首頁低幀率偵測、首次繪製、背景停止、自訂模式與流暢後恢復');
 }

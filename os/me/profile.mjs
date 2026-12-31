@@ -14,6 +14,7 @@ const hue = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 +
 const size = (s) => Array.from(s).length;
 
 export function mount(el, ctx) {
+  let people, showRows;
   const { W, H, T } = ctx, { esc, icon, line, face } = H, rows = {};
   let data = null, bad = false, photo = '', open = '', form = null, turn = 0, busy = false, retired = false;
 
@@ -76,8 +77,24 @@ export function mount(el, ctx) {
   }
 
   // ---------- 訪客：看過、按讚、留言過你動態的角色 ----------
-  let cast = null;
+  let cast = null, dispose, rosterTurn = 0;
+  // A wide screen opens this pane automatically. Load the directory only
+  // when there are real visits to show.
+  async function directory() {
+    if (!ctx.hub().activity()?.visits?.length) return [];
+    if (!people) {
+      try {
+        const m = await import('./friends.mjs');
+        if (retired) return null;
+        people = m.contacts(ctx);
+        showRows = m.showRows;
+      } catch { return null; }
+    }
+    return people.list();
+  }
   function visits() {
+    dispose?.();
+    dispose = null;
     const wrap = $('[data-c="visits"] > div'), f = ctx.hub().activity ? ctx.hub().activity() : H.feed(), by = new Map((cast || []).map((c) => [window.WarmthChars.key(c), c]));
     const list = f ? f.visits.filter((v) => by.has(v.key)) : [];
     if (!list.length) {
@@ -85,16 +102,16 @@ export function mount(el, ctx) {
       wrap.querySelector('button').addEventListener('click', (e) => W.go('Moments.dc.html', e.currentTarget));
       return;
     }
-    wrap.replaceChildren(...list.map((v) => {
+    dispose = showRows(ctx, wrap, list, (v) => {
       const c = by.get(v.key), b = document.createElement('button');
       b.type = 'button'; b.className = 'me-frow';
       b.innerHTML = '<span class="me-face"></span><span><b></b><small></small></span>' + H.CHEV;
-      ctx.face(b.querySelector('.me-face'), c);
+      people.face(b.querySelector('.me-face'), c);
       b.querySelector('b').textContent = ctx.nameOf(c);
       b.querySelector('small').textContent = [v.see && T('me.v.see', { n: v.see }), v.like && T('me.v.like', { n: v.like }), v.cm && T('me.v.cm', { n: v.cm })].filter(Boolean).join(T('me.sep'));
       b.addEventListener('click', () => ctx.open('friends', 'id:' + c.id));
       return b;
-    }));
+    });
   }
 
   // ---------- 改資料：列的下面展開一格，存好就收起來 ----------
@@ -247,18 +264,20 @@ export function mount(el, ctx) {
     if (retired) return;
     const t = ++turn;
     if (!W.live) { paint(); return; }
-    const [sp, me, l] = await Promise.all([W.api('/api/an/space?view=card').catch(() => null), window.WarmthAvatar.profile(), window.WarmthChars.list()]);
+    const stamp = ++rosterTurn;
+    const [sp, me, l] = await Promise.all([W.api('/api/an/space?view=card').catch(() => null), window.WarmthAvatar.profile(), directory()]);
     if (t !== turn) return;
     bad = !(sp && sp.account && sp.space);
     if (!bad) { data = sp; ctx.hub().space(sp); }
     if (me.src || !photo) photo = me.src || '';
-    cast = l;
+    if (stamp === rosterTurn && l) cast = l;
     paint();
   }
   window.addEventListener('warmth-badge', paint);
   if (W.onOwnerChange) W.onOwnerChange(() => {
     retired = true;
     ++turn;
+    dispose?.();
     data = cast = null;
     photo = '';
     close();
@@ -269,6 +288,12 @@ export function mount(el, ctx) {
   paint();
 
   return {
+    async refreshContacts() {
+      const stamp = ++rosterTurn, next = await directory();
+      if (retired || stamp !== rosterTurn || !next) return;
+      cast = next;
+      visits();
+    },
     async show(part) {
       await load();
       if (!retired && part === 'visits') $('[data-c="visits"]').scrollIntoView({ block: ctx.wide() ? 'start' : 'center' });

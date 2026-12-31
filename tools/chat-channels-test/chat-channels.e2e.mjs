@@ -423,9 +423,17 @@ async function run() {
   await p.evaluate(([c]) => { const db = YWVecMemApp.db; db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES('m_iso',?,'user','text','這裡的事不要說出去','{\"noMem\":1}',?)", c, Date.now()); }, [iso]);
   const ib = (await api(p, '/api/conversations/' + iso + '/branches', { body: { title: '悄悄話二', messageId: 'm_iso' } })).body.id, ibs = await settings(p, ib);
   ok(ibs.quiet === true && ibs.noRecall === true, '從完全隔離的頻道建立分支：仍然完全隔離', ibs);
-  const mf2 = await page(p, 'Main.dc.html'); await sleep(1500);
+  const mf2 = await page(p, 'Main.dc.html');
+  await mf2.waitForFunction(id => window.WOS?.instance()?.__live?.keyOfConv?.[id], main);
   for (const [v, quiet, noRecall] of [['iso', true, true], ['on', true, false], ['off', false, false]]) {   // 聊天設定裡的「這條對話的記憶」
-    await mf2.evaluate((id) => { const I = WOS.instance(); I.__openConv(id); I.__chatSettings(I.state.who); }, main);
+    await mf2.evaluate(id => WOS.instance().__openConv(id), main);
+    // The menu module starts on first thread open. Wait for the actual
+    // room and its controls, even if restoring a large history is slow.
+    await mf2.waitForFunction(id => {
+      const I = WOS.instance();
+      return I.__viewingConv?.() === id && typeof I.__chatSettings === 'function';
+    }, main);
+    await mf2.evaluate(() => { const I = WOS.instance(); I.__chatSettings(I.state.who); });
     await mf2.waitForSelector('.xm-sheet.in [data-k="quiet"][data-v="' + v + '"]', { timeout: 8000 });
     await mf2.evaluate((v) => { const S = document.querySelector('.xm-sheet.in'); S.querySelector('[data-k="quiet"][data-v="' + v + '"]').click(); }, v); await sleep(200);
     if (v === 'iso') { await mf2.evaluate(() => document.querySelector('.xm-sheet.in [data-k="quiet"]').scrollIntoView({ block: 'center' })); await shot(p, 'chat-settings'); }

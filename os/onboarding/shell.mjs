@@ -269,7 +269,15 @@ export async function launch(resume = false) {
     tip.style.color = '#f9f6ff'
     tip.style.background = '#302d44'
   }
-  let previousTarget, previousStep, previousTip
+  let previousTarget, previousStep, previousTip, motionHost
+  const timers = new Set()
+  function later(ms, task) {
+    const id = setTimeout(() => {
+      timers.delete(id)
+      if (run?.stop === stop) task()
+    }, ms)
+    timers.add(id)
+  }
   function glide(old, node) {
     const r = node.getBoundingClientRect()
     const from = old
@@ -330,6 +338,10 @@ export async function launch(resume = false) {
     stop()
   })
   function stop() {
+    if (run?.stop !== stop) return
+    for (const id of timers) clearTimeout(id)
+    timers.clear()
+    motionHost?.removeEventListener('transitionend', locate)
     clearTimeout(expires)
     clearTimeout(retry)
     cancelAnimationFrame(raf)
@@ -344,8 +356,8 @@ export async function launch(resume = false) {
   function clicked(e) {
     if (!e.target.closest(steps[step][1])) return
     const before = step
-    setTimeout(() => {
-      if (run?.stop !== stop || step !== before) return
+    later(80, () => {
+      if (step !== before) return
       if (
         before === 1 &&
         doc.querySelector('[data-wos-tab="hub"][aria-current="page"],[data-wx-tab="hub"][aria-current="page"]')
@@ -355,14 +367,14 @@ export async function launch(resume = false) {
         log.track('live', step)
       }
       locate()
-    }, 80)
+    })
   }
   function locate() {
-    cancelAnimationFrame(raf)
-    raf = requestAnimationFrame(paint)
+    if (run?.stop === stop && raf == null) raf = requestAnimationFrame(paint)
   }
   function paint() {
-    if (!run) return
+    raf = null
+    if (run?.stop !== stop) return
     const f = frame(),
       page = current()
     if (!started && page === 'Onboarding') return
@@ -385,6 +397,7 @@ export async function launch(resume = false) {
       if (retries++ < 20) retry = setTimeout(locate, 250)
       return
     }
+    clearTimeout(retry)
     retries = 0
     box.hidden = false
     if (page === 'Main' && step === 0) {
@@ -422,7 +435,9 @@ export async function launch(resume = false) {
       })
       resize = new ResizeObserver(locate)
       resize.observe(f)
-      f.parentNode.addEventListener('transitionend', locate, { once: true })
+      motionHost?.removeEventListener('transitionend', locate)
+      motionHost = f.parentNode
+      motionHost.addEventListener('transitionend', locate, { once: true })
       doc.addEventListener('scroll', locate, { passive: true, capture: true })
     }
     const [, selector, label] = steps[step]
@@ -442,17 +457,23 @@ export async function launch(resume = false) {
         r.bottom <= f.offsetHeight + 1
       )
     })
-    title.textContent = strings.guide + ' · ' + (step + 1) + ' / 3'
+    // Scrolling, badge updates and frame transitions change geometry,
+    // but usually not the live region. Keep its text nodes in place.
+    const heading = strings.guide + ' · ' + (step + 1) + ' / 3'
+    if (title.textContent !== heading) title.textContent = heading
     // Some character-center layouts keep creation below a long list.
     // Offer the same real Create route without scrolling through private cards.
     const shortcut =
       step === 2 &&
       !target &&
       doc.querySelector('[data-wos-tab="hub"][aria-current="page"],[data-wx-tab="hub"][aria-current="page"]')
-    create.hidden = !shortcut
-    text.textContent = strings[target || shortcut ? label : 'missing']
-    ring.hidden = !target || !prefs.spot
-    fallback.hidden = !!(target || shortcut)
+    const message = strings[target || shortcut ? label : 'missing']
+    if (text.textContent !== message) text.textContent = message
+    if (create.hidden !== !shortcut) create.hidden = !shortcut
+    const hideRing = !target || !prefs.spot
+    if (ring.hidden !== hideRing) ring.hidden = hideRing
+    const guided = !!(target || shortcut)
+    if (fallback.hidden !== guided) fallback.hidden = guided
     if (!target) {
       tip.style.left = (innerWidth - tip.offsetWidth) / 2 + 'px'
       tip.style.top = shortcut ? '32%' : '16px'
@@ -491,9 +512,6 @@ export async function launch(resume = false) {
   log.track('live', step)
   if (checkpoint) os().nav('Main.dc.html', {})
   else os().home()
-  for (const ms of [280, 550, 950, 1600])
-    setTimeout(() => {
-      if (run?.stop === stop) locate()
-    }, ms)
+  for (const ms of [280, 550, 950, 1600]) later(ms, locate)
   expires = setTimeout(stop, 180000)
 }

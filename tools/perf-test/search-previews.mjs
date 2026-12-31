@@ -88,6 +88,11 @@ export async function verifyPreviews(page,cid,baseline){
     await check('雲朵相片','large_1000');
     await check('あおぞら','large_1450');
     await check('沉默清單','large_1600');
+    await check('之後','large_6193');
+    await check('之後','large_6193',{v:1});
+    await check('控制','large_6400');
+    if(db.get("SELECT content FROM messages WHERE id='large_6193'").content!=='短句\u0000之後')
+      throw Error('snapshot truncated the message at NUL');
     await check('失效紀錄','');
     await check('never_show_me','');
     await check('同刻結果','large_7100,large_5200,large_3355');

@@ -876,6 +876,36 @@ function yIA() {
         I ||= typeof r < "u" ? r : {};
         var C = typeof window == "object", B = typeof WorkerGlobalScope < "u", c = typeof process == "object" && typeof process.versions == "object" && typeof process.versions.node == "string" && process.type != "renderer";
         I.onRuntimeInitialized = function() {
+          // SQLite TEXT is a counted byte sequence. The generic Emscripten
+          // C-string wrapper stops at U+0000 and strips leading U+FEFF on
+          // longer values. Read the byte count *after* converting to UTF-8.
+          const sqlDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
+          const sqlEncoder = new TextEncoder();
+          function readSQLText(ptr, bytes) {
+            ptr >>>= 0;
+            if (!bytes) return "";
+            if (!ptr || bytes < 0 || ptr + bytes > P.byteLength) throw Error("Invalid SQLite text");
+            return sqlDecoder.decode(P.subarray(ptr, ptr + bytes));
+          }
+          // A long user-defined search result can exceed the temporary
+          // Wasm stack. Bind a heap allocation and pass its exact length.
+          function allocSQLText(value) {
+            // IDs, settings keys and most filters fit in a short binding.
+            // Write those straight into Wasm. Let TextEncoder handle long
+            // inputs and UTF-16 surrogate pairs, including unpaired ones.
+            if (value.length <= 96 && !/[\ud800-\udfff]/.test(value)) {
+              const capacity = value.length * 3 + 1;
+              const ptr = Nc(capacity);
+              if (!ptr) throw Error("Cannot allocate SQLite text");
+              return {ptr, size:k(value, P, ptr, capacity)};
+            }
+            const bytes = sqlEncoder.encode(value);
+            const ptr = Nc(bytes.length + 1);
+            if (!ptr) throw Error("Cannot allocate SQLite text");
+            P.set(bytes, ptr);
+            P[ptr + bytes.length] = 0;
+            return {ptr, size:bytes.length};
+          }
           function N(HA, Ce) {
             switch (typeof Ce) {
               case "boolean":
@@ -885,7 +915,10 @@ function yIA() {
                 jM(HA, Ce);
                 break;
               case "string":
-                JM(HA, Ce, -1, -1);
+                const result = allocSQLText(Ce);
+                // SQLITE_TRANSIENT copies the result before returning.
+                try { JM(HA, result.ptr, result.size, -1); }
+                finally { In(result.ptr); }
                 break;
               case "object":
                 if (Ce === null) bu(HA);
@@ -898,15 +931,23 @@ function yIA() {
                 bu(HA);
             }
           }
+          // A row and a SQL callback must each own their bytes. The next
+          // sqlite3_step, export or Wasm heap growth can invalidate the
+          // source. Bulk-copy from the current unsigned heap every time.
+          function copySQLBytes(ptr, count) {
+            ptr >>>= 0;
+            if (!count) return new Uint8Array(0);
+            if (!ptr || count < 0 || ptr + count > P.byteLength) throw Error("Invalid SQLite blob");
+            return P.slice(ptr, ptr + count);
+          }
           function j(HA, Ce) {
             for (var Pe = [], at = 0; at < HA; at += 1) {
               var ht = Ae(Ce + 4 * at, "i32"), ri = Fc(ht);
               if (ri === 1 || ri === 2) ht = UM(ht);
-              else if (ri === 3) ht = Np(ht);
+              else if (ri === 3) ht = readSQLText(Np(ht), Du(ht));
               else if (ri === 4) {
                 ri = ht, ht = Du(ri), ri = GM(ri);
-                for (var ka = new Uint8Array(ht), Us = 0; Us < ht; Us += 1) ka[Us] = O[ri + Us];
-                ht = ka;
+                ht = copySQLBytes(ri, ht);
               } else ht = null;
               Pe.push(ht);
             }
@@ -933,7 +974,7 @@ function yIA() {
             }
             this.handleError($e(this.filename, qA)), this.db = Ae(qA, "i32"), KQ(this.db), this.fb = {}, this.Sa = {};
           }
-          var qA = Gs(4), re = I.cwrap, $e = re("sqlite3_open", "number", ["string", "number"]), It = re("sqlite3_close_v2", "number", ["number"]), mt = re("sqlite3_exec", "number", ["number", "string", "number", "number", "number"]), vi = re("sqlite3_changes", "number", ["number"]), cn = re("sqlite3_prepare_v2", "number", ["number", "string", "number", "number", "number"]), Gg = re("sqlite3_sql", "string", ["number"]), bp = re("sqlite3_normalized_sql", "string", ["number"]), fu = re("sqlite3_prepare_v2", "number", ["number", "number", "number", "number", "number"]), Sp = re("sqlite3_bind_text", "number", ["number", "number", "number", "number", "number"]), AI = re("sqlite3_bind_blob", "number", ["number", "number", "number", "number", "number"]), zo = re("sqlite3_bind_double", "number", ["number", "number", "number"]), HQ = re("sqlite3_bind_int", "number", ["number", "number", "number"]), kc = re("sqlite3_bind_parameter_index", "number", ["number", "string"]), Fr = re("sqlite3_step", "number", ["number"]), _Q = re("sqlite3_errmsg", "string", ["number"]), mu = re("sqlite3_column_count", "number", ["number"]), Mp = re("sqlite3_data_count", "number", ["number"]), pu = re("sqlite3_column_double", "number", ["number", "number"]), vc = re("sqlite3_column_text", "string", ["number", "number"]), Lp = re("sqlite3_column_blob", "number", ["number", "number"]), ss = re("sqlite3_column_bytes", "number", ["number", "number"]), xr = re("sqlite3_column_type", "number", ["number", "number"]), wu = re("sqlite3_column_name", "string", ["number", "number"]), Rc = re("sqlite3_reset", "number", ["number"]), xM = re("sqlite3_clear_bindings", "number", ["number"]), WQ = re("sqlite3_finalize", "number", ["number"]), yu = re("sqlite3_create_function_v2", "number", "number string number number number number number number number".split(" ")), Fc = re("sqlite3_value_type", "number", ["number"]), Du = re("sqlite3_value_bytes", "number", ["number"]), Np = re("sqlite3_value_text", "string", ["number"]), GM = re("sqlite3_value_blob", "number", ["number"]), UM = re("sqlite3_value_double", "number", ["number"]), jM = re("sqlite3_result_double", "", ["number", "number"]), bu = re("sqlite3_result_null", "", ["number"]), JM = re("sqlite3_result_text", "", ["number", "string", "number", "number"]), YM = re("sqlite3_result_blob", "", ["number", "number", "number", "number"]), TM = re("sqlite3_result_int", "", ["number", "number"]), Su = re("sqlite3_result_error", "", ["number", "string", "number"]), kp = re("sqlite3_aggregate_context", "number", ["number", "number"]), KQ = re("RegisterExtensionFunctions", "number", ["number"]), vp = re("sqlite3_update_hook", "number", ["number", "number", "number"]);
+          var qA = Gs(4), re = I.cwrap, $e = re("sqlite3_open", "number", ["string", "number"]), It = re("sqlite3_close_v2", "number", ["number"]), mt = re("sqlite3_exec", "number", ["number", "string", "number", "number", "number"]), vi = re("sqlite3_changes", "number", ["number"]), cn = re("sqlite3_prepare_v2", "number", ["number", "string", "number", "number", "number"]), Gg = re("sqlite3_sql", "string", ["number"]), bp = re("sqlite3_normalized_sql", "string", ["number"]), fu = re("sqlite3_prepare_v2", "number", ["number", "number", "number", "number", "number"]), Sp = re("sqlite3_bind_text", "number", ["number", "number", "number", "number", "number"]), AI = re("sqlite3_bind_blob", "number", ["number", "number", "number", "number", "number"]), zo = re("sqlite3_bind_double", "number", ["number", "number", "number"]), HQ = re("sqlite3_bind_int", "number", ["number", "number", "number"]), kc = re("sqlite3_bind_parameter_index", "number", ["number", "string"]), Fr = re("sqlite3_step", "number", ["number"]), _Q = re("sqlite3_errmsg", "string", ["number"]), mu = re("sqlite3_column_count", "number", ["number"]), Mp = re("sqlite3_data_count", "number", ["number"]), pu = re("sqlite3_column_double", "number", ["number", "number"]), vc = re("sqlite3_column_text", "number", ["number", "number"]), Lp = re("sqlite3_column_blob", "number", ["number", "number"]), ss = re("sqlite3_column_bytes", "number", ["number", "number"]), xr = re("sqlite3_column_type", "number", ["number", "number"]), wu = re("sqlite3_column_name", "string", ["number", "number"]), Rc = re("sqlite3_reset", "number", ["number"]), xM = re("sqlite3_clear_bindings", "number", ["number"]), WQ = re("sqlite3_finalize", "number", ["number"]), yu = re("sqlite3_create_function_v2", "number", "number string number number number number number number number".split(" ")), Fc = re("sqlite3_value_type", "number", ["number"]), Du = re("sqlite3_value_bytes", "number", ["number"]), Np = re("sqlite3_value_text", "number", ["number"]), GM = re("sqlite3_value_blob", "number", ["number"]), UM = re("sqlite3_value_double", "number", ["number"]), jM = re("sqlite3_result_double", "", ["number", "number"]), bu = re("sqlite3_result_null", "", ["number"]), JM = re("sqlite3_result_text", "", ["number", "number", "number", "number"]), YM = re("sqlite3_result_blob", "", ["number", "number", "number", "number"]), TM = re("sqlite3_result_int", "", ["number", "number"]), Su = re("sqlite3_result_error", "", ["number", "string", "number"]), kp = re("sqlite3_aggregate_context", "number", ["number", "number"]), KQ = re("RegisterExtensionFunctions", "number", ["number"]), vp = re("sqlite3_update_hook", "number", ["number", "number", "number"]);
           K.prototype.bind = function(HA) {
             if (!this.Qa) throw "Statement closed";
             return this.reset(), Array.isArray(HA) ? this.Cb(HA) : HA != null && typeof HA == "object" ? this.Db(HA) : true;
@@ -952,16 +993,15 @@ function yIA() {
           }, K.prototype.wb = function(HA) {
             return HA == null && (HA = this.Oa, this.Oa += 1), pu(this.Qa, HA);
           }, K.prototype.Gb = function(HA) {
-            if (HA == null && (HA = this.Oa, this.Oa += 1), HA = vc(this.Qa, HA), typeof BigInt != "function") throw Error("BigInt is not supported");
+            if (HA == null && (HA = this.Oa, this.Oa += 1), HA = readSQLText(vc(this.Qa, HA), ss(this.Qa, HA)), typeof BigInt != "function") throw Error("BigInt is not supported");
             return BigInt(HA);
           }, K.prototype.Hb = function(HA) {
-            return HA == null && (HA = this.Oa, this.Oa += 1), vc(this.Qa, HA);
+            return HA == null && (HA = this.Oa, this.Oa += 1), readSQLText(vc(this.Qa, HA), ss(this.Qa, HA));
           }, K.prototype.getBlob = function(HA) {
             HA == null && (HA = this.Oa, this.Oa += 1);
             var Ce = ss(this.Qa, HA);
             HA = Lp(this.Qa, HA);
-            for (var Pe = new Uint8Array(Ce), at = 0; at < Ce; at += 1) Pe[at] = O[HA + at];
-            return Pe;
+            return copySQLBytes(HA, Ce);
           }, K.prototype.get = function(HA, Ce) {
             Ce = Ce || {}, HA != null && this.bind(HA) && this.step(), HA = [];
             for (var Pe = Mp(this.Qa), at = 0; at < Pe; at += 1) switch (xr(this.Qa, at)) {
@@ -996,9 +1036,11 @@ function yIA() {
           }, K.prototype.run = function(HA) {
             return HA != null && this.bind(HA), this.step(), this.reset();
           }, K.prototype.sb = function(HA, Ce) {
-            Ce == null && (Ce = this.Oa, this.Oa += 1), HA = v(HA);
-            var Pe = ce(HA, lA);
-            this.lb.push(Pe), this.db.handleError(Sp(this.Qa, Ce, Pe, HA.length - 1, 0));
+            if (Ce == null) Ce = this.Oa++;
+            const text = allocSQLText(HA);
+            // SQLITE_STATIC retains the input until reset/finalize.
+            this.lb.push(text.ptr);
+            this.db.handleError(Sp(this.Qa, Ce, text.ptr, text.size, 0));
           }, K.prototype.Bb = function(HA, Ce) {
             Ce == null && (Ce = this.Oa, this.Oa += 1);
             var Pe = ce(HA, lA);
@@ -1042,12 +1084,17 @@ function yIA() {
             for (var Ce = 0; Ce < HA.length; Ce += 1) this.tb(HA[Ce], Ce + 1);
             return true;
           }, K.prototype.reset = function() {
-            return this.freemem(), xM(this.Qa) === 0 && Rc(this.Qa) === 0;
+            // SQLITE_STATIC applies to text and blobs, including the
+            // interval after sqlite3_reset and before clear_bindings.
+            const rc = Rc(this.Qa);
+            const cleared = xM(this.Qa);
+            if (!cleared) this.freemem();
+            return !rc && !cleared;
           }, K.prototype.freemem = function() {
             for (var HA; (HA = this.lb.pop()) !== void 0; ) In(HA);
           }, K.prototype.free = function() {
-            this.freemem();
             var HA = WQ(this.Qa) === 0;
+            this.freemem();
             return delete this.db.fb[this.Qa], this.Qa = 0, HA;
           }, sA.prototype.next = function() {
             if (this.eb === null) return { done: true };
@@ -2627,7 +2674,7 @@ const ywSpeechCache=(()=>{
   const bytesLimit=6*1024*1024;
   let total=0;
   function generated(path) {
-    return typeof path==="string" && /^\/data\/tts\/[a-f0-9]{40}\.mp3$/.test(path);
+    return typeof path==="string" && /^\/data\/tts\/[a-f0-9]{40}\.(?:mp3|al\.json)$/.test(path);
   }
   function evict(path) {
     const bytes=recent.get(path);
@@ -3703,6 +3750,9 @@ function ywPreviewTest(value,needle) {
 }
 class FIA {
   db;
+  // Consumers can also run against older offline engines that still read
+  // callback text up to its first zero byte.
+  countedSearchText = true;
   // 同一個 SQLite 實例才共用原始列。交易、回滾和寫入都會經過 dirty。
   characterRows = new Map();
   roleBatch = null;
@@ -3967,6 +4017,7 @@ class FIA {
   taskFindRevision = 0;
   agendaRevision = 0;
   roleRevision = 0;
+  inboxRosterRevision = 0;
   sqlChanged = true;
   dirty(sql, deviceOnly=false, values=null) {
     ++this.readRevision;
@@ -4023,6 +4074,7 @@ class FIA {
     // jobs 和 inner_state 的背景寫入不會更動角色資料。
     if (!sql || /\b(characters|rollback|attach|detach|vacuum)\b/i.test(sql)) this.forgetCharacters();
     if (!sql || /\b(characters|relations|rules|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.roleRevision;
+    if (!sql || /\b(conversations|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.inboxRosterRevision;
     // During a write the first edit owns the deadline. If autoFlush has
     // already requested the next copy, further edits share it.
     if (this.pendingSave && this.changed) return;
@@ -8205,7 +8257,8 @@ const ywKt = { n: 12, len: 24 }, ywEl = globalThis.ywEl ??= /* @__PURE__ */ (() 
       free(it);
       const header = r?.status === 429 ? r.headers?.get?.("retry-after") : null;
       const retryMs = !header ? 0 : /^\d+$/.test(header) ? +header * 1e3 : Math.max(0, Date.parse(header) - Date.now()) || 0;
-      if (r && r.status === 429 && retryMs <= 15000 && it.tries < 3 && !it.sig?.aborted) {
+      if (r && r.status === 429 && !r.headers?.get?.("x-warmth-voice-error") &&
+          retryMs <= 15000 && it.tries < 3 && !it.sig?.aborted) {
         try {
           r.body?.cancel?.()?.catch?.(() => {});
         } catch {
@@ -11490,12 +11543,29 @@ function ywInitCount(e) {
   let count = 0;
   if (mode !== "none") {
     const chatted = mode === "chatted" ? ywChattedSet(e) : null;
-    for (const row of e.db.all("SELECT id,kind,data FROM characters WHERE kind <> 'npc'")) {
-      const ch = Q7(row);
+    // Project only the flags checked by ywInitOf/ywRelOf. Keep JSON types
+    // intact for false, null and legacy numeric timestamps.
+    const rows=e.db.all(`SELECT id,kind,CASE WHEN json_valid(data) THEN
+      json_extract(data,${ywRecipientPaths},'$.proactiveOff') END AS fields
+      FROM characters WHERE kind<>'npc'`);
+    for (const {id,kind,fields} of rows) {
+      const values=st(fields,[]);
+      const ch={id,kind,data:ywKinFix(id,{...ywRecipient(values),proactiveOff:values[5]})};
       if (ywInitOf(e, ch, mode, chatted?.has(JSON.stringify([ch.id]))).ok && ywRelOf(e, ch).proactive) ++count;
     }
   }
   return { mode, count, aiChats };
+}
+// The per-friend controls do not need the rest of the roster, schedules,
+// usage or any picture. Reuse the normal character policy and its write path.
+function ywInitFriend(e,id) {
+  const ch=typeof id==="string" && id && id.length<=512 && zA(e.db,id);
+  const chars=[];
+  if (ch && !hg(ch.kind) && !ch.data.sandbox) {
+    const d=ch.data;
+    chars.push({id:ch.id,allow:!d.proactiveOff,callOff:d.proactiveCallOff===true,videoOff:d.proactiveVideoOff===true});
+  }
+  return {mode:ywInitMode(e),chars};
 }
 function ywInitView(e) {
   const mode=ywInitMode(e), T=e.data.tuning.proactive, u=ot(e.db), now=e.now(), at=now.getTime();
@@ -12428,10 +12498,17 @@ function ywGroupInbox(ctx,c,cards) {
       settings:{avatar:typeof avatar==="string"?avatar:"",mute:!!(mute||dnd)}};
   }));
 }
-function p3(e, includeLast=false) {
-  const rows=e.all(ywInboxSql+" WHERE c.type != 'story' OR c.last_message_at > 0 ORDER BY "+ywSideOf("c.settings")+",c.pinned DESC,c.last_message_at DESC");
+function p3(e, includeLast=false, labelsOnly=false) {
+  // The world-book picker needs the same order and fallback titles as the
+  // inbox. Skip the per-room unread count, latest message and preview joins.
+  const select=labelsOnly ? "SELECT c.id,c.title,c.type,c.members FROM conversations c" : ywInboxSql;
+  const rows=e.all(select+" WHERE c.type != 'story' OR c.last_message_at > 0 ORDER BY "+ywSideOf("c.settings")+",c.pinned DESC,c.last_message_at DESC");
   const names=rows.some(row=>!row.title && row.type!=="group") ?
     new Map(e.all("SELECT id,name FROM characters").map(ch=>[ch.id,ch.name])) : null;
+  if (labelsOnly) return rows.map(row=>{
+    const {id,title}=ywRoomFields(e,row,names);
+    return {id,title};
+  });
   return rows.map(row=>oJ(e,row,names,includeLast));
 }
 // 角色語音條和自動播放、語音輸入、通話分開。舊存檔沒有開關時沿用原行為。
@@ -19054,32 +19131,56 @@ function ywCallSang(e, A, E) {
   ru(e, i);
   return { ok: true };
 }
-async function ywTtsAlign(t, A, v) {
+async function ywTtsAlign(t, A, v, requestSignal) {
   const k = t.keys();
   if (!v || v.provider !== "elevenlabs" || !k.elevenlabsKey || !v.voiceId || !A.trim()) return null;
   v = ywElZh(ywElFix(v), A);
   v.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (v = { ...v, voiceId: v.voiceIdJa });
   const n = Lo.createHash("sha1").update(`al|${v.voiceId}|${v.rate}|${v.model || ""}|${v.stability ?? ""}|${v.similarity ?? ""}|${v.style ?? ""}|${A}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(t.dir, `${n}.al.json`);
-  if (Dn.existsSync(s)) try {
-    const o11 = JSON.parse(new TextDecoder().decode(Dn.readFileSync(s)));
-    if (o11 && o11.audio) return o11;
-  } catch {
-  }
-  const receiptHeaders = (k.elevenlabsKey === 'warmth-official' && globalThis.YWOfficial?.voiceHeaders?.('warmth-official')) || {};
-  const st2 = typeof v.stability === "number" ? v.stability : YW_EL_DEF.stability, r = await ywEl.run(() => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v.voiceId)}/with-timestamps?output_format=mp3_44100_128`, { method: "POST", headers: { ...receiptHeaders, "xi-api-key": k.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify({ text: A, model_id: v.model || "eleven_multilingual_v2", ...ywElLang(v, A), voice_settings: { stability: /^eleven_v3/.test(v.model || "") ? st2 < 0.25 ? 0 : st2 < 0.75 ? 0.5 : 1 : st2, similarity_boost: typeof v.similarity === "number" ? v.similarity : YW_EL_DEF.similarity, style: typeof v.style === "number" ? v.style : YW_EL_DEF.style, speed: typeof v.rate === "number" ? Math.min(1.2, Math.max(0.7, v.rate)) : 1, use_speaker_boost: true } }) }), { pri: 2, chars: Array.from(A).length });
-  if ([400, 404, 405, 422].includes(r.status)) return null;
-  if (!r.ok && k.elevenlabsKey === "warmth-official") {
-    try { globalThis.YWOfficial?.voiceFail?.(r.status,r.headers.get("x-warmth-voice-error")); } catch {}
-    return null;
-  }
-  if (!r.ok) throw new Error(`語音服務錯誤 ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const j = await r.json(), al2 = j.alignment || j.normalized_alignment, o10 = { audio: String(j.audio_base64 || ""), mime: "audio/mpeg", align: al2 && Array.isArray(al2.characters) ? { chars: al2.characters, starts: al2.character_start_times_seconds, ends: al2.character_end_times_seconds } : null };
-  if (!o10.audio) return null;
-  try {
-    Dn.writeFileSync(s, new TextEncoder().encode(JSON.stringify(o10)));
-  } catch {
-  }
-  return o10;
+  // Time-coded speech is a cached synthesis, not an uploaded recording.
+  // Like an ordinary line, it has one job per file generation. A damaged
+  // local result must not silently create a new voice receipt.
+  return ywSpeechJobs(s, "", false, requestSignal, async signal => {
+    if (ywSpeechCache.names.has(s) || Dn.existsSync(s)) {
+      const bytes = await ywSpeechCache.read(s, signal);
+      let cached;
+      try { cached = JSON.parse(new TextDecoder().decode(bytes)); }
+      catch { throw Error("無法讀取已儲存的字幕語音"); }
+      if (!cached || typeof cached.audio !== "string" || !cached.audio)
+        throw Error("無法讀取已儲存的字幕語音");
+      return cached;
+    }
+    const lease = ywLoadOk ? ywMediaLease(signal) : null;
+    const receiptHeaders = (k.elevenlabsKey === 'warmth-official' && globalThis.YWOfficial?.voiceHeaders?.('warmth-official')) || {};
+    const st2 = typeof v.stability === "number" ? v.stability : YW_EL_DEF.stability, r = await ywEl.run(() => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v.voiceId)}/with-timestamps?output_format=mp3_44100_128`, { method: "POST", signal, headers: { ...receiptHeaders, "xi-api-key": k.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify({ text: A, model_id: v.model || "eleven_multilingual_v2", ...ywElLang(v, A), voice_settings: { stability: /^eleven_v3/.test(v.model || "") ? st2 < 0.25 ? 0 : st2 < 0.75 ? 0.5 : 1 : st2, similarity_boost: typeof v.similarity === "number" ? v.similarity : YW_EL_DEF.similarity, style: typeof v.style === "number" ? v.style : YW_EL_DEF.style, speed: typeof v.rate === "number" ? Math.min(1.2, Math.max(0.7, v.rate)) : 1, use_speaker_boost: true } }) }), { pri: 2, signal, chars: Array.from(A).length });
+    if (signal.aborted) {
+      r.body?.cancel().catch(()=>{});
+      throw new DOMException("語音已停止","AbortError");
+    }
+    if (!r.ok) {
+      const reason = r.headers.get("x-warmth-voice-error");
+      // Only an explicit unsupported endpoint may fall back to plain
+      // speech. A pending, refunded or duplicate transaction is terminal.
+      r.body?.cancel().catch(()=>{});
+      if (!reason && k.elevenlabsKey !== "warmth-official" && [404,405].includes(r.status)) return null;
+      if (k.elevenlabsKey === "warmth-official")
+        try { globalThis.YWOfficial?.voiceFail?.(r.status,reason); } catch {}
+      throw Object.assign(new Error("字幕語音未完成，沒有重送請求"),{
+        status:r.status,handled:true,retryAfter:r.headers.get("retry-after")
+      });
+    }
+    let j;
+    try { j = await r.json(); }
+    catch (error) {
+      if (signal.aborted) throw error;
+      throw Error("字幕語音資料不完整，沒有重送請求");
+    }
+    const al2 = j?.alignment || j?.normalized_alignment, o10 = { audio: typeof j?.audio_base64==="string" ? j.audio_base64 : "", mime: "audio/mpeg", align: al2 && Array.isArray(al2.characters) ? { chars: al2.characters, starts: al2.character_start_times_seconds, ends: al2.character_end_times_seconds } : null };
+    if (!o10.audio) throw Error("字幕語音沒有音訊，沒有重送請求");
+    lease?.check();
+    if (lease) ywSpeechCache.save(s,new TextEncoder().encode(JSON.stringify(o10)),lease);
+    return o10;
+  });
 }
 function ywTtsText(x, v) {
   const Y = globalThis.YWTurn, N = globalThis.YWSay, F = globalThis.YWVfx;
@@ -27278,6 +27379,11 @@ function ywHomeSummary(ctx,c) {
     const call=mAA(ctx);
     return c.json({pendingCall:call ? {id:call.id,characterId:call.characterId,reason:call.reason} : null});
   }
+  if (view==="encounter") {
+    c.header("Cache-Control","private, no-store");
+    if (!ywRoleRequest(ctx,c.req.raw)()) return c.json({error:"請重新開啟"},409);
+    return c.json({character:ywOpeningContact(ctx)});
+  }
   if (view==="music") return c.json(db.all(`SELECT c.id AS conv,p.name FROM conversations c
     JOIN characters p ON p.id=json_extract(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END,'$[0]')
     WHERE c.type='direct' AND NOT (${ywSideOf("c.settings")}) ORDER BY c.pinned DESC,c.last_message_at DESC,c.rowid`));
@@ -27315,15 +27421,39 @@ function ywHomeBadges(db) {
   const incoming=latest("!=");
   return {chat,unread,incoming:incoming || null,sent:incoming ? null : latest("=")?.name || null};
 }
-function ywHomePair(db,who) {
-  const best=db.get(`SELECT c.id AS conversationId,h.id FROM conversations c
+function ywRecentPair(db) {
+  return db.get(`SELECT c.id AS conversationId,h.id FROM conversations c
     JOIN characters h ON h.id=json_extract(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END,'$[0]')
     WHERE c.type='direct' AND h.kind!='npc' AND json_array_length(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END)=1
     ORDER BY c.last_message_at DESC, c.pinned DESC, c.rowid LIMIT 1`);
+}
+function ywFirstPairId(db) {
+  return db.get("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official',created_at LIMIT 1")?.id;
+}
+// Read the same choice as the home card without exposing either portrait,
+// chat membership, model settings, biography or any conversation contents.
+function ywOpeningContact(ctx) {
+  let who;
+  try { who=JSON.parse(localStorage.getItem("warmth.home.duo.cfg")||"null")?.who; } catch {}
+  const db=ctx.db;
+  const pick=id=>id && db.get(`SELECT id,name,created_at,
+      CASE WHEN json_valid(data) THEN CASE WHEN json_type(data)='object' THEN
+        json_extract(data,${ywRecipientPaths}) END END AS fields
+    FROM characters WHERE id=? AND kind<>'npc'`,id);
+  const pinned=typeof who==="string" && who!=="recent" && pick(who);
+  const row=pinned || pick(ywRecentPair(db)?.id || ywFirstPairId(db));
+  const fields=st(row?.fields,null);
+  if (!Array.isArray(fields)) return null;
+  const data=ywRecipient(fields), rel=ywRelOf(ctx,{data});
+  if (data.sandbox || rel.hidden || rel.unfriend || rel.blocked || rel.blockedMe) return null;
+  return {id:row.id,name:row.name,createdAt:Number(row.created_at)};
+}
+function ywHomePair(db,who) {
+  const best=ywRecentPair(db);
   if (best) best.conversationId=ywMainRow(db,best.id)?.id || best.conversationId;   // 最近聊的可能是頻道，主畫面點進去仍是主線
   let ch=who && who!=="recent" ? zA(db,who) : null;
   if (!ch || ch.kind==="npc") {
-    const id=best?.id || db.get("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official',created_at LIMIT 1")?.id;
+    const id=best?.id || ywFirstPairId(db);
     ch=id ? zA(db,id) : null;
   }
   if (!ch) return {character:null};
@@ -37554,7 +37684,7 @@ class UxA {
       const fast = t.ywFast && !t.model && !globalThis.__ywTtsSlow;
       a = await ywE(fast ? 1 : 0);
       // 只在服務明確拒絕此模型時換模型。逾時或網路錯誤可能已經完成計費。
-      if (fast && [400, 404, 422].includes(a.status) && !signal?.aborted && /model|voice.*support/i.test(await a.clone().text().catch(() => ""))) {
+      if (fast && [400, 404, 422].includes(a.status) && !a.headers.get("x-warmth-voice-error") && !signal?.aborted && /model|voice.*support/i.test(await a.clone().text().catch(() => ""))) {
         a.body?.cancel?.()?.catch?.(() => {});
         globalThis.__ywTtsSlow = 1;
         a = await ywE(0);
@@ -37571,6 +37701,7 @@ class UxA {
       throw new DOMException("語音已停止","AbortError");
     }
     if (!a.ok && i.elevenlabsKey === "warmth-official" && t.provider === "elevenlabs") {
+      a.body?.cancel().catch(()=>{});
       try { globalThis.YWOfficial?.voiceFail?.(a.status,a.headers.get("x-warmth-voice-error")); } catch {}
       return null;
     }
@@ -39446,34 +39577,54 @@ function ywMessageVisibility(conversation,visibleOnly,reader,channel,filter,day,
 
 // The inbox only needs three excerpts and whether to show “50+”. Keep
 // the ordered, permission-filtered rows inside this SQLite callback.
-function ywInboxPage(value,needle,remember) {
+// Fold each authorized transcript once. U+001F is a control with a
+// normalization boundary (also terminates contextual case mapping). An
+// embedded separator, an oversize marker or a malformed frame makes the
+// entire room fall back to the ordinary reader. Never trust a text offset
+// or an ID extracted from the body as a database position.
+function ywInboxPage(count,bodies,positions,needle,remember) {
+  if (!Number.isInteger(count) || count<0 || count>383) return null;
+  if (count===0) bodies="";
+  if (typeof bodies!=="string" || bodies.includes("\x02")) return null;
+  const source=count ? bodies.split("\x1f",count+1) : [];
+  if (source.length!==count) return null;
+  const text=ywSearchFold(bodies);
+  if (!needle || !text.includes(needle)) {
+    const format=globalThis.WarmthSearch?.blocks;
+    if (remember && format?.format===1 && format.addText) {
+      const bits=new Uint32Array(format.WORDS);
+      format.addText(bits,0,text);
+      return new Uint8Array(bits.buffer);
+    }
+    return '{"rows":[],"amount":0}';
+  }
+  const keys=positions.split(",",count+1);
+  const folded=text===bodies ? source : text.split("\x1f",count+1);
+  if (keys.length!==count || folded.length!==count) return null;
   const rows=[];
   let amount=0;
-  try {
-    const entries=JSON.parse(value);
-    for (const [id,sender,createdAt,line] of entries) {
-      if (typeof line!=="string" || line.includes("\0") || typeof id!=="string" || id.includes("\0")) return null;
-      if (!ywSearchFold(line).includes(needle)) continue;
-      if (amount<3) rows.push({id,sender,createdAt,...window.WarmthSearch.excerpt(line,needle)});
-      if (++amount===51) break;
+  for (let i=0;i<count;i++) {
+    if (!folded[i].includes(needle)) continue;
+    if (amount<3) {
+      const pos=Number(keys[i]);
+      if (!Number.isSafeInteger(pos)) return null;
+      rows.push({pos,...window.WarmthSearch.excerpt(source[i],needle)});
     }
-    if (!amount && remember) {
-      const proof=ywPreviewTest(entries.map(row=>row[3]).join("\n"),"");
-      if (proof instanceof Uint8Array) return proof;
-    }
-    return JSON.stringify({rows,amount});
-  } catch { return null; }
+    if (++amount===51) break;
+  }
+  return JSON.stringify({rows,amount});
 }
 
 // Read only while the inbox search field is in use. Store no queries or
 // original text. A normal search does not wait for this optional preparation.
-async function ywPrepareInbox(pairs,signal) {
+async function ywPrepareInbox(pairs,signal,next) {
   const ctx=globalThis.YWVecMemApp;
   if (!ctx?.db || ctx.cfg?.appPassword || !signal || signal.aborted || !Array.isArray(pairs) ||
       !pairs.length || pairs.length>32) return;
   const {db,current:authorized}=ywPreviewAccess(ctx,signal);
   const current=()=>authorized() && !document.hidden && !window.YWDevice?.privacy?.paused && !navigator.connection?.saveData &&
     document.activeElement?.contentDocument?.activeElement?.id==="wx-q" &&
+    !document.activeElement.contentDocument.activeElement.value &&
     !(navigator.deviceMemory<=2) && window.WarmthFluid?.policy?.preload===true;
   try {
     if (!current()) return;
@@ -39506,6 +39657,10 @@ async function ywPrepareInbox(pairs,signal) {
           directory:catalog.previewDirectory(db.raw,current)}});
       return;
     }
+    if (!current() || !catalog.prepareShort || pairs.length<3) return;
+    const roster=pairs.length===32 && Array.isArray(next) && next.length<=224 ? pairs.concat(next) : pairs;
+    await catalog.prepareShort({db,roster,initial:rooms,current,clock:()=>ctx.now().getTime(),
+      projection:ywMessageVisibility(null,true,null,{inbox:true,batch:true})});
   } catch { /* Unavailable or older modules never disable direct search. */ }
 }
 // Read-only drawer lookup. The caller supplies a bounded subset of direct
@@ -40729,13 +40884,17 @@ function ywNoteAssistant(e,h,engine){
   });
   return h.noteAssistant;
 }
+// The visitor log and the diary use the original os/demo-chars.js aliases.
+const ywLegacySlots={__proto__:null,'沈硯':'yan','江逾白':'bai','顧聞舟':'zhou'};
+function ywLegacyContactKey(ch) {
+  return ywLegacySlots[ch.name] || 'c'+String(ch.id).replace(/[^\w]/g,'').slice(-12);
+}
 // XI3：在自己的日記底下請 TA 留言、請 TA 寫一篇（os/notes/diary.mjs）。使用者每次親手選人、看過要送出的字才送；
 // 不帶聊天、記憶、背景，寫好也不進 TA 的記憶。who＝備忘錄裡的角色代號，跟 os/demo-chars.js 的 keyOf 一樣。
 function ywNoteDiary(e,h,engine){
   if(h.noteDiary)return h.noteDiary;
   const base=ywPrivateModelHost(e,h,'note-diary');
   const text=(s,n)=>typeof s==='string'?Array.from(s.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu,' ').trim()).slice(0,n).join(''):'';
-  const slot={'沈硯':'yan','江逾白':'bai','顧聞舟':'zhou'};
   const reader=ch=>{
     if(!ch || !/^[A-Za-z0-9_-]{1,96}$/.test(ch.id) || hg(ch.kind) || ch.data.sandbox || ywBlkOn(e,ch))return null;
     const rel=ywRelOf(e,ch);
@@ -40745,7 +40904,7 @@ function ywNoteDiary(e,h,engine){
     const sheet=ywPMSheet(ch);
     const style={姓名:name,自稱:text(sheet?.selfRef,16),稱呼對方:text(ch.data.speech?.callUser,30),個性:text(ch.data.persona,300),
       職業:text(ch.data.occupation,60),說話方式:text(ywGuestTone(ch.data),150),語氣:text(sheet?.speech,160),關係:ywKinOn(ch)?'家人':''};
-    const who=slot[ch.name]||'c'+String(ch.id).replace(/[^\w]/g,'').slice(-12);
+    const who=ywLegacyContactKey(ch);
     return {id:ch.id,name,who,key:base.hash(JSON.stringify([ch.id,ch.createdAt,style])),style};
   };
   h.noteDiary=engine.open({
@@ -43707,6 +43866,73 @@ function zUA(e) {
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
     const view=c.req.query("view");
+    if (view==="friend-cards") {
+      c.header("Cache-Control","private, no-store");
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟好友名單"},409);
+      const revision=[ywFileEpoch,A.db.raw.roleRevision].join(".");
+      const pictures=c.req.queries("avatar");
+      if (pictures) {
+        if (c.req.query("since")!==revision) return c.json({error:"名單已變更"},409);
+        if (!pictures.length || pictures.length>24) return c.json({error:"請分批讀取頭像"},400);
+        return c.json(A.db.all("SELECT id,avatar FROM characters WHERE kind<>'npc' AND id IN ("+
+          pictures.map(()=>"?").join(",")+")", ...pictures));
+      }
+      if (c.req.query("since")===revision) return c.json({revision,unchanged:true});
+      const entries=A.db.all(`SELECT id,name,CASE WHEN length(avatar)>0 THEN 1 ELSE 0 END AS picture,
+        CASE WHEN json_valid(data) THEN json_extract(data,'$.blocked.at','$.familyLock','$.relation') END AS fields
+        FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at`);
+      const rows=[],seen=new Set();
+      for (const {id,name,picture,fields} of entries) {
+        if (!id || !name) continue;
+        const key=ywLegacyContactKey({id,name});
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const [at,lock,label]=st(fields,[]);
+        const profile=ywKinFix(id,{familyLock:lock,relation:label});
+        const relation=profile.familyLock===true && !ywKinRelOk(label)?"家人":String(label||"").slice(0,16);
+        rows.push({id,name,data:{blocked:!!ywBlkN({at}),relation},deferred:!!picture});
+      }
+      return c.json({revision,rows});
+    }
+    if (view==="inbox") {
+      c.header("Cache-Control","private, no-store");
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟聊天列表"},409);
+      const raw=A.db.raw,revision=[ywFileEpoch,raw.roleRevision,raw.inboxRosterRevision].join(".");
+      if (c.req.query("since")===revision) return c.json({revision,unchanged:true});
+      // Main's room tools need the same role settings as the full endpoint,
+      // including NPCs with an existing direct chat. Never preload unrelated
+      // characters, story-only roles or members of group-only conversations.
+      const rows=A.db.all(`SELECT * FROM characters WHERE id IN (
+        SELECT CASE WHEN json_valid(members) THEN
+          CASE WHEN json_type(members)='array' AND json_array_length(members)=1
+            THEN json_extract(members,'$[0]') END END
+        FROM conversations WHERE type='direct'
+      ) ORDER BY pinned DESC,kind='official',created_at`).map(Q7)
+        .filter(ch=>!ch.data.rel?.hidden && !ch.data.rel?.unfriend);
+      return c.json({revision,rows});
+    }
+    if (view==="friend-index") {
+      c.header("Cache-Control","private, no-store");
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟我的頁面"},409);
+      const revision=[ywFileEpoch,A.db.raw.roleRevision].join(".");
+      if (c.req.query("since")===revision) return c.json({revision,unchanged:true});
+      // Same ordering as En(), same legacy aliases as WarmthChars.key().
+      // Visitors include past interactions with blocked characters. A duplicate
+      // key must not change the first entry's block state.
+      const rows=A.db.all(`SELECT id,name,CASE WHEN json_valid(data)
+          THEN json_quote(json_extract(data,'$.blocked.at')) END AS stamp
+        FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official', created_at`);
+      const keys=new Set();
+      let friends=0;
+      for (const row of rows) {
+        if (!row.id || !row.name) continue;
+        const key=ywLegacyContactKey(row);
+        if (keys.has(key)) continue;
+        keys.add(key);
+        if (!ywBlkN({at:st(row.stamp,null)})) friends++;
+      }
+      return c.json({revision,friends,keys:[...keys]});
+    }
     if (view==="voice") {
       c.header("Cache-Control","private, no-store");
       if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟聲音設定"},409);
@@ -43786,7 +44012,11 @@ function zUA(e) {
       if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新確認帳號"},409);
       return c.json(A.db.all("SELECT id,name FROM characters WHERE id=?",c.req.query("onlyId")));
     }
-    if (view==="labels") return c.json(A.db.all("SELECT id,name FROM characters ORDER BY pinned DESC,kind='official',created_at"));
+    if (view==="labels") {
+      c.header("Cache-Control","private, no-store");
+      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      return c.json(A.db.all("SELECT id,name FROM characters ORDER BY pinned DESC,kind='official',created_at"));
+    }
     if (view==="frames") return c.json(A.db.all(`SELECT id,name,avatar FROM characters
       WHERE id<>'' AND name<>'' ORDER BY pinned DESC, kind='official',created_at LIMIT 12`));
     if (view==="island") {
@@ -44702,6 +44932,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   i.get("/api/conversations/:id/excerpts",c=>ywToolHistory(A,c)),
   i.get("/api/conversations", (c) => {
     const view=c.req.query("view");
+    if(view==="labels"){
+      c.header("Cache-Control","private, no-store");
+      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      return c.json(p3(A.db,false,true));
+    }
     if(view==="group-cards" || view==="groups") return ywGroupInbox(A,c,view==="group-cards");
     return c.json(p3(A.db,c.req.query("latest")==="1"));
   }),
@@ -44924,9 +45159,23 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/characters/:id/wake", c=>ywWakeSettings(A,c)),
   i.post("/api/characters/:id/lock-review", c=>ywReviewBreak(A,c)),
   i.put("/api/characters/:id/wake", async c=>ywWakeSettings(A,c,await c.req.json())),
-  i.get("/api/proactive", (c) => c.json(c.req.query("view") === "count" ? ywInitCount(A) : ywInitView(A))), i.put("/api/proactive", async (c) => {
+  i.get("/api/proactive", (c) => {
+    c.header("Cache-Control","private, no-store");
+    const view=c.req.query("view");
+    if (view==="friend") {
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟好友設定"},409);
+      return c.json(ywInitFriend(A,c.req.query("actor")));
+    }
+    return c.json(view==="count" ? ywInitCount(A) : ywInitView(A));
+  }), i.put("/api/proactive", async (c) => {
+    const current=ywRoleRequest(A,c.req.raw), friend=c.req.query("view")==="friend", actor=c.req.query("actor");
+    c.header("Cache-Control","private, no-store");
     // 未知的模式或無效時段不得放寬權限。先檢查整份修改，再一起寫入。
     const E = await c.req.json().catch(()=>null);
+    if (!current()) return c.json({error:"請重新開啟主動聯絡設定"},409);
+    if (friend && (!actor || actor.length>512 || !Array.isArray(E?.chars) || E.chars.length!==1 ||
+        E.chars[0]?.id!==actor || Object.keys(E).length!==1))
+      return c.json({error:"請重新核對選擇的好友"},400);
     if (!E || typeof E!=="object" || Array.isArray(E) ||
         E.mode!==undefined && !["all","chatted","none"].includes(E.mode) ||
         E.aiChats!==undefined && typeof E.aiChats!=="boolean" ||
@@ -44976,7 +45225,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     });
     ywInitSweep(A);
     ywTpReview(A);
-    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(ywInitView(A));
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(friend ? ywInitFriend(A,actor) : ywInitView(A));
   }), i.get("/api/autonomy/pause", (c) => c.json(ywPauseView(A, c.req.query("usage") === "1"))), i.put("/api/autonomy/pause", async (c) => {
     // 一鍵暫停所有自主活動：{ paused: true|false }。回 { paused, at, sources, usage, changed, kept }（kept＝暫停期間你自己改過、恢復時照你改的那幾項）
     const E = await c.req.json().catch(()=>null);
@@ -45454,7 +45703,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = await c.req.json(), ywVo = E.voice && typeof E.voice === "object" && !Array.isArray(E.voice) ? E.voice : null, d = E.characterId ? zA(A.db, E.characterId) : null;
     if (!d && !ywVo) return c.body(null, 404);
     try {
-      const ywV0 = ywVo ? { ...(d ? d.data.voice : {}), ...ywVo } : d.data.voice, ywMd = ywTtsMood(t, E.text, ywV0), ywV = ywMd.voice, ywTx = ywTtsCut(ywMd.text), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV, { stream: E.stream === true && !E.align, signal: c.req.raw.signal });
+      const ywV0 = ywVo ? { ...(d ? d.data.voice : {}), ...ywVo } : d.data.voice, ywMd = ywTtsMood(t, E.text, ywV0), ywV = ywMd.voice, ywTx = ywTtsCut(ywMd.text), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV, c.req.raw.signal) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV, { stream: E.stream === true && !E.align, signal: c.req.raw.signal });
       if (f?.body) return new Response(f.body, { headers: { "content-type": f.mime, "cache-control": "no-store", "x-yw-tts-stream": "1" } });
       return ywAl ? c.json(ywAl) : f ? new Response(f.bytes || await ywSpeechCache.read(f.file,c.req.raw.signal), { headers: { "content-type": f.mime, "cache-control": "private, max-age=86400" } }) : c.body(null, 204);
     } catch (f) {
@@ -46671,7 +46920,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/characters/:id/lore", (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(StA(A, E)) : c.json({ error: "not found" }, 404);
-  }), i.get("/api/world-studio", c => c.json(A.db.getSetting("world.studio", {revision:0,books:[],budget:2048}))),
+  }), i.get("/api/world-studio", c => {
+    c.header("Cache-Control","private, no-store");
+    if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+    return c.json(A.db.getSetting("world.studio", {revision:0,books:[],budget:2048}));
+  }),
   i.get("/api/world-studio/hits", c => {
     const id = c.req.query("entry");
     const rows = A.db.getSetting("world.hits.v1",[]);
@@ -46741,7 +46994,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json(r, r.ok ? 200 : 500);
   }),
   i.put("/api/world-studio", async c => {
+    const current=ywRoleRequest(A,c.req.raw);
     const data = await c.req.json();
+    if (!current()) return c.json({error:"存檔已變更或暫時無法寫入，請先匯出備份。"},409);
     if (!Array.isArray(data?.books) || data.books.some(b => !Array.isArray(b?.entries)) || JSON.stringify(data).length > 8000000)
       return c.json({error:"世界書格式錯誤或容量過大"},400);
     if (data.revision !== A.db.getSetting("world.studio", {revision:0}).revision)

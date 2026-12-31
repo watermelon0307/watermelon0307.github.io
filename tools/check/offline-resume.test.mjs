@@ -13,7 +13,9 @@ const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILE
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
-for(const path of [...accountScripts,'os/vn-entry.js','os/lib/dc-runtime.js'])
+// Account styles and first-use gesture hints are checked before the main script.
+// Use the shipped files and their MIME types so the interruption reaches that script.
+for(const path of [...accountScripts,'yowen-id.css','os/vn-entry.js','os/lib/dc-runtime.js','os/tutorial.json'])
   chunks.set(path,await readFile(new URL('../../'+path,import.meta.url)));
 const scope='https://test.invalid/reader/', previous='yw-shell-before-resume';
 const app=scope+'index.app.js', root=scope+'index.html';
@@ -21,7 +23,7 @@ const old='"installed"', current='"retry"', replaced='"replaced"';
 function resource(url,tag=current,headers={},body='asset') {
   const path=new URL(url).pathname;
   const type=path.endsWith('.wasm')?'application/wasm':path.endsWith('.html')?'text/html':
-    path.endsWith('.css')?'text/css':'application/javascript; charset=utf-8';
+    path.endsWith('.css')?'text/css':path.endsWith('.json')?'application/json':'application/javascript; charset=utf-8';
   const file=new Response(body,{headers:{'Content-Type':type,...tag&&{ETag:tag},...headers}});
   return Object.defineProperties(file,{type:{value:'basic'},url:{value:url}});
 }
@@ -109,9 +111,11 @@ function fixture() {
     assert.notEqual(new URL(state.RETRY_URL).pathname,new URL(app).pathname);
     return bucket.get(state.RETRY_URL).headers.get('ETag');
   }
-  async function get(url,cache='default'){
+  async function get(url,cache='default',destination=''){
     const work=[];
-    const result=await state.asset({waitUntil(p){work.push(p);}},new Request(url,{cache}),new URL(url));
+    const req=new Request(url,{cache});
+    if (destination)Object.defineProperty(req,'destination',{value:destination});
+    const result=await state.asset({waitUntil(p){work.push(p);}},req,new URL(url));
     await Promise.all(work);
     return result;
   }
@@ -214,6 +218,21 @@ for(const filename of ['older-build','redirected','unreadable']) {
   await assert.rejects(t.get(path+'?v=unknown'),/offline/);
   await assert.rejects(t.get(path+'?account=other'),/offline/);
   console.log('✓ offline version aliases cannot read unrelated caches, other releases or arbitrary queries');
+}
+{
+  const t=fixture();
+  t.opts.offline=true;
+  for (const [path,kind] of [['os/fx.css','style'],['os/mcp-chat.js','script']]){
+    const url=scope+path;
+    // A cached copy belonging to another release is not a fallback.
+    t.stores.set('yw-shell-other',new Map([[url,resource(url)]]));
+    const response=await t.get(url,'default',kind);
+    assert.equal(response.status,503);
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+    assert.equal(await response.text(),'');
+    await assert.rejects(t.get(url),/offline/);
+  }
+  console.log('✓ offline styles and scripts report an explicit failure without changing fetch errors');
 }
 for (const [kind,headers,query] of [
   ['private',{'Cache-Control':'private'},''],

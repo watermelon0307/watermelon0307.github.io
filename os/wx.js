@@ -15,7 +15,7 @@
 
     // ---------- 小工具 ----------
     var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-    var okImg = function (u) { return typeof u === 'string' && /^(https?:|data:image\/|blob:|\/)/i.test(u.trim()) ? u.trim() : ''; };
+    var okImg = function (u) { if (W.portraitSource) return W.portraitSource(u); return typeof u === 'string' && /^(https?:|data:image\/|blob:|\/)/i.test(u.trim()) ? u.trim() : ''; };
     var svg = function (d, fill) { return '<svg class="' + (fill ? 'f' : 's') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
     var I = {
       back: 'M15 6l-6 6 6 6', addc: 'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20c.6-3.4 3.2-5.5 6.5-5.5 1.3 0 2.5.3 3.5.9M18 14v6M15 17h6', chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.4 3.5 5.4',
@@ -34,24 +34,49 @@
     function avatar(name, src, cls) {
       var s = okImg(src);
       name = faceOf[name] || name;
-      return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s ? ' data-fws="' + esc(s) + '"' : '') + '>' + (s ? '<img loading="lazy" alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
+      const local = W.portraitImage?.(s);
+      const pic = local || (s ? '<img loading="lazy" decoding="async" alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?'));
+      return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s && !local ? ' data-fws="' + esc(s) + '"' : '') + '>' + pic + '</span>';
     }
     // 頭像框：有裝備才載入畫框的程式；角色用名字對回 id
-    var wearIds = null;
+    var wearIds = null, retired = false;
+    // Resolve frames from the same authorized roster as the visible chat.
+    // Loading an equipped frame must not fetch a second directory.
+    function readWearIds() {
+      if (retired) return;
+      wearIds = Object.create(null);
+      for (const c of Object.values(inst.__live?.charOf || {})) {
+        if (c.name) wearIds[c.name] = c.id;
+      }
+      wearAll();
+    }
+    document.addEventListener('wos:chat-roster', () => { if (wearIds) readWearIds(); });
+    function wearOne(a) {
+      if (!window.FrameWear || !a) return;
+      const image = a.querySelector('img[data-wos-portrait]');
+      if (image && !image.hasAttribute('src')) return;
+      var n = a.getAttribute('data-fwn'), who = n && n === me.name ? 'me' : (wearIds && wearIds[n]) || null;
+      window.FrameWear.apply(a, who, { src: image?.src || a.getAttribute('data-fws') || '', live: a.classList.contains('md') && !!a.closest('.wx-prof') });
+    }
     function wear(el) {
       if (!window.FrameWear || !el) return;
-      Array.prototype.forEach.call(el.querySelectorAll('.av[data-fwn]'), function (a) {
-        var n = a.getAttribute('data-fwn'), who = n && n === me.name ? 'me' : (wearIds && wearIds[n]) || null;
-        window.FrameWear.apply(a, who, { src: a.getAttribute('data-fws') || '', live: a.classList.contains('md') && !!a.closest('.wx-prof') });
-      });
+      el.querySelectorAll('.av[data-fwn]').forEach(wearOne);
     }
+    layer.addEventListener('wos:photo', e => {
+      if (e.target.hasAttribute?.('data-wos-portrait')) wearOne(e.target.closest('.av[data-fwn]'));
+    });
+    layer.addEventListener('wos:portrait-removed', e => {
+      const av = e.target.closest?.('.av[data-fwn]');
+      if (av?.__fw) window.FrameWear?.clear(av);
+    });
     function wearAll() { Object.keys(panes).forEach(function (k) { wear(panes[k].firstChild); }); wear(sheet); }
     function initWear() {
       if (!W.loadFrames) return;
       W.loadFrames().then(function (ok) {
         if (!ok) return;
-        if (wearIds || !W.live) { wearAll(); return; }
-        W.api('/api/characters').then(function (l) { wearIds = {}; (Array.isArray(l) ? l : []).forEach(function (c) { if (c && c.name) wearIds[c.name] = c.id; }); wearAll(); }).catch(function () { wearAll(); });
+        if (retired) return;
+        if (!W.live) { wearAll(); return; }
+        readWearIds();
       });
     }
     initWear();
@@ -69,30 +94,45 @@
     // ---------- 資料 ----------
     // all＝true：連「不顯示」的也要（通訊錄、搜尋）；管理對話（wx-manage.js）負責藏起來的與置頂排前面
     var paintLists;
+    function recentLine(thread) {
+      if(thread)for(let i=thread.length-1;i>=0;i--) {
+        if(thread[i].from!=='sys')return thread[i];
+      }
+      return null;
+    }
+    // The long-press and swipe handlers need one row, including any
+    // local override. Do not map, sort and filter the entire roster.
+    function conversationAt(k,L,s,Q,entries,manual,now) {
+      var c = L.convOf[k], ch = L.charOf[k] || {}, th = (s.threads && s.threads[k]) || [], last = recentLine(th);
+      var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
+      var room = !!(c.settings && c.settings.branchOf), full = ch.name && room ? ch.name + ' · ' + c.title : ch.name;
+      // 備註、簽名、標為未讀（快捷中心 yw-quick-core.js）：只換列表上的字，頭像與頭像框照原名找
+      var seen = (s.unread && s.unread[k]) || 0;
+      if (Q && ch.id) {
+        var qc=entries[ch.id]||{}, rn=Q.nameOf(ch.id,ch.name,qc);
+        if (rn !== ch.name) full = room ? rn + ' · ' + c.title : rn;
+        if (qc.emoji && !room) full += ' ' + qc.emoji;
+        if (full !== ch.name) faceOf[full] = ch.name;
+        sig = Q.sigLine(ch.id,sig,{conv:c.id,now:now},qc);
+        if (!seen && manual && manual[c.id]) seen = 1;
+      }
+      if (ch.name && room) faceOf[full] = ch.name;
+      return { isGroup: c.type === 'group', room: room, key: k, id: c.id, name: full ? full : (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, chId: ch.id || '', last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: seen, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
+    }
+    function findConversation(k) {
+      const L=inst.__live;
+      if (!L?.convOf || !Object.prototype.hasOwnProperty.call(L.convOf,k)) return null;
+      var Q=window.YWQuick, entries=Q && Q.chars(), manual=Q && Q.local().un, now=Date.now();
+      return conversationAt(k,L,inst.state || {},Q,entries,manual,now);
+    }
     function convs(all) {
       var scope=all?'all':'visible';
       if(paintLists && paintLists[scope])return paintLists[scope].slice();
       var L = inst.__live, s = inst.state || {};
       if (!L) return [];
       var Q=window.YWQuick, entries=Q && Q.chars(), manual=Q && Q.local().un, now=Date.now();
-      var list = Object.keys(L.convOf).map(function (k) {
-        var c = L.convOf[k], ch = L.charOf[k] || {}, th = (s.threads && s.threads[k]) || [], last = null;
-        for (var i = th.length - 1; i >= 0; i--) if (th[i].from !== 'sys') { last = th[i]; break; }
-        var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
-        var room = !!(c.settings && c.settings.branchOf), full = ch.name && room ? ch.name + ' · ' + c.title : ch.name;
-        // 備註、簽名、標為未讀（快捷中心 yw-quick-core.js）：只換列表上的字，頭像與頭像框照原名找
-        var seen = (s.unread && s.unread[k]) || 0;
-        if (Q && ch.id) {
-          var qc=entries[ch.id]||{}, rn=Q.nameOf(ch.id,ch.name,qc);
-          if (rn !== ch.name) full = room ? rn + ' · ' + c.title : rn;
-          if (qc.emoji && !room) full += ' ' + qc.emoji;
-          if (full !== ch.name) faceOf[full] = ch.name;
-          sig = Q.sigLine(ch.id,sig,{conv:c.id,now:now},qc);
-          if (!seen && manual && manual[c.id]) seen = 1;
-        }
-        if (ch.name && room) faceOf[full] = ch.name;
-        return { isGroup: c.type === 'group', room: room, key: k, id: c.id, name: full ? full : (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, chId: ch.id || '', last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: seen, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
-      }).sort(function (a, b) { return b.ts - a.ts; });
+      var list = Object.keys(L.convOf).map(k=>conversationAt(k,L,s,Q,entries,manual,now))
+        .sort(function (a, b) { return b.ts - a.ts; });
       if(window.WXM)list=window.WXM.arrange(list,!!all);
       if(paintLists)paintLists[scope]=list.slice();
       return list;
@@ -272,14 +312,21 @@
           // message excerpts or read flags on focus.
           const live=inst.__live;
           if(!live?.convOf)return;
-          const rooms=Object.keys(live.convOf).filter(k=>{
+          let rooms=Object.keys(live.convOf).filter(k=>{
             const c=live.convOf[k];
             return c?.id && c.type==='direct' && c.members?.length===1 &&
               c.members[0] && c.members[0]===live.charOf?.[k]?.id;
-          }).map(k=>live.convOf[k]);
-          if(rooms.length>32)rooms.sort((a,b)=>(b.lastMessageAt||0)-(a.lastMessageAt||0));
-          if(rooms.length)await top.__yuwenLocal.prepareInbox(
-            rooms.slice(0,32).map(c=>[c.id,c.members[0]]),job.request.signal);
+          }).map(k=>{
+            const c=live.convOf[k],last=recentLine(inst.state?.threads?.[k]);
+            return {id:c.id,actor:c.members[0],pinned:c.pinned,ts:last?last.ts:Number(c.lastMessageAt)||0};
+          });
+          if(!rooms.length)return;
+          // Match convs(true) without changing hidden flags or retaining
+          // threads. Even a single pinned room can shift every hint key.
+          rooms.sort((a,b)=>b.ts-a.ts);
+          if(window.WXM?.pinFirst)rooms=window.WXM.pinFirst(rooms);
+          const pairs=rooms.slice(0,256).map(c=>[c.id,c.actor]);
+          await top.__yuwenLocal.prepareInbox(pairs.slice(0,32),job.request.signal,pairs.slice(32));
         }catch{ /* Searches work without prefetch. */ }
         finally{ if(preparation===job)preparation=undefined; }
       },240);
@@ -339,6 +386,7 @@
         liveSearch() && qOwner===W.draftOwner?.() && q.trim()===res.q;
     }
     function sameRoom(c) {
+      if(!c)return false;
       const room=inst.__live?.convOf?.[c.key];
       return room?.id===c.id && room.type==='direct' && room.members?.length===1 &&
         room.members[0]===c.chId;
@@ -392,18 +440,56 @@
       }
       await Promise.all([next(),next()]);
     }
+    const byNewest=(a,b)=>b[1].rows[0].ts-a[1].rows[0].ts;
+    function matchCount(entries) {
+      const count=entries.reduce((n,[,g])=>n+g.total,0);
+      return count+(entries.some(([,g])=>g.capped)?'+':'');
+    }
+    // The first matches may already be under a finger or have keyboard
+    // focus. If later batches did not change this page, settle in place.
+    // Otherwise let the ordinary render reconcile the new order or size.
+    function settlePreview(res) {
+      if(!res.grouped || !res.hits.size)return false;
+      const box=panes.inbox.querySelector('.wx-sres[aria-busy=true]');
+      const total=box?.querySelector('[data-wx-matches]'),loading=box?.querySelector('.wx-snote');
+      if(!total || !loading)return false;
+      const entries=[...res.hits].sort(byNewest);
+      const more=res.people.length>res.limit || entries.length>res.limit;
+      if(more!==!!box.querySelector('[data-wx=q-next]'))return false;
+      const groups=box.querySelectorAll('.wx-sgrp');
+      if(groups.length!==Math.min(entries.length,res.limit))return false;
+      for(let i=0;i<entries.length;i++){
+        const [key,group]=entries[i];
+        if(group.loading || !sameRoom(res.rooms.get(key)))return false;
+        if(i>=groups.length)continue;
+        const hits=groups[i].querySelectorAll('[data-wx=q-open]');
+        if(hits.length!==(group.expanded?group.rows.length:Math.min(group.rows.length,3)))return false;
+        for(let j=0;j<hits.length;j++){
+          if(hits[j].dataset.k!==key || hits[j].dataset.sid!==group.rows[j].sid)return false;
+        }
+      }
+      total.textContent=matchCount(entries);
+      box.setAttribute('aria-busy','false');
+      loading.remove();
+      delete lastSig.inbox;
+      return true;
+    }
     async function findMessages(res,list) {
       try{
+        let shown=false;
         if(res.grouped){
           for(let i=0;i<list.length;i+=32){
             await groupedSearch(res,list.slice(i,i+32));
             if(!currentQuery(res))return;
-            if(!i && list.length>32)paint(false);
+            if(!shown && res.hits.size && i+32<list.length) {
+              paint(false);
+              shown=true;
+            }
           }
         }else await legacySearch(res,list);
         if(!currentQuery(res))return;
         res.busy=false;
-        paint(true);
+        if(!shown || !settlePreview(res))paint(true);
         requestAnimationFrame(()=>{
           if(currentQuery(res))try { top.WarmthFluid?.note?.('search-inbox',performance.now()-res.started); } catch {}
         });
@@ -484,6 +570,57 @@
       }
       return res;
     }
+    function resultGroup(res,key,group,c) {
+      const preview=group.expanded?'':' data-preview="'+Math.min(4,group.total)+'"';
+      const rows=group.expanded?group.rows:group.rows.slice(0,3);
+      let h='<div class="wx-sgrp wx-glass"'+preview+'><div class="wx-sgh">'+avatar(c.name,c.avatar)+'<b>'+esc(c.name)+
+        '</b><small>'+searchLabel('matches',group.total+(group.capped?'+':''))+'</small></div>';
+      for(const row of rows){
+        const marker=window.WarmthSearch?.mark;
+        const match=marker?marker(row.text,res.q,esc):hl(snippet(row.text,res.q),res.q);
+        h+='<button type="button" class="wx-shit" data-wx="q-open" data-k="'+esc(key)+'" data-sid="'+esc(row.sid||'')+'">'+
+          '<span class="who">'+(row.from==='me'?searchLabel('me'):esc(c.name))+'</span><span class="tx">'+match+
+          '</span><small>'+esc(ago(row.ts))+'</small></button>';
+      }
+      if(group.total>3 && !group.expanded){
+        const label=group.capped?searchLabel('latest'):searchLabel('entire',group.total);
+        h+='<button type="button" class="wx-smore" data-wx="q-more" data-k="'+esc(key)+'"'+
+          (group.loading?' disabled aria-busy="true">'+searchLabel('busy'):('>'+label))+'</button>';
+      }else if(group.expanded)h+='<button type="button" class="wx-smore" data-wx="q-less" data-k="'+esc(key)+'">'+searchLabel('close')+'</button>';
+      return h+'</div>';
+    }
+    function moreResults(button,keyboard) {
+      const res=qRes;
+      if(!res || !currentQuery(res))return;
+      const start=res.limit,end=start+24;
+      const box=button.closest('.wx-sres[aria-busy=false]');
+      // No inserts into a reordered list. People, in-flight queries, and
+      // standalone transcripts use their regular reconciliation.
+      if(!res.grouped || res.busy || !box || res.people.length>start ||
+          box.querySelectorAll('.wx-sgrp').length!==start){
+        res.limit=end;paint(true);return;
+      }
+      const entries=[...res.hits].sort(byNewest);
+      const list=new Map(convs(true).map(c=>[c.key,c]));
+      if(entries.some(([key])=>!sameRoom(res.rooms.get(key)) ||
+          list.get(key)?.id!==res.rooms.get(key)?.id)){
+        stopSearch();scheduleSearch();return;
+      }
+      const template=document.createElement('template');
+      template.innerHTML=entries.slice(start,end).map(([key,group])=>
+        resultGroup(res,key,group,list.get(key))).join('');
+      const nodes=[...template.content.children],first=nodes[0]?.querySelector('[data-wx=q-open]');
+      if(!first)return;
+      const scroll=panes.inbox.firstChild,position=scroll.scrollTop;
+      res.limit=end;
+      button.before(template.content);
+      if(entries.length<=end)button.remove();
+      for(const node of nodes)wear(node);
+      delete lastSig.inbox;
+      scroll.scrollTop=position;
+      if(keyboard)first.focus({preventScroll:true});
+      if(LQ)LQ.after('inbox',scroll);
+    }
     function resultsHtml() {
       const res=qRes,list=new Map(convs(true).map(c=>[c.key,c]));
       const people=res.people.filter(p=>list.get(p.key)?.id===res.rooms.get(p.key)?.id);
@@ -495,29 +632,10 @@
           (p.why?hl(snippet(p.why,res.q),res.q):esc(c.sig||''))+'</small></span></button>';
       }).join('')+'</div></div>';
       const entries=[...res.hits].filter(([key])=>list.get(key)?.id===res.rooms.get(key)?.id);
-      entries.sort((a,b)=>b[1].rows[0].ts-a[1].rows[0].ts);
+      entries.sort(byNewest);
       if(entries.length){
-        const count=entries.reduce((n,[,g])=>n+g.total,0);
-        h+='<div class="wx-sh">'+searchLabel('history')+'<em>'+count+(entries.some(([,g])=>g.capped)?'+':'')+'</em></div>';
-        for(const [key,group] of entries.slice(0,res.limit)){
-          const c=list.get(key);
-          const rows=group.expanded?group.rows:group.rows.slice(0,3);
-          h+='<div class="wx-sgrp wx-glass"><div class="wx-sgh">'+avatar(c.name,c.avatar)+'<b>'+esc(c.name)+
-            '</b><small>'+searchLabel('matches',group.total+(group.capped?'+':''))+'</small></div>';
-          for(const row of rows){
-            const marker=window.WarmthSearch?.mark;
-            const match=marker?marker(row.text,res.q,esc):hl(snippet(row.text,res.q),res.q);
-            h+='<button type="button" class="wx-shit" data-wx="q-open" data-k="'+esc(key)+'" data-sid="'+esc(row.sid||'')+'">'+
-              '<span class="who">'+(row.from==='me'?searchLabel('me'):esc(c.name))+'</span><span class="tx">'+match+
-              '</span><small>'+esc(ago(row.ts))+'</small></button>';
-          }
-          if(group.total>3 && !group.expanded){
-            const label=group.capped?searchLabel('latest'):searchLabel('entire',group.total);
-            h+='<button type="button" class="wx-smore" data-wx="q-more" data-k="'+esc(key)+'"'+
-              (group.loading?' disabled aria-busy="true">'+searchLabel('busy'):('>'+label))+'</button>';
-          }else if(group.expanded)h+='<button type="button" class="wx-smore" data-wx="q-less" data-k="'+esc(key)+'">'+searchLabel('close')+'</button>';
-          h+='</div>';
-        }
+        h+='<div class="wx-sh">'+searchLabel('history')+'<em data-wx-matches>'+matchCount(entries)+'</em></div>';
+        for(const [key,group] of entries.slice(0,res.limit))h+=resultGroup(res,key,group,list.get(key));
       }
       if(people.length>res.limit || entries.length>res.limit)
         h+='<button type="button" class="wx-smore" data-wx="q-next">'+searchLabel('more')+'</button>';
@@ -554,9 +672,9 @@
     function label(c) { return friends ? friends.label(c) : ''; }
     var filter = 'all', tab = 'inbox', statusEdit = false;
     function heroHtml(c) {
-      var p = preview(c), img = okImg(c.avatar);
+      var p = preview(c), img = okImg(c.avatar), local = W.portraitFill?.(img);
       return '<button type="button" class="wx-hero" data-wx="open" data-k="' + esc(c.key) + '" aria-label="打開和 ' + esc(c.name) + ' 的聊天">' +
-        '<span class="bg' + (img ? '' : ' none') + '"' + (img ? ' style="background-image:url(\'' + esc(img).replace(/'/g, '%27') + '\')"' : '') + '></span>' +
+        '<span class="bg' + (img ? '' : ' none') + '"' + (local ? ' style="background:' + local + '"' : img ? ' style="background-image:url(\'' + esc(img).replace(/'/g, '%27') + '\')"' : '') + '></span>' +
         (c.unread ? '<span class="n">' + c.unread + '</span>' : '') +
         '<span class="in"><span class="chip">當前</span><span><h2>' + svg(I.plane, true) + esc(c.name) + '</h2><p>' + esc(p.t) + '</p></span></span></button>';
     }
@@ -1065,6 +1183,9 @@
           W.chatAngel?.(head);
           wear(head);
         }
+        // A virtualized inbox can update its slots even when the shell
+        // markup is identical. Check for capture before either draw path.
+        if (window.WXM?.kit?.holdPaint?.(body, lastSig.inbox !== bh)) return;
         if (!force && lastSig.inbox === bh) { friends?.draw(true); return; }
         lastSig.inbox = bh;
         var fa0 = document.activeElement, fs0 = '';
@@ -1143,7 +1264,7 @@
         panes[tab].style.setProperty('--wx-from', (-dir * 28) + 'px');
       }
       var changed = k !== tab;
-      if(changed && tab==='inbox'){cancelComposition();stopSearch();}
+      if(changed && tab==='inbox'){window.WXM?.kit?.cancelSwipe?.();cancelComposition();stopSearch();}
       tab = k;
       if(changed && tab==='inbox')resumeSearch();
       if (liq) liq.set(to < 0 ? 0 : to);
@@ -1234,7 +1355,7 @@
         const group=qRes?.hits.get(b.dataset.k);
         if(group){group.expanded=false;paint(true);}
       }
-      else if (a === 'q-next' && qRes) {qRes.limit+=24;paint(true);}
+      else if (a === 'q-next') moreResults(b,e.detail===0);
       else if (a === 'q-retry') { stopSearch(); scheduleSearch(); }
       else if (a === 'q-clear') { cancelComposition(); var qi = panes.inbox.querySelector('#wx-q'); if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); } }
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
@@ -1354,7 +1475,7 @@
       var c = (inst.state || {}).view === 'chat';
       if (c === chatOn) return;
       chatOn = c; clearTimeout(chatT);
-      if(c){cancelComposition();stopSearch();}
+      if(c){window.WXM?.kit?.cancelSwipe?.();cancelComposition();stopSearch();}
       else { ++opening;resumeSearch(); }
       if (c) { layer.classList.add('wx-chatting'); chatT = setTimeout(function () { if (chatOn) layer.classList.add('wx-chat'); }, 560); }
       else { layer.classList.remove('wx-chat', 'wx-chatting'); if (MOVE) { panes[tab].firstChild.classList.add('wx-back'); setTimeout(function () { panes[tab].firstChild.classList.remove('wx-back'); }, 620); } }
@@ -1365,10 +1486,22 @@
       committed();
       return out;
     };
-    W.onOwnerChange?.(()=>{++opening;stopSearch(true);});
+    W.onOwnerChange?.(()=>{
+      window.WXM?.kit?.cancelSwipe?.();
+      retired = true;
+      foreground = false;
+      wearIds = null;
+      ++opening;
+      stopSearch(true);
+      // The next login constructs a new frame. Mask the former account while
+      // its last write is settling, without clearing drafts or their backup.
+      layer.inert = true;
+      layer.setAttribute('aria-hidden','true');
+      layer.style.setProperty('display','none','important');
+    });
     W.onVisibility(function(show){
-      foreground=show;
-      if(!show){
+      foreground=show && !retired;
+      if(!foreground){
         ++opening;
         cancelComposition();
         stopSearch(W.isCurrentProfile?.()===false);
@@ -1409,7 +1542,7 @@
     });
     if (LQ && LQ.on() && window.WXL.get().chat) { var Lk0 = (inst.state || {}).look || {}; if (Lk0.pk !== 'wxt_lq') chatApply('lq', false); }
     // 管理對話（wx-manage.js）：長按或左滑一段聊天 → 置頂、標為已讀、不顯示、刪除聊天
-    if (window.WXM) window.WXM.attach({ inst: inst, W: W, layer: layer, panes: panes, convs: convs, paint: paint, esc: esc, avatar: avatar, LQ: function () { return LQ; } });
+    if (window.WXM) window.WXM.attach({ findConversation, inst: inst, W: W, layer: layer, panes: panes, convs: convs, paint: paint, esc: esc, avatar: avatar, LQ: function () { return LQ; } });
     var WCS = window.WCS || null;
     if (WCS) {
       CS = WCS.attach({

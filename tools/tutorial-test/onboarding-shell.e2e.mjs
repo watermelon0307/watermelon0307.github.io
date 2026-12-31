@@ -78,6 +78,25 @@ try {
   await frame().locator('[data-wx-tab=hub]:visible,[data-wos-tab=hub]:visible').first().click()
   await spot(3)
   assert.equal((await state()).records['role.center'].status, 'COMPLETED')
+  // Room refreshes and pointer motion can arrive together. The guide
+  // must not replace an unchanged title and answer once per frame.
+  const changes = await live.evaluate(async panel=>{
+    const doc=document.querySelector('.wos-win.top.ready iframe').contentDocument
+    const titles=[...panel.querySelectorAll('section>strong,section>div')]
+    const measured={labels:titles.length,changes:0}
+    const observer=new MutationObserver(entries=>{measured.changes+=entries.length})
+    for(const el of titles)observer.observe(el,{subtree:true,childList:true,characterData:true})
+    try{
+      for(let i=0;i<12;i++){
+        doc.dispatchEvent(new Event('scroll'))
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise(requestAnimationFrame)
+    } finally { observer.disconnect() }
+    return measured
+  })
+  console.log('Live tour updates',changes)
+  assert.deepEqual(changes,{labels:2,changes:0})
   const shortcut = live.getByRole('button', { name: '建立角色' })
   if (await shortcut.isVisible()) await shortcut.click()
   else await frame().locator('[data-a=create]:visible').first().click()

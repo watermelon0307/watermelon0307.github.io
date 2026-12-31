@@ -92,10 +92,27 @@ try{
   await until(()=>f.locator('[data-c="more"]').count(),'停下來等你',20000); await page.waitForTimeout(2800); assert.equal(await ev(()=>T.calls.length),2,'自動輪數用完就停');
   let rows=await ev(()=>T.rows()); assert.equal(mine(rows).length,5); assert.ok(mine(rows).every(m=>m.meta.gcall===rows.find(x=>x.meta.gcall).meta.gcall)); await shot('06-waiting-phone-day');
   assert.deepEqual([...new Set((await ev(()=>T.tts)).map(x=>x.characterId))].sort(),['a','b','c','d'],'用每位角色自己的聲音，換沒說話的人');
+  const voices=await ev(()=>T.tts.map(x=>x.characterId))
+  console.log('TTS requests for four group lines',voices);
+  assert.equal(voices.length,4,'每句只合成一次，預備好的下一句直接播放');
   step('一輪上限、自己的聲音、自動輪數用完就停');
 
   // ── 插話：立刻停、還沒說的不算數、正在寫的也停 ──
-  await ev(()=>{T.secs=6;}); await speakUp('再多說一點'); await until(()=>ev(()=>T.calls.length===3),'第三輪'); await until(()=>f.locator('.gc-tile.s-on:not(.me)').count(),'說話中'); await page.waitForTimeout(1500);
+  await ev(()=>{
+    T.secs=6;
+    // Local speech starts before the first audio frame reaches the ear.
+    const say=YWVoiceOut.speak;
+    YWVoiceOut.speak=o=>{
+      YWVoiceOut.speak=say;
+      T.mic.state('speaking','cloud');
+      return say({...o,onplayer(el){T.ear=el;o.onplayer(el);},onstart(){o.onstart();T.paused=T.ear.paused;}});
+    };
+  });
+  await speakUp('再多說一點'); await until(()=>ev(()=>T.calls.length===3),'第三輪'); await until(()=>f.locator('.gc-tile.s-on:not(.me)').count(),'說話中'); await page.waitForTimeout(1500);
+  await until(()=>ev(()=>typeof T.paused==='boolean'),'開始朗讀');
+  assert.ok(await ev(()=>T.paused&&T.ear.paused),'載入途中開始說話，第一個音框即暫停');
+  await ev(()=>{T.mic.interim('');T.mic.state('listening','cloud');});
+  await until(()=>ev(()=>T.ear.currentTime>1.2),'重新接著朗讀');
   const n0=await ev(()=>T.rows().length); await ev(()=>{T.secs=.8;}); await speakUp('等一下，我先說'); await until(()=>ev(()=>T.calls.length===4),'插話後的新一輪');
   rows=await ev(()=>T.rows()); const half=rows.find(m=>m.meta.cut); assert.ok(half&&/——$/.test(half.content),'說到一半的只留聽到的部分'); assert.equal(rows.filter(m=>m.sender==='user').at(-1).content,'等一下，我先說');
   assert.equal(rows.slice(0,rows.findIndex(m=>m.content==='等一下，我先說')).length,n0-1,'還沒說的那句拿掉'); assert.match(await ev(()=>T.calls[3].text),/說到一半，被打斷|被打斷/);

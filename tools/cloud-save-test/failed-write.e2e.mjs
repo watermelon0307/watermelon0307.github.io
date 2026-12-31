@@ -163,6 +163,11 @@ try{
     },{payload:bundle.files[dbKey],quota});
     assert.ok(report.export.valid&&report.export.current&&report.export.dirty&&report.export.search,JSON.stringify(report.export));
     assert.ok(report.export.during.failed,'匯出不能清除本機寫入失敗狀態');
+    // The failed commit can reject synchronously while IndexedDB queues
+    // its abort event. Wait for the independent transaction evidence, as
+    // for the first failure. A missing retry or export attempt still fails.
+    await page.waitForFunction(()=>window.blocked>=3,null,{timeout:5000});
+    Object.assign(report.export,await page.evaluate(()=>({blocked,failures})));
     assert.ok(report.export.blocked>=3);
     if(quota)assert.ok(report.export.payloadMatches&&report.export.failures.every(x=>x==='QuotaExceededError'));
     assert.equal(report.downloads,1);

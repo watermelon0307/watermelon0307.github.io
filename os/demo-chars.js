@@ -16,7 +16,7 @@
   if (!W || window.__demoChars) return;
   window.__demoChars = true;
 
-  var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
+  var SLOT = { __proto__: null, '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
   var TPL3 = ['yan', 'bai', 'zhou'];
   function keyOf(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
   function lastChar(name) { var a = Array.from(String(name || '？')); return a[a.length - 1] || '？'; }

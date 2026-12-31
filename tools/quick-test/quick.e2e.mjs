@@ -54,7 +54,9 @@ try {
   await say('/tools'); await until(() => page.evaluate(() => YWQuick.sheets().length), '快捷中心'); await shut(page); assert.equal(await cnt(), c0, '指令不會變成訊息');
   await say('/save 初雪'); await until(async () => m.evaluate(() => Object.values(WOS.instance().__live.convOf).some((c) => c.title === '初雪' && c.settings?.branchOf)), '存檔'); assert.equal(await m.evaluate(() => WOS.instance().state.who), A.key, '人還在原本的對話');
   await m.evaluate(() => YWQuickChat.run('ghost')); await sleep(300); await tap(m, '[data-q="s"][data-v="on"]'); await until(() => m.evaluate((k) => WOS.instance().__live.convOf[k].settings.quiet === true, A.key), '本次不記憶');
-  await m.evaluate((k) => { const i = WOS.instance(), t = i.state.threads; i.setState({ threads: { ...t, [k]: t[k].concat({ id: 'long1', from: 'npc', text: '字'.repeat(1200), ts: Date.now() }) } }); }, A.key); await sleep(400);
+  await m.evaluate((k) => { const i = WOS.instance(), t = i.state.threads; i.setState({ threads: { ...t, [k]: t[k].concat({ id: 'long1', from: 'npc', text: '字'.repeat(1200), ts: Date.now() }) } }); }, A.key);
+  // Thread commit and the fold pass run in separate frames.
+  await m.locator('[data-xmid="long1"][data-yq-fold]').waitFor({ state: 'attached', timeout: 6000 });
   assert.equal(await m.locator('[data-xmid="long1"][data-yq-fold]').count(), 1); await m.locator('[data-xmid="long1"]').click(); assert.equal(await m.locator('[data-xmid="long1"][data-yq-fold]').count(), 0); await sleep(300);
   ok('斜線指令（中英文）、存檔、本次不記憶、長文摺疊');
 

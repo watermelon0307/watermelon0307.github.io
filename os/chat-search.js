@@ -75,7 +75,12 @@
   const blocks=Object.freeze({format:1, BLOCK, WORDS, pair, triple, exclusions, addText, missesPage});
   let segmenter;
   function fold(value) {
-    return String(value ?? '').normalize('NFKC').toLowerCase()
+    const text=String(value ?? '');
+    // An already folded page only needs one check. Never skip combining
+    // marks, compatibility ideographs, kana or case-sensitive text.
+    if (text.length>=512 && !/[^\x00-\x40\x5b-\x7f\u3001\u3002\u3008-\u3011\u3400-\u4dbf\u4e00-\u9fff]/.test(text))
+      return text;
+    return text.normalize('NFKC').toLowerCase()
       .replace(/[ァ-ヶヽヾ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
   }
   function mark(value, query, escape) {

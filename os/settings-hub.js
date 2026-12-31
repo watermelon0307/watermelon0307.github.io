@@ -331,7 +331,7 @@
         if (!loading[k]) loading[k] = LOAD[k]().then((x) => retired ? null : (mods[k] = x.mount(el, ctx)));
         try { m = await loading[k]; } catch (e) { loading[k] = null; console.error('[我的]', e); el.textContent = ''; W.toast(T('fluid.error', '無法載入，請再試一次')); return; }
       }
-      if (!retired && turn === paneTurn && now() === k && m.show) m.show(part || '');
+      if (!retired && turn === paneTurn && now() === k && m.show) m.show(part === null ? null : part || '');
     }
     const now = () => cat || (wide ? 'profile' : '');
     const motion=window.WarmthMotion;
@@ -419,6 +419,11 @@
     const shell = (fn) => { try { if (W.host && W.host[fn]) { W.host[fn](); return; } } catch (e) { /* 單獨開這一頁 */ } W.toast(t('me.shell')); };
     hub = H.build({
       hub: hubEl, open, query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev'),
+      onVisitors: () => { if (now() === 'profile') mods.profile?.refreshContacts?.(); },
+      onRoster: () => {
+        rows.initpolicy.load();
+        mods[now()]?.refreshContacts?.();
+      },
       onSavedCount: (n) => say(rows.fav, n ? t('me.r.fav.n', { n }) : T('set.fav.sub', '收藏喜歡的聊天記錄，之後慢慢回味'))
     });
 
@@ -429,7 +434,7 @@
       rows.initpolicy.load();
       prepare(now());
       // home/link 已經處理了首次顯示；只在從子頁回來時更新保留的欄位。
-      if (keepPane && mods[now()]) pane(now());
+      if (keepPane && mods[now()]) pane(now(), null);
     }
 
     // 版本：App 裡是真的網頁版本＋App 第幾版（yw-diag.js）
@@ -512,8 +517,6 @@
       if (!link(intent())) link(entry);
       reload(false);
     });
-    // 別的地方改了主動找你或角色名單：這一頁開著也跟著換
-    try { if (W.on) W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || ev.scope === 'all' || ev.scope === 'characters')) { rows.initpolicy.load(); hub.load(); } }); } catch (e) { /* 略過 */ }
     document.addEventListener('wos:uncovered', () => {
       rows.localdraft.invalidate();
       pending.add('companion');

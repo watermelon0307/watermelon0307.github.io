@@ -62,7 +62,18 @@ const ui = {
   sheet: $('#sheet'), toast: $('#toast'), desk: $('#desktop'), replay: $('#replay'), list: $('#cardList'),
 };
 if (Q.get('hud') === '0') ui.hud.style.display = 'none';
-function setState(s) { if (app.dataset.state !== s) app.dataset.state = s; }
+let clockTimer;
+function updateClock() {
+  clearTimeout(clockTimer);
+  if (document.hidden || app.dataset.state === 'desktop') return;
+  paintClock();
+  clockTimer = setTimeout(updateClock, 1000 - Date.now() % 1000);
+}
+function setState(s) {
+  if (app.dataset.state === s) return;
+  app.dataset.state = s;
+  if (s === 'desktop') clearTimeout(clockTimer);
+}
 function ctl(on) { ui.top.classList.toggle('on', on); app.classList.toggle('ctl', on); }
 let toastT = 0;
 function toast(msg, ms = 2600) {
@@ -122,25 +133,17 @@ function paintDays() {
 }
 async function loadWho() {
   if (!host || !host.fetch) { paintDays(); return; }
-  const j = (r) => (r && r.ok ? r.json() : null);
   try {
-    const [chars, convs] = await Promise.all([host.fetch('/api/characters').then(j).catch(() => null), host.fetch('/api/conversations').then(j).catch(() => null)]);
-    const list = (Array.isArray(chars) ? chars : []).filter((c) => c && c.kind !== 'npc');
-    if (!list.length) { who = null; paintDays(); return; }
-    const cfg = getJ('warmth.home.duo.cfg') || {};
-    let c = null;
-    if (cfg.who && cfg.who !== 'recent') c = list.find((x) => String(x.id) === String(cfg.who)) || null;
-    if (!c) {
-      const cs = (Array.isArray(convs) ? convs : (convs && convs.conversations) || []).filter((v) => v && (v.type === 'direct' || !v.type) && v.characterId != null);
-      cs.sort((a, b) => (Date.parse(b.updatedAt || b.lastAt || 0) || 0) - (Date.parse(a.updatedAt || a.lastAt || 0) || 0));
-      const last = cs[0];
-      if (last) c = list.find((x) => String(x.id) === String(last.characterId)) || null;
-    }
-    c = c || list[0];
+    const response = await host.fetch('/api/home/summary?view=encounter');
+    const c = response?.ok ? (await response.json())?.character : null;
+    if (app.dataset.state === 'desktop' || window.YWIdn?.isCurrent?.() === false) return;
+    if (!c) { who = null; paintDays(); return; }
     let t = NaN, together = false;
     try { t = parseDay(LS && LS.getItem('warmth.together.' + c.id)); } catch (e) { t = NaN; }
     if (!isNaN(t)) together = true;
-    else t = Date.parse(c.createdAt || c.created_at || '');
+    // The local API returns milliseconds. Date.parse coerces a numeric
+    // timestamp to a long string, which is not an ISO date.
+    else t = Number.isFinite(c.createdAt) && c.createdAt > 0 ? c.createdAt : NaN;
     const n = isNaN(t) ? 0 : dayNo(t);
     who = { name: String(c.name || 'TA').slice(0, 16), n, together };
     ui.line.textContent = who.name + ' 在水晶裡等你說話';
@@ -418,9 +421,15 @@ async function boot() {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureBox).catch(() => {});
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); });
   cv.addEventListener('webglcontextrestored', () => location.reload());
-  paintClock(); setInterval(paintClock, 1000);
-  paintDays(); loadWho();
-  paintWelcome();
+  // The wallpaper never shows the welcome card, relationship or clock.
+  if (mode !== 'desktop') {
+    document.addEventListener('visibilitychange', updateClock);
+    window.addEventListener('pagehide', () => clearTimeout(clockTimer));
+    window.addEventListener('pageshow', updateClock);
+    updateClock();
+    paintDays(); loadWho();
+    paintWelcome();
+  }
   if (mode === 'desktop') {
     // 當手機桌布：外殼先放靜態桌布（dream-wall/amethyst.webp，就是場景第 9.7 秒的那一格），場景畫出來後才淡掉換成會動的；
     // 所以一開始就直接就位、時間也撥到同一刻，換過去的那一下看不出接縫（不會先暗一下再亮起來）

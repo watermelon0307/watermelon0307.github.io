@@ -180,14 +180,24 @@ export async function inbox(page,frame,baseline){
   });
   assert.deepEqual(checks,{code:200,ids:[1,2,3,4,5].map(i=>'grouped_'+i),valid:true,clean:true,unchanged:true,invalid:Array(8).fill(400)});
   await (await import('./search-inbox-small.mjs')).compareSmallRooms(page);
+  // Reopen an imported row through the actual result and bubble. A byte
+  // count bug used to hide the suffix even when SQLite still held it.
+  await page.evaluate(async()=>{
+    YWVecMemApp.db.run("UPDATE messages SET content='保留開頭'||char(0)||content WHERE id='read_7_38'");
+    await __yuwenLocal.flush();
+  });
   await input.fill('第 7 間 · 38 號');await input.press('Enter');
   const hit=frame.locator('[data-wx=q-open][data-sid=read_7_38]');
+  assert.match(await hit.textContent(),/第 7 間 · 38 號/);
   await hit.click();
   await frame.waitForFunction(()=>{
     const inst=WOS.instance(),row=inst.state.threads?.[inst.state.who]?.find(row=>row.sid==='read_7_38');
     return inst.__viewingConv?.()==='room_7' && row && !!document.querySelector('[data-xmid="'+CSS.escape(row.id)+'"]');
   },null,{timeout:15000});
   assert.equal(await frame.locator('.wx-sres').count(),0);
+  const bubble=frame.locator('#msglist .xp-bub[data-xmid]').filter({hasText:'保留開頭'}).first();
+  await bubble.waitFor({state:'visible'});
+  assert.match(await bubble.textContent(),/第 7 間 · 38 號訊息/);
   console.log('✓ inbox grouped reads, IME, cancellation, retry, no private metadata, read-only access and exact older message');
   return result;
 }
@@ -200,7 +210,7 @@ export async function inboxMany(page,frame){
   const result=await frame.evaluate(async()=>{
     const field=document.getElementById('wx-q'),root=WOS.root(),api=WOS.api;
     const batches=[],limits=[],labels=[];
-    let defer,paused,returned,withhold;
+    let defer,paused,returned,withhold,firstButton,laterRoom,checkLate;
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     const until=async(test,why)=>{
       const end=performance.now()+15000;
@@ -223,6 +233,15 @@ export async function inboxMany(page,frame){
       const size=options.body.rooms.length;
       if(!size||size>32||options.body.v!==2)throw Error('Not a limited read');
       batches.push(size);
+      if(batches.length===2){
+        laterRoom=options.body.rooms[0][0].replace('room_','');
+        firstButton=root.querySelector('.wx-sres [data-wx=q-open]');
+        firstButton?.focus({preventScroll:true});
+      }
+      if(checkLate && size<32){
+        const first=root.querySelector('.wx-sres [data-wx=q-open]');
+        checkLate=first?.dataset.sid==='read_'+laterRoom+'_42' && !settled()?'shown':'missing';
+      }
       const data=await api(path,options);
       if(data.groups.some(g=>g.hits.length>3))throw Error('Too many excerpts returned');
       if(defer){paused=options.signal;defer=false;await withhold;}
@@ -231,10 +250,33 @@ export async function inboxMany(page,frame){
     try{
       enter('第');
       await until(()=>settled()&&groups().length===24&&next(),'First page');
+      if(!firstButton || firstButton!==root.querySelector('.wx-sres [data-wx=q-open]'))
+        throw Error('Replaced identical visible results');
+      if(root.querySelector('[data-wx-matches]')?.textContent!=='3500+')
+        throw Error('Final match count');
       limits.push(groups().length);
+      next().focus({preventScroll:true});
       next().click();limits.push(groups().length);
+      if(document.activeElement!==groups()[24]?.querySelector('[data-wx=q-open]'))throw Error('Keyboard paging lost focus');
       next().click();limits.push(groups().length);
       if(next())throw Error('Extra result page');
+      const last=groups()[69].querySelector('[data-wx=q-open]');
+      if(!last || !last.querySelector('mark'))throw Error('Lost last match');
+      // Scroll a real skipped card into view, not just its placeholder.
+      const viewport=last.closest('.wx-scroll');
+      const reveal=async el=>{
+        el.scrollIntoView({block:'center',behavior:'instant'});
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        el.scrollIntoView({block:'nearest',behavior:'instant'});
+        await new Promise(r=>requestAnimationFrame(r));
+        const b=el.getBoundingClientRect(),v=viewport.getBoundingClientRect();
+        if(b.height<10||b.width<10||b.top>v.bottom||b.bottom<v.top)throw Error('Unreachable card');
+      };
+      await reveal(last);
+      if(viewport.scrollTop<100 || groups()[0].querySelector('[data-wx=q-open]')!==firstButton)
+        throw Error('Paging replaced earlier matches');
+      await reveal(firstButton);
+      viewport.scrollTop=0;
       const slots=batches.slice();
       if(!slots.every((size,i)=>i>=2||size===32)||slots.length!==3)
         throw Error('Expected exactly three bounded requests, got '+slots.join(','));
@@ -245,6 +287,11 @@ export async function inboxMany(page,frame){
       enter('');
       returned();await wait(150);
       if(!paused.aborted||batches.length!==4||groups().length)throw Error('Excess work after cancellation');
+      checkLate=true;
+      enter('第 '+laterRoom+' 間 · 42 號');
+      await until(()=>settled()&&groups().length===1,'Later batch');
+      if(checkLate!=='shown')throw Error('Did not show first available hits');
+      checkLate=false;
       for(const code of langs){
         WarmthI18n.setLang(code);
         enter('不存在的結果'+code);

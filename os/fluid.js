@@ -28,7 +28,10 @@
     softwareOnly=!!value;
     apply();
   }
-  let reducedApplied;
+  // A quiet frame sample can restore ordinary UI effects, but it measures
+  // the desktop *without* the heavy scene. Never use it as proof that a
+  // 3D wallpaper can be started again in the same document.
+  let reducedApplied, pauseAutoWall=false;
   function apply() {
     reducedApplied = reduced.matches;
     const low = !!window.YWPreferences?.low();
@@ -46,6 +49,7 @@
       light:!!(limited || adaptive || config.mode === 'fast'),
       speed:config.mode === 'fast' ? .62 : 1,
       adaptive:!!adaptive, software:softwareOnly,
+      pauseAutoWall:pauseAutoWall && config.mode==='balanced',
       lowQuality:!!(limited || adaptive),
       limited:!!(low || critical || adaptive || dataSaver || reduced.matches || config.lowMemory)
     });
@@ -407,7 +411,7 @@
     return out;
   }
   let raf=null, start=null, prev=null, last=-Infinity, requested=0;
-  let count=0, missed=0, stalls=0, opening=false;
+  let count=0, missed=0, stalls=0, opening=false, homeDue=false;
   function stop() {
     // A frame request can have ID zero, including after a counter wrap.
     if (raf!==null) cancelAnimationFrame(raf);
@@ -417,7 +421,8 @@
   }
   function frame(now) {
     raf=null;
-    if (document.hidden || opening && config.mode!=='balanced') return stop();
+    if (document.hidden) return suspend();
+    if (opening && config.mode!=='balanced') return stop();
     if (start===null) start=now;
     // A visible home can be too slow to reach eight frames at all. The
     // first paint can corroborate another stall, but it is not a frame
@@ -447,7 +452,11 @@
       }
     }
     stop();
-    if (slow!==was && config.mode==='balanced') apply();
+    if (slow!==was && config.mode==='balanced') {
+      if (slow) pauseAutoWall=true;
+      apply();
+    }
+    checkHome();
   }
   function beginSample(force,home) {
     // A navigation can arrive in the frame before the media-query change event.
@@ -463,11 +472,25 @@
     raf=requestAnimationFrame(frame);
   }
   function sample(force=false) { beginSample(force,false); }
+  // A hidden tab or early deep link must not consume the only opening
+  // check. Queue just that one probe behind navigation. Discard partial
+  // intervals on suspension so offscreen time can never count as jank.
+  function suspend() {
+    if (opening) homeDue=true;
+    stop();
+  }
+  function checkHome() {
+    if (!homeDue || document.hidden || raf!==null) return;
+    homeDue=false;
+    if (config.mode==='balanced' && !policy.limited) beginSample(true,true);
+  }
   document.addEventListener('wos:home-ready',()=>{
-    if (config.mode==='balanced' && !policy.limited) beginSample(false,true);
+    homeDue=true;
+    checkHome();
   },{once:true});
   window.WarmthFluid=Object.freeze({
     get tasks(){return window.WarmthTasks;},
+    get checkingHome(){return opening || (homeDue && raf!==null);},
     get config(){return config;}, get policy(){return policy;},
     // Animation presets never opt a user back into downloads or a larger cache.
     preset:mode=>clean({mode, saveData:config.saveData, lowMemory:config.lowMemory}), save, note, read:countRead, countSearchPage, searchFailure, sample, snapshot, software,
@@ -482,8 +505,9 @@
       stopVitals();
     if (!e.key || e.key.endsWith(key) || e.key.endsWith('warmth.lowpower')) { config=read(); apply(); }
   });
-  document.addEventListener('visibilitychange',()=>{ if (document.hidden) stop(); });
-  window.addEventListener('pagehide',stop);
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) suspend(); else checkHome(); });
+  window.addEventListener('pagehide',suspend);
+  window.addEventListener('pageshow',checkHome);
   document.addEventListener('wos:home-ready',()=>note('home',performance.now()),{once:true});
   try {
     navigator.getBattery?.().then(b=>{

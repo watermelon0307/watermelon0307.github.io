@@ -29,6 +29,9 @@
       return !!all;
     });
     if (dirty) writeHidden(o);
+    return pinFirst(out);
+  }
+  function pinFirst(out) {
     var pin = out.filter(function (c) { return c.pinned; });
     // 置頂的先後照快捷面板裡拖好的順序；沒排過的照時間
     var ord = window.YWQuick && window.YWQuick.cfg().pinOrd;
@@ -44,10 +47,10 @@
     '.wxm-pinm{position:absolute;top:5px;right:7px;width:13px;height:13px;opacity:.55;pointer-events:none;z-index:2}',
     '.wxm-pinm svg{width:13px!important;height:13px!important;display:block;fill:currentColor;stroke:none}',
     // 左滑露出的按鈕條
-    '.wxm-acts{position:fixed;z-index:2147482000;display:flex;align-items:stretch;overflow:hidden;border-radius:0 16px 16px 0;pointer-events:auto}',
+    '.wxm-tray{position:fixed;z-index:2147482000;overflow:hidden;pointer-events:none}.wxm-acts{position:absolute;inset:0;display:flex;align-items:stretch;overflow:hidden;border-radius:0 16px 16px 0;pointer-events:auto}',
     '.wxm-acts button{flex:1 0 0;min-width:0;border:0;margin:0;padding:0 4px;color:#fff;font:600 13px/1.2 "Noto Sans TC",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}',
     '.wxm-acts button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
-    '.wxm-rh{position:fixed;z-index:2147482000;width:0;overflow:hidden;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column;color:#6C7F9B;font:600 12px/1 "Noto Sans TC",system-ui,sans-serif;white-space:nowrap;opacity:.55}.wxm-rh.on{opacity:1}.wxm-rh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+    '.wxm-rh{position:absolute;inset:0;overflow:hidden;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column;color:#6C7F9B;font:600 12px/1 "Noto Sans TC",system-ui,sans-serif;white-space:nowrap;opacity:.55}.wxm-rh.on{opacity:1}.wxm-rh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
     '.wxm-acts .mute{background:#7D8AA8}',
     '.wxm-acts .pin{background:#6C7F9B}.wxm-acts .hide{background:#8A93A6}.wxm-acts .del{background:#E0564F}',
     // 長按的選單與刪除確認
@@ -98,7 +101,7 @@
     var inst = x.inst, W = x.W, esc = x.esc, inbox = x.panes.inbox;
     if (!document.getElementById('wxm-css')) { var st = document.createElement('style'); st.id = 'wxm-css'; st.textContent = CSS; document.head.appendChild(st); }
     function dark() { try { return (localStorage.getItem('warmth.wx.tone') || '') === 'dk'; } catch (e) { return false; } }
-    function find(k) { return x.convs(true).filter(function (c) { return c.key === k; })[0] || null; }
+    function find(k) { return x.findConversation ? x.findConversation(k) : x.convs(true).find(c=>c.key===k) || null; }
     function repaint() { x.paint(true); }
     function vibe() { try { navigator.vibrate && navigator.vibrate(10); } catch (e) { /* 略過 */ } }
 
@@ -221,7 +224,7 @@
     const menuModule=import('./context-menu.js');
     menuModule.then(({registerMenu})=>{
       registerMenu('[data-wx="open"][data-k], [data-wx="q-open"][data-k]',row=>{
-        if (!inbox.contains(row) || g?.mode==='swipe') return [];
+        if (!inbox.contains(row) || g?.mode) return [];
         end(); closeSwipe(true);
         return conversationActions(find(row.dataset.k),row);
       });
@@ -266,27 +269,36 @@
     // ---------- 左滑露出的按鈕 ----------
     var acts = null, ACT_W = 204, SL = { pin: 1, mute: 1, archive: 1, read: 1, del: 1 };
     function stripKeys() { var l = window.YWQuick ? window.YWQuick.cfg().ges.swipeL : null; l = (Array.isArray(l) ? l : ['pin', 'archive']).filter(function (k) { return SL[k] && (k !== 'mute' && k !== 'read' || window.YWQL); }).slice(0, 3); ACT_W = Math.max(1, l.length) * 68; return l; }
-    function closeSwipe(instant) {
-      var a = acts; acts = null;
-      if (!a) return;
-      if (a.row.isConnected) {
-        a.row.classList.remove('wxm-moving');
-        if (!instant) a.row.classList.add('wxm-snap');
-        a.row.style.transform = '';
-        setTimeout(function () { a.row.classList.remove('wxm-snap'); }, 300);
+    function resetRow(row, instant) {
+      row.classList.remove('wxm-moving');
+      if (instant) row.classList.remove('wxm-snap');
+      else {
+        row.classList.add('wxm-snap');
+        setTimeout(()=>row.classList.remove('wxm-snap'),300);
       }
-      a.el.remove();
+      row.style.transform='';
     }
-    function stripFor(row, c) {
+    function closeSwipe(instant) {
+      const a=acts;
+      if (!a) return;
+      acts=null;
+      resetRow(a.row,instant);
+      a.tray.remove();
+      resumePaint();
+    }
+    function stripFor(c) {
       var el = document.createElement('div');
       el.className = 'wxm-acts'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', '和 ' + c.name + ' 的聊天');
       // 露出哪幾顆可以在快捷中心的「手勢」改；預設置頂、免打擾、封存（刪除在長按選單，免得滑過頭按到）
       var B = { pin: ['pin', c.pinned ? 'unpin' : 'pin', c.pinned ? IC.unpin : IC.pin, c.pinned ? '取消置頂' : '置頂'], archive: ['hide', 'hide', IC.hide, '封存'], del: ['del', 'del', IC.del, '刪除'] };
       if (window.YWQL) { var mu = window.YWQL.muted(c); B.mute = ['mute', 'mute', window.YWQuick.P.mute, mu ? '收通知' : '免打擾']; B.read = ['mute', 'read', IC.read, c.unread ? '已讀' : '未讀']; }
       el.innerHTML = stripKeys().filter(function (k) { return B[k]; }).map(function (k) { var b = B[k]; return '<button type="button" class="' + b[0] + '" data-s="' + b[1] + '">' + ic(b[2]) + b[3] + '</button>'; }).join('');
-      document.body.appendChild(el);
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-s]'); if (!b) return;
+        if (g?.mode || !acts || el!==acts.el) return;
+        if (!sameRoom(acts)) { closeSwipe(true); return; }
+        const c=currentRoom(acts), row=acts.row;
+        if (!c) { closeSwipe(true); return; }
         var s = b.getAttribute('data-s');
         closeSwipe();
         if (s === 'del') confirmDel(c, row);
@@ -299,92 +311,185 @@
     }
     function toggleRead(c) { if (c.unread) markRead(c); else { window.YWQL.unread(c.id, true); W.toast('標成未讀了'); } setTimeout(repaint, 30); }
     // 右滑：露出一個圓，滑過頭放開就生效
-    function hintFor(row, c) {
-      var el = document.createElement('div'), r = row.getBoundingClientRect(), pin = window.YWQuick.cfg().ges.swipeR === 'pin';
+    function hintFor(c) {
+      var el = document.createElement('div'), pin = window.YWQuick.cfg().ges.swipeR === 'pin';
       el.className = 'wxm-rh'; el.innerHTML = ic(pin ? IC.pin : IC.read) + '<span>' + (pin ? c.pinned ? '取消置頂' : '置頂' : c.unread ? '已讀' : '未讀') + '</span>';
-      el.style.top = r.top + 'px'; el.style.height = r.height + 'px'; el.style.left = r.left + 'px';
-      document.body.appendChild(el); return el;
+      return el;
     }
-    function placeStrip(a, dx) {
-      var r = a.row.getBoundingClientRect(), w = Math.min(ACT_W, Math.max(0, -dx));
-      // 列已經往左移了 dx：按鈕條貼在列原本的右緣
-      var pr = a.row.parentElement ? a.row.parentElement.getBoundingClientRect() : null, right = Math.min(r.right - dx, pr && pr.width ? pr.right : 1e9);   // 不超出外面那張卡
-      a.el.style.top = r.top + 'px'; a.el.style.height = r.height + 'px';
-      a.el.style.left = (right - w) + 'px'; a.el.style.width = w + 'px';
+    function bounds(row) {
+      const rect=row.getBoundingClientRect(), parent=row.parentElement.getBoundingClientRect();
+      return {top:rect.top,height:rect.height,left:rect.left,right:Math.min(rect.right,parent.width ? parent.right : rect.right)};
     }
-
-    // ---------- 手勢 ----------
-    var g = null, swallow = false;
-    function rowOf(t) {
-      var r = t && t.closest && t.closest('[data-wx="open"][data-k], [data-wx="q-open"][data-k]');
-      return r && inbox.contains(r) ? r : null;
+    // Changes to another room can redraw this one. Never leave an active
+    // button over a different conversation or apply a newly inverted action.
+    function currentRoom(a) {
+      if (W.isCurrentProfile?.()===false || inst.state.view==='chat' || inbox.inert) return null;
+      const c=find(a.k);
+      return c && !c.remote && c.id===a.c.id && c.name===a.c.name &&
+        c.pinned===a.c.pinned && !!c.unread===!!a.c.unread &&
+        !!window.YWQL?.muted(c)===a.muted ? c : null;
     }
-    function end() { g = null; }
-    inbox.addEventListener('pointerdown', function (e) {
-      if (e.button > 0) return;
-      swallow = false;
-      // 左滑的按鈕開著：點哪裡都先收起來（這一下不打開聊天，跟手機上一樣）
-      if (acts && !(e.target.closest && e.target.closest('.wxm-acts'))) { closeSwipe(); swallow = true; return; }
-      var row = rowOf(e.target);
-      if (!row) return;
-      g = { row: row, k: row.getAttribute('data-k'), x: e.clientX, y: e.clientY, id: e.pointerId, mode: '', dx: 0, sw: row.matches(SW) };
-    }, true);
-    inbox.addEventListener('pointermove', function (e) {
-      if (!g || e.pointerId !== g.id) return;
-      var dx = e.clientX - g.x, dy = e.clientY - g.y;
-      if (!g.mode) {
-        if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { end(); return; }   // 在捲動
-        if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.3 && g.sw) {
-          var c = find(g.k); if (!c) { end(); return; }
-          g.mode = 'swipe';
-          closeSwipe(true);
-          acts = { row: g.row, el: stripFor(g.row, c), k: g.k };
-          g.row.classList.add('wxm-moving');
-          try { g.row.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-        }
-        // 右滑：已讀／未讀。從最左邊 28px 開始的留給系統的返回手勢
-        else if (dx > 12 && dx > Math.abs(dy) * 1.5 && g.sw && g.x > 28 && window.YWQL && window.YWQuick.cfg().ges.swipeR !== 'off') {
-          var c2 = find(g.k); if (!c2 || c2.remote) { end(); return; }
-          g.mode = 'right'; g.c = c2; g.hint = hintFor(g.row, c2); g.row.classList.add('wxm-moving');
-          try { g.row.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-        }
-      }
-      if (g.mode === 'right') {
-        var rx = Math.max(0, dx > 84 ? 84 + Math.pow(dx - 84, 0.7) : dx); g.dx = rx;
-        g.row.style.transform = 'translateX(' + rx + 'px)'; g.hint.style.width = rx + 'px'; g.hint.classList.toggle('on', rx > 66); e.preventDefault();
-      }
-      if (g.mode === 'swipe' && acts) {
-        var d = Math.min(0, dx);
-        if (d < -ACT_W) d = -ACT_W - Math.pow(-ACT_W - d, 0.7);   // 拉過頭：有阻力
-        g.dx = d;
-        g.row.style.transform = 'translateX(' + d + 'px)';
-        placeStrip(acts, d);
-        e.preventDefault();
-      }
-    }, true);
-    function up(e) {
-      if (!g || (e && e.pointerId !== g.id)) return;
-      var cur = g; end();
-      if (cur.mode === 'right') {
-        swallow = true; cur.hint.remove(); cur.row.classList.remove('wxm-moving'); cur.row.classList.add('wxm-snap'); cur.row.style.transform = '';
-        setTimeout(function () { cur.row.classList.remove('wxm-snap'); }, 300);
-        if (cur.dx > 66 && e.type === 'pointerup') { vibe(); if (window.YWQuick.cfg().ges.swipeR === 'pin') setPin(cur.c, !cur.c.pinned); else toggleRead(cur.c); }
+    function syncTray() {
+      const a=acts;
+      if (!a || g?.mode) return;
+      if (a.row.isConnected) {
+        if (a.slot!==a.row.closest('.wf-slot')?.rowIndex) closeSwipe(true);
         return;
       }
-      if (cur.mode === 'swipe') {
-        swallow = true;
-        if (acts && cur.dx < -ACT_W * 0.38 && e.type === 'pointerup') {
-          acts.row.classList.remove('wxm-moving'); acts.row.classList.add('wxm-snap');
-          acts.row.style.transform = 'translateX(' + (-ACT_W) + 'px)';
-          var a = acts; a.el.style.transition = 'left .28s cubic-bezier(.2,.9,.2,1), width .28s cubic-bezier(.2,.9,.2,1)';
-          placeStrip(a, -ACT_W);
-          setTimeout(function () { if (acts === a) a.el.style.transition = ''; }, 300);
-          var f = a.el.querySelector('button'); if (f) try { f.focus({ preventScroll: true }); } catch (er) { /* 略過 */ }
-        } else closeSwipe();
+      const c=currentRoom(a);
+      if (!c) { closeSwipe(true); return; }
+      const row=[...inbox.querySelectorAll(SW)].find(r=>
+        r.dataset.k===a.k && r.dataset.wx===a.row.dataset.wx && r.closest('.wf-slot')?.rowIndex===a.slot);
+      if (!row) { closeSwipe(true); return; }
+      const rect=bounds(row);
+      if (rect.height<1 || Object.keys(rect).some(k=>Math.abs(rect[k]-a.rect[k])>3)) {
+        closeSwipe(true);
+        return;
       }
+      a.row=row;
+      a.c=c;
+      drawSlide(a);
     }
-    inbox.addEventListener('pointerup', up, true);
-    inbox.addEventListener('pointercancel', function (e) { if (g && g.mode) { up({ pointerId: e.pointerId, type: 'pointercancel' }); return; } end(); }, true);
+    // Measure the action tray once, while the row is still at rest.
+    // Its clip stays fixed. Only two transforms follow the pointer.
+    function mountTray(cur, c) {
+      const left=cur.mode==='swipe', row=cur.row;
+      const el=left ? stripFor(c) : hintFor(c);
+      const tray=document.createElement('div');
+      tray.className='wxm-tray';
+      const rect=cur.rect=bounds(row), end=rect.right;
+      cur.muted=!!window.YWQL?.muted(c);
+      cur.slot=row.closest('.wf-slot')?.rowIndex;
+      const width=Math.min(left ? ACT_W : 94,Math.max(0,end-rect.left));
+      Object.assign(tray.style,{height:rect.height+'px',width:width+'px',top:rect.top+'px',
+        left:(left ? end-width : rect.left)+'px'});
+      el.style.transform='translateX('+(left ? '100%' : '-100%')+')';
+      tray.appendChild(el);
+      document.body.appendChild(tray);
+      cur.c=c;
+      cur.width=width;
+      cur.tray=tray;
+      cur.el=el;
+      if (left) acts=cur;
+    }
+    function sameRoom(cur) {
+      return cur.row.isConnected && !inbox.inert && W.isCurrentProfile?.()!==false &&
+        inst.state.view!=='chat' && inst.__live?.convOf[cur.k]?.id===cur.c.id;
+    }
+    // A late inbox paint must not replace the captured row. Coalesce
+    // requests only for the current gesture. The badge still updates.
+    let deferred=false, repaintFrame=0;
+    function holdPaint(body,changed) {
+      const cur=g?.mode ? g : acts;
+      if (!cur || !body.contains(cur.row)) return false;
+      if (!sameRoom(cur) || (!g?.mode && !currentRoom(cur))) { cancelSwipe(); return false; }
+      // After release, allow new content immediately. An identical forced
+      // refresh (badges, photos, theme) can wait until the tray closes.
+      if (!g?.mode && (changed || body.querySelector('.wf-window'))) { deferred=false; return false; }
+      deferred=true;
+      return true;
+    }
+    function resumePaint() {
+      if (deferred && !repaintFrame) repaintFrame=requestAnimationFrame(()=>{
+        repaintFrame=0;
+        if (!deferred || g?.mode) return;
+        deferred=false;
+        repaint();
+      });
+    }
+    function drawSlide(cur) {
+      cur.frame=0;
+      const left=cur.mode==='swipe';
+      const offset=left ? Math.max(0,cur.width+cur.dx) : Math.min(0,cur.dx-cur.width);
+      cur.row.style.transform='translateX('+cur.dx+'px)';
+      cur.el.style.transform='translateX('+offset+'px)';
+      if (!left) cur.el.classList.toggle('on',cur.dx>66);
+    }
+
+    var g=null, swallow=false;
+    function rowOf(t) {
+      const row=t?.closest?.('[data-wx="open"][data-k], [data-wx="q-open"][data-k]');
+      return row && inbox.contains(row) ? row : null;
+    }
+    function end() {
+      const cur=g;
+      g=null;
+      if (cur?.frame) cancelAnimationFrame(cur.frame);
+      resumePaint();
+    }
+    inbox.addEventListener('pointerdown',function(e){
+      if (e.isPrimary===false) { cancelSwipe(); return; }
+      if (e.button>0) return;
+      if (g) cancelSwipe();
+      swallow=false;
+      if (acts) { closeSwipe(); swallow=true; return; }
+      const row=rowOf(e.target);
+      if (!row?.matches(SW)) return;
+      g={row,k:row.dataset.k,x:e.clientX,y:e.clientY,id:e.pointerId,mode:'',dx:0,frame:0};
+    },true);
+    inbox.addEventListener('pointermove',function(e){
+      if (!g || e.pointerId!==g.id) return;
+      const dx=e.clientX-g.x, dy=e.clientY-g.y;
+      if (!g.mode) {
+        if (!g.row.isConnected || (Math.abs(dy)>9 && Math.abs(dy)>=Math.abs(dx))) { end(); return; }
+        const left=dx< -10 && -dx>Math.abs(dy)*1.3;
+        const right=dx>12 && dx>Math.abs(dy)*1.5 && g.x>28 && window.YWQL && window.YWQuick.cfg().ges.swipeR!=='off';
+        if (!left && !right) return;
+        const c=find(g.k);
+        if (!c || c.remote || W.isCurrentProfile?.()===false) { end(); return; }
+        g.mode=left?'swipe':'right';
+        mountTray(g,c);
+        g.row.classList.remove('wxm-snap');
+        g.row.classList.add('wxm-moving');
+        try { g.row.setPointerCapture(e.pointerId); } catch { /* older WebViews */ }
+      }
+      if (g.mode==='right') g.dx=Math.max(0,dx>84?84+Math.pow(dx-84,.7):dx);
+      else g.dx=dx< -g.width ? -g.width-Math.pow(-g.width-dx,.7) : Math.min(0,dx);
+      if (!g.frame) {
+        const cur=g;
+        g.frame=requestAnimationFrame(()=>drawSlide(cur));
+      }
+      e.preventDefault();
+    },true);
+    function up(e) {
+      const cur=g;
+      if (!cur || e.pointerId!==cur.id) return;
+      end();
+      if (!cur.mode) return;
+      swallow=true;
+      const commit=e.type==='pointerup' && sameRoom(cur) && currentRoom(cur);
+      if (cur.mode==='right') {
+        cur.tray.remove();
+        resetRow(cur.row,!commit);
+        if (commit && cur.dx>66) {
+          vibe();
+          if (window.YWQuick.cfg().ges.swipeR==='pin') setPin(commit,!commit.pinned);
+          else toggleRead(commit);
+        }
+      } else if (commit && acts===cur && cur.dx< -cur.width*.38) {
+        cur.row.classList.remove('wxm-moving');
+        cur.row.classList.add('wxm-snap');
+        cur.el.classList.add('wxm-snap');
+        cur.dx=-cur.width;
+        drawSlide(cur);
+        cur.el.querySelector('button')?.focus({preventScroll:true});
+      } else closeSwipe(!commit);
+      if (!commit) try { cur.row.releasePointerCapture(cur.id); } catch {}
+    }
+    function cancelSwipe(){
+      if (g) up({pointerId:g.id,type:'pointercancel'});
+      closeSwipe(true);
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) inbox.addEventListener(type,up,true);
+    for (const type of ['blur','resize','pagehide','wos:park','wos:cover','wos:discard']) window.addEventListener(type,cancelSwipe);
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancelSwipe(); });
+    document.addEventListener('keydown',e=>{
+      if (e.key!=='Escape' || !acts) return;
+      const row=acts.row;
+      cancelSwipe();
+      row.focus({preventScroll:true});
+      e.preventDefault();
+    });
     // 長按、滑完放開後的那一下 click 不要打開聊天
     inbox.addEventListener('click', function (e) { if (swallow) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
     // 右鍵、長按及 Shift+F10 共用註冊服務。保留原本的左滑和 Delete 確認。
@@ -394,13 +499,14 @@
       if (e.key === 'Delete') { e.preventDefault(); confirmDel(c, row); }
     });
     // 捲動、換分頁、重畫：收起左滑
-    inbox.addEventListener('scroll', function () { if (acts) closeSwipe(true); }, true);
+    inbox.addEventListener('scroll', e=>{ if ((acts||g)?.row && e.target.contains((acts||g).row)) cancelSwipe(); }, true);
     document.addEventListener('pointerdown', function (e) { if (acts && !inbox.contains(e.target) && !(e.target.closest && e.target.closest('.wxm-acts'))) closeSwipe(); }, true);
 
     // ---------- 標記：可以左滑的列、置頂的小圖示（每次重畫後補上） ----------
     var decT = 0;
     function decorate() {
       decT = 0;
+      if (g && !g.row.isConnected) cancelSwipe();
       if (acts && !acts.row.isConnected) closeSwipe(true);
       var live=inst.__live?.convOf;
       Array.prototype.forEach.call(inbox.querySelectorAll('[data-wx="open"][data-k]'), function (r) {
@@ -412,15 +518,15 @@
         } else if (!want && has) has.remove();
       });
     }
-    function syncRows(){if(!decT)decT=requestAnimationFrame(decorate);}
+    function syncRows(){syncTray();if(!decT)decT=requestAnimationFrame(decorate);}
     try { new MutationObserver(syncRows).observe(inbox, { childList: true, subtree: true }); } catch (e) { /* 略過 */ }
     decorate();
     window.addEventListener('storage', function (e) { if (e.key === HK) repaint(); });
 
     if (window.YWQL) window.YWQL.attach(); else document.addEventListener('yq:ready', function () { setTimeout(function () { if (window.YWQL) window.YWQL.attach(); }, 0); });
-    window.WXM.kit = { syncRows: syncRows, setPin: setPin, markRead: markRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
+    window.WXM.kit = { holdPaint, cancelSwipe, syncRows: syncRows, setPin: setPin, markRead: markRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
     return { menu: function (k) { var c = find(k); if (c) menu(c); }, confirmDel: function (k) { var c = find(k); if (c) confirmDel(c); }, closeSwipe: closeSwipe };
   }
 
-  window.WXM = { v: 1, arrange: arrange, attach: attach, hide: hide, unhide: unhide, isHidden: isHidden, KEY: HK };
+  window.WXM = { v: 1, arrange: arrange, pinFirst: pinFirst, attach: attach, hide: hide, unhide: unhide, isHidden: isHidden, KEY: HK };
 })();

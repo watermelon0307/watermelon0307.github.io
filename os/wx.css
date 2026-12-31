@@ -267,6 +267,12 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 .wx-sh em { font-style: normal; font-weight: 600; opacity: .8; }
 .wx-sres .wx-cur { margin-top: 0; }
 .wx-sgrp { margin-bottom: 10px; padding: 6px 0 4px; border-radius: 22px; overflow: hidden; }
+/* Skip rendering distant search cards. Keep their measured height on
+   return, and never estimate expanded or dynamically revealed results. */
+.wx-sgrp[data-preview] { content-visibility: auto; contain-intrinsic-block-size: auto 202px; }
+.wx-sgrp[data-preview="1"] { contain-intrinsic-block-size: auto 90px; }
+.wx-sgrp[data-preview="2"] { contain-intrinsic-block-size: auto 128px; }
+.wx-sgrp[data-preview="3"] { contain-intrinsic-block-size: auto 166px; }
 .wx-sgh { display: flex; align-items: center; gap: 10px; padding: 6px 14px 8px; }
 .wx-sgh .av { width: 28px; height: 28px; font-size: 12px; }
 .wx-sgh b { font-size: 14px; font-weight: 650; }

@@ -20,6 +20,7 @@
             if (gl && /swiftshader|llvmpipe|software|softpipe|basic render/i.test(
                 gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) data.options.quality = "lite";
           }
+          data.canvas.addEventListener("webglcontextlost", () => self.postMessage({lost:true}), {once:true});
           lake = create(data.canvas, data.options);
           lake.resize(data.width, data.height);
           await lake.warmup();
@@ -172,7 +173,9 @@
       return null;
     }
 
-    let resolve, stopped = false, ready = false, busy = false;
+    let resolve, stopped = false, ready = false, busy = false, painted = 0;
+    const paused = () => document.hidden || window.__ywGLHold ||
+      document.documentElement.classList.contains("wos-covered");
     let black = false, frame, pointer = [0, 0], commands = [], emblem = {x: 0, y: 0, bottom: 0}, butterfly = {behind: true};
     const warm = new Promise(done => { resolve = done; });
     let timer;
@@ -195,7 +198,7 @@
       resolve(waitForTitle().then(() => fallback(replacement)));
     }
     function submit() {
-      if (busy || !ready || !frame || stopped || document.hidden || window.__ywGLHold) return;
+      if (busy || !ready || !frame || stopped || paused()) return;
       // At the gate the final pass multiplies the entire scene by zero.
       // Keep the first black frame, then sleep until a resize or transition.
       const blank = frame[3]?.fade === 0;
@@ -209,6 +212,15 @@
     }
     worker.onerror = e => { e.preventDefault(); fail(e.message); };
     worker.onmessage = ({data}) => {
+      if (stopped) return;
+      if (data.lost) {
+        // The desktop owns the retry budget for a background scene. A
+        // standalone opening can still use the regular in-page fallback.
+        const lost = new Event("warmth:lake-lost", {bubbles:true, cancelable:true});
+        if (canvas.dispatchEvent(lost)) fail("WebGL context lost");
+        else stop();
+        return;
+      }
       if (data.failed) { fail(data.message); return; }
       if (data.ready) {
         ready = true;
@@ -219,6 +231,10 @@
         busy = false;
         emblem = data.emblem;
         butterfly = data.butterfly;
+        // OffscreenCanvas never calls HTMLCanvasElement.getContext on the
+        // page. Count completed, visible draws, not the worker's warmup.
+        if (!black && painted < 3 && !paused() && ++painted === 3)
+          canvas.dispatchEvent(new Event("warmth:lake-painted", {bubbles:true}));
       }
       submit();
     };

@@ -102,7 +102,7 @@ await withAngel(async page=>{
       }
       checks[label]=seen.join()===ids.join()
       checks[label+'Privacy']=!(await search('保密片段',opts)).items.length
-      for(const q of ['採用版本','雨後花園','長篇標記','辨識','第一封信'])
+      for(const q of ['採用版本','雨後花園','長篇標記','中段','辨識','第一封信'])
         checks[label+q]=each(await search(q,opts),q)
     }
     const page=await search('潮汐記號',onDay)

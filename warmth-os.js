@@ -991,13 +991,24 @@
     } catch { fallbackGraphics = true; }
     finally { try { gl?.getExtension("WEBGL_lose_context")?.loseContext(); } catch {} }
   }
+  // Never permanently change the user's choice on a GL context failure.
+  // Allow one idle retry per minute, then wait for a deliberate new choice.
+  let lastWallLoss = -Infinity, wallUnavailable = false;
+  function resetWallLoss() {
+    lastWallLoss = -Infinity;
+    wallUnavailable = false;
+  }
   function stillPreferred() {
     const fluid = window.WarmthFluid;
-    return document.hidden || reduced() || fluid?.config.mode === "eco" ||
+    return wallUnavailable || document.hidden || reduced() || fluid?.config.mode === "eco" ||
       (fluid?.policy.lowQuality && !fluid?.policy.adaptive);
   }
   function automaticStill() {
-    return fallbackGraphics || liteDevice() || !!window.WarmthFluid?.policy.lowQuality;
+    const profile=window.WarmthFluid?.policy;
+    // An explicitly enabled wallpaper bypasses this check. Keep lightweight
+    // custom artwork independent from automatic 3D scene creation.
+    return fallbackGraphics || liteDevice() || !!profile?.lowQuality ||
+      (!artEnabled && !!profile?.pauseAutoWall);
   }
   function liveOn() {
     let v = null, low = false, auto = null;
@@ -1057,32 +1068,31 @@
   // 手機的動態桌布（沒有開場要播時）也一樣：不在開機時跟主畫面一起載，等主畫面好了、停手、閒下來才載，這段時間是靜態桌布。
   // 平板的背景場景很重（載入時主執行緒會整段卡住），所以不跟使用者搶：
   // 只在主畫面真的露出來（沒開著 App、沒在轉場）、使用者停手 DREAM_QUIET 毫秒（開機時從主畫面出現起算）、主執行緒也閒下來時才載；
-  // 開著 App 就先不載，回到主畫面再排。開機時另外先等主畫面好（holdDream）。這段時間背景是靜態主題圖（paintStill）
+  // 開著 App 就先不載，回到主畫面再排。開機時另外先等主畫面回報就緒。這段時間背景是靜態主題圖（paintStill）
   const DREAM_QUIET = 4000;
-  let dreamHold = false, dreamArmT = 0, dreamGo = false, lastPoke = 0;
+  let dreamArmT = 0, dreamGo = false, lastPoke = 0;
   const poke = () => { lastPoke = Date.now(); };
   addEventListener("pointerdown", poke, { capture: true, passive: true });
   addEventListener("keydown", poke, { capture: true, passive: true });
-  function holdDream(h) {
-    dreamHold = true;
-    waitReady(h, 12000).then(() => { poke(); dreamHold = false; armDream(); });   // 主畫面剛出現時使用者多半正要點東西：從這一刻起算停手時間
-  }
   function armDream() {
-    if (dreamHold || dreamArmT || dream || document.hidden) return;
+    if (!wins[0]?.ready || dreamArmT || dream || document.hidden) return;
     dreamArmT = setTimeout(checkDream, 500);
   }
-  function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
+  function dreamQuiet() { return booted && wins.length === 1 && wins[0].ready && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
   function checkDream() {
     dreamArmT = 0;
     if (dream || !layer || (tabletWidth() ? tabletStill() : !liveWall())) return;
     if (!booted) { dreamArmT = setTimeout(checkDream, 1200); return; }
-    if (wins.length !== 1) return;   // 開著 App：回到主畫面時 syncDream 會再排
+    if (wins.length !== 1 || !wins[0].ready) return;   // 回到主畫面或收到就緒回報時再排
     if (!dreamQuiet()) { dreamArmT = setTimeout(checkDream, Math.max(500, DREAM_QUIET - (Date.now() - lastPoke))); return; }
     const go = () => {
       dreamArmT = 0;
       if (dream) return;
       if (!dreamQuiet()) { armDream(); return; }   // 等的這段時間又被點了、或開了 App
-      if (document.hidden) return;
+      // The idle callback can arrive before a busy home paints two frames.
+      // Give the bounded opening sample its verdict before allocating GL.
+      if (document.hidden || (tabletWidth() ? tabletStill() : !liveWall())) return;
+      if (!liveForced() && window.WarmthFluid?.checkingHome) { armDream(); return; }
       probeWallpaper();
       window.WarmthFluid?.software?.(fallbackGraphics);
       dreamGo = true;
@@ -1127,6 +1137,7 @@
     if (!dream) return;
     stopOpening();
     clearTimeout(idleT); idleT = 0;
+    stopWallWatch();
     // Detach the old surface without adding a child navigation to the back stack.
     dream.remove();
     dream = null; dreamFrame = null; dreamFront = false; dreamLive = false;
@@ -1138,6 +1149,7 @@
     dreamLive = false;
     paintLive();
     try { sessionStorage.setItem("warmth.intro.session", "1"); } catch { /* 略過 */ }
+    stopWallWatch();
     const old = dreamFrame, fr = dreamFrameEl(false);
     old.replaceWith(fr);
     dreamFrame = fr;
@@ -1156,18 +1168,23 @@
   // 之後連續 WALL_BAD 個 2 秒的區間都不到 WALL_FPS 格，就當這台裝置畫不動：收掉場景、改用靜態桌布，並記下來（之後開機不再載）。
   // 使用者自己打開「動態桌布」（LIVE_KEY＝"on"）就不再自動關。連續 WALL_GOOD 個區間都順就不再量。
   const WALL_WARM = 3000, WALL_WIN = 2000, WALL_FPS = 20, WALL_BAD = 4, WALL_GOOD = 10;
-  let wallRaf = 0, wallT0 = 0, wallN = 0, wallBad = 0, wallGood = 0, wallFor = null, wallDone = false;
+  let wallRaf = null, wallT0 = 0, wallN = 0, wallBad = 0, wallGood = 0, wallFor = null, wallDone = false;
+  function stopWallWatch() {
+    if (wallRaf !== null) cancelAnimationFrame(wallRaf);
+    wallRaf = null;
+    wallFor = null;
+  }
   function wallSeen() {
     return !!dream && !dreamFront && dreamLive && !holdLive && !document.hidden && busy === 0 && wins.length === 1 &&
       (dream.classList.contains("wall") || tabletWidth()) && !dream.classList.contains("covered");
   }
   function watchWall() {
     if (wallFor !== dreamFrame) { wallFor = dreamFrame; wallBad = 0; wallGood = 0; wallDone = false; }
-    if (wallRaf || wallDone || liveForced()) return;
+    if (wallRaf !== null || wallDone || liveForced()) return;
     wallT0 = 0; wallN = 0;
     let skip = WALL_WARM;
     const step = (t) => {
-      wallRaf = 0;
+      wallRaf = null;
       if (wallDone || liveForced() || !wallSeen() || wallFor !== dreamFrame) { wallBad = 0; return; }   // 被蓋住、轉場中、分頁在背景：停止，露出來時 paintLive 會再開始
       if (!wallT0) { wallT0 = t; wallN = 0; }
       else {
@@ -1203,7 +1220,7 @@
     // 平板：場景還在載入（還沒畫出第一格）時使用者就開了 App：先收掉，別讓後面的載入卡住剛開的 App；回到主畫面、停手後再載
     if (dream && tab && !dreamLive && wins.length > 1) { dropDream(); return; }
     const want = (tab && !tabStill) || (wall && !homeHidden);
-    if (!dream && booted && wins.length && want && dreamGo) makeDream(false);
+    if (!dream && booted && wins.length === 1 && want && dreamGo) makeDream(false);
     if (!dream && want) armDream();
     if (!dream) { paintLive(); return; }
     dream.classList.toggle("wall", wall);
@@ -1438,6 +1455,7 @@
   try { darkMQ && darkMQ.addEventListener("change", () => { let k = ""; try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; } if (k === "auto") toneChanged(); }); } catch { /* 舊瀏覽器 */ }
   window.addEventListener("storage", (e) => {
     // 主畫面換了桌布、動態桌布或省電模式開關：手機的動態桌布跟著開或關
+    if (e.key === LIVE_KEY) resetWallLoss();
     if (e.key === "warmth.wallpaper" || e.key === LIVE_KEY || e.key === "warmth.lowpower") { if (booted) syncDream(); return; }
     if (e.key === "warmth.dream.ui") { rootSkin(); if (dreamOn()) applySkin(); if (booted) syncDream(); return; }
     if (e.key !== INTRO_KEY) return;
@@ -1446,6 +1464,7 @@
     rootSkin();
     html.style.setProperty("--wos-boot-bg", DREAM_NIGHT[dreamTheme()]);
     shownTheme = dreamTheme();
+    if (th0 !== shownTheme) resetWallLoss();
     if (booted) { const had = !!dream; syncDream(); if (had && th0 !== shownTheme) reloadDream(); }   // 別的分頁換了主題：場景也換
   });
   let shownTheme = dreamTheme();
@@ -1807,7 +1826,12 @@
       clearTimeout(stuckT); stuckT = 0;
       const st = document.getElementById("wos-stuck");
       if (st) st.remove();
+      // An expired load timer is not a usable desktop. Only start the
+      // idle countdown after the current home reports ready, including
+      // retries and same-window navigations.
+      poke();
       document.dispatchEvent(new Event("wos:home-ready"));
+      if (!dream && (tabletWidth() ? !tabletStill() : liveWall())) armDream();
     }
     if (w === wins[0] && !dreamFront) uncover();   // 主畫面好了才拿掉開機遮罩（開場在前面時等開場）
   }
@@ -4720,8 +4744,7 @@
       layer.appendChild(h.el);
       if (!h.ready) watchHome(h);
       if (due) makeDream(true);
-      else if (tabletWidth()) { holdDream(h); paintStill(); }
-      else if (liveWall()) holdDream(h);   // 手機的動態桌布：等主畫面好了、停手之後才載（開機時一起載會整段卡住）
+      else if (tabletWidth()) paintStill();
       markTop();
     }
     const was = visible;
@@ -6044,6 +6067,7 @@
       rootSkin();
       html.style.setProperty("--wos-boot-bg", DREAM_NIGHT[dreamTheme()]);
       shownTheme = dreamTheme();
+      resetWallLoss();
       const had = !!dream;
       syncDream();
       if (had) reloadDream();
@@ -6065,6 +6089,7 @@
     get automaticLaunch() { return autoTransition(); },
     get needsLaunchRect() { return topW()===wins[0] && (autoTransition() || transMode()==="classic") && !reduced() && !lightMotion(); },
     setLiveWall(on) {
+      resetWallLoss();
       try { localStorage.setItem(LIVE_KEY, on ? "on" : "off"); } catch { /* 略過 */ }
       if (!booted) return;
       dreamGo = !!on;   // 自己打開的：馬上載，不用等停手
@@ -6097,7 +6122,15 @@
       if (state === "live") { dreamLive = true; paintLive(); return; }
       if (state === "lost") {
         dreamLive = false; paintLive();
-        if (dream && !dreamFront && dream.classList.contains("wall")) setTimeout(() => { if (!document.hidden) reloadDream(); else document.addEventListener("visibilitychange", reloadDream, { once: true }); }, 400);
+        if (dream && !dreamFront) {
+          const now = performance.now();
+          wallUnavailable = now - lastWallLoss < 60000;
+          lastWallLoss = now;
+          // Discard the failed frame now. Only a visible, idle desktop may
+          // recreate it, never a stale timer from a previous theme.
+          dropDream();
+          if (!wallUnavailable) { poke(); armDream(); }
+        }
         return;
       }
       if (state === "arrive" || state === "desktop") reveal();

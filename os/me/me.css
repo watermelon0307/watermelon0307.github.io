@@ -162,6 +162,9 @@ html.wk-night .me-cover { background: radial-gradient(110% 90% at 85% 8%, hsl(va
 /* 好友 */
 .me-seg { height: 44px; flex: none; }
 .me-frow { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px 8px 18px; box-sizing: border-box; text-align: left; color: var(--wk-ink); position: relative; }
+.me-window { position: relative; flex: none; overflow-anchor: none; }
+.me-window > .me-slot { position: absolute; inset-inline: 0; }
+.me-window > .me-slot:not([data-index="0"]) > .me-frow::before,
 .me-frow + .me-frow::before { content: ""; position: absolute; left: 68px; right: 0; top: 0; height: 1px; background: var(--wk-line); }
 .me-frow:active { background: var(--wk-surface-2); }
 .me-frow .me-face { width: 38px; height: 38px; font-size: 15px; font-weight: 600; font-family: var(--wk-sans); }

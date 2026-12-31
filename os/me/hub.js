@@ -240,8 +240,63 @@
       if (dot.className !== status) dot.className = status;
     }
     // 名字、帳號名稱、頭像、好友數要問後端；換身份或中途又問一次時，舊的回覆不算
+    // 首頁只需要訪客的既有代號及好友數。角色卡、封鎖原因與頭像留給需要的子頁。
+    let revision = '', reading, visible = !W.onVisibility, deferred = false, queued = false;
+    let refreshJob = 0, profileChanged = false;
+    function cancelRead() {
+      reading?.abort();
+      reading = null;
+    }
+    async function readIndex() {
+      cancelRead();
+      const ticket = reading = new AbortController();
+      try {
+        const result = await W.api('/api/characters?view=friend-index' + (revision ? '&since=' + encodeURIComponent(revision) : ''), { signal: ticket.signal });
+        if (reading !== ticket || retired || !visible || !result || result.unchanged) return;
+        if (Array.isArray(result)) {
+          // The previous local engine ignores the projection. Match the list's
+          // first entry for each key, including a blocked former visitor.
+          if (!window.WarmthChars) return;
+          const keys = new Set();
+          let total = 0;
+          for (const c of result) {
+            if (!c?.id || !c.name || c.kind === 'npc') continue;
+            const key = window.WarmthChars.key(c);
+            if (keys.has(key)) continue;
+            keys.add(key);
+            if (!c.data?.blocked) total++;
+          }
+          revision = '';
+          known = keys;
+          friends = total;
+        } else {
+          if (!Array.isArray(result.keys) || !Number.isSafeInteger(result.friends) ||
+              result.friends < 0 || result.friends > result.keys.length) return;
+          known = new Set(result.keys);
+          friends = result.friends;
+          revision = result.revision || '';
+        }
+        filterVisitors();
+        paint();
+      } catch { /* 保留上一次數字，回到此頁或名單有變動時再讀。 */ }
+      finally { if (reading === ticket) reading = null; }
+    }
+    W.onVisibility?.(on => {
+      visible = on;
+      if (!on) { ++turn; deferred = true; stopRefresh(); }
+      else if (deferred) load();
+    });
     function load() {
-      if (retired) return;
+      if (retired || queued) return;
+      if (!visible) { deferred = true; return; }
+      deferred = false;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        if (!retired && visible) reload();
+      });
+    }
+    function reload() {
       refreshCounts();
       paint();
       const t = ++turn, ok = () => t === turn;
@@ -255,7 +310,7 @@
         paint();
       }, () => { /* 顯示身份的名字 */ });
       if (window.WarmthAvatar) window.WarmthAvatar.profile().then((r) => { if (ok()) { photo = r.src || ''; paint(); } });
-      if (window.WarmthChars) window.WarmthChars.list().then((l) => { if (ok() && l) { known = new Set(l.map(window.WarmthChars.key)); filterVisitors(); friends = l.filter((c) => !(c.data && c.data.blocked)).length; paint(); } });
+      readIndex();
       balance.read();
     }
 
@@ -324,6 +379,7 @@
       if (!key || /(?:^|:)(?:yw\.idn|yowen_session|warmth\.local\.meav\.at)$/.test(key)) return load();
       if (!/(?:^|:)warmth\.(?:moments|favorites\.v1|owned|badge\.show)$/.test(key)) return;
       refreshCounts(key);
+      if (visible && key.endsWith('warmth.moments')) o.onVisitors?.();
       paint();
     });
     window.addEventListener('warmth-badge', paint);
@@ -331,6 +387,8 @@
     if (W.onOwnerChange) W.onOwnerChange(() => {
       // 舊 iframe 不能再讀新帳號。新頁面會從自己的儲存空間重新計算。
       retired = true;
+      stopRefresh();
+      revision = '';
       ++turn;
       mode = photo = '';
       friends = known = label = space = activity = null;
@@ -342,7 +400,29 @@
       for (const sel of ['.me-name b','.me-name i','.me-id small','.me-idn-b b','.me-idn-b small span']) $(sel).replaceChildren();
       $('.me-idn-b small i').hidden = true;
     });
-    W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || /^(all|characters|user)$/.test(ev.scope))) setTimeout(load, 350); });
+    // Each host notification may arrive in a separate task. Combine a burst
+    // and cancel its previous read immediately, including on frame eviction.
+    function stopRefresh() {
+      clearTimeout(refreshJob);
+      refreshJob = 0;
+      profileChanged = false;
+      cancelRead();
+    }
+    W.on((ev) => {
+      if (retired || !visible || !W.live || ev?.type !== 'refresh') return;
+      const scope = ev.scope;
+      if (scope && !/^(all$|user$|characters?($|:))/.test(scope)) return;
+      cancelRead();
+      if (!scope || scope === 'all' || scope === 'user') profileChanged = true;
+      if (!refreshJob) refreshJob = setTimeout(() => {
+        refreshJob = 0;
+        if (retired || !visible) return;
+        if (profileChanged) load();
+        else readIndex();
+        profileChanged = false;
+        o.onRoster?.();
+      }, 80);
+    });
     document.addEventListener('me:balance', () => {
       const c = coins();
       put($('[data-a="wallet"] small'), c == null ? T('me.wallet.s') : c.toLocaleString('en-US'));

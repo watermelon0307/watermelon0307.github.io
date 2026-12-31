@@ -1006,6 +1006,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       },0);
     }
+    let inboxRoster = null, rosterTimer = 0, rosterDirty = false, retiredInbox = false;
     let groupsTimer, groupsRead, groupsDirty=false, groupsLoading=false, preempted=false;
     W.onVisibility(on=>{
       if (!on) cancelPicture?.();
@@ -1014,7 +1015,9 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         cancelGroups();
       }
       affVisible=on;
-      if (on && groupsDirty) refreshGroups();
+      if (!on) { clearTimeout(rosterTimer); rosterTimer = 0; }
+      if (on && rosterDirty) queueInbox();
+      else if (on && groupsDirty) refreshGroups();
       if (on) schedulePreview(inst.__viewingConv?.());
       else cancelPreview();
       clearTimeout(midnight);
@@ -1025,6 +1028,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       if (id && e.key===affStorage(id)) refreshAff();
     });
     W.onOwnerChange(()=>{
+      retiredInbox = true;
+      inboxRoster = null;
+      clearTimeout(rosterTimer);
+      rosterTimer = 0;
+      rosterDirty = false;
       affRevision++;
       cancelGroups();
       groupsDirty=false;
@@ -1361,16 +1369,41 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       },180);
     }
+    // Only coalesce notifications. A user-requested reload, including one
+    // for a new deep link, always starts immediately and owns its promise.
+    function queueInbox() {
+      if (retiredInbox) return;
+      rosterDirty = true;
+      if (!affVisible || rosterTimer) return;
+      rosterTimer = setTimeout(() => {
+        rosterTimer = 0;
+        if (!affVisible || retiredInbox || !rosterDirty || !W.isCurrentProfile()) return;
+        load().catch(() => {
+          if (affVisible && !retiredInbox && W.isCurrentProfile()) W.toast('暫時無法更新聊天列表，請稍後再試');
+        });
+      }, 48);
+    }
     function load() {
-      var round = ++loadRound;
+      if (retiredInbox || !W.isCurrentProfile()) return Promise.resolve();
+      clearTimeout(rosterTimer);
+      rosterTimer = 0;
+      rosterDirty = false;
+      const round = ++loadRound;
       cancelGroups();
       groupsLoading=true;
       groupsDirty=false;
-      return Promise.all([W.api('/api/characters'), W.api('/api/conversations?latest=1')]).then(function (r) {
-        if (round !== loadRound || !W.isCurrentProfile()) return;
+      const previousRoster=inboxRoster;
+      const path='/api/characters?view=inbox'+(previousRoster ? '&since='+encodeURIComponent(previousRoster.revision) : '');
+      return Promise.all([W.api(path), W.api('/api/conversations?latest=1')]).then(function (r) {
+        if (round !== loadRound || retiredInbox || !W.isCurrentProfile()) return;
+        const result=r[0];
+        const roster=result?.unchanged && previousRoster && result.revision===previousRoster.revision ? previousRoster : result;
+        // Previous engines ignore view= and return the original array.
+        const chars=Array.isArray(roster) ? roster : roster?.rows, convs=r[1];
+        if (!Array.isArray(chars) || !Array.isArray(convs)) throw new Error('聊天列表資料不完整');
+        inboxRoster = roster?.revision ? roster : null;
         var previous = {};
         Object.keys(convOf).forEach(function (k) { previous[k] = convOf[k].id; });
-        var chars = Array.isArray(r[0]) ? r[0] : [], convs = Array.isArray(r[1]) ? r[1] : [];
         var byId = Object.create(null); chars.forEach(function (c) { byId[c.id] = c; });
         const seen = new Set(), liveKeys = new Set();
         // AI groups use the dedicated Group room. Do not assign them a one-to-one character slot.
@@ -1393,9 +1426,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           ensureSlot(key, ch, i++);
           if (branch) inst.CH[key].name = ch.name + ' · ' + c.title;
           // 響鈴卡片上用 TA 真正的頭像（網址或內嵌圖片；/uploads 的要經過後端，先不放）
-          if (inst.CH[key]) inst.CH[key].pic = typeof ch.avatar === 'string' && /^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(ch.avatar.trim()) ? new URL(ch.avatar.trim(), window.top.location.href).href : '';
+          if (inst.CH[key]) inst.CH[key].pic = publicPortrait(ch.avatar);
           convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;
-          if (inst.CH[key] && !inst.CH[key].pic && inst.__faceURL) inst.CH[key].pic = inst.__faceURL(key) || '';   // /uploads 的頭像：拿到 blob 網址後會補上
           keys.push(key);
           unread[key] = rl.mute ? 0 : Number(c.unread) || 0;   // 訊息免打擾：照常收訊息，不算未讀數
         });
@@ -1437,7 +1469,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         patch.seq=Math.max(inst.state.seq || 0,seq+1);
         if (keys.indexOf(inst.state.who) < 0 && keys.length) patch.who = keys[0];
         inst.setState(patch);
-        if (keys.length) document.dispatchEvent(new Event('wos:chat-roster'));
+        document.dispatchEvent(new Event('wos:chat-roster'));
         if (active) { checkedAff.delete(convOf[active].id); refreshAff(active); }
         return Promise.allSettled(Array.from(wanted,loadThread)).then(function () {
           if (round===loadRound) { orderKeys(); W.refresh(); }
@@ -1619,7 +1651,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     }
 
     W.on(function (ev) {
-      if (!ev || !ev.type) return;
+      if (retiredInbox || !ev || !ev.type) return;
       if (ev.type === 'message_preview') {
         const store = streams.get(ev.id);
         if (store && keyOfConv[ev.conversationId]) store.accept(ev);
@@ -1759,7 +1791,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           const who = inst.state.who;
           inst.setState({typing:inst.__isTyping(who) ? who : null});
         }
-        load();
+        queueInbox();
       }
     });
 
@@ -1805,30 +1837,30 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       v.pf.startTxt = (st.getFullYear() === today.getFullYear() ? '' : st.getFullYear() + '年') + (st.getMonth() + 1) + '月' + st.getDate() + '日';   // 不是今年認識的才寫年份
     }
     // 有真的頭像圖的角色（例如大肥魚；內建那批「一個大字」的 SVG 和 /uploads 的不算）：聊天室原本畫「底色＋一個字」的地方改放真的頭像
-    // 自己建立的角色頭像是 /uploads/…（存在外殼的記憶體裡）：跟外殼拿回來換成 blob 網址（同一張只拿一次），拿到前先畫字，拿到後重畫一次
-    var upFace = {};
-    function upURL(p) {
-      var e = upFace[p];
-      if (e) return e.url;
-      upFace[p] = { url: '' };
-      var H = null; try { H = window.parent !== window && window.parent.WarmthOS; } catch (er) { H = null; }
-      Promise.resolve(H && typeof H.fetch === 'function' ? H.fetch(p) : fetch(p)).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
-        .then(function (b) { upFace[p] = { url: URL.createObjectURL(b) }; Object.keys(charOf).forEach(function (k) { if (inst.CH[k] && charOf[k] && String(charOf[k].avatar || '').indexOf(p) >= 0) inst.CH[k].pic = upFace[p].url; }); inst.setState({}); }, function () { upFace[p] = { url: '', err: true }; });
-      return '';
+    // Uploaded portraits are owned by the visible element, just like chat
+    // previews. Never fetch a whole directory or keep a second blob cache.
+    function publicPortrait(raw) {
+      const src=W.portraitSource?.(raw) ?? (typeof raw==='string' ? raw.trim() : '');
+      if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(src)) return '';
+      try { return new URL(src,window.top.location.href).href; } catch { return ''; }
     }
-    inst.__faceURL = function (k) { var ch = charOf[k], a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '', m = /^(?:https?:\/\/[^/]+)?(\/uploads\/[\w.-]+)$/.exec(a); return m ? upURL(m[1]) : ''; };
     function faceOf(ch) {
-      var a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
-      var up = /^(?:https?:\/\/[^/]+)?(\/uploads\/[\w.-]+)$/.exec(a);
-      if (up) { var u = upURL(up[1]); return u ? 'url("' + u + '") center / cover no-repeat' : ''; }
-      if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a) || /\.svg(?:[?#]|$)/i.test(a)) return '';
-      try { return 'url("' + new URL(a, window.top.location.href).href.replace(/["\\\n\r]/g, '') + '") center / cover no-repeat'; } catch (e) { return ''; }
+      const local = W.portraitFill?.(ch?.avatar);
+      if (local) return local;
+      const src = publicPortrait(ch?.avatar);
+      if (!src || /\.svg(?:[?#]|$)/i.test(src)) return '';
+      return 'url("' + src.replace(/["\\\n\r]/g, '') + '") center / cover no-repeat';
     }
     var faceRV = inst.renderVals;
     let affPanel=null;
     inst.renderVals = function () {
       var v = faceRV.apply(this, arguments);
       if (inst.state.view === 'chat') checkRoomSkin?.(inst.state.who);
+      const call = inst.state.call;
+      if (call && v?.cn) {
+        const fill = W.portraitFill?.(charOf[call.who]?.avatar);
+        if (fill) v.cn.pic = fill;
+      }
       const panel=inst.state.side ? inst.state.who : null;
       if (affPanel!==panel) {
         affPanel=panel;
