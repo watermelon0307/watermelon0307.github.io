@@ -285,7 +285,7 @@
   "desk.search": "Global search",
   "desk.search.info": "Swipe down or open Search and enter an app name.",
   "desk.menu": "Shortcuts",
-  "desk.menu.info": "Hold an app icon for available shortcuts.",
+  "desk.menu.info": "Right-click an app icon or focus it and press Shift + F10.",
   "desk.hide": "Hide apps",
   "desk.hide.info": "Change visibility in Home settings. Hiding keeps the app.",
   "group.wallet": "Coins & membership",

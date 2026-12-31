@@ -216,6 +216,9 @@ try {
   assert.equal(await home.locator('.wbt[data-wb]').count(),0);
   // 通信：電話的三頁和短信是同一組分頁，來回都到對的那一頁
   await home.evaluate(() => WOS.instance().setState({ page: 0 }));
+  assert.ok(await home.evaluate(()=>localStorage.getItem('warmth.hint.chat.offered.v1')));
+  assert.equal(await hint().count(),0,'重開桌面不重播聊天提示');
+  await home.evaluate(()=>YWHomeChat.reset());
   await hint().waitFor();
   await home.evaluate(() => WOS.instance().setState({ phone: true, tab: 'recent', rec: [] }));
   await hint().waitFor({ state: 'hidden' });

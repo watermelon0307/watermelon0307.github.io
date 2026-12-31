@@ -86,22 +86,18 @@ try {
 
   /* ---- 跟著明暗換的句子 ---- */
   const h = await r.frame('Home.dc.html');
-  async function greeting(tone) {
+  async function toneText(tone) {
     await s.evaluate(t => WOS.instance().pickTone(t), tone);
-    // The home frame is covered while Studio is open. Wait for both the
-    // cross-window storage event and the actual greeting, not an arbitrary
-    // delay or the paused animation clock of the underlying frame.
     await h.waitForFunction(t => {
       const root = document.documentElement;
-      const line = document.querySelector('.hmood')?.textContent;
-      return root.getAttribute('data-wos-tone') === t &&
-        root.classList.contains('wk-night') === (t === 'night') &&
-        !!line && line === window.WarmthTone?.greet(new Date(WOS.instance().state.now));
-    }, tone, { polling: 40, timeout: 3000 });
-    return h.locator('.hmood').textContent();
+      return root.getAttribute('data-wos-tone')===t && root.classList.contains('wk-night')===(t==='night') &&
+        !!window.WarmthTone?.text('lock');
+    }, tone, {polling:40,timeout:3000});
+    assert.equal(await h.locator('.hmood').count(),0);
+    return h.evaluate(()=>WarmthTone.text('lock'));
   }
-  const day = await greeting('mist'), night = await greeting('night');
-  assert.ok(day && night && day !== night); ok('明暗一換，主畫面那句跟著換：' + day + ' → ' + night);
+  const day = await toneText('mist'), night = await toneText('night');
+  assert.ok(day && night && day !== night); ok('明暗切換同步更新，桌面只保留日期和時間');
 
   /* ---- 改回跟大家一樣、刪角色 ---- */
   await r.nav('Main.dc.html', 800); m = await r.chatWith(0); await m.evaluate(() => WOS.instance().oneReset('wall')); await sleep(300);

@@ -78,12 +78,12 @@ const ok = (t) => console.log('✓ ' + t);
 /* ---- 跟著明暗換的句子 ---- */
 {
   const { w, cls, ls } = env(['os/tone-text.js']), T = w.WarmthTone, d = J(T.dict()), keys = Object.keys(d);
-  assert.ok(keys.length >= 16 && keys.length <= 24);
+  assert.deepEqual(keys.sort(), ['chat','chat.sub','lock','look'].flatMap(k=>['mood.'+k+'.day','mood.'+k+'.night']).sort());
   for (const x of keys) for (const c of ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en']) assert.ok(d[x][c] && d[x][c].trim(), x + ' ' + c);
   const day = T.text('chat', { n: '小雪' }); cls.add('wk-night'); const night = T.text('chat', { n: '小雪' });
   assert.notEqual(day, night); assert.ok(day.includes('小雪') && night.includes('小雪'));
   assert.equal(T.text('沒有這句'), '');
   ls.setItem('warmth.lang', 'en'); assert.match(T.text('chat', { n: 'X' }), /talk with X/);
-  for (const h of [2, 8, 14, 20, 23]) assert.ok(T.greet(new Date(2026, 0, 1, h)));
+  for (const h of [2, 8, 14, 20, 23]) assert.equal(T.greet(new Date(2026, 0, 1, h)), '');
   ok('句子：五種語言都有，明暗各一句');
 }

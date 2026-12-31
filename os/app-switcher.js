@@ -153,12 +153,11 @@
     const inner = el('div', 'wos-sw-in');
     const top = el('div', 'wos-sw-top');
     const title = el('h2', '', '最近使用');
-    const sub = el('p', 'wos-sw-sub');
-    top.append(title, sub);
+    top.append(title);
     const rail = el('div', 'wos-sw-rail');
     rail.setAttribute('role', 'list');
     rail.setAttribute('aria-label', '最近使用的 App');
-    const hint = el('p', 'wos-sw-hint', '點一下切換 · 往上滑關閉');
+    const hint = el('p', 'wos-sw-hint');
     const empty = el('div', 'wos-sw-empty');
     empty.hidden = true;
     empty.append(el('b', '', '沒有開著的 App'), el('p', '', '從主畫面打開的 App 會出現在這裡，回來時接著用。'));
@@ -191,12 +190,11 @@
     const count = () => rail.querySelectorAll('.wos-sw-card').length;
     function syncCount() {
       const n = count();
-      sub.textContent = n ? n + ' 個 App' : '';
-      rail.hidden = !n; hint.hidden = !n; empty.hidden = !!n;
+      rail.hidden = !n; hint.hidden = !n || !hint.textContent; empty.hidden = !!n;
       batch.hidden = !api.closeBackground || !candidates().length;
     }
     function size() {
-      const W = dlg.clientWidth || innerWidth, H = (mid.clientHeight || dlg.clientHeight * 0.7) - (hint.offsetHeight || 20) - 12;
+      const W = dlg.clientWidth || innerWidth, H = (mid.clientHeight || dlg.clientHeight * 0.7) - hint.offsetHeight - 12;
       const h = Math.max(200, Math.min(H - 28, 560));
       const w = Math.max(168, Math.min(W * 0.66, 272, h * 0.6));
       rail.style.setProperty('--cw', Math.round(w) + 'px');
@@ -291,6 +289,7 @@
         const status = !closed ? '請重新開啟多工後再試' :
           '已關閉 ' + closed.length + ' 個背景應用' + (closed.length < items.length ? '，略過 ' + (items.length - closed.length) + ' 個' : '');
         hint.textContent = status;
+        hint.hidden = false;
         say(status);
         done();
       });
@@ -375,6 +374,13 @@
     S.inert = new Map();
     for (const w of host.querySelectorAll(':scope > .wos-win')) { S.inert.set(w, w.inert); w.inert = true; }
     try { dlg.show(); } catch (e) { dlg.setAttribute('open', ''); }
+    if (count()) window.YWTutorial?.desktopHint?.('switcher',text=>{
+      if(cur!==S || S.closing || !dlg.open || !count() || hint.textContent)return false;
+      hint.textContent=text;
+      hint.hidden=false;
+      size();
+      return true;
+    });
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !S.closing) { e.preventDefault(); dismiss(S); } });
     size();
     rail.scrollLeft = 0;

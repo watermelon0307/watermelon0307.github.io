@@ -43,7 +43,20 @@
     '@media (prefers-reduced-motion:reduce){.ywhc{transition:opacity .2s}' + SEL + '.ywhc-pulse>.tile::after{display:none}}';
   (document.head || document.documentElement).appendChild(css);
 
-  var dismissedHere = false, pulsed = false;
+  var dismissedHere = false, pulsed = false, offered = false;
+  // A first impression and an explicit dismissal are independent. Keep
+  // existing account progress intact when a user only changes pages.
+  const offerKey='warmth.hint.chat.offered.v1';
+  function hasOffered() {
+    if(offered)return true;
+    try { if(localStorage.getItem(offerKey))return true; } catch {}
+    try { return !!sessionStorage.getItem(offerKey); } catch { return false; }
+  }
+  function recordOffer() {
+    offered=true;
+    try { localStorage.setItem(offerKey,'1'); }
+    catch { try { sessionStorage.setItem(offerKey,'1'); } catch {} }
+  }
   function seen() { try { return dismissedHere || !!localStorage.getItem(KEY); } catch (e) { return true; } }
   function mark() { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { dismissedHere = true; } }
   // 外殼的歡迎卡（warmth-os.js 的 betaSheet）處理完才輪到這裡，兩個不會疊在一起
@@ -135,7 +148,7 @@
   window.addEventListener('pagehide',stopHint);
   window.addEventListener('pageshow',start);
   // Opening the app library covers the dock within this same iframe.
-  // Pause the first-run hint without marking it as seen.
+  // Do not turn an interrupted hint into an explicit dismissal.
   function stopHint() {
     clearTimeout(timer);
     timer = 0;
@@ -182,7 +195,12 @@
     // A sheet or an app temporarily covering Home must not restart the pulse.
     if (!pulsed) { a.classList.add('ywhc-pulse'); pulsed = true; }
     place();
-    requestAnimationFrame(function () { requestAnimationFrame(function () { if (bub) bub.classList.add('on'); }); });
+    const first=bub;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(first!==bub || document.hidden)return;
+      bub.classList.add('on');
+      recordOffer();
+    }));
     watch?.observe(a);
     watch?.observe(bub);
     releaseHint = listenForLayers();
@@ -214,7 +232,10 @@
 
   function tick() {
     timer = 0;
-    if (seen()) { if (bub) hide(false); return; }
+    let enabled=true;
+    try { enabled=window.top.YWTutorial?.hintsEnabled!==false; } catch {}
+    if (seen() || !enabled) { if (bub) hide(false); return; }
+    if (!bub && hasOffered())return;
     if(document.hidden || document.documentElement.matches('.wos-covered,.wos-parked')) {
       if (bub) hide(false);
       return;
@@ -222,14 +243,15 @@
     var a = chatApp();
     var ok = a && welcomeDone() && !editing() && front(a);
     if(ok && bub && a!==app) hide(false);
-    if (ok && !bub) show(a);
-    else if (ok) reposition();
-    else if (!ok && bub) hide(false);   // 被蓋住、換頁、進入編輯：先收起來，之後再出現（還沒算看過）
+    if (ok && !bub && !hasOffered()) show(a);
+    else if (ok && bub) reposition();
+    else if (!ok && bub) hide(false);
+    if (!bub && hasOffered())return;
     if (!bub || !releaseHint) timer = setTimeout(tick, bub ? 1200 : 2000);
   }
   function start() {
     if (bub) { recheck(); return; }
-    if (!timer && !document.hidden && !seen() && !document.documentElement.matches('.wos-covered,.wos-parked'))
+    if (!timer && !document.hidden && !seen() && !hasOffered() && !document.documentElement.matches('.wos-covered,.wos-parked'))
       timer = setTimeout(tick, 2400);
   }
   document.addEventListener('wos:uncovered',start);
@@ -246,5 +268,13 @@
     if (e.key === KEY && seen() && bub) hide(false);
     else if (!e.key || /(^|:)warmth\.(?:lang|home\.labels\.v1)$/.test(e.key)) refreshHint();
   });
-  window.YWHomeChat = { reset: function () { dismissedHere = pulsed = false; try { localStorage.removeItem(KEY); } catch (e) { /* 略過 */ } if (!timer) start(); }, shown: function () { return !!bub; } };
+  window.YWHomeChat = {
+    reset() {
+      dismissedHere=pulsed=offered=false;
+      try { sessionStorage.removeItem(offerKey); } catch {}
+      try { localStorage.removeItem(offerKey); localStorage.removeItem(KEY); } catch {}
+      if (!timer) start();
+    },
+    shown() { return !!bub; }
+  };
 })();

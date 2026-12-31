@@ -93,7 +93,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     const hold=async(p,menu)=>{
       await input('Start',p);
       if (menu) await frame.locator('dialog.warmth-context[open]').waitFor();
-      else await wait(()=>['drag','wdrag','lift'].includes(WOS.instance().g?.mode));
+      else await wait(()=>WOS.instance().g?.mode==='drag' && WOS.instance().state.edit);
     };
     const move=async(start,end,steps=7)=>{
       for(let j=1;j<=steps;j++)await input('Move',{x:start.x+(end.x-start.x)*j/steps,y:start.y+(end.y-start.y)*j/steps});
@@ -115,7 +115,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
       const scene=await box('#hmroot');
       assert.ok(scene.width>=779);
       const left=await point('forum'),right=await point('travel');
-      await hold(left,true);
+      await hold(left);
       await move(left,right,12);
       await wait(()=>WOS.instance().state.dr?.tg?.merge==='travel');
       await frame.waitForTimeout(720);
@@ -124,7 +124,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
       await stop(); await returned();
       assert.equal(await stored(),raw);
 
-      await hold(left,true);
+      await hold(left);
       await move(left,right);
       await wait(()=>WOS.instance().g?.mode==='drag');
       await page.setViewportSize({width:390,height:844});
@@ -156,7 +156,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
       // A release on an empty row on the other visible page must survive
       // a real reload, even if no further pointer move was delivered.
       const from=await point('closet'),to={x:scene.x+539,y:scene.y+532};
-      await hold(from,true);
+      await hold(from);
       await move(from,to);
       await input('End',to);
       await stop();await open();
@@ -168,7 +168,15 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
       return;
     }
     const a=await point('forum'),b=await point('closet');
-    await hold(a,true);
+    await hold(a);
+    // Wait past the secondary menu's old hold timer without moving.
+    await page.waitForTimeout(220);
+    assert.equal((await snapshot()).mode,'drag');
+    await frame.locator('.hm-first').waitFor();
+    assert.ok((await frame.locator('.hm-first').textContent()).includes('合併'));
+    assert.equal(await frame.locator('dialog.warmth-context[open]').count(),0);
+    assert.deepEqual(await frame.locator('.hm-edit button').evaluateAll(buttons=>buttons.map(b=>b.textContent.trim()||b.ariaLabel)),['新增','桌布','完成']);
+    assert.equal(await frame.locator('#ync:visible, .hmood, .hl-btn:visible').count(),0);
     await move(a,b,15);
     await wait(()=>WOS.instance().state.dr?.tg?.merge==='closet');
     assert.equal(await frame.locator('dialog.warmth-context[open]').count(),0);
@@ -186,7 +194,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     assert.equal((await snapshot()).edit,false);
     const host=await box('#hmroot');
     const edge={x:host.x+host.width*.964,y:host.y+host.height*.47};
-    await hold(a,true);
+    await hold(a);
     await move(a,edge);
     await wait(()=>WOS.instance().state.page===1);
     await input('Cancel',edge);
@@ -209,22 +217,49 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     assert.equal((await snapshot()).page,old.page);
     await returned();
     console.log('✓ Interrupted widget move across pages retains both original positions');
-    await hold(a,true);
+    await hold(a);
     await move(a,b,14);
     await wait(()=>WOS.instance().state.dr?.tg?.merge==='closet');
     await input('End',b);
     await stop();
     await wait(()=>!!WOS.instance().state.fo);
     const fid=(await snapshot()).fo;
+    const hint=()=>frame.locator('.hm-first');
+    await hint().waitFor();
+    assert.ok((await hint().textContent()).includes('點名稱改名'));
+    assert.ok(await frame.locator('#hmroot').evaluate(el=>el.inert));
     assert.deepEqual((await snapshot()).F[fid].apps,['closet','forum']);
-    await frame.locator('#fdname').fill('生活');
-    await frame.locator('#fdname').press('Enter');
+    const name=frame.locator('#fdname');
+    if (touch) await name.tap(); else await name.click();
+    assert.equal(await hint().count(),0);
+    assert.equal(await name.evaluate(el=>el.selectionEnd-el.selectionStart===el.value.length),true);
+    await name.fill('保留原名');
+    await name.press('Escape');
+    assert.equal(await name.inputValue(),(await snapshot()).F[fid].n);
+    assert.equal(await frame.locator('#hmfolder .pin, #hmfolder .fd-tools').count(),0);
+    const longTitle='📚親友與生活閱讀筆記清單';
+    await name.fill(longTitle+'超出');
+    assert.equal(await name.inputValue(),longTitle,'12 graphemes including emoji');
+    await name.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+    assert.equal(await name.evaluate(el=>el===document.activeElement),true);
+    await name.fill('  生活  ');
+    await name.press('Enter');
+    await wait(()=>WOS.instance().state.F[WOS.instance().state.fo]?.n==='生活');
+    assert.equal((await snapshot()).fo,fid);
+    await frame.locator('#fdwell').click({position:{x:156,y:9}});
+    await wait(()=>!WOS.instance().state.fo);
+    await frame.locator('.hm-edit .ebd').click();
+    await frame.locator('[data-app="'+fid+'"] .app').click();
+    await frame.locator('#fdwell').waitFor();
+    assert.equal(await hint().count(),0);
+    await frame.getByRole('button',{name:'關閉資料夾',exact:true}).click({position:{x:21,y:180}});
     await wait(()=>!WOS.instance().state.fo);
     await open();
     assert.deepEqual((await snapshot()).F[fid].apps,['closet','forum']);
     assert.equal((await snapshot()).F[fid].n,'生活');
     const folder=await point(fid),mood=await point('mood');
-    await hold(mood,true);
+    await hold(mood);
+    assert.equal(await hint().count(),0,'edit hint stays dismissed after a reload');
     await move(mood,folder,13);
     await frame.waitForFunction(id=>WOS.instance().state.dr?.tg?.merge===id,fid);
     await input('End',folder);
@@ -232,9 +267,22 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     assert.deepEqual((await snapshot()).F[fid].apps,['closet','forum','mood']);
     await open();
     await frame.locator('[data-app="'+fid+'"] .app').click();
-    await frame.getByText('移出 App',{exact:true}).click();
-    await frame.locator('[aria-label$="移出資料夾"]').last().click();
-    await frame.locator('[aria-label$="移出資料夾"]').last().click();
+    await wait(()=>!!WOS.instance().pressFolder);
+    assert.equal(await hint().count(),0,'folder hint stays dismissed after a reload');
+    await frame.locator('[data-fd-id=mood] .app').press('Shift+ArrowUp');
+    await wait(()=>WOS.instance().state.F[WOS.instance().state.fo]?.apps.length===2);
+    // Leave a two-app folder by just a few pixels. The other icon
+    // replaces the folder, with no need for a second edit operation.
+    await frame.locator('#fdwell').evaluate(async el=>{
+      await Promise.allSettled(el.getAnimations().map(a=>a.finished));
+    });
+    const cell=await box('[data-fd-id=forum] .tile'), panel=await box('#fdwell');
+    const inside={x:cell.x+cell.width/2,y:cell.y+cell.height/2}, outside={x:inside.x,y:panel.y+panel.height+4};
+    await input('Start',inside);
+    await wait(()=>WOS.instance().g?.mode==='arrange');
+    await move(inside,outside,4);
+    await input('End',outside);
+    await stop();
     await wait(()=>!WOS.instance().state.fo);
     await open();
     const final=await snapshot();

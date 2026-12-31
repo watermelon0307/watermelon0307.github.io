@@ -60,8 +60,6 @@ html.wk .hroot .dl { letter-spacing: .12em !important; }
 html[data-wos-acc]:not(.wk-night) .hroot.lt, html[data-wos-acc].wk-night .hroot:not(.lt) { --hw-acc: var(--wk-acc); }
 /* 有自己主色的系統配色：Dock 選中、小組件的連結也用同一個主色（原本留著霧的藍） */
 html:is([data-wos-tone="amber"], [data-wos-tone="ocean"], [data-wos-tone="violet"], [data-wos-tone="deep"], [data-wos-tone="deardiary"], [data-wos-tone="animeglass"], [data-wos-tone="darkroom"]):not(.wk-night) .hroot.lt, html:is([data-wos-tone="amber"], [data-wos-tone="ocean"], [data-wos-tone="violet"], [data-wos-tone="deep"], [data-wos-tone="deardiary"], [data-wos-tone="animeglass"], [data-wos-tone="darkroom"]).wk-night .hroot:not(.lt) { --hw-acc: var(--wk-acc); }
-/* 日期下面那句問候（os/tone-text.js）：不佔高度，大時鐘和小組件的位置不變 */
-.hroot .hmood { box-sizing: border-box; max-width: 250px; height: 16px; margin: 1px 0 -17px; overflow: hidden; font-size: 12px; line-height: 16px; letter-spacing: .04em; white-space: nowrap; text-overflow: ellipsis; color: var(--hsub); text-shadow: var(--hsh); }
 
 /* ── 小組件（預設玻璃）：夜裡的玻璃偏中性灰，不帶藍；邊緣一條很淡的上緣光 ── */
 html.wk .hroot:not(.lt) { --hw-rgb: 34, 39, 47; --hglass: rgba(34, 39, 47, .5); --htile: rgba(34, 39, 47, .55); --hw-edge: inset 0 0 0 1px rgba(214, 224, 236, .1), inset 0 1px 0 rgba(255, 255, 255, .06); }

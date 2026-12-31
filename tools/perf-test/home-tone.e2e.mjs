@@ -50,7 +50,7 @@ try{
       try{
         for(const night of [false,true]){
           cls.toggle('wk-night',night);
-          values.push(t.greet(new Date(2026,0,1,10)));
+          values.push(t.text('lock'));
           if(topTone?.night()!==outer)throw Error('cross-window palette');
         }
         topTone?.mount(window);
@@ -63,12 +63,10 @@ try{
     await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
     const main=await frame('Main.dc.html');
     await main.waitForFunction(()=>!!window.WarmthI18n);
-    // Even while the room covers the desktop, the first uncovered frame
-    // must already have the matching line. Do not wake the whole home view.
-    await home.waitForFunction(()=>!!document.querySelector('.hmood')?.textContent, null, {polling:50});
+    // No greeting or desktop redraw, including while covered by a chat.
+    assert.equal(await home.locator('.hmood').count(),0);
     await home.evaluate(()=>{
       const cls=document.documentElement.classList, initial=cls.contains('wk-night');
-      const line=document.querySelector('.hmood'), leaf=(line.querySelector('.sc-interp') || line).firstChild;
       const view=WOS.instance(), update=view.setState;
       let redraws=0;
       try {
@@ -76,8 +74,8 @@ try{
         for(const dark of [!initial,initial,!initial,initial]){
           cls.toggle('wk-night',dark);
           document.dispatchEvent(new CustomEvent('wos:night',{detail:{night:dark}}));
-          if(!line.contains(leaf) || line.textContent!==WarmthTone.greet(new Date(view.state.now)))
-            throw Error('stale greeting');
+          if(WarmthTone.night()!==dark || document.querySelector('.hmood'))
+            throw Error('stale theme or unexpected greeting');
         }
         if(redraws)throw Error('theme re-rendered the whole desktop');
       } finally {

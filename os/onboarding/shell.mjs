@@ -174,7 +174,7 @@ function watchHome(doc) {
     if (doc !== activeDoc()) return
     ctx.log.mark('desk.edit')
     hide()
-    if (ctx.prefs.advanced) passive('desk.folder', ctx.strings, ctx.prefs, ctx.log)
+    // Home displays its own single-use hint beside the active gesture.
   })
   doc.addEventListener('wos:folder-created', async () => {
     if (current() !== 'Home' || doc !== activeDoc()) return
@@ -212,6 +212,7 @@ export async function visit(page) {
           ([id, item]) => id.startsWith('life.') && item.app === 'Chizu#/' + route,
         )?.[0]
       }
+      if (page === 'Home' && (seen()['desk.menu'] || activeDoc()?.querySelector('#hmroot[data-edit]'))) return
       passive(key, strings, prefs, log)
     }, 1000)
     dispose = () => {

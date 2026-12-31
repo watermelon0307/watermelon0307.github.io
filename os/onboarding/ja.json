@@ -285,7 +285,7 @@
   "desk.search": "全体検索",
   "desk.search.info": "下にスワイプするか検索からアプリ名を入力します。",
   "desk.menu": "クイックメニュー",
-  "desk.menu.info": "アプリを長押しして操作を確認します。",
+  "desk.menu.info": "アイコンを右クリックするか、選択して Shift + F10 を押します。",
   "desk.hide": "非表示",
   "desk.hide.info": "ホーム管理で表示を変更します。非表示でもアプリは残ります。",
   "group.wallet": "虹コインと会員",

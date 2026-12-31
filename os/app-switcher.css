@@ -17,7 +17,6 @@ dialog.wos-sw :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 }
 .wos-sw-top { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 24px; }
 .wos-sw-top h2 { margin: 0; font: 600 24px/1.2 var(--wk-serif); letter-spacing: .04em; }
-.wos-sw-sub { margin: 0; font-size: 13px; color: rgba(255, 255, 255, .74); font-variant-numeric: tabular-nums; }
 .wos-sw-mid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
 /* 卡片列往上多留一大段透明空間（padding 加上等量的負 margin，版面位置不變），往上滑的卡片才不會被捲動區裁掉 */
 .wos-sw-rail {

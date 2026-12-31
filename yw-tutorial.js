@@ -734,8 +734,38 @@
   window.addEventListener('pageshow',function () { suspended = false; visit(); });
   window.addEventListener('online',function () { if (failed && active()) loadContent(true); });
 
+  // Independent of chapter completion and replay. Only record a tip after
+  // its host confirms it is visible, even if the script arrived late.
+  const offered = new Set();
+  function hintsEnabled() {
+    if (run || st.off || st.hints === false) return false;
+    try { return JSON.parse(localStorage.getItem('warmth.local.guide.preferences') || '{}')?.hints !== false; }
+    catch { return true; }
+  }
+  function desktopHint(kind, show) {
+    if (!['edit','folder','switcher'].includes(kind) || !active() || !hintsEnabled()) return;
+    const key = 'warmth.local.desktopHint.v1.' + kind;
+    if (offered.has(key)) return;
+    try { if (localStorage.getItem(key)) return; } catch {}
+    try { if (sessionStorage.getItem(key)) return; } catch {}
+    if (!C) {
+      loadContent().then(ok => { if (ok) desktopHint(kind,show); });
+      return;
+    }
+    const lines = C.desktopHints?.[kind];
+    if (!Array.isArray(lines)) return;
+    const language = window.WarmthTone?.lang?.() || window.WarmthI18n?.lang?.();
+    const line = lines[['zh-Hant','zh-Hans','ja','ko','en'].indexOf(language)] || lines[0];
+    if (!line || !show(line)) return;
+    offered.add(key);
+    try { localStorage.setItem(key, '1'); }
+    catch { try { sessionStorage.setItem(key,'1'); } catch {} }
+  }
+
   // ---------- 對外 ----------
   window.YWTutorial = {
+    desktopHint,
+    get hintsEnabled() { return hintsEnabled(); },
     startDesktopGuide: function (resume) {
       if (run) pause();
       dismissResume();

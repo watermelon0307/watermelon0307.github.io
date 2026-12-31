@@ -1,11 +1,16 @@
 // Activated only when a folder is opened. Scope touch handling to its grid,
 // and hand detached icons back to the existing launcher drag implementation.
 export function press(home,event) {
-  const {fo,F,foP,foEd}=home.state, f=F[fo];
-  const target=event.target.closest('[data-fd-id]');
+  const {fo,foP}=home.state;
+  const target=event.target.closest('[data-fd-id] .app')?.closest('[data-fd-id]');
   const panel=document.getElementById('fdwell'), root=document.getElementById('hmfolder');
-  if(!f || !panel?.contains(event.target) || event.target.closest('.pin') ||
+  if(!panel?.contains(event.target) || event.target.closest('.fd-pager') ||
      !root || event.button>0 || !event.isPrimary || home.g) return;
+  // Blur commits a pending title before snapshotting a drag. Waiting for
+  // the browser's default focus change would invalidate the folder identity.
+  if(document.activeElement?.id==='fdname')document.activeElement.blur();
+  const f=home.state.F[fo];
+  if(!f)return;
   const pointer=event.pointerId;
   const box=root.getBoundingClientRect();
   // A wide launcher can show two 390px pages. Its CSS width is not its zoom.
@@ -46,10 +51,10 @@ export function press(home,event) {
     lastClick=setTimeout(clear,660);
   }
   function detach() {
-    const {page,L,F,wl,edit,fo,foN,foEd,foFresh,foLook}=home.state;
+    const {page,L,F,wl,edit,fo,foN,foStyle,foLook}=home.state;
     const cut=home.fdDetach(id);
     if(!cut) return home.cancelHomePointer();
-    g.base={page,L,F,wl,edit,fo,foN,foEd,foFresh,foLook,foP};
+    g.base={page,L,F,wl,edit,fo,foN,foStyle,foLook,foP};
     g.mode='drag';
     g.ox=44;g.oy=31;
     g.pos={x:g.lx-g.ox,y:g.ly-g.oy};
@@ -63,7 +68,7 @@ export function press(home,event) {
     if(desktop?.hasPointerCapture?.(pointer))g.desktopCapture=desktop;
     // No storage writes until a successful drop. Even the temporary
     // dissolution of the original pair can be rolled back.
-    home.setState({...cut,edit:true,fo:null,foEd:false,dr:{id,...g.pos,tg}},()=>home.dragPaint(g));
+    home.setState({...cut,edit:true,fo:null,foStyle:false,dr:{id,...g.pos,tg}},()=>home.dragPaint(g));
     home.queueMove(g);
   }
   function hoverEdge(dir) {
@@ -76,7 +81,7 @@ export function press(home,event) {
       const p=home.fdPage(f,home.state.foP+dir);
       if(p===home.state.foP)return;
       cleanHover();
-      home.setState({foP:p,foFresh:false},queue);
+      home.setState({foP:p},queue);
     },485);
   }
   function paint() {
@@ -94,12 +99,12 @@ export function press(home,event) {
     if(g.mode!=='arrange')return;
     const {left,right,top,bottom}=bounds;
     const {lx:x,ly:y}=g;
-    if(x<left-14 || x>right+14 || y<top-18 || y>bottom+18) return detach();
+    if(x<left || x>right || y<top || y>bottom) return detach();
     ghost.style.transform='translate3d('+(x-44)+'px,'+(y-31)+'px,0) scale(1.08)';
     const col=Math.max(0,Math.min(2,Math.floor((x-left-8)*3/(right-left-16))));
     const row=Math.max(0,Math.min(2,Math.floor((y-top-11)/104)));
     const start=home.state.foP*9;
-    slot=Math.min(f.apps.length-1,start+row*3+col);
+    slot=f.apps.length===2 ? Number(x>(left+right)/2) : Math.min(f.apps.length-1,start+row*3+col);
     const cells=panel.querySelectorAll('[data-fd-id]'),next=cells[slot-start];
     const active=Array.from(cells).find(el=>el.dataset.fdId===id);
     if(picked!==active) {
@@ -155,19 +160,22 @@ export function press(home,event) {
     if(g.mode==='folder') {
       if(Math.hypot(dx,dy)<8)return;
       clearTimeout(home.lpT);
-      if(foEd && target) arrange();
-      else {
-        g.mode=Math.abs(dx)>Math.abs(dy)*1.18?'swipeFolder':'vertical';
-        capture();
-        if(g.mode==='swipeFolder')panel.setAttribute('data-fd-swipe','');
-      }
+      g.mode=Math.abs(dx)>Math.abs(dy)*1.18?'swipeFolder':'vertical';
+      capture();
+      if(g.mode==='swipeFolder')panel.setAttribute('data-fd-swipe','');
     }
     if(g.mode==='arrange'||g.mode==='swipeFolder')queue();
   }
   function up(e) {
     if(home.g!==g || e.pointerId!==pointer)return;
     if(e.type==='pointercancel')return home.cancelHomePointer();
-    if(g.mode==='arrange'&&raf!=null){cancelAnimationFrame(raf);paint();}
+    if(g.mode==='arrange'){
+      // A quick release can be the first sample outside the glass.
+      g.lx=sx+(e.clientX-x0)/scale;
+      g.ly=sy+(e.clientY-y0)/scale;
+      if(raf!=null)cancelAnimationFrame(raf);
+      paint();
+    }
     if(home.g!==g)return;
     if(g.mode==='drag'){
       if(!document.getElementById('hmroot')?.contains(e.target))home.hpu(e);
@@ -193,6 +201,9 @@ export function press(home,event) {
   track.addEventListener('pointerdown',more,true);
   root.addEventListener('lostpointercapture',lost);
   g.untie=()=>{
+    // WebKit may synthesize a click over the restored folder on mouseup
+    // after losing desktop capture. Do not treat it as a tap on blank glass.
+    if(g.mode==='drag'||g.mode==='arrange')suppress();
     track.removeEventListener('pointermove',move,true);
     track.removeEventListener('pointerup',up,true);
     track.removeEventListener('pointercancel',up,true);

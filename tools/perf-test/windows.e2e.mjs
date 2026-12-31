@@ -726,7 +726,7 @@ async function phoneSwitcher(base){
   await drag(mx,my,0,-300,12)
   await phone.waitForFunction(()=>document.querySelectorAll('dialog.wos-sw .wos-sw-card').length===2)
   assert.equal(await phone.locator('.wos-win[data-page=Main]').count(),0,'往上滑關掉的聊天真的關了')
-  assert.equal(await sw.locator('.wos-sw-sub').innerText(),'2 個 App')
+  assert.equal(await sw.locator('.wos-sw-sub').count(),0)
   console.log('✓ swiping a card up closes that app (2 cards left)')
   // 左右滑動是捲動，不會關掉 App
   const albumCard=sw.locator('[data-page=Album]')

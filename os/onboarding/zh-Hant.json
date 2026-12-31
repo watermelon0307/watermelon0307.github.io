@@ -285,7 +285,7 @@
   "desk.search": "全域搜尋",
   "desk.search.info": "下滑桌面或開啟搜尋入口，輸入應用名稱。",
   "desk.menu": "快捷選單",
-  "desk.menu.info": "長按應用圖示查看可用操作。",
+  "desk.menu.info": "在 App 圖示上按右鍵，或選取圖示後按 Shift + F10。",
   "desk.hide": "隱藏應用",
   "desk.hide.info": "在桌面管理調整應用是否顯示，隱藏不等於刪除。",
   "group.wallet": "虹幣與會員",

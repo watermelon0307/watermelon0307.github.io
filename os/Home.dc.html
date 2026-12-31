@@ -98,11 +98,18 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 #fdwell .fd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px;transform:translateX(var(--fd-swipe,0));transition:transform var(--wm-page,.23s) var(--wm-ease,cubic-bezier(.22,.86,.22,1))}
 #fdwell[data-fd-swipe] .fd-grid{transition:none}
 #fdwell [data-fd-pick]{opacity:.32}
-/* Animate the tile only. The move-out button and drag target stay still. */
-@media(prefers-reduced-motion:no-preference){
-  #fdwell :is(.fd-jig,.fd-jig-r) .tile{animation:jig .3s ease-in-out infinite;animation-delay:inherit}
-  #fdwell .fd-jig-r .tile{animation-direction:reverse}
-}
+#fdwell[data-pair] .fd-grid{grid-template-columns:repeat(2, minmax(0,1fr));width:204px;margin-inline:auto}
+#hmroot .ebb:focus-visible{outline:2px solid var(--hink);outline-offset:2px}
+#hmroot [data-app] .app>span:last-child{max-width:calc(100% - 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-first{position:absolute;left:50%;bottom:174px;z-index:80;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:312px;box-sizing:border-box;text-align:center;padding:9px 15px;border-radius:22px;color:var(--wk-ink);background:var(--wk-surface-solid,var(--wk-bg));box-shadow:var(--wk-edge),var(--wk-shadow);font:500 13px/1.55 var(--wk-sans)}
+body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
+.fd-title{display:flex;justify-content:center;max-width:318px;margin-inline:auto}
+#hmfolder .fdin{box-sizing:border-box;min-height:44px;min-width:88px;max-width:100%;width:calc(26px + var(--fd-text,3em));padding-inline:10px}
+#hmfolder .fdin[data-long]{font-size:23px;width:100%}
+#hmfolder .fdin[data-wide]{font-size:18px}
+#hmfolder .fdin:focus{width:100%}
+.fd-title{pointer-events:none}
+.fd-title .fdin{pointer-events:auto}
 #fdwell [data-fd-to]::before{content:"";position:absolute;top:4px;bottom:18px;width:3px;background:var(--wk-acc);border-radius:3px;left:-2px}
 #fdwell [data-fd-to=after]::before{left:auto;right:-2px}
 #hmfolder .fd-ghost{transition:none!important;pointer-events:none;position:absolute;z-index:3;top:0;left:0;width:88px;will-change:transform;filter:drop-shadow(0 10px 14px rgba(24,35,58,.27))}
@@ -110,16 +117,14 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 #hmfolder .fd-pager,#hmfolder .fd-tools,#hmfolder .fd-palette,#hmfolder .fd-opacity{display:flex;align-items:center;justify-content:center}
 #hmfolder .fd-tools{position:absolute;left:8px;right:8px;gap:7px;flex-wrap:wrap}
 #hmfolder .fd-pager{margin:-4px 0 -2px;gap:10px;font-size:12px;color:var(--wk-ink);font-variant-numeric:tabular-nums}
-#hmfolder .fd-pager button,#hmfolder .fd-tools button,#hmfolder .fd-palette button{min-width:44px;min-height:44px;border-radius:22px;color:var(--wk-ink);font-size:13px;font-weight:650;padding:0 12px}
+#hmfolder .fd-pager button,#hmfolder .fd-palette button{min-width:44px;min-height:44px;border-radius:22px;color:var(--wk-ink);font-size:13px;font-weight:650;padding:0 12px}
 #hmfolder .fd-pager button{font-size:21px}
 #hmfolder .fd-pager button:disabled{opacity:.35}
-#hmfolder .fd-palette button[aria-pressed=true],#hmfolder .fd-tools button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--wk-acc)}
+#hmfolder .fd-palette button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--wk-acc)}
 #hmfolder .fd-options{width:312px;display:grid;padding:6px 8px 11px;box-sizing:border-box;border-radius:24px}
 #hmfolder .fd-options button{background:none;padding:0 9px}
 #hmfolder .fd-opacity{min-height:38px;gap:10px;color:var(--wk-ink);font-weight:600;font-size:12px}
 #hmfolder .fd-opacity input{height:36px;width:153px;accent-color:var(--wk-acc)}
-#hmfolder .fd-tools .fd-warn{background:var(--wk-ink);color:var(--wk-bg,#fff)}
-#hmroot .fd-count{position:absolute;right:4px;bottom:3px;background:var(--wk-ink);color:var(--wk-bg,#fff);border-radius:10px;min-width:18px;font:700 10px/17px system-ui;text-align:center}
 @media(prefers-reduced-motion:reduce){#hmfolder *,#hmfolder{transition:none!important;animation:none!important}}
 #hmroot [data-hm-lift]{scale:1.055;transition:scale .14s ease-out!important}
 #hmroot [data-hm-drag]{transition:none!important;will-change:transform;transform:translate3d(var(--hm-drag-x),var(--hm-drag-y),0) scale(var(--hm-drag-sc,1))!important}
@@ -409,7 +414,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
   <div class="hatmo" aria-hidden="true"><i style="--x: 32.8%; --s: 3px; --d: 21.5s; --dl: -1.0s; --dx: 30px; --o: 0.62"></i><i style="--x: 52.9%; --s: 4px; --d: 24.2s; --dl: -22.0s; --dx: -18px; --o: 0.78"></i><i style="--x: 5.6%; --s: 4.5px; --d: 21.9s; --dl: -5.3s; --dx: 16px; --o: 0.87"></i><i style="--x: 42.3%; --s: 2.5px; --d: 36.6s; --dl: -23.1s; --dx: 16px; --o: 0.53"></i><i style="--x: 92.0%; --s: 4.5px; --d: 16.7s; --dl: -3.7s; --dx: 16px; --o: 0.87"></i><i style="--x: 83.6%; --s: 3.5px; --d: 21.9s; --dl: -11.8s; --dx: 16px; --o: 0.7"></i><i style="--x: 31.3%; --s: 3px; --d: 17.4s; --dl: -9.9s; --dx: -18px; --o: 0.62"></i><i style="--x: 37.4%; --s: 2.5px; --d: 29.9s; --dl: -18.5s; --dx: 10px; --o: 0.53"></i><i style="--x: 66.6%; --s: 4.5px; --d: 26.9s; --dl: -12.5s; --dx: 10px; --o: 0.87"></i><i style="--x: 36.4%; --s: 3px; --d: 27.1s; --dl: -18.9s; --dx: -18px; --o: 0.62"></i><i style="--x: 9.8%; --s: 3.5px; --d: 23.4s; --dl: -20.5s; --dx: 24px; --o: 0.7"></i><i style="--x: 44.6%; --s: 2.5px; --d: 22.1s; --dl: -9.2s; --dx: 30px; --o: 0.53"></i><i style="--x: 34.5%; --s: 5px; --d: 21.9s; --dl: -21.1s; --dx: -26px; --o: 0.95"></i><i style="--x: 74.6%; --s: 4px; --d: 20.8s; --dl: -7.3s; --dx: 10px; --o: 0.78"></i><i style="--x: 57.1%; --s: 5px; --d: 17.0s; --dl: -1.6s; --dx: -12px; --o: 0.95"></i><i style="--x: 47.0%; --s: 2.5px; --d: 21.1s; --dl: -14.8s; --dx: 24px; --o: 0.53"></i><i style="--x: 56.9%; --s: 5px; --d: 20.0s; --dl: -7.7s; --dx: 24px; --o: 0.95"></i><i style="--x: 35.0%; --s: 5px; --d: 21.0s; --dl: -12.8s; --dx: 10px; --o: 0.95"></i></div>
 
   <a id="csgo" class="csgo" href="{{csGoHref}}" tabindex="-1" aria-hidden="true">前往</a>
-  <div id="hmroot" class="hm" sc-camel-on-pointer-down="{{hpd}}" sc-camel-on-pointer-move="{{hpm}}" sc-camel-on-pointer-up="{{hpu}}" sc-camel-on-pointer-cancel="{{hpu}}" sc-camel-on-lost-pointer-capture="{{hlost}}" style="position: absolute; inset: 0; z-index: 0; transform: translateY({{lift}}px); transition: transform .45s cubic-bezier(.2,.9,.2,1)">
+  <div id="hmroot" class="hm" data-edit="{{eb.active}}" inert="{{fo.behind}}" sc-camel-on-context-menu="{{appContext}}" sc-camel-on-pointer-down="{{hpd}}" sc-camel-on-pointer-move="{{hpm}}" sc-camel-on-pointer-up="{{hpu}}" sc-camel-on-pointer-cancel="{{hpu}}" sc-camel-on-lost-pointer-capture="{{hlost}}" style="position: absolute; inset: 0; z-index: 0; transform: translateY({{lift}}px); transition: transform .45s cubic-bezier(.2,.9,.2,1)">
     <div id="hmwidgets" style="position: absolute; left: 0; top: 0; width: 390px; height: 680px; transform: translateX({{stripX}}px)">
       <sc-for list="{{csPg}}" as="cpg" hint-placeholder-count="0"><div class="cspg" style="left: {{cpg.x}}px">
         <i class="cspgbg" style="background: {{cpg.bg}}"></i>
@@ -529,7 +534,6 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       </div></sc-for>
       <div style="position: absolute; left: 0; right: 0; top: 50px; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none">
         <div class="dl" style="font-size: 14px; line-height: 18px; font-weight: 500; letter-spacing: .02em; color: var(--hsub); text-shadow: var(--hsh)">{{dateLine}}</div>
-        <sc-if value="{{moodLine}}" hint-placeholder-val="{{false}}"><div class="hmood">{{moodLine}}</div></sc-if>
         <div class="tm" style="font-size: 82px; line-height: 88px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--hink)">{{time}}</div>
       </div>
       <sc-for list="{{wgs}}" as="x" hint-placeholder-count="2">
@@ -644,7 +648,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       <div data-app="{{f.id}}" style="position: absolute; left: 0; top: 0; width: 88px; height: 90px; transform: translate({{f.x}}px, {{f.y}}px); transition: {{f.tr}}; z-index: {{f.z}}; opacity: {{f.op}}; pointer-events: {{f.pe}}">
         <div style="width: 100%; height: 100%; transform: scale({{f.s}}); transition: transform .35s cubic-bezier(.3,1.5,.5,1); filter: {{f.sh}}">
           <div class="{{f.jig}}" style="position: relative; width: 100%; height: 100%; animation-delay: {{f.dl}}">
-            <button class="app" sc-camel-on-click="{{f.tap}}" tabindex="{{f.ti}}" aria-label="{{f.aria}}" style="width: 100%"><span class="tile" style="background: {{f.surface}}; box-shadow: var(--wk-edge), 0 0 0 {{f.ring}}px color-mix(in srgb, var(--wk-acc) 45%, transparent), 0 8px 20px -12px var(--hsc,rgba(40,60,90,.35)); transition: box-shadow .3s"><span class="fmini"><sc-for list="{{f.mini}}" as="m" hint-placeholder-count="4"><i><sc-if value="{{m.noPic}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="10" height="10" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{m.g}})" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{m.d}}"></path></svg></sc-if><sc-if value="{{m.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{m.bgi}}"></i></sc-if></i></sc-for></span><sc-if value="{{f.many}}" hint-placeholder-val="{{false}}"><span class="fd-count" aria-hidden="true">{{f.count}}</span></sc-if><sc-if value="{{f.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg">{{f.badge}}</span></sc-if></span><span style="opacity: {{f.lop}}; transition: opacity .25s; white-space: nowrap">{{f.n}}</span></button>
+            <button class="app" sc-camel-on-click="{{f.tap}}" tabindex="{{f.ti}}" aria-label="{{f.aria}}" title="{{f.n}}" style="width: 100%"><span class="tile" style="background: {{f.surface}}; box-shadow: var(--wk-edge), 0 0 0 {{f.ring}}px color-mix(in srgb, var(--wk-acc) 45%, transparent), 0 8px 20px -12px var(--hsc,rgba(40,60,90,.35)); transition: box-shadow .3s"><span class="fmini"><sc-for list="{{f.mini}}" as="m" hint-placeholder-count="4"><i><sc-if value="{{m.noPic}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="10" height="10" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{m.g}})" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{m.d}}"></path></svg></sc-if><sc-if value="{{m.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{m.bgi}}"></i></sc-if></i></sc-for></span><sc-if value="{{f.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg">{{f.badge}}</span></sc-if></span><span style="opacity: {{f.lop}}; transition: opacity .25s; white-space: nowrap">{{f.n}}</span></button>
           </div>
         </div>
       </div>
@@ -656,28 +660,25 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
     </div>
     </sc-for>
 
-    <div data-nog="1" style="position: absolute; left: 14px; right: 14px; top: 8px; height: 44px; display: flex; align-items: center; gap: 8px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity .3s, transform .45s cubic-bezier(.2,.9,.2,1), visibility .45s">
-      <button sc-camel-on-click="{{openLib}}" class="gls ebb" style="height: 36px; padding: 0 14px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{addText}}</button>
-      <button sc-camel-on-click="{{openWp}}" class="gls ebb" style="height: 36px; padding: 0 12px 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9h.01"></path></svg>{{wallText}}</button>
-      <span style="flex: 1; text-align: center; font-size: 12px; color: var(--hsub); text-shadow: var(--hsh)">{{eb.hint}}</span>
-      <button sc-camel-on-click="{{doneEdit}}" class="pbtn ebb ebd" style="height: 36px; padding: 0 18px; border-radius: 18px; font-size: 14px; font-weight: 600">{{doneText}}</button>
+    <div data-nog="1" class="hm-edit" inert="{{eb.inert}}" style="position: absolute; left: 16px; right: 16px; top: 8px; height: 44px; display: flex; align-items: center; gap: 9px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity var(--wm-page,.24s), transform var(--wm-folder,.36s) cubic-bezier(.2,.9,.2,1), visibility var(--wm-folder,.36s)">
+      <button type="button" sc-camel-on-click="{{openLib}}" aria-label="{{addText}}" class="gls ebb" style="height: 40px; width: 44px; border-radius: 20px; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+      <button type="button" sc-camel-on-click="{{openWp}}" class="gls ebb" aria-haspopup="dialog" id="hmwall" style="height: 40px; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650">{{wallText}}</button>
+      <button type="button" sc-camel-on-click="{{doneEdit}}" class="pbtn ebb ebd" style="height: 40px; margin-left: auto; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650">{{doneText}}</button>
     </div>
   </div>
 
-  <div id="hmfolder" role="dialog" tabindex="-1" aria-modal="true" aria-label="{{fo.aria}}" aria-hidden="{{fo.hidden}}" sc-camel-on-key-down="{{fo.keys}}" style="position: absolute; inset: 0; visibility: {{fo.vis}}; transition: visibility .45s">
+  <div id="hmfolder" role="dialog" tabindex="-1" aria-modal="true" aria-label="{{fo.aria}}" aria-hidden="{{fo.hidden}}" inert="{{fo.inert}}" sc-camel-on-key-down="{{fo.keys}}" sc-camel-on-click="{{fo.blank}}" sc-camel-on-context-menu="{{fo.context}}" style="position: absolute; inset: 0; visibility: {{fo.vis}}; transition: visibility .45s">
     <button aria-label="{{folderClose}}" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(var(--hw-rgb), .3); backdrop-filter: {{fo.bf}}; -webkit-backdrop-filter: {{fo.bf}}; opacity: {{fo.op}}; transition: opacity .4s"></button>
-    <div style="position: absolute; left: calc(50% - 159px); width: 318px; top: {{fo.ty}}px; opacity: {{fo.op}}; transform: {{fo.tt}}; transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.2,1)">
+    <div class="fd-title" style="position: absolute; left: calc(50% - 159px); width: 318px; top: {{fo.ty}}px; opacity: {{fo.op}}; transform: {{fo.tt}}; transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.2,1)">
       <label for="fdname" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">資料夾名稱</label>
-      <input id="fdname" class="fdin" maxlength="12" value="{{fo.n}}" sc-camel-on-input="{{fo.onN}}" sc-camel-on-key-down="{{fo.key}}" placeholder="資料夾" autocomplete="off">
-      <div style="margin-top: 2px; text-align: center; font-size: 11.5px; color: var(--hsub); text-shadow: var(--hsh)">{{fo.hint}}</div>
+      <input id="fdname" class="fdin" style="--fd-text: {{fo.width}}em" data-long="{{fo.long}}" data-wide="{{fo.wide}}" value="{{fo.n}}" sc-camel-on-input="{{fo.onN}}" sc-camel-on-composition-end="{{fo.onN}}" sc-camel-on-focus="{{fo.select}}" sc-camel-on-mouse-down="{{fo.startName}}" sc-camel-on-blur="{{fo.blur}}" enterkeyhint="done" placeholder="資料夾" autocomplete="off">
     </div>
-    <div id="fdwell" class="gls" sc-camel-on-pointer-down="{{fo.down}}" style="position: absolute; left: calc(50% - 156px); top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 32px; background: {{fo.surface}}; height: {{fo.size}}px; opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: 50% 50%; transition: opacity .25s, transform .32s cubic-bezier(.2,.9,.2,1)">
+    <div id="fdwell" class="gls" data-pair="{{fo.pair}}" sc-camel-on-pointer-down="{{fo.down}}" style="position: absolute; left: calc(50% - 156px); top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 32px; background: {{fo.surface}}; height: {{fo.size}}px; opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: 50% 50%; transition: opacity .25s, transform .32s cubic-bezier(.2,.9,.2,1)">
       <div class="fd-grid" style="min-height: {{fo.gridH}}px; align-content: start">
         <sc-for list="{{fo.apps}}" as="a" hint-placeholder-count="3">
-          <div data-fd-id="{{a.id}}" class="{{a.jig}}" style="position: relative; display: flex; justify-content: center; animation-delay: {{a.dl}}">
-            <sc-if value="{{a.isLink}}" hint-placeholder-val="{{true}}"><a class="app" draggable="false" sc-camel-on-click="{{a.open}}" href="{{a.href}}" aria-label="{{a.n}}" style="width: 88px; pointer-events: {{a.pe}}"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noPic}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{a.bgi}}"></i></sc-if></span><span style="white-space: nowrap">{{a.n}}</span></a></sc-if>
-            <sc-if value="{{a.isBtn}}" hint-placeholder-val="{{false}}"><button class="app" sc-camel-on-click="{{a.tap}}" aria-label="{{a.n}}" style="width: 88px; pointer-events: {{a.pe}}"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noPic}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{a.bgi}}"></i></sc-if></span><span style="white-space: nowrap">{{a.n}}</span></button></sc-if>
-            <sc-if value="{{a.ed}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{a.out}}" aria-label="把 {{a.n}} 移出資料夾" class="pin" style="position: absolute; left: 4px; top: -12px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center"><span style="width: 24px; height: 24px; border-radius: 12px; background: rgba(60,72,112,.92); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), 0 4px 10px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"></path></svg></span></button></sc-if>
+          <div data-fd-id="{{a.id}}" style="position:relative;display:flex;justify-content:center">
+            <sc-if value="{{a.isLink}}" hint-placeholder-val="{{true}}"><a class="app" draggable="false" sc-camel-on-click="{{a.open}}" href="{{a.href}}" aria-label="{{a.n}}" aria-keyshortcuts="Shift+ArrowUp" style="width:88px"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noPic}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{a.bgi}}"></i></sc-if></span><span style="white-space: nowrap">{{a.n}}</span></a></sc-if>
+            <sc-if value="{{a.isBtn}}" hint-placeholder-val="{{false}}"><button class="app" sc-camel-on-click="{{a.tap}}" aria-label="{{a.n}}" aria-keyshortcuts="Shift+ArrowUp" style="width:88px"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noPic}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{a.bgi}}"></i></sc-if></span><span style="white-space: nowrap">{{a.n}}</span></button></sc-if>
           </div>
         </sc-for>
       </div>
@@ -689,12 +690,8 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
         </div>
       </sc-if>
     </div>
-    <div class="fd-tools" style="top: {{fo.by}}px;opacity: {{fo.op}};transition:opacity .23s">
-      <button sc-camel-on-click="{{fo.edit}}" aria-pressed="{{fo.edOn}}" class="gls">{{fo.edT}}</button>
-      <button sc-camel-on-click="{{fo.toggle}}" aria-pressed="{{fo.stOn}}" class="gls">外觀</button>
-      <button sc-camel-on-click="{{fo.split}}" class="{{fo.warn}}">{{fo.splitText}}</button>
-      <button sc-camel-on-click="{{fo.close}}" class="gls">完成</button>
-      <sc-if value="{{fo.styling}}" hint-placeholder-val="{{false}}">
+    <sc-if value="{{fo.styling}}" hint-placeholder-val="{{false}}">
+      <div class="fd-tools" style="top: {{fo.by}}px;opacity: {{fo.op}};transition:opacity .23s">
         <div class="gls fd-options">
           <div class="fd-palette" role="group" aria-label="資料夾色調">
             <sc-for list="{{fo.palette}}" as="color" hint-placeholder-count="5">
@@ -706,8 +703,8 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
             <span>{{fo.opacity}}%</span>
           </label>
         </div>
-      </sc-if>
-    </div>
+      </div>
+    </sc-if>
   </div>
 
   <sc-if value="{{np.on}}" hint-placeholder-val="{{false}}"><a href="Music.dc.html" class="gls" aria-label="{{np.lbl}}" style="position: absolute; left: 50%; top: 6px; z-index: 6; height: 36px; max-width: 250px; padding: 0 14px 0 6px; box-sizing: border-box; border-radius: 19px; display: flex; align-items: center; gap: 9px; transform: translateX(-50%); color: var(--wk-ink); text-decoration: none; animation: npIn .55s cubic-bezier(.3,1.4,.5,1) both"><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; flex: none; border-radius: 14px; background: repeating-radial-gradient(circle, #1A1726 0 1.4px, #2A2540 1.4px 2.8px); box-shadow: 0 0 0 1.5px rgba(255,255,255,.12), 0 4px 10px rgba(0,0,0,.4); animation: npSpin 3.6s linear infinite; animation-play-state: {{np.ps}}"><i style="position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 5px; background: {{np.c}}; box-shadow: inset 0 0 0 3px rgba(255,255,255,.18)"></i><i style="position: absolute; left: 7px; top: 5px; width: 7px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.22); transform: rotate(-30deg)"></i></span><span style="min-width: 0; display: flex; flex-direction: column; line-height: 15px"><b style="font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.t}}</b><span style="font-size: 10.5px; font-weight: 600; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.a}}</span></span><span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 2.5px; height: 14px; flex: none"><i class="npb" style="animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .25s; animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .5s; animation-play-state: {{np.ps}}"></i></span></a></sc-if>
@@ -2050,7 +2047,7 @@ class Component extends DCLogic {
       now, wxv: null, wxBusy: false, phone: false, tab: 'recent', rf: 'all', contact: null, dial: '',
       call: null, secs: 0, mute: false, spk: false, vid: false, pip: 1, pipD: null, qm: false, qtext: '', sent: null,
       missed: 1, seq: 10, outN: 0, toast: { text: '', on: false },
-      page: 0, edit: false, dr: null, L: lay.L, F: lay.F, fseq: lay.fseq, fo: null, foN: '', foEd: false, foFresh: false, lib: lay.lib, wl: lay.wl, wseq: lay.wseq, wed: null, wpOn: false, wdr: null, wNew: null, tnew: '', ext: {}, wall: this.wallInit(), labels: true, wp: 0, libOn: false, nu: [],
+      page: 0, edit: false, dr: null, L: lay.L, F: lay.F, fseq: lay.fseq, fo: null, foN: '', lib: lay.lib, wl: lay.wl, wseq: lay.wseq, wed: null, wpOn: false, wdr: null, wNew: null, tnew: '', ext: {}, wall: this.wallInit(), labels: true, wp: 0, libOn: false, nu: [],
       rec: [
         { id: 1, k: 'yan', dir: 'in', dur: 188, at: now - 11 * H, note: '起床電話' },
         { id: 2, k: 'zhou', dir: 'missed', dur: 0, at: now - 26 * H },
@@ -2712,7 +2709,7 @@ class Component extends DCLogic {
     const at = this.where(this.state.L, id), g = this.g;
     if (!at || !g) return;
     const q = this.xy(at, this.state.L);
-    g.mode = 'drag'; g.ox = px - q.x; g.oy = py - q.y;
+    g.mode = 'drag'; g.ox = px - q.x; g.oy = py - q.y; g.pos={x:q.x,y:q.y};
     this.edgeDir = 0;
     this.setState({ dr: { id, x: q.x, y: q.y, tg: at } },()=>this.dragPaint(g));
   }
@@ -2897,7 +2894,7 @@ class Component extends DCLogic {
     if (D) D.tidy(o);
     this.migRetired(o);   // 收掉的 App（mcp、eats）換成接手的 App
     const seen = this.offHome(+o.sc || 0), F = {}, okF = {}, one = {};   // 不放主畫面的 App（錢包、沒從應用中心安裝的內建 App）一開始就當成「看過了」，舊排版裡的會被拿掉
-    Object.keys(o.F || {}).forEach((k) => { const f = o.F[k]; if (!f || !Array.isArray(f.apps)) return; const apps = f.apps.filter((x) => this.A[x] && !seen[x] && (seen[x] = 1)); if (apps.length >= 2) { F[k] = { n: String(f.n || '資料夾').slice(0, 12), apps, ...(f.look?{look:this.fdLook(f.look)}:{}) }; okF[k] = 1; } else apps.forEach((x) => { delete seen[x]; one[k] = x; }); });   // 只剩一個：資料夾解散，那個 App 留在原位
+    Object.keys(o.F || {}).forEach((k) => { const f = o.F[k]; if (!f || !Array.isArray(f.apps)) return; const apps = f.apps.filter((x) => this.A[x] && !seen[x] && (seen[x] = 1)); if (apps.length >= 2) { F[k] = { n: this.folderLabel(f.n || '資料夾'), apps, ...(f.look?{look:this.fdLook(f.look)}:{}) }; okF[k] = 1; } else apps.forEach((x) => { delete seen[x]; one[k] = x; }); });   // 只剩一個：資料夾解散，那個 App 留在原位
     const keep = (x) => (okF[x] ? true : this.A[x] && !seen[x] && (seen[x] = 1));
     const L = { pages: o.L.pages.map((p) => (Array.isArray(p) ? p.map((x) => one[x] || x).filter(keep) : [])), dock: o.L.dock.map((x) => one[x] || x).filter(keep).slice(0, 4) };
     Object.keys(okF).forEach((k) => { if (!L.pages.some((p) => p.indexOf(k) >= 0) && L.dock.indexOf(k) < 0) { if (!L.pages.length) L.pages.push([]); L.pages[L.pages.length - 1].push(k); } });
@@ -3082,7 +3079,7 @@ class Component extends DCLogic {
     if (open) {
       document.dispatchEvent(new Event('wos:folder-created'));
       this.later(window.WarmthMotion?.ms(280) ?? 280, () => {
-        if (!this.g && !this.state.fo && this.state.F[open] && !document.hidden) this.openFolder(open, true);
+        if (!this.g && !this.state.fo && this.state.F[open] && !document.hidden) this.openFolder(open);
       });
     }
     else this.flash('已放進「' + F[target].n + '」');
@@ -3102,18 +3099,45 @@ class Component extends DCLogic {
     return 'linear-gradient(rgba('+color+','+opacity/250+'),rgba('+color+','+opacity/250+')), color-mix(in srgb, '+base+' '+opacity+'%, transparent)';
   }
   fdPage(f,p) { return Math.max(0,Math.min(Math.ceil(f.apps.length/9)-1,Number.isInteger(p)?p:0)); }
+  folderLabel(value) {
+    const format=globalThis.WarmthDesk?.folderTitle;
+    return format ? format(value) : Array.from(String(value || '')).slice(0,12).join('');
+  }
+  editFolderName = e => {
+    const field=e.target, text=field.value;
+    // Keep the IME's candidate intact until compositionend.
+    const next=e.nativeEvent?.isComposing ? text : this.folderLabel(text);
+    if (next!==text) {
+      const caret=field.selectionStart;
+      field.value=next;
+      field.setSelectionRange(caret,caret);
+    }
+    this.setState({foN:next});
+  };
+  saveFolderName() {
+    const {fo,foN,L,F}=this.state, f=F[fo];
+    if(!f)return;
+    const n=this.folderLabel(foN.trim())||f.n;
+    if(n===f.n) {
+      if(n!==foN)this.setState({foN:n});
+      return;
+    }
+    const next={...F,[fo]:{...f,n}};
+    this.setState({F:next,foN:n});
+    this.saveLay(L,next);
+  }
   fdSave(f,apps=f.apps) {
-    const n=String(this.state.foN||'').trim().slice(0,12)||f.n;
+    const n=this.folderLabel(String(this.state.foN||'').trim())||f.n;
     return {...f,n,apps,look:this.fdLook(this.state.foLook)};
   }
-  openFolder(fid, fresh, action) {
+  openFolder(fid, _fresh, action) {
     const f=this.state.F[fid];
     if(!f) return;
     this.cancelHomePointer();
     document.dispatchEvent(new Event('wos:folder'));
     this.loadFolderDrag?.();
-    this.setState({fo:fid,foN:f.n,foEd:false,foFresh:!!fresh,foP:0,
-      foLook:this.fdLook(f.look),foStyle:action==='style',foConfirm:false},()=>{
+    this.setState({fo:fid,foN:f.n,foP:0,
+      foLook:this.fdLook(f.look),foStyle:action==='style'},()=>{
       if(this.state.fo!==fid) return;
       const el=document.getElementById(action==='rename'?'fdname':'hmfolder');
       el?.focus({preventScroll:true});
@@ -3123,7 +3147,7 @@ class Component extends DCLogic {
   fdPageTo(p,focusId) {
     const f=this.state.F[this.state.fo];
     if(!f) return;
-    this.setState({foP:this.fdPage(f,p),foConfirm:false},()=>{
+    this.setState({foP:this.fdPage(f,p)},()=>{
       if(!focusId) return;
       const items=document.querySelectorAll('#fdwell [data-fd-id]');
       Array.from(items).find(el=>el.dataset.fdId===focusId)?.querySelector('.app')?.focus({preventScroll:true});
@@ -3136,12 +3160,12 @@ class Component extends DCLogic {
     apps.splice(from,1);
     apps.splice(to,0,id);
     const next={...F,[fo]:this.fdSave(f,apps)};
-    this.setState({F:next,foFresh:false});
+    this.setState({F:next});
     this.saveLay(L,next);
     this.fdPageTo(Math.floor(to/9),id);
   }
   fdKeys(e) {
-    if(e.defaultPrevented || e.nativeEvent?.isComposing || !this.state.fo) return;
+    if(e.defaultPrevented || e.isComposing || e.nativeEvent?.isComposing || e.keyCode===229 || !this.state.fo) return;
     const s=this.state, panel=document.getElementById('hmfolder');
     if(e.key==='Tab') {
       const buttons=Array.from(panel.querySelectorAll('button:not(:disabled),input,a[href]')).filter(el=>el.getClientRects().length);
@@ -3151,9 +3175,13 @@ class Component extends DCLogic {
       }
       return;
     }
-    if(e.key==='Escape') {
-      e.preventDefault();
-      if(s.foStyle||s.foConfirm||s.foEd)this.setState({foStyle:false,foConfirm:false,foEd:false});
+    if(e.key==='Escape' || e.key==='Enter' && e.target.id==='fdname') {
+      e.preventDefault(); e.stopPropagation();
+      if(this.g) this.cancelHomePointer();
+      else if(e.target.id==='fdname'){
+        if(e.key==='Escape') this.setState({foN:s.F[s.fo].n},()=>e.target.blur());
+        else e.target.blur();
+      } else if(s.foStyle)this.setState({foStyle:false});
       else this.closeFolder();
       return;
     }
@@ -3162,6 +3190,9 @@ class Component extends DCLogic {
       e.preventDefault();this.fdPageTo(s.foP+(e.key==='PageDown'?1:-1));return;
     }
     const id=e.target.closest('[data-fd-id]')?.dataset.fdId;
+    if(id && e.shiftKey && e.key==='ArrowUp') {
+      e.preventDefault(); e.stopPropagation(); this.moveOut(id);return;
+    }
     if(!id||!e.altKey) return;
     const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[e.key];
     if(step) { e.preventDefault();this.fdOrder(id,s.F[s.fo].apps.indexOf(id)+step); }
@@ -3179,7 +3210,7 @@ class Component extends DCLogic {
         this.saveLay(s.L,F);
       }
     }
-    this.setState({F,fo:null,foEd:false,foStyle:false,foConfirm:false},()=>{
+    this.setState({F,fo:null,foStyle:false},()=>{
       const icons=document.querySelectorAll('#hmroot [data-app]');
       Array.from(icons).find(el=>el.dataset.app===fid)?.querySelector('.app')?.focus({preventScroll:true});
     });
@@ -3195,7 +3226,7 @@ class Component extends DCLogic {
     } else pages[at.p].splice(at.i,1,...f.apps);
     delete F[fid];
     const L=this.norm({pages,dock});
-    this.setState({L,F,fo:null,foEd:false,foStyle:false,foConfirm:false});
+    this.setState({L,F,fo:null,foStyle:false});
     this.saveLay(L,F);
     this.flash('資料夾已解散，App 都留在桌面');
   }
@@ -3226,7 +3257,7 @@ class Component extends DCLogic {
     pages[p].push(id);
     if(at) this.lastPos[id]=this.xy(at,s.L);
     const L=this.trim(this.norm({pages,dock:cut.L.dock}));
-    this.setState({L,F,fo:closed?null:fid,foEd:closed?false:s.foEd,foP:closed?0:this.fdPage(F[fid],s.foP),page:Math.min(p,L.pages.length-1)});
+    this.setState({L,F,fo:closed?null:fid,foP:closed?0:this.fdPage(F[fid],s.foP),page:Math.min(p,L.pages.length-1)});
     this.saveLay(L,F);
     this.flash(closed?'資料夾只剩一個 App，已經解散':'已把「'+this.A[id].n+'」移到主畫面');
   }
@@ -3318,18 +3349,8 @@ class Component extends DCLogic {
   };
   npRead() { let np = null; try { np = JSON.parse(window.localStorage.getItem('warmth.np') || 'null'); } catch (e) { np = null; } if (np && typeof np !== 'object') np = null; if (JSON.stringify(np) !== JSON.stringify(this.state.np || null)) this.setState({ np }); }
   npVals() { const s = this.state, np = s.np, age = np ? s.now - (np.at || 0) : 1e12, fresh = !!(np && np.t && age < 3 * 3600000 && (np.playing || age < 20 * 60000)), W = np && np.with ? this.WHO[np.with] : null; let mini = 'island'; try { mini = (window.top.WarmthMini && window.top.WarmthMini.mode()) || 'island'; } catch (e) { mini = 'island'; } return { on: fresh && !s.edit && !s.fo && mini === 'island', t: np && np.t ? String(np.t) : '', a: np ? (W ? '和' + W.who + '一起聽' : String(np.a || '')) + (np.playing ? '' : ' · 已暫停') : '', ps: np && np.playing ? 'running' : 'paused', lbl: np && np.t ? '正在播放：' + np.t + '，打開音樂' : '', c: W ? W.color : '#9D8CFF' }; }
-  // Only this text leaf depends on the palette. Match the CSS in the
-  // same turn even while Studio covers Home and frame callbacks are paused.
-  // Preserve the actual Text node for the next regular clock/locale render.
-  syncToneText() {
-    if (this._homeRetired) return true;
-    const target = document.querySelector('.hmood');
-    const line = target?.querySelector('.sc-interp') || target;
-    if (line?.childNodes.length !== 1 || line.firstChild.nodeType !== 3) return false;
-    const next = window.WarmthTone.greet(new Date(this.state.now));
-    if (line.firstChild.data !== next) line.firstChild.data = next;
-    return true;
-  }
+  // The Home palette is entirely CSS-driven. Skip the full redraw.
+  syncToneText() { return true; }
   renderVals() { const o = this.renderVals0(); o.np = this.npVals(); return o; }
   renderVals0() {
     const deskText=this.homeText || (word=>word);
@@ -3409,10 +3430,10 @@ class Component extends DCLogic {
       if (at && !drag) this.lastPos[fid] = q;
       const shown = !!at || drag, g0 = A[f.apps[0]], badge = f.apps.indexOf('phone') >= 0 ? s.missed : 0;
       const layer = drag || s.L.dock.includes(fid) ? dock : grid;
-      layer.fold.push({surface:this.fdPaint(f.look,'var(--htile)'), count:f.apps.length, many:f.apps.length>9,xid: fid, id: fid, n: f.n, x: (q.x - layer.offset).toFixed(1), y: q.y.toFixed(1), s: drag ? 1.12 : tgt ? 1.14 : (shown ? 1 : 0.3), op: shown ? 1 : 0, pe: shown ? 'auto' : 'none', z: drag ? 60 : (shown ? 2 : 1),
+      layer.fold.push({surface:this.fdPaint(f.look,'var(--htile)'), xid: fid, id: fid, n: f.n, x: (q.x - layer.offset).toFixed(1), y: q.y.toFixed(1), s: drag ? 1.12 : tgt ? 1.14 : (shown ? 1 : 0.3), op: shown ? 1 : 0, pe: shown ? 'auto' : 'none', z: drag ? 60 : (shown ? 2 : 1),
         sh: drag ? 'drop-shadow(0 16px 18px rgba(0,0,0,.45))' : 'none', tr: drag ? 'none' : 'transform var(--wm-folder,.46s) var(--wm-ease,cubic-bezier(.2,.9,.2,1)), opacity var(--wm-page,.3s)',
         jig: s.edit && !drag ? (k % 2 ? 'jig' : 'jig2') : '', dl: '-' + ((k * 0.11) % 0.3).toFixed(2) + 's', ti: '0', lop: !s.labels || drag ? 0 : 1, ring: tgt ? 4 : 0,
-        glow: g0 ? g0.glow : 'rgba(150,180,255,.25)', mini: f.apps.slice(0, 9).map((x) => ({ d: A[x].d, g: A[x].g, pic: !!A[x].img, noPic: !A[x].img, bgi: A[x].img ? 'url(' + A[x].img + ')' : '' })), aria: '資料夾「' + f.n + '」，' + f.apps.length + ' 個 App' + (badge > 0 ? '，' + badge + ' 則通知' : ''), tap: () => this.openFolder(fid), hasBadge: badge > 0, badge });
+        glow: g0 ? g0.glow : 'rgba(150,180,255,.25)', mini: f.apps.slice(0, 9).map((x) => ({ d: A[x].d, g: A[x].g, pic: !!A[x].img, noPic: !A[x].img, bgi: A[x].img ? 'url(' + A[x].img + ')' : '' })), aria: deskText('資料夾') + '「' + f.n + '」' + (badge > 0 ? '，' + badge + ' 則通知' : ''), tap: () => this.openFolder(fid), hasBadge: badge > 0, badge });
     });
     // 「＋」：接在最後一個有空位的頁面後面；每一頁都滿了就改放在頁點旁邊
     let pl = -1; for (let i = L.pages.length - 1; i >= 0 && pl < 0; i--) if (L.pages[i].length < this.cap(i)) pl = i;
@@ -3424,25 +3445,41 @@ class Component extends DCLogic {
     const foRows=foOn?Math.ceil(Math.min(9,foF.apps.length)/3):1, foH=14+foRows*104+(fPages>1?38:0);
     const foPy=Math.round(405-foH/2), foDx=(foQ.x+44).toFixed(1), foDy=(foQ.y+31-(foPy+foH/2)).toFixed(1);
     const look=this.fdLook(s.foLook);
+    const nameUnits=foOn ? window.WarmthDesk?.folderUnits?.(s.foN) ?? s.foN.length : 0;
     const fo = {
+      pair:foF?.apps.length===2?'':null, inert:foOn?null:'', behind:foOn?'':null,
+      blank:e=>{
+        if(!this.g && e.target.closest('#fdwell') && !e.target.closest('a,button,input')) this.closeFolder();
+      },
+      context:e=>{if(e.target.closest('[data-fd-id]'))e.preventDefault();},
       hidden:foOn?'false':'true', down:e=>this.pressFolder?.(this,e), keys:e=>this.fdKeys(e),
       surface:this.fdPaint(look,'var(--hglass)'), gridH:foRows*104-14, size:foH, multi:fPages>1, first:fPage===0, last:fPage===fPages-1,
       prev:()=>this.fdPageTo(fPage-1), next:()=>this.fdPageTo(fPage+1), status:(fPage+1)+' / '+fPages,
-      toggle:()=>this.setState({foStyle:!s.foStyle,foConfirm:false,foEd:false}),stOn:s.foStyle?'true':'false',
       styling:foOn&&s.foStyle,
-      split:()=>s.foConfirm?this.dissolveFolder(s.fo):this.setState({foConfirm:true,foEd:false,foStyle:false}),
-      splitText:s.foConfirm?'確定解散':'解散', warn:s.foConfirm?'fd-warn':'gls',
       palette:foOn&&s.foStyle?Object.entries({auto:'原色',sage:'霧綠',mist:'湖藍',pink:'薔薇',night:'夜色'}).map(([tone,label])=>({
         label,current:look.tone===tone?'true':'false',apply:()=>this.setState({foLook:{...look,tone}})
       })):[],
       opacity:look.opacity, changeOpacity:e=>this.setState({foLook:{...look,opacity:Number(e.target.value)}}),
       vis: foOn ? 'visible' : 'hidden', op: foOn ? 1 : 0, bf: foOn ? 'blur(26px) saturate(1.2)' : 'none', aria: foOn ? '資料夾「' + foF.n + '」' : '資料夾',
-      pt: foOn ? 'none' : 'translate(calc(' + foDx + 'px - var(--wos-dw, 390px) / 2), ' + foDy + 'px) scale(.2)', py: foPy, ty: foPy - 74, tt: foOn ? 'none' : 'translateY(10px)', by: foPy + foH + 22,
-      n: s.foN, onN: (e) => this.setState({ foN: String((e && e.target ? e.target.value : '') || '').slice(0, 12) }),
-      key: (e) => { if (e && e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.closeFolder(); } },
-      hint: s.foConfirm?'所有 App 都會留在桌面':s.foFresh?'點名稱可以改名字':foOn ? foF.apps.length+' 個 App'+(this.pressFolder?' ・ 長按拖移，拖出邊框可移回桌面':''):'',
-      close: () => this.closeFolder(), edit: () => this.setState({ foEd: !s.foEd,foStyle:false,foConfirm:false }), edOn: s.foEd ? 'true' : 'false', edT: s.foEd ? '完成排列' : '移出 App',
-      apps: fApps.map((id, k) => { const a = A[id]; return { id, n: a.n, d: a.d, g: a.g, glow: a.glow, pic: !!a.img, noPic: !a.img, bgi: a.img ? 'url(' + a.img + ')' : '', href: a.href || '', isLink: !!a.href && !s.foEd, isBtn: !a.href || s.foEd, pe: s.foEd ? 'none' : 'auto', ed: s.foEd, jig: s.foEd ? (k % 2 ? 'fd-jig-r' : 'fd-jig') : '', dl: '-' + ((k * 0.07) % 0.3).toFixed(2) + 's', open:()=>this.closeFolder(),tap: () => { if(s.foEd)return;this.closeFolder();this.tapApp(id); }, out: () => this.moveOut(id) }; })
+      pt: foOn ? 'none' : 'translate(calc(' + foDx + 'px - var(--wos-dw, 390px) / 2), ' + foDy + 'px) scale(.2)', py: foPy, ty: foPy - 58, tt: foOn ? 'none' : 'translateY(10px)', by: foPy + foH + 22,
+      width:(nameUnits*1.06).toFixed(2), long:nameUnits>10?'':null,
+      wide:nameUnits>12?'':null, n:s.foN, onN:this.editFolderName,
+      select:e=>e.target.select(),
+      startName:e=>{
+        // Let later taps position the caret. On the first press, the
+        // browser's delayed placement would undo the focus selection.
+        const field=e.target;
+        if (e.button!==0 || field===document.activeElement) return;
+        e.preventDefault();
+        field.focus({preventScroll:true});
+      },
+      blur:()=>this.saveFolderName(), close:()=>this.closeFolder(),
+      apps:fApps.map(id=>{
+        const a=A[id];
+        return {id,n:a.n,d:a.d,g:a.g,pic:!!a.img,noPic:!a.img,bgi:a.img?'url('+a.img+')':'',
+          href:a.href||'',isLink:!!a.href,isBtn:!a.href,open:()=>this.closeFolder(),
+          tap:()=>{this.closeFolder();this.tapApp(id);}};
+      })
     };
     const po = this.originOf('phone');
     const wpv = this.WPS[s.wp];
@@ -3452,7 +3489,6 @@ class Component extends DCLogic {
       addShortcut:deskText('新增捷徑'),addText:deskText('新增'),wallText:deskText('桌布'),
       doneText:deskText('完成'),folderClose:deskText('關閉資料夾'),
       dateLine: this.homeDate?.(d) || (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()],
-      moodLine: window.WarmthTone ? window.WarmthTone.greet(d) : '',
       hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost,
       boardLoading:s.csLoader==='loading' && (window.WarmthTone?.label?.('desk.boardLoading') || '載入畫板中…'),
       boardFailed:s.csLoader==='failed' && (window.WarmthTone?.label?.('desk.boardRetry') || '重試載入畫板'),
@@ -3462,7 +3498,12 @@ class Component extends DCLogic {
       wgs: this.wgsVals(), we: s.wed ? this.weVals() : {on:false}, wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
       dots: L.pages.map((p, i) => ({ n: i + 1, pageLabel:deskText('第 # 頁').replace('#',i+1), cur: i === s.page ? 'page' : 'false', bg: i === s.page ? 'var(--hink)' : 'color-mix(in srgb, var(--hink) 30%, transparent)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots().map(dot=>({...dot,pageLabel:deskText('第 # 頁').replace('#',dot.n)}))),
       iconLayers: [grid, dock], fo,
-      eb: { op: s.edit ? 1 : 0, t: s.edit ? 'none' : 'translateY(-14px)', vis: s.edit ? 'visible' : 'hidden', hint: deskText(s.dr ? (s.dr.tg && s.dr.tg.merge ? (s.F[s.dr.tg.merge] ? '放開就會放進資料夾' : '放開就會建立資料夾') : '停在另一個 App 上可以建立資料夾') : s.wdr ? '拖到邊緣可以換頁' : '點小組件可以改樣式') },
+      eb:{op:s.edit?1:0, t:s.edit?'none':'translateY(-14px)',vis:s.edit?'visible':'hidden',
+        active:s.edit?'':null, inert:s.edit?null:''},
+      appContext:e=>{
+        const id=e.target.closest('[data-app]')?.dataset.app;
+        if(id && this.A[id] && (this.g || e.nativeEvent?.pointerType==='touch')) e.preventDefault();
+      },
       openLib: () => { if (this.openDesk) this.openDesk('sc'); }, plus, doneEdit: () => this.setState({ edit: false, libOn: false, wed: null }),
       missed: s.missed, missT: s.missed > 0 ? 'scale(1)' : 'scale(0)',
       openPhone: () => this.setState({ phone: true, missed: 0 }),

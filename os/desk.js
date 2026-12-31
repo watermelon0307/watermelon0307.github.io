@@ -294,7 +294,36 @@
   }
   function stored() { var o = get(KEY); return o && o.v === 1 && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.dock) ? o : null; }
 
+  // Count the glyphs a person can select, including a joined emoji or a
+  // letter with combining marks. Bound unusually long combining sequences.
+  var nameSegments;
+  function* folderParts(value) {
+    var text=String(value ?? '').slice(0,385).replace(/[\uD800-\uDFFF]/gu,'');
+    if(nameSegments===undefined) {
+      try { nameSegments=new Intl.Segmenter(undefined,{granularity:'grapheme'}); }
+      catch (_) { nameSegments=null; }
+    }
+    var length=0, count=0;
+    for (var item of (nameSegments ? nameSegments.segment(text) : text)) {
+      var part=nameSegments ? item.segment : item;
+      if(count===12 || length+part.length>384)break;
+      yield part;
+      length+=part.length;
+      count++;
+    }
+  }
+  function folderTitle(value) { return Array.from(folderParts(value)).join(''); }
+
+  // A joined emoji takes about as much room as a single coloured glyph.
+  // Its code unit count should not shrink a short title or its tap target.
+  function folderUnits(value) {
+    var width=0;
+    for (var part of folderParts(value)) width+=/[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3]/u.test(part) ? 1.25 : 1;
+    return width;
+  }
+
   window.WarmthDesk = {
+    folderTitle: folderTitle, folderUnits: folderUnits,
     KEY: KEY, VER: VER, CORE: CORE, WAS: WAS, PACKS: PACKS, SC: SC, RETIRED: RETIRED, unlocked: unlocked, visibleWidgets: visibleWidgets, gated: gated, got: got, off: off, tidy: tidy,
     app: app, shortcuts: function(){ var snap={labels:get(LABELS),lang:languageIndex()};return id=>app(id,snap); }, item: item, createLookup: createLookup, title:title, languageIndex:languageIndex, locale:locale, groups: groups, has: has, ids: ids, change: change, stored: stored, isShortcut: function (id) { return !!SC[id]; }
   };

@@ -40,11 +40,7 @@
     "# 則通知":["# 条通知","通知 # 件","알림 #개","Notifications, #"],
     "資料夾":["文件夹","フォルダ","폴더","Folder"],
     "關閉資料夾":["关闭文件夹","フォルダを閉じる","폴더 닫기","Close folder"],
-    "點小組件可以改樣式":["点组件更改样式","タップで編集","위젯 편집","Tap a widget"],
-    "放開就會建立資料夾":["松开新建文件夹","離して作成","놓아서 만들기","Create folder"],
-    "放開就會放進資料夾":["松开放入文件夹","離して追加","놓아서 추가","Add to folder"],
-    "停在另一個 App 上可以建立資料夾":["悬停可建文件夹","重ねて作成","겹쳐서 만들기","Hold to group"],
-    "拖到邊緣可以換頁":["拖到边缘换页","端で移動","가장자리로 이동","Drag to edge"],
+    "拖曳功能載入失敗，請重新開啟資料夾":["拖动功能加载失败，请重新打开文件夹","ドラッグを読み込めません。フォルダを開き直してください","드래그를 불러올 수 없습니다. 폴더를 다시 열어 주세요","Drag unavailable. Reopen the folder to retry."],
     "天氣":["天气","天気","날씨","Weather"],
     "依時區":["按时区","推定","추정","est."],
     "目前位置":["当前位置","現在地","현재 위치","Here"],
@@ -338,9 +334,8 @@
       folderPending=part('folders').then(({press})=>{
         if(!root.isConnected)return;
         inst.pressFolder=press;
-        if(inst.state.fo)inst.setState({});
       }).catch(()=>{
-        if(root.isConnected && inst.state.fo)inst.flash('暫時無法拖曳，可點「移出 App」');
+        if(root.isConnected && inst.state.fo)inst.flash(text('拖曳功能載入失敗，請重新開啟資料夾'));
       }).finally(()=>{folderPending=null;});
     };
     inst.homeText=text;
@@ -418,7 +413,10 @@
     window.addEventListener('languagechange',localize);
     import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
 
-      inst.canHoldMenu=g=>g.node && (g.wid || g.id && (Object.hasOwn(inst.A,g.id)||Object.hasOwn(inst.state.F,g.id)));
+      // The primary press on an app belongs exclusively to drag. Keep the
+      // secondary menu available to right-click and keyboard users.
+      const folder=node=>Object.hasOwn(inst.state.F,node.closest('[data-app]').dataset.app);
+      inst.canHoldMenu=g=>g.node && (g.wid || g.id && Object.hasOwn(inst.state.F,g.id));
       function pressed(node) {
         clearTimeout(inst.lpT);
         const g=inst.g;
@@ -513,7 +511,7 @@
           {label:'移除小組件',confirm:'移除「'+name+'」及其桌面設定？',run:()=>inst.wRm(id)}
         ];
       };
-      registerMenu('[data-app] .app',appActions);
+      registerMenu('[data-app] .app',appActions,{longPress:folder});
       registerMenu('.wgw[data-wg]',widgetActions);
       inst.openHeldMenu=g=>{
         const node=g.wid?g.node:g.node?.querySelector('.app');
@@ -581,10 +579,46 @@
     W.on(function(e){if(e.type==='refresh'&&e.scope==='widgets:change')pin();});
     document.addEventListener('wos:shown',pin);document.addEventListener('wos:uncovered',pin);
     window.addEventListener('storage',function(e){if(!e.key||e.key.includes('warmth.local.widget-view.')||e.key.includes('warmth.vdesk.'))pin();});
+    let mode='', hint, expiry;
+    function hideTip() {
+      clearTimeout(expiry);
+      hint?.remove();
+      hint=null;
+    }
+    document.addEventListener('wos:covered',hideTip);
+    document.addEventListener('wos:library',hideTip);
+    document.addEventListener('pointerdown',hideTip,true);
+    function tip(kind) {
+      if(mode===kind)return;
+      mode=kind;
+      hideTip();
+      if(!kind)return;
+      let guide;
+      try { guide=window.parent.YWTutorial; } catch { return; }
+      guide?.desktopHint?.(kind,line=>{
+        const s=inst.state;
+        if(mode!==kind || !root.isConnected || document.hidden || W.isCurrentProfile?.()===false ||
+          s.foStyle || s.wpOn || s.wed || s.libOn || document.activeElement?.id==='fdname' ||
+          document.documentElement.matches('.wos-covered,.wos-parked'))return false;
+        hint=document.createElement('div');
+        hint.className='hm-first';
+        hint.setAttribute('role','status');
+        hint.textContent=line;
+        const panel=kind==='folder' && document.getElementById('fdwell');
+        if(panel) {
+          hint.style.top=panel.offsetTop+panel.offsetHeight+20+'px';
+          hint.style.bottom='auto';
+        }
+        (panel ? panel.parentElement : root).appendChild(hint);
+        expiry=setTimeout(hideTip,4200);
+        return true;
+      });
+    }
     pin();
     function sync() {
       var st = inst.state || {}, hide = !!(st.phone || st.fo != null || st.call || st.edit);
       function set(b, off) { if (b.hidden !== off) b.hidden = off; }
+      tip(st.phone || st.call ? '' : st.fo ? 'folder' : st.edit ? 'edit' : '');
       set(btn, hide); set(map, hide || tops.manor === 0); set(themes, hide || tops.atlas === 0); set(shortcut, !pinned || hide || !!st.page);
     }
     if (typeof inst.watchHomeOverlays === 'function') inst.watchHomeOverlays(sync);

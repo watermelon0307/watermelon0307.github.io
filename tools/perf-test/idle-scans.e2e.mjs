@@ -83,7 +83,9 @@ try{
   assert.equal(await home.evaluate(()=>localStorage.getItem('warmth.hint.chat.v1')),null);
   await layer.evaluate(box=>box.remove());
   await layer.dispose();
-  await hint.waitFor();
+  assert.ok(await home.evaluate(()=>localStorage.getItem('warmth.hint.chat.offered.v1')));
+  await page.waitForTimeout(2600);
+  assert.equal(await hint.count(),0,'covering the desktop must not replay the chat prompt');
   assert.equal(await home.locator('.ywhc-pulse').count(),0,'a temporary overlay must not restart the ring');
   await launch('Settings.dc.html');
   await hint.waitFor({state:'hidden'});
@@ -115,6 +117,8 @@ try{
     await settings.waitForFunction(()=>!window.__wosRest.held(),null,{timeout:2500});
   }
   await page.evaluate(()=>WarmthOS.back());
+  await page.waitForFunction(()=>WarmthOS.current==='Home');
+  await home.evaluate(()=>YWHomeChat.reset());
   await hint.waitFor();
   await home.locator('.ywhc.on [data-h=x]').click();
   await hint.waitFor({state:'hidden'});

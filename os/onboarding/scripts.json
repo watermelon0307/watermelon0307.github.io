@@ -231,7 +231,7 @@
     "world.save"
   ],
   "scenes": {
-    "Home": "desk.menu",
+    "Home": "desk.move",
     "Create": "role.persona",
     "Main": "chat.hold",
     "Voice": "quick.mic",
