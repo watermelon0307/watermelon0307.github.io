@@ -6,10 +6,11 @@ export async function verifyUpdates(page,cid,baseline) {
   const stalled=process.env.SEARCH_INTERRUPTED==='1';
   const result=await page.evaluate(async ({cid,baseline,stalled})=>{
     const db=YWVecMemApp.db, raw=db.raw;
-    const original=db.all, send=Worker.prototype.postMessage;
+    const original=db.all, previousGet=db.get, send=Worker.prototype.postMessage;
     const {findPositions}=await import('/os/chat-search-index.mjs');
     const rows=[81000,61000,23000,21000,19000,17000,13000,8500,6500,510];
-    if (stalled) rows.push(47500,49200,54000,63000,68000,75000,83201,95502);
+    if (stalled) rows.push(47500,49200,54000,63000,68000,75000,83201,95502,
+      3146,31000,37800,41700,57500,70500,89500,92500);
     rows.sort((a,b)=>b-a);
     const ids=rows.map(n=>'large_'+n);
     const four=[98000,65655,44004,12098].map(n=>'large_'+n);
@@ -27,12 +28,17 @@ export async function verifyUpdates(page,cid,baseline) {
     await window.__yuwenLocal.flush();
 
     let pages=0,slices=0,longest=0,reading=0,interrupt,unbounded=0,cursorPages=0;
+    let previews=0;
+    db.get=function(sql,...args){
+      if (sql.includes('yw_unread') && sql.includes('FROM conversations')) previews++;
+      return previousGet.call(this,sql,...args);
+    };
     Worker.prototype.postMessage=function(data,...args) {
       if(data?.buffers && data.bounded) pages+=data.buffers.length;
       return send.call(this,data,...args);
     };
     db.all=function(sql,...args) {
-      if (sql.includes('m.* FROM messages m') && sql.includes('yw_fold(') &&
+      if (sql.includes('m.* FROM messages m') && (sql.includes('yw_fold(')||sql.includes('yw_contains(')) &&
           !sql.includes('m.rowid IN (SELECT value FROM json_each(')) unbounded++;
       if (sql.includes('WITH page AS MATERIALIZED')) cursorPages++;
       const part=sql.includes('WHERE m.rowid BETWEEN ? AND ?');
@@ -46,7 +52,7 @@ export async function verifyUpdates(page,cid,baseline) {
         longest=Math.max(longest,performance.now()-start);
         const once=interrupt;
         interrupt=null;
-        once?.();
+        once?.(args[0],args[1]);
       }
       return rows;
     };
@@ -57,6 +63,8 @@ export async function verifyUpdates(page,cid,baseline) {
       const params=new URLSearchParams({q,indexed:'1',kind:'text'});
       const reply=await fetch('/api/conversations/'+encodeURIComponent(cid)+'/search?'+params);
       check(reply.ok,stage+' '+reply.status);
+      if(!baseline)check(/no-store/.test(reply.headers.get('cache-control')) && !previews,
+        'unexpected inbox preview or cacheable search');
       const got=(await reply.json()).map(r=>r.id);
       check(JSON.stringify(got)===JSON.stringify(expected),stage+' '+JSON.stringify(got));
       check(!raw.chatIndex,stage+' worker retained');
@@ -134,30 +142,78 @@ export async function verifyUpdates(page,cid,baseline) {
         check(stale===null,'an interleaved edit must cancel the hint');
       } else change('large_12098','已經改寫',{caption:'四處都在'});
       await find('edited','四處都在',four);
-      // Above the range threshold the worker still participates. One
-      // distinct hit per block, clear of the previous query's edits.
+      // Sparse edits should stay within the bounded SQLite path.
       const more=Array.from({length:18},(_,i)=>'large_'+(95203-4591*i));
       for (const id of more) change(id,'夾頁練習',{});
       await find('wider','夾頁練習',more);
-      // Interleave another write with a worker scan. Stale candidates must
-      // not conceal a new hit (the requesting route rechecks its revision).
-      const next='large_44004';
-      let changed=false;
-      const savedPost=Worker.prototype.postMessage;
-      Worker.prototype.postMessage=function(data,...args) {
-        const r=savedPost.call(this,data,...args);
-        if (data?.buffers && data.bounded && !changed) {
-          changed=true;
+      // Interleave a real write as soon as the first page has been read.
+      // A change to an earlier page must also appear in the result.
+      async function interleave(list,next,prefix){
+        const savedPost=Worker.prototype.postMessage;
+        let route='';
+        function write(path) {
+          if(route)return;
+          route=path;
           change(next,'夾頁練習',{});
         }
-        return r;
-      };
-      try {
-        const newer=[...more,next].sort((a,b)=>Number(b.slice(6))-Number(a.slice(6)));
-        await find('race','夾頁練習',newer);
-        check(changed,'expected a worker scan');
-        await find('recovered','夾頁練習',newer);
-      } finally { Worker.prototype.postMessage=savedPost; }
+        interrupt=()=>write('slices');
+        Worker.prototype.postMessage=function(data,...args) {
+          const r=savedPost.call(this,data,...args);
+          if (data?.buffers && data.bounded) write('worker');
+          return r;
+        };
+        try {
+          const newer=[...list,next].sort((a,b)=>Number(b.slice(6))-Number(a.slice(6)));
+          await find(prefix+'race','夾頁練習',newer);
+          check(route && (baseline || route===(prefix?'worker':'slices')),'wrong interrupted path '+route);
+          await find(prefix+'recovered','夾頁練習',newer);
+          return newer;
+        } finally { interrupt=null; Worker.prototype.postMessage=savedPost; }
+      }
+      const newer=await interleave(more,'large_44004','');
+      if (!baseline) {
+        // Three writes while reading: an edit in a previously checked
+        // range, a recall and a new hit in a formerly excluded range.
+        // Rechecking the current SQL is essential, even for earlier IDs.
+        let count=0;
+        const prior=newer.at(-1), earlier='large_12098', excluded='large_372';
+        const pos=db.get('SELECT rowid AS pos FROM messages WHERE id=?',earlier).pos;
+        interrupt=(lo,hi)=>{
+          check(pos>=lo && pos<=hi,'first edit outside completed slice '+[lo,hi,pos]);
+          count++;
+          change(earlier,'夾頁練習',{});
+          interrupt=()=>{
+            count++;
+            change(prior,'夾頁練習',{recalled:true});
+            interrupt=()=>{
+              count++;
+              change(excluded,'夾頁練習',{});
+            };
+          };
+        };
+        try {
+          const visible=[...newer.slice(0,-1),earlier,excluded];
+          await find('concurrent','夾頁練習',visible);
+          check(count===3,'edits forced a synchronous fallback '+count);
+        } finally { interrupt=null; }
+        // A burst larger than the revision log must not be silently
+        // clipped. The very last edit is the only new visible hit.
+        let burst=0;
+        interrupt=()=>{
+          for(;burst<97;burst++)change('large_'+(1600+burst),burst===96?'夾頁練習':'暫存',{});
+        };
+        try {
+          const visible=[...newer.slice(0,-1),earlier,'large_1696',excluded];
+          await find('overflow','夾頁練習',visible);
+          check(burst===97,'burst did not interrupt a lookup');
+        } finally { interrupt=null; }
+        // A denser directory must still start a worker. It may retry once
+        // in short slices if the current mask fits the recovery budget.
+        const extra=['large_3317','large_16328','large_26811','large_40073',
+          'large_47769','large_65200','large_73855','large_79997'];
+        for(const id of extra)change(id,'夾頁練習',{});
+        await interleave([...newer.slice(0,-1),earlier,'large_1696',excluded,...extra],'large_3000','wide-');
+      }
       check(raw.searchBlocks===hint,'unexpected directory replacement');
       // More than the shared allowance of IDs must drop the hint.
       for(let i=0;i<97;i++)add('surplus_'+i,cid,0,'新訊息');
@@ -166,6 +222,7 @@ export async function verifyUpdates(page,cid,baseline) {
     } finally {
       Worker.prototype.postMessage=send;
       db.all=original;
+      db.get=previousGet;
       raw.chatIndex?.close();
       raw.searchBlocks?.release();
     }
@@ -176,7 +233,7 @@ export async function verifyUpdates(page,cid,baseline) {
     if (stalled) {
       assert.equal(r.pages,0,'no further requests for message bodies');
       const small=['few','changed'].includes(r.stage);
-      assert.ok(r.cursorPages<2 && r.slices>=(small?4:18) && r.reading<=(small?1024:3072),r.stage+' used the wrong fallback');
+      assert.ok(r.cursorPages<2 && r.slices>=(small?4:18) && r.reading<=(small?1024:4096),r.stage+' used the wrong fallback');
       continue;
     }
     if (['four','also-four','edited'].includes(r.stage)) {
@@ -185,12 +242,20 @@ export async function verifyUpdates(page,cid,baseline) {
     } else if (['before','activated','arrivals','sub','recall'].includes(r.stage)) {
       assert.equal(r.pages,0,r.stage+' worker');
       assert.ok(r.slices>=10 && r.reading<=2048 && !r.cursorPages,r.stage+' unexpected span');
-    } else if (r.stage==='race') {
-      assert.ok(r.pages>=1 && r.pages<=19 && r.cursorPages===1,'only the interrupted worker');
-      assert.ok(r.slices>=20 && r.reading<=3072,'the revised directory must be checked again');
+    } else if (r.stage==='concurrent') {
+      assert.equal(r.pages+r.cursorPages,0,'unexpected restart');
+      assert.ok(r.slices>=19 && r.reading<=3072,'bounded revalidation');
+    } else if (r.stage==='overflow') {
+      assert.ok(!r.pages && r.slices>20 && r.reading<=6144,r.stage);
+    } else if (r.stage==='wide-race') {
+      assert.ok(r.pages>=1 && r.pages<=28 && r.cursorPages===1,'only the interrupted worker');
+      assert.ok(r.slices>=26 && r.reading<=4096,'the revised directory must be checked again');
+    } else if (['wider','race','recovered'].includes(r.stage)) {
+      assert.equal(r.pages,0,'no worker started for sparse changes');
+      assert.ok(r.slices>=19 && r.reading<=3072,r.stage+' '+r.slices);
     } else {
       assert.equal(r.slices,0,r.stage);
-      assert.ok(r.pages>=1 && r.pages<=26,r.stage+' '+r.pages);
+      assert.ok(r.stage==='wide-recovered' && r.pages>24 && r.pages<=32,r.stage+' '+r.pages);
     }
   }
 }

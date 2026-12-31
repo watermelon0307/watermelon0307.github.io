@@ -193,7 +193,7 @@ function large(owner,conversation) {
 // for every term until the directory expires. Actual text, including
 // captions and visibility flags, is always evaluated by the final SQL.
 // Text indexes and in-flight builds still retire on any historical edit.
-function invalidateBlock(owner,conversation,directory,sql,values) {
+function invalidateBlock(owner,conversation,directory,sql,values,scans) {
   if (!Array.isArray(values) || !sql || sql.length>512 || owner.inTx ||
       !owner.db?.prepare || owner.searchClosed || owner.db.getRowsModified?.()!==1) return false;
   const match=/^UPDATE\s+messages\s+SET\s+(?:content\s*=\s*\?(\s*,\s*meta\s*=\s*\?)?|meta\s*=\s*\?)\s+WHERE\s+id\s*=\s*\?\s*;?$/i.exec(sql.trim());
@@ -215,6 +215,9 @@ function invalidateBlock(owner,conversation,directory,sql,values) {
     const at=Math.floor((pos-directory.lo)/(blocks.BLOCK/parts))*width;
     if (at+width>directory.bits.length) return false;
     directory.bits.fill(0xffffffff,at,at+width);
+    // During a bounded lookup only, remember which rows can have
+    // changed in a slice that was already checked or excluded.
+    for (const changed of scans) if (changed.size<=96) changed.add(pos);
     return true;
   } finally {
     stmt.free();
@@ -233,6 +236,7 @@ function rememberBlocks(owner,conversation,directory,range,signal) {
   owner.searchBlocks?.release();
   hint.directory=directory;
   hint.tail=new SearchTail(conversation);
+  const scans=hint.scans=new Set();
   // Until the first real query, closing the sheet releases the directory
   // just like cancelling a speculative text index. Allow a later picker to
   // try again. Never keep its AbortSignal with a claimed or expired hint.
@@ -246,6 +250,8 @@ function rememberBlocks(owner,conversation,directory,range,signal) {
     claim();
     delete hint.directory;
     delete hint.tail;
+    scans.clear();
+    delete hint.scans;
     if (owner.searchBlocks?.release===release) delete owner.searchBlocks;
   };
   const timer=setTimeout(release,90000);
@@ -255,7 +261,7 @@ function rememberBlocks(owner,conversation,directory,range,signal) {
     current:id=>id===conversation && large(owner,id),
     write(sql,values) {
       if (hint.revision+1!==owner.messageRevision || !hint.tail ||
-          (!hint.tail.noteWrite(sql,values) && !invalidateBlock(owner,conversation,directory,sql,values))) {
+          (!hint.tail.noteWrite(sql,values) && !invalidateBlock(owner,conversation,directory,sql,values,scans))) {
         release();
         return;
       }
@@ -275,8 +281,22 @@ function excludedPages(directory,needle,slices=false) {
 // than to verify in short SQLite slices. Never hold a prepared statement
 // across a yield: exporting an idle snapshot can reopen the database.
 async function checkNearby(db,conversation,plan,hint,ranges,expired) {
-  const {signal,where,bindings}=plan;
   const owner=db.raw, revision=owner.messageRevision;
+  // Only the route that will perform the final visibility and text SQL
+  // may accept additional candidates. An unknown write releases the hint.
+  const changes=plan.acceptRevision && !plan.preview && hint.scans?.size<4 ? new Set() : null;
+  const current=()=>!owner.inTx && hint.tail && (revision===owner.messageRevision ||
+    (changes && changes.size<=96 && hint.scans?.has(changes) &&
+      largeThreads.get(owner)===hint && large(owner,conversation)));
+  if (changes) hint.scans.add(changes);
+  try {
+    return await verifyRanges(db,conversation,plan,hint,ranges,expired,current,changes);
+  } finally {
+    hint.scans?.delete(changes);
+  }
+}
+async function verifyRanges(db,conversation,plan,hint,ranges,expired,current,changes) {
+  const {signal,where,bindings}=plan;
   const sql=`SELECT m.rowid AS pos FROM messages m NOT INDEXED LEFT JOIN turns t ON t.id=m.turn_id
     WHERE m.rowid BETWEEN ? AND ? AND m.conversation_id=? AND ${where.join(" AND ")}`;
   const ids=[];
@@ -285,22 +305,26 @@ async function checkNearby(db,conversation,plan,hint,ranges,expired) {
   for (const {lo,hi} of ranges) {
     for (let from=lo;from<=hi;from+=128) {
       if (signal.aborted || expired()) return [];
-      if (revision!==owner.messageRevision || owner.inTx || !hint.tail) return null;
+      if (!current()) return null;
       const rows=db.all(sql,from,Math.min(hi,from+127),conversation,...bindings);
       for (const row of rows) ids.push(row.pos);
       if (performance.now()-since>5) { await yieldForInput(); since=performance.now(); }
     }
   }
   if (signal.aborted || expired()) return [];
-  if (revision!==owner.messageRevision || owner.inTx || !hint.tail) return null;
+  if (!current()) return null;
+  const finalRevision=db.raw.messageRevision;
+  if (changes) for (const pos of changes) ids.push(pos);
   const result=hint.tail.withTail(db,ids);
+  if (finalRevision!==db.raw.messageRevision || !current()) return null;
+  if (changes && result) plan.acceptRevision(finalRevision);
   if (result) globalThis.WarmthFluid?.note?.('search-scan',performance.now()-started);
   return result;
 }
 
 // Neither the directory nor the ranges can grant visibility: these hints
 // go through the exact SQL below, even for appended rows.
-function nearby(db,conversation,plan,expired,maxBlocks=plan.recheck ? 24 : 12) {
+function nearby(db,conversation,plan,expired,maxBlocks=plan.recheck ? 32 : 24) {
   const {needle}=plan;
   const owner=db.raw;
   if (!large(owner,conversation)) return null;
@@ -320,10 +344,11 @@ function nearby(db,conversation,plan,expired,maxBlocks=plan.recheck ? 24 : 12) {
     const lo=directory.lo+i*width;
     ranges.push({lo,hi:Math.min(lo+width-1,directory.hi)});
   }
-  // An interrupted lookup can cover more scattered changes, but never
-  // decode more than 24 short slices on the retry. A dense query still
-  // belongs on the worker. Its result is revalidated by the same final SQL.
-  if (plan.recheck && blocks>12 && ranges.length>24) return null;
+  // An edit clears its mask, making the slice a possible hit for every
+  // query. Avoid spinning up a new worker just to read a handful of
+  // scattered slices. Cap the added work by row span, even on legacy
+  // 512-row pages. The final query rechecks all filters and permissions.
+  if (blocks>12 && ranges.length*width>maxBlocks*128) return null;
   const hint=largeThreads.get(owner);
   if (blocks>2) return checkNearby(db,conversation,plan,hint,ranges,expired);
   const positions=[];
@@ -749,7 +774,7 @@ export async function findPositions(db, conversation, plan) {
   const recover = () => {
     if (!canReuse || owner.chatIndex || signal.aborted || expired() ||
         revision!==owner.messageRevision || owner.inTx) return null;
-    return nearby(db,conversation,plan,expired,24);
+    return nearby(db,conversation,plan,expired,32);
   };
   if (canReuse && !mayIndex) {
     const positions=recover();

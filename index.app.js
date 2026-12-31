@@ -3888,6 +3888,9 @@ class FIA {
   }
   installSearch() {
     this.db.create_function("yw_fold", ywSearchFold);
+    // The query is already folded. Returning a bit avoids copying every
+    // normalized message back into SQLite just to perform a substring test.
+    this.db.create_function("yw_contains", (text,needle)=>ywSearchFold(text).includes(needle) ? 1 : 0);
     this.db.create_function("yw_page_match", ywPageMatch);
     this.db.create_function("yw_inbox_page", ywInboxPage);
     this.db.create_function("yw_inbox_text", ywInboxText);
@@ -40477,7 +40480,7 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
   if (needle) {
     const caption = includeCaption ? ` || ' ' || COALESCE(json_extract(${meta},'$.caption'),'')` : "";
     const body=line || `m.content${caption} || ' ' || COALESCE(json_extract(${meta},'$.sub'),'')`;
-    const match=`instr(yw_fold(${body}),?) > 0`;
+    const match=`yw_contains(${body},?)=1`;
     if (channel && !day && !filter)
       preview={eligible:where.join(" AND "),body,match,grouped:!!inbox,actor:channel.actor,
         current:channel.current,directory:channel.directory};
@@ -40504,6 +40507,9 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
       const {findPositions} = await import("./os/chat-search-index.mjs");
       const plan={signal,needle,includeCaption,where,bindings,limit,
         day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0",preview};
+      // A short scan may include edits that arrived during a yield.
+      // Verify its exact revision again before any results leave SQLite.
+      if (!reader && !channel && !day) plan.acceptRevision=value=>{revision=value;};
       for (let pass=0;pass<2;pass++) {
         if (expired()) return [];
         const hint=owner.searchBlocks;
@@ -45925,7 +45931,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return vyA(A, E), c.json(cZ(A));
   }), i.post("/api/chat/previews",c=>ywChatPreviews(A,c)), i.get("/api/conversations/:id/search", async (c) => {
     const conversation = c.req.param("id");
-    if (!Xn(A.db,conversation)) return c.json({ error:"not found" },404);
+    c.header("Cache-Control","private, no-store");
+    // The existence check runs on each keystroke. Reading an inbox row
+    // here would count unread messages and decode the last attachment.
+    if (!A.db.get("SELECT 1 FROM conversations WHERE id=?",conversation)) return c.json({ error:"not found" },404);
     const rows = await ywSearchMessages(A,conversation,c.req);
     return rows ? c.json(rows) : c.json({ error:"請選擇有效的開始與結束日期" },400);
   }), i.get("/api/conversations/:id/quotes", (c) => c.json(GUA(A, c.req.param("id")))), i.post("/api/messages/:id/quote", (c) => {

@@ -34,6 +34,21 @@ try {
         throw Error('truncated value at byte length '+raw.length+' (column / callback / result / fold) '+
           [row.source===value,param===value,row.echo===value,row.folded===WarmthSearch.fold(value)].join('/'));
     }
+    // Returning a boolean must preserve the old match operation, including
+    // counted NUL, astral characters, compatibility folding and kana.
+    const patterns=['', 'i', 'ab', 'a\u0301', '\u0000', '\ufeff', '有\u0000字', '最後一筆', 'ｶﾀｶﾅ','タカ','𠮷','🎧'];
+    const verifyContains=()=>{
+      let trials=0;
+      for (const line of [...lines,'😺🎧𠮷', 'Ａ\u0301', '有\u0000字']) for (const pattern of patterns) {
+        const needle=WarmthSearch.fold(pattern);
+        const row=db.get('SELECT yw_contains(?,?) AS flag,instr(yw_fold(?),?)>0 AS before',line,needle,line,needle);
+        if(row.flag!==row.before || row.flag!==Number(WarmthSearch.fold(line).includes(needle)))
+          throw Error('substring changed on trial '+trials);
+        trials++;
+      }
+      return trials;
+    };
+    const trials=verifyContains();
     original=null;
     // Round-trip a small database, including a reverted edit and a reused
     // statement, without adding any application records.
@@ -107,7 +122,8 @@ try {
     const samples=[safe,chars.join(''),safe+'ＡßKΣ',safe+'ｱｲｳｴｵ',safe+'A\u0301',safe+'漢𠮷🪄',
       safe+'각',safe+'﨑',safe+'カタカナ',safe+'123','很長的一句話。'.repeat(74)];
     for(const text of samples)if(WarmthSearch.fold(text)!==fold(text))throw Error('text folding mismatch');
-    return {bytes:size,records:kept.length,characters:safe.length,utf8:lines.length};
+    if(verifyContains()!==trials)throw Error('lookup after export');
+    return {bytes:size,records:kept.length,characters:safe.length,utf8:lines.length,comparisons:trials*2};
   });
   assert.equal(report.records,5);
   assert.ok(report.characters>27000);
