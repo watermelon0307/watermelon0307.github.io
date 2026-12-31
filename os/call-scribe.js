@@ -91,6 +91,7 @@
       const action=this.meter.push(block,rate,{
         prefs:this.sense.prefs,kind:this.kind,capture:this.capture,sense:this.sense,end:this.opts.callEnd(),playing:this.opts.playing?.()
       });
+      if(!action&&this.meter.quietGate?.cue)this.opts.onOverlap?.(this.meter.quietGate.cue);
       if(action==="start") {
         this.yue=false;
         if(!this.voiced)this.began=now-this.meter.burst;

@@ -215,3 +215,37 @@ assert.ok(V.tail(up).pitch>.2);
 assert.ok(V.tail(clipped).pitch<0);
 assert.ok(V.tail(clipped).clipping);
 console.log(n+' intent examples, five-layer turn gate, cancellation, account-safe consent and acoustic features ✓');
+
+// The overlap cue is strictly provisional. Check both 16-bit and WebRTC
+// float paths. Neither a tone nor a broad noisy fan should lower speech.
+let seed=93;
+const noise=()=>((seed=(1664525*seed+1013904223)>>>0)/2**31)-1;
+for(const rate of [16000,44100,48000]){
+  const cue=new V.Overlap();
+  const make=fn=>{
+    const block=Float32Array.from({length:rate/50},(_,i)=>fn(i*2*Math.PI/rate,i));
+    return rate===16000?Int16Array.from(block,x=>x*32767):block;
+  };
+  const blocks=[
+    make(t=>.25*Math.sin(370*t)),
+    make(()=>.26*noise()),
+    make((t,i)=>i<rate*.003?.28*noise():0),
+    make(t=>.0004*Math.sin(196*t))
+  ];
+  for(const b of blocks)for(let i=0;i<100;i++)assert.equal(cue.push(b,rate,.05),0);
+  const harmonic=make(t=>.09*Math.sin(190*t)+.08*Math.sin(380*t)+.035*Math.sin(570*t));
+  assert.equal(cue.push(harmonic,rate),0);
+  assert.equal(cue.push(harmonic,rate),0);
+  assert.equal(cue.push(harmonic,rate),60);
+  for(let i=0;i<40;i++)assert.equal(cue.push(harmonic,rate),0);
+  cue.reset();
+  assert.equal(cue.push(harmonic,rate),0);
+  const gate=new V.QuietGate();
+  for(let i=0;i<6;i++){
+    gate.push(harmonic,rate,.06,i>2,true,false);
+    assert.equal(gate.cue,i===2?60:0);
+  }
+  gate.suspend();
+  assert.equal(gate.cue,0);
+}
+console.log("✓ Overlap cue on 16, 44.1 and 48 kHz, rejection of tones, broadband noise, clicks and short spikes");

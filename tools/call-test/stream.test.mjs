@@ -71,3 +71,28 @@ for(let i=1;i<=4;i++) {
 }
 console.log("✓ 20 ms PCM across eight rates. No turns for sustained tones, broadband noise or brief taps.");
 console.log(JSON.stringify({msInput:Math.round(duration),msVoiced:total,msCPU:Math.round(charge)}));
+
+// A brief high posterior can still be a non-verbal sound. Giving up the
+// answer has a separate threshold from the provisional speaker mute.
+const overlap=new Endpoint();
+const speaker=Float32Array.from({length:480},(_,i)=>.04*(Math.sin(2*Math.PI*190*i/24000)+Math.sin(2*Math.PI*380*i/24000)));
+const gate=overlap.quietGate={push(){return false;},score:.3};
+const playing=()=>overlap.push(speaker,24000,{playing:true});
+for(let i=0;i<6;i++)assert.equal(playing(),"");
+gate.score=null;gate.pending=true;
+for(let i=0;i<4;i++)assert.equal(playing(),"");
+gate.pending=false;gate.score=.96;
+assert.equal(playing(),"start");
+for(let i=0;i<4;i++)playing();
+assert.equal(overlap.confirmed,false);
+gate.score=.995;
+for(let i=0;i<5;i++)playing();
+assert.equal(overlap.confirmed,false);
+playing();
+assert.equal(overlap.confirmed,true);
+overlap.reset();
+assert.equal(overlap.confirmed,false);
+gate.score=null;
+for(let i=0;i<25;i++)playing();
+assert.equal(overlap.confirmed,true);
+console.log("✓ Provisional silence, sustained confirmation, reset and acoustic-only fallback");

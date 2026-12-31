@@ -1,0 +1,146 @@
+// Optional endpoint benchmark. Serve the very same decoded FLEURS clips as
+// tools/call-vad/dialect/evaluate-device, without any live accounts or ASR.
+// Observe the mute transition on a real receiving media element. This is
+// not a measurement of speaker hardware, DAC or Bluetooth latency.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
+
+// Align each onset with an independent energy reference before any
+// application VAD. Normalize the 99th percentile 10 ms window to -21 dB.
+// Keep 80 ms of pre-roll including initial consonants and 0.8 s of speech.
+function onset(file,volume) {
+  const data=readFileSync(file);
+  const index=data.indexOf("data")+8;
+  assert.equal(data.readUInt16LE(20),3);
+  assert.equal(data.readUInt32LE(24),16000);
+  const x=new Float32Array(data.buffer.slice(data.byteOffset+index,data.byteOffset+index+data.readUInt32LE(index-4)));
+  const energy=[],hop=160;
+  for(let i=0;i+hop<x.length;i+=hop) {
+    let n=0;for(let j=i;j<i+hop;j++)n+=x[j]**2;
+    energy.push(Math.sqrt(n/hop));
+  }
+  const peak=energy.toSorted((a,b)=>b-a)[Math.floor(energy.length*.01)];
+  const level=peak*.09;
+  const first=energy.findIndex((v,i)=>v>=level&&energy.slice(i,i+9).filter(e=>e>=level).length>=6);
+  assert.ok(first>=0&&peak>.0002,"missing onset");
+  const out=new Float32Array(hop*104);
+  for(let j=-Math.min(first,8)*hop;j<80*hop;j++)out[j+16*hop]=Math.max(-.98,Math.min(.98,(x[first*hop+j]||0)*volume*.09/peak));
+  return Buffer.from(out.buffer).toString("base64");
+}
+
+export async function exercise(page,until) {
+  const langs=["cmn_hans_cn","ja_jp","en_us","yue_hant_hk","ko_kr"];
+  const requested=Math.max(0,Math.min(80,Number(process.env.RTC_BARGE_COUNT??80)));
+  const samples=resolve(process.env.RTC_BARGE_SAMPLES);
+  const offset=Number(process.env.RTC_BARGE_OFFSET||0);
+  assert.ok(Number.isInteger(offset)&&offset>=0&&offset<=90);
+  const scripted=process.env.RTC_BARGE_DIALOGUE==="1";
+  // The two non-speech cases in dialogue.py use separate noise controls.
+  const files=Array.from({length:requested},(_,i)=>i).filter(i=>!scripted||i!==37&&i!==38);
+  const total=files.length;
+  const result=[];
+  await page.evaluate(()=>{
+    const c=p.client,ac=p.ac,volume=c.syncVolume.bind(c);
+    p.testSource.gain.gain.value=0;
+    p.preMute=volume;
+    p.beforeFrame=c.audioFrame.bind(c);
+    c.audioFrame=(x,hz)=>{
+      const k=p.probe;
+      if(k&&k.enter==null&&ac.currentTime>=k.start-.04){
+        let sum=0;for(const v of x)sum+=v*v;
+        if(sum/x.length>(.006*k.vol)**2)k.enter=Math.round(1000*(ac.currentTime-k.start));
+      }
+      p.beforeFrame(x,hz);
+    };
+    c.syncVolume=()=>{
+      const before=c.remote.muted;
+      volume();
+      const k=p.probe;
+      if (!k||before===c.remote.muted) return;
+      k.rows.push({mute:c.remote.muted,ms:Math.round(1000*(ac.currentTime-k.start)),score:c.endpoint.quietGate.score});
+    };
+    p.testMic=async(raw,kind,vol)=>{
+      const hz=16000,hop=hz/100,buffer=ac.createBuffer(1,hz*1.04,hz),audio=buffer.getChannelData(0);
+      if(kind==="voice")audio.set(new Float32Array(Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer));
+      else {
+        let seed=472;
+        for(let i=0;i<60*hop;i++){
+          const rnd=((seed=(1664525*seed+1013904223)>>>0)/2**31)-1;
+          audio[16*hop+i]=kind==="key"?i%2200<120?.28*rnd:0:
+            kind==="sine"?.12*Math.sin(2*Math.PI*420*i/hz):
+            kind==="fan"?.02*rnd:kind==="hiss"?.18*rnd:0;
+        }
+      }
+      const s=ac.createBufferSource();
+      s.buffer=kind.startsWith("env/")?await ac.decodeAudioData(Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer):buffer;
+      s.connect(p.testSource.out);
+      const at=ac.currentTime+.055;
+      p.probe={vol,start:at+.16,rows:[],commits:p.ending(),source:s,done:false};
+      s.onended=()=>{s.disconnect();p.probe.done=true;};
+      s.start(at);
+    };
+  });
+  await until(()=>p.client.endpoint.quietGate.activity.ready&&p.client.inLevel<.002);
+  const ambient=process.env.RTC_BARGE_NOISE;
+  const noiseFiles=new Map();
+  if(ambient) for(const [i,line] of readFileSync(resolve(ambient,"list.txt"),"utf8").trim().split("\n").entries()) {
+    // Local copy of ESC-10 by K. Piczak, CC BY. Never auto-download.
+    const [file,cat]=line.split(" ");
+    assert.match(file,/^[\dA-Z-]+\.wav$/);
+    assert.match(cat,/^(dog|rain|clock_tick|sneezing)$/);
+    noiseFiles.set("env/"+cat+"/"+i,resolve(ambient,file));
+  }
+  const noises=["key","sine","fan","hiss",...noiseFiles.keys()];
+  const gain=Math.min(2,Math.max(.05,Number(process.env.RTC_BARGE_GAIN)||1));
+  for (let i=0;i<total+noises.length;i++) {
+    const kind=noises[i-total]||"voice",id="barge-"+i;
+    const audio=kind==="voice"?onset(resolve(samples,scripted?files[i]+".wav":"test-"+langs[i%5]+"-"+(offset+Math.floor(i/5))+".wav"),gain):
+      noiseFiles.has(kind)?readFileSync(noiseFiles.get(kind)).toString("base64"):"";
+    await page.evaluate(()=>{
+      p.bargeGrants=p.grants();
+      YWCall.send(p.x,'繼續說一個故事。');
+    });
+    await until(()=>p.grants()>p.bargeGrants);
+    await page.evaluate(id=>{
+      p.packet({type:'response.created',response:{id,metadata:p.lastGrant().response.metadata}});
+      p.packet({type:'output_audio_buffer.started',response_id:id});
+      p.packet({type:'response.output_audio_transcript.delta',response_id:id,delta:"還有一段"});
+    },id);
+    await until(()=>p.client.playing&&!p.client.remote.muted&&p.client.outLevel>.005);
+    await page.evaluate(({audio,kind,gain})=>p.testMic(audio,kind,gain),{audio,kind,gain});
+    await page.waitForFunction(()=>p.probe.done,{},{timeout:18000});
+    await until(()=>!p.client.userSpeaking&&p.ending()-p.probe.commits===p.client.unsynced.length);
+    const row=await page.evaluate(id=>{
+      const {rows,commits}=p.probe;
+      const ret={input:p.probe.enter,ms:rows.find(r=>r.mute)?.ms??null,rows,cut:!p.client.playing,commits:p.ending()-commits};
+      p.probe=null;
+      YWCall.interrupt();
+      p.packet({type:'output_audio_buffer.stopped',response_id:id});
+      for(let j=0;j<ret.commits;j++) {
+        const k=id+"-input-"+j;
+        p.ack(k);p.final(k,"等一下，我還沒有說完。");
+      }
+      return ret;
+    },id);
+    await until(()=>!p.client.playing&&!p.client.unsynced.length&&!p.client.inputs.size);
+    const data={i,kind,gain,...row};result.push(data);
+    console.log("barge",JSON.stringify(data));
+  }
+  await page.evaluate(()=>{
+    p.client.syncVolume=p.preMute;p.client.audioFrame=p.beforeFrame;
+    p.testSource.gain.gain.value=.035;
+    if(YWCall.state.paused)YWCall.continueListening();
+  });
+  const voices=result.filter(r=>r.kind==="voice");
+  const valid=voices.filter(r=>Number.isFinite(r.ms)&&r.ms>=0);
+  const timings=valid.map(r=>r.ms).sort((a,b)=>a-b);
+  const pct=p=>timings[Math.ceil(timings.length*p)-1];
+  const other=result.filter(r=>r.kind!=="voice");
+  console.log("barge summary",JSON.stringify({total,detected:valid.length,before:voices.filter(r=>r.ms<0).length,
+    within150:valid.filter(r=>r.ms<=150).length,p50:pct(.5),p95:pct(.95),
+    stopped:voices.filter(r=>r.cut).length,noiseDuck:other.filter(r=>r.rows.length).length,
+    noiseInput:other.filter(r=>r.commits).length,noiseStop:other.filter(r=>r.cut).length}));
+  assert.ok(other.filter(r=>!r.kind.startsWith("env/")).every(r=>!r.cut&&!r.commits),"synthetic noise never cuts or commits");
+  assert.ok(valid.length>=total*.8,"at least 80% measured");
+}

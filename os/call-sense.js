@@ -226,29 +226,74 @@
       }
     }
   }
+  // Reversible overlap detection. Keep two short bit masks, never
+  // a microphone frame. This may lower playback while the worker catches
+  // up. It cannot commit audio, change the turn or cancel a response.
+  class Overlap {
+    constructor(){this.reset();}
+    reset(){this.shape=this.periodic=this.lock=0;}
+    push(samples,rate,probability=null,minimum=.004) {
+      if(this.lock>0){this.lock--;return 0;}
+      const n=samples.length,scale=samples.BYTES_PER_ELEMENT===2?1/32768:1;
+      let peak=0,total=0,cross=0;
+      for(let i=0;i<n;i++){
+        const v=samples[i];
+        peak=Math.max(peak,Math.abs(v));
+        total+=v*v;
+        if(i&&(v<0)!==(samples[i-1]<0))cross++;
+      }
+      const rms=Math.sqrt(total/n)*scale;
+      const crest=peak*scale/Math.max(rms,.00001);
+      const hz=rate*cross/(2*n);
+      const voiced=rms>=minimum&&hz>=45&&hz<=3500&&crest>1.54&&crest<7;
+      this.shape=((this.shape<<1)|Number(voiced))&15;
+      const pitched=voiced&&frame(samples,rate).voice;
+      this.periodic=((this.periodic<<1)|Number(pitched))&15;
+      // Reject steady tones, very short clicks and broadband noise.
+      if(!voiced||![7,11,13,15].includes(this.shape))return 0;
+      if(probability!=null&&probability<.68)return 0;
+      const p=this.periodic;
+      if(!p||!(p&(p-1))&&probability==null)return 0;
+      const ms=this.shape&8?80:60;
+      this.reset();
+      // At most one temporary duck in 800 ms of ambiguous sound.
+      this.lock=40;
+      return ms;
+    }
+  }
   // Secondary path for a quiet voice in a quiet room. Keep a scalar
   // estimate across pauses, never the samples themselves. Stay conservative
   // until we have heard a noise floor below the normal microphone gate.
   class QuietGate {
-    constructor() {this.activity=new LocalActivity();this.reset();}
+    constructor() {this.activity=new LocalActivity();this.overlap=new Overlap();this.reset();}
     reset() {
       this.floor=.0024;this.low=this.previous=1;this.count=0;
-      this.score=null;this.activity.reset();
+      this.score=null;this.activity.reset();this.overlap.reset();this.cue=0;this.missing=7;
     }
     close(){this.activity.close();this.score=null;}
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
     get yue(){return this.activity.yue===true;}
+    // A brief gap between scores is not evidence of a new speaker.
+    // Keep the acoustic pre-roll, but do not turn a negative result
+    // into a positive one just because the worker skipped a frame.
+    get pending(){return this.missing>=1&&this.missing<=6;}
     push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs,session) {
       const auto=useModel&&prefs?.detect!==false&&!prefs?.listen;
       const yue=auto&&prefs?.yueAudio===true&&prefs.dialect!==false;
       const preview=auto&&prefs?.previewAudio===true;
       const mode=((yue?1:0)|(preview?4:0))<<(active&&!playing?1:0);
       this.score=this.activity.observe(samples,useModel,capture,mode);
+      this.missing=this.score!=null?0:useModel?Math.min(7,this.missing+1):7;
       if(this.activity.preview) {
         if(mode&8)session?.acousticPreview?.(this.activity.preview);
         this.activity.preview="";
       }
-      if(playing)return false;
+      this.cue=0;
+      if(playing){
+        if(!active)this.cue=this.overlap.push(samples,rate,this.pending?0:this.score,Math.max(.004,this.floor*2));
+        return false;
+      }
+      this.overlap.reset();
       if(!active){
         this.low=Math.min(this.low,rms);
         if(++this.count===32) {
@@ -664,6 +709,6 @@
       this.role=this.lastInfo=this.onChange=null;
     }
   }
-  window.WarmthVoiceSense=Object.freeze({Session,QuietGate,controls,defaults,settings,sanitize,save,erase,history,
+  window.WarmthVoiceSense=Object.freeze({Session,QuietGate,Overlap,controls,defaults,settings,sanitize,save,erase,history,
     intent,decide,frame,cues,tail});
 })();

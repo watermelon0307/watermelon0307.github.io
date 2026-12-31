@@ -357,6 +357,7 @@ try {
   assert.deepEqual(await page.evaluate(()=>[YWCall.state.paused,YWCall.state.status,
     YWCall.continueListening(),YWCall.state.paused,YWCall.state.status]),[true,"waiting",true,false,"listening"]);
   console.log("✓ Scheduled renewal retains track, explicit hold, language state and ordered context without replaying any audio.");
+  if (process.env.RTC_BARGE_SAMPLES) await (await import("./barge.mjs")).exercise(page,until);
   // Optional real-time endurance run. The test exercises the same peer
   // continuously and checks the decoded audio in both directions, every
   // turn. Synthetic protocol frames are deliberately out of order.

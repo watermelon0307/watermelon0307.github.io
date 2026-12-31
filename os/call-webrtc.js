@@ -89,6 +89,7 @@
       this.engine=engine;this.socket=engine==="socket";
       this.unsynced=[];this.early=new Map();this.chunkId=0;
       if(!this.socket)this.endpoint=new WarmthVoiceLink.Endpoint();
+      else this.overlap=new WarmthVoiceSense.Overlap();
       this.id=id;this.ch=ch;this.x=x;this.store=store;
       this.recent=(store?.recent||[]).slice(-6);
       this.notify=notify;this.failed=failed;
@@ -212,7 +213,7 @@
       };
     }
     resetEndpoint({keepGate=false}={}) {
-      this.endpoint?.reset();
+      this.endpoint?.reset();this.overlap?.reset();
       if(!keepGate)this.endpoint?.quietGate?.reset();
       this.liveKind="";
       for (const key of this.early.keys())this.forget(key);
@@ -222,6 +223,9 @@
       if(this.closed||this.muted||!this.connected||this.recover||this.switching)return;
       this.sense.sample(block,rate);
       if(this.socket) {
+        if((this.playing||this.music?.active())&&!this.userSpeaking)
+          this.anticipate(this.overlap.push(block,rate,null,Math.max(.005,this.outLevel*.18||0)));
+        else this.overlap.reset();
         // Fail closed on prolonged backpressure instead of building an
         // unbounded or several-seconds-stale microphone queue.
         if(this.ws.bufferedAmount>65536||
@@ -236,6 +240,7 @@
         playing:this.playing||this.music?.active(),
         rising:meter.quiet>=120&&WarmthVoiceSense.cues(this.sense.samples).pitch>.14
       });
+      if(!action)this.anticipate(meter.quietGate?.cue);
       if(action==="clear"){
         // A periodic flush of idle provider audio is not a microphone
         // change. Keep the noise estimate and the neural VAD warm.
@@ -256,8 +261,14 @@
       if(action==="voice")this.lastInput=now;
       const row=this.capture;
       if(!row?.local||row.stopped||row.final)return;
-      if(row.ducked&&meter.voiced>=240&&!["feedback","noise","other","background"].includes(this.liveKind))
-        this.takeFloor(row);
+      if(row.ducked&&!["feedback","noise","other","background"].includes(this.liveKind)) {
+        if(meter.voiced>=240&&meter.confirmed)this.takeFloor(row);
+        // If the first few scores rise while we wait for confirmation,
+        // avoid unmuting a sliver of the answer in the middle of a word.
+        else if(this.dip&&!meter.confirmed&&(action==="commit"||
+          meter.age>=300&&(meter.quiet>=100||(meter.quietGate?.score??.5)<.32)||meter.age>=620))
+          this.restoreFloor(row,true);
+      }
       if(!["drop","commit","split"].includes(action))return;
       const duration=meter.voiced,quiet=meter.quiet;
       meter.reset();this.liveKind="";
@@ -288,7 +299,8 @@
       // An interim "mm-hm" can still become "mm-hm, wait". Restore
       // playback now, but keep that same onset armed until the final.
       row.ducked=interim;row.acknowledging=interim;
-      this.dip=false;this.frames=0;this.syncVolume();
+      if(this.capture!==row&&this.capture?.ducked)return;
+      this.dip=false;this.syncVolume();
     }
     // Live deltas can arrive before input_audio_buffer.committed. Keep
     // provisional text out of the context and associate completions by
@@ -501,19 +513,17 @@
         this.measure=false;
       }
       if (input>.018 && (this.userSpeaking||!this.playing)) this.lastInput=now;
-      // Reversible local ducking while semantic VAD confirms interruption.
-      // No local transcript or context mutation for a short background sound.
-      if (!this.playing || !barge() || this.muted || this.capture?.acknowledging) { this.frames=0;return; }
-      if (input>Math.max(.043,out*.42)) {
-        if (!this.frames) this.highAt=now;
-        if (++this.frames>=5 && !this.dip) {
-          this.dip=true;this.syncVolume();
-          this.dippedAt=now;this.duckMs=now-this.highAt;
-        }
-      } else {
-        this.frames=0;
-        if (this.dip && !this.capture?.ducked && now-this.dippedAt>220) { this.dip=false;this.syncVolume(); }
+      // A provisional cue cannot keep the remote element muted if
+      // speech is never confirmed, even in loud continuous noise.
+      if(this.dip&&!this.capture?.ducked&&now-this.dippedAt>220){
+        this.dip=false;this.syncVolume();
       }
+    }
+    anticipate(ms) {
+      if(!ms||this.dip||this.userSpeaking||this.capture?.acknowledging||!barge())return;
+      if(this.music?.active())this.music.anticipate?.(ms);
+      if(!this.playing||this.silent)return;
+      this.dip=true;this.duckMs=ms;this.dippedAt=performance.now();this.syncVolume();
     }
     setMute(muted) {
       if (this.closed) return;
@@ -525,7 +535,7 @@
         this.music?.unduck();
         this.resetEndpoint();
         this.userSpeaking=false;
-        this.dip=false;this.frames=0;this.syncVolume();
+        this.dip=false;this.syncVolume();
         this.send({type:"input_audio_buffer.clear"});
         if (this.sense&&this.capture&&!this.capture.final&&!this.inputOrder.includes(this.capture)) this.finish(this.capture,"");
         if (this.sense) {
@@ -657,7 +667,7 @@
       this.clearCaption();
       this.playing=this.measure=false;
       if (this.dip && automatic) R().note("barge",this.duckMs);
-      this.frames=0;this.dip=false;this.syncVolume();
+      this.dip=false;this.syncVolume();
       if (!current && !speaking) return false;
       // On semantic VAD, WebRTC truncates the conversation server-side.
       // Manual interruption additionally clears the provider's output buffer.
@@ -1051,8 +1061,11 @@
         if (e.manual&&barge()&&this.playing) {
           // Duck immediately. A short acknowledgement can release the
           // duck without ending and reenqueuing the current response.
-          capture.ducked=true;this.dip=true;this.dippedAt=performance.now();
-          this.duckMs=this.endpoint.age;this.syncVolume();
+          capture.ducked=true;
+          if(!this.dip) {
+            this.dip=true;this.dippedAt=performance.now();
+            this.duckMs=this.endpoint.age;this.syncVolume();
+          }
           R().note("barge",this.duckMs);
           this.invalidate();
         } else if (barge()) this.interrupt(!e.manual);
@@ -1161,7 +1174,7 @@
           row.text=clamp(e.transcript||row.text);
           this.caption("",row.text);this.subtitle(row);break;
         case "output_audio_buffer.started":
-          this.playing=this.measure=true;this.dip=false;row.started=true;this.frames=0;
+          this.playing=this.measure=true;this.dip=false;row.started=true;
           this.syncVolume();this.state("speaking");break;
         case "output_audio_buffer.stopped":
           this.playing=false;this.lastSpeechAt=performance.now();this.syncVolume();

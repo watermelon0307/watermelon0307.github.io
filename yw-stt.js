@@ -895,9 +895,10 @@
       var on = Math.max(0.011, nf * 3), off = Math.max(0.007, nf * 2);
       if (pb) on = Math.max(on * 1.7, echo * 2.2, 0.024);
       var softVoice = quietGate?.push(x, 16000, r, speaking, pb, opts.sense?.prefs?.nonverbal !== false, null, opts.sense?.prefs, opts.sense);
-      var probable = quietGate?.score == null || quietGate.score >= (speaking ? .12 : .52);
+      var probable = quietGate?.score == null ? !(pb && !speaking && quietGate?.pending) : quietGate.score >= (speaking ? .12 : .52);
       ring.push(x);
       if (!speaking) {
+        if(quietGate?.cue&&r>Math.max(.004,echo*1.6))opts.onOverlap?.(quietGate.cue);
         var loud = r > on || softVoice;
         hist.push(loud ? (z < 0.3 ? 2 : 1) : 0); if (hist.length > 16) hist.shift();
         var win = pb ? 16 : 12, need = pb ? 11 : 7, needV = pb ? 6 : 3, c = 0, cv = 0, first = -1;
@@ -1250,7 +1251,7 @@
         try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: state, engine: kind } })); } catch (e) { /* 略過 */ }
         if (opts.onState) try { opts.onState(state, kind); } catch (e) { /* 略過 */ }
       };
-      stopFn = (kind === 'browser' ? listenBrowser : listen)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, sense:opts.sense, localOnly:localOnly, pack:pack });
+      stopFn = (kind === 'browser' ? listenBrowser : listen)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, onOverlap: opts.onOverlap, sense:opts.sense, localOnly:localOnly, pack:pack });
     }
     if (!order.length)retry=setTimeout(function () { report(pack?'pack-support':localOnly?'local-unavailable':'unsupported'); },0);
     else run();

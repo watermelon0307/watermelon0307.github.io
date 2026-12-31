@@ -130,6 +130,21 @@
     reset() {
       this.on=false;this.burst=this.age=this.quiet=this.voiced=this.since=0;
       this.spread=0;this.peak=0;
+      this.scored=this.strong=this.likely=this.sustained=0;
+    }
+    // Silero can assign even a sneeze a high score for one or two
+    // frames. Before a transcript, require sustained evidence to *cancel*
+    // an answer. An acoustic duck can still happen on the first burst.
+    get confirmed(){
+      return this.strong>=6||this.likely>=18||this.sustained>=30||
+        !this.scored&&this.voiced>=480;
+    }
+    support(confidence) {
+      if(confidence==null)return;
+      this.scored++;
+      if(confidence>=.985)this.strong++;
+      if(confidence>=.90)this.likely++;
+      if(confidence>=.56)this.sustained++;
     }
     push(audio,rate,opts) {
       let sum=0,peak=0,cross=0;
@@ -147,25 +162,31 @@
       const start=zc>=50&&zc<=3900&&crest>1.51&&crest<7.7;
       const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false,opts.capture,opts.prefs,opts.sense);
       const confidence=this.quietGate?.score;
-      const possible=confidence==null||confidence>=(this.on?.12:.52);
-      const voiced=soft||rms>=threshold&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);
+      const provisional=confidence==null&&!this.on&&opts.playing;
+      const startScore=opts.playing?.94:.52;
+      const possible=confidence!=null?confidence>=(this.on?.12:startScore):
+        !provisional||(!this.quietGate?.pending&&zc<3000);
+      const quietStart=opts.playing&&confidence>=.94&&rms>=Math.max(.0018,this.floor*1.8);
+      const voiced=soft||(quietStart||rms>=threshold)&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);
       if(!this.on&&!voiced&&rms<.06) {
         this.floor=limit(this.floor+(rms-this.floor)*(rms<this.floor?.12:.012),.001,.013);
       }
       this.since+=20;
       if (!this.on) {
         this.burst=voiced?Math.min(100,this.burst+20):Math.max(0,this.burst-40);
-        if (this.burst<60||!possible) {
+        const needed=opts.playing&&confidence>=.95?40:60;
+        if (this.burst<needed||!possible) {
           if((!this.burst||!possible)&&this.since>6000) {this.reset();return "clear";}
           return "";
         }
         this.on=true;this.age=this.voiced=this.burst;
+        this.support(confidence);
         this.peak=rms;
         return "start";
       }
       this.age+=20;
       if (voiced&&possible) {
-        this.voiced+=20;this.quiet=0;
+        this.voiced+=20;this.quiet=0;this.support(confidence);
         this.spread=Math.max(this.spread,Math.abs(this.peak-rms)/Math.max(.0001,this.peak,rms));
         this.peak=Math.max(this.peak,rms);
       } else this.quiet+=20;

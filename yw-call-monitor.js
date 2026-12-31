@@ -720,12 +720,21 @@
       if (!me.done) me.startTimer = setTimeout(() => { if (!started && !me.done && cur === me && !ss.speaking) { ssDead = !warmed; clearTimeout(me.guard); me.guard = setTimeout(end, natural); } }, 900);
     } catch { end(); }
   }
-  function hold() {
+  // A shape cue on the authorised mic can only pause a resumable
+  // renderer. Wait for speech confirmation before cancelling browser
+  // synthesis, changing the transcript, or altering playback history.
+  function anticipate(ms) {
+    if(!ms||S.held||S.userVoice||S.waitResult||S.mutedOutput||!opt.barge())return;
+    if(G.st==="play")songDuck(true);
+    else if(cur?.started&&cur.kind==="el"&&!cur.a.paused)hold(ms);
+  }
+  function hold(provisional=0) {
     if (S.held || !cur || cur.done) return;
     S.held = true; clearTimeout(S.holdT);
     try { if (cur.kind === "el") cur.a.pause(); else if (window.speechSynthesis) { cur.again = true; window.speechSynthesis.cancel(); } } catch { /* 略過 */ }
-    if (cur.started && S.lastVoiceAt>0) rhythm()?.note("barge",performance.now()-S.lastVoiceAt);
-    S.holdT=setTimeout(()=>{ if (!S.userVoice && !S.waitResult) resume(); },5000);
+    S.provisional=provisional;
+    if (!provisional && cur.started && S.lastVoiceAt>0) rhythm()?.note("barge",performance.now()-S.lastVoiceAt);
+    S.holdT=setTimeout(()=>{ if (!S.userVoice && !S.waitResult) resume(); },provisional?220:5000);
     paint();
   }
   function resume() {
@@ -1445,6 +1454,7 @@
     if (pcmInput(engine) && (mStream || mCtx)) stopMeter();
     if (st==="speaking") {
       if (S.userVoice) return;
+      if(S.held&&S.provisional){rhythm()?.note("barge",S.provisional);S.provisional=0;}
       S.userVoice=true; S.waitResult=true;
       S.sense?.start();
       const v=window.YWSTT?.voice;
@@ -1582,7 +1592,7 @@
     S.engine=engine;S.micOn=true;
     const live=S.live=new api.Call({
       id:S.id,ch:S.ch,x,store,engine,sense:S.sense,device:S.sense?.device,
-      music:{duck:songDuck,unduck:songUnduck,input:songInput,pause:songPause,active:()=>G.on,
+      music:{anticipate,duck:songDuck,unduck:songUnduck,input:songInput,pause:songPause,active:()=>G.on,
         control(text) {
           if (!songAllowed()||!G.on&&!G.take?.paused&&!G.after) return false;
           const cmd=music().intent(text,{active:true});
@@ -1650,7 +1660,7 @@
     try {
       const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
       const off = listen(live(onFinal), live(onInterim), true, {
-        id:S.id,cid:S.ch.id,hints, localOnly, pack, onState: live(onState), onError, sense:S.sense,
+        id:S.id,cid:S.ch.id,hints, localOnly, pack, onState: live(onState), onOverlap:live(anticipate), onError, sense:S.sense,
         playing:()=>!!(cur||G.on||F.playing),
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
       });
@@ -1710,15 +1720,18 @@
   }
   // A detected onset only pauses the local renderer. If the recognition
   // turns out to be feedback/noise we can resume without losing a note.
-  function songDuck() {
+  function songDuck(provisional=false) {
+    if(!provisional)clearTimeout(G.earlyT);
     if (G.st!=="play"||G.needTap||G.duck||!opt.barge()) return;
     const a=player();
     if (!a.paused) {
       G.duck=true; G.duckAt=performance.now();
+      if(provisional)G.earlyT=setTimeout(songUnduck,220);
       a.pause();paint();
     }
   }
   function songUnduck() {
+    clearTimeout(G.earlyT);
     if (!G.duck||G.st!=="play") return;
     const tok=G.tok;G.duck=false;
     try {
@@ -2050,6 +2063,7 @@
   }
   /** 不唱了（被打斷、掛斷、換話題）。唱到一半的話，通話紀錄補一句「唱到一半」 */
   function songStop(pausing=false) {
+    clearTimeout(G.earlyT);
     if (!G.on) return;
     G.duck=false;
     const was = G.st, p = G.perf, sang = was === "play" && !!G.started;
