@@ -152,6 +152,47 @@ try {
   assert.equal(audio,stopped);
   await page.evaluate(()=>YWCall.toggleMic(p.x));
   await wait(()=>audio>stopped+2);
+  // Switch in the same session. The transcript service here is a fixture,
+  // so these verify the app's actual per-response routing, not model fluency.
+  const turns=[
+    ["中文","聊聊電影好嗎？","zh","喜歡喜劇嗎？"],
+    ["日語","でも、今日はちょっと疲れてるんだよね。","ja","少し休む？"],
+    ["英語","What kind of movies do you recommend?","en","A short comedy."],
+    ["粵語","有冇啲搞笑嘅電影呀？","yue","有呀，鍾意邊類喜劇？"],
+    ["韓語","한국 영화는 어때?","ko","좋지!"],
+    ["中文","那我們繼續用中文聊吧。","zh","好啊。"],
+    ["中文","我今天想去 convenience store。","zh","想買什麼？"],
+    ["中文","「ありがとう」是什麼意思？","zh","是謝謝的意思。"],
+    ["英語","接下來用英文回答我。","zh","Sure."],
+    ["英語","今天好冷喔。","zh","Want a hot drink?"],
+    ["中文","不用了，恢復自動跟隨。","zh","好。"]
+  ];
+  for(const [index,[lang,from,asr,to]] of turns.entries()) {
+    const g=grantCount(),h=await page.evaluate(()=>p.history.length);
+    const tag="follow-"+index;
+    input(tag,from,asr);
+    await wait(()=>grantCount()===g+1);
+    const line=lastGrant().response.instructions.split("\n").find(t=>t.includes('本輪口語回覆用'));
+    assert.ok(line?.includes(lang),String(index)+" "+lang+" "+line);
+    assert.ok(!lastGrant().response.instructions.includes("語言測試用中文筆記"));
+    speaker(tag+"-answer",to,145);finish(tag+"-answer",to);
+    await until(()=>p.client.available());
+    assert.deepEqual(await page.evaluate(n=>p.history.slice(n),h),[["user",from],["char",to]]);
+  }
+  assert.deepEqual(await page.evaluate(()=>[p.calls,p.access,p.signs]),[1,1,1]);
+
+  // An idle 1012 issues a new ticket only after stopping the old channel.
+  // Only recent text crosses the new link. No photos, old audio or retries.
+  const saved=await page.evaluate(()=>p.history.slice(-6));
+  const offset=sent.length,grants=grantCount(),before=audio;
+  await route.close({code:1012,reason:"fixture restart"});
+  await wait(()=>links===2&&audio>before+3);
+  await until(()=>p.client.available());
+  const replay=sent.slice(offset).filter(e=>e.type==="conversation.item.create");
+  assert.deepEqual(replay.map(e=>[e.item.role,...e.item.content.map(t=>t.text)]),
+    saved.map(([role,t])=>[role==="user"?"user":"assistant",t]));
+  assert.deepEqual(await page.evaluate(()=>[p.calls,p.access,p.signs,p.stream.getTracks()[0].enabled]),[2,1,2,true]);
+  assert.equal(grantCount(),grants);
   // Replace a still image with a marker. The question stays in the call
   // after the short-lived image has left the conversation.
   const image=async()=>{
@@ -183,11 +224,23 @@ try {
   });
   assert.deepEqual(end,["ended","closed",true,true,false,false]);
   await page.evaluate(()=>{p.invalid=true;YWCall.toggleMic(p.x);});
-  await until(()=>p.typing&&p.signs===2);
-  assert.equal(links,1);
+  await until(()=>p.typing&&p.signs===3);
+  assert.equal(links,2);
   assert.equal(await page.evaluate(()=>p.stream.getTracks()[0].readyState),"ended");
+  await page.evaluate(()=>{p.invalid=false;YWCall.toggleMic(p.x);});
+  await until(()=>p.client?.connected&&p.calls===3);
+  // A stale microphone queue must not leak out when congestion clears.
+  const overheard=audio;
+  await page.evaluate(()=>Object.defineProperty(p.ws,"bufferedAmount",{value:65537})&&true);
+  await until(()=>p.client.closed&&p.typing);
+  assert.equal(await page.evaluate(()=>p.stream.getTracks()[0].readyState),"ended");
+  const last=audio;
+  await page.waitForTimeout(120);
+  assert.equal(audio,last);
+  assert.ok(last>=overheard);
+  assert.equal(grantCount(),grants+2);
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({transport:"WS fixture",frames:audio,spoken:positive,corrupt:bad,truncated:trim.audio_end_ms}));
+  console.log(JSON.stringify({transport:"WS fixture",frames:audio,spoken:positive,corrupt:bad,truncated:trim.audio_end_ms,languageTurns:turns.length,connections:links}));
   console.log("✓ Semantic VAD, per-turn languages, streaming PCM, local cut and ordered playout. No access outside the call.");
 } catch(e) {
   console.error({links,audio,positive,bad,errors,sent:sent.map(m=>m.type),status:await page.evaluate(()=>({
