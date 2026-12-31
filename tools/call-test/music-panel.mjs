@@ -114,7 +114,11 @@ export async function exercise(p,shot) {
   assert.equal(await p.locator('button[data-note]').count(),count);
   await click('button[data-grid="undo"]');
   await click('button[data-grid="undo"]');
+  await click('button[data-grid="redo"]');
+  assert.equal(await p.locator('button[data-note]').count(),count-1);
+  await click('button[data-grid="undo"]');
   await click("button[data-step='1']");
+  assert.ok(await p.locator('[data-grid="redo"]').isDisabled());
   await click('button[data-grid="scale"]');
   assert.equal(await p.locator(".wcp-roll b").count(),count);
   assert.equal(await p.locator("[data-syllable]").inputValue(),"17");
@@ -151,13 +155,45 @@ export async function exercise(p,shot) {
   assert.equal(wav.readUInt32LE(24),24000);
   assert.equal(wav.length,44+Math.ceil(24000*(32*30/65+.2))*2);
   assert.ok(wav.subarray(2000,-6000).some(x=>x>0));await stem.delete();
+  // Compare a single render, at the same playback position, without applying
+  // the mix to the active call or creating another track in the songbook.
+  const used=()=>p.evaluate(()=>audits.workers);
+  const beforeMix=await used();
+  const side=id=>p.locator('[data-side="'+id+'"]');
+  assert.ok(await side("dry").isDisabled());
+  await click("[data-eq=warm]");
+  await set("midDb",4);
+  assert.equal(await p.locator("[data-eq][aria-pressed=true]").count(),0);
+  assert.equal(await p.locator("[data-pref=midDb]").getAttribute("aria-valuetext"),"+4 dB");
+  await click("[data-eq=bright]");
+  assert.equal(await p.locator("[data-pref=lowDb]").inputValue(),"-2");
+  await solo("compare");
+  await until(cue);
+  assert.equal(await side("wet").getAttribute("aria-pressed"),"true");
+  await side("dry").click();
+  await until(()=>document.querySelector(".wcp-roll [aria-current=step]")?.dataset.note==="1");
+  assert.equal(await side("dry").getAttribute("aria-pressed"),"true");
+  await side("wet").click();
+  assert.equal(await side("dry").getAttribute("aria-pressed"),"false");
+  assert.equal(await side("wet").getAttribute("aria-pressed"),"true");
+  await p.locator(".wcp-faders").evaluate(e=>e.scrollIntoView({block:"center"}));
+  await shot(p,"song-master");
+  await solo("compare");
+  assert.ok(await side("wet").isDisabled());
+  await solo("compare");await until(cue);
+  await solo("compare");
+  assert.equal(await used(),beforeMix+1);
+  assert.equal(await p.evaluate(()=>YWCall.music.prefs.highDb),0);
   // Preview and export read edits, but do not commit them or start a call.
   assert.equal(await p.evaluate(()=>YWCall.music.score.notes[0].pitch),result.score.notes[0].pitch);
   await solo("loop");await until(cue);
+  assert.equal(await used(),beforeMix+1,"a dry stem is reusable after master-only changes");
   await action("apply");
   await until(()=>YWCall.music.active&&YWCall.state.song.time>.15);
   assert.equal(await p.evaluate(()=>YWCall.music.score.notes[0].pitch),result.score.notes[0].pitch+1);
   assert.equal(await p.evaluate(()=>YWCall.music.prefs.bpm),65);
+  assert.deepEqual(await p.evaluate(()=>{const {lowDb,midDb,highDb,compress}=YWCall.music.prefs;
+    return [lowDb,midDb,highDb,compress];}),[-2,2,3,25]);
   const amended=await p.evaluate(()=>YWCall.music.score.notes[1]);
   assert.equal(amended.pitch,second.pitch);assert.equal(amended.lower,second.lower-1);
   assert.deepEqual(amended.syllables,[17,7]);
@@ -175,6 +211,7 @@ export async function exercise(p,shot) {
   const key=await p.evaluate(()=>YWCall.music.storedId);
   const exported=await p.evaluate(async k=>[await YWSing.rehearsal(),await YWSing.rehearsal(k)],key);
   assert.equal(exported[0].some(x=>x.id===key&&x.title==="天色漸藍"),true);
+  assert.equal(exported[1].prefs.highDb,3);
   assert.equal(exported[1].prefs.humColor,"round");
   assert.equal(exported[1].prefs.harmonyColor,"open");
   assert.deepEqual(Object.keys(exported[1]).sort(),["bpm","id","prefs","score","title"]);
@@ -202,9 +239,9 @@ export async function exercise(p,shot) {
   assert.equal(await p.evaluate(()=>YWCall.sing("唱一段原創日文歌")),true);
   await until(()=>document.querySelector("dialog.wcp[open] select[data-pref=songLanguage]")?.value==="ja-JP");
   await p.keyboard.press("Escape");
-  // Three original/tuning renders and two cached isolated lanes. Replaying
+  // Three original/tuning renders, two isolated lanes and one A/B pair. Replaying
   // or saving those drafts must not spin up additional synthesizers.
-  assert.deepEqual(await p.evaluate(()=>audits),{mic:0,cloud:0,workers:5});
+  assert.deepEqual(await p.evaluate(()=>audits),{mic:0,cloud:0,workers:6});
   await p.evaluate(()=>{YWCall.sing("哼一段");YWCall.songControl({kind:"stop"});});
   await p.waitForTimeout(350);
   assert.equal(await p.evaluate(()=>YWCall.music.active||YWCall.music.preparing),false);

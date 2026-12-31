@@ -170,7 +170,7 @@
       Object.entries(choices).map(([id,t])=>'<button type="button" data-pref="'+k+'" data-value="'+id+'" aria-pressed="'+(value===id)+'">'+esc(t)+'</button>').join("")+'</div>'+
       (more?'<small>'+esc(more)+'</small>':""));
   }
-  const suffix=(k,v)=>k==="speed"?Number(v).toFixed(2)+"×":k==="bpm"?v+" BPM":k==="shift"?(v>0?"+":"")+v+" 半音":k==="threshold"?String(v)+" / 100":v+"%";
+  const suffix=(k,v)=>k==="speed"?Number(v).toFixed(2)+"×":k==="bpm"?v+" BPM":k==="shift"?(v>0?"+":"")+v+" 半音":k.endsWith("Db")?(v>0?"+":"")+v+" dB":k==="threshold"?String(v)+" / 100":v+"%";
   function slider(k,name,v,lo=0,hi=100,step=1) {
     return '<label class="wcp-stack"><span class="wcp-line">'+esc(name)+'<output>'+suffix(k,v)+'</output></span>'+
       '<input type="range" data-pref="'+k+'" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+v+'" aria-label="'+esc(name)+'"></label>';
@@ -526,9 +526,42 @@
       '<polyline points="'+points.join(" ")+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function piano(n) {return ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][n%12]+(Math.floor(n/12)-1);}
-  const auditionLabels={note:"單音",loop:"循環小節",solo:"獨奏",stem:"匯出此軌"};
+  const bands=[
+    ["lowDb","低頻","250 Hz"],["midDb","中頻","1.25 kHz"],["highDb","高頻","4.2 kHz"],["compress","壓縮","動態"]
+  ];
+  const eqPresets={
+    flat:["平直",0,0,0,0],warm:["溫暖",3,1,-2,20],bright:["清亮",-2,2,3,25],soft:["柔和",1,-1,-3,40]
+  };
+  function eqActive(id,p) {
+    return bands.every(([k],i)=>p[k]===eqPresets[id][i+1]);
+  }
+  function mixBoard(p) {
+    const presets=Object.entries(eqPresets).map(([id,[name]])=>
+      '<button type="button" data-eq="'+id+'" aria-pressed="'+eqActive(id,p)+'">'+name+'</button>').join("");
+    const sliders=bands.map(([k,name,unit])=>{
+      const comp=k==="compress";
+      return '<label><b>'+name+'</b><small>'+unit+'</small><input type="range" data-pref="'+k+
+        '" min="'+(comp?0:-9)+'" max="'+(comp?100:9)+'" step="1" value="'+p[k]+'" aria-label="'+name+' '+unit+
+        '" aria-valuetext="'+suffix(k,p[k])+'"><output>'+suffix(k,p[k])+'</output></label>';
+    }).join("");
+    return title("均衡與壓縮","總輸出")+block(stack(
+      '<div class="wcp-group" role="group" aria-label="混音預設">'+presets+'</div>'+
+      '<div class="wcp-faders">'+sliders+'</div>'+
+      (view.inCall?'<div class="wcp-ab" hidden><button type="button" aria-pressed="false" data-audition="compare">試聽</button>'+
+        '<div class="wcp-group" role="group" aria-label="同段比較">'+
+        '<button type="button" aria-pressed="false" data-side="dry" disabled>乾聲</button>'+
+        '<button type="button" aria-pressed="false" data-side="wet" disabled>混音</button></div></div>':"")
+    ));
+  }
+  function chooseMix(side) {
+    panel?.querySelectorAll("[data-side]").forEach(b=>{
+      b.disabled=!side;
+      b.setAttribute("aria-pressed",String(b.dataset.side===side));
+    });
+  }
+  const auditionLabels={note:"單音",loop:"循環小節",solo:"獨奏",stem:"匯出此軌",compare:"試聽"};
   function auditionBar() {
-    return '<div class="wcp-grid-buttons wcp-audition">'+Object.entries(auditionLabels).map(([id,text])=>
+    return '<div class="wcp-grid-buttons wcp-audition">'+Object.entries(auditionLabels).filter(([id])=>id!=="compare").map(([id,text])=>
       '<button type="button" aria-pressed="false" data-audition="'+id+'">'+text+'</button>').join("")+'</div>';
   }
   function stopSolo() { view?.solo?.stop(); }
@@ -544,16 +577,18 @@
     const exporting=mode==="stem";
     if(!exporting) {
       if(!api.state.output)return say("請先開啟通話聲音。");
-      if(api.music.active)api.songControl({kind:"pause"});
+      if(api.music.active){api.songControl({kind:"pause"});syncSong();}
     }
     const allowed=()=>canPlay(v,exporting);
     if(!allowed())return say("請等通話安靜時再試聽。");
     const btn=panel.querySelector('[data-audition="'+mode+'"]');
     btn.setAttribute("aria-pressed","true");
+    if(mode==="compare")chooseMix("wet");
     label(btn,exporting?"取消":"停止");
     const done=reason=>{
       if(view!==v)return;
       v.solo=null;
+      if(mode==="compare")chooseMix("");
       btn.setAttribute("aria-pressed","false");label(btn,auditionLabels[mode]);
       if(reason)say(reason);
       playhead(v);
@@ -609,7 +644,7 @@
     const v=view,engine=music();
     if(v.origin!==track.score) {
       v.origin=track.score;v.stems=new Map();v.edit=JSON.parse(JSON.stringify(track.score));
-      v.note=0;v.lane=0;v.undo=[];v.editChanged=false;
+      v.note=0;v.lane=0;v.undo=[];v.redo=[];v.editChanged=false;
     }
     const items=v.edit.notes;
     const n=items[v.note];
@@ -642,8 +677,8 @@
       '</b></span><button type="button" data-step="1" aria-label="升高一個半音" '+(off||n[field]>=88?"disabled":"")+'>＋</button></div>'+
       articulation+'<label><span class="wcp-line">'+name+'力度<output>'+velocity+'</output></span>'+
       '<input type="range" aria-label="目前音符力度" data-velocity min="1" max="127" value="'+velocity+'" '+(off?"disabled":"")+'></label>'+
-      '<div class="wcp-grid-buttons">'+command("rest",off?"發聲":"休止")+command("split","切分",n.duration<2)+
-      command("join","併後拍",!join)+command("undo","復原",!v.undo.length)+'</div>'+
+      '<div class="wcp-grid-buttons wcp-history">'+command("rest",off?"發聲":"休止")+command("split","切分",n.duration<2)+
+      command("join","併後拍",!join)+command("undo","復原",!v.undo.length)+command("redo","重做",!v.redo.length)+'</div>'+
       (p[level]?"":'<small>這條音軌的音量為零，可在下方混音調整。</small>')+
       '<small>切分與併拍會同步調整三軌節奏。併拍保留前一音。</small>'))+
       button("mix","套用音符與調音","sliders")+
@@ -652,14 +687,16 @@
   function scoreChange(action,value) {
     const v=view;
     if(!v.edit||v.origin!==get()?.music?.score)return;
-    if(action==="undo") {
-      const prev=v.undo.pop();
+    const here={score:v.edit,index:v.note,lane:v.lane};
+    if(action==="undo"||action==="redo") {
+      const prev=v[action].pop();
       if(!prev)return;
+      (action==="undo"?v.redo:v.undo).push(here);
       v.edit=prev.score;v.note=prev.index;v.lane=prev.lane;
     } else {
       const copy=JSON.parse(JSON.stringify(v.edit));
       if(!music().edit(copy,v.note,v.lane,action,value))return;
-      v.undo.push({score:v.edit,index:v.note,lane:v.lane});
+      v.undo.push(here);v.redo.length=0;
       if(v.undo.length>48)v.undo.shift();
       v.edit=copy;
     }
@@ -681,6 +718,8 @@
     const active=target.contains(document.activeElement)?document.activeElement.dataset:null;
     const scroll=target.querySelector(".wcp-roll")?.scrollLeft||0;
     target.innerHTML=songTransport(track,songPreferences());
+    const ab=panel.querySelector(".wcp-ab");
+    if(ab)ab.hidden=!track.score||track.preparing||view.origin!==track.score;
     const roll=target.querySelector(".wcp-roll");
     if(roll) roll.scrollLeft=scroll;
     if(active) {
@@ -800,7 +839,7 @@
     if(local) h+=title("混音","本機")+block(
       choose("humColor","主旋律音色",api.colors,p.humColor)+slider("lead","主旋律",p.lead)+
       choose("harmonyColor","和聲音色",api.colors,p.harmonyColor)+slider("harmony","和聲",p.harmony)+
-      slider("backing","伴奏",p.backing)+slider("room","空間殘響",p.room));
+      slider("backing","伴奏",p.backing)+slider("room","空間殘響",p.room))+mixBoard(api.validate(p));
     else h+=note("節拍、氣聲、顫音及演唱風格會送作生成指示，實際效果取決於模型。成品存於這台裝置。");
     return h+button("reset","恢復演唱預設","reset");
   }
@@ -816,7 +855,7 @@
     const x=reset?0:body.querySelector(".wcp-cases")?.scrollLeft;
     body.classList.toggle("wcp-updating",!reset);
     const active=panel.contains(document.activeElement)?document.activeElement:null;
-    const key=active&&["switch","pref","case","action"].find(name=>Object.hasOwn(active.dataset,name));
+    const key=active&&["switch","pref","case","action","eq"].find(name=>Object.hasOwn(active.dataset,name));
     const h=({call:callPage,sense:sensePage,language:languagePage,voice:voicePage,preview:previewPage,music:musicPage})[tab]();
     body.innerHTML="<section>"+h+"</section>";
     if (tab==="music"&&view.inCall) {
@@ -993,7 +1032,15 @@
     const d=b.dataset;
     say("");
     if(d.audition)return audition(d.audition);
+    if(d.side) {
+      if(view.solo?.switchMix(d.side))chooseMix(d.side);
+      return;
+    }
     stopSolo();
+    if(d.eq&&Object.hasOwn(eqPresets,d.eq)) {
+      bands.forEach(([k],i)=>change(k,eqPresets[d.eq][i+1]));
+      draw();return;
+    }
     if(d.action?.startsWith("pack-"))return packAction(d.action.slice(5));
     if(d.action==="clear-metrics"){get()?.clearMetrics?.();draw();say("計時資料已清除");return;}
     if(d.action==="notes") return notes();
@@ -1067,8 +1114,14 @@
       change(k,val);
       if (el.type==="range") label(el.parentElement.querySelector("output"),suffix(k,val));
       if (view.tab==="music"&&el.type==="range") {
-        const graph=node.querySelector(".wcp-pitch");
-        if(graph) graph.outerHTML=songCurve(songPreferences());
+        if(el.closest(".wcp-faders")) {
+          el.setAttribute("aria-valuetext",suffix(k,val));
+          const p=music().validate(songPreferences());
+          node.querySelectorAll("[data-eq]").forEach(b=>b.setAttribute("aria-pressed",String(eqActive(b.dataset.eq,p))));
+        } else if(["shift","bpm","vibrato","feeling"].includes(k)) {
+          const graph=node.querySelector(".wcp-pitch");
+          if(graph) graph.outerHTML=songCurve(songPreferences());
+        }
         if(["shift","lead","harmony","backing"].includes(k)) syncSong(true);
       }
       if (k==="sample") {

@@ -200,6 +200,54 @@
       lastPitch=target;
     }
   }
+  // Three gain-compensated biquads (low shelf, bell, high shelf).
+  // All filter history is local to this render. A neutral preset bypasses
+  // the DSP entirely, preserving older scores sample for sample.
+  function equalize(mix,band,db) {
+    if(!db)return;
+    const A=10**(db/40),w=tau*[250,1250,4200][band]/rate;
+    const c=Math.cos(w),s=Math.sin(w),u=A+1,v=A-1;
+    let b0,b1,b2,a0,a1,a2;
+    if(band===1) {
+      const alpha=s/(2*.86);
+      b0=1+alpha*A;b1=-2*c;b2=1-alpha*A;
+      a0=1+alpha/A;a1=b1;a2=1-alpha/A;
+    } else {
+      const sign=band===0?-1:1;
+      const beta=Math.sqrt(2*A)*s;
+      b0=A*(u+sign*v*c+beta);b1=-2*A*(u*c+sign*v);b2=A*(u+sign*v*c-beta);
+      a0=u-sign*v*c+beta;a1=-2*(u*c-sign*v);a2=u-sign*v*c-beta;
+    }
+    b0/=a0;b1/=a0;b2/=a0;a1/=a0;a2/=a0;
+    let h1=0,h2=0;
+    for(let i=0;i<mix.length;i++) {
+      const x=mix[i],y=b0*x+h1;
+      h1=b1*x-a1*y+h2;h2=b2*x-a2*y;
+      mix[i]=y;
+    }
+  }
+  function master(mix,p) {
+    const bands=[p.lowDb,p.midDb,p.highDb];
+    for(let i=0;i<bands.length;i++) {
+      const db=bands[i]??0;
+      if(!Number.isInteger(db)||Math.abs(db)>9)throw Error("equalizer");
+      equalize(mix,i,db);
+    }
+    const amount=p.compress??0;
+    if(!Number.isInteger(amount)||amount<0||amount>100)throw Error("compressor");
+    if(!amount)return;
+    // Peak envelope, 6 ms attack / 135 ms release, up to 4:1. Deliberately
+    // no automatic makeup gain. Keep the same output limiter on both buses.
+    const attack=1-Math.exp(-1/(.006*rate)),release=1-Math.exp(-1/(.135*rate));
+    const reduction=1-1/(1+3*amount/100),knee=.18;
+    let gain=1;
+    for(let i=0;i<mix.length;i++) {
+      const peak=Math.abs(mix[i]);
+      const want=peak>knee?(knee/peak)**reduction:1;
+      gain+=(want-gain)*(want<gain?attack:release);
+      mix[i]*=gain;
+    }
+  }
   function encode(mix,room) {
     const wav=new ArrayBuffer(44+mix.length*2),out=new DataView(wav),env=[];
     const ascii=(n,s)=>Array.from(s).forEach((c,i)=>out.setUint8(n+i,c.charCodeAt(0)));
@@ -246,7 +294,7 @@
     });
     return Uint8Array.from(out).buffer;
   }
-  self.onmessage=({data:{seed,score,prefs}})=>{
+  self.onmessage=({data:{seed,score,prefs,compare=false}})=>{
     if (!(prefs.bpm>=55&&prefs.bpm<=175&&Number.isInteger(prefs.shift)&&Math.abs(prefs.shift)<=12)) throw Error("range");
     score=score||compose(seed,prefs);
     validate(score);
@@ -254,8 +302,12 @@
     if(!voices.some(v=>v.length))throw Error("all muted");
     const mix=new Float32Array(Math.ceil(rate*timeline.total));
     for(let i=0;i<voices.length;i++) voice(mix,voices[i],i,prefs,score.seed);
+    // Both comparison tracks use the exact same synthesized samples.
+    // No extra synthesis, microphone or second clock is involved.
+    const dry=compare===true?encode(mix,0).wav:null;
+    master(mix,prefs);
     const {wav,env}=encode(mix,prefs.room);
     const notes=midi(voices,prefs.bpm);
-    self.postMessage({score,prefs,timeline,wav,midi:notes,env},[notes,wav]);
+    self.postMessage({score,prefs,timeline,wav,midi:notes,env,...dry&&{dry}},dry?[notes,wav,dry]:[notes,wav]);
   };
 })();

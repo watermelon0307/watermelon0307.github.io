@@ -40,9 +40,9 @@ assert.equal(S.settings('two').handsFree,false);
 c.YWIdn={isCurrent:()=>false};assert.equal(S.save('one',S.defaults),false);
 let out;
 const worker={self:{postMessage:v=>out=v},Math,Uint8Array,Float32Array,ArrayBuffer,DataView};
-runInNewContext(read('score'),worker);
-const render=(options={},score=null)=>{
-  worker.self.onmessage({data:{seed:10017,prefs:{...S.validate(options),alternate:options.alternate===true},score}});
+runInNewContext(read('score').replace('  function encode(', '  self.processBus=master;\n  function encode('),worker);
+const render=(options={},score=null,compare=false)=>{
+  worker.self.onmessage({data:{seed:10017,compare,prefs:{...S.validate(options),alternate:options.alternate===true},score}});
   const {wav,midi,env,timeline}=out;
   assert.ok(Buffer.from(midi).toString('ascii',0,4)==='MThd');
   assert.equal(new DataView(midi).getUint16(10,false),4);
@@ -184,3 +184,40 @@ for(const invalid of [[0],[0,0,0],[1.2,4],[0,"noise"],["a","e"],[18,0],Array(2)]
   assert.throws(()=>render({},practice),/syllable/);
 }
 console.log("✓ Independent phonemes, shared beat clock, transposed solfège, call-and-response cues and MIDI lyrics.");
+
+// Pure electrical test signals at a low, middle and high frequency.
+// Exercise the real worker filter without trying to infer it from timbre.
+const processBus=worker.self.processBus;
+for(const [key,hz] of [["lowDb",80],["midDb",1250],["highDb",7900]]) {
+  const signal=Float32Array.from({length:24000},(_,i)=>.05*Math.sin(2*Math.PI*hz*i/24000));
+  const power=wave=>wave.subarray(6000).reduce((a,x)=>a+x*x,0);
+  const initial=power(signal);
+  for(const gain of [-9,-6,0,6,9]) {
+    const samples=signal.slice();
+    processBus(samples,{[key]:gain});
+    const actual=10*Math.log10(power(samples)/initial);
+    assert.ok(Math.abs(actual-gain)<.35,[key,gain,actual].join(" "));
+    if(!gain)assert.deepEqual(samples,signal);
+  }
+}
+const envelope=new Float32Array(24000).fill(.1);
+envelope.fill(.85,2000,7000);
+processBus(envelope,{compress:100});
+assert.ok(envelope[1800]>.099&&envelope[6900]<.28&&envelope[7001]<.04&&envelope[23000]>.098);
+for(const params of [{compress:-1},{compress:101},{lowDb:10},{midDb:3.7},{highDb:NaN}])
+  assert.throws(()=>processBus(new Float32Array(2),params),/equalizer|compressor/);
+const limited=S.validate({compress:110,lowDb:-12,midDb:8.7,highDb:Infinity});
+assert.deepEqual([limited.compress,limited.lowDb,limited.midDb,limited.highDb],[100,-9,9,0]);
+const flat=render(base,normal.score,true);
+assert.deepEqual(flat.wav,normal.wav);
+assert.deepEqual(flat.dry,normal.wav);
+const polished={...base,room:40,lowDb:3,midDb:1,highDb:-2,compress:34};
+const pair=render(polished,normal.score,true);
+assert.deepEqual(pair.dry,normal.wav);
+assert.notDeepEqual(pair.wav,normal.wav);
+assert.deepEqual(pair.midi,normal.midi);
+assert.deepEqual(pair.timeline,normal.timeline);
+const live=render(polished,normal.score);
+assert.equal(live.dry,undefined);
+assert.deepEqual(live.wav,pair.wav);
+console.log("✓ Three measured EQ curves, compressor attack/recovery and sample-aligned dry/WAV preview.");

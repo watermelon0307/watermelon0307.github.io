@@ -673,7 +673,7 @@
             syllables:Array.isArray(n.syllables)?[0,1].map(i=>Number.isInteger(n.syllables[i])?n.syllables[i]:0):undefined
           }));
           const prefs={};
-          for(const k of ['bpm','shift','singStyle','lead','backing','harmony','vibrato','breath','feeling','room','humColor','harmonyColor'])
+          for(const k of ['bpm','shift','singStyle','lead','backing','harmony','vibrato','breath','feeling','room','humColor','harmonyColor','lowDb','midDb','highDb','compress'])
             prefs[k]=s.prefs?.[k];
           finish({...summary(s),score:{seed:s.score.seed,notes},prefs});
         };

@@ -28,13 +28,14 @@
   const defaults=Object.freeze({
     singMode:"hum",songLanguage:"",singStyle:"natural",genre:"pop",
     bpm:90,shift:0,vibrato:45,breath:30,feeling:75,backing:0,harmony:0,lead:85,room:15,
-    humColor:"nasal",harmonyColor:"round",handsFree:false
+    humColor:"nasal",harmonyColor:"round",handsFree:false,lowDb:0,midDb:0,highDb:0,compress:0
   });
   const clamp=(v,l,h,f)=>Number.isFinite(v)?Math.round(Math.max(l,Math.min(h,v))):f;
   const select=(list,k,d)=>Object.hasOwn(list,k)?k:d;
   function validate(x={}) {
     const d={...defaults};
-    for (const k of ["vibrato","breath","feeling","lead","backing","harmony","room"]) d[k]=clamp(x[k],0,100,d[k]);
+    for (const k of ["vibrato","breath","feeling","lead","backing","harmony","room","compress"]) d[k]=clamp(x[k],0,100,d[k]);
+    for(const k of ["lowDb","midDb","highDb"])d[k]=clamp(x[k],-9,9,0);
     d.bpm=clamp(x.bpm,55,175,d.bpm); d.shift=clamp(x.shift,-12,12,0);
     d.singStyle=select(styles,x.singStyle,d.singStyle);
     d.genre=select(genres,x.genre,d.genre);
@@ -206,11 +207,12 @@
           close();
           const blob=new Blob([o.wav],{type:"audio/wav"});
           const song={title:opts.topic||"星光小調",bpm:o.prefs.bpm,lines:o.timeline.lines.map(({text})=>({text,syl:Array.from(text)}))};
-          resolve({character:role,song,source:"local",blob,url:URL.createObjectURL(blob),seconds:o.timeline.total,
+          const dry=opts.compare&&o.dry?new Blob([o.dry],{type:"audio/wav"}):null;
+          resolve({character:role,song,source:"local",...dry&&{dry},blob,url:URL.createObjectURL(blob),seconds:o.timeline.total,
             rights:{origin:"local-score",share:"private",vocal:"synth",generatedAt:Date.now()},
             res:{env:o.env,timeline:o.timeline,mode:"hum",singer:"合成哼唱",fmt:"wav",score:o.score,prefs:o.prefs,midi:o.midi}});
         };
-        task.postMessage({seed,prefs:validate(opts.prefs),score:opts.score||null});
+        task.postMessage({seed,prefs:validate(opts.prefs),score:opts.score||null,compare:opts.compare===true});
       } catch { no(); }
     });
     return {promise,cancel(){ if(!task)return;close();reject(Object.assign(new Error("cancelled"),{code:"cancelled"})); }};
@@ -224,8 +226,20 @@
     const unit=30/prefs.bpm,bar=Math.floor(n.tick/8)*8;
     const start=(mode==="note"?n.tick:mode==="loop"?bar:0)*unit;
     const span=(mode==="note"?n.duration:mode==="loop"?8:32)*unit;
-    const exporting=mode==="stem";
-    let closed=false,ctx,src,job,began=0,timer;
+    const exporting=mode==="stem",compare=mode==="compare";
+    let closed=false,ctx,src,job,began=0,timer,dryGain,wetGain,splitter,side="wet";
+    const switchMix=next=>{
+      if(!compare||!valid()||!["wet","dry"].includes(next))return false;
+      side=next;
+      if(wetGain) {
+        // A short equal-time crossfade avoids discontinuities. Dry and
+        // wet share one stereo source so changing sides never seeks.
+        const t=ctx.currentTime;
+        wetGain.gain.setTargetAtTime(next==="wet"?1:0,t,.008);
+        dryGain.gain.setTargetAtTime(next==="dry"?1:0,t,.008);
+      }
+      return true;
+    };
     const stop=(reason="")=>{
       if(closed)return;
       closed=true;clearTimeout(timer);
@@ -235,16 +249,22 @@
         try {src.stop();src.disconnect();} catch {}
         src=null;
       }
+      splitter?.disconnect();dryGain?.disconnect();wetGain?.disconnect();
       if(ctx&&ctx.state!=="closed")ctx.close().catch(()=>{});
       done(reason);
     };
     const valid=()=>!closed&&current()&&allowed();
     const launch=async()=>{
-      if(!prefs[key])return stop("請先在混音調高"+label+"音量。");
+      if(compare&&!audible(score,prefs))return stop("請至少保留一個有聲的音符。");
+      if(!compare&&!prefs[key])return stop("請先在混音調高"+label+"音量。");
       const end=start+span;
-      if(!score.notes.some(x=>!muted(x,lane)&&x.strength&&x.tick*unit>=start-.0001&&x.tick*unit<end-.0001))
+      if(!compare&&!score.notes.some(x=>!muted(x,lane)&&x.strength&&x.tick*unit>=start-.0001&&x.tick*unit<end-.0001))
         return stop("這段是休止。");
-      const isolated={...prefs,singMode:"hum",lead:0,harmony:0,backing:0,[key]:prefs[key]};
+      const isolated=compare?{...prefs,singMode:"hum"}:
+        // Keep isolated stems dry. Master compression is level-dependent,
+        // so compressing each stem independently would alter the balance.
+        {...prefs,singMode:"hum",lead:0,harmony:0,backing:0,[key]:prefs[key],
+          room:0,lowDb:0,midDb:0,highDb:0,compress:0};
       if(!exporting) {
         ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
         const jobs=[ctx.resume()];
@@ -258,24 +278,40 @@
       // One rendered WAV per lane inside this editor only. Edited scores
       // are immutable snapshots, and the knob values are part of the key.
       const identity=JSON.stringify(isolated);
-      let rendered=cache.get(lane);
+      const slot=compare?"master":lane;
+      let rendered=cache.get(slot);
       if(rendered?.score!==score||rendered?.identity!==identity) {
-        job=perform(null,{score,prefs:isolated});
+        job=perform(null,{score,prefs:isolated,compare});
         const p=await job.promise;
         URL.revokeObjectURL(p.url);
         if(!valid())return stop();
-        rendered={identity,score,rights:p.rights,blob:p.blob};
-        cache.set(lane,rendered);
+        rendered={identity,score,rights:p.rights,blob:p.blob,dry:p.dry};
+        cache.set(slot,rendered);
       }
       if(exporting) {
         if(!download({...rendered,song:{title:title+"－"+label}},"wav"))throw Error("download");
         return stop();
       }
-      const buffer=await ctx.decodeAudioData(await rendered.blob.arrayBuffer());
+      const decode=async blob=>ctx.decodeAudioData(await blob.arrayBuffer());
+      const [buffer,dry]=await Promise.all([decode(rendered.blob),compare?decode(rendered.dry):null]);
       if(!valid())return stop();
       src=ctx.createBufferSource();
-      src.buffer=buffer;
-      src.connect(ctx.destination);
+      if(compare) {
+        if(buffer.length!==dry.length)throw Error("mix-length");
+        const pair=ctx.createBuffer(2,buffer.length,buffer.sampleRate);
+        pair.copyToChannel(buffer.getChannelData(0),0);
+        pair.copyToChannel(dry.getChannelData(0),1);
+        src.buffer=pair;
+        splitter=ctx.createChannelSplitter(2);
+        wetGain=ctx.createGain();dryGain=ctx.createGain();
+        wetGain.gain.value=side==="wet"?1:0;dryGain.gain.value=1-wetGain.gain.value;
+        src.connect(splitter);
+        splitter.connect(wetGain,0);splitter.connect(dryGain,1);
+        wetGain.connect(ctx.destination);dryGain.connect(ctx.destination);
+      } else {
+        src.buffer=buffer;
+        src.connect(ctx.destination);
+      }
       if(mode==="loop") {
         src.loop=true;src.loopStart=start;src.loopEnd=end;
       }
@@ -290,7 +326,7 @@
     // installed its cancellation handle. The gesture is still current.
     Promise.resolve().then(()=>{if(valid())return launch();stop();})
       .catch(()=>stop(exporting?"無法匯出這條音軌。":"無法播放這段試聽。"));
-    return {mode,stop,position:()=>{
+    return {mode,stop,switchMix,position:()=>{
       if(!src||!ctx||closed)return null;
       return (start+(Math.max(0,ctx.currentTime-began)%span))/unit;
     }};
