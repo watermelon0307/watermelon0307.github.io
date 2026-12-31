@@ -142,3 +142,17 @@ dialog.wcp-screen [data-share=question]{width:100%;background:var(--select);padd
 .wcp-screen .wcp-note:empty{display:none}
 :root .call.yc-on .wp-head button[data-wcp=end-display]{position:relative;left:0;width:auto;max-width:calc(100% - 190px);padding:0 10px;border-color:#de6268;background:#fff4f4;color:#a62734;font-size:13px;font-weight:600}
 @media(max-width:359px){.wp-head [data-wcp=end-display] svg{display:none}}
+
+/* Hand-picked call memories */
+dialog.wcp-memos{height:auto;min-height:min(48dvh,450px);max-height:88dvh;z-index:2}
+.wcp-memos .wcp-heading{overflow-wrap:anywhere}
+.wcp-memos .wcp-heading small{flex:none}
+.wcp-memos article,.wcp-memos .wcp-block+.cn-actions{margin-top:12px}
+.wcp-memos .cn-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.wcp-memos .cn-actions{display:flex;gap:9px;flex-wrap:wrap}
+.wcp-memos .cn-actions button{min-height:44px;border:1px solid var(--rule);font-weight:550;font-size:14px;background:var(--card);flex:1 1 auto;border-radius:14px;color:var(--primary);padding:5px 9px}
+.wcp-memos .cn-actions button.primary{background:var(--primary);color:var(--card)}
+.wcp-memos .cn-actions button.danger{color:light-dark(#a23c46,#ffb4bf)}
+.wcp-memos textarea{font:inherit;width:100%;resize:vertical;min-height:100px;border:1px solid var(--rule);color:var(--ink);border-radius:13px;padding:12px;background:var(--paper);box-sizing:border-box}
+.wcp-memos .wcp-feedback{padding:10px 22px calc(12px + env(safe-area-inset-bottom));color:var(--primary);background:var(--card);font-size:14px}
+.wcp-memos [data-note=close]{font:300 29px/1 var(--wp-sans)}

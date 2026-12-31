@@ -125,7 +125,7 @@
     if (!panel) return;
     const node=panel;
     clearInterval(view?.meter);
-    view?.study?.();view?.picker?.();
+    view?.study?.();view?.picker?.();view?.notes?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
     node.close?.();node.remove();
@@ -199,6 +199,7 @@
     }
     h+=block(check("silent","安靜聆聽","只在提問或叫到角色時回覆")+
       check("barge","開口打斷","語音播放中繼續收音，點頭像也能打斷"));
+    if(v.inCall&&window.WarmthCallContext?.notes)h+=title("通話記憶")+button("notes","查看與整理筆記","book");
     h+=callExtras();
     const metrics=get()?.metrics||{};
     const data=[["spoken","首段聲音"],["native","即時語音"],["barge","插話降音"],["caption","轉錄顯示"],["reconnect","恢復連線"]].filter(([key])=>metrics[key]?.n);
@@ -676,6 +677,18 @@
     }
     draw();
   }
+  async function notes() {
+    const v=view;
+    if(!v?.inCall||v.reading)return;
+    v.reading=true;
+    try {
+      const {openNotes}=await import("./call-notes.mjs");
+      if(view!==v||!current())return;
+      v.notes?.();
+      v.notes=openNotes(get(),panel.classList.contains("night"));
+    } catch {if(v===view)say("無法開啟通話記憶。");}
+    finally {v.reading=false;}
+  }
   async function study() {
     const v=view;
     try {
@@ -694,6 +707,7 @@
     if (!current()) return close();
     const d=b.dataset;
     say("");
+    if(d.action==="notes") return notes();
     if(d.action==="study") return study();
     if(d.action==="display")return share();
     if(d.action==="end-display"){get()?.stopScreen();draw();return;}

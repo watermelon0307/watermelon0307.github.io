@@ -1453,6 +1453,28 @@
     if (S.mutedOutput) S.captions=true;
     paint();return !S.mutedOutput;
   }
+  function noteChannel() {
+    const live=S.live;
+    if(!live||!["webrtc","socket"].includes(S.engine)||!live.connected||live.closed||live.recover||
+       !window.WarmthCallContext?.reference)return;
+    const selected=live.memory;
+    if(selected&&!callReference(live))live.memory=null;
+    return {selected:live.memory?.id||"",apply(note){
+      if(S.live!==live||live.closed||!live.connected||live.recover||viewHidden||document.hidden)return false;
+      live.memory=note?{id:note.id,createdAt:note.createdAt,content:note.content,state:note.state}:null;
+      if(note&&!callReference(live)){live.memory=null;return false;}
+      return true;
+    }};
+  }
+  function callReference(live) {
+    if(!live?.memory||S.live!==live||live.closed)return "";
+    try {
+      const text=window.WarmthCallContext?.reference?.(S.id,S.ch?.id,live.memory);
+      if(text)return text;
+    } catch {}
+    live.memory=null;
+    return "";
+  }
   function stopNative() {
     if (!S.live) return;
     const call=S.live; S.live=null;
@@ -1483,7 +1505,7 @@
     S.cutHeard=null; S.said=[]; S.sit=[]; S.lineAll=""; turn=null;
     const original=context.live(x.id,S.ch.id);
     if (!original) return fallback("config");
-    const store={recent:original.recent,append(who,text,line) {
+    const store={recent:original.recent,reference:()=>callReference(live),append(who,text,line) {
       const result=original.append(who,text);
       if(S.id===x.id&&who==="char"&&text) rememberPhrase(line||{text});
       return result;
@@ -2511,7 +2533,7 @@
   }
   window.YWCall = {
     toggleSpeaker,toggleCaptions,configure,deviceInfo,changeDevice,
-    shareScreen,screenFrame,stopScreen,screenTarget,
+    shareScreen,screenFrame,stopScreen,screenTarget,noteChannel,
     get inputLevel() { return S.micOn ? micLevel() : 0; },
     continueListening() {
       if (!S.x || S.userVoice) return false;

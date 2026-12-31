@@ -68,6 +68,7 @@ try {
     const append=document.head.appendChild.bind(document.head);
     document.head.appendChild=el=>el.rel==="preconnect"?el:append(el);
     window.WarmthCallContext={ready:()=>true,
+      reference:(id,cid,pin)=>!p.revoked&&id==="demo"&&cid==="sample"&&pin?.id==="note"?"語言測試用中文筆記":"",
       live:()=>({recent:[],append(who,text){p.history.push([who,text]);}})};
     window.fetch=async(path,opts)=>{
       if(path==="/api/characters/sample")return Response.json(p.x.ch);
@@ -120,9 +121,13 @@ try {
   assert.equal(await page.evaluate(()=>p.history.length),1);
   await until(()=>p.history.length===2&&!YWCall.state.speaking);
   assert.deepEqual(await page.evaluate(()=>p.history),[["user","我今天想去…… 看海，好不好？"],["char","搭火車去嗎？"]]);
+  assert.equal(lastGrant().response.instructions.includes("語言測試用中文筆記"),false);
+  assert.ok(await page.evaluate(()=>YWCall.noteChannel()?.apply({id:"note",content:"語言測試用中文筆記"})));
   input("c","What about going by bike?","en");
   await wait(()=>grantCount()===2);
   assert.match(lastGrant().response.instructions,/英語|英文/);
+  assert.ok(lastGrant().response.instructions.includes("語言測試用中文筆記"));
+  await page.evaluate(()=>p.revoked=true);
   speaker("cut","這一段應該被打斷",2500);
   await until(()=>p.client.outLevel>.005&&p.client.player.queue.length===1);
   await page.waitForTimeout(120);
@@ -133,6 +138,8 @@ try {
   assert.ok(trim.audio_end_ms>0&&trim.audio_end_ms<2100);
   assert.equal(sent.some(m=>m.type==="output_audio_buffer.clear"),false);
   assert.ok(lastGrant().response.instructions.includes("本輪口語回覆用日語"));
+  assert.equal(lastGrant().response.instructions.includes("語言測試用中文筆記"),false);
+  assert.equal(await page.evaluate(()=>YWCall.noteChannel().selected),"");
   finish("cut","遲到的話");
   speaker("final","そっか。");
   finish("final","そっか。");

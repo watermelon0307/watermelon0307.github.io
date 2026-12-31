@@ -19718,8 +19718,76 @@ async function ywRtcAnswer(c,e,service,socket=false) {
     return new Response(answer,{headers:{"content-type":"application/sdp","cache-control":"no-store"}});
   } catch { return unavailable(502); }
 }
+// A note is an ordinary, role-scoped memory. The call UI never receives
+// another chat's history, private notes, images or records awaiting consent.
+function ywCallNoteAccess(e,id,cid) {
+  const state=globalThis.YWCall?.state;
+  if(!id||state?.id!==id||state.charId!==cid)return;
+  const pair=ywRtcAllowed(e,id,cid);
+  if(!pair)return;
+  const main=ywMainRow(e.db,cid,"id,settings");
+  const enabled=!!main&&st(main.settings,{})?.noRecall!==true&&!ywNoMemWhy(e,main.id)&&ywMP(e,cid).longTerm;
+  return {...pair,enabled};
+}
+function ywCallNotes(e,cid,key) {
+  const args=key?[cid,key]:[cid];
+  return e.db.all("SELECT id,content,state,created_at AS createdAt FROM memories "+
+    "WHERE character_id=? AND source='call' AND retracted_at IS NULL AND superseded_by IS NULL "+
+    "AND COALESCE(scope,'')='' AND COALESCE(state,'')<>'待你同意' AND COALESCE(reviewed_at,1)<>0 "+
+    "AND (card IS NULL OR card='null') AND (image IS NULL OR image='') "+
+    "AND kind='event' "+(key?"AND id=? ":"")+e.db.memorySourceFilter+
+    " ORDER BY created_at DESC,rowid DESC LIMIT 50",...args);
+}
+function ywAddCallNote(c,e,body) {
+  const cid=body?.characterId,id=c.req.param("id");
+  if(!cid||typeof cid!=="string"||c.req.raw.signal.aborted||!ywCallNoteAccess(e,id,cid)?.enabled)
+    return c.json({error:"這通電話目前無法新增記憶。"},409);
+  const text=typeof body.content==="string"?body.content.trim():"";
+  if(!text||text.length>500)return c.json({error:"請寫下 1 到 500 字。"},400);
+  if(!ywPMSecret(text)?.trim())return c.json({error:"請先移除個資或金鑰。"},400);
+  try {
+    const note=$s(e,cid,{content:text,source:"call",state:"通話筆記",kind:"event",importance:2,reviewed:null});
+    if(note.id==="mem_off")return c.json({error:"此角色已關閉記憶。"},409);
+    ywMemoryChanged(e,cid);
+    return c.json({id:note.id});
+  } catch {return c.json({error:"無法寫入這則通話記憶。"},400);}
+}
+function ywAutoCallNote(e,call,conv,lines,duration) {
+  // A storage restriction or a rejected note must not break hangup.
+  try {
+    if(!lines.length || globalThis.YWIdn?.isCurrent?.()===false ||
+       globalThis.localStorage?.getItem("warmth.local.call.memory")!=="on" ||
+       ywNoMemWhy(e,conv.id) || conv.settings?.noRecall ||
+       st(ywMainRow(e.db,call.characterId,"settings")?.settings,{})?.noRecall)return;
+    const cid=call.characterId, content=lines.join("」「");
+    if(ywPMSecret(content)!==content||ywSensHold(e,cid,content))return;
+    const text="你們通了 "+cv(duration)+" 的電話。"+(ot(e.db).nickname||"對方")+"說了：「"+content.slice(0,200)+"」";
+    const result=ywMemPut(e,cid,{content:text,state:"通話已結束",kind:"event",importance:2,
+      reviewed:null},{source:"call"});
+    if(!["off","refused","secret"].includes(result))ywMemoryChanged(e,cid);
+  } catch {}
+}
 function ywInstallCallContext(e,service) {
   globalThis.WarmthCallContext=Object.freeze({
+    notes(id,cid) {
+      const pair=ywCallNoteAccess(e,id,cid);
+      if(!pair)return;
+      let auto=false;
+      try{auto=globalThis.localStorage?.getItem("warmth.local.call.memory")==="on";}catch{}
+      const rows=pair.enabled?ywCallNotes(e,cid):[];
+      const last=pair.call.transcript.findLast(x=>x.who==="user"&&typeof x.text==="string"&&x.text.trim()&&!x.shots);
+      return {name:pair.char.name,enabled:pair.enabled,auto:pair.enabled&&auto,rows,
+        recent:pair.enabled&&last&&ywPMSecret(last.text)===last.text?last.text.slice(0,500):""};
+    },
+    reference(id,cid,pin) {
+      // Revalidate the exact approved revision for every generation. No
+      // microphone, speech recognition or translation endpoint receives it.
+      if(!pin?.id||!ywCallNoteAccess(e,id,cid)?.enabled)return "";
+      const note=ywCallNotes(e,cid,pin.id)[0];
+      return note&&note.content===pin.content&&note.state===pin.state&&
+        note.createdAt===pin.createdAt&&ywPMSecret(note.content)===note.content
+        ?note.content.slice(0,500):"";
+    },
     ready(id,cid) { return !!(ywRtcAllowed(e,id,cid) && ywRtcKey(service)); },
     scribe(id,cid) { return !!(ywRtcAllowed(e,id,cid) && ywScribeKey(service)); },
     display(id,cid) {
@@ -19886,10 +19954,7 @@ async function DAA(e, A) {
   const i = Math.max(1, Math.round((t.endedAt - (t.startedAt ?? t.endedAt)) / 1e3)), n = Rt(e, t.characterId);
   Et(e, { conversationId: n.id, sender: t.kind === "user" ? "user" : t.characterId, kind: "call", content: `通話 ${cv(i)}`, meta: { durationSec: i, transcript: t.transcript, callId: t.id, ...t.video ? { video: true } : {} } }), Wi(e, t.characterId, "call", `和你通了 ${cv(i)} 的${t.video ? "視訊" : "電話"}`);
   const s = t.transcript.filter((a) => a.who === "user" && !/^（拍了一張照片）$/.test(a.text)).map((a) => a.text);
-  if (s.length && !ywNoMemWhy(e, n.id) && globalThis.localStorage?.getItem("warmth.local.call.memory") === "on") {
-    const a = ot(e.db);
-    $s(e, t.characterId, { reviewed: null, content: `你們通了 ${cv(i)} 的電話。${a.nickname || "對方"}說了：「${s.join("」「").slice(0, 200)}」`, state: "通話已結束", importance: 2, source: "call" });
-  }
+  ywAutoCallNote(e,t,n,s,i);
   // 通話裡你明說「記住這件事」：掛斷後在聊天室出一張確認卡，按了才寫進記憶檔案
   try {
     const card = globalThis.YWMemFile?.callCard(e, ywMfDeps, n, t.transcript);
@@ -45888,6 +45953,17 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         if(E.resolved!==undefined)o$(A,id,!!E.resolved);
         const text=E.content?.trim()??prior?.content??current.content;
         const state=E.state??prior?.state??current.state;
+        if (E.callId!==undefined) {
+          // An ordinary correction is sourced to the user. Retain the call
+          // origin only for an edit inside the same active role's drawer.
+          if(!ywCallNoteAccess(A,E.callId,current.characterId)?.enabled||prior||other||
+             !ywCallNotes(A,current.characterId,id).length||c.req.raw.signal.aborted)
+            return {status:409,error:"這則通話記憶已變更，請重新核對。"};
+          if(text!==current.content||state!==current.state) {
+            patch.extra.source="call";
+            patch.extra.reviewed=null;
+          }
+        }
         if(prior||other||text!==current.content||state!==current.state)
           return {...g$(A,id,text,state,E.importance,prior,other,patch.extra),wasShared:!!current.scope};
         if(E.importance!==undefined)A.db.run("UPDATE memories SET importance=? WHERE id=?",E.importance,id);
@@ -46665,6 +46741,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = ywCheckRing(A,ou(A,c.req.param("id")));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.post("/api/calls/:id/realtime",c=>ywRtcAnswer(c,A,t)),
+  i.post("/api/calls/:id/notes",async c=>ywAddCallNote(c,A,await c.req.json().catch(()=>null))),
   i.post("/api/calls/:id/realtime/socket",c=>ywRtcAnswer(c,A,t,true)),
   i.post("/api/calls/:id/scribe",c=>ywScribeTicket(c,A,t)),
   i.post("/api/calls/:id/answer", async (c) => c.json(await wAA(A, c.req.param("id"), c.req.raw?.signal))), i.post("/api/calls/:id/say", async (c) => {

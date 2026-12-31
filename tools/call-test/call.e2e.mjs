@@ -245,6 +245,12 @@ async function run() {
   ok(pl && pl.name === '小雪' && pl.status === 'active', '浮窗知道現在跟誰通話', pl);
   ok(!(await pillSt(p) || {}).shown, '人在通話畫面時，浮窗不出現');
   await sleep(1200); await shot(p, 'call-screen');
+  if(process.env.CALL_NOTES==="1") {
+    await (await import("./notes-panel.mjs")).exercise(p,shot,sayInCall,api,ch.id);
+    ok(!errs.length,"通話筆記沒有前端錯誤",errs);
+    await ctx.close();
+    return;
+  }
   if(process.env.CALL_SCREEN==="1") {
     await (await import("./screen-panel.mjs")).exercise(p,shot,sayInCall,LLM,calls);
     ok(!errs.length,"螢幕預覽與分享期間無前端錯誤",errs);
