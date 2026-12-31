@@ -66,7 +66,7 @@ try{
     assert.equal(hash,sha(bytes));
   }
   const hall=JSON.parse(source.match(/const MEMORY_VIEW_FILES = (\[[^\n]+\]);/)[1]);
-  assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js','os/memory-shore.js']);
+  assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']);
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
@@ -218,7 +218,7 @@ try{
     console.log('✓ opening modules participate in the release check, including same-size edits');
   }
 
-  // The Memory viewer stamps its account-scoped scripts. A stale URL
+  // The Memory viewer stamps its scripts and stylesheet. A stale URL
   // should fail verification without first editing any deployed file.
   const viewer=join(temp,'os/Memory.html'), originalPage=await readFile(viewer,'utf8');
   for(const [name,size,old] of hall){

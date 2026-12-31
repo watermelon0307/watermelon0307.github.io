@@ -188,6 +188,7 @@ function mount(el, mode, graph, cb) {
   const dom = r.domElement;
   dom.style.touchAction = 'none';
   function down(e) {
+    if (!visible || e.button!==0 || ptrs.size>=2) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
     if (!st.touched) { st.touched = true; cb.first && cb.first(); }
@@ -223,9 +224,19 @@ function mount(el, mode, graph, cb) {
     if (mode === 'core' && dt < 280 && Math.abs(dx) > 110 && Math.abs(dy) < 50) { st.vy = 0.0022; cb.flick && cb.flick(dx < 0 ? 1 : -1); }
   }
   dom.addEventListener('pointerdown', down); dom.addEventListener('pointermove', move);
-  function cancel() { clearTimeout(longT); drag=null; ptrs.clear(); pinch0=0; highlight(-1); }
+  function cancel() {
+    clearTimeout(longT); drag=null; pinch0=0;
+    const ids=[...ptrs.keys()];
+    ptrs.clear();
+    for(const id of ids) {
+      try { if (dom.hasPointerCapture(id)) dom.releasePointerCapture(id); } catch {}
+    }
+    highlight(-1);
+  }
   dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', cancel);
-  function wheel(e) { e.preventDefault(); invalidate(); st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist * (1 + e.deltaY * 0.001))); if (mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0) cb.pinch && cb.pinch(); }
+  const lost=e=>{ if (ptrs.has(e.pointerId)) cancel(); };
+  dom.addEventListener('lostpointercapture',lost);
+  function wheel(e) { if (!visible) return; e.preventDefault(); invalidate(); st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist * (1 + e.deltaY * 0.001))); if (mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0) cb.pinch && cb.pinch(); }
   dom.addEventListener('wheel',wheel,{passive:false});
 
   let width=w,height=h;
@@ -256,12 +267,12 @@ function mount(el, mode, graph, cb) {
     if (raf) cancelAnimationFrame(raf);
     raf=0;
     previous=null;
-    visible=alive && el.isConnected && !document.hidden &&
+    visible=alive && el.isConnected && !document.hidden && document.getElementById('msheet')?.hidden!==false &&
       !document.documentElement.matches('.wos-parked,.wos-covered');
     if (!visible) { cancel(); return; }
     invalidate();
   }
-  const events=['visibilitychange','wos:hidden','wos:shown','wos:covered','wos:uncovered'];
+  const events=['visibilitychange','wos:hidden','wos:shown','wos:covered','wos:uncovered','mm:sheet'];
   function frame(now) {
     raf=0;
     if (!visible || !alive || document.hidden || !el.isConnected) return;
@@ -312,8 +323,9 @@ function mount(el, mode, graph, cb) {
       events.forEach(name=>document.removeEventListener(name,visibility));
       window.removeEventListener('wos:fluid',visibility);
       motionQuery?.removeEventListener?.('change',visibility);
-      alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
+      alive=visible=false; cancelAnimationFrame(raf); ro.disconnect(); cancel();
       dom.removeEventListener('pointerdown', down); dom.removeEventListener('pointermove', move); dom.removeEventListener('pointerup', up); dom.removeEventListener('pointercancel', cancel);
+      dom.removeEventListener('lostpointercapture',lost);
       dom.removeEventListener('wheel', wheel);
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       if (dom.parentNode) dom.parentNode.removeChild(dom);

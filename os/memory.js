@@ -1741,39 +1741,136 @@
         dimension: row[0], question: question, setting: row[2], guidance: row[3], responses: responses }, null, 2), 'application/json')) toast('無法下載，請重試');
     };
   }
-  var sheetTimer;
-  function openSheet(html, label) {
+  let sheetTimer,returnFocus,drag,settling;
+  const reduceSheet=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+    window.WarmthFluid?.policy?.motion===false;
+  function updateSheet() {
+    const open=!sheetWrap.hidden;
+    view.inert=open;
+    root.querySelector('.mm-top').inert=open;
+    document.dispatchEvent(new Event('mm:sheet'));
+  }
+  function openSheet(html,label) {
     clearTimeout(sheetTimer);
+    endPull();
     stopPicker?.();
-    sheetCtx = {};
-    sheetWrap.inert = false;
-    sheetWrap.hidden = false; sheetWrap.classList.remove('out');
-    sheetWrap.innerHTML = '<div class="mm-dim" data-m="close"></div><div class="mm-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="mm-grab"></div><div class="mm-sbody">' + html + '</div></div>';
+    if (sheetWrap.hidden) returnFocus=document.activeElement;
+    sheetCtx={};
+    sheetWrap.inert=false;
+    sheetWrap.hidden=false;
+    sheetWrap.classList.remove('out');
+    sheetWrap.innerHTML='<div class="mm-dim" data-m="close"></div><div class="mm-sheet" role="dialog" tabindex="-1" aria-modal="true" aria-label="'+esc(label||'')+'">'+
+      '<button type="button" class="mm-pull" aria-label="關閉面板"><span class="mm-grab"></span></button><div class="mm-sbody">'+html+'</div></div>';
+    updateSheet();
+    const panel=sheetWrap.querySelector('.mm-sheet');
+    if (reduceSheet()) panel.style.animation='none';
+    panel.focus({preventScroll:true});
     stopPicker=loadPortraits(sheetWrap.querySelectorAll('img[data-face]'),false);
   }
-  function closeSheet(immediate) {
-    if (sheetWrap.hidden || (sheetCtx.pending && !immediate)) return;
+  function closeSheet(immediate,from=0) {
+    if (sheetWrap.hidden || (!immediate && (sheetCtx.pending || sheetWrap.classList.contains('out')))) return;
     clearTimeout(sheetTimer);
-    sheetCtx = {};
+    endPull();
+    sheetCtx={};
     stopPicker?.();
     stopPicker=null;
-    sheetWrap.inert = true;
+    sheetWrap.inert=true;
+    const panel=sheetWrap.querySelector('.mm-sheet');
+    panel?.style.setProperty('--mm-release',Math.max(0,from)+'px');
+    panel?.style.removeProperty('animation');
     sheetWrap.classList.add('out');
     function finish() {
-      sheetWrap.hidden = true; sheetWrap.replaceChildren(); sheetWrap.classList.remove('out');
+      sheetWrap.hidden=true;
+      sheetWrap.replaceChildren();
+      sheetWrap.classList.remove('out');
+      updateSheet();
       if (!immediate && refreshPending) repaint();
+      const focus=returnFocus;
+      returnFocus=null;
+      if (!immediate && receiptVisible && !S.revoked && focus?.isConnected &&
+          !focus.matches('input,textarea,[contenteditable]')) focus.focus({preventScroll:true});
     }
-    if (immediate || REDUCE) finish();
-    else sheetTimer = setTimeout(finish, 300);
+    if (immediate || reduceSheet()) finish();
+    else sheetTimer=setTimeout(finish,260);
   }
-  // 抽屜往下拉可以關
-  (function () {
-    var y0 = null, el = null;
-    sheetWrap.addEventListener('pointerdown', function (e) { var g = e.target.closest('.mm-grab'); if (!g) return; el = sheetWrap.querySelector('.mm-sheet'); y0 = e.clientY; try { g.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } });
-    sheetWrap.addEventListener('pointermove', function (e) { if (y0 == null || !el) return; var dy = Math.max(0, e.clientY - y0); el.style.transform = 'translateY(' + dy + 'px)'; });
-    sheetWrap.addEventListener('pointercancel', function () { y0 = null; if (el) el.style.transform = ''; el = null; });
-    sheetWrap.addEventListener('pointerup', function (e) { if (y0 == null || !el) return; var dy = e.clientY - y0; y0 = null; el.style.transform = ''; if (dy > 90) closeSheet(); });
-  })();
+
+  // Only the handle owns a vertical gesture. The editor and long text
+  // use the browser's native scrolling, selection and keyboard handling.
+  const suppressTap=new WeakSet();
+  function endPull(spring=false) {
+    settling?.cancel();
+    settling=null;
+    const d=drag;
+    if (!d) return;
+    drag=null;
+    cancelAnimationFrame(d.frame);
+    try { if (d.handle.hasPointerCapture(d.id)) d.handle.releasePointerCapture(d.id); } catch {}
+    d.panel.style.removeProperty('transform');
+    if (spring && d.shift && !reduceSheet() && d.panel.animate) {
+      settling=d.panel.animate([{transform:'translateY('+d.shift+'px)'},{transform:'none'}],
+        {easing:'cubic-bezier(.18,.8,.25,1.1)',duration:230});
+      settling.onfinish=()=>{settling=null;};
+    }
+  }
+  sheetWrap.addEventListener('pointerdown',e=>{
+    const handle=e.target.closest('.mm-pull');
+    if (!handle || !receiptVisible || e.button!==0 || !e.isPrimary || drag || sheetCtx.pending || sheetWrap.inert) return;
+    const panel=handle.closest('.mm-sheet');
+    const rect=panel.getBoundingClientRect();
+    const start=Math.max(0,rect.bottom-sheetWrap.getBoundingClientRect().bottom);
+    endPull();
+    suppressTap.delete(handle);
+    panel.style.animation='none';
+    panel.style.transform='translateY('+start+'px)';
+    drag={panel,handle,id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientY,at:e.timeStamp,
+      start,shift:start,height:rect.height,speed:0,frame:0};
+    try { handle.setPointerCapture(e.pointerId); } catch {}
+  });
+  function movePull(e) {
+    const d=drag;
+    if (!d || e.pointerId!==d.id) return;
+    const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if (!d.active) {
+      if (Math.max(Math.abs(dx),Math.abs(dy))<7) return;
+      suppressTap.add(d.handle);
+      if (Math.abs(dx)>=Math.abs(dy)) { endPull(true); return; }
+      d.active=true;
+    }
+    const dt=e.timeStamp-d.at;
+    if (dt>0 && (e.clientY!==d.last || dt>80)) {
+      d.speed=(e.clientY-d.last)/dt;
+      d.at=e.timeStamp;
+      d.last=e.clientY;
+    }
+    const offset=d.start+dy;
+    d.shift=offset<0?Math.max(-16,offset*.12):Math.min(offset,d.height);
+    if (!d.frame) d.frame=requestAnimationFrame(()=>{
+      d.frame=0;
+      if (drag===d) d.panel.style.transform='translateY('+d.shift+'px)';
+    });
+  }
+  sheetWrap.addEventListener('pointermove',movePull);
+  sheetWrap.addEventListener('pointerup',e=>{
+    movePull(e);
+    const d=drag;
+    if (!d || e.pointerId!==d.id) return;
+    const distance=e.clientY-d.y;
+    const dismiss=d.active && !sheetCtx.pending &&
+      (distance>=Math.min(120,Math.max(64,d.height*.2)) || (distance>=30 && d.speed>.65));
+    endPull(!dismiss);
+    if (dismiss) closeSheet(false,d.shift);
+  });
+  function cancelPull(e) {
+    if (!drag || e?.pointerId!=null && e.pointerId!==drag.id) return;
+    suppressTap.add(drag.handle);
+    endPull(!!e);
+  }
+  sheetWrap.addEventListener('pointercancel',cancelPull);
+  sheetWrap.addEventListener('lostpointercapture',cancelPull);
+  sheetWrap.addEventListener('click',e=>{
+    const handle=e.target.closest('.mm-pull');
+    if (handle && receiptVisible && (!e.detail || !suppressTap.has(handle))) closeSheet();
+  });
 
   async function mutateMemory(b, m, suffix, options, success, onSuccess) {
     var cid = S.cid, owner = W.draftOwner(), ctx=sheetCtx;
@@ -2005,29 +2102,71 @@
 
   // ---------- 背景星點（2D，輕量） ----------
   (function stars() {
-    var c = document.getElementById('mstars'); if (!c) return;
-    var x = c.getContext('2d'), w = 390, h = 844; c.width = w * 2; c.height = h * 2; x.scale(2, 2);
-    var pts = []; for (var i = 0; i < 90; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.1 + .2, p: Math.random() * 6.28, s: .3 + Math.random() * .6 });
-    // 效能（iPhone）：整張畫布每一格重畫，捲動時會跟內容搶 GPU。星點閃得很慢，每 120ms 畫一次就夠；畫布被藏起來（霧的淺色模式）時不畫
-    var last = -1e9, handle = 0;
+    const canvas=document.getElementById('mstars');
+    if (!canvas) return;
+    const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const w=390,h=844;
+    let ctx,points,ratio=0,visible=false,failed=false,timer=0,raf=0,drawn=false;
+    function stop() {
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      timer=raf=0;
+    }
+    function active() {
+      return visible && !failed && !S.revoked && sheetWrap.hidden &&
+        !document.hidden && canvas.isConnected;
+    }
     function draw(t) {
-      handle = 0;
-      if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) return;
-      if (!REDUCE && window.WarmthFluid?.policy?.motion !== false) handle = requestAnimationFrame(draw);
-      if (t - last < 120 || !c.offsetWidth) return;
-      last = t;
-      x.clearRect(0, 0, w, h);
-      pts.forEach(function (p) { var a = .25 + .35 * (0.5 + 0.5 * Math.sin(p.p + t / 1000 * p.s)); x.fillStyle = 'rgba(226,239,255,' + a.toFixed(3) + ')'; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.283); x.fill(); });
+      raf=0;
+      if (!active() || !canvas.offsetWidth) return;
+      // Do not allocate a full-screen backing store under the light skin.
+      // A device at its canvas limit must still be able to open the hall.
+      if (!ctx) {
+        try { ctx=canvas.getContext('2d'); } catch {}
+        if (!ctx) { failed=true; return; }
+        points=Array.from({length:90},()=>({x:Math.random()*w,y:Math.random()*h,
+          r:Math.random()*1.1+.2,p:Math.random()*6.28,s:.3+Math.random()*.6}));
+      }
+      const d=window.WarmthFluid?.policy?.lowMemory || navigator.deviceMemory<=2
+        ? 1 : Math.min(2,Math.max(1,window.devicePixelRatio||1));
+      const still=reduced?.matches || window.WarmthFluid?.policy?.motion===false;
+      if (still && drawn && ratio===d) return;
+      if (ratio!==d) {
+        ratio=d;
+        canvas.width=Math.ceil(w*d);
+        canvas.height=Math.ceil(h*d);
+        ctx.scale(d,d);
+      }
+      ctx.clearRect(0,0,w,h);
+      for (const point of points) {
+        const a=.25+.35*(.5+.5*Math.sin(point.p+t/1000*point.s));
+        ctx.fillStyle='rgba(226,239,255,'+a.toFixed(3)+')';
+        ctx.beginPath();
+        ctx.arc(point.x,point.y,point.r,0,6.283);
+        ctx.fill();
+      }
+      // Twinkle slowly without scheduling callbacks at the display rate.
+      drawn=true;
+      if (!still) timer=setTimeout(schedule,120);
     }
     function schedule() {
-      if (handle) cancelAnimationFrame(handle);
-      handle = requestAnimationFrame(draw);
+      stop();
+      if (active()) raf=requestAnimationFrame(draw);
     }
-    schedule();
-    document.addEventListener('visibilitychange', schedule);
-    window.addEventListener('wos:fluid', schedule);
-    document.addEventListener('wos:shown', schedule);
-    document.addEventListener('wos:uncovered', schedule);
+    function show(on) { visible=on; schedule(); }
+    if (W.onVisibility) W.onVisibility(show);
+    else {
+      show(!document.hidden);
+      document.addEventListener('visibilitychange',()=>show(!document.hidden));
+    }
+    const resize=window.ResizeObserver && new ResizeObserver(schedule);
+    resize?.observe(canvas);
+    canvas.addEventListener('contextlost',()=>{ failed=true; stop(); });
+    canvas.addEventListener('contextrestored',()=>{ failed=false; ctx=null; ratio=0; schedule(); });
+    document.addEventListener('mm:sheet',schedule);
+    window.addEventListener('wos:fluid',schedule);
+    reduced?.addEventListener?.('change',schedule);
+    window.addEventListener('wos:discard',()=>{ show(false); resize?.disconnect(); },{once:true});
   })();
 
   // ---------- 啟動 ----------
@@ -2151,7 +2290,7 @@
   });
   function activateReceipt(show) {
     receiptVisible=show;
-    if(!show){parkRefresh();parkStage();stopReceipt();return;}
+    if(!show){cancelPull();endPull();parkRefresh();parkStage();stopReceipt();return;}
     if(S.revoked)return;
     const token=W.memoryIntent?.take()??null;
     if(token!==null){

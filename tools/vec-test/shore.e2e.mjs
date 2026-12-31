@@ -20,9 +20,16 @@ try {
         if (this.canvas.closest('#mshore')) window.seaFrames++;
         return draw.apply(this,args);
       };
+      window.starFrames=0;
+      const clear=CanvasRenderingContext2D.prototype.clearRect;
+      CanvasRenderingContext2D.prototype.clearRect=function(...args){
+        if (this.canvas.id==='mstars') window.starFrames++;
+        return clear.apply(this,args);
+      };
       HTMLCanvasElement.prototype.getContext=function(key,...args) {
+        if (key==='2d' && noCanvas==='none') return null;
+        if (key==='2d' && noCanvas==='throw') throw new Error('Canvas unavailable');
         if (key==='2d' && this.closest('#mshore')) {
-          if (noCanvas==='none') return null;
           if (noCanvas==='back') back=true;
         } else if (back && key==='2d' && !this.isConnected) {
           back=false;
@@ -73,6 +80,10 @@ try {
     WarmthOS.nav('Memory.html',{});
   });
   const screen=page.frameLocator('.wos-win.top.ready[data-page="Memory"] iframe');
+  await screen.locator('body').waitFor({state:'attached'});
+  const memory=page.frames().find(f=>f.url().includes('/Memory.html'));
+  await memory.waitForFunction(()=>document.readyState==='complete');
+  assert.ok(await memory.evaluate(()=>!!window.MM),'a missing decorative canvas prevented Memory starting: '+errors.join(' '));
   await screen.locator('#mrc').waitFor();
   const frame=page.frames().find(f=>f.url().includes('/Memory.html'));
   await frame.waitForFunction(()=>window.MMShore && MM.S.cid==='shore_a' && !MM.S.loading);
@@ -137,10 +148,79 @@ try {
     await frame.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
     await page.waitForTimeout(320);
     const still=await frame.evaluate(()=>window.seaFrames);
+    await frame.evaluate(()=>window.dispatchEvent(new Event('wos:fluid')));
     await page.waitForTimeout(250);
     assert.equal(await frame.evaluate(()=>window.seaFrames),still,'motion reduction did not stop the waves');
     await shore.press('End');
     await frame.waitForFunction(n=>window.seaFrames>n,still);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    // A real foreground editor must leave the underlying drawing idle.
+    const handle=screen.locator('.mm-pull'), panel=screen.locator('.mm-sheet');
+    const visible=()=>panel.waitFor({state:'visible'}),gone=()=>panel.waitFor({state:'detached'});
+    const frames=()=>frame.evaluate(()=>[window.seaFrames,window.starFrames]);
+    await frame.evaluate(()=>{
+      for(const el of document.querySelectorAll('.mm-space,#mstars'))
+        el.style.setProperty('display','block','important');
+    });
+    await frame.waitForFunction(()=>window.starFrames>0);
+    await card('a').press('Enter');
+    await visible();
+    await frame.waitForFunction(()=>document.activeElement?.matches('.mm-sheet'));
+    const paused=await frames();
+    await page.waitForTimeout(360);
+    assert.deepEqual(await frames(),paused,'covered canvas still painting');
+    assert.ok(await frame.evaluate(()=>document.querySelector('#mview').inert && document.querySelector('.mm-top').inert));
+    assert.ok(await handle.evaluate(el=>el.offsetHeight>=44 && getComputedStyle(el).touchAction==='none'));
+    assert.equal(await screen.locator('.mm-sbody').evaluate(el=>getComputedStyle(el).touchAction),'auto');
+    const pull=async(kind,dx,dy)=>frame.evaluate(async ([kind,x,y])=>{
+      const el=document.querySelector('.mm-pull'), container=el.parentElement;
+      // Start each absolute offset check from rest, including after cancellation.
+      await Promise.all(container.getAnimations().map(a=>a.finished.catch(()=>{})));
+      const point=(type,ox,oy)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,
+        isPrimary:true,button:0,pointerId:98,pointerType:'pen',clientX:160+ox,clientY:480+oy}));
+      const next=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));
+      point('pointerdown',0,0);
+      for (let i=1;i<=12;i++) point('pointermove',x*i/12,y*i/12);
+      await next();
+      const shift=container.style.transform;
+      if(kind==='cancel'||kind==='lost')point(kind==='cancel'?'pointercancel':'lostpointercapture',x,y);
+      if(kind==='cover')window.dispatchEvent(new Event('wos:cover'));
+      point('pointerup',x,y);
+      el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+      if(kind==='cover')window.dispatchEvent(new Event('wos:uncover'));
+      await next();
+      return [shift,container.style.transform,!!container.closest('.out')];
+    },[kind,dx,dy]);
+    for(const kind of ['cancel','lost','cover'])
+      assert.deepEqual(await pull(kind,0,132),['translateY(132px)','',false],kind);
+    assert.deepEqual(await pull('horizontal',64,8),['','',false]);
+    assert.deepEqual(await pull('short',0,24),['translateY(24px)','',false]);
+    await page.waitForTimeout(300);
+    await visible();
+    // Mouse capture and release outside the handle should dismiss the sheet.
+    const box=await handle.boundingBox();
+    const mx=box.x+box.width/2,my=box.y+box.height/2;
+    await page.mouse.move(mx,my);
+    await page.mouse.down();
+    await page.mouse.move(mx,my+142,{steps:6});
+    await frame.waitForFunction(()=>document.querySelector('.mm-sheet')?.style.transform.startsWith('translateY(1'));
+    await page.mouse.up();
+    await gone();
+    await frame.waitForFunction(()=>document.activeElement?.dataset.m==='rc-open' && !document.querySelector('#mview').inert);
+    // Refocusing the row can scroll the coast well out of the viewport.
+    await shore.scrollIntoViewIfNeeded();
+    await frame.waitForFunction(([a,b])=>window.seaFrames>a && window.starFrames>b,paused);
+    assert.equal(await counts(),1,'sheet interaction reread fresh history');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await card('a').press('Enter');
+    await visible();
+    assert.equal(await panel.evaluate(el=>getComputedStyle(el).animationName),'none');
+    await handle.press('Enter');
+    await gone();
+    await card('a').press('Enter');
+    await visible();
+    await handle.press('Escape');
+    await gone();
     await page.emulateMedia({reducedMotion:'no-preference'});
     await frame.evaluate(()=>document.querySelector('#mshore canvas').dispatchEvent(new Event('contextlost')));
     assert.equal(await shore.count(),0);

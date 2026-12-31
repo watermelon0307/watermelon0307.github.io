@@ -244,7 +244,7 @@
 | [Market](../os/Market.html) | 17 | 19 | 127 | 31 | 5 | 4 | 1 | 1 | 0 |
 | [Me](../os/Me.dc.html) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [MemFile](../os/MemFile.html) | 6 | 5 | 49 | 7 | 3 | 7 | 0 | 1 | 0 |
-| [Memory](../os/Memory.html) | 16 | 10 | 132 | 35 | 15 | 10 | 1 | 1 | 0 |
+| [Memory](../os/Memory.html) | 16 | 10 | 133 | 35 | 15 | 10 | 1 | 1 | 0 |
 | [Messages](../os/Messages.dc.html) | 5 | 13 | 131 | 9 | 9 | 45 | 1 | 1 | 0 |
 | [Modules](../os/Modules.html) | 4 | 6 | 3 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [Moments](../os/Moments.dc.html) | 12 | 18 | 411 | 23 | 41 | 115 | 1 | 1 | 0 |

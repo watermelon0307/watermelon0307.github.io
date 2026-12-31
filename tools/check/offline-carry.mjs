@@ -114,7 +114,7 @@ for (const file of [...templateApps.map(name=>'os/'+name+'.dc.html'),'warmth-os.
 const hallFiles=[];
 const hallPage=await readFile(new URL('os/Memory.html',root),'utf8');
 let hallHtml=hallPage;
-for(const name of ['memory.js','memory-vec.js','memory-shore.js']){
+for(const name of ['memory.js','memory-vec.js','memory-shore.js','memory-3d.js','memory-3d-lite.js','memory.css']){
   const file='os/'+name, page=await readFile(new URL(file,root),'utf8');
   let body=page;
   if(name==='memory.js'){
@@ -125,9 +125,10 @@ for(const name of ['memory.js','memory-vec.js','memory-shore.js']){
   }
   const hash=createHash('sha256').update(body).digest('hex');
   hallFiles.push([file,Buffer.byteLength(body),hash]);
-  const tag=new RegExp('src="'+name.replace('.','\\.')+'(?:\\?v=[a-f0-9]{20})?"','g');
+  const attr=name.endsWith('.css') || name==='memory-3d-lite.js' ? 'href' : 'src';
+  const tag=new RegExp(attr+'="'+name.replace('.','\\.')+'(?:\\?v=[a-f0-9]{20})?"','g');
   assert.equal(hallHtml.match(tag)?.length,1);
-  hallHtml=hallHtml.replace(tag,'src="'+name+'?v='+hash.slice(0,20)+'"');
+  hallHtml=hallHtml.replace(tag,attr+'="'+name+'?v='+hash.slice(0,20)+'"');
 }
 await generated('os/Memory.html',hallPage,hallHtml);
 const hallPins=/^const MEMORY_VIEW_FILES = \[[^\n]*\];$/gm;

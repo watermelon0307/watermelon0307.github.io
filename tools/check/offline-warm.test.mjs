@@ -15,7 +15,7 @@ const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODUL
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
 const story=new Map(await Promise.all(JSON.parse(src.match(/const VN_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
-const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js','os/memory-shore.js']
+const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']
   .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
 const runtime=scope+'os/lib/dc-runtime.js';
 const renderer=await readFile(new URL('../../os/lib/dc-runtime.js',import.meta.url));
@@ -162,7 +162,7 @@ function setup(){
     await assert.rejects(foreground(bad),/no network/);
   const memoryHtml=await readFile(new URL('../../os/Memory.html',import.meta.url),'utf8');
   for(const [base,bytes] of memory){
-    const tag=memoryHtml.split('src="'+base.split('/').pop()+'?v=')[1].split('"')[0];
+    const tag=memoryHtml.split('="'+base.split('/').pop()+'?v=')[1].split('"')[0];
     assert.match(tag,/^[a-f0-9]{20}$/);
     assert.ok(!required.includes(base),'Opening Home must not force Memory');
     shell.set(base,t.file(base));

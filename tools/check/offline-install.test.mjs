@@ -108,7 +108,7 @@ const retained={
   'course-outage':[academy,lessons[0]],'course-wrong':[academy,lessons[0]],'course-html':[academy,lessons[0]],
   sdk:[sdkEntries[0]],'sdk-lab':[center],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[0]],'sdk-core-outage':[],
   'live-outage':[air],'air-live-outage':[air],
-  'museum-shore':[museum],'museum-main':[museum],'museum-index':[museum],'museum-old':[museum],
+  'museum-scene':[museum],'museum-style':[museum],'museum-shore':[museum],'museum-main':[museum],'museum-index':[museum],'museum-old':[museum],
   museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],'museum-light':[museum],'museum-layout':[museum],'museum-lib':[museum],
   social:[socialApp],'social-missing':[socialApp],'social-styles':[socialApp],
   link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
@@ -150,7 +150,7 @@ const outage={
   'school-outage':'os/academy/exam.mjs','course-outage':lessons[0],
   'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
   'live-outage':sharedLive,'air-live-outage':sharedLive,
-  'museum-shore':'os/memory-shore.js','museum-main':'os/memory.js','museum-index':'os/memory-vec.js','museum-old':'os/memory-vec.js',
+  'museum-scene':'os/memory-3d.js','museum-style':'os/memory.css','museum-shore':'os/memory-shore.js','museum-main':'os/memory.js','museum-index':'os/memory-vec.js','museum-old':'os/memory-vec.js',
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
   'museum-light':'os/memory-3d-lite.js','museum-layout':'os/memory-layout.mjs','museum-lib':'vendor/three/three.min.js',
   'social-missing':'os/social/feed.mjs','social-styles':'os/social/style.css',
@@ -416,7 +416,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
-    if(accountScripts.includes(path) || path==='os/lib/dc-runtime.js' || path==='os/memory.js' || path==='os/memory-shore.js' || path==='os/memory-vec.js'){
+    if(accountScripts.includes(path) || path==='os/lib/dc-runtime.js' || ['os/memory.js','os/memory-vec.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css'].includes(path)){
       assert.equal(init?.credentials,'omit');
       assert.equal(init?.redirect,'error');
       const bytes=readFileSync(new URL('../../'+path,import.meta.url));

@@ -128,6 +128,7 @@
   }
   function allowed() {
     return live() && visible && sh.seen && !document.hidden && sh.w>0 &&
+      document.getElementById('msheet')?.hidden!==false &&
       !document.documentElement.matches('.wos-parked,.wos-covered');
   }
   function loop(ts) {
@@ -135,8 +136,11 @@
     sh.raf=0;
     if (!live()) { stop(); return; }
     if (!allowed()) return;
+    const quiet=still();
+    if (quiet && sh.drawn) return;
     paint(sh.t0+ts/1000);
-    if (still()) return;
+    sh.drawn=true;
+    if (quiet) return;
     // The waves have a 20 fps budget. Keep the phase across frames without
     // asking a 120 Hz screen for six callbacks to draw one frame.
     const scene=sh;
@@ -148,7 +152,7 @@
     },Math.max(0,sh.next-performance.now()-8));
   }
   function wake() {
-    if (!allowed()) return;
+    if (!allowed() || still() && sh.drawn) return;
     clearTimeout(sh.timer);
     sh.timer=sh.next=0;
     if (!sh.raf) sh.raf=requestAnimationFrame(loop);
@@ -162,9 +166,9 @@
     sh.grains = lay(w); sh.sel = sh.grains.filter(function (q) { return q.m.id === id; })[0] || null;
     sh.shine = sh.grains.filter(function (q) { return q.gold || q.m.importance >= 4; }).slice(-36);
     paintSand();
-    if (sh) { caption(); wake(); }
+    if (sh) { sh.drawn=false; caption(); wake(); }
   }
-  function choose(q) { if (!sh || !q || sh.sel===q) return; sh.sel = q; picked = { cid: S.cid, id: q.m.id }; caption(); wake(); }
+  function choose(q) { if (!sh || !q || sh.sel===q) return; sh.drawn=false; sh.sel = q; picked = { cid: S.cid, id: q.m.id }; caption(); wake(); }
   function near(e, max) {
     const b=sh.box.getBoundingClientRect();
     if (!b.width || !b.height) return null;
@@ -376,6 +380,10 @@
   }
   if (window.WOS?.onVisibility) window.WOS.onVisibility(visibility);
   else document.addEventListener('visibilitychange',()=>visibility(!document.hidden));
+  document.addEventListener('mm:sheet',()=>{
+    if (document.getElementById('msheet')?.hidden===false) pause();
+    else wake();
+  });
   window.addEventListener('wos:discard',reset);
   window.addEventListener('wos:fluid',wake);
   reduced.addEventListener?.('change',wake);

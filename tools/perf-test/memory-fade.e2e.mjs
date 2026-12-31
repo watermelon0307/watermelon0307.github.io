@@ -49,5 +49,64 @@ try{
     console.log(mode,result);
     assert.deepEqual(result,{atReady:mode!=='still',ready:true,cleaned:true,parked:true});
   }
+  // A modal editor pauses the scene without recreating its camera. Test
+  // both renderers with their real canvas, including an interrupted flick.
+  const scene=await page.evaluate(async()=>{
+    const sheet=document.createElement('div');
+    sheet.id='msheet'; sheet.hidden=true;
+    document.body.appendChild(sheet);
+    const set=open=>{sheet.hidden=!open;document.dispatchEvent(new Event('mm:sheet'));};
+    const el=document.querySelector('.mm-stage'),g={nodes:[],edges:[]};
+    const frames=async n=>{for(let i=0;i<n;i++)await new Promise(r=>requestAnimationFrame(r));};
+    async function advance(value) {
+      const until=performance.now()+10000, last=value();
+      do { await frames(1); } while (value()===last && performance.now()<until);
+      return value()>last;
+    }
+    let flicks=0;
+    const cb={flick:()=>flicks++};
+    const gesture=(target,mode)=>{
+      const fire=(action,x)=>target.dispatchEvent(new PointerEvent(action,{pointerId:5,isPrimary:true,bubbles:true,
+        pointerType:'touch',button:0,clientX:x,clientY:110}));
+      fire('pointerdown',200); fire('pointermove',48);
+      if(mode==='cover')set(true);
+      else if(mode)fire(mode,48);
+      fire('pointerup',48);
+    };
+    async function verify(dom,value) {
+      const started=await advance(value);
+      gesture(dom,'pointercancel');
+      gesture(dom,'lostpointercapture');
+      gesture(dom,'cover');
+      const at=value();
+      await frames(6);
+      const idle=value()===at, cancelled=flicks===0;
+      set(false);
+      const resumed=await advance(value);
+      gesture(dom);
+      return {started,idle,cancelled,resumed,flicks};
+    }
+    MM3D.mount(el,'core',g,cb);
+    const until=performance.now()+10000;
+    while(!el.querySelector('.mm3d-host.on') && performance.now()<until)await frames(1);
+    const rt=MM3D.rt;
+    const full=await verify(rt.host,()=>rt.stage.frame);
+    MM3D.unmount();
+    flicks=0;
+    const lite=(await import('/os/memory-3d-lite.js')).default;
+    let draws=0;
+    const proto=WebGL2RenderingContext.prototype, old=proto.drawArrays;
+    proto.drawArrays=function(...params){if(el.contains(this.canvas)) draws++;return old.apply(this,params);};
+    try {
+      if (!lite.mount(el,'core',g,cb))return {full};
+      return {full,lite:await verify(el.querySelector('canvas'),()=>draws)};
+    } finally {
+      lite.unmount();
+      proto.drawArrays=old;
+    }
+  });
+  console.log('editor',scene);
+  const expected={started:true,idle:true,cancelled:true,resumed:true,flicks:1};
+  assert.deepEqual(scene,{full:expected,lite:expected});
   assert.deepEqual(errors,[]);
 }finally{await browser.close();srv.close();}

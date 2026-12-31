@@ -504,7 +504,19 @@ function gestures(R) {
   const hi = (i) => { st.hi = i; };
   const boost = () => { R.stage.fps = 0; clearTimeout(R.calmT); R.calmT = setTimeout(() => { if (rt === R) R.stage.fps = 30; }, 2600); };
   R.boost = boost;
+  R.cancelInput=()=>{
+    clearTimeout(longT);
+    R.drag=null;
+    pinch0=0;
+    hi(-1);
+    const ids=[...ptrs.keys()];
+    ptrs.clear();
+    for (const id of ids) {
+      try { if (dom.hasPointerCapture(id)) dom.releasePointerCapture(id); } catch {}
+    }
+  };
   dom.addEventListener('pointerdown', (e) => {
+    if (covered() || e.button!==0 || ptrs.size>=2) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); boost();
     try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
     if (!st.touched) { st.touched = true; if (R.cb.first) R.cb.first(); }
@@ -537,8 +549,12 @@ function gestures(R) {
     if (!d.moved) { const i = nearest(R, e.clientX, e.clientY); if (i >= 0) { hi(i); if (R.cb.pick) R.cb.pick(R.nodes[i].id); } else hi(-1); return; }
     if (R.mode === 'core' && dt < 280 && Math.abs(dx) > 110 && Math.abs(dy) < 50) { st.vy = 0; if (R.cb.flick) R.cb.flick(dx < 0 ? 1 : -1); }
   };
-  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
+  dom.addEventListener('pointerup', up);
+  for (const name of ['pointercancel','lostpointercapture']) dom.addEventListener(name,e=>{
+    if (ptrs.has(e.pointerId)) R.cancelInput();
+  });
   dom.addEventListener('wheel', (e) => {
+    if (covered()) return;
     e.preventDefault(); boost();
     st.dist = clamp(st.dist * (1 + e.deltaY * 0.001), st.minD, st.maxD);
     if (R.mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0 && R.cb.pinch) R.cb.pinch();
@@ -571,6 +587,21 @@ function reveal(R, el) {
     }
   })));
 }
+// Keep the last frame and camera while an editor is in front. An
+// asynchronous scene may finish loading after the sheet has opened.
+function covered() {
+  return document.getElementById('msheet')?.hidden===false;
+}
+function syncSheet(R) {
+  if (covered()) {
+    R.cancelInput();
+    R.stage.stop();
+  } else R.stage.start();
+}
+document.addEventListener('mm:sheet',()=>{
+  if (rt && !rt.stage.disposed && rt.host.isConnected && last?.el===rt.host.parentNode)
+    syncSheet(rt);
+});
 function attach(R, el, mode, graph, cb) {
   const first = !R.mode, modeChanged = R.mode !== mode;
   if (R.host.parentNode !== el) { el.appendChild(R.host); R.st.touched = false; }      // 換了一個新的 #mstage＝頁面重畫過，提示文字也是新的
@@ -580,7 +611,7 @@ function attach(R, el, mode, graph, cb) {
   R.world.visible = !shelfMode; R.shelf.visible = shelfMode; R.host.style.pointerEvents = shelfMode ? 'none' : '';
   if (shelfMode) {
     if (modeChanged) { R.mode = mode; R.shelfItems.forEach((it) => { it.s = 0; it.a = 0; }); }
-    R.stage.resize(); R.stage.start(); R.stage.fps = 30;
+    R.stage.resize(); syncSheet(R); R.stage.fps = 30;
     reveal(R,el);
     return;
   }
@@ -593,7 +624,7 @@ function attach(R, el, mode, graph, cb) {
   }
   const s2 = sig(graph);
   if (modeChanged || s2 !== R.sig) { R.trDone = false; setGraph(R, graph, mode, false); }
-  R.stage.resize(); R.stage.start(); R.boost();
+  R.stage.resize(); syncSheet(R); R.boost();
   reveal(R,el);
 }
 
@@ -688,6 +719,7 @@ function unmount() {
   if (backend === 'lite') { if (window.MM3DLite) window.MM3DLite.unmount(); return; }
   if (!rt) return;
   clearTimeout(rt.calmT);
+  rt.cancelInput();
   rt.stage.stop(); rt.host.classList.remove('on');
   if (rt.host.parentNode) rt.host.parentNode.removeChild(rt.host);
   parkSoon();
@@ -695,6 +727,7 @@ function unmount() {
 function destroy() {
   if (!rt) return;
   const R = rt; rt = null; clearTimeout(R.calmT);
+  R.cancelInput?.();
   try { clearLayer(R); R.stage.dispose(); } catch (e) { /* 略過 */ }
   if (R.host.parentNode) R.host.parentNode.removeChild(R.host);
 }
@@ -725,7 +758,11 @@ function liteMount(my) {
     });
   };
   if (window.MM3DLite) return go();
-  import('./memory-3d-lite.js').then(go, (e) => console.warn('[MM3D] 輕量版也載不起來', e));
+  // Reuse the exact modulepreload. Only accept this one local file.
+  const ref=document.querySelector('link[rel="modulepreload"][href^="memory-3d-lite.js"]')?.getAttribute('href');
+  const loading=ref && /^memory-3d-lite\.js\?v=[a-f0-9]{20}$/.test(ref)
+    ? import('./'+ref) : import('./memory-3d-lite.js');
+  loading.then(go, (e) => console.warn('[MM3D] 輕量版也載不起來', e));
   return 'async';
 }
 
