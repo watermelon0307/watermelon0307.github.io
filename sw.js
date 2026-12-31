@@ -363,7 +363,7 @@ const CHAT_EXTRAS = ["os/stk-plus.js", "os/pinch-view.js", "os/douyin-together.j
 // use the album helper independently without enabling a whole call bundle.
 const CALL_VIEW = ["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 // Only restore optional call modules and readings that were actually loaded.
-const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/finder/jyutping.json","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
+const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-text.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/finder/jyutping.json","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
 const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs",...CALL_VIEW,...CALL_MODELS];
 // Older installations cached the entire studio under the launcher URL.
 // Verify and refresh that URL independently of the optional editor.
@@ -762,15 +762,16 @@ const CALL_COPIES = [
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",23031,"2bbacc409eda34e861374f60bce7330f5d609536645601c404c1ea0a47b884a4"],
   ["os/call-rhythm.js",11917,"4fdaf94c1594ad54c214a5e2f71c24e5103ce150f6440acd936817f92d98de7b"],
-  ["os/call-sense.js",46643,"a77458247f2fd757adf84ae76184bc7c2e19e3fc57d006f40a00e94030125998"],
-  ["os/call-language.js",44024,"a00880260999d791e7573cda195f19c1fb0e81dfacd1f4d96d667ae7ecd5c031"],
-  ["os/call-stream.js",16255,"1679255ffaa6301ba7e311078c18d4ba5dacdfa04901733e6388b53c6a19332e"],
+  ["os/call-sense.js",48848,"b472126c49de9f5e8cc709282d3edede1ec10206ea3c76d662e2d24a26a0fc24"],
+  ["os/call-language.js",46348,"ebf165b54a3b6980572c7f5d8c311224fbf68f956020b7b0108498d47fea5aca"],
+  ["os/call-stream.js",16889,"bd535b41db1a71cd80e77fa60d1f3aa72cf2fa83c5a1f12b9ee16a236e463a91"],
   ["os/call-capture.js",5921,"7396df87fa7e1b467dc022ff2e3dab898bbfc7c2bee56a740eaf4193ce630661"],
   ["os/call-vad-worker.js",9883,"429a0d4e65fb5fb1238c542ed474f89fbeec51533144c47a7cc2779df8f1b476"],
   ["os/call-vad.wasm",490894,"021f40d72385bfe2e2ad978a992f29413b6108366eec2987f778e3601aa37169"],
   ["os/call-yue.wasm",129010,"d70ed8ccd770c0ae4016264d10da64023d0efaa4f1f26f835ff42ae9adf4a557"],
   ["os/call-lid.wasm",129626,"30ac4d74d24775f8fe14c916bce2282f903a6d39e7616205a5269b7178b59007"],
   ["os/call-end.wasm",21042,"332fd53b05f03ca622c3aec66d4ffee1db73e0b2bc175802707cd2f286e22281"],
+  ["os/call-text.wasm",183624,"cce6f463258d9f09d00fa008e6e5c7705e5ddc99ade6b7917ef80f34ef1eae07"],
   ["os/call-pack.mjs",13461,"35ce907f6f3bd409fd06cd32695fc1f40b4acfb7e00aa36cbe095c1f039ebdf3"],
   ["os/call-pack-worker.mjs",10730,"7072e04661b290db71408082908fdb60975a16cd044c983d82cafb2ddd5a1b34"],
   ["vendor/ort/ort.wasm.min.mjs",53725,"c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234"],

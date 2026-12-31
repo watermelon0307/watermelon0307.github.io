@@ -340,6 +340,30 @@
     }
     return count;
   }
+  // A local hint for scripts shared by multiple languages. The classifier
+  // sees only a bounded part of the current, quote-free utterance.
+  function textReader(w){
+    const buf=new Uint16Array(w.memory.buffer,w.input(),384);
+    const name=i=>{
+      const n=w.language(i);
+      return String.fromCharCode(n>>16,(n>>8)&255,n&255).replace(/^\0/,"");
+    };
+    return plain=>{
+      const s=plain.slice(0,384).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}]+/gu," ").trim().slice(0,384);
+      if(s.length<6||!s.includes(" ")||
+         /[^\p{Script=Latin}\p{Script=Arabic}\p{Script=Cyrillic}\p{Script=Devanagari}\p{M} ]/u.test(s))return;
+      try {
+        for(let i=0;i<s.length;++i)buf[i]=s.charCodeAt(i);
+        const pair=w.run(s.length),first=pair&255,second=pair>>8;
+        const a=w.score(first),b=w.score(second);
+        return {tag:name(first),votes:a,support:w.support(first),margin:(a-b)/(a+b+192)};
+      } finally { w.clear(); }
+    };
+  }
+  function enough(hint){
+    return hint.support>=2&&hint.margin>=(hint.support>=5?.16:hint.support>=3?.22:.31);
+  }
+
   function detect(input,previous="zh-TW",opts={},meta={},roleName="") {
     const raw=String(input||"").slice(0,12000);
     const body=addressedBody(raw,roleName,opts.wake);
@@ -418,14 +442,36 @@
         score=Math.min(.67,score);
       }
     }
-    // Written Mandarin and Cantonese can look identical. Never use a
-    // two-way acoustic classifier on its own, a short phrase, a quote,
-    // mixed input, an explicit language choice or a non-Chinese transcript.
+    // Prefer actual recognition events. A local text vote can fill a
+    // missing language but cannot turn an isolated loanword into a switch.
+    if(!recognizer&&!small&&typeof meta.classifier==="function"&&opts.detect!==false) {
+      const cue=meta.classifier(plain),lang=locale(cue?.tag);
+      if(lang&&(cue.support>=2||cue.votes>=128)) {
+        if(enough(cue)){
+          candidate=lang;evidence="text-model";probability=null;
+          score=Math.min(.99,.8+Math.max(0,cue.margin-.31)*.42);
+          // Keep strongly supported clauses separate in mixed text.
+          for(const part of parts.slice(0,12)){
+            const section=parts.length>1&&part.words>=2&&meta.classifier(source.slice(part.start,part.end));
+            const agrees=section&&part.words>=3&&!part.ambiguous&&
+              section.tag===root(part.locale)&&section.margin>=.12;
+            part.locale=section&&(enough(section)||agrees)?locale(section.tag)||lang:lang;
+          }
+        } else if(root(candidate)!==root(lang)) {
+          // Even one distinctive word can make a weak dictionary guess
+          // unsafe. It can only hold the current language, never set one.
+          score=Math.min(.54,score);
+        }
+      }
+    }
     const caller={};
     const instruction=command(source,caller);
     if(caller.tag&&instruction) {
       candidate=locale(caller.tag);score=.99;evidence="lexicon";probability=null;
     }
+    // Written Mandarin and Cantonese can look identical. Never use a
+    // two-way acoustic classifier on its own, a short phrase, a quote,
+    // mixed input, an explicit language choice or a non-Chinese transcript.
     if(opts.yueAudio===true&&opts.dialect!==false&&opts.detect!==false&&opts.nonverbal!==false&&
        !opts.listen&&meta.acousticYue===true&&!small&&pLen>=8&&root(candidate)==="zh"&&
        (!from||root(from)==="zh")&&parts.every(p=>root(p.locale)==="zh"&&!p.dialect)&&
@@ -618,6 +664,6 @@
     try { return await Promise.race([translate(),cancelled]); }
     finally { clearTimeout(timer);parent?.removeEventListener("abort",close); }
   }
-  window.WarmthPolyglot=Object.freeze({catalogue,addressedBody,compactSpeech,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,
+  window.WarmthPolyglot=Object.freeze({catalogue,addressedBody,compactSpeech,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,textReader,
     voiceLocale,deviceVoice,compatibility,ability,modes,needsTarget:m=>targetModes.has(m)||m==="native"});
 })();

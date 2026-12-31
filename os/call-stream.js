@@ -132,7 +132,7 @@
     constructor() {
       const Detector=window.WarmthVoiceSense?.QuietGate;
       this.quietGate=Detector&&new Detector();
-      this.floor=.0024;this.preRoll=new Float32Array(10);this.reset();
+      this.floor=.0024;this.preRoll=new Float32Array(14);this.reset();
     }
     reset() {
       this.on=false;this.burst=this.age=this.quiet=this.voiced=this.since=0;
@@ -155,24 +155,33 @@
       if(confidence>=.56)this.sustained++;
     }
     // A 32 ms score arrives on a different clock from 20 ms PCM.
-    // Keep 200 ms of levels, not audio. A brief gap inside a short
-    // syllable must not erase its onset before a positive score arrives.
-    shortStart(rms,playing,confidence) {
+    // Keep 280 ms of levels, not audio. A late VAD can confirm a
+    // syllable in the first 100 ms of silence. When the worker stalls,
+    // only backdate a start that already passed the acoustic gate.
+    shortStart(rms,playing,confidence,started) {
       const levels=this.preRoll;
       levels[this.next]=playing?rms:0;
       this.next=(this.next+1)%levels.length;
-      if(!playing||confidence==null||confidence<.72)return false;
+      if(!playing)return false;
+      const strong=confidence>=.72,soft=confidence>=.58&&this.quietGate?.overlap?.recent;
+      if(!started&&!strong&&!soft)return false;
       let peak=0,low=1,count=0,age=0,quiet=0,gap=0;
       for(let i=1;i<=levels.length;i++) {
         const v=levels[(this.next+levels.length-i)%levels.length];
         if(!v) {
           if(!count)quiet+=20;
-          if(++gap>2)break;
+          if(++gap>(count?2:5))break;
           continue;
         }
         gap=0;count++;peak=Math.max(peak,v);low=Math.min(low,v);age=i*20;
       }
-      if(count<5||low>.84*peak)return false;
+      // A single flat vowel peak can fail the crest test and subtract
+      // two frames from burst. If onset already passed the normal gate,
+      // include the preceding shaped frames in the duration.
+      if(count<(started?3:5)||low>.84*peak)return false;
+      // A medium score needs a changing envelope, prior overlap
+      // evidence and at least 140 ms of speech-like energy.
+      if(!strong&&!started&&(count<7||low>.72*peak))return false;
       this.age=age;this.quiet=quiet;this.peak=peak;
       this.spread=1-low/peak;
       this.voiced=Math.min(age-quiet,count*20+40);
@@ -207,8 +216,9 @@
       if (!this.on) {
         this.burst=voiced?Math.min(100,this.burst+20):Math.max(0,this.burst-40);
         const needed=opts.playing&&confidence>=.95?40:60;
-        const short=this.shortStart(voiced?rms:0,opts.playing,confidence);
-        if (!short&&(this.burst<needed||!possible)) {
+        const started=this.burst>=needed&&possible;
+        const short=this.shortStart(voiced?rms:0,opts.playing,confidence,started);
+        if (!short&&!started) {
           if((!this.burst||!possible)&&this.since>6000) {this.reset();return "clear";}
           return "";
         }

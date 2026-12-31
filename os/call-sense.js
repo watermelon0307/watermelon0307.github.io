@@ -272,6 +272,9 @@
       this.broad=((this.broad<<1)|Number(possible))&15;
       return this.offer(probability);
     }
+    // Match a delayed speech score to the previous four 20 ms frames
+    // without asking for another duck or extending the cooldown.
+    get recent(){return this.lock>=36;}
     // A score may arrive before the next microphone frame. Reconsider
     // only the most recent shape, without advancing the speech clock.
     offer(probability) {
@@ -575,6 +578,39 @@
       else session.model=model;
     }).catch(()=>{});
   }
+  // Wait until the user actually speaks. Fetch the same public asset for
+  // all locales, never the transcript. An in-flight download is optional:
+  // preview, commitment and ASR never wait for it or replay an older turn.
+  let textEngine;
+  function primeText(call){
+    if(!source||call.simulate||call.model||call.closed||!call.prefs.detect||call.triedText||
+       (call.prefs.listen&&call.prefs.mixed===false)||R()?.engine?.()==="pack"||
+       !globalThis.crypto?.subtle||typeof WebAssembly==="undefined")return;
+    call.triedText=true;
+    if(!textEngine){
+      const conn=globalThis.navigator?.connection;
+      if(conn?.saveData||/2g/.test(conn?.effectiveType||""))return;
+      textEngine=(async()=>{
+        const url=new URL("./call-text.wasm",source);
+        const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),6000);
+        try{
+          const r=await fetch(url,{mode:"same-origin",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer",signal:abort.signal});
+          if(!r.ok)return;
+          const data=await r.arrayBuffer();
+          if(data.byteLength!==183624)return;
+          const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",data));
+          if(Array.from(digest,n=>n.toString(16).padStart(2,"0")).join("")!==
+             "cce6f463258d9f09d00fa008e6e5c7705e5ddc99ade6b7917ef80f34ef1eae07")return;
+          const {instance}=await WebAssembly.instantiate(data,{});
+          return L().textReader(instance.exports);
+        } finally {clearTimeout(timeout)}
+      })().catch(()=>null);
+    }
+    textEngine.then(reader=>{
+      if(!reader)textEngine=null;
+      else if(!call.closed&&call.prefs.detect&&!call.model)call.textReader=reader;
+    });
+  }
   function snapshot(result,router,status) {
     // Semantic text and voice features are intentionally private to this
     // call. Listeners can redraw badges using only these fields.
@@ -612,7 +648,10 @@
     configure(values=settings()) {
       if (this.closed) return;
       const p=sanitize(values);
+      const prior=this.prefs.detect;
       this.prefs=p;
+      if(!p.detect){this.textReader=null;this.triedText=false}
+      else if(!prior&&!this.model)localModel(this);
       this.chunkCue=null;
       this.router.configure(p);
       this.resetHint();
@@ -648,7 +687,9 @@
       }).catch(()=>{});
     }
     meta(text,meta) {
-      return this.lookedUp===text&&!meta?.language&&this.modelResult?{...meta,...this.modelResult}:meta||{};
+      if(meta?.language)return meta;
+      if(this.lookedUp===text&&this.modelResult)return {...meta,...this.modelResult};
+      return this.textReader&&this.prefs.detect?{...meta,classifier:this.textReader}:meta||{};
     }
     emit(type,d,kind,complete=false) {
       if(this.closed) return;
@@ -659,6 +700,7 @@
     start(at=Date.now()) {
       if (this.closed||this.active) return;
       this.active=true;this.startAt=at;
+      primeText(this);
       this.gap=this.lastEnd?clamp(at-this.lastEnd,0,4000):0;
       this.samples=[];
       this.resetHint();
@@ -783,7 +825,7 @@
       this.closed=true;this.clear();
       this.router.close();
       this.model?.destroy?.();this.model=null;
-      this.role=this.lastInfo=this.onChange=null;
+      this.role=this.lastInfo=this.textReader=this.onChange=null;
     }
   }
   window.WarmthVoiceSense=Object.freeze({Session,QuietGate,Overlap,controls,defaults,settings,sanitize,save,erase,history,

@@ -99,6 +99,62 @@ for(let i=0;i<3;i++)playing();
 assert.equal(overlap.confirmed,true);
 console.log("✓ Provisional silence, sustained confirmation, reset and acoustic-only fallback");
 
+// The 32 ms network and 20 ms energy envelope may be out of phase.
+// Model evidence can arrive while the envelope is already silent.
+{
+  function brief({score,lag=0,recent=true,pending=true,flat=false}){
+    const meter=new Endpoint(),events=[];
+    const gate=meter.quietGate={push(){return false;},score:null,pending,overlap:{recent}};
+    const silence=new Float32Array(speaker.length);
+    const envelope=[.23,.54,.76,.9,1,.96,.88,.66];
+    for(let i=0;i<38;i++){
+      gate.score=i===envelope.length-1+lag?score:null;
+      const frame=i<envelope.length?speaker.map(x=>x*(flat?1:envelope[i])):silence;
+      const action=meter.push(frame,24000,{playing:true});
+      if(action==="start"||action==="commit"||action==="drop")events.push(action);
+      assert.equal(meter.confirmed,false);
+      if(action==="commit"||action==="drop")break;
+    }
+    return events;
+  }
+  const expected=["start","commit"];
+  assert.deepEqual(brief({score:.97,lag:5}),expected);
+  assert.deepEqual(brief({score:.97,lag:6}),[]);
+  assert.deepEqual(brief({score:.6,recent:true}),expected);
+  assert.deepEqual(brief({score:.6,recent:false}),[]);
+  assert.deepEqual(brief({score:.6,flat:true}),[]);
+  assert.deepEqual(brief({score:null}),[]);
+  assert.deepEqual(brief({score:.25}),[]);
+  // Four voiced frames, a loud flat peak excluded by the energy gate,
+  // then four more on the same syllable. The neural score crosses its
+  // threshold during that single peak.
+  const vowel=new Endpoint(),heard=[];
+  const peakGate=vowel.quietGate={push(){return false;},score:.1};
+  const sine=Float32Array.from(speaker,(v,i)=>.13*Math.sin(2*Math.PI*i/120));
+  for(let i=0;i<36;i++){
+    peakGate.score=i<4?.4:.99;
+    const chunk=i===4?sine:speaker.map(x=>i<9?x*(1-Math.abs(i-4)*.17):0);
+    const action=vowel.push(chunk,24000,{playing:true});
+    if(action==="start"||action==="commit"||action==="drop")heard.push(action);
+    if(action==="commit"||action==="drop")break;
+  }
+  assert.deepEqual(heard,expected);
+  assert.equal(vowel.voiced,160);
+  assert.equal(vowel.confirmed,false);
+  // A detector that has stopped answering can also switch over to the
+  // normal energy gate mid-vowel. Keep just the existing onset evidence.
+  const meter=new Endpoint(),tokens=[];
+  const g=meter.quietGate={push(){return false;},score:null,pending:true};
+  for(let i=0;i<38;i++){
+    g.pending=i<7;
+    const action=meter.push(speaker.map(x=>i<8?x*(1-i*.08):0),24000,{playing:true});
+    if(["start","commit","drop"].includes(action))tokens.push(action);
+    if(action==="commit"||action==="drop")break;
+  }
+  assert.deepEqual(tokens,expected);
+  console.log("✓ Recovered late speech evidence and worker stalls without treating silence as speech or granting an interruption");
+}
+
 // Model time advances through a short acknowledgement. The hearing
 // clock must not. Include an old onended that arrives after rescheduling.
 {

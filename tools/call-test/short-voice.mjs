@@ -16,7 +16,8 @@ export async function shortVoice(page,until,count=40){
         const level=Math.round(Math.sqrt(sum/audio.length)*1000);
         const ms=Math.round(1000*(p.ac.currentTime-probe.t));
         const gate=meter.quietGate;
-        probe.frames.push([ms,level,Math.round(100*(gate.score??-1)),ev,gate.cue]);
+        probe.frames.push([ms,level,Math.round(100*(gate.score??-1)),ev,gate.cue,meter.voiced,meter.burst,
+          Math.round(100*meter.spread),Math.round(1000*meter.peak),meter.quiet]);
       }
       return ev;
     };
@@ -48,7 +49,7 @@ export async function shortVoice(page,until,count=40){
       const onset=frames.find(f=>f[3]==="start"||f[4])?.[0];
       if(commits===1){p.ack(id+"-in");p.final(id+"-in","嗯嗯");}
       p.ear=null;
-      return {commits,loud,onset,frames:commits===1?[]:frames.filter(f=>f[0]>=-20&&f[0]<420)};
+      return {commits,loud,onset,frames:commits===1?[]:frames.filter(f=>f[0]>=-20&&f[0]<950)};
     },id);
     if(result.commits===1)pass++;
     if(result.loud>=5)samples++;

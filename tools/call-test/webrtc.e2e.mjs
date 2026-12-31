@@ -39,7 +39,11 @@ try {
       if (p.refuse) throw new DOMException('test','NotAllowedError');
       return p.device=p.createTestStream(370);
     }}});
+    const readAsset=window.fetch.bind(window);
     window.fetch=async(url,opt)=>{
+      if(String(url)===location.origin+"/os/call-text.wasm"&&
+         opt?.mode==="same-origin"&&opt.credentials==="omit"&&opt.referrerPolicy==="no-referrer"&&
+         !opt.method&&!opt.headers&&!opt.body)return readAsset(url,opt);
       if(url==='/api/characters/voice')return Response.json(p.x.ch);
       if(url==='/api/calls/peer/sang'){
         (p.songLog??=[]).push(JSON.parse(opt.body));
