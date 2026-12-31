@@ -79,6 +79,16 @@ assert.equal(V.decide('你覺得呢？',{},{active:true}).action,'hold');
 assert.equal(V.decide('等一下，我還沒說完',{},{quiet:30000}).wait,null);
 assert.equal(V.decide('我想說……',{},{quiet:30000}).wait,null);
 assert.equal(V.decide('你喜歡嗎？',{continues:true}).action,'hold');
+{
+  const acoustic={localModel:true,language:"en",languageConfidence:.991,wordPeak:.22,voicedMs:340};
+  assert.equal(V.decide("Yeah.",acoustic).action,"ignore");
+  assert.equal(V.decide("Okay.",acoustic).action,"ignore");
+  assert.equal(V.decide("Okay.",{...acoustic,wordPeak:.88}).action,"reply");
+  assert.equal(V.decide("Yeah.",acoustic,{expectAnswer:true}).action,"reply");
+  assert.equal(V.decide("No, wait",acoustic).kind,V.decide("No, wait").kind);
+  assert.equal(V.decide("等一下",acoustic).kind,"stop");
+  assert.equal(V.decide("嗯嗯",acoustic,{speaking:true}).kind,"feedback");
+}
 assert.equal(V.decide('I finished.',{semanticEnd:false}).action,'hold');
 assert.equal(V.decide('可以嗎',{background:true}).action,'ignore');
 assert.equal(V.decide('怎麼了',{confidence:.2}).action,'clarify');

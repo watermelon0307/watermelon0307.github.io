@@ -76,6 +76,7 @@ export async function exercisePCM(page,count,labels=[]) {
         if(stats.score)stats.answered+=text;
         const reply=YWCall.policy("device").locale;
         stats.decisions.push(reply);
+        stats.policyMs.push(stats.endAt?Date.now()-stats.endAt:null);
         if(stats.results.length)stats.results.at(-1).reply=reply;
         return new Response('data: {"d":"好。"}\n\ndata: {"done":1}\n\n',
           {headers:{"content-type":"text/event-stream"}});
@@ -105,9 +106,9 @@ export async function exercisePCM(page,count,labels=[]) {
       const {onState,onError}=opts;
       return listen((text,meta)=>{
         const row={asr:meta.language,local:meta.localModel,chars:text.length,
-          confidence:Math.round(100*meta.languageConfidence),
+          confidence:Math.round(100*meta.languageConfidence),wordPeak:meta.wordPeak==null?null:Math.round(100*meta.wordPeak),early:!!meta.earlyDecode,
           ms:meta.sttAt-meta.endAt,audioMs:meta.voicedMs,pending:meta.pendingChunks};
-        t.results.push(row);
+        t.endAt=meta.endAt;t.results.push(row);
         if(t.score)t.recognized+=text;
         done(text,meta);
         row.kind=YWCall.state.action;
@@ -131,7 +132,7 @@ export async function exercisePCM(page,count,labels=[]) {
   for(let i=0;i<count;i++){
     const result=await page.evaluate(async([i,ref])=>{
       const t=window.stats,{ac}=t;
-      Object.assign(t,{results:[],partial:0,onsets:0,decisions:[],routing:[],score:!!ref,recognized:"",answered:""});
+      Object.assign(t,{results:[],partial:0,onsets:0,decisions:[],policyMs:[],endAt:0,routing:[],score:!!ref,recognized:"",answered:""});
       const raw=new Int16Array(await(await fetch("/sample"+i)).arrayBuffer());
       const source=ac.createBufferSource(),buf=ac.createBuffer(1,raw.length,16000);
       buf.getChannelData(0).set(Float32Array.from(raw,x=>x/32768));
@@ -149,7 +150,7 @@ export async function exercisePCM(page,count,labels=[]) {
       const edit=difference(t.recognized,ref),sentEdit=difference(t.answered,ref);
       t.recognized=t.answered="";
       return {i,duration:raw.length/16,results:t.results,partial:t.partial,onsets:t.onsets,edit,sentEdit,
-        waiting:YWCall.state.waiting,decisions:t.decisions,routing:t.routing,
+        waiting:YWCall.state.waiting,decisions:t.decisions,policyMs:t.policyMs,routing:t.routing,
         pending:YWSTT.voice?.pending,status:t.statusChecks,errors:t.errors,calls:t.calls,posts:t.posts};
     },[i,labels[i]]);
     console.log("mic",JSON.stringify(result));

@@ -149,11 +149,13 @@ export async function limited(){
 export async function open(signal,failed){
   if(signal.aborted)throw closed();
   opening++;
+  let slow=false;
   try{
     if(!await installed()){
       discardIdle();
       throw Error("pack-missing");
     }
+    slow=(await (await caches.open(cacheName)).match(key("ready")))?.headers.get("X-Voice-Pace")==="slow";
   }finally{opening--;}
   if(signal.aborted)throw closed();
   const warm=takeIdle();
@@ -194,7 +196,7 @@ export async function open(signal,failed){
   else if(warm.ready){clearTimeout(timer);ready=true;resolveWarm();}
   await warmed;
   return {
-    close:cancel,
+    close:cancel,slow,
     get busy(){return calls.size>0;},
     decode(samples,locale){
       if(closedNow||signal.aborted)return Promise.reject(closed());

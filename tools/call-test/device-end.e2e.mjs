@@ -1,0 +1,101 @@
+// The PCM and turn code is shipped; the controlled local decoder returns
+// its job number. An abandoned tentative result must never become a turn.
+import assert from 'node:assert/strict';
+import {localBrowser} from '../check/browser-fixture.mjs';
+const {base,browser,page,srv}=await localBrowser(undefined,['--autoplay-policy=no-user-gesture-required']);
+const errors=[];
+try{
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.route(base+'/probe',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><title>Local timing</title>'}));
+  await page.route(base+'/os/call-pack.mjs',r=>r.fulfill({contentType:'text/javascript',body:`
+    export const language=()=>0;
+    export async function open(signal){
+      const p=window.fixture;
+      let busy=0;
+      return {
+        slow:p.slow,
+        get busy(){return busy>0;},
+        close(){p.closed=true;},
+        async decode(pcm,lang){
+          if(signal.aborted||lang!=="auto")throw Error("stale decode");
+          const n=p.work.push(pcm.length/16);
+          busy++;
+          await new Promise(r=>setTimeout(r,p.cost));
+          busy--;
+          return {text:"片段"+n,language:"zh",languageConfidence:.98};
+        }
+      };
+    }
+  `}));
+  await page.goto(base+'/probe');
+  await page.addScriptTag({url:base+'/yw-stt.js'});
+  if(errors.length)throw Error(errors.join(" "));
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{
+      async getUserMedia(){fixture.calls++;return fixture.output.stream;}
+    }});
+    window.fetch=async(path,opts)=>{
+      if(path==="/api/stt"&&!opts?.body)return Response.json({});
+      throw Error("no requests");
+    };
+    window.begin=async (slow=false,cost=20)=>{
+      const t=window.fixture={calls:0,slow,cost,closed:false,posts:[],work:[],errors:[],final:[],live:false};
+      const ac=t.ac=new AudioContext({sampleRate:48000});
+      t.output=ac.createMediaStreamDestination();
+      const silence=ac.createConstantSource();
+      silence.offset.value=0;silence.connect(t.output);silence.start();
+      await ac.resume();
+      t.job=YWSTT.listen((text,info)=>t.final.push([text,!!info.earlyDecode,!!info.continues]),()=>{},true,{
+        callEnd:()=>500,sense:{prefs:{nonverbal:false},listening:()=>"auto"},pack:true,
+        status:(state,error)=>{if(error)t.errors.push(error);if(state==="speaking")t.live=true;}
+      });
+      t.sequence=intervals=>{
+        const from=ac.currentTime+.1;
+        for(const [delay,duration] of intervals) {
+          const node=ac.createOscillator();
+          node.frequency.value=174;
+          node.connect(t.output);node.start(from+delay);node.stop(from+delay+duration);
+        }
+      };
+    };
+    window.closeTest=async()=>{
+      const t=fixture;
+      t.job.abort();
+      await t.job.idle();
+      await t.ac.close();
+      return {ticks:t.work.length,final:t.final,calls:t.calls,closed:t.closed&&t.output.stream.getAudioTracks().every(s=>s.readyState==="ended"),errors:t.errors};
+    };
+  });
+  const ready=async(slow,cost)=>{
+    await page.evaluate(a=>begin(...a),[slow,cost]);
+    await page.waitForFunction(()=>fixture.calls>0&&YWSTT.voice?.ready);
+    await page.waitForTimeout(360);
+  };
+  const end=async n=>{
+    await page.waitForFunction(n=>fixture.final.length>=n,n,{timeout:13000});
+    const r=await page.evaluate(()=>closeTest());
+    assert.equal(r.calls,1);assert.equal(r.closed,true);assert.deepEqual(r.errors,[]);
+    return r;
+  };
+  await ready(false,40);
+  await page.evaluate(()=>fixture.sequence([[0,.72]]));
+  assert.deepEqual((await end(1)).final,[["片段1",true,false]]);
+  await ready(false,65);
+  await page.evaluate(()=>fixture.sequence([[0,.68],[.955,.63]]));
+  // Lull ends before the turn boundary. Never hand over stale 片段1.
+  const continued=await end(1);
+  assert.equal(continued.ticks,2);
+  assert.deepEqual(continued.final,[["片段2",false,false]]);
+  await ready(true,60);
+  await page.evaluate(()=>fixture.sequence([[0,5.86]]));
+  const slow=await end(2);
+  assert.deepEqual(slow.final,[["片段1",false,true],["片段2",false,false]]);
+  await ready(false,600);
+  await page.evaluate(()=>fixture.sequence([[0,.65]]));
+  await page.waitForFunction(()=>fixture.work.length>0);
+  await page.evaluate(()=>closeTest());
+  await page.waitForTimeout(680);
+  assert.deepEqual(await page.evaluate(()=>fixture.final),[]);
+  assert.deepEqual(errors,[]);
+  console.log("PASS tentative endpoint reuse, uninterrupted continuation, slow-device caps and hang-up.");
+}finally{await browser.close();srv.close();}

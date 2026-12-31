@@ -359,6 +359,8 @@
     // Very short local chunks can contain only a breath plus a low
     // confidence guess. Never infer a turn from that alone. Stop, cancel,
     // an explicit cue or a requested answer still take priority above.
+    if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<800&&
+        meta.wordPeak<.38&&back.test(body)&&!ctx.expectAnswer)return "noise";
     if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<380&&
         meta.languageConfidence<(meta.voicedMs<300?.94:.82)&&!ctx.expectAnswer&&!question.test(s)) return "noise";
     if (p.semantic&&small&&(thinking.test(lead)||addressed&&thinking.test(body))) return "thinking";

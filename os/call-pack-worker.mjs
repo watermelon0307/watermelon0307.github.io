@@ -104,6 +104,10 @@ export function decode({dims,data},tokens){
   const [batch,steps,col]=dims;
   if(batch!==1||steps<4||col!==tokens.length||steps*col!==data.length)throw Error('transcript');
   let prev=0,text='',language='',languageConfidence=0,nonverbal=false;
+  // A high language posterior is compatible with very weak word evidence.
+  // Only on short clips, retain the strongest non-punctuation CTC frame.
+  // This is a local noise gate cue, never a calibrated ASR confidence.
+  let wordPeak;
   for(let row=0,i=0;row<steps;row++,i+=col){
     if(row===1)continue; // Never inspect or use the emotion output.
     let id=0;
@@ -117,11 +121,18 @@ export function decode({dims,data},tokens){
     }else if(row===2){
       if([24995,24997,24999,25011,25012,25013,25014].includes(id))nonverbal=true;
     }else if(row>=4){
-      if(id>2&&id<24884&&id!==prev)text+=tokens[id];
+      if(id>2&&id<24884) {
+        if(id!==prev)text+=tokens[id];
+        if(steps<=36&&/[\p{L}\p{N}]/u.test(tokens[id])) {
+          let denom=0;
+          for(let j=0;j<col;j++)denom+=Math.exp(data[i+j]-data[i+id]);
+          if(denom>=1)wordPeak=Math.max(wordPeak??0,1/denom);
+        }
+      }
       prev=id;
     }
   }
-  return {text:text.replace(/▁/g,' ').trim(),language,languageConfidence,nonverbal,localModel:true};
+  return {text:text.replace(/▁/g,' ').trim(),language,languageConfidence,wordPeak,nonverbal,localModel:true};
 }
 
 export async function createModel(ort,model,words) {

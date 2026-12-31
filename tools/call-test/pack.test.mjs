@@ -43,6 +43,7 @@ for(const [code,tag] of Object.entries({en:24885,zh:24884,ja:24892,ko:24896,yue:
   assert.equal(result.text,"Friday!!");
   assert.equal(result.language,code);
   assert.ok(result.languageConfidence>.9);
+  assert.ok(result.wordPeak>.99);
   assert.equal(result.nonverbal,false);
   assert.equal(result.localModel,true);
   assert.deepEqual(result,decodeRow(tag,24993,25002));
@@ -50,6 +51,16 @@ for(const [code,tag] of Object.entries({en:24885,zh:24884,ja:24892,ko:24896,yue:
 }
 for(const tag of [25011,25012,25013,25014])assert.equal(decodeRow(24884,tag,25002).nonverbal,true);
 assert.equal(decodeRow(24992,24993,25002).nonverbal,true);
+// A highly probable language token, weak "word", then punctuation
+// with nearly certain posterior. Punctuation must not mask a weak word.
+{
+  const col=tokens.length,data=new Float32Array(6*col);
+  for(const [i,id] of [24885,25002,24993,25016,3,4].entries())data[i*col+id]=i===4?8:25;
+  const result=decode({dims:[1,6,col],data},tokens);
+  assert.ok(result.languageConfidence>.99);
+  assert.ok(result.wordPeak>0&&result.wordPeak<.15);
+  assert.equal(result.text,"Friday!");
+}
 const payload=Uint8Array.of(1,2,3,4,5);
 const spec={size:5,sha:createHash("sha256").update(payload).digest("hex")};
 assert.deepEqual(await checked(new Response(payload),spec),payload);

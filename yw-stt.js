@@ -742,6 +742,7 @@
     var quietGate = call && opts.sense && window.WarmthVoiceSense?.QuietGate ? new window.WarmthVoiceSense.QuietGate() : null;
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
     var pack=opts.pack===true, device=null, utterance=0, previewAfter=0;
+    var probe=null, probeAfter=0;
     var schedule = call && opts.sense ? callJobs(signal, function (code, error) {
       fail(code, error ? rawOf(error) : '');
     },pack) : null;
@@ -759,7 +760,7 @@
       return result;
     }
     function devicePreview(quiet) {
-      if(!device||!onInterim||pending||device.busy||quiet>60||voiced*FR_MS<previewAfter)return;
+      if(!device||device.slow||!onInterim||pending||device.busy||quiet>60||voiced*FR_MS<previewAfter)return;
       const id=utterance,start=performance.now();
       previewAfter=Infinity;
       device.decode(pcm(ring,ring.length*FR),opts.sense.listening(false)).then(result=>{
@@ -772,16 +773,34 @@
         if(t)try {onInterim(t);} catch {}
       },()=>{}); // The worker's failure handler owns the error.
     }
-    function send(frames, total, voicedMs, endWall, info={}) {
+    // On-device only. Start the final recognition during a tentative
+    // lull, without merging the turn, sending text or permitting a reply.
+    // Resumed speech invalidates it. A brief utterance has at most one
+    // extra job and never submits two copies to a remote provider.
+    function atLull(quiet,len,gap) {
+      if(!device||device.slow||pending||device.busy||probe||quiet<160||gap<=220||
+         quiet>=gap||len>4200||voiced*FR_MS<probeAfter)return;
+      probeAfter=voiced*FR_MS+1600;
+      const language=opts.sense.listening(false);
+      const result=device.decode(pcm(ring,ring.length*FR),language);
+      result.catch(()=>{}); // Can be discarded, e.g. by a resumed voice.
+      probe={id:utterance,lastVoice,language,result};
+    }
+    function send(frames, total, voicedMs, endWall, info={},prepared=null) {
       pending++;
       var blob = pack ? null : wavBlob(frames, total);
       var run = function () {
         if (signal.aborted) return;
         if (pack) {
           if(!device)throw Object.assign(Error('pack-support'),{fatal:'pack-support'});
-          return device.decode(pcm(frames,total),opts.sense.listening(false)).then(function (result) {
+          const language=opts.sense.listening(false);
+          const reusable=!!prepared&&prepared.language===language;
+          const work=reusable?prepared.result:device.decode(pcm(frames,total),language);
+          return work.then(function (result) {
+            if(reusable)info.earlyDecode=true;
             info.language=result.language;
             info.languageConfidence=result.languageConfidence;
+            if(Number.isFinite(result.wordPeak))info.wordPeak=result.wordPeak;
             info.localModel=true;
             if(result.nonverbal)info.nonverbal=true;
             return result.text;
@@ -842,6 +861,8 @@
     function finish(why) {
       var n = Math.min(ring.length, lastVoice - uStart + 1 + TAIL), frames = ring.slice(0, Math.max(0, n)), vms = voiced * FR_MS;
       var endWall = Date.now() - Math.max(0, uLen - 1 - lastVoice) * FR_MS;
+      const prepared=probe?.id===utterance&&probe.lastVoice===lastVoice?probe:null;
+      probe=null;
       speaking = false; endAt = Date.now();
       ring = ring.slice(Math.max(lastVoice + 1, ring.length - PRE)); hist = []; minA = minB = nf; minN = 0;   // 只留句尾之後的安靜當下一句的預錄，兩段錄音不重疊
       say('listening');
@@ -853,7 +874,7 @@
         if (quietGate?.yue) info.acousticYue=true;
         if (opts.sense.prefs.prosody) info.prosody=opts.sense.tail?.(frames,lastVoice,internalGap)??window.WarmthVoiceSense?.tail(frames,lastVoice,internalGap);
       }
-      send(frames, frames.length * FR, vms, endWall,info);
+      send(frames, frames.length * FR, vms, endWall,info,prepared);
       if (!continuous) stop(true);
     }
     function frame(x) {
@@ -884,7 +905,7 @@
         if (probable && (fast || (c >= need && cv >= needV))) {
           var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
           if (ring.length > back) ring = ring.slice(ring.length - back);
-          utterance++; previewAfter=1640;
+          utterance++; previewAfter=1640;probeAfter=440;probe=null;
           speaking = true; internalGap=0; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
           if (keep) uKeep = Math.max(0, keep.length - ring.length);
           say('speaking');
@@ -895,15 +916,20 @@
       uLen = ring.length;
       if (probable && (r > off || softVoice)) { internalGap=Math.max(internalGap,(uLen-2-lastVoice)*FR_MS); lastVoice = uLen - 1; voiced++; }
       var quiet = (uLen - 1 - lastVoice) * FR_MS, len = uLen * FR_MS;
-      if(pack)devicePreview(quiet);
+      if(pack){
+        if(!quiet)probe=null;
+        devicePreview(quiet);
+      }
       var gap = END_MS;
       if (call && quiet >= 160) {
         var target=Number(opts.callEnd());
         if (Number.isFinite(target)) gap=Math.max(180,Math.min(END_MS,target));
       }
+      if (pack) atLull(quiet,len,gap);
+      const segment=pack&&!pending&&!device?.busy ? (device?.slow?2800:5100) : SPLIT_MS;
       if (quiet >= gap) finish('pause');
-      else if (len >= SPLIT_MS && quiet >= SPLIT_GAP) finish('split');
-      else if (len >= CAP_MS) finish('cap');
+      else if (len >= segment && quiet >= (pack?200:SPLIT_GAP)) finish('split');
+      else if (len >= (device?.slow?4600:CAP_MS)) finish('cap');
     }
     function acceptFrame(fr) {
       if (keep) {
@@ -923,7 +949,7 @@
       stopped = true;
       if (live === me) live = null;
       clearTimeout(wd); clearTimeout(muteT);
-      removeFeed(feed); rs = null; quietGate?.close();
+      removeFeed(feed); rs = null; probe=null; quietGate?.close();
       if (legacyStop) { if (signal.aborted)legacyStop.abort();else legacyStop();return; }
       if (!internal && speaking && voiced * FR_MS >= 160) { var n = Math.min(ring.length, lastVoice + 1 + TAIL); send(ring.slice(0, n), n * FR, voiced * FR_MS, Date.now()); }
       speaking = false; ring = [];
@@ -943,7 +969,7 @@
       if (stopped || !opened) return;
       clearTimeout(wd);
       opened = false; speaking = false; ring = []; hist = []; muted = false; clearTimeout(muteT);
-      removeFeed(feed); rs = null; quietGate?.suspend();
+      removeFeed(feed); rs = null; probe=null; quietGate?.suspend();
       detach();
       closeMic(stamp);
       var now = Date.now(); reopens = reopens.filter(function (t) { return now - t < 60000; }); reopens.push(now);
@@ -995,7 +1021,7 @@
         if (first) try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
         var waited = Date.now() - t0, limit = !capNode ? 9000 : actx && actx.state === 'running' ? 6000 : 3000;
         if (first || waited < limit) { wd = setTimeout(function () { watch(false); }, first ? 1600 : 800); return; }
-        removeFeed(feed); rs = null; quietGate?.close();
+        removeFeed(feed); rs = null; probe=null; quietGate?.close();
         detach(); opened = false; closeMic(stamp);
         if(pack)return fail('pack-support');
         legacyStop=listenLegacy(onFinal,onInterim,continuous,function (st,err,raw,soft,retry) {
