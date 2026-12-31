@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata as uc
+from bisect import bisect_left
 from collections import Counter
 from pathlib import Path
 
@@ -134,12 +135,20 @@ def build(raw, output, size=490):
     text = [f"#define COUNT {len(rows)}", f"#define LANGS {len(labels)}"]
     codes = [str(int.from_bytes(s.encode("ascii"), "big")) for s in labels]
     text.append("static const unsigned tags[]={" + ",".join(codes) + "};")
-    for j, (type_, name) in enumerate(
-        [("unsigned", "keys"), ("unsigned char", "langs"), ("unsigned char", "weights")]
+    # The sorted bucket identifies the top byte exactly. Keep every bit
+    # of the other three, including the low byte for misses within a bucket.
+    assert len(rows) <= 65535
+    keys, langs, weights = zip(*rows)
+    for type_, name, values in (
+        ("unsigned short", "prefix", [bisect_left(keys, i << 24) for i in range(257)]),
+        ("unsigned short", "upper", [(k >> 8) & 65535 for k in keys]),
+        ("unsigned char", "lower", [k & 255 for k in keys]),
+        ("unsigned char", "langs", langs),
+        ("unsigned char", "weights", weights),
     ):
         text.append(f"static const {type_} {name}[]={{")
-        for start in range(0, len(rows), 20):
-            text.append(",".join(str(row[j]) for row in rows[start : start + 20]) + ",")
+        for start in range(0, len(values), 20):
+            text.append(",".join(map(str, values[start : start + 20])) + ",")
         text.append("};")
     with tempfile.TemporaryDirectory() as t:
         Path(t, "cues.h").write_text("\n".join(text))

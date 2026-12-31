@@ -640,10 +640,10 @@
           const r=await fetch(url,{mode:"same-origin",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer",signal:abort.signal});
           if(!r.ok)return;
           const data=await r.arrayBuffer();
-          if(data.byteLength!==183624)return;
+          if(data.byteLength!==153863)return;
           const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",data));
           if(Array.from(digest,n=>n.toString(16).padStart(2,"0")).join("")!==
-             "cce6f463258d9f09d00fa008e6e5c7705e5ddc99ade6b7917ef80f34ef1eae07")return;
+             "03e689ea116aadc1b1d10a74c2cb05402a26a51738ee1f1b7b8938b15a13deff")return;
           const {instance}=await WebAssembly.instantiate(data,{});
           return L().textReader(instance.exports);
         } finally {clearTimeout(timeout)}

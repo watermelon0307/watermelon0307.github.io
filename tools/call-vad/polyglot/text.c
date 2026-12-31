@@ -7,14 +7,16 @@ static unsigned char seen[(COUNT+7)/8];
 static unsigned scores[LANGS], support[LANGS], this_word[LANGS];
 EXPORT("language") unsigned language(unsigned i){return i<LANGS?tags[i]:0;}
 static unsigned bit(unsigned id){return 1u<<(id&7);}
+static unsigned suffix(unsigned i){return ((unsigned)upper[i]<<8)|lower[i];}
 static void mark(unsigned key, unsigned n){
-    unsigned lo=0,hi=COUNT;
+    const unsigned p=key>>24,end=prefix[p+1],wanted=key&0xffffff;
+    unsigned lo=prefix[p],hi=end;
     while(lo<hi){
         unsigned mid=(lo+hi)>>1;
-        if(keys[mid]<key) lo=mid+1;
+        if(suffix(mid)<wanted) lo=mid+1;
         else hi=mid;
     }
-    if(lo>=COUNT||keys[lo]!=key)return;
+    if(lo>=end||suffix(lo)!=wanted)return;
     const unsigned lang=langs[lo];
     if(!(seen[lo>>3]&bit(lo))){
         seen[lo>>3]|=bit(lo);
