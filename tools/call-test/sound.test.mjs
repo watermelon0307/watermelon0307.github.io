@@ -97,6 +97,49 @@ const late=sound.finish(true);
 gate.close();mock.resolve(true);await Promise.resolve();
 assert.ok(mock.closed);assert.equal(late.noise,undefined);
 
+
+// A cry or appliance can last longer than one model window. A longer
+// turn needs uninterrupted, agreeing windows all the way to its end.
+// Never inspect a second window of normal speech, fill a gap with a
+// stale decision, or hold another turn while waiting for a leading job.
+async function heard(sequence,seconds,{gap=0,late=false}={}){
+  let count=0,done;
+  const input=new Int16Array(320).fill(80);
+  const model={close(){},decode(pcm){
+    assert.equal(pcm.length,15600);
+    const result=sequence[count++];
+    assert.notEqual(result,undefined);
+    return late?new Promise(res=>{done=()=>res(result);}):Promise.resolve(result);
+  }};
+  const m=new SoundWindow(model);
+  const more=async(quiet,voiced)=>{
+    m.push(input,16000,true);m.observe(quiet,voiced);
+    await Promise.resolve();
+  };
+  let voice=0;
+  for(let ms=20;ms<=seconds*1000;ms+=20){
+    voice=ms;
+    await more(0,voice);
+  }
+  for(let ms=0;ms<gap;ms+=20)m.push(input,16000,true);
+  for(let ms=20;ms<=180;ms+=20)await more(ms,voice);
+  const status=m.finish(true);
+  assert.ok(!m.ring.some(Boolean));
+  done?.();await Promise.resolve();
+  assert.equal(count,sequence.length);
+  m.close();
+  return !!status?.noise;
+}
+assert.equal(await heard([true,true],1.4),true);
+assert.equal(await heard([true,true,true],2.4),true);
+assert.equal(await heard([true,false],1.4),false);
+assert.equal(await heard([false],1.4),false);
+assert.equal(await heard([true],1.4,{gap:760}),false);
+assert.equal(await heard([true],1.4,{late:true}),false);
+assert.equal(await heard([], .7,{gap:550}),false);
+assert.equal(await heard([true,true],3.2),false);
+assert.equal(await heard([false],4.0),false);
+
 const kind=(s,ctx={},p=active,meta={})=>S.decide(s,{turnHint:current,...meta},ctx,p).kind;
 assert.equal(kind("哈囉"),"noise");
 const brief={localModel:true,voicedMs:440,wordPeak:.98,languageConfidence:.96};

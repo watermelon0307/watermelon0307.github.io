@@ -89,13 +89,33 @@ export class TurnWindow extends SampleWindow{
 // the most recent 975 ms of PCM. A missing or slow model has no vote.
 // Ticket ownership follows a single pause, also when ASR runs later.
 export class SoundWindow extends SampleWindow{
-  constructor(model){super(model,15600,4000);this.hint=null;}
-  clear(){super.clear();this.hint=null;}
+  constructor(model){super(model,15600,4000);this.clear();}
+  clear(){super.clear();this.hint=this.lead=null;this.span=0;}
+  push(x,hz,active){
+    if(active&&!this.closed)this.span+=Math.round(x.length*16000/hz);
+    super.push(x,hz,active);
+  }
   observe(quiet,voiced){
     if(this.closed)return;
-    if(!quiet){this.hint=null;return;}
-    if(this.hint||quiet<80||quiet>260||voiced<140||voiced>1000||this.n<2560||this.model.busy)return;
-    const hint=this.hint={};
+    const lead=this.lead,offset=this.span-(lead?.end||0);
+    if(!quiet){
+      this.hint=null;
+      // An isolated sound can span more than one window. Keep only
+      // the verdict on its leading audio, never more than 975 ms of PCM.
+      // Stop at the first uncertain slice, gap or two leading slices.
+      if(voiced<=1000||this.n!==this.ring.length||this.model.busy)return;
+      if(!lead ? this.span>1080*16 :
+        (!lead.noise||lead.count>=2||offset<820*16||offset>this.ring.length))return;
+      this.measure(this.lead={end:this.span,count:(lead?.count||0)+1});
+      return;
+    }
+    if(this.hint||quiet<80||quiet>260||voiced<140||this.n<2560||this.model.busy)return;
+    // Do not reject a fragmented phrase by looking only at its last
+    // syllable, even when it contains less than one second of voicing.
+    if((voiced>1000||this.span>1200*16)&&(!lead?.noise||offset>this.ring.length))return;
+    this.measure(this.hint={});
+  }
+  measure(hint){
     const at=performance.now();
     this.model.decode(this.copy(this.n)).then(noise=>{
       if(this.closed)return;

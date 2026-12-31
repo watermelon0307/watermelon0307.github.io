@@ -84,14 +84,18 @@ if __name__ == "__main__":
     cli.add_argument("effects", type=Path)
     cli.add_argument("parquet", type=Path)
     cli.add_argument("dest", type=Path)
-    cli.add_argument("--holdout", action="store_true", help="Use ESC-10 fold 4 for a separate noise check")
+    group = cli.add_mutually_exclusive_group()
+    group.add_argument("--holdout", dest="fold", action="store_const", const=4,
+                       help="Use ESC-10 fold 4 for a separate noise check")
+    group.add_argument("--noise-fold", dest="fold", type=int, choices=(1, 2, 3, 4),
+                       help="Select a noise set independently from the short speech set")
     args = cli.parse_args()
     dest = args.dest.resolve()
     if dest.is_relative_to(HERE.parents[2]):
         raise ValueError("Choose an output directory outside the website")
     dest.mkdir(parents=True, mode=0o700)
     fold = 2 if args.split == "validation" else 3
-    noise = load_background(args.effects, 4 if args.holdout else fold)
+    noise = load_background(args.effects, args.fold or fold)
     for part in range(2):
         write(dest / f"noise{part}", negatives(noise, part))
     write(dest / "speech", short_answers(args.parquet, args.split))
