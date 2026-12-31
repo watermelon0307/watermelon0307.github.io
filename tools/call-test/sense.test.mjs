@@ -128,6 +128,18 @@ assert.equal(V.decide('你喜歡嗎？',{continues:true}).action,'hold');
   assert.equal(V.decide("Yeah.",{...weak,localModel:false}).action,"reply");
   assert.equal(V.decide("ええ",weak).action,"ignore");
   assert.equal(V.decide("あら",acoustic).action,"ignore");
+  // Isolated short hallucination with high language confidence but weak
+  // lexical support. Keep real questions, explicit controls and answers.
+  const blip={...acoustic,wordPeak:.46,voicedMs:260};
+  assert.equal(V.decide("あら",blip).action,"ignore");
+  assert.notEqual(V.decide("あら",blip,{afterQuestion:true}).action,"ignore");
+  assert.notEqual(V.decide("あら",{...blip,wordPeak:.85}).action,"ignore");
+  assert.notEqual(V.decide("あら",{...blip,voicedMs:620}).action,"ignore");
+  assert.equal(V.decide("Wait!",blip).kind,"stop");
+  const unclearLang={...blip,wordPeak:.95,languageConfidence:.65};
+  assert.equal(V.decide("Yes",unclearLang,{afterQuestion:true}).action,"reply");
+  assert.equal(V.decide("Yes",unclearLang).action,"ignore");
+  assert.equal(V.decide("Yes",unclearLang,{speaking:true}).kind,"feedback");
   assert.notEqual(V.decide("何？",acoustic).action,"ignore");
   assert.equal(V.decide("ちょっと待って",weak).kind,"stop");
   assert.notEqual(V.decide("不用了",weak).action,"ignore");

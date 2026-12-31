@@ -511,8 +511,10 @@
       // positives. Keep the previous threshold after an audible question.
       if(ack&&meta.voicedMs<800&&meta.wordPeak<(brief ? .6 : .38))return "noise";
       if(!question.test(s)&&!/[?？؟]/.test(t)){
-        if(brief&&!ctx.speaking&&meta.wordPeak<.32&&s.length<=4&&!meta.continues&&!repair.test(s))return "noise";
-        if(meta.voicedMs<380&&meta.languageConfidence<(meta.voicedMs<300?.94:.82))return "noise";
+        const blink=meta.voicedMs<380;
+        if(brief&&!ctx.speaking&&meta.wordPeak<(blink ? .55 : .32)&&s.length<=4&&!meta.continues&&!repair.test(s))return "noise";
+        if(blink&&meta.languageConfidence<(meta.voicedMs<300?.94:.82)&&
+           !(ctx.afterQuestion&&ack&&meta.wordPeak>=.9))return "noise";
       }
     }
     if (p.semantic&&small&&(thinking.test(lead)||reflect.test(body)||addressed&&thinking.test(body))) return "thinking";
