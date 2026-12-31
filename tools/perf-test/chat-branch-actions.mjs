@@ -28,7 +28,13 @@ export async function checkBranchActions(page,frame,baseline) {
       if(!/^room_/.test(id)) p.hops++;
       return open.call(this,id);
     };
-    window.prompt=()=>p.title;
+    let prompts=0;
+    window.prompt=()=>{prompts++;return p.title;};
+    const who=inst.state.who;
+    const blocked=inst.state.threads[who].find(m=>m.sid==='m_rejected');
+    if (!blocked?.rejected) throw Error('missing rejected message');
+    inst.__xmRun('branch',null,who,blocked,blocked.sid,blocked.text,live.charOf[who]);
+    if(prompts)throw Error('offered to copy rejected message');
     p.branch=(title)=>{
       p.title=title;
       const who=inst.state.who;
@@ -43,6 +49,7 @@ export async function checkBranchActions(page,frame,baseline) {
     };
     WOS.api=async function(path,opts){
       if(!path.endsWith('/branches'))return api.call(this,path,opts);
+      if (!p.requests) p.pivot=opts.body.messageId;
       ++p.requests;
       try {
         if(p.saveError)throw Error('fixture write failed');
@@ -58,6 +65,10 @@ export async function checkBranchActions(page,frame,baseline) {
   await frame.waitForFunction(()=>saves.saved);
   const rapid=await frame.evaluate(()=>saves.requests);
   const before=await rows();
+  assert.equal(await frame.evaluate(()=>saves.pivot),'m_read_1_149','skip the rejected message at the end');
+  assert.equal(await page.evaluate(()=>YWVecMemApp.db.get(
+    "SELECT 1 AS found FROM messages WHERE conversation_id<>? AND content=(SELECT content FROM messages WHERE id='m_rejected') LIMIT 1",
+    'room_1')?.found || 0),0,'no rejected text in a branch');
   console.log('Quick save burst',rapid,'requests,',before.length,'rooms');
   if(!baseline) {
     assert.equal(rapid,1);

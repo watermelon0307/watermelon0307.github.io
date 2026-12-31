@@ -2980,6 +2980,10 @@
           box.el.querySelector('button').onclick = ()=>box.close();
         }}
       ]);
+    }, {
+      // Selection and sheet thumbnails have no menu. Do not start the
+      // timer that suppresses the click after a context-menu gesture.
+      longPress: node => !S.sel && !node.closest('.sheet')
     });
   });
   $('#al-file').addEventListener('change', function (e) { var fs = Array.prototype.slice.call(e.target.files || []); if (fs.length) importSheet(fs); });

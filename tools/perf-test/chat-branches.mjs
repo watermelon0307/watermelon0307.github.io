@@ -27,6 +27,10 @@ export async function verifyBranches(page,baseline) {
         n,cid,'測試字句。'.repeat(6),t,JSON.stringify({files:[{url:'/uploads/fd_1',name:'紙船.txt'}],
           caption:'檔案仍在',fdHead:true,whisper:{t:'不分享'},original:'之前的文字'}),t);
     });
+    const masked=['{"hidden":true}','{"rejected":true}','null','["partial"]','"invalid"'];
+    for (const [i,meta] of masked.entries()) db.run(
+      "INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
+      'masked_'+i,cid,'user','只留在原對話 '+i,t+1,meta);
     const request=async(path,body,method='POST')=>{
       const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},
         ...(body==null?{}:{body:JSON.stringify(body)})});
@@ -36,10 +40,13 @@ export async function verifyBranches(page,baseline) {
     const edit=(id,text)=>request('messages/'+id,{text},'PUT');
     const text=id=>db.get("SELECT content FROM messages WHERE id=?",id)?.content;
     const counts=()=>db.get('SELECT (SELECT COUNT(*) FROM messages) AS messages, (SELECT COUNT(*) FROM conversations) AS rooms');
-    for (const id of ['read_17_1','note_2','note_3','note_4','note_5','note_6','note_7','note_9','read_15_150']) {
+    for (const id of [...masked.map((_,i)=>'masked_'+i),'read_17_1','note_2','note_3','note_4','note_5','note_6','note_7','note_9','read_15_150']) {
       const attempt=await create(id);
       check(attempt.status===404,'invalid branch pivot accepted '+id);
     }
+    db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
+      'incomplete',cid,'user','舊備份不完整',t+1,'{');
+    check((await create('incomplete')).status===404,'invalid JSON must not be a branch pivot');
     const start=counts();
     const original=text('note_601'), prior=db.run;
     // Simulate a storage failure after the copy has begun. Both writes
@@ -71,11 +78,19 @@ export async function verifyBranches(page,baseline) {
     if (!baseline) {
       // A successful SQL statement can still have written fewer rows.
       // Never expose a partial room, even through explicit branch creation.
-      db.run(`CREATE TEMP TRIGGER skip_copy BEFORE INSERT ON messages
+      // A snapshot reopens sql.js and drops TEMP triggers. Keep the
+      // failure fixture on the disposable database and exercise that
+      // reopen before checking rollback, even on a fast machine.
+      db.run(`CREATE TRIGGER skip_copy BEFORE INSERT ON messages
         WHEN json_extract(NEW.meta,'$.branchCopy')=1 AND NEW.content LIKE '海風拂過第10間%'
         BEGIN SELECT RAISE(IGNORE); END`);
       let short;
-      try { short=await create('note_601'); }
+      try {
+        await window.__yuwenLocal.flush();
+        check(db.get("SELECT 1 AS armed FROM sqlite_master WHERE type='trigger' AND name='skip_copy'")?.armed===1,
+          'short write fixture missing');
+        short=await create('note_601');
+      }
       finally { db.run("DROP TRIGGER IF EXISTS skip_copy"); }
       check(short.status===500 && short.data.error &&
         JSON.stringify(start)===JSON.stringify(counts()),'incomplete branch committed');
@@ -139,6 +154,10 @@ export async function verifyBranches(page,baseline) {
     check(same.data.common===594 && !same.data.left.lines.length && !same.data.right.lines.length,'same branch');
     check((await request('conversations/'+cid+'/compare/room_16',null,'GET')).status===400,
       'unrelated room reached preview');
+    check(db.get("SELECT COUNT(*) AS n FROM messages WHERE id LIKE 'masked_%' AND conversation_id=?",cid).n===masked.length &&
+      text('incomplete')==='舊備份不完整','originals were modified');
+    check(!db.get("SELECT id FROM messages WHERE conversation_id<>? AND (content LIKE '只留在原對話%' OR content='舊備份不完整') LIMIT 1",cid),
+      'unavailable rows appeared in another conversation');
     return {n,ms,copied:n-7,writes,across,common:c.common,cmp,materialized};
   },{n,baseline});
   console.log('Branch edit',JSON.stringify(result));

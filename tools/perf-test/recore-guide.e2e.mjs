@@ -36,9 +36,9 @@ try {
   assert.equal(ids.length,24)
   assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
   assert.deepEqual(await checked(),['folders','tasks'])
-  assert.equal(await el('.sheet').count(),26)
+  assert.equal(await el('.sheet').count(),29)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:26},(_,i)=>String(i+1).padStart(2,'0')+' / 26'))
+    Array.from({length:29},(_,i)=>String(i+1).padStart(2,'0')+' / 29'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -213,6 +213,9 @@ try {
     ['library',[['library',240],['idle',48]]],
     ['chatprep',[['prepare',1792],['previewwork',32]]],
     ['longchat',[['longchat',984]]],
+    ['branches',[['branches',64]]],
+    ['edits',[['edits',768]]],
+    ['refresh',[['refresh',840]]],
     ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
   ]) {
     const method=el('#lab-'+key)
@@ -222,7 +225,7 @@ try {
     await page.evaluate(()=>document.documentElement.style.fontSize='')
     for(const [group,n] of sets) {
       const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
-      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
       const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
       assert.equal(data.length,n)
       assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
@@ -235,6 +238,78 @@ try {
     return (values[k]+values[Math.floor((values.length-1)/2)])/2
   }
   const labs=['Chromium','WebKit']
+
+  const followup=6
+  const measures=[['editable','new'],['editable','stale'],['editmixed','new'],['editmixed','stale'],
+    ...'four before activated arrivals also-four sub recall edited race recovered'.split(' ').map(k=>['deltamix',k])]
+  const updateBars=await el('#search-updates .bar b').allTextContents()
+  for(const [i,engine] of labs.entries()) {
+    const rows=await el('#lab-refresh table').nth(i).locator('tbody tr').evaluateAll(items=>
+      items.map(tr=>[...tr.querySelectorAll('td')].map(td=>Number(td.textContent))))
+    for (const [j,[name,stage]] of measures.entries()) for(const [v,version] of ['A','B'].entries()) {
+      const records=series.refresh.filter(r=>r[0]===engine && r[1]===version && r[2]===name && r[5]===stage)
+      const ms=records.map(r=>Number(r[6]))
+      assert.deepEqual(records.map(r=>Number(r[3])),Array.from({length:followup},(_,i)=>i+1))
+      assert.equal(rows[2*j][v],halves(ms))
+      assert.equal(rows[2*j+1][v],ms[Math.ceil(.75*ms.length)-1])
+      if (stage==='arrivals') {
+        assert.ok(records.every(r=>Number(r[7])===(v?10:198)))
+        assert.equal(Number(updateBars[2*i+v]),halves(ms))
+      }
+      if (stage==='race' && v) assert.ok(records.every(r=>r[11]==='0' && +r[7]>=12 && +r[7]<=32))
+    }
+  }
+
+  assert.match(await el('#branch-copy').innerText(),/建立分支[\s\S]*管理分支[\s\S]*比較/)
+  const stages='cold edit new stale tie sub caption recalled old-caption other-block other-room rollback'.split(' ')
+  const batches=[
+    ['branches','#branch-copy',['short','long'],['edit_ms','compare_ms'],0,0],
+    ['edits','#edit-search',['edit','mixed'],stages,1,2]
+  ]
+  const rounds=8
+  for(const [i,engine] of labs.entries()){
+    const data=await el('#lab-branches table').nth(4+i).locator('tbody tr').evaluateAll(rows=>
+      rows.map(tr=>[...tr.querySelectorAll('td')].map(td=>Number(td.textContent))))
+    assert.equal(data.length,8)
+    for(const [j,name] of ['short','long'].entries()) for(const [v,version] of ['A','B'].entries()){
+      const samples=series.branches.filter(row=>row[0]===engine && row[1]===version && row[2]===name)
+      for(const [z,column] of [16,17,19,19].entries()){
+        const sizes=samples.map(row=>Number(row[column])).sort((a,b)=>a-b)
+        const center=z===3?sizes[Math.ceil(.75*sizes.length)-1]:halves(sizes)
+        assert.equal(data[4*j+z][v],Math.round(center*10/1024)/10)
+      }
+    }
+  }
+  for(const [key,selector,cases,steps,testCase,chart] of batches){
+    const bars=(await el(selector+' .bar b').allTextContents()).map(Number)
+    assert.equal(bars.length,4)
+    for(const [i,engine] of labs.entries()) for(const [j,name] of cases.entries()) {
+      const cells=await el('#lab-'+key+' table').nth(2*i+j).locator('tbody tr').evaluateAll(rows=>
+        rows.map(tr=>[...tr.querySelectorAll('td')].map(td=>Number(td.textContent))))
+      assert.equal(cells.length,2*steps.length)
+      for(const [v,version] of ['A','B'].entries()) {
+        const rows=series[key].filter(r=>r[0]===engine && r[1]===version && r[2]===name)
+        if (key==='branches') for(const row of rows) {
+          const copied=(name==='short'?100000:20000)-7
+          assert.equal(+row[9],copied)
+          assert.equal(+row[10],v ? Math.ceil(copied/512) : copied)
+          assert.equal(+row[12],593)
+          assert.equal(+row[13],v?0:2*copied)
+          assert.equal(+row[17]-Number(row[16]),+row[19])
+        }
+        for(const [k,stage] of steps.entries()) {
+          const selected=key==='branches'?rows:rows.filter(r=>r[5]===stage)
+          assert.deepEqual(selected.map(r=>Number(r[3])),Array.from({length:rounds},(_,i)=>i+1))
+          const times=selected.map(r=>Number(r[key==='branches'?7+k:6]))
+          assert.ok(times.every(x=>x>0))
+          assert.equal(cells[2*k][v],halves(times))
+          assert.equal(cells[2*k+1][v],times[Math.ceil(.75*times.length)-1])
+          if(j===testCase && k===chart)assert.equal(bars[2*i+v],halves(times))
+        }
+      }
+    }
+  }
+
   assert.match(await el('#page-order').innerText(),/兩指[\s\S]*套用排列[\s\S]*排列檔案/)
   const ranges=await el('#search-range .bar b').allTextContents()
   for(const [i,lab] of labs.entries()) {
@@ -250,7 +325,7 @@ try {
     }
   }
 
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range'])
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates'])
   const room=await el('#chat-cost .bar b').allTextContents()
   const scope=el('#lab-worldscope')
   await scope.locator('summary').tap()

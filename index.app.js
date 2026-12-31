@@ -12158,8 +12158,7 @@ function ywBranchRows(db,source,messageId,mode) {
       WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
       AND m.created_at>? AND (? IS NULL OR (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid))
       AND (m.turn_id IS NULL OR m.variant=t.active_variant)
-      AND m.sender IN ('user',?) AND json_extract(m.meta,'$.visit') IS NULL
-      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND COALESCE(json_extract(m.meta,'$.error'),0)=0`;
+      AND m.sender IN ('user',?) AND ${ywWorldVisibleSql()}`;
   const params=[messageId,source.id,Number(source.settings?.sealAt)||0,
     mode==='undo'?null:messageId,source.members[0]];
   const order=" ORDER BY m.created_at,m.rowid";
@@ -30894,8 +30893,9 @@ function ywTurnLibrary(ctx, room) {
   }
   return {data,current,track};
 }
-// Both the initial world scan and its final source check use exactly
-// the same visibility rules. SQLite CASE guards malformed legacy JSON.
+// The world scan, its last source check and all branch operations share
+// this filter. A branch strips transient metadata, so an excluded row
+// must never be converted to ordinary text. CASE guards legacy JSON.
 function ywWorldVisibleSql() {
   return `CASE WHEN m.meta='{}' THEN 1 WHEN json_valid(m.meta) THEN
     json_type(m.meta)='object' AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0
@@ -40375,13 +40375,23 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
   // materializing a page of rowids and reading the matches a second time.
   const short=channel && !db.get("SELECT 1 AS more FROM messages WHERE conversation_id=? AND created_at>? LIMIT 1 OFFSET 383",conversation,channel.seal);
   if (!short && owner && !owner.inTx) {
-    const revision = owner.messageRevision;
-    let ids;
+    let ids,revision;
     try {
       const {findPositions} = await import("./os/chat-search-index.mjs");
-      if (expired()) return [];
-      ids = await findPositions(db,conversation,{signal,needle,includeCaption,where,bindings,limit,
-        day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0",preview});
+      const plan={signal,needle,includeCaption,where,bindings,limit,
+        day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0",preview};
+      for (let pass=0;pass<2;pass++) {
+        if (expired()) return [];
+        const hint=owner.searchBlocks;
+        revision=owner.messageRevision;
+        ids=undefined;
+        ids=await findPositions(db,conversation,plan);
+        // An arriving message can invalidate a worker between two batches.
+        // Retry once with the revised blocks rather than synchronously
+        // folding the whole archive. A replaced directory cannot be used.
+        if (revision===owner.messageRevision || owner.inTx || !needle || day || channel ||
+            !plan.indexed || !hint || hint!==owner.searchBlocks || !hint.current?.(conversation)) break;
+      }
     } catch { /* Missing, older or unsupported module. SQL remains authoritative. */ }
     if (expired()) return [];
     if (ids && revision === db.raw.messageRevision && !db.raw.inTx) {

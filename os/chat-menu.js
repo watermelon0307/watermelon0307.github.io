@@ -434,7 +434,7 @@
       if (X) acts.push(act('shot', '聊天截圖', IC.shot));
       if (txt) acts.push(act('rel', '搜尋相關', IC.search));
       if (sid && txt) acts.push(act('book', '摘句本', IC.book));
-      if (sid && plainText && !m.recalled && convOf(who)?.type==='direct') acts.push(act('branch','建立分支',IC.fwd));
+      if (sid && plainText && !m.recalled && live()?.canBranch?.(m)!==false && convOf(who)?.type==='direct') acts.push(act('branch','建立分支',IC.fwd));
       if (convOf(who)?.type==='direct') acts.push(act('branches','管理分支',IC.book));
       if (sid) acts.push(act('back', '回溯到這裡', IC.back));
       // 其他模組加的格子（封檔線、補記一則……chat-tidy.js）：inst.__xmExt＝[{ key, icon, cls, label(c) → 文字或空字串, run(c) }]
@@ -610,6 +610,7 @@
       if(k==='branches')return manageBranches(who);
       var mid = sid ? encodeURIComponent(sid) : '';
       if (k === 'branch') {
+        if (live()?.canBranch?.(m)===false) { flash('這則訊息無法建立分支'); return; }
         var name = prompt('分支名稱（最多 48 字）\n複製封存線後到此處的可見文字，保留原對話。共用角色記憶，副本不重複納入記憶。');
         if (!name?.trim()) return;
         closeSheet();

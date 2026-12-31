@@ -754,9 +754,17 @@
       } });
     }
     // ---- 存檔：用分支留一份完整的文字副本，不離開現在這條線 ----
+    function lastBranchPoint(who) {
+      const list=(S().threads || {})[who] || [];
+      for (let i=list.length-1;i>=0;--i) {
+        const m=list[i];
+        if (/^m_/.test(String(m.sid || '')) && String(m.text || '').trim() && !m.recalled &&
+            !m.rejected && inst.__live?.canBranch?.(m)!==false) return m;
+      }
+      return null;
+    }
     function save(name) {
-      var who = S().who, c = convOf(who), th = (S().threads || {})[who] || [], m = null;
-      for (var i = th.length - 1; i >= 0 && !m; i--) if (/^m_/.test(String(th[i].sid || '')) && String(th[i].text || '').trim() && !th[i].recalled) m = th[i];
+      var who = S().who, c = convOf(who), m = lastBranchPoint(who);
       if (!c || !m) { flash('還沒有可以存的對話'); return; }
       var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }, t = Q.cut(name || '存檔 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()), 48);
       if (!inst.__live?.saveBranch) { flash('聊天元件尚未就緒，請重新開啟聊天'); return; }
@@ -773,7 +781,7 @@
         theme: function () { strip(who); }, look: function () { inst.setState({ prof: false }); inst.lkOpen(); }, note: function () { panel(who, 'name'); }, sig: function () { openSig(who); }, panel: function () { panel(who); }, more: function () { host('hub'); }, swit: switcher, tabs: function () { swT = 'tabs'; switcher(); }, tpl: templates, draft: drafts, ghost: ghost,
         memory: function () { inst.__openMemory ? inst.__openMemory(who) : W.go('Memory.html'); }, model: function () { inst.__chatSettings ? inst.__chatSettings(who) : W.go('AI.html'); },
         voice: function () { W.go('Voice.html#c=' + encodeURIComponent(idOf(who))); }, world: function () { inst.__xch ? inst.__xch.list(who) : menuRun('branches'); }, search: function () { inst.__xmSearch ? inst.__xmSearch(a || '', who) : flash('搜尋還在載入'); },
-        save: function () { save(a); }, branch: function () { m = lastSid(who); m ? menuRun('branch', m) : flash('還沒有對話可以分支'); }, translate: function () { var t = a || String(S().draft || '').trim(); if (!t) { flash('先在輸入框寫要翻譯的字'); return; } window.ywTranslateDraft(t); },
+        save: function () { save(a); }, branch: function () { m = lastBranchPoint(who); m ? menuRun('branch', m) : flash('還沒有對話可以分支'); }, translate: function () { var t = a || String(S().draft || '').trim(); if (!t) { flash('先在輸入框寫要翻譯的字'); return; } window.ywTranslateDraft(t); },
         cont: function () { m = turn(who); m && X && X.canCont(who, m) ? X.cont({ who: who, m: m }) : flash('現在沒有可以接著寫的回覆'); }, regen: function () { m = turn(who); m ? menuRun('redo', m) : flash('還沒有 TA 的回覆'); }, cal: function () { inst.__chatCalendar(who); },
         last: function () { var p = obj(Q.local().lr)[convId(who)]; p ? goMsg(p.sid) : flash('上次就停在最新的地方'); }, shot: function () { m = lastSid(who); m && X ? X.shot({ who: who, m: m }) : flash('還沒有訊息可以截'); }, multi: function () { m = lastSid(who); m && X ? X.multi({ who: who, m: m }) : flash('還沒有訊息可以選'); },
         newnote: function () { ask('新筆記', a || '', 4000, function (t) { if (t) window.ywLocalDraftNote('/note ' + t, flash); }, true); }, plan: function () { plan(''); }

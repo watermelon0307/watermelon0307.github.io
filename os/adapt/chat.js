@@ -20,6 +20,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     var from = m.sender === 'user' ? 'me' : (m.sender === 'system' ? 'sys' : 'npc');
     var meta = m.meta || {}, text = String(m.content || ''), act = meta.action || null, out = null;
     var base = function (o) {
+      if (meta.hidden || meta.error || meta.rejected || meta.visit!=null) o.branchBlocked=true;
       // A recall can arrive before the POST acknowledgement. Keep its link
       // to the optimistic row without retaining any of the recalled text.
       if (from === 'me' && (m.kind === 'text' || m.kind === 'voice') && typeof meta.operationId === 'string') o.operationId = meta.operationId;
@@ -1806,6 +1807,12 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // 微信風格（wx.js）用：真的對話、角色與對應表
     // The quick-save command and the long-press menu write through one
     // per-room flight. A confirmed write survives navigation; its UI does not.
+    // Menu actions and keyboard shortcuts must agree about the visible
+    // pivot. The backend checks the original row again before copying.
+    function canBranch(m) {
+      return !!m?.sid && m.from!=='sys' && !m.recalled && !m.failed && !m.rejected &&
+        !m.branchBlocked && (!m.srvKind || m.srvKind==='text');
+    }
     const branchWrites=new Set();
     async function saveBranch(who, messageId, title, open) {
       const id=convOf[who]?.id;
@@ -1857,7 +1864,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       }
     }
-    inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, saveBranch, reload: function () { return load(); } };
+    inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, canBranch, saveBranch, reload: function () { return load(); } };
     // 親情線的角色（data.familyLock，例如大肥魚）：聊天室頂端好感度的等級名稱用親情版；原本那組的「心動／摯愛」是戀愛向
     var LV_LOVE = inst.LV, LV_KIN = ['初識', '熟悉', '親近', '信任', '依賴', '家人'];
     try {

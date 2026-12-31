@@ -41,6 +41,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
     });
     await __yuwenLocal.flush();
   },{cid,variant,mixed});
+  if (process.env.SEARCH_UPDATES==='1') return (await import('./search-updates.mjs')).verifyUpdates(page,cid,baseline);
   if (process.env.SEARCH_EDITED==='1') return verifyEdits(page,cid,baseline);
   if (['blocked','delivery','offline'].includes(variant)) return verifyFailure(page,cid,variant,baseline);
   if (variant==='stall') return verifyStall(page,cid,baseline);
@@ -117,8 +118,8 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
             throw Error('dense pages not excluded '+JSON.stringify(output));
         }
         await find('四處都在',{kind:'text'});
-        if (raw.searchBlocks && (output.at(-1).pages<4 || output.at(-1).pages>15))
-          throw Error('did not limit worker to possible blocks');
+        if (raw.searchBlocks && (output.at(-1).pages || output.at(-1).direct))
+          throw Error('expected a local search of four ranges');
         const recent=raw.searchBlocks;
         const now=Date.now();
         db.run('INSERT INTO turns(id,conversation_id,created_at) VALUES(?,?,?)','spill_turn',cid,now);

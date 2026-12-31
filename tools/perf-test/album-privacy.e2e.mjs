@@ -86,7 +86,9 @@ try{
         albums.find(a=>a.cover==='locked').n=title;
         await db.saveAlbums(albums);
       }, title);
-      await frame.waitForTimeout(150);
+      // Selection has no context menu. A held release must still toggle
+      // once, including when the album changes while the pointer is down.
+      await frame.waitForTimeout(!cancel && process.env.ALBUM_HOLD==='1' ? 660 : 150);
       const stayed=await original.evaluate(b=>b.isConnected);
       if(cancel)await page.mouse.move(2,2);
       await page.mouse.up();

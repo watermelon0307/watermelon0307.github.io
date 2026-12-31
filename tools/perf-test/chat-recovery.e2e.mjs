@@ -276,6 +276,11 @@ async function verify(mode) {
       assert.equal(values.localCopies,local?1:0);
       return values;
     }
+    if(mode==='branchUI')await page.evaluate(()=>{
+      YWVecMemApp.db.run(`INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,meta)
+        SELECT 'm_rejected','room_1','user','text','這一則被拒收',created_at,? FROM messages WHERE id='read_1_149'`,
+        JSON.stringify({rejected:true}));
+    });
     if(mode==='editFocus'||mode==='branchUI')await page.evaluate(()=>{
       YWVecMemApp.db.run("UPDATE messages SET id='m_read_1_149',sender='user' WHERE id='read_1_149'");
     });

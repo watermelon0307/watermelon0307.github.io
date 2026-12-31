@@ -74,7 +74,7 @@ function yieldForInput() {
 // Only reuse a prepared statement during a single synchronous slice.
 // sql.js can invalidate every statement on export, including an idle save.
 class HistoryPages {
-  constructor(db,conversation) {
+  constructor(db,conversation,known) {
     this.db=db;
     this.conversation=conversation;
     // Read the complete thread in forward index order. Imported histories
@@ -85,6 +85,10 @@ class HistoryPages {
     this.more=true;
     // A dense single-room import can be read in bounded rowid ranges,
     // with no sort or lookup per row. Never walk a large sparse archive.
+    if (known) {
+      this.span={lo:known.lo,hi:known.hi};
+      return;
+    }
     const span=db.get('SELECT (SELECT min(rowid) FROM messages) AS lo,(SELECT max(rowid) FROM messages) AS hi');
     if (span && Number.isSafeInteger(span.lo) && Number.isSafeInteger(span.hi)) {
       const size=span.hi-span.lo+1;
@@ -246,6 +250,7 @@ function rememberBlocks(owner,conversation,directory,range,signal) {
   signal?.addEventListener('abort',release,{once:true});
   owner.searchBlocks={
     release,claim,
+    current:id=>id===conversation && large(owner,id),
     write(sql,values) {
       if (hint.revision+1!==owner.messageRevision || !hint.tail ||
           (!hint.tail.noteWrite(sql,values) && !invalidateBlock(owner,conversation,directory,sql,values))) {
@@ -263,10 +268,37 @@ function excludedPages(directory,needle) {
   return blocks.exclusions(directory,needle);
 }
 
-// For up to two possible ranges let SQLite check the rowids directly. No
-// worker startup or buffer copy is needed. Neither the directory nor the
-// ranges can grant visibility: these hints go through the exact SQL below.
-function nearby(db,conversation,needle) {
+// Three or four disjoint ranges can cost more to hand to a new worker
+// than to verify in short SQLite slices. Never hold a prepared statement
+// across a yield: exporting an idle snapshot can reopen the database.
+async function checkNearby(db,conversation,plan,hint,ranges,expired) {
+  const {signal,where,bindings}=plan;
+  const owner=db.raw, revision=owner.messageRevision;
+  const sql=`SELECT m.rowid AS pos FROM messages m NOT INDEXED LEFT JOIN turns t ON t.id=m.turn_id
+    WHERE m.rowid BETWEEN ? AND ? AND m.conversation_id=? AND ${where.join(" AND ")}`;
+  const ids=[];
+  const started=performance.now();
+  let since=started;
+  for (const {lo,hi} of ranges) {
+    for (let from=lo;from<=hi;from+=128) {
+      if (signal.aborted || expired()) return [];
+      if (revision!==owner.messageRevision || owner.inTx || !hint.tail) return null;
+      const rows=db.all(sql,from,Math.min(hi,from+127),conversation,...bindings);
+      for (const row of rows) ids.push(row.pos);
+      if (performance.now()-since>5) { await yieldForInput(); since=performance.now(); }
+    }
+  }
+  if (signal.aborted || expired()) return [];
+  if (revision!==owner.messageRevision || owner.inTx || !hint.tail) return null;
+  const result=hint.tail.withTail(db,ids);
+  if (result) globalThis.WarmthFluid?.note?.('search-scan',performance.now()-started);
+  return result;
+}
+
+// Neither the directory nor the ranges can grant visibility: these hints
+// go through the exact SQL below, even for appended rows.
+function nearby(db,conversation,plan,expired) {
+  const {needle}=plan;
   const owner=db.raw;
   if (!large(owner,conversation)) return null;
   const directory=largeThreads.get(owner).directory;
@@ -274,15 +306,18 @@ function nearby(db,conversation,needle) {
   owner.searchBlocks?.claim?.();
   const skip=excludedPages(directory,needle);
   if (!skip) return null;
-  const positions=[];
+  const ranges=[];
   for (let i=0;i<skip.length;i++) {
     if (skip[i]) continue;
-    if (positions.length>=1024) return null;
+    if (ranges.length>=4) return null;
     const lo=directory.lo+i*512;
-    const size=Math.min(512,directory.hi-lo+1);
-    for (let j=0;j<size;j++) positions.push(lo+j);
+    ranges.push({lo,hi:Math.min(lo+511,directory.hi)});
   }
-  return largeThreads.get(owner).tail.withTail(db,positions);
+  const hint=largeThreads.get(owner);
+  if (ranges.length>2) return checkNearby(db,conversation,plan,hint,ranges,expired);
+  const positions=[];
+  for (const {lo,hi} of ranges) for (let pos=lo;pos<=hi;pos++) positions.push(pos);
+  return hint.tail.withTail(db,positions);
 }
 
 class SearchTail {
@@ -425,27 +460,23 @@ class ThreadIndex extends SearchTail {
     }
     const started=performance.now(), inflight=[];
     const {messageRevision,chatSearchEpoch}=this.owner;
-    const pages=new HistoryPages(db,this.conversation);
     const small=globalThis.navigator?.deviceMemory<=2 || globalThis.WarmthFluid?.policy?.preload===false;
+    const enabled=!small && !globalThis.document?.hidden;
+    const hint=enabled && large(this.owner,this.conversation) && largeThreads.get(this.owner);
+    const prior=hint?.directory;
+    const skip=prior && this.probe?.scanOnly && excludedPages(prior,this.probe.needle);
+    const pages=new HistoryPages(db,this.conversation,skip && prior);
     let range;
-    if (!small && !globalThis.document?.hidden && pages.span) {
-      const hint=large(this.owner,this.conversation) && largeThreads.get(this.owner);
-      const prior=hint?.directory;
-      if (!prior) this.range=range={...pages.span};
-      // All appended IDs are rechecked by nearby(). For broader searches
-      // with a tail, use the full bounded worker so no new row is skipped.
-      else if (this.probe?.scanOnly && !hint.tail.added.size && !hint.tail.turns.size &&
-          prior.lo===pages.span.lo && prior.hi===pages.span.hi) {
-        const skip=excludedPages(prior,this.probe.needle);
-        if (skip) {
-          pages.start=prior.lo;
-          pages.skip=skip;
-          // Even if every page was ruled out this worker only answers
-          // this request. Never promote it to a complete text index.
-          this.limited=true;
-        }
-      }
-    }
+    if (skip) {
+      // Retained only across known writes. Scan the old span, including
+      // dirtied blocks. Appends (also inserts into gaps) and newly active
+      // turns are independently unioned into the final SQL verification.
+      this.added=new Set(hint.tail.added);
+      this.turns=new Set(hint.tail.turns);
+      pages.start=prior.lo;
+      pages.skip=skip;
+      this.limited=true;
+    } else if (!prior && enabled && pages.span) this.range=range={...pages.span};
     const speculative=!!(this.prepareSignal && range);
     let readBytes=0;
     const target=(small?128:256)*1024;
@@ -710,7 +741,7 @@ export async function findPositions(db, conversation, plan) {
         active.close();
     }
     if (!owner.chatIndex) {
-      const positions=nearby(db,conversation,needle);
+      const positions=nearby(db,conversation,plan,expired);
       if (positions) return positions;
     }
     if (owner.chatIndex?.conversation === conversation) {
@@ -785,7 +816,7 @@ export async function findPositions(db, conversation, plan) {
       // A query may arrive after the picker has dropped its first text
       // page. Reuse the completed directory, even for a multi-range scan.
       if (index.prepared && !owner.chatIndex && !paused(owner) && large(owner,conversation)) {
-        const positions=nearby(db,conversation,needle);
+        const positions=nearby(db,conversation,plan,expired);
         if (positions) return positions;
         try {
           index=owner.chatIndex=new ThreadIndex(db,conversation);
