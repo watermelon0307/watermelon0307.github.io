@@ -108,7 +108,12 @@ node "$D/replay.mjs" eval
 node "$D/evaluate-device.mjs" "$PACK" eval 80
 DEVICE_CALL=1 node "$D/evaluate-device.mjs" "$PACK" eval 80
 node "$D/offline-device.mjs" "$PACK" eval
+DEVICE_RESUME=1 node "$D/evaluate-device.mjs" "$PACK" eval 2
 ```
+
+最後一項只在迴圈位址測試中斷。2026-12-31 的 Linux Chromium 測試將五語模型下載連線分別在 72 和 180 MiB 處切斷。三次請求的起始位元組依序為 0、75,497,472 和 188,743,680。收到完整的 239,233,841 位元組後通過 SHA-256 檢查，關閉測試下載端後華語和日語各一段都有轉錄且語言相符。不同瀏覽器可能仍有少量資料在緩衝。測試用的下載替身會拒絕重頭下載、範圍錯置，以及帶入 Cookie 或來源頁。
+
+續傳只在使用者選擇下載的 Worker 內發生。每個檔案最多補取兩次，要求明確的 HTTP 206 與相符的 Content-Range，不快取半份模型。每份讀取不論是否續傳都必須核對完整大小和雜湊。唯讀快取、測速、通話收音不會因此發出補取請求。
 
 第一個指令將完整朗讀直接送進專用 Worker。一段超過 20 秒的檔案分成兩份，兩份都要正確。第二個指令從通話設定安裝，經過 48 kHz 靜音音訊圖、收音處理、人聲偵測、即時分段辨識與回覆語言路由，也檢查換帳號及移除。最後一個指令使用實際的 Service Worker，停用所有網路後從不同分頁啟動語音模型，驗證粵語轉錄。若要使用 Firefox 或 WebKit，可為前兩項加上 `ASR_FIREFOX=1` 或 `CHECK_WEBKIT=1`。
 

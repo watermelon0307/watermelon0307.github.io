@@ -187,22 +187,43 @@ export async function createModel(ort,model,words) {
 import {cacheName as speechCache,parts as speechParts,key as speechKey,turnFiles,wideFiles,soundFiles} from "./call-pack.mjs";
 const speechFiles={cacheName:speechCache,parts:speechParts,key:speechKey};
 
-export async function checked(response,part,notify){
+// Resume at most twice in this install worker. Cache reads, model
+// warmups and active calls have no resume callback or network fallback.
+// Partial, unverified bytes never reach Cache Storage or the decoder.
+export async function checked(response,part,notify,resume){
   if(!response?.ok||!response.body)throw Error("pack-fetch");
   const bytes=new Uint8Array(part.size);
   let n=0;
-  const reader=response.body.getReader();
-  try {
-    for(;;){
-      const {done,value}=await reader.read();
-      if(done)break;
-      if(n+value.byteLength>bytes.length)throw Error("pack-hash");
-      bytes.set(value,n);
-      n+=value.byteLength;
-      notify?.(n);
+  for(let attempt=0;;attempt++){
+    const start=n,reader=response.body.getReader();
+    let dropped=false;
+    try{
+      for(;;){
+        let chunk;
+        try{chunk=await reader.read();}
+        catch(e){
+          if(!resume||e?.name==="AbortError")throw e;
+          dropped=true;
+          break;
+        }
+        if(chunk.done)break;
+        const {value}=chunk;
+        if(n+value.byteLength>bytes.length)throw Error("pack-hash");
+        bytes.set(value,n);
+        n+=value.byteLength;
+        notify?.(n);
+      }
+    }finally{await reader.cancel().catch(()=>{});}
+    if(!dropped&&n===bytes.length)break;
+    if(!resume||attempt>=2||n<65536||n<=start||n>=bytes.length)
+      throw Error(dropped?"pack-fetch":"pack-hash");
+    response=await resume(n);
+    if(response?.status!==206||!response.body||
+      response.headers.get("Content-Range")!=="bytes "+n+"-"+(part.size-1)+"/"+part.size){
+      await response?.body?.cancel().catch(()=>{});
+      throw Error("pack-fetch");
     }
-  }finally{await reader.cancel().catch(()=>{});}
-  if(n!==bytes.length)throw Error("pack-hash");
+  }
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const hex=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
   if(hex!==part.sha)throw Error("pack-hash");
@@ -275,7 +296,7 @@ async function boot(install,parallel,turn,wide,sound){
   const files={};
   let seen=0,last=0;
   for(const part of parts){
-    let response;
+    let response,download;
     if(install){
       if(part.name==="runtime"){
         for(const other of [speechFiles,turnFiles,wideFiles,soundFiles]){
@@ -284,15 +305,22 @@ async function boot(install,parallel,turn,wide,sound){
           if(response)break;
         }
       }
-      response??=await fetch(part.source,{
-        cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",mode:"cors"
-      });
+      if(!response){
+        download=offset=>{
+          if(offset)postMessage({progress:seen+offset,resuming:true});
+          return fetch(part.source,{
+            cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",mode:"cors",
+            headers:offset?{Range:"bytes="+offset+"-"}:{}
+          });
+        };
+        response=await download(0);
+      }
     }else response=await cache.match(key(part.name));
     if(!response&&!install)throw Error("pack-missing");
     const bytes=await checked(response,part,install?n=>{
       const done=seen+n;
       if(done-last>=1024*1024||n===part.size){postMessage({progress:done});last=done;}
-    }:null);
+    }:null,download);
     if(install)await cache.put(key(part.name),new Response(bytes));
     seen+=part.size;
     files[part.name]=bytes;

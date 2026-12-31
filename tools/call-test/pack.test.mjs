@@ -90,6 +90,50 @@ for(const altered of [payload.slice(1),Uint8Array.of(1,2,3,4,5,6),Uint8Array.of(
   await assert.rejects(checked(new Response(altered),spec),/pack-hash/);
 console.log("PASS device speech language controls, CTC repeats, nonverbal tags, no emotion output, bounded PCM and pack validation.");
 
+// A network cut during a user-requested model transfer may be retried in
+// memory. A cached read never gets this callback. No blind splice on a
+// 200, wrong byte range, altered suffix, zero progress or explicit abort.
+{
+  const n=65536,source=Uint8Array.from({length:n*4},(_,i)=>Math.floor(i/n)+1);
+  const size=source.length,manifest={size,sha:createHash("sha256").update(source).digest("hex")};
+  const head=()=>new Response(source.slice(0,n));
+  const range=(at,body=source.slice(at),a=at)=>new Response(body,{status:206,
+    headers:{"Content-Range":"bytes "+a+"-"+(size-1)+"/"+size}});
+  function dropped(error){
+    let wrote=false;
+    return new Response(new ReadableStream({pull(o){
+      if(wrote)o.error(error);
+      else o.enqueue(source.slice(0,n));
+      wrote=true;
+    }}));
+  }
+  const seen=[],meter=[];
+  const bytes=await checked(dropped(TypeError("offline")),manifest,v=>meter.push(v),async at=>{
+    seen.push(at);
+    return range(at,source.slice(at,at===n?n*2:size));
+  });
+  assert.deepEqual(seen,[n,2*n]);
+  assert.deepEqual(meter,[n,2*n,size]);
+  assert.deepEqual(bytes,source);
+  for(const res of [head(),range(n,source.slice(n),0),new Response("",{status:206}),new Response(null,{status:416})])
+    await assert.rejects(checked(head(),manifest,null,async()=>res),/pack-fetch/);
+  await assert.rejects(checked(head(),manifest,null,async at=>range(at,new Uint8Array(size-at))),/pack-hash/);
+  let attempts=0;
+  await assert.rejects(checked(head(),manifest,null,async at=>{
+    attempts++;return range(at,source.slice(at,at+n));
+  }),/pack-(?:hash|fetch)/);
+  assert.equal(attempts,2);
+  await assert.rejects(checked(head(),manifest,null,async at=>{
+    attempts++;return range(at,new Uint8Array());
+  }),/pack-(?:hash|fetch)/);
+  assert.equal(attempts,3);
+  const never=()=>assert.fail("must not issue a new read");
+  await assert.rejects(checked(dropped(new DOMException("stop","AbortError")),manifest,null,never),{name:"AbortError"});
+  await assert.rejects(checked(new Response(source),{...manifest,sha:"0".repeat(64)},null,never),/pack-hash/);
+  await assert.rejects(checked(new Response(source),{...manifest,size:size-1},null,never),/pack-hash/);
+  await assert.rejects(checked(head(),manifest),/pack-hash/);
+}
+
 const pkg=await import("../../os/call-pack.mjs");
 const desktop={crossOriginIsolated:true,SharedArrayBuffer,WebAssembly,navigator:{hardwareConcurrency:4,deviceMemory:8}};
 assert.equal(pkg.threads(desktop),2);

@@ -225,7 +225,7 @@ export async function install(signal,progress,files=speechFiles,retest=false){
         w.onmessage=({data:m})=>{
           if(m.error)return finish(Error(m.error));
           if(m.ready)return finish(null,m.slow===true);
-          if(m.progress>=0) {arm();progress?.(m.progress,total);}
+          if(m.progress>=0) {arm();progress?.(m.progress,total,m.resuming===true);}
         };
         arm();
         w.postMessage(retest?{open:true,benchmark:true,...variant}:{install:true,...variant});

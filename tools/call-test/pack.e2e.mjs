@@ -177,6 +177,16 @@ try{
       await btn("get").click();
       await page.waitForFunction(k=>workers[k]?.posts.length===1,i);
       assert.deepEqual(await page.evaluate(k=>workers[k].posts,i),[{install:true,[source]:true}]);
+      const bar=page.locator("[data-download="+source+"]");
+      const status=()=>bar.evaluate(e=>e.closest(".wcp-block").previousElementSibling.querySelector("small").textContent);
+      assert.equal(await status(),"0%");
+      await page.evaluate(({i,key})=>{
+        const w=workers[i],{total}=local[key+"Files"];
+        w.onmessage({data:{progress:Math.floor(total*.4),resuming:true}});
+        w.onmessage({data:{progress:Math.ceil(total*.64)}});
+      },{i,key:source});
+      assert.equal(await status(),"續傳 64%");
+      assert.equal(await bar.evaluate(e=>e.value),64);
       if(i===0){
         await btn("cancel").click();
         await btn("get").waitFor();

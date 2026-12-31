@@ -188,13 +188,14 @@
     "pack-hash":"檔案驗證未通過，已取消安裝。",
     "pack-timeout":"裝置或網路回應過久，請稍後再試。"
   };
+  const packPercent=p=>p.done===100?"正在驗證":(p.resumed?"續傳 ":"")+p.done+"%";
   function packPage(v,source="pack") {
     const p=v[source],turn=source==="turn",wide=source==="wide",sound=source==="sound";
     const label=sound?"環境聲過濾包":wide?"語音初判包":turn?"聲音斷句包":"五語辨識包";
     const extra=turn||wide||sound;
     const action=(id,...args)=>button(source+"-"+id,...args);
     const progress=p?.act==="get",installed=p?.ready,failed=p?.error;
-    const heading=!p?"正在檢查":p.act==="retest"?"正在測速":p.act==="remove"?"正在移除":progress?p.done===100?"正在驗證":p.done+"%":
+    const heading=!p?"正在檢查":p.act==="retest"?"正在測速":p.act==="remove"?"正在移除":progress?packPercent(p):
       installed?extra&&p.limited?"暫停使用":"已安裝":sound?"約 30.9 MB":wide?"約 41.5 MB":turn?"約 23.5 MB":"約 254 MB";
     const option=source+"Audio";
     let setting="";
@@ -246,19 +247,20 @@
     if(action==="cancel"){p.ctrl?.abort();return;}
     if(p.act||(action==="remove"||action==="retest")&&v.inCall)return;
     if(!p.api){v[source]=null;return inspectPack(v,source);}
-    p.error="";p.act=action;p.done=0;
+    p.error="";p.act=action;p.done=0;p.resumed=false;
     const ctrl=p.ctrl=new AbortController();
     draw();
     try {
       if(action==="remove")await p.api.remove();
       if(action==="retest")await p.api.retest(ctrl.signal);
-      if(action==="get")await p.api.install(ctrl.signal,(n,total)=>{
+      if(action==="get")await p.api.install(ctrl.signal,(n,total,resuming)=>{
         if(v!==view||!current()){ctrl.abort();return;}
+        if(resuming)p.resumed=true;
         p.done=n===total?100:Math.min(99,Math.floor(n*100/total));
         const bar=panel?.querySelector("[data-download="+source+"]");
         if(!bar)return;
         bar.value=p.done;
-        label(bar.closest(".wcp-block")?.previousElementSibling?.querySelector("small"),p.done===100?"正在驗證":p.done+"%");
+        label(bar.closest(".wcp-block")?.previousElementSibling?.querySelector("small"),packPercent(p));
       });
       p.ready=await p.api.installed();
       p.limited=p.ready&&await p.api.limited();

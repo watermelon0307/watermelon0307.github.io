@@ -45,6 +45,8 @@ if(scene){
   console.log("noise",scene.snr,count);
 }
 const errors=[],downloads=[];
+const interruptDownload=process.env.DEVICE_RESUME==="1";
+const resumes=[],cuts=[72*1024**2,180*1024**2];
 let offline=false,bench;
 if(process.env.CALL_LOCAL_MODEL&&!dialogue)throw Error("Use the synthetic DIALOGUE=1 set");
 const mic=!!dialogue||process.env.DEVICE_CALL==="1";
@@ -79,6 +81,25 @@ const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-
       const id=files.findIndex(f=>"mirror/"+basename(f)===path);
       if(offline||id<0){errors.push("unexpected download");res.writeHead(403).end();return true;}
       assert.equal(req.method,"GET");assert.ok(!req.headers.cookie&&!req.headers.referer);
+      // Drop the two transport connections without completing their
+      // advertised bodies. The browser may still have buffered bytes.
+      if(interruptDownload&&parts[id]===speechFiles[2]){
+        const {size}=parts[id];
+        const start=Number(req.headers.range?.match(/^bytes=(\d+)-$/)?.[1]??0);
+        const previous=cuts[resumes.length-1];
+        if(resumes.length===0){
+          assert.ok(!req.headers.range);
+          downloads.push(parts[id].name);
+        }else assert.ok(start>0&&start<=previous&&previous-start<2*1024**2,"unexpected resume offset");
+        const end=cuts[resumes.length]??size;
+        resumes.push(start);
+        res.writeHead(start?206:200,{"content-type":"application/octet-stream","content-length":size-start,
+          connection:"close",...(start?{"content-range":"bytes "+start+"-"+(size-1)+"/"+size}:{})});
+        const bytes=createReadStream(files[id],{start,end:end-1});
+        res.once("close",()=>bytes.destroy());
+        bytes.pipe(res);return true;
+      }
+      assert.equal(req.headers.range,undefined);
       downloads.push(parts[id].name);
       res.writeHead(200,{"content-type":"application/octet-stream","content-length":parts[id].size});
       createReadStream(files[id]).pipe(res);return true;
@@ -143,6 +164,10 @@ try{
     return Math.round(performance.now()-start);
   });
   assert.deepEqual(downloads,parts.map(p=>p.name));
+  if(interruptDownload){
+    assert.equal(resumes.length,3);
+    console.log("resumed model download",resumes);
+  }
   offline=true;
   if(labels.length&&!mic)await page.addScriptTag({url:base+"/yw-stt.js"});
   await page.evaluate(enableScoring);
