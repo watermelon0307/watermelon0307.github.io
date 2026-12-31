@@ -505,7 +505,10 @@
       &&!ctx.speaking&&!meta.continues&&!p.silent&&!(meta.confidence<.32)) return "complete";
     // The optional acoustic filter can only decline an isolated short turn.
     // Preserve commands, corrections, direct questions and requested answers.
-    if(p.soundAudio&&p.nonverbal&&meta.turnHint?.sound?.noise===true&&!addressed&&
+    // The sound classifier can mistake a clipped syllable for a tone.
+    // Defer to a very strong short word if both decoder cues agree.
+    const clearWord=meta.localModel===true&&s.length<=6&&meta.wordPeak>=.9&&meta.languageConfidence>=.9;
+    if(p.soundAudio&&p.nonverbal&&meta.turnHint?.sound?.noise===true&&!addressed&&!clearWord&&
        !ctx.expectAnswer&&!ctx.afterQuestion&&!meta.continues&&!repair.test(s)&&
        !question.test(s)&&!/[?？؟]/.test(t))return "noise";
     // Very short local chunks can contain only a breath plus a low

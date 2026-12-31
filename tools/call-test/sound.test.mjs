@@ -99,6 +99,11 @@ assert.ok(mock.closed);assert.equal(late.noise,undefined);
 
 const kind=(s,ctx={},p=active,meta={})=>S.decide(s,{turnHint:current,...meta},ctx,p).kind;
 assert.equal(kind("哈囉"),"noise");
+const brief={localModel:true,voicedMs:440,wordPeak:.98,languageConfidence:.96};
+assert.equal(kind("好啊",{},active,brief),"complete");
+assert.equal(kind("嗯",{},active,brief),"thinking");
+for(const drop of [{wordPeak:.42},{languageConfidence:.73},{localModel:false}])
+  assert.equal(kind("好啊",{},active,{...brief,...drop}),"noise");
 for(const [s,ctx,p,meta] of [
   ["哈囉",{},S.defaults],["哈囉",{},{...active,nonverbal:false}],
   ["哈囉",{afterQuestion:true}],["嗯",{expectAnswer:true}],
