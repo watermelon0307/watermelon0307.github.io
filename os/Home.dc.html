@@ -92,6 +92,9 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .hm{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #hmfolder{outline:0;--fd-surface:var(--hglass);-webkit-tap-highlight-color:transparent}
 #hmfolder[aria-hidden=true]{pointer-events:none}
+/* Keep labels and widgets out of the glass even when resource settings
+   disable backdrop filtering. The wallpaper is outside this layer. */
+#hmroot[data-folder-open]{opacity:0}
 #hmfolder :focus-visible{outline:2px solid var(--wk-acc);outline-offset:2px}
 #fdwell{touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #fdwell .app,#fdwell img{-webkit-user-drag:none}
@@ -136,7 +139,7 @@ body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
 #hmfolder>button{transition:opacity var(--wm-folder,.4s),backdrop-filter var(--wm-folder,.35s)!important}
 #hmfolder>div:not(.fd-ghost){transition:opacity var(--wm-folder,.25s),transform var(--wm-folder,.32s) var(--wm-ease,cubic-bezier(.2,.9,.2,1))!important}
 :is(#hmgrid,#hmdock) [data-app]>div{transition:transform var(--wm-folder,.3s) var(--wm-ease,cubic-bezier(.3,1.5,.5,1))!important}
-@media(prefers-reduced-motion:reduce){#hmwidgets,#hmgrid,#hmpar,#hmfolder,#hmfolder>button,#hmfolder>div,:is(#hmgrid,#hmdock) [data-app]>div{transition:none!important}}
+@media(prefers-reduced-motion:reduce){#hmroot,#hmwidgets,#hmgrid,#hmpar,#hmfolder,#hmfolder>button,#hmfolder>div,:is(#hmgrid,#hmdock) [data-app]>div{transition:none!important}}
 .hm a,.hm button{-webkit-user-drag:none;-webkit-touch-callout:none}
 .sw{position:relative;width:51px;height:31px;flex:none;border-radius:16px;transition:background .3s}
 .sw i{position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
@@ -414,7 +417,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
   <div class="hatmo" aria-hidden="true"><i style="--x: 32.8%; --s: 3px; --d: 21.5s; --dl: -1.0s; --dx: 30px; --o: 0.62"></i><i style="--x: 52.9%; --s: 4px; --d: 24.2s; --dl: -22.0s; --dx: -18px; --o: 0.78"></i><i style="--x: 5.6%; --s: 4.5px; --d: 21.9s; --dl: -5.3s; --dx: 16px; --o: 0.87"></i><i style="--x: 42.3%; --s: 2.5px; --d: 36.6s; --dl: -23.1s; --dx: 16px; --o: 0.53"></i><i style="--x: 92.0%; --s: 4.5px; --d: 16.7s; --dl: -3.7s; --dx: 16px; --o: 0.87"></i><i style="--x: 83.6%; --s: 3.5px; --d: 21.9s; --dl: -11.8s; --dx: 16px; --o: 0.7"></i><i style="--x: 31.3%; --s: 3px; --d: 17.4s; --dl: -9.9s; --dx: -18px; --o: 0.62"></i><i style="--x: 37.4%; --s: 2.5px; --d: 29.9s; --dl: -18.5s; --dx: 10px; --o: 0.53"></i><i style="--x: 66.6%; --s: 4.5px; --d: 26.9s; --dl: -12.5s; --dx: 10px; --o: 0.87"></i><i style="--x: 36.4%; --s: 3px; --d: 27.1s; --dl: -18.9s; --dx: -18px; --o: 0.62"></i><i style="--x: 9.8%; --s: 3.5px; --d: 23.4s; --dl: -20.5s; --dx: 24px; --o: 0.7"></i><i style="--x: 44.6%; --s: 2.5px; --d: 22.1s; --dl: -9.2s; --dx: 30px; --o: 0.53"></i><i style="--x: 34.5%; --s: 5px; --d: 21.9s; --dl: -21.1s; --dx: -26px; --o: 0.95"></i><i style="--x: 74.6%; --s: 4px; --d: 20.8s; --dl: -7.3s; --dx: 10px; --o: 0.78"></i><i style="--x: 57.1%; --s: 5px; --d: 17.0s; --dl: -1.6s; --dx: -12px; --o: 0.95"></i><i style="--x: 47.0%; --s: 2.5px; --d: 21.1s; --dl: -14.8s; --dx: 24px; --o: 0.53"></i><i style="--x: 56.9%; --s: 5px; --d: 20.0s; --dl: -7.7s; --dx: 24px; --o: 0.95"></i><i style="--x: 35.0%; --s: 5px; --d: 21.0s; --dl: -12.8s; --dx: 10px; --o: 0.95"></i></div>
 
   <a id="csgo" class="csgo" href="{{csGoHref}}" tabindex="-1" aria-hidden="true">前往</a>
-  <div id="hmroot" class="hm" data-edit="{{eb.active}}" inert="{{fo.behind}}" sc-camel-on-context-menu="{{appContext}}" sc-camel-on-pointer-down="{{hpd}}" sc-camel-on-pointer-move="{{hpm}}" sc-camel-on-pointer-up="{{hpu}}" sc-camel-on-pointer-cancel="{{hpu}}" sc-camel-on-lost-pointer-capture="{{hlost}}" style="position: absolute; inset: 0; z-index: 0; transform: translateY({{lift}}px); transition: transform .45s cubic-bezier(.2,.9,.2,1)">
+  <div id="hmroot" class="hm" data-folder-open="{{fo.behind}}" data-edit="{{eb.active}}" inert="{{fo.behind}}" sc-camel-on-context-menu="{{appContext}}" sc-camel-on-pointer-down="{{hpd}}" sc-camel-on-pointer-move="{{hpm}}" sc-camel-on-pointer-up="{{hpu}}" sc-camel-on-pointer-cancel="{{hpu}}" sc-camel-on-lost-pointer-capture="{{hlost}}" style="position: absolute; inset: 0; z-index: 0; transform: translateY({{lift}}px); transition: transform .45s cubic-bezier(.2,.9,.2,1), opacity var(--wm-press,.12s)">
     <div id="hmwidgets" style="position: absolute; left: 0; top: 0; width: 390px; height: 680px; transform: translateX({{stripX}}px)">
       <sc-for list="{{csPg}}" as="cpg" hint-placeholder-count="0"><div class="cspg" style="left: {{cpg.x}}px">
         <i class="cspgbg" style="background: {{cpg.bg}}"></i>
@@ -2168,6 +2171,13 @@ class Component extends DCLogic {
       if (this.csHomeBoard()) this.setState({csNow:Date.now()});
       if (this._widgetDirty) this._readWidgets();
     };
+    // A fitted desktop may have wallpaper gutters beyond the dialog.
+    this._folderOutside=e=>{
+      if(!this.state.fo || this.g || this.state.dr || e.defaultPrevented)return;
+      const modal=document.getElementById('hmfolder');
+      if(modal && e.target!==modal && e.target.contains?.(modal) && this.homeVisible())this.closeFolder();
+    };
+    document.addEventListener('click',this._folderOutside);
     this._cancelHomePointer = e => {
       if (e.type==='visibilitychange' && !document.hidden) return;
       if (e.type==='keydown' && e.key!=='Escape') return;
@@ -2399,6 +2409,7 @@ class Component extends DCLogic {
     clearTimeout(this._sideT); window.removeEventListener('resize', this._side); document.removeEventListener('wos:mounted', this._side);
     if (this._widgetEvents) this._widgetEvents.forEach(ev => document.removeEventListener(ev,this._resumeWidgets));
     this.cancelHomePointer(true);
+    document.removeEventListener('click',this._folderOutside);
     this._homeStopEvents?.forEach(ev=>document.removeEventListener(ev,this._cancelHomePointer,true));
     window.removeEventListener('pagehide',this._cancelHomePointer);
     window.removeEventListener('blur',this._cancelHomePointer);

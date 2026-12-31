@@ -17,6 +17,7 @@ export async function verifyFolders(ctx) {
     await home().locator('[data-app="'+fid+'"] .app').click();
     await wait(()=>!!WOS.instance().state.fo && !!WOS.instance().pressFolder);
     await settled();
+    await wait(()=>getComputedStyle(document.getElementById('hmroot')).opacity==='0');
     assert.equal(await home().locator('.ywhc.on:visible').count(),0,'no onboarding hint on the folder');
   };
   const within=()=>home().locator('#hmfolder');
@@ -40,6 +41,16 @@ export async function verifyFolders(ctx) {
   await wait(()=>window.YWHomeChat?.shown());
   assert.deepEqual((await snapshot()).F[fid].apps,apps);
   await deck();
+  // In wide mode the fitted desktop leaves clickable wallpaper outside the dialog.
+  const bounds=await box('#hmfolder');
+  if (bounds.x>10) {
+    for (const x of [bounds.x/2,bounds.x+bounds.width+bounds.x/2]) {
+      const edge={x,y:bounds.y+bounds.height*.4};
+      await input('Start',edge);await input('End',edge);
+      await wait(()=>!WOS.instance().state.fo && getComputedStyle(document.getElementById('hmroot')).opacity==='1');
+      await deck();
+    }
+  }
   assert.deepEqual(await rows(),apps.slice(0,9));
   await click('資料夾下一頁');assert.deepEqual(await rows(),apps.slice(9));
   assert.equal(await within().getByRole('button',{name:'資料夾下一頁'}).isDisabled(),true);
@@ -91,6 +102,7 @@ export async function verifyFolders(ctx) {
   const moved=await snapshot();
   assert.deepEqual(moved.F[fid].apps,ordered.slice(1));
   assert.ok(moved.L.pages.flat().includes(ordered[0]));
+  assert.equal(await home().locator('#hmroot').evaluate(el=>getComputedStyle(el).opacity),'1');
   assert.deepEqual(initial,all(moved));
   const anchor=await point(fid);
   await hold(anchor,true);await input('End',anchor);
