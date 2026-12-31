@@ -582,8 +582,14 @@
   }
   const otherCall = () => { try { return !!TOP.YWCall?.state?.id; } catch { return false; } };
   function begin(call) {
-    if (!canOpen(G) || G.id!==call.conv) return;
-    if (otherCall()) return toast('你正在另一通電話裡，先掛斷再打。');
+    if (!canOpen(G) || G.id!==call.conv) {
+      if (C!==call) call.sense.close();
+      return;
+    }
+    if (otherCall()) {
+      if (C!==call) call.sense.close();
+      return toast('你正在另一通電話裡，先掛斷再打。');
+    }
     C = call; C.phase = 'live'; C.since = Date.now();C.sense.configure();
     try { TOP.YWVoiceOut?.unlock?.(); } catch { /* 下一次點擊再試 */ }
     TOP.WarmthOST?.duck?.('groupcall', true, 0);
@@ -732,12 +738,12 @@
     } catch { /* 逐字稿晚一點在群聊裡看得到 */ }
     if (C!==held || retired) return;
     if (read(OPEN)?.id!==held.id) {
-      C=null;
+      C.sense.close(); C=null;
       if (visible) return load();
       return;
     }
     if (left.ending) {
-      C=null; STATE='over';
+      held.sense.close(); C=null; STATE='over';
       lastCall={room:G,call:held,receipt:left};
       return saveCard();
     }
@@ -961,15 +967,18 @@
     const want=target(), refresh=parked || want && want!==G?.id;
     parked=false;
     if (C?.phase==='held' && C.kept && (read(OPEN)?.id!==C.id || refresh && want!==G?.id)) {
-      C=null;
+      C.sense.close(); C=null;
       return load();
     }
     if (!C && (STATE==='loading' || refresh)) load();
   });
-  const suspend=()=>{cancelStart();cancelRead();pause();};
+  const suspend=event=>{
+    cancelStart();cancelRead();pause();
+    if (C && event?.type==='wos:discard') { C.sense.close(); C=null; }
+  };
   for (const type of ['pagehide','wos:park','wos:discard']) window.addEventListener(type,()=>{
     parked=type==='wos:park';
-    suspend();
+    suspend({type});
   });
   document.addEventListener('wos:discard',suspend);
   W.onOwnerChange(() => {
