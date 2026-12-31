@@ -269,8 +269,12 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     await frame.locator('[data-app="'+fid+'"] .app').click();
     await wait(()=>!!WOS.instance().pressFolder);
     assert.equal(await hint().count(),0,'folder hint stays dismissed after a reload');
+    // Check before waiting for the animation. Delaying this keystroke can
+    // hide a first-frame focus failure on mobile and fall back to the body.
+    assert.equal(await frame.evaluate(()=>document.activeElement?.id),'hmfolder');
     await frame.locator('[data-fd-id=mood] .app').press('Shift+ArrowUp');
     await wait(()=>WOS.instance().state.F[WOS.instance().state.fo]?.apps.length===2);
+    assert.equal(await frame.evaluate(()=>document.activeElement?.closest('[data-fd-id]')?.dataset.fdId),'forum');
     // Leave a two-app folder by just a few pixels. The other icon
     // replaces the folder, with no need for a second edit operation.
     await frame.locator('#fdwell').evaluate(async el=>{

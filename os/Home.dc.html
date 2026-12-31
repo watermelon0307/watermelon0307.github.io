@@ -136,6 +136,9 @@ body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
 @media(prefers-reduced-motion:reduce){#hmroot [data-hm-lift]{scale:1;transition:none!important}}
 #hmwidgets,#hmgrid,#hmpar{transition:transform var(--wm-page,.46s) var(--swipe-ease,var(--wm-ease,cubic-bezier(.2,.9,.2,1)))}
 #hmfolder{transition-duration:var(--wm-folder,.45s)!important}
+/* Focus must land on the opening frame. Only defer visibility when closing.
+   The backdrop and content keep their own opacity and transform transitions. */
+#hmfolder[aria-hidden=false]{transition-duration:0s!important}
 #hmfolder>button{transition:opacity var(--wm-folder,.4s),backdrop-filter var(--wm-folder,.35s)!important}
 #hmfolder>div:not(.fd-ghost){transition:opacity var(--wm-folder,.25s),transform var(--wm-folder,.32s) var(--wm-ease,cubic-bezier(.2,.9,.2,1))!important}
 :is(#hmgrid,#hmdock) [data-app]>div{transition:transform var(--wm-folder,.3s) var(--wm-ease,cubic-bezier(.3,1.5,.5,1))!important}
@@ -3182,13 +3185,15 @@ class Component extends DCLogic {
       if(action==='rename') el?.select();
     });
   }
+  focusShortcut(id,inside=false) {
+    const icons=document.querySelectorAll(inside?'#fdwell [data-fd-id]':'#hmroot [data-app]');
+    Array.from(icons).find(el=>el.dataset[inside?'fdId':'app']===id)?.querySelector('.app')?.focus({preventScroll:true});
+  }
   fdPageTo(p,focusId) {
     const f=this.state.F[this.state.fo];
     if(!f) return;
     this.setState({foP:this.fdPage(f,p)},()=>{
-      if(!focusId) return;
-      const items=document.querySelectorAll('#fdwell [data-fd-id]');
-      Array.from(items).find(el=>el.dataset.fdId===focusId)?.querySelector('.app')?.focus({preventScroll:true});
+      if(focusId) this.focusShortcut(focusId,true);
     });
   }
   fdOrder(id,to) {
@@ -3249,8 +3254,7 @@ class Component extends DCLogic {
       }
     }
     this.setState({F,fo:null,foStyle:false},()=>{
-      const icons=document.querySelectorAll('#hmroot [data-app]');
-      Array.from(icons).find(el=>el.dataset.app===fid)?.querySelector('.app')?.focus({preventScroll:true});
+      this.focusShortcut(fid);
     });
   }
   dissolveFolder(fid) {
@@ -3295,7 +3299,13 @@ class Component extends DCLogic {
     pages[p].push(id);
     if(at) this.lastPos[id]=this.xy(at,s.L);
     const L=this.trim(this.norm({pages,dock:cut.L.dock}));
-    this.setState({L,F,fo:closed?null:fid,foP:closed?0:this.fdPage(F[fid],s.foP),page:Math.min(p,L.pages.length-1)});
+    // Shift+Up removes the focused node. Stay at its slot, or on the
+    // remaining shortcut at the folder's location when the pair dissolves.
+    const from=s.F[fid].apps;
+    const next=closed?from.find(key=>key!==id):F[fid].apps[Math.min(from.indexOf(id),F[fid].apps.length-1)];
+    this.setState({L,F,fo:closed?null:fid,foP:closed?0:this.fdPage(F[fid],s.foP),page:Math.min(p,L.pages.length-1)},()=>{
+      if(this.state.fo===(closed?null:fid)) this.focusShortcut(next,!closed);
+    });
     this.saveLay(L,F);
     this.flash(closed?'資料夾只剩一個 App，已經解散':'已把「'+this.A[id].n+'」移到主畫面');
   }
