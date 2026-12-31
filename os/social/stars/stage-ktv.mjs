@@ -115,7 +115,10 @@ export function karaoke({ sheet, close, valid }, mixer) {
     const alternate = track?.part === 'alternate';
     const myTurn = target && target.bar % 2 === 0;
     const cue = alternate ? (myTurn ? '換你唱 · ' : '聽導唱 · ') : '';
-    const label = target ? cue + '第 ' + target.bar + ' 小節　' + target.beat + ' 拍 · ' + target.label : line?.text;
+    const syllable = target && track.cues?.[target.index];
+    const label = target
+      ? cue + '第 ' + target.bar + ' 小節　' + target.beat + ' 拍 · ' + target.label + (syllable ? ' ' + syllable : '')
+      : line?.text;
     lyric.textContent = playing ? label || '♪' : result || '';
     lyric.hidden = !lyric.textContent;
     updateMeter(alternate && !myTurn ? null : target);
@@ -489,6 +492,7 @@ export function karaoke({ sheet, close, valid }, mixer) {
           part,
           prefs: data.prefs,
           duration: data.timeline.total,
+          cues: data.timeline.events.map((event) => event.cue),
           score: data.score,
           blob: new Blob([data.wav], { type: 'audio/wav' }),
         };

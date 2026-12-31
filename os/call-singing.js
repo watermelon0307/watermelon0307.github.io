@@ -13,6 +13,16 @@
   const languages={"":"跟隨回覆","zh-TW":"台灣華語","zh-CN":"普通話","ja-JP":"日語","ko-KR":"韓語","en-US":"英語",
     "yue-HK":"粵語","nan-TW":"台語","es-ES":"西班牙語","fr-FR":"法語","de-DE":"德語"};
   const colors={nasal:"嗯 · 鼻音",round:"嗚 · 圓唇",open:"啊 · 開口"};
+  // IDs are stable across saved scores, worker versions and KTV. A sharp
+  // inherits the fixed-do syllable of the natural note on the same staff line.
+  const syllables=Object.freeze(["跟隨音色","啊 · a","咿 · i","嗚 · u","欸 · e","喔 · o",
+    "啦 · la","咪 · mi","呢 · ne","哆 · do","唻 · re","發 · fa","嗦 · so","西 · si",
+    "噠 · ta","嚕 · lu","哪 · na","固定唱名"]);
+  function cue(n,lane,shift=0) {
+    const id=n.syllables?.[lane]||0;
+    if(id===17)return "哆哆唻唻咪發發嗦嗦啦啦西"[(n[parts[lane][0]]+shift)%12];
+    return id?syllables[id]?.[0]||"":"";
+  }
   const styles={natural:"自然",soft:"柔和",bright:"活潑",ballad:"抒情",bold:"有力"};
   const genres={pop:"流行",jpop:"J-POP",folk:"民謠",acoustic:"木吉他",piano:"鋼琴",rock:"搖滾",electronic:"電子",jazz:"爵士",lofi:"Lo-fi"};
   const defaults=Object.freeze({
@@ -150,6 +160,21 @@
         if(!Number.isInteger(value)||value<1||value>127||unit.levels?.[lane]===value)return false;
         unit.levels=[...(unit.levels||[unit.strength,unit.strength,unit.strength])];
         unit.levels[lane]=value;break;
+      case "syllable":
+      case "scale": {
+        if(lane!==0&&lane!==1)return false;
+        const auto=action==="scale",id=auto?17:value;
+        if(!Number.isInteger(id)||id<0||id>=syllables.length)return false;
+        const targets=auto?list:[unit];
+        if(targets.every(n=>(n.syllables?.[lane]??0)===id))return false;
+        for(const n of targets) {
+          const pair=[...(n.syllables||[0,0])];
+          pair[lane]=id;
+          if(pair[0]||pair[1])n.syllables=pair;
+          else delete n.syllables;
+        }
+        break;
+      }
       case "split": {
         if(unit.duration<2||list.length>=32)return false;
         const length=Math.ceil(unit.duration/2);
@@ -283,5 +308,5 @@
     return true;
   }
   window.WarmthSinging=Object.freeze({settings,save,validate,defaults,styles,modes,languages,genres,colors,
-    intent,request,voiceStyle,adjust,perform,download,audition,parts,muted,audible,edit});
+    intent,request,voiceStyle,adjust,perform,download,audition,parts,muted,audible,edit,syllables,cue});
 })();

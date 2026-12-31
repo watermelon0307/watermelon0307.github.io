@@ -145,3 +145,42 @@ for(const [color,cue] of [["nasal","嗯"],["round","嗚"],["open","啊"]]) {
 assert.equal(colors.size,3);
 assert.equal(S.validate({humColor:"__proto__",harmonyColor:"../file"}).humColor,"nasal");
 console.log("✓ Distinct vowel spectra, stable fundamental and unchanged MIDI.");
+
+const practice=structuredClone(normal.score);
+assert.equal(S.edit(practice,0,2,"syllable",12),false);
+assert.equal(S.edit(practice,0,0,"syllable",18),false);
+assert.equal(S.edit(practice,0,0,"syllable","do"),false);
+assert.ok(S.edit(practice,0,0,"scale"));
+assert.ok(!S.edit(practice,0,0,"scale"));
+const fixed=render({...base,shift:-5},practice);
+const cues=fixed.timeline.events.map(event=>event.cue).join("");
+assert.equal(cues,practice.notes.map(n=>S.cue(n,0,-5)).join(""));
+assert.notEqual(cues,practice.notes.map(n=>S.cue(n,0,0)).join(""));
+assert.equal(fixed.timeline.lines.map(line=>line.text).join(""),cues);
+assert.equal(Buffer.from(fixed.midi).toString("hex").match(/ff0502/g)?.length,practice.notes.length);
+const onCue=render({...base,shift:-5,alternate:true},practice);
+assert.equal(onCue.timeline.events.map(event=>event.cue).join(""),cues);
+const long=practice.notes.findIndex(n=>n.duration>1);
+S.edit(practice,long,0,"split");
+S.edit(practice,long+1,0,"syllable",3);
+assert.equal(practice.notes[long].syllables[0],17);
+assert.equal(practice.notes[long+1].syllables[0],3);
+while(practice.notes.length<32) S.edit(practice,practice.notes.findIndex(x=>x.duration>1),0,"split");
+const expected=["a","i","u","e","o","la","mi","ne","do","re","fa","so","si","ta","lu","na"];
+practice.notes.forEach((n,i)=>{
+  S.edit(practice,i,0,"syllable",1+i%16);
+  S.edit(practice,i,1,"syllable",16-i%16);
+});
+const sung=render({...base,harmony:63},practice);
+assert.equal(sung.timeline.events.map(e=>e.cue).join(""),"啊咿嗚欸喔啦咪呢哆唻發嗦西噠嚕哪".repeat(2));
+assert.deepEqual(sung.timeline.events.map(e=>e.cue),sung.timeline.events.map((_,i)=>S.cue(practice.notes[i],0)));
+const bytes=Buffer.from(sung.midi);
+for (const sound of expected) for(const channel of [0,1]) {
+  assert.ok(bytes.includes(Buffer.from([255,5,sound.length,...Buffer.from(sound),0,144+channel])));
+}
+assert.notDeepEqual(sung.wav,render({...base,harmony:63},{...practice,notes:practice.notes.map(n=>({...n,syllables:[0,0]}))}).wav);
+for(const invalid of [[0],[0,0,0],[1.2,4],[0,"noise"],["a","e"],[18,0],Array(2)]) {
+  practice.notes[0].syllables=invalid;
+  assert.throws(()=>render({},practice),/syllable/);
+}
+console.log("✓ Independent phonemes, shared beat clock, transposed solfège, call-and-response cues and MIDI lyrics.");

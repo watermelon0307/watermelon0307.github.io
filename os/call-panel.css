@@ -181,6 +181,13 @@ dialog.wcp .wcp-roll{position:relative;padding-top:19px;--tick:max(32px, min(6vw
 dialog.wcp .wcp-roll button{flex:0 0 calc(var(--ticks)*var(--tick));background-image:linear-gradient(to top,var(--rule) 1px,transparent 1px),linear-gradient(to right,var(--rule) 1px,transparent 1px);background-size:100% 20%,var(--tick) 100%;background-position:0 0,-1px 0}
 dialog.wcp .wcp-roll button i{left:2px;width:calc(100% - 4px)}
 dialog.wcp .wcp-roll button span{position:absolute;top:-18px;left:4px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--primary)}
+dialog.wcp .wcp-roll.with-cues{padding-bottom:23px}
+dialog.wcp .wcp-roll button b{position:absolute;bottom:-21px;left:0;width:100%;text-align:center;font-size:13px;color:var(--mute)}
+dialog.wcp .wcp-roll button:is([aria-pressed=true],[aria-current=step]) b{color:var(--primary);font-weight:650}
+dialog.wcp .wcp-phoneme,dialog.wcp .wcp-phoneme label{display:flex;gap:8px;align-items:center;white-space:nowrap}
+dialog.wcp .wcp-phoneme label,dialog.wcp .wcp-phoneme select{flex:1;min-width:0}
+dialog.wcp .wcp-phoneme button{min-height:42px;border-radius:12px;padding:0 10px;color:var(--primary);background:var(--select);font-size:14px}
+dialog.wcp .wcp-phoneme :is(button,select):disabled{opacity:.55}
 dialog.wcp .wcp-roll button[aria-current=step] i{background:var(--primary);box-shadow:0 0 0 3px var(--select)}
 dialog.wcp .wcp-roll button[aria-current=step]::after{content:"";position:absolute;left:var(--at);width:2px;top:0;bottom:0;border-radius:1px;background:var(--primary);pointer-events:none}
 @media(prefers-reduced-motion:reduce){dialog.wcp .wcp-roll button[aria-current=step]::after{left:1px}}

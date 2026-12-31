@@ -669,7 +669,8 @@
           if(!songOwner()||!allowed(s))return finish(null);
           const notes=s.score.notes.map(n=>({
             tick:n.tick,duration:n.duration,pitch:n.pitch,lower:n.lower,bass:n.bass,
-            strength:n.strength,rests:n.rests,levels:n.levels?.slice(0,3)
+            strength:n.strength,rests:n.rests,levels:n.levels?.slice(0,3),
+            syllables:Array.isArray(n.syllables)?[0,1].map(i=>Number.isInteger(n.syllables[i])?n.syllables[i]:0):undefined
           }));
           const prefs={};
           for(const k of ['bpm','shift','singStyle','lead','backing','harmony','vibrato','breath','feeling','room','humColor','harmonyColor'])

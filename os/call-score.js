@@ -39,6 +39,15 @@
     }
     return {seed,notes:score};
   }
+  // Original practice syllables only. Never evaluate or send arbitrary
+  // text from a score. A value of 17 follows the transposed MIDI key.
+  const symbols="·啊咿嗚欸喔啦咪呢哆唻發嗦西噠嚕哪";
+  const phones=["","a","i","u","e","o","la","mi","ne","do","re","fa","so","si","ta","lu","na"];
+  const fixedDo=[9,9,10,10,7,11,11,12,12,6,6,13];
+  function syllableId(n,i,key) {
+    const id=n.syllables?.[i];
+    return id===17?fixedDo[key%12]:id||0;
+  }
   function validate(score) {
     let at=0;
     if (!Array.isArray(score.notes)||score.notes.length>32||!Number.isInteger(score.seed)) throw Error("score");
@@ -50,6 +59,8 @@
       if(n.rests!=null&&(!Number.isInteger(n.rests)||n.rests<0||n.rests>7))throw Error("rest");
       if(n.levels!=null&&(!Array.isArray(n.levels)||n.levels.length!==3||
         !n.levels.every(x=>Number.isInteger(x)&&x>=1&&x<=127)))throw Error("level");
+      if(n.syllables!=null&&(!Array.isArray(n.syllables)||n.syllables.length!==2||
+        ![n.syllables[0],n.syllables[1]].every(x=>Number.isInteger(x)&&x>=0&&x<=17)))throw Error("syllable");
       at+=n.duration;
     }
     if (at!==32) throw Error("length");
@@ -64,12 +75,16 @@
       const dur=n.duration*tick-Math.min(tick*.42,breath?.126:.014);
       if(!lines[bar]) lines[bar]={start,text:"",end:0};
       const line=lines[bar];
-      events.push({line:bar,k:line.text.length,start,dur});
-      line.text+=(answer||n.rests&1||!n.strength||!p.lead)?"·":syllable||(line.text.length?"唔":"嗯");line.end=start+dur;
+      const id=syllableId(n,0,n.pitch+p.shift);
+      const cue=id&&!(n.rests&1)&&n.strength?symbols[id]:"";
+      events.push({line:bar,k:line.text.length,start,dur,cue});
+      line.text+=(answer||n.rests&1||!n.strength||!p.lead)?"·":cue||syllable||(line.text.length?"唔":"嗯");
+      line.end=start+dur;
       const add=(i,pitch,level,offset=0)=>{
         if(!level||n.rests&(1<<i)||!n.strength)return;
         const key=pitch+p.shift;
-        voices[i].push({key,start:start+offset,dur:Math.max(.07,dur-offset),
+        const phone=i===2?"":phones[syllableId(n,i,key)];
+        voices[i].push({key,phone,start:start+offset,dur:Math.max(.07,dur-offset),
           tick:n.tick,held:n.duration,f:frequency(key),vel:limit(Math.round(level*(n.levels?.[i]??n.strength)/100),1,127)});
       };
       if(!answer) {
@@ -83,7 +98,14 @@
   // Additive source/filter hum. Interpolate from a closed nasal onset
   // into a vowel's resonances. No sample, pitch trace, voiceprint or
   // singer is loaded. Limit the upper partial for glide and vibrato.
-  function resonances(from,to,color,channel) {
+  // Approximate vowel formants in Hz. Keep a pitched fundamental, including
+  // where a high register leaves few harmonics under the first formant.
+  const vowels={
+    a:[790,1230,2780],i:[300,2250,3000],u:[345,785,2310],
+    e:[490,1920,2580],o:[500,905,2490]
+  };
+  function resonances(from,to,color,channel,phone) {
+    const peaks=phone&&vowels[phone.at(-1)];
     const count=limit(Math.floor(10400/Math.max(from,to)),1,14);
     const closed=new Float32Array(count+1),change=new Float32Array(count+1);
     const scale=channel===1?.94:1.03;
@@ -96,12 +118,13 @@
       // A notch over the low oral cavity and a broad upper nasal peak.
       const nasal=(.42+1.1*bell(f,295,100)+1.3*bell(f,1130,196)+.84*bell(f,2440,233))*
         (1-.69*bell(f,675,160));
-      const open=color==="open"?.55+2.25*bell(f,765,141)+1.88*bell(f,1280,135)+1.35*bell(f,2770,181):
+      const open=peaks ? .35+2.52*bell(f,peaks[0],118)+3.62*bell(f,peaks[1],146)+2.21*bell(f,peaks[2],184):
+        color==="open"?.55+2.25*bell(f,765,141)+1.88*bell(f,1280,135)+1.35*bell(f,2770,181):
         color==="round"?.52+1.83*bell(f,385,116)+1.94*bell(f,890,154)+.85*bell(f,2350,196):
         .45+1.4*bell(f,336,110)+1.36*bell(f,1050,180)+.76*bell(f,2450,213);
       // Avoid an octave jump when the second harmonic happens to land
       // right on a vowel peak, particularly on transposed high notes.
-      const ceiling=(color==="open"?.55:.33)*(2/h);
+      const ceiling=(peaks ? .61 : color==="open"?.55:.33)*(2/h);
       const gain=Math.min(ceiling,tone*open);
       closed[h]=Math.min(ceiling,tone*nasal);
       change[h]=gain-closed[h];
@@ -124,8 +147,13 @@
       const legato=n.start-lastEnd<.08;
       const from=legato&&lastPitch?lastPitch:target*.975;
       lastEnd=n.start+n.dur;
-      const tract=!pad&&resonances(from,target,color,channel);
-      const attack=legato?.016:.037;
+      const tract=!pad&&resonances(from,target,color,channel,n.phone);
+      // Consonants occupy a fraction of this note's time, never adding
+      // latency or drifting relative to the other parts, lyrics or MIDI.
+      const onset=n.phone.length>1?n.phone[0]:"";
+      const edge=onset?Math.min(n.dur*.28,({l:.034,m:.064,n:.052,d:.023,r:.017,f:.072,s:.081,t:.038})[onset]):0;
+      const fricative=onset==="s"||onset==="f",plosive=onset==="t"||onset==="d";
+      const attack=(fricative||plosive) ? .005 : legato?.016:.037;
       const gain=(pad?.21:channel?.31:.47)*n.vel/100;
       const motion=rand()*tau;
       for(let i=a;i<b;i++) {
@@ -140,7 +168,8 @@
           f*=1+extent*fade((t-.041)/.168)*Math.sin(tau*speed*t+motion);
           phase+=tau*f/rate;
           const s=Math.sin(phase),c=2*Math.cos(phase);
-          const open=fade(t/(legato?.052:.105))*fade((1-x)*5);
+          const open=n.phone?fade((t-edge*.56)/(edge?.037:.022))*fade((1-x)*8):
+            fade(t/(legato?.052:.105))*fade((1-x)*5);
           let prev=0,current=s,harmonic=0;
           // sin(k*t) = 2*cos(t)*sin((k-1)*t) - sin((k-2)*t)
           for(let h=2;h<=tract.count;h++) {
@@ -148,12 +177,23 @@
             harmonic+=next*(tract.closed[h]+open*tract.change[h]);
             prev=current;current=next;
           }
-          noise+=.39*((2*rand()-1)-noise);
+          const white=2*rand()-1;
+          noise+=.39*(white-noise);
           airLow+=.18*(noise-airLow);
           const bright=tone*(.75+.24*open-.16*x);
           const airFlow=air*(noise-airLow)*(.082+(legato?.15:.56)*Math.exp(-t*17));
           body=((s+bright*harmonic)*tract.gain+airFlow)*
             (1+expression*(.17*Math.sin(Math.PI*x)-.19*x));
+          if(edge&&t<edge) {
+            const u=t/edge;
+            if(fricative||plosive) {
+              const hiss=onset==="s"?(white-noise)*.48:onset==="f"?(noise-airLow)*.53:
+                (white-noise)*(onset==="d"?.34:.61)*Math.exp(-u*4.5);
+              const transition=fade((u-.45)/.55);
+              body=hiss*(1-transition)+body*transition;
+            } else if(onset==="r") body*=1-.86*Math.sin(Math.PI*u)**2;
+            else body*=1-(onset==="m"?.64:onset==="n"?.47:.27)*(1-fade(u));
+          }
         }
         mix[i]+=envelope*gain*body;
       }
@@ -197,7 +237,9 @@
       let prev=0;
       for(const note of part) {
         const start=note.tick*240,duration=Math.max(1,Math.round(note.dur*bpm*8));
-        bytes.push(...time(start-prev),144+c,note.key,note.vel,...time(duration),128+c,note.key,0);
+        bytes.push(...time(start-prev));
+        if(note.phone)bytes.push(255,5,note.phone.length,...text(note.phone),0);
+        bytes.push(144+c,note.key,note.vel,...time(duration),128+c,note.key,0);
         prev=start+duration;
       }
       write(bytes,32*240-prev);
@@ -205,7 +247,7 @@
     return Uint8Array.from(out).buffer;
   }
   self.onmessage=({data:{seed,score,prefs}})=>{
-    if (!(prefs.bpm>=55&&prefs.bpm<=175&&Math.abs(prefs.shift)<=12)) throw Error("range");
+    if (!(prefs.bpm>=55&&prefs.bpm<=175&&Number.isInteger(prefs.shift)&&Math.abs(prefs.shift)<=12)) throw Error("range");
     score=score||compose(seed,prefs);
     validate(score);
     const {voices,timeline}=arrange(score,prefs);

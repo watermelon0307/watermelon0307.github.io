@@ -92,14 +92,18 @@ export async function exercise(p,shot) {
   await click('button[data-lane="1"]');
   await click('button[data-note="1"]');
   await click('button[data-step="-1"]');
+  await p.locator("select[data-syllable]").selectOption("7");
+  assert.equal(await p.locator('[data-note="1"] b').textContent(),"咪");
   await p.locator('input[data-velocity]').evaluate(x=>{
     x.value="55";
     x.dispatchEvent(new Event("change",{bubbles:true}));
   });
   await click('button[data-grid="rest"]');
   await p.waitForSelector('button.rest[aria-pressed=true]',{timeout:2100});
+  assert.ok(await p.locator("[data-syllable]").isDisabled());
   await click('button[data-grid="undo"]');
   await click('button[data-lane="2"]');
+  assert.equal(await p.locator("[data-syllable]").count(),0);
   await click('button[data-grid="rest"]');
   await click('button[data-lane="0"]');
   await click('button[data-note="0"]');
@@ -111,6 +115,12 @@ export async function exercise(p,shot) {
   await click('button[data-grid="undo"]');
   await click('button[data-grid="undo"]');
   await click("button[data-step='1']");
+  await click('button[data-grid="scale"]');
+  assert.equal(await p.locator(".wcp-roll b").count(),count);
+  assert.equal(await p.locator("[data-syllable]").inputValue(),"17");
+  await click('button[data-grid="undo"]');
+  assert.equal(await p.locator(".wcp-roll b").count(),0);
+  await click('button[data-grid="scale"]');
   await p.locator('.wcp-audition').evaluate(el=>el.scrollIntoView({block:"start"}));
   const durations=await p.locator('.wcp-roll [data-note]').evaluateAll(nodes=>
     nodes.map(el=>el.offsetWidth/Number(el.style.getPropertyValue("--ticks"))));
@@ -150,6 +160,7 @@ export async function exercise(p,shot) {
   assert.equal(await p.evaluate(()=>YWCall.music.prefs.bpm),65);
   const amended=await p.evaluate(()=>YWCall.music.score.notes[1]);
   assert.equal(amended.pitch,second.pitch);assert.equal(amended.lower,second.lower-1);
+  assert.deepEqual(amended.syllables,[17,7]);
   assert.equal(amended.levels[1],55);assert.equal(amended.rests,4);
   await open();
   for(const [id,ext,header] of [["song-export",".wav","RIFF"],["song-midi",".mid","MThd"]]) {

@@ -597,21 +597,25 @@
     const low=Math.min(...pitches),high=Math.max(...pitches);
     const row=items.map((x,i)=>{
       const rest=engine.muted(x,v.lane);
+      const cue=rest?"":engine.cue(x,v.lane,p.shift);
       const height=46-(x[field]-(low+high)/2)*74/Math.max(24,high-low);
       return '<button type="button" data-note="'+i+'" class="'+(x.tick%8?"":"measure ")+(rest?"rest":"")+'" aria-pressed="'+(i===v.note)+
-        '" aria-label="第 '+(i+1)+' 音 '+(rest?"休止":piano(x[field]+p.shift))+'，'+(x.duration/2)+' 拍" '+
+        '" aria-label="第 '+(i+1)+' 音 '+(rest?"休止":piano(x[field]+p.shift)+cue)+'，'+(x.duration/2)+' 拍" '+
         'style="--y:'+height.toFixed(2)+'%;--power:'+(4+(x.levels?.[v.lane]??x.strength)/15).toFixed(2)+'px;--ticks:'+x.duration+'">'+
-        (x.tick%8?"":'<span aria-hidden="true">'+(1+x.tick/8)+'</span>')+'<i></i></button>';
+        (x.tick%8?"":'<span aria-hidden="true">'+(1+x.tick/8)+'</span>')+'<i></i>'+(cue?'<b aria-hidden="true">'+cue+'</b>':"")+'</button>';
     }).join("");
     const command=(id,label,disabled)=>'<button type="button" data-grid="'+id+'" '+(disabled?"disabled":"")+'>'+label+'</button>';
     const next=items[v.note+1],join=next&&Math.floor(next.tick/8)===Math.floor(n.tick/8);
+    const articulation=v.lane===2?"":'<div class="wcp-phoneme"><label>音節<select data-syllable '+(off?"disabled":"")+'>'+
+      engine.syllables.map((s,i)=>'<option value="'+i+'" '+((n.syllables?.[v.lane]||0)===i?"selected":"")+'>'+s+'</option>').join("")+
+      '</select></label>'+command("scale","整軌唱名",items.every(x=>x.syllables?.[v.lane]===17))+'</div>';
     return title("旋律工作室","4 / 4 · 4 小節")+block(stack(
       '<div class="wcp-group" role="group" aria-label="編輯音軌">'+lanes+'</div>'+
-      auditionBar()+'<div class="wcp-roll">'+row+'</div>'+
+      auditionBar()+'<div class="wcp-roll'+(items.some(x=>x.syllables?.[v.lane])?" with-cues":"")+'">'+row+'</div>'+
       '<div class="wcp-notes"><button type="button" data-step="-1" aria-label="降低一個半音" '+(off||n[field]<=30?"disabled":"")+'>−</button><span>第 '+(Math.floor(n.tick/8)+1)+
       ' 小節 · '+(n.duration/2)+' 拍 · <b>'+(off?"休止":piano(n[field]+p.shift))+
       '</b></span><button type="button" data-step="1" aria-label="升高一個半音" '+(off||n[field]>=88?"disabled":"")+'>＋</button></div>'+
-      '<label><span class="wcp-line">'+name+'力度<output>'+velocity+'</output></span>'+
+      articulation+'<label><span class="wcp-line">'+name+'力度<output>'+velocity+'</output></span>'+
       '<input type="range" aria-label="目前音符力度" data-velocity min="1" max="127" value="'+velocity+'" '+(off?"disabled":"")+'></label>'+
       '<div class="wcp-grid-buttons">'+command("rest",off?"發聲":"休止")+command("split","切分",n.duration<2)+
       command("join","併後拍",!join)+command("undo","復原",!v.undo.length)+'</div>'+
@@ -654,7 +658,7 @@
     const roll=target.querySelector(".wcp-roll");
     if(roll) roll.scrollLeft=scroll;
     if(active) {
-      const k=["action","note","step","lane","grid","velocity"].find(k=>Object.hasOwn(active,k));
+      const k=["action","note","step","lane","grid","velocity","syllable"].find(k=>Object.hasOwn(active,k));
       if(k) Array.from(target.querySelectorAll("[data-"+k+"]")).find(b=>b.dataset[k]===active[k])?.focus({preventScroll:true});
     }
   }
@@ -1021,6 +1025,7 @@
     node.addEventListener("click",clicked);
     node.addEventListener("change",ev=>{
       const el=ev.target;
+      if (el.matches("[data-syllable]")) scoreChange("syllable",Number(el.value));
       if (el.matches("[data-velocity]")) scoreChange("level",Number(el.value));
       if (el.matches("select[data-pref]")) {change(el.dataset.pref,el.value);draw();}
     });
