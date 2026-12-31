@@ -1272,12 +1272,13 @@
   function callHTML() {
     var idle = lsGet('yw_call_idle') === 'on';
     var prefs=window.WarmthVoiceSense.settings(),rhythm=window.WarmthRhythm;
-    var names={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"};
+    var names=rhythm.engines;
     return sec('智慧通話') + '<div class="gc">' +
       valRow('wcp-call','語音引擎',names[rhythm.engine()],rhythm.modes[rhythm.mode()].name+'模式')+
       valRow('wcp-sense','智慧聆聽',({fast:"快速",natural:"自然",patient:"耐心"})[prefs.sensitivity],'語意斷句、停頓與防搶話')+
       valRow('wcp-language','語言與字幕',window.WarmthPolyglot.modes[prefs.mode][0])+
       valRow('wcp-voice','角色聲音','Voice DNA')+
+      valRow('wcp-music','原創演唱','Singing Voice DNA')+
       valRow('wcp-preview','聆聽預覽','文字測試')+'</div>' +
       mossHTML() + sec('通話中') + '<div class="gc">' +
       swRow('hum', '回答慢時先應一聲', '想比較久時先輕輕嗯一聲；雲端聲音的角色才有', lsGet('yw_call_hum') === 'on') +

@@ -87,7 +87,7 @@ try {
   await page.waitForFunction(()=>YWMossLive.active?.connected);
   assert.deepEqual(errors,[]);
   assert.equal(await page.evaluate(()=>!!YWCall.perception),true);
-  const result=await page.evaluate(()=>{
+  const result=await page.evaluate(async()=>{
     const p=fixture,ws=p.ws[0];
     const prompt=ws.sent.find(e=>e.action==="session.update").session.instructions;
     p.pcm();
@@ -107,11 +107,33 @@ try {
     const first=p.events.length;
     ws.event("input.transcript.done",{turn_id:"s4",text:"今日はどうしたの？"});
     const lang=YWCall.perception.reply_language;
+    const V=WarmthVoiceSense;
+    V.save({...V.settings(),captions:"both",subtitle:"zh-TW",localCaptions:false});
+    YWCall.configure();
+    const translations=[];
+    Object.defineProperty(window,"Translator",{configurable:true,value:{
+      availability:async pair=>{translations.push([pair.sourceLanguage,pair.targetLanguage]);return "available";},
+      create:async()=>({
+        translate:async text=>text==="今は何時ですか？"?"現在幾點？":new Promise(resolve=>p.late=resolve),
+        destroy(){p.destroyed=(p.destroyed||0)+1;}
+      })
+    }});
+    const tick=()=>new Promise(resolve=>setTimeout(resolve));
+    ws.speak("sub","今は何時ですか？");
+    p.events.at(-1).onended();
+    await tick();
+    const caption=p.line;
+    ws.speak("stale","まだ話しています。");
+    await tick();
+    YWCall.interrupt();
+    p.late("不應覆蓋字幕");
+    await tick();
+    const stale=p.line;
     ws.onclose({code:1006});
     ws.speak("old","已結束。");p.pcm();
     const closed=[p.track.at(-1).stopped,p.closed,p.enabled,p.typing,ws.readyState,p.other,p.frames,p.events.length];
     p.stop();
-    return {lang,before,muted,blocked,first,closed,prompt,live:p.live,stop:p.events[1].stopped};
+    return {lang,before,muted,blocked,first,closed,prompt,live:p.live,stop:p.events[1].stopped,caption,translations,stale,destroyed:p.destroyed};
   });
   assert.equal(result.blocked,0);
   assert.equal(result.before,1);
@@ -120,8 +142,12 @@ try {
   assert.equal(result.stop,true);
   assert.equal(result.lang,"ja-JP");
   assert.match(result.prompt,/AI 角色/);
-  assert.deepEqual(result.live,[["user","明天要去公園。"],["char","好啊。"],["user","今日はどうしたの？"]]);
-  assert.deepEqual(result.closed,[true,3,false,true,3,0,1,2]);
+  assert.deepEqual(result.live,[["user","明天要去公園。"],["char","好啊。"],["user","今日はどうしたの？"],["char","今は何時ですか？"]]);
+  assert.deepEqual(result.closed,[true,3,false,true,3,0,1,4]);
+  assert.equal(result.caption,"現在幾點？");
+  assert.notEqual(result.stale,"不應覆蓋字幕");
+  assert.deepEqual(result.translations,[["ja","zh-Hant"],["ja","zh-Hant"]]);
+  assert.equal(result.destroyed,2);
   assert.deepEqual(errors,[]);
   console.log("✓ MOSS permission race, mute, hold, same-call language switch, ordered captions, stale audio rejection and explicit text fallback.");
 } finally { await browser.close();srv.close(); }

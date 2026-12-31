@@ -10,6 +10,7 @@
     studio:  {name:"細緻", end:480, question:135, normal:310, first:9, max:62, gap:1.18, eagerness:"low"},
     auto:    {name:"自動"}
   });
+  const engines = Object.freeze({hybrid:"角色語音",device:"本機辨識",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"});
   const styles = {natural:"自然", light:"輕快", calm:"沉穩", soft:"溫和", playful:"幽默"};
   const lengths = {auto:"依話題", short:"簡短", long:"詳細"};
   const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -31,11 +32,11 @@
   }
   function engine() {
     const direct=read("warmth.local.call.engine");
-    if (["webrtc","socket","hybrid","smart","moss","scribe","device"].includes(direct)) return direct;
+    if (typeof direct==="string" && Object.hasOwn(engines,direct)) return direct;
     return read("yw_call_engine")==="moss"?"moss":"hybrid";
   }
   function setEngine(value) {
-    if (!["webrtc","socket","hybrid","smart","moss","scribe","device"].includes(value)) return false;
+    if (typeof value!=="string" || !Object.hasOwn(engines,value)) return false;
     return write("warmth.local.call.engine",value);
   }
   function route(id,ch) {
@@ -159,6 +160,6 @@
   }
   const clear=()=>samples.clear();
   document.addEventListener("yw:owner-leaving",clear);
-  window.WarmthRhythm=Object.freeze({profile,mode,modes,resolve,setMode,engine,setEngine,route,defaults,styles,lengths,dna,save,
+  window.WarmthRhythm=Object.freeze({profile,mode,modes,resolve,setMode,engines,engine,setEngine,route,defaults,styles,lengths,dna,save,
     validate,dictionary,pronounce,classify,timing,gap,rules,stats,note,clear});
 })();

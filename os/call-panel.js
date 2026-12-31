@@ -138,7 +138,6 @@
     language:["語言與聲音","LANGUAGE"],voice:["角色聲音","VOICE DNA"],
     music:["原創演唱","SINGING"],preview:["聆聽預覽","VOICE SENSE"]
   };
-  const engines={hybrid:"角色語音",device:"本機辨識",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"};
   const engineInfo={
     device:"只用瀏覽器已安裝的語言包辨識。一次聆聽一種語言，請在「語言與聲音」指定。沒有語言包時保留打字。對話文字與語音合成仍使用角色原本的服務。",
     scribe:"收音時連續傳送到 ElevenLabs Scribe v3 Live，依語意斷句，沿用角色的對話模型與音色。需個人金鑰，按用量計費。錄音保留依服務商設定。",
@@ -146,7 +145,7 @@
     webrtc:"開啟麥克風後，音訊和角色設定透過 WebRTC 送至 OpenAI。需自備官方 API 金鑰，按用量計費。使用 Realtime 內建音色。",
     socket:"開啟麥克風後，音訊和角色設定透過 WebSocket 送至 OpenAI，由服務端判斷停頓。需自備官方 API 金鑰，按用量計費。",
     smart:"角色與金鑰相容時使用 OpenAI Realtime，其他情況沿用角色服務。連線失敗時停留在文字，不自動轉送錄音。",
-    moss:"僅適用已架設 MOSS 即時語音的站台。通話有獨立音色與計費，部分聆聽及語言控制由伺服器決定。"
+    moss:"需站台啟用 MOSS，另計費。語言與斷句取決於服務，字幕翻譯僅用裝置語言包。"
   };
   const block=h=>'<div class="wcp-block">'+h+'</div>';
   const title=(text,side="")=>'<h3 class="wcp-heading">'+esc(text)+(side?'<small>'+esc(side)+'</small>':"")+'</h3>';
@@ -176,7 +175,7 @@
   }
   function callPage() {
     const v=view;
-    const P=R(),modes=Object.fromEntries(Object.entries(P.modes).map(([k,m])=>[k,m.name]));
+    const P=R(),engines=P.engines,modes=Object.fromEntries(Object.entries(P.modes).map(([k,m])=>[k,m.name]));
     const desc={
       natural:"兼顧速度與角色語氣。",
       flash:"先說短句，適合快速問答。",
@@ -236,7 +235,7 @@
       (p.mode==="tri"?choose("third","第三語言",list,p.third):"")+
       stack('<small>'+esc(l.modes[p.mode][1])+'</small>'));
     h+=title("即時字幕")+block(seg("captions","顯示方式",{original:"原文",translated:"翻譯",both:"雙語"},p.captions)+
-      (p.captions!=="original"?choose("subtitle","翻譯語言",list,p.subtitle,p.localCaptions?"使用已安裝的語言包":"翻譯會使用模型額度")+
+      (p.captions!=="original"?choose("subtitle","翻譯語言",list,p.subtitle,p.localCaptions||view.engine==="moss"?"使用已安裝的語言包":"翻譯會使用模型額度")+
         check("localCaptions","只在裝置翻譯字幕","僅限角色通話字幕。缺少語言包時顯示原文。"):""));
     h+=button("study","通話複習卡","book");
     h+=title("語言切換")+block(

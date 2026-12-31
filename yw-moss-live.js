@@ -122,7 +122,33 @@ registerProcessor('yw-moss-cap',P);`;
         return true;
       } catch { this.fail("network");return false; }
     }
+    clearCaption(run) {
+      if (run && run!==this.sub?.run) return;
+      this.sub?.task.abort();
+      this.sub=null;
+    }
+    // Keep translation off the third-party route. A missing installed model
+    // leaves the received caption in place and never changes the audio path.
+    async subtitle(run,row) {
+      const L=window.WarmthPolyglot,policy=this.sense?.policy(this.ch);
+      if (!row.final||!this.caption||!policy?.caption||!L?.catalogue[policy.caption]) return;
+      const spoken=L.detect(row.text,policy.locale,this.sense.prefs);
+      if (spoken.primary===policy.caption && !spoken.mixed) return;
+      const task=new AbortController(),sub=this.sub={run,task};
+      const text=await L.deviceSubtitle(row.text,spoken.primary,policy.caption,task.signal);
+      if (!this.valid()||this.sub!==sub) return;
+      this.sub=null;
+      if (text) {
+        row.sub=text.slice(0,800);
+        if (row.phrase) row.phrase.sub=row.sub;
+        this.caption(policy.captions==="both"?row.text:"",text);
+      } else if (!this.localNotice) {
+        this.localNotice=true;
+        this.x.toast?.({title:"已保留原文",body:"MOSS 僅使用裝置字幕翻譯，目前無法翻譯這組語言。"});
+      }
+    }
     configure() {
+      this.clearCaption();
       if (!this.valid()||this.ws?.readyState!==1) return;
       this.send({action:"session.update",session:{
         persona:{name:clip(this.ch.name||"TA",90),prompt:personaPrompt(this.ch)},
@@ -297,7 +323,7 @@ registerProcessor('yw-moss-cap',P);`;
       for(const t of this.mic?.getTracks()||[]) t.enabled=!this.muted;
       try {this.node?.port?.postMessage({mute:this.muted});} catch {}
       this.send({action:"mic_state",enabled:!this.muted});
-      if(this.muted) {this.inLevel=0;this.userSpeaking=false;this.sense?.pause();}
+      if(this.muted) {this.clearCaption();this.inLevel=0;this.userSpeaking=false;this.sense?.pause();}
       this.x.mic(!this.muted);
       this.idle();this.notify(this);
     }
@@ -310,6 +336,7 @@ registerProcessor('yw-moss-cap',P);`;
       const text=clip(String(d.text||"").trim(),3000);
       const id=d.turn_id||d.item_id;
       if(!text||id&&this.inputs.has(id)) return;
+      this.clearCaption();
       if (a==="input.transcript.updated") {
         this.sense?.partial(text,{speaking:this.playing});
         this.x.mine(text);return;
@@ -365,8 +392,10 @@ registerProcessor('yw-moss-cap',P);`;
       } else if (a==="output.transcript.updated"||a==="output.transcript.done") {
         const text=clip(String(d.text||""),4000);
         if(text) {
+          this.clearCaption();
           row.text=text;row.final=a.endsWith(".done");
           if (this.caption) this.caption("",text); else this.x.line(text);
+          if(row.final) this.subtitle(id,row);
           this.maybeCompleted(id);
         }
       }
@@ -411,10 +440,11 @@ registerProcessor('yw-moss-cap',P);`;
         this.idle();
       }
       if(!row.started||!row.final||!row.text||!this.valid()) return;
-      this.store.append("char",row.text);
+      this.store.append("char",row.text,row);
       this.runs.delete(id);this.remember(this.retired,id);
     }
     stopRun(run,turn) {
+      this.clearCaption(run);
       if (!run||this.retired.has(run)) return;
       const now=this.ac?.currentTime||0,head=this.q.find(c=>c.run===run);
       if(this.ctxNext?.run===run) this.ctxNext=null;
@@ -431,6 +461,7 @@ registerProcessor('yw-moss-cap',P);`;
       this.playing=!!this.q.length;this.idle();
     }
     interrupt() {
+      this.clearCaption();
       const playing=this.playing;
       for (const run of Array.from(this.runs.keys())) this.stopRun(run);
       if (playing) this.x.line("");
@@ -445,6 +476,7 @@ registerProcessor('yw-moss-cap',P);`;
       if (this.closed) return;
       this.closed=true;this.connected=false;
       clearTimeout(this.timer);clearInterval(this.poll);
+      this.clearCaption();
       this.signal.abort();
       this.q.splice(0).forEach(c=>{c.node.onended=null;try {c.node.stop();c.node.disconnect();} catch {}});
       this.runs.clear();this.inputs.clear();this.retired.clear();this.ctxNext=null;
