@@ -997,6 +997,22 @@ function yIA() {
             return BigInt(HA);
           }, K.prototype.Hb = function(HA) {
             return HA == null && (HA = this.Oa, this.Oa += 1), readSQLText(vc(this.Qa, HA), ss(this.Qa, HA));
+          };
+          // An aligned branch often shares thousands of identical messages.
+          // Check equal TEXT values in the live SQLite rows before decoding.
+          // A mismatch (including legacy malformed UTF-8) always takes the
+          // normal decoder path. Never retain heap views across steps.
+          K.prototype.sameTextPair = function(other) {
+            if (!(other instanceof K) || other.db!==this.db) return false;
+            const a=this.Qa,b=other.Qa;
+            if (!a || !b || this.db.fb[a]!==this || this.db.fb[b]!==other || Mp(a)<2 || Mp(b)<2) return false;
+            for (let i=0;i<2;i++) {
+              if (xr(a,i)!==3 || xr(b,i)!==3) return false;
+              const x=vc(a,i)>>>0, size=ss(a,i), y=vc(b,i)>>>0;
+              if (!x || !y || size<0 || ss(b,i)!==size || x+size>P.byteLength || y+size>P.byteLength) return false;
+              for (let j=0;j<size;j++) if (P[x+j]!==P[y+j]) return false;
+            }
+            return true;
           }, K.prototype.getBlob = function(HA) {
             HA == null && (HA = this.Oa, this.Oa += 1);
             var Ce = ss(this.Qa, HA);
@@ -3284,7 +3300,7 @@ function ywWriteLarge(owner, bytes) {
               start = performance.now();
             }
           }
-          ywWriter.postMessage({name, key, nonce, bytes: copy}, [copy.buffer]);
+          ywWriter.postMessage({name, key, nonce, bytes:copy, asBlob:ywBlobSnapshot(key,bytes)}, [copy.buffer]);
         } catch { drain(); }
       };
       tx.objectStore(XI).put(nonce, ywSaveToken(key));
@@ -3308,6 +3324,20 @@ function ywPairSecret(tx, pending) {
       if (!ywSameBytes(pending.bytes,ywFileBytes(req.result))) tx.abort();
     } catch { try { tx.abort(); } catch {} }
   };
+}
+// Large SQLite records can exceed Chromium's inline message limit before
+// the storage quota is reached. Use the existing Blob reader there. Keep
+// byte arrays elsewhere. Some WebKit stores cannot persist Blob records.
+// This is a format choice only. No private-browsing or quota probe.
+function ywBlobSnapshot(key,bytes) {
+  if (!bytes || bytes.byteLength<120*1024*1024 || typeof key!=="string" || !key.startsWith("sqlite:") ||
+      typeof Blob!=="function" || typeof Blob.prototype.arrayBuffer!=="function") return false;
+  const nav=globalThis.navigator;
+  return nav?.userAgentData?.brands?.some(b=>b.brand==="Chromium") ||
+    /(?:Chrome|Chromium)\/\d+/.test(nav?.userAgent || "");
+}
+function ywSnapshotRecord(key,bytes) {
+  return ywBlobSnapshot(key,bytes) ? new Blob([bytes]) : bytes;
 }
 function AS(e, A, force, device, deviceOnly=false) {
   // 舊畫面的寫入只在還原失敗時補寫，避免蓋掉剛還原的資料。
@@ -3346,12 +3376,12 @@ function AS(e, A, force, device, deviceOnly=false) {
           if (found.result===e) return;
           try {
             store.delete(ywSaveToken(e));
-            store.put(A,e);
+            store.put(ywSnapshotRecord(e,A),e);
           } catch { try { i.abort(); } catch {} }
         };
       } else if (!first) {
         if (typeof e==="string" && e.startsWith("sqlite:")) store.delete(ywSaveToken(e));
-        if (A) store.put(A,e);
+        if (A) store.put(ywSnapshotRecord(e,A),e);
         else store.delete(e);
         // 頁面關掉時，還沒提交的交易會整筆取消：不等成功事件，現在就提交。
         // pair 還要在回呼裡接著排請求，不能先提交。
@@ -3488,7 +3518,7 @@ async function ywRestoreFiles(entries, replace = true, signal) {
         for (const key of databases) keep(ywDeviceKey(key));
         store.clear();
       } else for (const key of databases) store.delete(ywSaveToken(key));
-      for (const [path, bytes] of files) store.put(bytes, path);
+      for (const [path, bytes] of files) store.put(ywSnapshotRecord(path,bytes), path);
     } catch (error) {
       failure = error;
       cancel();
@@ -12196,26 +12226,33 @@ function ywBranchRows(db,source,messageId,mode) {
   // One shared filter for previews, new branches and backups before editing.
   // A full backup checks for an eligible successor but does not stop at the pivot.
   const seal=Number(source.settings?.sealAt)||0, actor=source.members[0];
+  // A plain branch copy has a single exact serialization, with the
+  // creation time of this room. Never rely on the branchCopy flag:
+  // additional or changed metadata must pass the full visibility check.
+  const args=[source.id,seal,actor];
+  const created=source.settings?.branchOf
+    ? db.get("SELECT created_at FROM conversations WHERE id=?",source.id)?.created_at : null;
+  if (Number.isSafeInteger(created)) args.push(JSON.stringify({noMem:created,branchCopy:true}));
   const visible=`LEFT JOIN turns t ON t.id=m.turn_id AND t.conversation_id=m.conversation_id
       WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
       AND m.created_at>? AND (m.turn_id IS NULL OR m.variant=t.active_variant)
-      AND m.sender IN ('user',?) AND ${ywWorldVisibleSql()}`;
+      AND m.sender IN ('user',?) AND (${args.length===4?'m.meta=? OR ':''}${ywWorldVisibleSql()})`;
   const order=" ORDER BY m.created_at,m.rowid";
   if (mode==='compare') return db.raw.prepare(
     "SELECT m.sender,m.content,CAST(m.rowid AS TEXT) FROM messages m "+visible+order
-  ).stmt([source.id,seal,actor]);
+  ).stmt(args);
   if (mode==='count') {
     // Advance with the precise (timestamp,rowid) tuple, even if an import
     // contains equal timestamps or rowids larger than Number.MAX_SAFE_INTEGER.
     const after=messageId==null ? "" : ` AND (m.created_at,m.rowid)>
       (SELECT created_at,rowid FROM messages WHERE rowid=CAST(? AS INTEGER))`;
     return db.get("SELECT count(*) AS n FROM messages m "+visible+after,
-      source.id,seal,actor,...(after?[messageId]:[])).n;
+      ...args,...(after?[messageId]:[])).n;
   }
   const from=`FROM messages m
       LEFT JOIN messages pivot ON pivot.id=? AND pivot.conversation_id=m.conversation_id
       ${visible} AND (? IS NULL OR (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid))`;
-  const params=[messageId,source.id,seal,actor,mode==='undo'?null:messageId];
+  const params=[messageId,...args,mode==='undo'?null:messageId];
   // Preserve the order of equal timestamps. Keep 64-bit rowids as strings
   // throughout. The synchronous transaction copies just these rows before
   // yielding to the next edit. No message body leaves SQLite for this plan.
@@ -12271,30 +12308,31 @@ function ywCompareBranches(db,left,right) {
       const preview=result[name]={total:0,lines:[]};
       sides.push({rows,preview,room});
     }
+    const [a,b]=sides;
     let aligned=true;
-    while(true) {
-      let active=false, first,second;
-      for (const [i,s] of sides.entries()) {
-        if (s.done || !s.rows.step()) { s.done=true;continue; }
-        active=true;
-        ++s.preview.total;
-        const [sender,text,pos]=s.rows.get();
-        s.pos=pos;
-        if (i===0) first={sender,text};
-        else second={sender,text};
+    for (;;) {
+      if (!a.done) a.done=!a.rows.step();
+      if (!b.done) b.done=!b.rows.step();
+      if (a.done && b.done) break;
+      if (!a.done) ++a.preview.total;
+      if (!b.done) ++b.preview.total;
+      if (aligned && !a.done && !b.done && a.rows.sameTextPair?.(b.rows)) {
+        ++result.common;
+        continue;
       }
-      if (!active) break;
-      if (aligned && first && second && first.sender===second.sender && first.text===second.text) {
+      const first=a.done?null:a.rows.get(), second=b.done?null:b.rows.get();
+      if (aligned && first && second && first[0]===second[0] && first[1]===second[1]) {
         ++result.common;
         continue;
       }
       aligned=false;
-      if (first) result.left.lines.push({mine:first.sender==='user',text:first.text});
-      if (second) result.right.lines.push({mine:second.sender==='user',text:second.text});
       for (const s of sides) {
-        if (s.done || s.preview.lines.length<10) continue;
+        if (s.done) continue;
+        const [sender,text,pos]=s===a?first:second;
+        s.preview.lines.push({mine:sender==='user',text});
+        if (s.preview.lines.length<10) continue;
         // Count the remainder in SQLite without decoding more message bodies.
-        s.preview.total+=ywBranchRows(db,s.room,s.pos,'count');
+        s.preview.total+=ywBranchRows(db,s.room,pos,'count');
         s.done=true;
       }
     }
@@ -12308,7 +12346,7 @@ function ywBranchRoot(db,conv) {
   while(conv?.settings?.branchOf) {
     if(seen.has(conv.id))return null;
     seen.add(conv.id);
-    const parent=Xn(db,conv.settings.branchOf);
+    const parent=Xn(db,conv.settings.branchOf,'route');
     if(parent?.type!=="direct"||parent.members[0]!==conv.members[0])return null;
     conv=parent;
   }
@@ -12783,6 +12821,19 @@ function ywNoticeRooms(ctx,c) {
     FROM conversations c WHERE c.id IN (SELECT value FROM json_each(?))
       AND (c.type!='story' OR c.last_message_at>0)`,JSON.stringify(keys));
   return c.json(rows);
+}
+// The local sync queue needs display names, the direct contact ID or
+// group title. Do not open avatars, room settings, unread counts, message
+// previews or the rest of a group's member list for a label lookup.
+function ywMessageLabels(db) {
+  const names=db.all("SELECT id,name FROM characters");
+  const rooms=db.all(`SELECT id,type,
+    CASE WHEN type='group' THEN title END AS title,
+    CASE WHEN type='direct' AND json_valid(members)
+      THEN CASE WHEN json_type(members,'$[0]')='text' THEN json_extract(members,'$[0]') END
+    END AS contact
+    FROM conversations WHERE type!='story' OR last_message_at>0`);
+  return {names,rooms};
 }
 function p3(e, includeLast=false, labelsOnly=false) {
   // The world-book picker needs the same order and fallback titles as the
@@ -45712,6 +45763,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   i.get("/api/conversations", (c) => {
     const view=c.req.query("view");
     if(view==="notices")return ywNoticeRooms(A,c);
+    if(view==="message-labels"){
+      c.header("Cache-Control","private, no-store");
+      if(!ywRoleRequest(A,c.req.raw)() || globalThis.YWIdn?.isCurrent?.()===false)
+        return c.json({error:"請重新確認帳號"},409);
+      return c.json(ywMessageLabels(A.db));
+    }
     if(view==="labels"){
       c.header("Cache-Control","private, no-store");
       if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
@@ -45727,14 +45784,16 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = Xn(A.db, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.get("/api/conversations/:id/compare/:other", c => {
-    const left=Xn(A.db,c.req.param("id")),right=Xn(A.db,c.req.param("other"));
+    // Branch permissions need membership and settings. Inbox counts and
+    // the full last attachment can be costly and are never used here.
+    const left=Xn(A.db,c.req.param("id"),'route'),right=Xn(A.db,c.req.param("other"),'route');
     const origin=left?.type==="direct"&&ywBranchRoot(A.db,left);
     if(!origin||right?.type!=="direct"||origin!==ywBranchRoot(A.db,right))
       return c.json({error:"只能比較同一原對話的分支"},400);
     return c.json(ywCompareBranches(A.db,left,right));
   }), i.post("/api/conversations/:id/branches", async c => {
     const {messageId,title}=await c.req.json();
-    const source=Xn(A.db,c.req.param("id"));
+    const source=Xn(A.db,c.req.param("id"),'route');
     const name=typeof title==="string"?title.trim():"";
     if(source?.type!=="direct"||!name||name.length>48||typeof messageId!=="string")
       return c.json({error:"請選擇私聊訊息並輸入 1 至 48 字的分支名稱"},400);
@@ -46230,7 +46289,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       ywW ? ywEm.whisper = { ...f.meta.whisper || {}, t: ywW } : delete ywEm.whisper;
     }
     if(m!==f.content){
-      const source=Xn(A.db,d.conversation_id);
+      const source=Xn(A.db,d.conversation_id,'route');
       // A branch can only exist if at least one message sorts after
       // the pivot. Check the end of the conversation index first. Keep
       // the full visibility test for ties, exclusions and older edits.

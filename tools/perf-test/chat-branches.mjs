@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 export async function verifyBranches(page,baseline) {
   const n=Number(process.env.BRANCH_ROWS||1200);
   assert.ok(Number.isSafeInteger(n) && n>=1000 && n<=100000);
-  const result=await page.evaluate(async ({n,baseline})=>{
+  const reopen=process.env.BRANCH_REOPEN==='1';
+  const result=await page.evaluate(async ({n,baseline,reopen})=>{
     const db=YWVecMemApp.db, cid='room_17';
     const t=Date.now();
     function check(ok,reason){ if(!ok)throw Error(reason) }
@@ -24,7 +25,7 @@ export async function verifyBranches(page,baseline) {
           CASE WHEN i=5 THEN '{"visit":true}' WHEN i=6 THEN '{"error":true}'
           WHEN i=9 THEN '{"recalled":true}' WHEN i=10 THEN ? ELSE '{}' END,
           CASE WHEN i=2 THEN ? END FROM seq ORDER BY i`,
-        n,cid,'測試字句。'.repeat(6),t,JSON.stringify({files:[{url:'/uploads/fd_1',name:'紙船.txt'}],
+        n,cid,'測試字句。'.repeat(reopen?180:6),t,JSON.stringify({files:[{url:'/uploads/fd_1',name:'紙船.txt'}],
           caption:'檔案仍在',fdHead:true,whisper:{t:'不分享'},original:'之前的文字'}),t);
     });
     const masked=['{"hidden":true}','{"rejected":true}','null','["partial"]','"invalid"'];
@@ -158,7 +159,79 @@ export async function verifyBranches(page,baseline) {
       text('incomplete')==='舊備份不完整','originals were modified');
     check(!db.get("SELECT id FROM messages WHERE conversation_id<>? AND (content LIKE '只留在原對話%' OR content='舊備份不完整') LIMIT 1",cid),
       'unavailable rows appeared in another conversation');
-    return {n,ms,copied:n-7,writes,across,common:c.common,cmp,materialized};
-  },{n,baseline});
+    if (!baseline) {
+      // Equal bytes are a fast path only. Preserve the normal decoder for
+      // embedded NUL, a leading BOM, legacy data, and sender-only changes.
+      const pair=(left,right)=>{
+        const sql='SELECT ?,?', a=db.raw.prepare(sql).stmt(left),b=db.raw.prepare(sql).stmt(right);
+        try {
+          check(!a.sameTextPair(b),'read without a row');
+          check(a.step() && b.step(),'missing input');
+          return a.sameTextPair(b);
+        } finally { a.free(); b.free(); }
+      };
+      const v=['user','\uFEFF有\u0000漏掉嗎？🍂'];
+      check(pair(v,v) && pair(['', ''],['','']) && !pair(v,['reader_17',v[1]]) &&
+        !pair(v,['user',v[1].slice(1)]) && !pair(v,['user','\uFEFF有\u0000漏掉嗎？🍁']) &&
+        !pair(['a',1],['a',1]),'incorrect comparison of counted bytes');
+      db.run("UPDATE messages SET content=? WHERE id='note_601'",original);
+      const path='conversations/'+cid+'/compare/'+id;
+      const equal=await request(path,null,'GET');
+      check(equal.data.common===n-7 && equal.data.left.lines.length===0,'full prefix lost');
+      db.run("UPDATE messages SET sender=CASE WHEN sender='user' THEN 'reader_17' ELSE 'user' END WHERE id=?",'note_'+n);
+      const near=await request(path,null,'GET');
+      check(near.data.common===n-8 && near.data.left.lines.length===1 &&
+        near.data.left.lines[0].mine!==near.data.right.lines[0].mine,'late sender change lost');
+    }
+    // Label lookup is used by the local queue after a room changes.
+    // Never pay for (or disclose) thread titles, profiles or past messages.
+    db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES('lookup-group','group','書友會',?,1,1,1)",
+      JSON.stringify(['reader_17','private-member']));
+    db.run("UPDATE conversations SET members='{' WHERE id='room_16'");
+    let labelsBytes=0;
+    if (!baseline) {
+      const r=await fetch('/api/conversations?view=message-labels');
+      check(r.ok && /no-store/.test(r.headers.get('cache-control') || ''),'label query must be private');
+      const body=await r.text();
+      labelsBytes=new TextEncoder().encode(body).length;
+      const {names,rooms}=JSON.parse(body);
+      check(names.length && names.every(x=>Object.keys(x).sort().join()==='id,name') &&
+        names.find(x=>x.id==='reader_17')?.name===db.get("SELECT name FROM characters WHERE id='reader_17'").name,
+        'missing or oversized contact');
+      const by=new Map(rooms.map(x=>[x.id,x]));
+      check(rooms.every(x=>Object.keys(x).sort().join()==='contact,id,title,type') &&
+        by.get(cid)?.contact==='reader_17' && by.get(id)?.contact==='reader_17' &&
+        by.get(id)?.title===null && by.get('lookup-group')?.title==='書友會' &&
+        by.get('lookup-group')?.contact===null && by.get('room_16')?.contact===null &&
+        !body.includes('private-member'),'unexpected room or membership disclosure');
+    }
+    let length=0;
+    if (reopen) {
+      db.run("UPDATE conversations SET members=? WHERE id='room_16'",JSON.stringify(['reader_16']));
+      db.run("UPDATE messages SET content='更正後' WHERE id='note_601'");
+      await __yuwenLocal.flush();
+      length=db.raw.savedBytes?.length;
+      check(length>=128*1024*1024,'incomplete large save');
+    }
+    return {n,ms,copied:n-7,writes,across,common:c.common,cmp,materialized,labelsBytes,
+      ...(reopen?{id,length}:{})};
+  },{n,baseline,reopen});
+  if(reopen){
+    // Re-enter via the same app entry as the fixture. The intro strips
+    // its query on first boot and the static fixture serves no directories.
+    await page.goto(new URL('/index.html?from=intro',page.url()).href,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.WarmthOS?.homeReady &&
+      window.YWVecMemApp?.db,null,{timeout:90000});
+    const state=await page.evaluate(id=>{
+      const db=YWVecMemApp.db;
+      return [db.get("PRAGMA quick_check").quick_check,
+        db.get("SELECT content FROM messages WHERE id='note_601'").content,
+        db.get('SELECT count(*) n FROM messages WHERE conversation_id=?',id).n,
+        db.get('SELECT content FROM messages WHERE conversation_id=? ORDER BY created_at,rowid LIMIT 1 OFFSET 593',id).content,
+        db.get("SELECT count(*) n FROM messages WHERE conversation_id='room_17' AND id LIKE 'note_%'").n];
+    },result.id);
+    assert.deepEqual(state,['ok','更正後',n-7,'海風拂過第601間窗。'+'測試字句。'.repeat(180),n]);
+    delete result.id;
+  }
   console.log('Branch edit',JSON.stringify(result));
 }

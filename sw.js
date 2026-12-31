@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11059-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11060-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -742,7 +742,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11059-recore";
+const STARTUP_VERSION = "2026-12-31-v11060-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -863,7 +863,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"c0a496e03b72b731b83bdb55039dd1276d4287946fcd2c019ebe09c8982d8546"];
+const ENTRY_DOCUMENT = ["index.html",102970,"6bba74f5179cc79347e456bba9ebe360a9607101d72212c8ac4f2bda7bd19828"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -944,7 +944,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3630308,"53b1340972d05407fd92a958606dd0ee15fa1c1ee3836fdf3f61f1f7ddf0975b"],
+  ["index.app.js",3633761,"40d55b842e2db896528b582cd28c28a34ee7e743ef14aabdd3ae234a5c9024d5"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",412529,"57d58cd0e2d7473fb148ab5ab24507dbee3a9ec48eb9aa42cb68f3feeb2f3b70"],
   ["os/Main.dc.html",483250,"e359a3e45be53ec3f12c507458444a233e6d16f96a33297b63cdfdd8b8ff01a5"],
@@ -1149,7 +1149,7 @@ const PATCH_FILES = [
   ["yw-quick.css",35094,"4750edd865e7169ba815db74fa19ea5d2be2063fd3003edabb5988e543302840"],
   ["yw-quick.js",75596,"59c243cc85746ad9210e82c7aff235f9c109631062015cdde87bac8d17399724"],
   ["yw-ring.js",32674,"f45c71011f7830a8ea0b123fc084a723e80e63a87f16140eefe23edb3e26b0dd"],
-  ["yw-save-worker.js",1420,"781a03208f6614cda04b6177df63c7f903a1ee763ab6aa45025513b63b70d55e"],
+  ["yw-save-worker.js",1620,"71c3adec0d1abb5810e3751d269ad578f53b979b880242c3e5ecd0c4cb4a9a75"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-shadow.js",34658,"1f031aaffe758233d46b1e002b478a8a030dc173f4c70efe6cd6f15b823f6178"],
   ["yw-stage.js",21696,"2acab8ac2c57c9d2a5117ebfbd78a7d2583474202cd5c29b9564e047589367b4"],

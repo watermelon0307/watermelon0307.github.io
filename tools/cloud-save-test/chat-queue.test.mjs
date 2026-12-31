@@ -88,13 +88,18 @@ for(const action of ['account','refresh','revoke','drop','offline']){
 {
   const w=boot(0),q=w.YWChatSync;
   const release=[];
-  w.fetch=url=>new Promise(r=>release.push(()=>r({ok:true,json:async()=>url==='/api/characters'?
-    [{id:'role',name:'星雨'}]:[{id:'room',type:'direct',members:['role']}]})));
+  w.fetch=(url,init)=>{
+    assert.equal(url,'/api/conversations?view=message-labels');
+    assert.equal(init.cache,'no-store');
+    return new Promise(r=>release.push(()=>r({ok:true,json:async()=>({
+      names:[{id:'role',name:'星雨'}],rooms:[{id:'room',type:'direct',contact:'role'}]
+    })})));
+  };
   function send(id,cid,content) {
     w.publish({type:'message_update',message:{id,conversationId:cid,sender:'user',content}});
   }
   send('1','room','初稿'); send('1','room','次稿'); send('2','room2','已移除');
-  assert.equal(release.length,2);
+  assert.equal(release.length,1);
   assert.equal(q.drop('room2'),1);
   release.forEach(f=>f());
   await new Promise(setImmediate);
@@ -105,6 +110,59 @@ for(const action of ['account','refresh','revoke','drop','offline']){
   send('1','room','定稿');
   assert.equal(q.pending(),41);
   assert.equal(w.saved[0].text,'定稿');
+}
+// Identical events must neither persist the whole queue again nor
+// create a second delivery while the original is in flight.
+for(const mode of ['duplicate','edit','quota','group','switch']){
+  const w=boot(0), q=w.YWChatSync;
+  let writes=0,lookups=0,finish;
+  const remember=w.localStorage.setItem;
+  w.localStorage.setItem=(k,v)=>{
+    writes++;
+    if(mode==='quota' && writes===1)throw new Error('quota');
+    remember(k,v);
+  };
+  const send=(content='訊息')=>w.publish({type:'message_update',message:{
+    id:'m',conversationId:'room',sender:'role',kind:'text',createdAt:100,content
+  }});
+  const batch=[];
+  w.fetch=async(url,o)=>{
+    if(url.startsWith('/api/')){
+      lookups++;
+      if(mode==='switch')w.account='ownerB';
+      return {ok:true,json:async()=>({
+        names:[{id:'role',name:'星雨'}],
+        rooms:mode==='group'?[{id:'room',type:'group',title:'書友會'}]:[{id:'room',type:'direct',contact:'role'}]
+      })};
+    }
+    batch.push(...JSON.parse(o.body).items);
+    return new Promise(r=>finish=()=>r({ok:true}));
+  };
+  send();
+  await new Promise(setImmediate);
+  if(mode==='switch'){
+    assert.equal(q.pending(),0);
+    assert.equal(writes,0);
+    assert.equal(await q.flush(),false);
+    continue;
+  }
+  assert.equal(q.pending(),1);
+  assert.equal(writes,1);
+  if(mode==='quota')assert.equal(w.saved,undefined);
+  const sending=q.flush();
+  await new Promise(setImmediate);
+  for(let i=0;i<100;i++)send();
+  assert.equal(writes,mode==='quota'?2:1);
+  assert.equal(lookups,1);
+  assert.equal(batch.length,1);
+  assert.equal(batch[0].charName,mode==='group'?'書友會':'星雨');
+  assert.equal(batch[0].senderName,'星雨');
+  assert.equal(batch[0].char,'role');
+  if(mode==='edit')send('補充');
+  finish();
+  assert.equal(await sending,true);
+  assert.equal(q.pending(),mode==='edit'?1:0);
+  if(mode==='edit')assert.equal(w.saved[0].text,'補充');
 }
 // Hiding a tab is distinct from page teardown. Only a live writer can
 // start sending a batch. Restored pages must recheck the same owner.

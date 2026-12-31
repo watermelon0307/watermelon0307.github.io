@@ -1,8 +1,8 @@
-// Same single-key Uint8Array as the foreground save. Transfer only a copy of
+// Same single-key record as the foreground save. Transfer only a copy of
 // the exported bytes. An atomic reservation prevents an old worker from
 // overwriting a later foreground save, account reset or backup restoration.
 "use strict";
-self.onmessage = ({data: {name, key, nonce, bytes}}) => {
+self.onmessage = ({data: {name, key, nonce, bytes, asBlob}}) => {
   const start = performance.now();
   const report = ok => self.postMessage({nonce, ok, ms: Math.round(performance.now() - start)});
   if (typeof name !== "string" || !name.startsWith("yuwen-html") ||
@@ -22,9 +22,14 @@ self.onmessage = ({data: {name, key, nonce, bytes}}) => {
       const request = store.get(token);
       request.onsuccess = () => {
         if (request.result !== nonce) return;
-        store.put(bytes, key);
-        store.delete(token);
-        written = true;
+        try {
+          // The foreground selects the same format for saves and restores.
+          store.put(asBlob===true ? new Blob([bytes]) : bytes,key);
+          store.delete(token);
+          written=true;
+        } catch {
+          try { tx.abort(); } catch {}
+        }
       };
     } catch { report(false); }
     finally { db.close(); }

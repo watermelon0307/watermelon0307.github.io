@@ -94,5 +94,30 @@ assert.equal(same.left.lines.length+same.right.lines.length,0)
 assert.equal(open,0)
 assert.equal(reads,28)
 assert.equal(changes(),written)
+// A branch copy is allowed to change or become private later. Test
+// exact copies, reordered legacy objects, invalid JSON and all flags.
+db.exec("CREATE TABLE conversations(id TEXT PRIMARY KEY,created_at INTEGER); INSERT INTO conversations VALUES('b',1234)")
+const set=db.prepare('UPDATE messages SET meta=? WHERE id=?')
+const canonical={noMem:1234,branchCopy:true}
+db.prepare("UPDATE messages SET meta=? WHERE conversation_id='b' AND meta='{}'").run(JSON.stringify(canonical))
+for (const [i,key] of ['hidden','rejected','visit','recalled','error'].entries()) {
+  set.run(JSON.stringify({...canonical,[key]:true}),'b'+(8+i))
+}
+set.run(JSON.stringify({branchCopy:true,noMem:1234}),'b18')
+set.run(JSON.stringify({...canonical,noMem:1245}),'b19')
+const nested={...room('b'),settings:{branchOf:'a',sealAt:50}}
+const changed=changes()
+assert.equal(branch(adapter,nested,'b8','copy'),null)
+assert.equal(branch(adapter,nested,'b8','undo'),null)
+assert.equal(branch(adapter,nested,'b13','copy').ids.length,9)
+assert.equal(branch(adapter,nested,'b13','undo').ids.length,2192)
+assert.equal(branch(adapter,nested,null,'count'),2192)
+const protectedPair=compare(adapter,room('a'),nested)
+assert.equal(protectedPair.common,4)
+assert.equal(protectedPair.right.total,2192)
+assert.deepEqual(Array.from(protectedPair.right.lines,x=>x.text),
+  ['b4','line5','line6','line7','line13','line14','line15','line16','line17','line18'])
+assert.equal(open,0)
+assert.equal(changes(),changed)
 db.close()
 console.log('Branch visibility, tie order, pivot and read-only query passed')

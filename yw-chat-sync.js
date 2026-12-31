@@ -50,7 +50,7 @@
       return t && current() && readLogin()?.token===t?t:'';
     } catch { return ''; }
   }
-  var Q = [];
+  var Q = [], unsaved = false;
   function readQueue() {
     if (!current()) return;
     try {
@@ -65,8 +65,9 @@
   document.addEventListener('yw:writer-paused',revoke);
   function keep() {
     if (!current()) return;
-    try { localStorage.setItem(Q_KEY,JSON.stringify({owner,scope,items:Q.slice(-MAX_Q)})); }
-    catch { /* 存不下就只留在記憶體 */ }
+    unsaved=true;
+    try { localStorage.setItem(Q_KEY,JSON.stringify({owner,scope,items:Q.slice(-MAX_Q)})); unsaved=false; }
+    catch { /* Retain in memory and retry even on an unchanged event. */ }
   }
   function revoke() {
     if (revoked) return;
@@ -109,18 +110,22 @@
     if (available()) flush();
   });
 
-  // 角色名字、對話種類：從頁內後端讀（/api/characters、/api/conversations），讀不到就只送代碼
-  var names=Object.create(null), convs=Object.create(null), lookAt=0, looking=null;
-  function look(force) {
+  // Local labels only. Do not fetch full profiles and chat histories.
+  // If an older page cannot provide labels we can still use the IDs.
+  var names=Object.create(null), convs=Object.create(null), looking=null;
+  function look() {
     if (looking) return looking;
-    if (!current() || (!force && Date.now() - lookAt < 30000)) return Promise.resolve();
-    lookAt = Date.now();
-    var get = function (u) { return W.fetch(u, { cache:'no-store', signal:controller?.signal }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
-    looking=Promise.all([get('/api/characters'), get('/api/conversations')]).then(function (r) {
-      if (!current()) return;
-      (Array.isArray(r[0]) ? r[0] : []).forEach(function (c) { if (c && c.id) names[c.id] = String(c.name || ''); });
-      (Array.isArray(r[1]) ? r[1] : []).forEach(function (c) { if (c && c.id) convs[c.id] = { type: c.type, members: c.members || [], title: c.title || '' }; });
-    }).finally(function(){ looking=null; });
+    if (!current()) return Promise.resolve();
+    looking=W.fetch('/api/conversations?view=message-labels', {cache:'no-store',signal:controller?.signal})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (!current() || !Array.isArray(r?.names) || !Array.isArray(r?.rooms)) return;
+        names=Object.create(null);
+        convs=Object.create(null);
+        r.names.forEach(function(c){ if (c?.id) names[c.id]=String(c.name || ''); });
+        r.rooms.forEach(function(c){ if (c?.id) convs[c.id]=c; });
+      }).catch(function(){ /* Fall back to IDs, never to a larger query. */ })
+      .finally(function(){ looking=null; });
     return looking;
   }
   var LABEL = { image: '[圖片]', sticker: '[貼圖]', video: '[影片]', file: '[檔案]' };
@@ -135,10 +140,22 @@
     var k = String(m.kind || 'text');
     if (k === 'thinking' || k === 'tool') return;
     var cv = convs[m.conversationId] || {}, who = m.sender === 'user' || m.sender === 'system' ? m.sender : String(m.sender || '');
-    var ch = cv.type === 'direct' && cv.members && cv.members[0] ? cv.members[0] : (who !== 'user' && who !== 'system' ? who : '');
+    var ch = cv.type === 'direct' && cv.contact ? cv.contact : (who !== 'user' && who !== 'system' ? who : '');
     var item = { conv: m.conversationId, type: cv.type || 'direct', char: ch, charName: cv.type === 'group' ? (cv.title || '群組') : (names[ch] || ''), msg: m.id,
       sender: who, senderName: who === 'user' || who === 'system' ? '' : (names[who] || ''), kind: k, text: textOf(m), at: Number(m.createdAt) || Date.now() };
-    for (var i = Q.length - 1; i >= 0; i--) if (Q[i].msg === item.msg && Q[i].conv === item.conv) { Q[i] = item; keep(); return; }   // 同一則改過內容（例如補字幕）：換成新的
+    for (var i = Q.length - 1; i >= 0; i--) if (Q[i].msg === item.msg && Q[i].conv === item.conv) {
+      // A duplicate update must retain object identity while a batch is
+      // in flight. A real edit must replace it so the earlier ack cannot
+      // remove the newer text.
+      var previous=Q[i], keys=Object.keys(item);
+      if (Object.keys(previous).length===keys.length && keys.every(function(key){ return previous[key]===item[key]; })) {
+        if (unsaved) keep();
+        return;
+      }
+      Q[i]=item;
+      keep();
+      return;
+    }
     Q.push(item); if (Q.length > MAX_Q) Q = Q.slice(-MAX_Q); keep();
   }
   function onEvent(ev) {
@@ -150,7 +167,7 @@
     if (!convs[m.conversationId] || (m.sender !== 'user' && m.sender !== 'system' && !names[m.sender])) {
       pending.set(key,m);
       if (pending.size>MAX_Q) pending.delete(pending.keys().next().value);
-      look(true).then(function () {
+      look().then(function () {
         if (pending.get(key)!==m) return;
         pending.delete(key);
         push(m);
