@@ -284,6 +284,33 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     await input('End',outside);
     await stop();
     await wait(()=>!WOS.instance().state.fo);
+    if(touch){
+      // On Chromium the first toolbar tap after a drop can end without
+      // a compatibility click. A tap must act exactly once, a swipe never.
+      const done=frame.locator('.hm-edit .ebd');
+      await done.evaluate(el=>{
+        window.probe.done=0;
+        el.addEventListener('click',()=>window.probe.done++);
+      });
+      await done.tap();
+      await wait(()=>!WOS.instance().state.edit);
+      await done.waitFor({state:'hidden'});
+      assert.equal((await snapshot()).done,1);
+      await returned();
+      const anchor=await point('forum');
+      await hold(anchor);await input('End',anchor);await stop();
+      await done.waitFor();
+      const btn=await box('.hm-edit .ebd');
+      const finger={x:btn.x+btn.width/2,y:btn.y+btn.height/2};
+      const away={x:finger.x-80,y:finger.y+44};
+      await input('Start',finger);await move(finger,away,4);
+      await input('End',away);await tick();
+      assert.equal((await snapshot()).done,1);
+      assert.ok((await snapshot()).edit);
+      await done.press('Enter');
+      await wait(()=>!WOS.instance().state.edit);
+      assert.equal((await snapshot()).done,2);
+    }
     await open();
     const final=await snapshot();
     assert.equal(final.F[fid],undefined);

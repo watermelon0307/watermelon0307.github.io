@@ -663,7 +663,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
     </div>
     </sc-for>
 
-    <div data-nog="1" class="hm-edit" inert="{{eb.inert}}" style="position: absolute; left: 16px; right: 16px; top: 8px; height: 44px; display: flex; align-items: center; gap: 9px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity var(--wm-page,.24s), transform var(--wm-folder,.36s) cubic-bezier(.2,.9,.2,1), visibility var(--wm-folder,.36s)">
+    <div data-nog="1" class="hm-edit" inert="{{eb.inert}}" sc-camel-on-touch-start="{{editTouch}}" sc-camel-on-touch-move="{{editTouch}}" sc-camel-on-touch-end="{{editTouch}}" sc-camel-on-touch-cancel="{{editTouch}}" style="position: absolute; left: 16px; right: 16px; top: 8px; height: 44px; display: flex; align-items: center; gap: 9px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity var(--wm-page,.24s), transform var(--wm-folder,.36s) cubic-bezier(.2,.9,.2,1), visibility var(--wm-folder,.36s)">
       <button type="button" sc-camel-on-click="{{openLib}}" aria-label="{{addText}}" class="gls ebb" style="height: 40px; width: 44px; border-radius: 20px; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
       <button type="button" sc-camel-on-click="{{openWp}}" class="gls ebb" aria-haspopup="dialog" id="hmwall" style="height: 40px; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650">{{wallText}}</button>
       <button type="button" sc-camel-on-click="{{doneEdit}}" class="pbtn ebb ebd" style="height: 40px; margin-left: auto; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650">{{doneText}}</button>
@@ -2181,6 +2181,7 @@ class Component extends DCLogic {
     this._cancelHomePointer = e => {
       if (e.type==='visibilitychange' && !document.hidden) return;
       if (e.type==='keydown' && e.key!=='Escape') return;
+      this._editTap=this._dropAt=null;
       if(e.type==='keydown' && this.g) e.preventDefault();
       this.cancelHomePointer();
     };
@@ -2682,6 +2683,29 @@ class Component extends DCLogic {
     if (!dispose && g.base) this.setState({...g.base,dr:null,wdr:null});
   }
 
+  // Chromium can omit the compatibility click on the tap immediately
+  // after a drag. Handle only a short, stationary tap in the edit bar.
+  editTouch = e => {
+    const t=e.changedTouches[0], now=performance.now();
+    if (e.type==='touchstart') {
+      const button=e.target.closest('button');
+      this._editTap=button && t && e.touches.length===1 && this._dropAt!=null && now-this._dropAt<600
+        ? {button,id:t.identifier,x:t.clientX,y:t.clientY,at:now} : null;
+      this._dropAt=null;
+      return;
+    }
+    const tap=this._editTap;
+    if (!tap) return;
+    this._editTap=null;
+    if (e.type==='touchcancel' || !t || t.identifier!==tap.id || e.touches.length>1 ||
+        Math.hypot(t.clientX-tap.x,t.clientY-tap.y)>10 || now-tap.at>500) return;
+    if (e.type==='touchmove') { this._editTap=tap; return; }
+    if (e.touches.length || !e.cancelable || e.defaultPrevented || this.g || !this.state.edit ||
+        !this.homeVisible() || !tap.button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
+    // Consume the touch only when we can replace its click exactly once.
+    e.preventDefault();
+    if (e.nativeEvent?.defaultPrevented) tap.button.click();
+  };
   hpd = (e) => {
     if (e.button>0 || e.isPrimary===false) {
       if (e.isPrimary===false) this.cancelHomePointer();
@@ -2839,7 +2863,10 @@ class Component extends DCLogic {
       if (pg !== this.state.page) this.setState({ page: pg });
       return;
     }
-    if (g.mode==='drag' || g.mode==='wdrag') this.flushMove(g);
+    if (g.mode==='drag' || g.mode==='wdrag') {
+      if (e.pointerType==='touch') this._dropAt=performance.now();
+      this.flushMove(g);
+    }
     const armed = this.mg;
     this.finishPointer(g);
     if (g.mode==='lift') {
@@ -3500,7 +3527,7 @@ class Component extends DCLogic {
       addShortcut:deskText('新增捷徑'),addText:deskText('新增'),wallText:deskText('桌布'),
       doneText:deskText('完成'),folderClose:deskText('關閉資料夾'),
       dateLine: this.homeDate?.(d) || (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()],
-      hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost,
+      hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost, editTouch:this.editTouch,
       boardLoading:s.csLoader==='loading' && (window.WarmthTone?.label?.('desk.boardLoading') || '載入畫板中…'),
       boardFailed:s.csLoader==='failed' && (window.WarmthTone?.label?.('desk.boardRetry') || '重試載入畫板'),
       boardRetry:()=>this.loadHomeBoards(),
