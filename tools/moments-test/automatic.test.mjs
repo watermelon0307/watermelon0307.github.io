@@ -5,6 +5,34 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const sources=['moments-feed','char-alts'].map(name=>readFileSync(new URL('../../os/'+name+'.js',import.meta.url),'utf8'));
+test('independent changes survive a privacy update, overlapping edits never restore an old audience',()=>{
+  const window={};
+  vm.runInNewContext(sources[0],{window});
+  const {mergePending}=window.WarmthMomentsFeed;
+  const a={id:1,by:'me',vis:0,likes:[]},b={id:2,by:'yan',vis:0,likes:[]};
+  const base={posts:[a,b],saved:{1:true},cfg:{bg:true,mode:0},foot:[],drafts:[],seq:2};
+  const local={...base,posts:[a,{...b,likes:['me']}],saved:{},cfg:{bg:true,mode:1},foot:[{post:2}]};
+  const own={...a,vis:2};
+  const latest=structuredClone({...base,posts:[b,own],drafts:[{id:'peer'}],cfg:{bg:false,mode:0},saved:{1:true,2:true}});
+  const original=JSON.stringify([base,local,latest]);
+  const result=mergePending(base,local,latest);
+  assert.ok(result.dirty&&!result.conflict);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.data)),{...latest,posts:[local.posts[1],own],
+    saved:{2:true},foot:[{post:2}],cfg:{bg:false,mode:1}});
+  assert.equal(JSON.stringify([base,local,latest]),original);
+  for(const posts of [[own,b],[b],[{...own,by:'other'},b],[own,own,b]]){
+    const remote={...latest,posts};
+    const held=mergePending(base,{...base,posts:[{...a,likes:['yan']},b],foot:[{post:1}]},remote);
+    assert.ok(held.conflict&&!held.dirty);
+    assert.equal(held.data,remote);
+  }
+  const cancelled=mergePending(base,{...base,sched:[{id:4}],seq:4},{...latest,removedMirrors:['a']});
+  assert.ok(cancelled.conflict&&!cancelled.dirty&&!cancelled.data.sched);
+  const collision=mergePending(base,{...base,posts:[...base.posts,{id:3}]},{...base,posts:[{id:3,by:'bai'},b,a]});
+  assert.ok(collision.conflict&&!collision.dirty);
+  assert.equal(collision.data.posts[0].by,'bai');
+});
+
 function make({enabled=true,shell=false}={}) {
   const local=new Map(), localStorage={getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v)};
   function background(bg) {

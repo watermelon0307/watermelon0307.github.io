@@ -255,10 +255,10 @@
     }
 
     // ---------- 你的動作同步到後端 ----------
-    function srvOf(id) { var p = inst.post(id); return p && (p.by !== 'me' || p.t !== 'story' && p.vis === 0) ? p.srv : null; }
+    function srvOf(id) { var p = inst.post(id); return p && (p.by !== 'me' || window.WarmthMomentsFeed.publicPost(p)) ? p.srv : null; }
     var react = inst.react;
     inst.react = function (id, by, text, to) {
-      if (loaded && (isGone(by) || isGone(to))) return;
+      if (!inst.currentMoments() || (loaded && (isGone(by) || isGone(to)))) return;
       return react.apply(inst, arguments);
     };
     var origReact = inst.reactToMine;
@@ -280,18 +280,22 @@
     inst.say = function (id, by) { if (custom[by]) return; return origSay.apply(inst, arguments); };
     var origLike = inst.like;
     inst.like = function (id) {
+      if (!inst.confirmMoments()) return false;
       var srv = srvOf(id);
       origLike.apply(inst, arguments);
       if (srv) W.api('/api/posts/' + encodeURIComponent(srv) + '/like', { body: {} }).catch(function () {});
     };
     var origDbl = inst.dbl;
     inst.dbl = function (id) {
+      if (!inst.confirmMoments()) return false;
       var srv = srvOf(id), had = (inst.post(id) || { likes: [] }).likes.indexOf('me') >= 0;
       origDbl.apply(inst, arguments);
       if (srv && !had) W.api('/api/posts/' + encodeURIComponent(srv) + '/like', { body: {} }).catch(function () {});
     };
     var origSend = inst.sendRt;
     inst.sendRt = function () {
+      if (!inst.confirmMoments()) return;
+      if (inst.state.reply?.stale) { inst.flash('動態已變更，請重新選擇要回覆的內容'); return; }
       var s = inst.state, r = s.reply, text = String(s.rtext || '').trim(), post = r && inst.post(r.id);
       var srv = post && srvOf(post.id), replyTo = null;
       if (srv && r.to && r.to !== 'me') {
@@ -303,6 +307,7 @@
     };
     var origDel = inst.delPost;
     inst.delPost = function (id) {
+      if (!inst.confirmMoments()) return false;
       var p = inst.post(id), srv = p && p.srv;
       if (origDel.apply(inst, arguments) === false) return;
       if (!srv || p.by === 'me') return;

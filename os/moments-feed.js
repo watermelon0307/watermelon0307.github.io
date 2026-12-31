@@ -2,6 +2,69 @@
 (function () {
   'use strict';
 
+  // Only coalesce independent edits. A post, its visibility, pending
+  // jobs and reactions form a single unit: a stale snapshot must never
+  // resurrect a withdrawn post or re-arm another page's cancelled job.
+  const linked=new Set(['posts','notes','unread','seq','removedMirrors',
+    'sched','srvGone','lastBy','feedAt','foot','used','usedAt']);
+  const separate=new Set(['saved','sseen','gseen','muted','cfg','prof']);
+  const equal=(a,b)=>a===b || JSON.stringify(a)===JSON.stringify(b);
+  // Only transplant edits to existing posts. Keep the latest order and
+  // never adopt a post that changed identity, audience or contents on the
+  // other page. A simultaneous insertion can reuse a local sequence id.
+  function rebasePosts(base,local,latest) {
+    if (base.length!==local.length) return null;
+    const existing=new Map(latest.map(p=>[p.id,p]));
+    if (existing.size!==latest.length) return null;
+    const edits=new Map();
+    for (const [i,post] of local.entries()) {
+      const was=base[i];
+      if (post.id!==was.id) return null;
+      if (equal(was,post)) continue;
+      if (edits.has(post.id) || !equal(existing.get(post.id),was)) return null;
+      edits.set(post.id,post);
+    }
+    if (!edits.size) return null;
+    return latest.map(p=>edits.get(p.id)||p);
+  }
+  function mergePending(base,local,latest) {
+    const changes=Object.keys(local).filter(k=>!equal(local[k],base[k]));
+    const blocked=changes.some(k=>linked.has(k)) &&
+      [...linked].some(k=>!equal(latest[k],base[k]));
+    const data={...latest};
+    const rebase=blocked && changes.includes('posts') &&
+      changes.every(k=>!linked.has(k) || k==='posts' || k==='foot') &&
+      (!changes.includes('foot') || equal(base.foot,latest.foot)) &&
+      equal(base.removedMirrors,latest.removedMirrors) &&
+      rebasePosts(base.posts,local.posts,latest.posts);
+    let dirty=false,conflict=false;
+    for (const key of changes) {
+      const a=base[key], b=local[key], c=latest[key];
+      if (equal(b,c)) continue;
+      if (linked.has(key) && blocked) {
+        if (rebase) {
+          data[key]=key==='posts'?rebase:b;
+          dirty=true;
+        } else conflict=true;
+        continue;
+      }
+      if (equal(a,c)) { data[key]=b; dirty=true; continue; }
+      if (!separate.has(key) || ![a,b,c].every(v=>v && typeof v==='object' && !Array.isArray(v))) {
+        conflict=true;
+        continue;
+      }
+      const entries=new Map(Object.entries(c));
+      for (const k of new Set([...Object.keys(a),...Object.keys(b)])) {
+        if (equal(a[k],b[k]) || equal(b[k],c[k])) continue;
+        if (!equal(a[k],c[k])) { conflict=true; continue; }
+        if (Object.hasOwn(b,k)) entries.set(k,b[k]); else entries.delete(k);
+        dirty=true;
+      }
+      data[key]=Object.fromEntries(entries);
+    }
+    return {data:dirty?data:latest,dirty,conflict};
+  }
+
   const keyFor = id => 'moments:unlisted:' + id;
   const publicPost = post => post && post.by === 'me' && post.t !== 'story' && !post.removing &&
     post.vis === 0 && (!post.visK || post.visK === 'all') && Array.isArray(post.hide) && !post.hide.length;
@@ -106,8 +169,13 @@
     }
 
     function sourceData() {
-      try { return JSON.parse(localStorage.getItem('warmth.moments')); }
-      catch { return {cfg:{bg:false}}; }
+      try {
+        const raw=localStorage.getItem('warmth.moments');
+        if (raw===null) return null;
+        const value=JSON.parse(raw);
+        if (Array.isArray(value?.posts) && (value.v==null || value.v===1)) return value;
+      } catch {}
+      return {cfg:{bg:false}};
     }
     function hiddenIds() {
       const data = sourceData();
@@ -160,5 +228,5 @@
       canPostAs:id=>backgroundEnabled() && !!id && (!allowed || allowed(id)),
       backgroundSignal:()=>controller.signal};
   }
-  window.WarmthMomentsFeed = { install,slotKey };
+  window.WarmthMomentsFeed = { install,slotKey,publicPost,mergePending,equal };
 })();

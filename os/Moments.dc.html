@@ -17,7 +17,7 @@
 <script src="adapt/moments.js"></script>
 <script src="char-alts.js"></script><script src="alts-moments.js"></script><script src="moments-stories.js"></script><script src="moments-social.js"></script><script src="moments-wechat.js"></script><script src="moments-feed.js"></script><script src="moments-live.js"></script><!-- 角色的小號在朋友圈出沒（發動態、按讚留言、「這是誰的小號？」）；moments-live：好友名單換成 App 裡真的角色、接上角色寫的朋友圈 -->
 <script>
-if (window.WOS?.live && (!window.__momentsLive || !window.WarmthMomentsFeed || !window.WarmthMomentsStories)) {
+if (window.WOS?.live && (!window.__momentsLive || !window.WarmthMomentsFeed?.mergePending || !window.WarmthMomentsStories)) {
   // Block immediately, but wait for a body before showing recovery.
   window.WOS.waitForPageCode?.(new Promise(resolve => {
     document.addEventListener('DOMContentLoaded', () => resolve(false), {once:true});
@@ -1577,7 +1577,7 @@ class Component extends DCLogic {
   ANSW = { zhou: ['睡前一小時放下手機，會好睡很多。', '早餐吃一點蛋白質，下午比較不會餓。', '真的不舒服還是要來看醫生喔。'], yan: ['大概是因為雨吧。', '下次畫給你看。'], bai: ['當然是草莓！', '店裡見就告訴你～'], xuan: ['今晚節目裡回答你。'], qiao: ['先從一件喜歡的外套開始。'], mom: ['你回家我再跟你說。'], boss: ['下週會議再討論。'] };
   NQ = ['最近睡得好嗎？', '最喜歡新霓市的哪個角落？', '下雨天都在做什麼？', '最近在聽什麼歌？'];
   // ================= WARMTH Moments v2 · state, persistence, engine =================
-  timers = [];
+  timers = new Set();
   KB_INPUT = 'kbnat';
   KB_IME = window.WarmthIME ? window.WarmthIME.attach(this) : null;   // 內建輸入法（os/ime/ime.js）：把這一頁鍵盤的 kbLayout／kbDown／kbVals… 包一層；沒載到就是原本的英文鍵盤
   CFG0 = { theme: 'midnight', studio: false, gA: 100, blur: 28, rad: 24, gap: 12, font: '', fs: 100, fx: true, plx: true, low: false, rm: false, hc: false, snd: true,
@@ -1587,19 +1587,49 @@ class Component extends DCLogic {
     sheet: '', arg: null, panel: '', page: '', ptab: 'posts', reply: null, rtext: '', rcur: 0, emo: false, comp: false, cd: null, cpv: false, csub: '', view: null, vdx: 0, vz: false,
     toast: { text: '', on: false }, fresh: null, typing: {}, burst: null, pull: 0, swiped: '', drag: null, story: null, play: null, sigEdit: false, gname: '', gic: 'star', kwDraft: '', ask: '', askAnon: true, ans: '', expanded: {}, cf: null,
     kb: { on: false, lay: 'abc', shift: 0, pop: null, pts: [], petS: 'idle', native: false, panel: '', kaoCat: 0 }, kbT: '' };
-  later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); if (this.timers.length > 200) this.timers = this.timers.slice(-100); return t; }
+  later(ms, fn) {
+    // A burst of saved edits must never evict a still-live timer.
+    const timer=setTimeout(()=>{
+      this.timers.delete(timer);
+      if (!this.menuUnmounted && !this._oldOwner) fn();
+    },ms);
+    this.timers.add(timer);
+    return timer;
+  }
+  cancelLater(timer) { clearTimeout(timer); this.timers.delete(timer); }
+  cancelPending() {
+    this.timers.forEach(clearTimeout);
+    this.timers.clear();
+  }
   ls() { try { return window.localStorage; } catch (e) { return null; } }
   lsGet(k) { try { const l = this.ls(); return l ? JSON.parse(l.getItem(k) || 'null') : null; } catch (e) { return null; } }
-  flash(text) { this.setState({ toast: { text, on: true } }); clearTimeout(this._tt); this._tt = this.later(2300, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
+  flash(text) { this.setState({ toast: { text, on: true } }); this.cancelLater(this._tt); this._tt = this.later(2300, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
   toastMsg(t) { this.flash(t); }
+  storedMoments(raw) {
+    const sv=JSON.parse(raw);
+    if (sv?.v!==1 || !Array.isArray(sv.posts) ||
+        sv.posts.some(p=>!p || typeof p!=='object' || p.id==null ||
+          !['likes','seen','hide','comments'].every(k=>Array.isArray(p[k]))) ||
+        ['drafts','sched','groups','notes','foot','removedMirrors'].some(k=>sv[k]!=null && !Array.isArray(sv[k])) ||
+        sv.sched?.some(job=>!job?.id || !Number.isFinite(job.at) || !job.post))
+      throw Error('朋友圈資料需要檢查');
+    const cfg = { ...this.CFG0, ...sv.cfg, per:{...this.CFG0.per,...sv.cfg?.per} };
+    return { ...this.seedBase(), ...sv, cfg, groups:sv.groups?.length ? sv.groups : this.initialGroups(), prof:this.cleanProf(sv.prof, false) };
+  }
   loadData() {
-    const sv = this.lsGet('warmth.moments');
-    if (sv && sv.v === 1 && Array.isArray(sv.posts)) {
-      const cfg = Object.assign({}, this.CFG0, sv.cfg || {}); cfg.per = Object.assign({}, this.CFG0.per, (sv.cfg || {}).per || {});
-      return Object.assign(this.seedBase(), sv, { cfg, groups: Array.isArray(sv.groups) && sv.groups.length ? sv.groups : this.initialGroups(), prof: this.cleanProf(sv.prof, false) });
+    try {
+      const storage=this.ls(), raw=storage.getItem('warmth.moments');
+      const d=raw!==null ? this.storedMoments(raw) : (window.WOS?.live ? this.seedBase() : this.seed());
+      if (raw===null && storage.getItem('warmth.lowpower')==='1') d.cfg.low=true;
+      this._momentRaw=raw;
+      this._momentBase=d;
+      return d;
+    } catch {
+      this._momentBlocked=true;
+      const d=this.seedBase();
+      d.cfg.bg=false;
+      return d;
     }
-    const d = window.WOS?.live ? this.seedBase() : this.seed(); try { if (this.ls() && this.ls().getItem('warmth.lowpower') === '1') d.cfg.low = true; } catch (e) {}
-    return d;
   }
   defGroups() {
     const roster = new Set(this.NPCS);
@@ -1668,13 +1698,89 @@ class Component extends DCLogic {
     }
     return {...data,cfg};
   }
+  // storage events are advisory. A delayed write or a scheduled job may
+  // run before the event, so read the current profile again at commit.
+  currentMoments() {
+    if (this._oldOwner || this.menuUnmounted || !window.WOS.isCurrentProfile()) return false;
+    let raw;
+    try {
+      raw=this.ls().getItem('warmth.moments');
+      this._momentUnavailable=false;
+    } catch { this._momentUnavailable=true; return false; }
+    if (!this._momentBlocked && raw===this._momentRaw) return true;
+    let latest;
+    try {
+      if (raw===null) throw Error();
+      latest=this.storedMoments(raw);
+    } catch {
+      if (!this._momentBlocked) {
+        this._momentBlocked=true;
+        this._momentDirty=false;
+        this.cancelLater(this._svT);
+        this._momentRaw=this._momentBase=this._draftId=null;
+        const data=this.seedBase();
+        data.cfg.bg=false;
+        this.setState({data,view:null,sheet:'',cf:null,story:null});
+        this.flash('朋友圈資料已移除或暫時無法讀取，已停止寫入');
+      }
+      return false;
+    }
+    const base=this._momentBase;
+    const merged=this._momentDirty && base
+      ? WarmthMomentsFeed.mergePending(base,this.state.data,latest)
+      : {data:latest,dirty:false};
+    const draft=d=>d?.drafts?.find(v=>v.id===this._draftId);
+    const fork=this._draftId && !WarmthMomentsFeed.equal(draft(base),draft(latest));
+    if (fork) this._draftId=null;
+    this._momentRaw=raw;
+    this._momentBase=latest;
+    this._momentDirty=merged.dirty;
+    this._momentBlocked=false;
+    this._seq=Math.max(this._seq||50,Number(latest.seq)||50);
+    if (!merged.dirty) this.cancelLater(this._svT);
+    const postsChanged=!WarmthMomentsFeed.equal(base?.posts,latest.posts);
+    const patch=postsChanged ? {sheet:'',cf:null,view:null,story:null} : {};
+    if (postsChanged && this.state.reply) {
+      const reply=this.state.reply;
+      const target=d=>d?.posts?.find(p=>p.id===reply.id);
+      if (!WarmthMomentsFeed.equal(target(base),target(latest))) patch.reply={...reply,stale:true};
+    }
+    this.setState({...patch,data:merged.data});
+    if (fork) this.flash('另一頁已修改草稿，下次儲存會另存一份');
+    else if (merged.conflict) this.flash('另一頁已更新相同內容，已保留該頁的變更');
+    return false;
+  }
+  confirmMoments() {
+    if (this.currentMoments()) return true;
+    if (!this._oldOwner && !this.menuUnmounted)
+      this.flash(this._momentUnavailable ? '無法寫入本機，請檢查瀏覽器儲存權限' :
+        this._momentBlocked ? '無法讀取朋友圈，未寫入資料' : '朋友圈已變更，請確認後再試');
+    return false;
+  }
+  flushMoments() {
+    this.cancelLater(this._svT);
+    if (!this._momentDirty || this._oldOwner || !window.WOS.isCurrentProfile()) return;
+    if (!this.currentMoments()) {
+      if (this._momentUnavailable) { this.flash('無法寫入本機，最近的變更沒存到'); return; }
+      // A newer snapshot may have absorbed all our pending fields.
+      if (!this._momentDirty || this._momentBlocked) return;
+    }
+    try {
+      const data=this.followBackground(this.state.data);
+      const raw=JSON.stringify(data);
+      const storage=this.ls();
+      if (storage.getItem('warmth.moments')!==this._momentRaw) { this.persist(); return; }
+      if (raw!==this._momentRaw) storage.setItem('warmth.moments',raw);
+      this._momentBase=data;
+      this._momentRaw=raw;
+      this._momentDirty=false;
+    } catch { this.flash('裝置空間不夠，最近的變更沒存到'); }
+  }
   persist() {
-    clearTimeout(this._svT);
-    this._svT = this.later(300, () => {
-      if (this._oldOwner || !window.WOS.isCurrentProfile()) return;
-      try { this.ls().setItem('warmth.moments', JSON.stringify(this.followBackground(this.state.data))); }
-      catch { this.flash('裝置空間不夠，最近的變更沒存到'); }
-    });
+    if (this._momentBlocked || this._oldOwner || this.menuUnmounted) return;
+    this._momentDirty=true;
+    this.cancelLater(this._svT);
+    this._svT=this.later(300,()=>this.flushMoments());
   }
   setData(fn) { this.setState((s) => ({ data: fn(s.data) })); this.persist(); }
   cfgSet(k, v) {
@@ -1736,6 +1842,14 @@ class Component extends DCLogic {
     });
     this._tok = this.lsGet('warmth.tokens'); this._sv = this.lsGet('warmth.neon.save'); this._cz = this.lsGet('warmth.neon.citizen');
     this._seq = this.state.data.seq || 50;
+    this._momentChanged = event => {
+      const key=event.key;
+      if (key==null || key==='warmth.moments' || key.endsWith(':warmth.moments')) this.currentMoments();
+    };
+    this._saveOnHide=()=>this.flushMoments();
+    window.addEventListener('storage',this._momentChanged);
+    window.addEventListener('pagehide',this._saveOnHide);
+    if (this._momentBlocked) this.flash('本機朋友圈格式無法讀取，已保留原始資料');
     this.scheduleExpiry();
     const follow = () => {
       if (this._oldOwner || this.menuUnmounted || !window.WOS.isCurrentProfile()) return;
@@ -1748,11 +1862,13 @@ class Component extends DCLogic {
     this._unbindClock = window.WOS.bindHost(() => {
       follow();
       this._attached = true;
+      this.currentMoments();
       this.syncClocks();
       return () => { this._attached = false; this.syncClocks(); };
     });
     this._stopClock = window.WOS.onOwnerChange(() => {
       this._oldOwner = true;
+      this.cancelPending();
       this.cancelScroll();
       this.syncClocks();
     });
@@ -1764,6 +1880,8 @@ class Component extends DCLogic {
     this._offVisibility = window.WOS.onVisibility(visible => {
       const wasHidden = this._visible === false;
       this._visible = visible;
+      if (!visible) this.flushMoments();
+      if (visible && wasHidden) this.currentMoments();
       if (visible && !this._visited) {
         this._visited = true;
         this.later(14000, () => { if (this._eng) this.tick(true); });
@@ -1783,7 +1901,7 @@ class Component extends DCLogic {
     // Scheduled posts keep their deadline when the screen is covered.
     // Preloading a hidden document alone must not start social activity.
     const d = this.state.data;
-    const allowed = this._attached && !this._oldOwner && !this.menuUnmounted;
+    const allowed = this._attached && !this._oldOwner && !this.menuUnmounted && !this._momentBlocked;
     if (allowed && (this._visible || d.sched?.length)) {
       if (!this._clk) this._clk = setInterval(() => this.clock(), 5000);
     } else { clearInterval(this._clk); this._clk = 0; }
@@ -1806,16 +1924,19 @@ class Component extends DCLogic {
   refreshStoryViews() {
     const s = this.state, patch = { now: Date.now() };
     if (s.view && s.view.id !== -9 && !this.post(s.view.id)) Object.assign(patch, { view: null, vz: false });
-    if (s.story && !this.post(s.story.id)) { clearTimeout(this._stT); patch.story = null; }
+    if (s.story && !this.post(s.story.id)) { this.cancelLater(this._stT); patch.story = null; }
     if (s.reply && !this.post(s.reply.id)) Object.assign(patch, { reply: null, rtext: '', kbT: '', kb: Object.assign({}, s.kb, { on: false }) });
     if (['post','menu','share','visit','perm'].includes(s.sheet) && !this.post(s.arg)) Object.assign(patch, { sheet: '', arg: null, cf: null });
     this.setState(patch);
     this.scheduleExpiry();
   }
   componentWillUnmount() {
+    window.removeEventListener('storage',this._momentChanged);
+    window.removeEventListener('pagehide',this._saveOnHide);
+    this.flushMoments();
     this.cancelScroll();
     this._reduceMotion?.removeEventListener?.('change',this._motionChanged);
-    this.finishPull(false); this.menuUnmounted = true; if (this.unregisterMoment) this.unregisterMoment(); clearTimeout(this._expiryTimer); this._offVisibility?.(); this._offBackground?.(); this._stopClock?.(); this._unbindClock?.(); clearInterval(this._pl); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); this.stopSynth(); }
+    this.finishPull(false); this.menuUnmounted = true; if (this.unregisterMoment) this.unregisterMoment(); clearTimeout(this._expiryTimer); this._offVisibility?.(); this._offBackground?.(); this._stopClock?.(); this._unbindClock?.(); clearInterval(this._pl); this.cancelPending(); clearTimeout(this._kbpt); clearTimeout(this._kbslp); clearTimeout(this._tapT); clearTimeout(this._kbpop); this.stopSynth(); }
   rel(at) {
     const m = Math.floor(Math.max(0, this.state.now - at) / 60000);
     if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前';
@@ -1839,6 +1960,7 @@ class Component extends DCLogic {
     }
   }
   tick(first) {
+    if (!this.currentMoments()) return;
     const d = this.state.data, c = d.cfg; if (!c.bg || this.background()?.backgroundEnabled?.()===false) return;
     if (!first && Math.random() > [0.05, 0.1, 0.18][c.freq]) { if (Math.random() < 0.08) this.npcVisit(); return; }
     this.npcPost(false);
@@ -1876,7 +1998,7 @@ class Component extends DCLogic {
       return out;
     });
     const el = document.getElementById('mfeed');
-    if (el && el.scrollTop > 260) { this.setState({ fresh: { by: pick.k } }); clearTimeout(this._frT); this._frT = this.later(7000, () => this.setState({ fresh: null })); }
+    if (el && el.scrollTop > 260) { this.setState({ fresh: { by: pick.k } }); this.cancelLater(this._frT); this._frT = this.later(7000, () => this.setState({ fresh: null })); }
     this.npcSocial(p);
     return p;
   }
@@ -1909,6 +2031,7 @@ class Component extends DCLogic {
       Array.isArray(post.viewerIds) && post.viewerIds.includes(actor);
   }
   recordViews(id, candidates) {
+    if (!this.currentMoments()) return;
     const p = this.post(id);
     if (!p) return;
     const next = candidates.filter(k=>this.canRespond(p,k) && !p.seen.includes(k) &&
@@ -1985,7 +2108,7 @@ class Component extends DCLogic {
   // ---------- player interactions ----------
   foot(t, id) { this.setData((d) => Object.assign({}, d, { foot: [{ t, post: id, at: Date.now() }].concat(d.foot || []).slice(0, 80) })); }
   like(id) { const p = this.post(id); if (!p) return; const on = p.likes.indexOf('me') >= 0; this.patch(id, (x) => ({ likes: on ? x.likes.filter((k) => k !== 'me') : x.likes.concat(['me']) })); if (!on) this.foot('like', id); }
-  dbl(id) { const p = this.post(id); if (!p) return; if (p.likes.indexOf('me') < 0) { this.patch(id, (x) => ({ likes: x.likes.concat(['me']) })); this.foot('like', id); } this.setState({ burst: null }); this.later(20, () => this.setState({ burst: id })); clearTimeout(this._bt); this._bt = this.later(1100, () => this.setState({ burst: null })); }
+  dbl(id) { const p = this.post(id); if (!p) return; if (p.likes.indexOf('me') < 0) { this.patch(id, (x) => ({ likes: x.likes.concat(['me']) })); this.foot('like', id); } this.setState({ burst: null }); this.later(20, () => this.setState({ burst: id })); this.cancelLater(this._bt); this._bt = this.later(1100, () => this.setState({ burst: null })); }
   openReply(id, to) { this.setState({ reply: { id, to: to || null }, rtext: '', rcur: 0, emo: false, sheet: '', kbT: 'reply', kb: Object.assign({}, this.state.kb, { on: !this.state.kb.native, panel: '' }) }); if (this.state.kb.native) this.later(380, () => { const el = document.getElementById('kbnat'); if (el) el.focus(); }); }
   closeReply() { this.setState({ reply: null, emo: false, kbT: '', kb: Object.assign({}, this.state.kb, { on: false, panel: '' }) }); }
   sendRt() {
@@ -1997,8 +2120,9 @@ class Component extends DCLogic {
     if (back && this.canRespond(post,back)) { const L = (this.BACK[back] || []).concat(this.REACT[back] || []); this.say(r.id, back, L[Math.floor(Math.random() * L.length)] || '嗯。', 'me', true, 2000); }
   }
   delComment(id, ci) { this.patch(id, (x) => ({ comments: x.comments.filter((c, j) => j !== ci) })); this.setState({ sheet: '', arg: null }); this.flash('評論已刪除'); }
-  delPost(id) {
+  delPost(id,shown) {
     const post = this.post(id);
+    if (shown && shown!==post) { this.flash('動態已變更，請重新開啟'); return false; }
     if (post?.by === 'me') {
       const data = this.state.data;
       const next = Object.assign({}, data, { posts: data.posts.filter(p => p.id !== id) });
@@ -2045,11 +2169,11 @@ class Component extends DCLogic {
   stopSynth() { clearInterval(this._syn); this._syn = null; }
   // ---------- stories ----------
   activeStories(by) { const now = Date.now(); return this.state.data.posts.filter((p) => p.t === 'story' && WarmthMomentsStories.isCurrent(p, now) && (!by || p.by === by) && !this.state.data.muted[p.by]).sort((a, b) => a.at - b.at); }
-  openStory(by) { const L = this.activeStories(by); if (!L.length) return; this.setState({ story: { by, id: L[0].id, t0: Date.now() } }); this.markStory(L[0].id); clearTimeout(this._stT); this._stT = this.later(5200, () => this.nextStory(1)); }
+  openStory(by) { const L = this.activeStories(by); if (!L.length) return; this.setState({ story: { by, id: L[0].id, t0: Date.now() } }); this.markStory(L[0].id); this.cancelLater(this._stT); this._stT = this.later(5200, () => this.nextStory(1)); }
   markStory(id) { if (!this.state.data.sseen[id]) this.setData((d) => Object.assign({}, d, { sseen: Object.assign({}, d.sseen, { [id]: true }) })); }
   nextStory(dir) {
     const st = this.state.story; if (!st) return; const L = this.activeStories(st.by), i = L.findIndex(p => p.id === st.id) + dir;
-    clearTimeout(this._stT);
+    this.cancelLater(this._stT);
     if (i < 0 || i >= L.length) { this.setState({ story: null }); return; }
     this.setState({ story: { by: st.by, id: L[i].id, t0: Date.now() } }); this.markStory(L[i].id); this._stT = this.later(5200, () => this.nextStory(1));
   }
@@ -2086,9 +2210,9 @@ class Component extends DCLogic {
   swDown(gid, e) { this._sw = { gid, x0: (e && e.clientX) || 0, y0: (e && e.clientY) || 0, dx: 0 }; }
   swMove(e) { const w = this._sw; if (!w || !e) return; w.dx = (e.clientX || 0) - w.x0; if (Math.abs((e.clientY || 0) - w.y0) > 24) { this._sw = null; return; } if (w.dx < -46) { this.setState({ swiped: w.gid }); this._sw = null; this._swF = Date.now(); } else if (w.dx > 30 && this.state.swiped) { this.setState({ swiped: '' }); this._sw = null; this._swF = Date.now(); } }
   swUp() { this._sw = null; }
-  lpStart(fn) { clearTimeout(this._lp); this._lpF = false; this._lp = this.later(480, () => { this._lpF = true; this._lpAt = Date.now(); fn(); }); }
+  lpStart(fn) { this.cancelLater(this._lp); this._lpF = false; this._lp = this.later(480, () => { this._lpF = true; this._lpAt = Date.now(); fn(); }); }
   lpUsed() { const f = !!this._lpF; this._lpF = false; return f; }
-  lpEnd() { clearTimeout(this._lp); }
+  lpEnd() { this.cancelLater(this._lp); }
   // ---------- feed gestures: pull to refresh + pinch ----------
   fDown(e) {
     if (!e || e.button>0) return;
@@ -2384,27 +2508,39 @@ class Component extends DCLogic {
     this.setState({ comp: false, cd: null, csub: '', cpv: false, kbT: '', kb: Object.assign({}, this.state.kb, { on: false, panel: '' }) });
   }
   storeMoments(next, previous, post, preference = false) {
+    if (!this.confirmMoments()) return false;
     const changesBackground = preference;
     if (!changesBackground) next=this.followBackground(next);
     try {
       if (this._oldOwner || this._attached === false || !window.WOS.isCurrentProfile()) throw new Error('帳號已變更，請重新開啟朋友圈');
       const storage = this.ls(), key = 'warmth.moments';
-      const write = () => storage.setItem(key, JSON.stringify(next));
+      const old=this._momentRaw;
+      let written;
+      const write = () => {
+        // commit() assigns the local SQL mirror id before serialization.
+        written=JSON.stringify(next);
+        if (storage.getItem(key)!==old) throw Error('朋友圈已變更，請確認後再試');
+        storage.setItem(key,written);
+        return () => {
+          // Rollback must never roll back a second document's later write.
+          if (storage.getItem(key)!==written) return;
+          if (old===null) storage.removeItem(key); else storage.setItem(key,old);
+        };
+      };
       if ((previous || post) && window.WOS?.live) {
         // When opened from chat, parent is the chat document. Both entry
         // points share the shell's local transaction and audience rules.
-        window.top.YWMomentsFeed.commit(previous, post, () => {
-          const old = storage.getItem(key);
-          write();
-          return () => { if (old == null) storage.removeItem(key); else storage.setItem(key, old); };
-        });
+        window.top.YWMomentsFeed.commit(previous, post, write);
       } else write();
+      this._momentRaw=written;
+      this._momentBase=next;
+      this._momentDirty=false;
     } catch (error) {
       this.flash('無法寫入本機：' + (error?.name === 'QuotaExceededError' ? '儲存空間不足' : error?.message || '請再試一次'));
       return false;
     }
     if (changesBackground) this.background()?.refreshBackground?.();
-    clearTimeout(this._svT);
+    this.cancelLater(this._svT);
     this.setState({ data: next });
     return true;
   }
@@ -2733,8 +2869,9 @@ class Component extends DCLogic {
       pv: s.csub === 'preview' && s.cd ? [this.pvm(Object.assign({ id: -9, at: Date.now() }, this.buildPost(cd)), {})] : [], pvErr: s.cd ? this.compCheck(cd) : '', hasErr: !!(s.cd && this.compCheck(cd)) };
     return { cp };
   }
-  changeVisibility(id) {
+  changeVisibility(id,shown) {
     const post = this.post(id);
+    if (shown && shown!==post) { this.flash('動態已變更，請重新開啟'); return; }
     if (!post || post.by !== 'me') return;
     const vis = ((post.vis || 0) + 1) % 3;
     const hide = vis === 0 ? [] : vis === 2 ? this.NPCS.slice() : (post.hide.length ? post.hide : this.NPCS.slice());
@@ -2753,8 +2890,8 @@ class Component extends DCLogic {
     const A = (n, v, icon, run, danger) => ({ n, v, icon, run, cls: 'sact' + (danger ? ' dan' : '') });
     const acts = own ? [
       A(src.pinned ? '取消置頂' : '置頂', '', I.pin, () => { this.setState({ sheet: '' }); this.patch(src.id, (x) => ({ pinned: !x.pinned, autoPin: false })); this.flash(src.pinned ? '已取消置頂' : '已置頂'); }),
-      A('誰可以看', ['公開', '部分可見', '僅自己'][src.vis || 0], I.vis, () => this.changeVisibility(src.id)),
-      A('訪客紀錄', (acted.length + silent.length) + ' 人', I.eye, () => this.setState({ sheet: 'visit' })), A('轉發', '', I.share, () => this.repost(src.id)), A('刪除', '', I.del, () => this.setState({ cf: { text: '刪除這則動態？', go: () => this.delPost(src.id), danger: true } }), true)
+      A('誰可以看', ['公開', '部分可見', '僅自己'][src.vis || 0], I.vis, () => this.changeVisibility(src.id,src)),
+      A('訪客紀錄', (acted.length + silent.length) + ' 人', I.eye, () => this.setState({ sheet: 'visit' })), A('轉發', '', I.share, () => this.repost(src.id)), A('刪除', '', I.del, () => this.setState({ cf: { text: '刪除這則動態？', go: () => this.delPost(src.id,src), danger: true } }), true)
     ] : [
       A('評論', '', I.bub, () => this.openReply(src.id, null)), A(d.saved[src.id] ? '取消收藏' : '收藏', '', I.mark, () => { this.setState({ sheet: '' }); this.toggleSave(src.id); }), A('轉發', '', I.share, () => this.repost(src.id)),
       A('查看朋友圈權限', '', I.vis, () => this.setState({ sheet: 'perm' })), A('進入他的朋友圈', Wb.who, I.user, () => this.setState({ sheet: '', filter: src.by, grp: 'all', mode: this.state.mode === 'imm' || this.state.mode === 'album' ? 'time' : this.state.mode })),
@@ -2837,7 +2974,7 @@ class Component extends DCLogic {
     const pg = !visibleOnly || s.page === 'me' ? this.profilePageVals() : { on:false };
     // story viewer
     const st = s.story, sl = st ? this.activeStories(st.by) : [], index = st ? sl.findIndex(p => p.id === st.id) : -1, sp = sl[index];
-    const sv = { on: !!sp, bars: sl.map((p, i) => ({ cur: !!st && i === index, done: !!st && i < index })), who: sp ? W[sp.by].who : '', mark: sp ? W[sp.by].mark : '', color: sp ? W[sp.by].color : 'transparent', ink: sp ? W[sp.by].ink : '#fff', time: sp ? this.rel(sp.at) : '', text: sp ? sp.text : '', bg: sp ? this.imgBg((sp.imgs || [])[0]) : '', prev: () => this.nextStory(-1), next: () => this.nextStory(1), close: () => { clearTimeout(this._stT); this.setState({ story: null }); }, reply: () => { const id = sp && sp.id; clearTimeout(this._stT); this.setState({ story: null }); if (id) this.openReply(id, null); }, like: () => sp && this.like(sp.id), liked: String(!!(sp && sp.likes.indexOf('me') >= 0)), key: st ? st.id + '-' + st.t0 : '' };
+    const sv = { on: !!sp, bars: sl.map((p, i) => ({ cur: !!st && i === index, done: !!st && i < index })), who: sp ? W[sp.by].who : '', mark: sp ? W[sp.by].mark : '', color: sp ? W[sp.by].color : 'transparent', ink: sp ? W[sp.by].ink : '#fff', time: sp ? this.rel(sp.at) : '', text: sp ? sp.text : '', bg: sp ? this.imgBg((sp.imgs || [])[0]) : '', prev: () => this.nextStory(-1), next: () => this.nextStory(1), close: () => { this.cancelLater(this._stT); this.setState({ story: null }); }, reply: () => { const id = sp && sp.id; clearTimeout(this._stT); this.setState({ story: null }); if (id) this.openReply(id, null); }, like: () => sp && this.like(sp.id), liked: String(!!(sp && sp.likes.indexOf('me') >= 0)), key: st ? st.id + '-' + st.t0 : '' };
     // photo viewer
     const v = s.view && (s.view.id === -9 || this.post(s.view.id)) ? s.view : null, vi = v ? v.i : 0, vimgs = v ? v.imgs : [];
     const vw = { on: !!v, x: (-vi * ((document.getElementById('mroot') || {}).offsetWidth || 390) + s.vdx).toFixed(1), tr: s.vdx ? 'none' : 'transform .42s cubic-bezier(.2,.9,.2,1)', z: s.vz ? 2 : 1, f: v ? this.filt(v.filter) : 'none', imgs: vimgs.map((im) => ({ bg: this.imgBg(im).replace('cover', 'contain') })), idx: vimgs.length > 1 ? (vi + 1) + ' / ' + vimgs.length : '', close: () => this.setState({ view: null, vz: false }), vd: (e) => this.vd(e), vm: (e) => this.vm(e), vu: (e) => this.vu(e) };

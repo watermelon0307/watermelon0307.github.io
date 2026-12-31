@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11056-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11057-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -742,7 +742,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11056-recore";
+const STARTUP_VERSION = "2026-12-31-v11057-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -863,7 +863,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"100db374f6ad6ef62c6d5d6d147738beded9da05ce3330a7d169fd5ee78aa8c5"];
+const ENTRY_DOCUMENT = ["index.html",102970,"e661ebe5491445a9886a0c5d1d48d55b453a6d5fd3f6034fe78abf2da2ee4ec6"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1069,7 +1069,7 @@ const PATCH_FILES = [
   ["os/me/me.css",21163,"74bc890b5cea2a8877015bfd28a0acf8ec3d275b944c29068899fe4bfd33152e"],
   ["os/me/profile.mjs",17337,"c3b36b83da3a64dc7c8e98f05e9dba1cdc773535d3d8c86f27beeff5776fd96b"],
   ["os/me/text.js",31242,"b84932656aed98bdac7d07634696d6df0265bb3499595b252254fd55bef4afa5"],
-  ["os/moments-feed.js",7746,"0dc1f75b4db3a5aa251a1f4166ec41f85bdb068fded19f38d11a4652d6977add"],
+  ["os/moments-feed.js",10800,"fa50b2621c6cb6c5bbd5dad8985dbdb207c504b1a5959ae206d848997a1f6f70"],
   ["os/moments-stories.js",6217,"175caed0a015e10f54d9f083a73a569b4acf84e3be4b4969025f0eec4ee88b60"],
   ["os/music-mini.js",19460,"48c5e9d3669df5e7debc6c3055a2b474c39fa96f4ca9b5124f8719f1d1bee121"],
   ["os/nocturne-widget.js",6183,"79fd4a2b0fec2acf5c39a52d8c46c9c09e7d4f117fe22b51c985e6589e2da5e7"],
