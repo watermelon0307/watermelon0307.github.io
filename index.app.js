@@ -2826,10 +2826,10 @@ function ywReconnect(lost) {
   }).finally(()=>{ active=false; lost.retry=null; });
   return lost.retry;
 }
-function ywReadRange(range,speech,store,read,remember,nextRange) {
+function ywReadRange(range,clips,store,read,remember,nextRange) {
   // Index only synthesized clips. Read any other data in this directory
   // normally, in key order. Keep the entire range in one readonly tx.
-  if (speech && store.getAllKeys && store.getAll) {
+  if (clips && store.getAllKeys && store.getAll) {
     const limit=64;
     function list(query) {
       read(store.getAllKeys(query,limit),keys=>{
@@ -2846,7 +2846,7 @@ function ywReadRange(range,speech,store,read,remember,nextRange) {
           return;
         }
         for (const key of keys) {
-          if (ywSpeechCache.generated(key)) data.clips.add(key);
+          if (ywSpeechCache.generated(key)) clips.add(key);
           else read(store.get(key),value=>remember(key,value));
         }
         next();
@@ -2935,7 +2935,9 @@ function ywReadProfile(ranges,speech,data) {
     function nextRange() {
       if (index===ranges.length) { finished=true; return; }
       const range=ranges[index++];
-      ywReadRange(range,range===speech,store,read,remember,nextRange);
+      // Use only this attempt's private index. Publish it in adopt()
+      // after the whole profile has been read, never via a global binding.
+      ywReadRange(range,range===speech ? data.clips : null,store,read,remember,nextRange);
     }
     nextRange();
     tx.oncomplete = () => finished ? resolve() : reject(new Error("存檔未完整讀取"));

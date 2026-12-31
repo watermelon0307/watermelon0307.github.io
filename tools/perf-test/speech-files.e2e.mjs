@@ -150,7 +150,29 @@ try {
   assert.deepEqual(await page.evaluate(()=>fixture.speak(undefined,'測試二')),expected)
   assert.equal(await page.evaluate(()=>fixture.out),0)
   if(!baseline){
+    // A cached voice must never turn a writable chat into a partial,
+    // read-only profile. Save through the local chat API and reopen it.
+    const text='重開後保留這則訊息。'
+    const id=await page.evaluate(async text=>{
+      const {db}=YWVecMemApp, at=Date.now()-60000
+      db.tx(()=>{
+        db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+          'voice_char','曙光',JSON.stringify({proactiveOff:true}),at,at)
+        db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES(?,'direct','',?,?,?,?)",
+          'voice_room','["voice_char"]',at,at,at)
+      })
+      const response=await fetch('/api/conversations/voice_room/insert',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({as:'user',text})
+      })
+      if(!response.ok)throw Error('write after speech reload: '+response.status)
+      const {message}=await response.json()
+      await __yuwenLocal.flush()
+      return message.id
+    },text)
     await open()
+    assert.deepEqual(await page.evaluate(id=>YWVecMemApp.db.all(
+      "SELECT content FROM messages WHERE id=? AND conversation_id='voice_room'",id),id),[{content:text}])
+    console.log('PASS writable conversation after loading a profile with cached speech')
     const leave=await page.evaluate(async()=>{
       const s=fixture
       s.productionBlocked=true

@@ -33,7 +33,7 @@ const ctx=vm.createContext({
   },
   AS(key,bytes){return new Promise(resolve=>writes.push({key,bytes,resolve}));}
 });
-vm.runInContext(section('const ywSpeechCache=', 'function ywReadRange(')+
+vm.runInContext(section('const ywSpeechCache=', 'function ywReadProfile(')+
   section('let ywActiveTerms', 'function ywTermsAllowed(')+
   section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
   section('const ywServiceWork=', 'class LdA {')+
@@ -181,6 +181,24 @@ const clip='/data/tts/'+'a'.repeat(40)+'.mp3';
 assert.ok(ywSpeechCache.generated(clip));
 assert.ok(!ywSpeechCache.generated('/data/tts/voice-note.mp3'));
 assert.ok(!ywSpeechCache.generated('/data/uploads/'+clip.split('/').at(-1)));
+// A profile retry gets its own clip index. The batch reader must not use
+// a global "data" binding or make clips visible before adoption.
+{
+  const scan=vm.runInContext('ywReadRange',ctx);
+  const ordinary='/data/tts/voice-note.mp3';
+  const seen=[], clips=new Set();
+  let finished=0;
+  const store={
+    getAllKeys:()=>[ordinary,clip],
+    getAll(){throw Error('unexpected bulk audio read');},
+    get(key){assert.equal(key,ordinary);return Uint8Array.of(9);}
+  };
+  scan({},clips,store,(result,fn)=>fn(result),(key,bytes)=>seen.push([key,...bytes]),()=>finished++);
+  assert.deepEqual([...clips],[clip]);
+  assert.equal(ywSpeechCache.names.has(clip),false);
+  assert.deepEqual(seen,[[ordinary,9]]);
+  assert.equal(finished,1);
+}
 ywSpeechCache.names.add(clip);
 let readCancelled=0;
 const tx={objectStore(){return {get(){return {}}}},abort(){readCancelled++;this.onabort()}};
