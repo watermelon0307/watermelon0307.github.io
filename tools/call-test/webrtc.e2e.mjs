@@ -126,7 +126,9 @@ try {
     try {await waitForPageState(page,fn,undefined,{timeout:6500});}
     catch(e){console.error(await page.evaluate(()=>({state:YWCall.state,pc:p.pc?.connectionState,dc:p.dc?.readyState,
       ice:p.pc?.iceGatheringState,audio:p.ac.state,stats:p.stats,energy:p.energy,meter:p.client?.endpoint,input:p.client?.inLevel,micState:p.client?.ac?.state,
-      requests:p.requests,access:p.access,toasts:p.toasts,history:p.history,sent:p.sent.map(m=>m.type)})),errors);throw e;}
+      requests:p.requests,access:p.access,toasts:p.toasts,history:p.history.slice(-8),sent:p.sent.slice(-25).map(m=>m.type),
+      userSpeaking:p.client?.userSpeaking,waiting:p.client?.waitingForReply,queued:p.client?.response?.queuedMs,
+      turn:p.client?.serial,phase:p.client?.phase,inputs:p.client?.inputs.size,acks:p.client?.unsynced.length})),errors);throw e;}
   };
   await until(()=>p.dc?.readyState==='open' && p.track && p.sent.length && YWCall.state.status==='listening');
   await until(async()=>{

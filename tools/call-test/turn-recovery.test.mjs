@@ -16,21 +16,21 @@ function tick(delta) {
   now=end;
 }
 const scope={
-  AbortController,navigator:{},document:new EventTarget(),performance:{now:()=>now},clearInterval,
+  AbortController,URL,navigator:{},document:Object.assign(new EventTarget(),{currentScript:{src:"https://test.invalid/os/call-stream.js"}}),performance:{now:()=>now},clearInterval,
   Audio:class {pause(){}},
   setTimeout(fn,delay){timers.set(fn,now+delay);return fn},
   clearTimeout(fn){timers.delete(fn)},
   localStorage:{getItem(){return null}},
 };
 scope.window=scope;
-for(const name of ["language","rhythm","sense","webrtc"]) {
+for(const name of ["language","rhythm","sense","stream","webrtc"]) {
   runInNewContext(readFileSync(new URL("../../os/call-"+name+".js",import.meta.url),"utf8"),scope);
 }
 
-function fixture() {
+function fixture(engine="socket") {
   const lines=[],packets=[];
   const c=new scope.WarmthRTC.Call({
-    id:"call",engine:"socket",ch:{id:"actor",name:"小川"},
+    id:"call",engine,ch:{id:"actor",name:"小川"},
     x:{line(){},mine(){},mic(){}},notify(){},failed:assert.fail,
     store:{append(who,text){lines.push([who,text])}}
   });
@@ -48,6 +48,22 @@ function fixture() {
   return {c,begin,end,final,say,grants,lines,close};
 }
 
+// Text can arrive exactly as a local onset or server VAD starts.
+// It supersedes the unfinished speech; a late event cannot speak twice.
+for(const local of [false,true]){
+  const f=fixture(local?"webrtc":"socket"),c=f.c;
+  f.begin("before-typing");
+  c.capture.local=local;
+  assert.equal(c.typed("你好，請說日語。"),true);
+  assert.equal(f.grants(),1);
+  assert.equal(c.userSpeaking||c.sense.active,false);
+  f.end("before-typing");f.final("before-typing","請說法語");
+  tick(900);
+  assert.equal(f.grants(),1);
+  assert.deepEqual(f.lines,[["user","你好，請說日語。"]]);
+  assert.equal(c.inputs.size,0);
+  f.close();
+}
 const question="今天要去哪裡？";
 for(const reversed of [false,true]) {
   const f=fixture();

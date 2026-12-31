@@ -107,6 +107,9 @@
         if(call.closed||!active||active!==call.response||data.id!==seq)return;
         active.playedMs=Math.floor(1000*data.played/ac.sampleRate);
         active.queuedMs=Math.round(1000*data.queued/ac.sampleRate);
+        if(data.type==="pressure"&&held&&call.dip) {
+          call.dip=false;call.syncVolume();
+        }
         if(data.type==="overflow")abort(active);
         if(data.type==="ended"&&active.draining)call.outputEnded(active);
       };
@@ -592,6 +595,9 @@
       this.syncVolume();this.notify(this);
     }
     syncVolume() {
+      // After several unclear onsets, reserve the remaining FIFO for
+      // scheduler jitter. A real interim word can still cut this answer.
+      if(this.dip&&this.output?.graph&&this.response?.queuedMs>=1450)this.dip=false;
       this.outputMuted=!!(this.silent || !this.playing || this.recover || this.dip || this.closed);
       // For direct Web Audio playback the raw muted element keeps
       // inbound RTP running on browsers that require an attached stream.
@@ -639,6 +645,15 @@
       if(!this.playing||this.silent)return;
       this.dip=true;this.duckMs=ms;this.dippedAt=performance.now();this.syncVolume();
     }
+    releaseInput() {
+      this.music?.unduck();
+      this.resetEndpoint();this.userSpeaking=false;
+      this.send({type:"input_audio_buffer.clear"});
+      // Keep the order of pending commit acknowledgements. Late results
+      // for discarded audio are removed by bindCommit, not reused.
+      if(this.capture&&!this.inputOrder.includes(this.capture))this.finish(this.capture,"");
+      this.capture=null;this.sense?.pause();
+    }
     setMute(muted) {
       if (this.closed) return;
       this.muted=!!muted;
@@ -646,19 +661,13 @@
       this.local?.getAudioTracks().forEach(t=>{t.enabled=this.connected&&!this.muted&&!this.recover;});
       if (muted) {
         this.endpoint?.quietGate?.suspend();
-        this.music?.unduck();
-        this.resetEndpoint();
-        this.userSpeaking=false;
+        this.releaseInput();
         this.dip=false;this.syncVolume();
-        this.send({type:"input_audio_buffer.clear"});
-        if (this.sense&&this.capture&&!this.capture.final&&!this.inputOrder.includes(this.capture)) this.finish(this.capture,"");
         if (this.sense) {
           this.cancelPending();
           const paused=this.sense.paused;
-          this.sense.pause();this.sense.clear();
-          this.sense.paused=paused;
-        } else if (this.capture && !this.capture.committed) this.finish(this.capture,"");
-        this.capture=null;
+          this.sense.clear();this.sense.paused=paused;
+        }
       }
       this.x.mic(!this.muted);
       if (this.playing) this.state("speaking");
@@ -819,6 +828,9 @@
       if (!this.connected || this.closed || !text || this.recover) return false;
       this.interrupt();this.cutBeforeStart=false;
       if (this.sense) {
+        // A typed turn owns the floor even if a noise has just opened
+        // a speech segment. Otherwise grant() silently drops the reply.
+        if(this.userSpeaking||this.endpoint?.burst||this.endpoint?.on)this.releaseInput();
         this.cancelPending();this.sense.commit(text,{},true);
       }
       const content=[{type:"input_text",text}];
@@ -1223,7 +1235,7 @@
         return;
       }
       if (e.type==="input_audio_buffer.committed") {
-        if(this.sense&&this.muted) { this.remove(e.item_id);return; }
+        if(this.sense&&(this.muted||this.ignored.has(e.item_id))) { this.remove(e.item_id);return; }
         const row=this.slot("user",e.item_id);
         if (row) {row.committed=true; if(this.sense) this.queue(row);}
         return;

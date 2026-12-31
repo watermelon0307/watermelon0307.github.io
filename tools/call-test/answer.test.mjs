@@ -61,6 +61,9 @@ for(const rate of [8000,16000,44100,48000,96000]){
   assert.ok(gate.n<=256);
   command("hold");
   for(let n=0;n<rate*2+128;n+=128)quiet(render(signal));
+  const warnings=states.filter(t=>t.type==="pressure"&&t.id===3);
+  assert.equal(warnings.length,1);
+  assert.ok(warnings[0].queued>=rate*1.5&&warnings[0].queued<rate*1.62);
   assert.equal(states.at(-1).type,"overflow");
   assert.equal(gate.id,0);quiet(gate.fifo);
   command({op:"start",id:4});

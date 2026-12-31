@@ -91,7 +91,7 @@ class WarmthAnswer extends AudioWorkletProcessor {
       if(!this.id)return;
       if(data==="end")this.draining=true;
       if(data==="hold"||data==="resume") {
-        this.hold=data==="hold";
+        this.hold=data==="hold";this.warned=false;
         if(this.hold)this.update("held");
       }
     };
@@ -99,7 +99,7 @@ class WarmthAnswer extends AudioWorkletProcessor {
   clear(){
     this.fifo.fill(0);
     this.id=this.n=this.read=this.count=this.quiet=this.since=0;
-    this.draining=this.hold=this.started=false;
+    this.draining=this.hold=this.started=this.warned=false;
   }
   update(type){
     this.port.postMessage({id:this.id,type,queued:this.n,played:this.count});
@@ -150,6 +150,11 @@ class WarmthAnswer extends AudioWorkletProcessor {
           this.read=(this.read+size)%cap;this.n-=size;
         }
       }
+    }
+    // Repeated ambiguous cues can fill the queue even when each hold
+    // is short. Budget enough headroom for the controller to release it.
+    if(this.hold&&!this.warned&&this.n>=sampleRate*1.52){
+      this.warned=true;this.update("pressure");
     }
     if(this.draining&&!this.n){this.update("ended");this.clear();}
     else if(this.n&&!this.hold&&(this.since+=size)>=sampleRate*.06){

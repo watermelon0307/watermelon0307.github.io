@@ -71,6 +71,29 @@ try{
   await page.waitForFunction(()=>p.call.playing&&p.call.output.level()>.003);
   await page.waitForFunction(()=>!p.call.playing&&p.call.output.level()===0);
   assert.deepEqual(await page.evaluate(()=>p.items),["完整的回答"]);
+  // Two long, ambiguous onsets on the same answer should not turn
+  // into an overflow and permanent cut. A real partial still wins.
+  await page.evaluate(()=>{
+    const c=p.call;
+    c.response=c.slot("char","next");
+    c.response.text="這句沒有播完";
+    c.event({type:"output_audio_buffer.started",response_id:"next"});
+    c.anticipate(30);p.start=c.ac.currentTime;
+  });
+  await page.waitForFunction(()=>p.call.dip&&p.call.ac.currentTime-p.start>.90);
+  await page.evaluate(()=>{p.call.dip=false;p.call.syncVolume();});
+  await page.waitForFunction(()=>p.call.response?.queuedMs>=800&&p.call.output.level()>.003);
+  await page.evaluate(()=>p.call.anticipate(45));
+  await page.waitForFunction(()=>p.call.response?.queuedMs>=1500&&!p.call.dip&&p.call.output.level()>.003);
+  assert.deepEqual(await page.evaluate(()=>{
+    const c=p.call;
+    c.anticipate(50);
+    const a=[c.playing,c.outputMuted];
+    const row={ducked:true,overlap:true,local:true};
+    c.x.mine=()=>{};c.sense.partial=()=>"question";
+    c.preview(row,"欸，等一下！");
+    return [...a,c.playing,c.outputMuted,p.items];
+  }),[true,false,false,true,["完整的回答"]]);
   await page.evaluate(()=>{
     const c=p.call;
     c.tap=null;
