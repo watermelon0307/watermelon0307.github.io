@@ -89,7 +89,7 @@
       let sum=0;for(const v of block)sum+=v*v;
       this.level=Math.sqrt(sum/block.length);
       const action=this.meter.push(block,rate,{
-        prefs:this.sense.prefs,kind:this.kind,end:this.opts.callEnd()
+        prefs:this.sense.prefs,kind:this.kind,end:this.opts.callEnd(),playing:this.opts.playing?.()
       });
       if(action==="start") {
         this.voiced+=this.meter.burst;this.last=now;
@@ -191,7 +191,7 @@
         this.ws.close();
       }
       this.stream?.getTracks().forEach(t=>{t.onmute=t.onended=null;t.stop();});
-      this.capture?.close();this.ac?.close()?.catch(()=>{});
+      this.meter.quietGate?.close();this.capture?.close();this.ac?.close()?.catch(()=>{});
       this.carry=this.pending=this.kind="";this.parts=[];this.level=0;this.probability=null;
     }
   }

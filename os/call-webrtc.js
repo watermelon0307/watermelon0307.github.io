@@ -135,6 +135,15 @@
         track.enabled=false;
         if(!this.socket) await this.sender.replaceTrack(track);
         if (this.closed) return false;
+        this.endpoint?.quietGate?.suspend();
+        if(this.capture?.local&&!this.capture.stopped) {
+          const row=this.capture;
+          this.capture=null;this.userSpeaking=false;
+          this.finish(row,"");this.sense.pause();this.restoreFloor(row);
+          this.music?.unduck();this.idle();
+        }
+        this.resetEndpoint();
+        this.send({type:"input_audio_buffer.clear"});
         this.tap.attach(stream);
         const previous=this.local;
         this.local=stream;this.device=device;
@@ -203,7 +212,7 @@
       };
     }
     resetEndpoint() {
-      this.endpoint?.reset();this.liveKind="";
+      this.endpoint?.reset();this.endpoint?.quietGate?.reset();this.liveKind="";
       for (const key of this.early.keys())this.forget(key);
       this.early.clear();
     }
@@ -222,6 +231,7 @@
       const meter=this.endpoint;
       const action=meter.push(block,rate,{
         end:this.gap||300,prefs:this.sense.prefs,kind:this.liveKind,
+        playing:this.playing||this.music?.active(),
         rising:meter.quiet>=120&&WarmthVoiceSense.cues(this.sense.samples).pitch>.14
       });
       if(action==="clear"){
@@ -499,6 +509,7 @@
       this.tap?.toggle(this.connected&&!this.muted&&!this.recover);
       this.local?.getAudioTracks().forEach(t=>{t.enabled=this.connected&&!this.muted&&!this.recover;});
       if (muted) {
+        this.endpoint?.quietGate?.suspend();
         this.music?.unduck();
         this.resetEndpoint();
         this.userSpeaking=false;
@@ -507,13 +518,15 @@
         if (this.sense&&this.capture&&!this.capture.final&&!this.inputOrder.includes(this.capture)) this.finish(this.capture,"");
         if (this.sense) {
           this.cancelPending();
+          const paused=this.sense.paused;
           this.sense.pause();this.sense.clear();
+          this.sense.paused=paused;
         } else if (this.capture && !this.capture.committed) this.finish(this.capture,"");
         this.capture=null;
       }
       this.x.mic(!this.muted);
       if (this.playing) this.state("speaking");
-      else this.state(this.muted?"muted":"listening");
+      else this.idle();
     }
     // Read audio timing and packet counters only. No ICE address, source
     // label, raw audio or transport report is stored or persisted.
@@ -1108,7 +1121,7 @@
       this.inputOrder.forEach(row=>clearTimeout(row.deadline));
       this.fragments=[];this.inputOrder=[];this.grants=[];this.pendingGate=null;
       this.sense?.pause();this.sense?.clear();
-      this.syncVolume();this.controller.abort();this.tap?.close();this.resetEndpoint();
+      this.syncVolume();this.controller.abort();this.tap?.close();this.resetEndpoint();this.endpoint?.quietGate?.close();
       this.unsynced=[];this.early.clear();if(this.ownSense)this.sense.close();
       closeTracks(this.local);this.local=null;
       this.input?.close();this.dropLink();

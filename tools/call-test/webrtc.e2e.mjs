@@ -255,12 +255,16 @@ try {
   assert.deepEqual(await page.evaluate(()=>[p.line==="舊字幕",p.history.some(([,s])=>s==="要一起去散步嗎？"),p.requests]),[false,false,1]);
   // Switching hardware replaces only a track. No new API session, no
   // default-mic fallback on a missing device, no persistent device id.
+  await until(()=>p.client.endpoint?.quietGate?.activity?.ready&&Number.isFinite(p.client.endpoint.quietGate.score));
   const swapped=await page.evaluate(async()=>{
+    const detector=p.client.endpoint.quietGate.activity;
     const before=p.device.getAudioTracks()[0],pc=p.pc;
     const available=YWCall.deviceInfo().canIn;
     p.refuse=true;const denied=await YWCall.changeDevice("input","missing");p.refuse=false;
     const prev=before.readyState;
     const ok=await YWCall.changeDevice("input","test-input");
+    if(!detector.closed||detector.worker||p.client.endpoint.quietGate.activity===detector)
+      throw Error("detector followed previous device");
     return [available,denied,prev,ok,p.constraints.audio.deviceId?.exact,
       before.readyState,p.device.getAudioTracks()[0].enabled,YWCall.deviceInfo().inId,pc===p.pc,p.requests];
   });
@@ -348,14 +352,18 @@ try {
     p.beforeRenew.dc.readyState,p.access,p.client.recent.map(m=>m.text).join('|')===p.history.slice(-6).map(m=>m[1]).join('|'),
     p.sent.slice(p.beforeRenew.sent).filter(m=>m.type==='response.create').length
   ]),[true,true,"closed",baseMic,true,0]);
-  console.log("✓ Scheduled renewal retains track, language state and ordered context without replaying any audio.");
+  // The prior explicit "wait" survives mute/unmute and session rotation.
+  // A new test conversation must release it using the same control as the UI.
+  assert.deepEqual(await page.evaluate(()=>[YWCall.state.paused,YWCall.state.status,
+    YWCall.continueListening(),YWCall.state.paused,YWCall.state.status]),[true,"waiting",true,false,"listening"]);
+  console.log("✓ Scheduled renewal retains track, explicit hold, language state and ordered context without replaying any audio.");
   // Optional real-time endurance run. The test exercises the same peer
   // continuously and checks the decoded audio in both directions, every
   // turn. Synthetic protocol frames are deliberately out of order.
   const minutes=Number(process.env.RTC_SOAK_MINUTES||0);
   if(minutes>0) {
     const start=performance.now(),duration=minutes*60000;
-    let i=0,last=0,inBytes=0,outBytes=0,priorLink=2;
+    let i=0,last=0,inBytes=0,outBytes=0,priorLink=2,observed=0;
     do {
       i++;
       await until(()=>p.client.connected&&p.dc.readyState==="open"&&p.client.inLevel>0&&p.pc.connectionState==="connected");
@@ -390,6 +398,10 @@ try {
         const samples=new Float32Array(1024);p.analyser.getFloatTimeDomainData(samples);
         return {
           newest,rows:p.history.length,energy:samples.reduce((n,x)=>n+x*x,0),
+          detector:p.client.endpoint?.quietGate?.activity.ready&&Number.isFinite(p.client.endpoint.quietGate.score),
+          detectorState:((m)=>[m.ready===true,m.closed===true,m.epoch,m.seq-m.ack,m.stalls,!!m.retryAt])(
+            p.client.endpoint.quietGate.activity
+          ),
           received:incoming.bytesReceived,sent:outgoing.bytesSent,lost:incoming.packetsLost,
           status:p.pc.connectionState,mic:p.device.getTracks()[0].readyState,requests:p.requests,access:p.access,renew:p.client.sense.router===p.beforeRenew.router
         };
@@ -397,26 +409,33 @@ try {
       assert.equal(stats.rows,result+(i%4?2:1));assert.equal(stats.newest,i%4?'回答 '+i:'問題 '+i+'？');
       assert.equal(stats.mic,'live');assert.equal(stats.access,baseMic);assert.equal(stats.renew,true);assert.equal(stats.status,'connected');
       assert.ok(stats.energy>0);
+      if(stats.detector)observed++;
+      else if(i<5||i%10===0)console.log('VAD fallback',i,stats.detectorState);
       if(i>1&&stats.requests===priorLink)assert.ok(stats.received>inBytes && stats.sent>outBytes);
       priorLink=stats.requests;
       inBytes=stats.received;outBytes=stats.sent;
       const ms=Math.round(performance.now()-start);
       if(i===1 || ms-last>290000 || ms>=duration) {
-        console.log(JSON.stringify({ms,rounds:i,interrupts:Math.floor(i/4),inBytes,outBytes,lost:stats.lost,renewals:stats.requests-2,errors:errors.length}));
+        console.log(JSON.stringify({ms,rounds:i,interrupts:Math.floor(i/4),inBytes,outBytes,lost:stats.lost,renewals:stats.requests-2,errors:errors.length,vadSamples:observed}));
         last=ms;
       }
       if(ms>=duration)break;
       await new Promise(r=>setTimeout(r,Math.min(9700,Math.max(320,duration-ms))));
     }while(true);
+    if(i>30)assert.ok(observed>=i*.95,'voice activity running on at least 95% of sampled turns');
   }
   const links=await page.evaluate(()=>p.requests);
   if(minutes>=120)assert.equal(links,4);
+  await until(()=>p.client.endpoint.quietGate.activity.ready);
   const stopped=await page.evaluate(async()=>{
+    const gate=p.client.endpoint.quietGate,detector=gate.activity;
     YWCall.toggleMic(p.x);const off=!p.device.getAudioTracks()[0].enabled && !p.mic;
+    if(!detector.closed||detector.worker||gate.score!=null)throw Error("detector retained on mute");
     YWCall.toggleMic(p.x);const on=p.device.getAudioTracks()[0].enabled && p.mic;
     p.late=true;
     const pending=YWCall.changeDevice("input","slow-permission");
     YWCall.stop(p.id);
+    if(!gate.activity.closed||gate.activity.worker)throw Error('detector leaked on hangup');
     const late=p.createTestStream(420);p.resolve(late);
     if(await pending||late.getTracks()[0].readyState!=="ended"||YWCall.deviceInfo().inId) throw Error("late device switch");
     p.pc.close();p.tone.getTracks().forEach(t=>t.stop());

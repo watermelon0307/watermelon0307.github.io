@@ -22,7 +22,7 @@
     patience:["智慧防搶話","補充內容接回同一輪"],
     address:["發言對象","略過明顯在叫別人或自言自語的片段"],
     expression:["聲音表現線索","僅參考輕重與快慢，不推斷心情"],
-    nonverbal:["非語言聲音","略過短噪音與咳嗽等轉錄標記"],
+    nonverbal:["非語言聲音","支援時在本機偵測人聲，略過噪音與咳嗽標記"],
     background:["背景人聲過濾","依回音、發言線索與辨識標記過濾"],
     noise:["環境降噪","使用裝置支援的麥克風降噪"],
     learn:["記住說話節奏","本機保存各語言的平均節奏，不存錄音或原文"],
@@ -106,6 +106,132 @@
     write(metrics,data);
   }
   const units=t=>(String(t||"").match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{M}]+|\p{N}+/gu)||[]).length;
+  // Prepare only when an authorized call is actually delivering frames.
+  // A missing or delayed worker must never block the acoustic fallback.
+  const source=typeof document!=="undefined"&&document.currentScript?.src;
+  const vadURL=source&&new URL("./call-vad-worker.js",source);
+  class LocalActivity {
+    constructor() {
+      this.epoch=this.seq=this.ack=0;
+      this.score=null;this.stalls=0;this.retryAt=0;this.delay=1000;
+    }
+    open() {
+      if(!vadURL||!window.Worker||!window.WebAssembly||this.closed)return;
+      try{
+        const w=this.worker=new Worker(vadURL);
+        w.onerror=e=>{e.preventDefault();this.close();};
+        w.onmessageerror=()=>this.close();
+        w.onmessage=({data:m})=>{
+          if(w!==this.worker)return;
+          if(m.failed)return this.close();
+          if(m.ready) {
+            this.ready=true;this.reset();return;
+          }
+          if(m.epoch!==this.epoch)return;
+          if(m.reset){this.resetUntil=0;return;}
+          if(this.resetUntil||m.seq<=this.ack)return;
+          this.ack=m.seq;
+          if(m.seq>=50){this.stalls=0;this.delay=1000;}
+          if(Number.isFinite(m.score)&&this.seq-m.seq<5) {
+            this.score=m.score;this.at=performance.now();
+          }
+        };
+      } catch {this.close();}
+    }
+    observe(samples,enabled) {
+      if(!enabled){
+        if(this.worker)this.close();
+        this.closed=false;
+        return null;
+      }
+      if(this.retryAt){
+        if(performance.now()<this.retryAt)return null;
+        this.retryAt=0;this.closed=false;
+      }
+      if(!this.worker&&!this.closed)this.open();
+      if(!this.ready)return null;
+      // Do not put new samples behind a reset which the worker has not
+      // acknowledged yet. A wedged worker falls back to the energy gate.
+      if(this.resetUntil) {
+        if(performance.now()>this.resetUntil)this.cooldown();
+        return null;
+      }
+      // Never accumulate more than 6 frames (120 ms) behind the audio
+      // clock, even on a backgrounded or thermally constrained device.
+      if(this.seq-this.ack>=6){
+        this.reset();
+        if(++this.stalls>=3)this.cooldown();
+        return null;
+      }
+      try {
+        this.worker.postMessage({audio:samples,epoch:this.epoch,seq:++this.seq});
+      } catch {this.close();return null;}
+      return this.score!==null&&performance.now()-this.at<130?this.score:null;
+    }
+    reset() {
+      this.epoch++;
+      this.seq=this.ack=0;
+      this.score=null;
+      if(this.ready)try{
+        this.resetUntil=performance.now()+500;
+        this.worker.postMessage({reset:true,epoch:this.epoch});
+      }catch{this.close();}
+    }
+    cooldown() {
+      // A busy tab may recover. Only fresh, authorized microphone frames
+      // can trigger a new attempt. No timer may reopen a muted input.
+      this.close();
+      this.retryAt=performance.now()+this.delay;
+      this.delay=Math.min(30000,this.delay*2);
+      this.stalls=0;
+    }
+    close() {
+      this.retryAt=0;this.ready=false;this.closed=true;
+      this.score=null;
+      if(this.worker) {
+        this.worker.onmessage=this.worker.onerror=this.worker.onmessageerror=null;
+        this.worker.terminate();this.worker=null;
+      }
+    }
+  }
+  // Secondary path for a quiet voice in a quiet room. Keep a scalar
+  // estimate across pauses, never the samples themselves. Stay conservative
+  // until we have heard a noise floor below the normal microphone gate.
+  class QuietGate {
+    constructor() {this.activity=new LocalActivity();this.reset();}
+    reset() {
+      this.floor=.0024;this.low=this.previous=1;this.count=0;
+      this.score=null;this.activity.reset();
+    }
+    close(){this.activity.close();this.score=null;}
+    suspend(){this.close();this.activity=new LocalActivity();this.reset();}
+    push(samples,rate,rms,active,playing=false,useModel=true) {
+      this.score=this.activity.observe(samples,useModel);
+      if(playing)return false;
+      if(!active){
+        this.low=Math.min(this.low,rms);
+        if(++this.count===32) {
+          this.previous=this.low;this.count=0;this.low=1;
+        }
+        const noise=clamp(Math.min(this.low,this.previous),.000055,.009);
+        this.floor+=(noise-this.floor)*(noise<this.floor?.25:.045);
+      }
+      if(rms>0.012||rms<Math.max(active?.00017:.00027,this.floor*(active?1.85:3.4)))return false;
+      // Adjacent-sample correlation after subsampling rejects low-level
+      // hiss and taps. A nearly constant pure tone has too little crest.
+      const stride=Math.max(1,Math.floor(rate/16000)),n=samples.length;
+      let a=0,d=0,peak=0,last=0,z=0;
+      for(let i=0;i<n;i+=stride) {
+        const x=samples[i];
+        peak=Math.max(peak,Math.abs(x));
+        a+=x*x;d+=(x-last)*(x-last);
+        if(i&&(x<0)!==(last<0))z++;
+        last=x;
+      }
+      const h=z*rate/(n*2),crest=peak*peak*Math.ceil(n/stride);
+      return h>=50&&h<3000&&d<a*(active?1.32:.9)&&crest>a*2.45&&crest<a*42;
+    }
+  }
   // Short-lived scalar cues from a caller-owned mono frame. Downsample
   // into a scratch buffer. No fingerprinting or speaker classification.
   function frame(samples,rate=16000) {
@@ -121,7 +247,7 @@
     }
     const rms=n?Math.sqrt(e/n):0;
     const f={rms,clip:n?clip/n:0,pitch:0,voice:false};
-    if (rms<.006||n<96||z/n>.36) return f;
+    if (rms<.00028||n<96||z/n>.36) return f;
     mean/=n;
     for(let i=0;i<n;i++) a[i]-=mean;
     let best=.46,period=0;
@@ -449,6 +575,6 @@
       this.role=this.lastInfo=this.onChange=null;
     }
   }
-  window.WarmthVoiceSense=Object.freeze({Session,controls,defaults,settings,sanitize,save,erase,history,
+  window.WarmthVoiceSense=Object.freeze({Session,QuietGate,controls,defaults,settings,sanitize,save,erase,history,
     intent,decide,frame,cues,tail});
 })();

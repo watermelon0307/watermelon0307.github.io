@@ -1582,6 +1582,7 @@
       const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
       const off = listen(live(onFinal), live(onInterim), true, {
         id:S.id,cid:S.ch.id,hints, onState: live(onState), onError, sense:S.sense,
+        playing:()=>!!(cur||G.on||F.playing),
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
       });
       if (token !== S.micToken) { if (off?.abort) off.abort(); else if (off) off(); return; }

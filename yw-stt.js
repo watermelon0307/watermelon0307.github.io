@@ -675,11 +675,12 @@
     // Only continuous calls request the shorter gate. Push-to-talk,
     // background dictation and their retry windows retain the old profile.
     var call = continuous && typeof opts.callEnd === 'function';
+    var quietGate = call && opts.sense && window.WarmthVoiceSense?.QuietGate ? new window.WarmthVoiceSense.QuietGate() : null;
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
     var accepted = false, clipped = false;
     var muted = false, muteT = 0, uKeep = 0;   // uKeep：正在說的這一段在 keep 裡從哪一格開始
 
-    function settle() { if (ended) return; ended = true; release(); if (live===me)live=null; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
+    function settle() { if (ended) return; ended = true; quietGate?.close(); release(); if (live===me)live=null; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
     function done() { if (!ended && stopped && !pending) { say('ended'); settle(); } }
     function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); stop(true); }
     function hintsNow() { try { return typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { return null; } }
@@ -747,16 +748,18 @@
       }
       var on = Math.max(0.011, nf * 3), off = Math.max(0.007, nf * 2);
       if (pb) on = Math.max(on * 1.7, echo * 2.2, 0.024);
+      var softVoice = quietGate?.push(x, 16000, r, speaking, pb, opts.sense?.prefs?.nonverbal !== false);
+      var probable = quietGate?.score == null || quietGate.score >= (speaking ? .12 : .52);
       ring.push(x);
       if (!speaking) {
-        var loud = r > on;
+        var loud = r > on || softVoice;
         hist.push(loud ? (z < 0.3 ? 2 : 1) : 0); if (hist.length > 16) hist.shift();
         var win = pb ? 16 : 12, need = pb ? 11 : 7, needV = pb ? 6 : 3, c = 0, cv = 0, first = -1;
         for (var k = Math.max(0, hist.length - win); k < hist.length; k++) { if (hist[k]) { c++; if (first < 0) first = k; if (hist[k] === 2) cv++; } }
         // A tentative pause is reversible. Require five consecutive
         // 20 ms, voiced, above-echo-floor frames for the fast path.
         var fast = call && hist.length>=5 && hist.slice(-5).every(function (a) { return a===2; });
-        if (fast || (c >= need && cv >= needV)) {
+        if (probable && (fast || (c >= need && cv >= needV))) {
           var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
           if (ring.length > back) ring = ring.slice(ring.length - back);
           speaking = true; internalGap=0; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
@@ -767,7 +770,7 @@
         return;
       }
       uLen = ring.length;
-      if (r > off) { internalGap=Math.max(internalGap,(uLen-2-lastVoice)*FR_MS); lastVoice = uLen - 1; voiced++; }
+      if (probable && (r > off || softVoice)) { internalGap=Math.max(internalGap,(uLen-2-lastVoice)*FR_MS); lastVoice = uLen - 1; voiced++; }
       var quiet = (uLen - 1 - lastVoice) * FR_MS, len = uLen * FR_MS;
       var gap = END_MS;
       if (call && quiet >= 160) {
@@ -796,7 +799,7 @@
       stopped = true;
       if (live === me) live = null;
       clearTimeout(wd); clearTimeout(muteT);
-      removeFeed(feed); rs = null;
+      removeFeed(feed); rs = null; quietGate?.close();
       if (legacyStop) { if (signal.aborted)legacyStop.abort();else legacyStop();return; }
       if (!internal && speaking && voiced * FR_MS >= 160) { var n = Math.min(ring.length, lastVoice + 1 + TAIL); send(ring.slice(0, n), n * FR, voiced * FR_MS, Date.now()); }
       speaking = false; ring = [];
@@ -816,7 +819,7 @@
       if (stopped || !opened) return;
       clearTimeout(wd);
       opened = false; speaking = false; ring = []; hist = []; muted = false; clearTimeout(muteT);
-      removeFeed(feed); rs = null;
+      removeFeed(feed); rs = null; quietGate?.suspend();
       detach();
       closeMic(stamp);
       var now = Date.now(); reopens = reopens.filter(function (t) { return now - t < 60000; }); reopens.push(now);
@@ -827,6 +830,7 @@
     function onMute() {
       if (stopped || !opened || muted) return;
       muted = true;
+      quietGate?.suspend();
       var was = speaking;
       speaking = false; ring = []; hist = []; rs = null; minA = minB = nf; minN = 0;   // 正在錄的那一段丟掉（來電、Siri 之前講到一半的話不送）
       if (was) {
@@ -867,7 +871,7 @@
         if (first) try { if (actx && actx.state !== 'running') actx.resume().catch(function () {}); } catch (e) { /* 略過 */ }
         var waited = Date.now() - t0, limit = !capNode ? 9000 : actx && actx.state === 'running' ? 6000 : 3000;
         if (first || waited < limit) { wd = setTimeout(function () { watch(false); }, first ? 1600 : 800); return; }
-        removeFeed(feed); rs = null;
+        removeFeed(feed); rs = null; quietGate?.close();
         detach(); opened = false; closeMic(stamp);
         legacyStop=listenLegacy(onFinal,onInterim,continuous,function (st,err,raw,soft,retry) {
           if (!signal.aborted || st==='ended')say(st,err,raw,soft,retry);

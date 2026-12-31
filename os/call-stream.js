@@ -75,6 +75,8 @@
   // Semantic, context and explicit hold decisions remain with Voice Sense.
   class Endpoint {
     constructor() {
+      const Detector=window.WarmthVoiceSense?.QuietGate;
+      this.quietGate=Detector&&new Detector();
       this.floor=.0024;this.reset();
     }
     reset() {
@@ -95,15 +97,18 @@
       // Suppress very brief ticks, stationary tones and wideband noise.
       // Uncertain frames can extend a vowel but cannot start a new turn.
       const start=zc>=50&&zc<=3900&&crest>1.51&&crest<7.7;
-      const voiced=rms>=threshold&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);
+      const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false);
+      const confidence=this.quietGate?.score;
+      const possible=confidence==null||confidence>=(this.on?.12:.52);
+      const voiced=soft||rms>=threshold&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);
       if(!this.on&&!voiced&&rms<.06) {
         this.floor=limit(this.floor+(rms-this.floor)*(rms<this.floor?.12:.012),.001,.013);
       }
       this.since+=20;
       if (!this.on) {
-        this.burst=voiced?this.burst+20:Math.max(0,this.burst-40);
-        if (this.burst<60) {
-          if(!this.burst&&this.since>6000) {this.reset();return "clear";}
+        this.burst=voiced?Math.min(100,this.burst+20):Math.max(0,this.burst-40);
+        if (this.burst<60||!possible) {
+          if((!this.burst||!possible)&&this.since>6000) {this.reset();return "clear";}
           return "";
         }
         this.on=true;this.age=this.voiced=this.burst;
@@ -111,7 +116,7 @@
         return "start";
       }
       this.age+=20;
-      if (voiced) {
+      if (voiced&&possible) {
         this.voiced+=20;this.quiet=0;
         this.spread=Math.max(this.spread,Math.abs(this.peak-rms)/Math.max(.0001,this.peak,rms));
         this.peak=Math.max(this.peak,rms);
@@ -119,7 +124,7 @@
       // Long narration is split for ASR. The continuation flag reserves
       // the floor and the clauses are merged into a single user turn.
       if(this.age>=24000) return "split";
-      if(this.quiet<140) return voiced?"voice":"";
+      if(this.quiet<140) return voiced&&possible?"voice":"";
       let goal=opts.end||300;
       const type=opts.kind;
       if(type==="question"||type==="resume"||type==="stop") goal=Math.max(150,goal*.55);

@@ -1,0 +1,120 @@
+// The only file inputs are committed application code and a WARMTH FM
+// synthetic narration. No network, recorder, account or external runtime.
+import {strict as assert} from "node:assert";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+const read=f=>readFileSync(new URL("../../"+f,import.meta.url));
+const bytes=Uint8Array.from(read("os/call-vad.wasm"));
+const mod=await WebAssembly.compile(bytes);
+assert.ok(bytes.byteLength<530000);
+assert.deepEqual(WebAssembly.Module.imports(mod).map(x=>[x.module,x.name]).sort(),[["env","exp"],["env","sin"]]);
+const {memory,score,init,reset}=new WebAssembly.Instance(mod,{env:Math}).exports;
+const buf=new Float32Array(memory.buffer,init(),512);
+const size=memory.buffer.byteLength;
+assert.equal(buf.every(v=>v===0),true);
+const fresh=score();
+assert.ok(fresh>=0&&fresh<.08);
+buf.fill(.4);
+score();reset();
+assert.ok(buf.every(v=>v===0));
+assert.equal(score(),fresh);
+assert.equal(memory.buffer.byteLength,size);
+
+// Run the actual worker entry point and require an in-place reset. The
+// previous microphone's epochs must neither update scores nor retain PCM.
+const posts=[],requests=[];
+const self={location:{href:"https://warmth.invalid/os/call-vad-worker.js"},close(){assert.fail("worker bootstrap");}};
+const sandbox={Math,Number,URL,self,WebAssembly,postMessage:v=>posts.push(v),fetch:async(url,options)=>{
+  requests.push(String(url));
+  assert.equal(options.mode,"same-origin");
+  assert.equal(options.credentials,"omit");
+  assert.equal(options.redirect,"error");
+  return new Response(bytes);
+}};
+runInNewContext(read("os/call-vad-worker.js").toString(),sandbox);
+for(let i=0;!posts.length&&i<100;i++)await new Promise(r=>setTimeout(r,10));
+assert.ok(posts.pop()?.ready);
+let epoch=0;
+const clear=()=>{
+  self.onmessage({data:{epoch:++epoch,reset:true}});
+  const m=posts.pop();
+  assert.ok(m.reset&&m.epoch===epoch);
+};
+const send=(audio,seq=1)=>{
+  self.onmessage({data:{epoch,seq,audio}});
+  const packet=posts.pop();
+  assert.deepEqual(Object.keys(packet).sort(),["epoch","score","seq"]);
+  assert.equal(packet.epoch,epoch);
+  assert.equal(packet.seq,seq);
+  return packet.score;
+};
+const run=(samples,rate)=>{
+  clear();
+  const list=[],frame=rate/50;
+  for(let i=0;i+frame<=samples.length;i+=frame) {
+    const value=send(samples.subarray(i,i+frame),1+i/frame);
+    if(value!=null) {
+      assert.ok(Number.isFinite(value)&&value>=0&&value<=1);
+      list.push(value);
+    }
+  }
+  assert.equal(list.length,Math.floor(Math.floor(samples.length/frame)*320/512));
+  return list;
+};
+const file=read("docs/angel-fm-takes/letter-1.wav");
+const offset=file.indexOf("data")+8;
+const voice=Int16Array.from({length:24000*4},(_,i)=>file.readInt16LE(offset+i*2));
+const x=run(voice,24000);
+assert.ok(x.some(v=>v>.8));
+assert.ok(run(Float32Array.from(voice,v=>v/32768*.03),24000).some(v=>v>.7));
+assert.deepEqual(run(voice,24000),x);
+for(const rate of [16000,44100,48000]) {
+  const silence=new Float32Array(rate);
+  assert.ok(run(silence,rate).every(v=>v<.12));
+  let seed=42;
+  const wind=Float32Array.from(silence,()=>(((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)-.5)*.04);
+  assert.ok(run(wind,rate).every(v=>v<.52));
+}
+clear();self.onmessage({data:{epoch:epoch-1,seq:1,audio:voice}});
+assert.equal(posts.length,0);
+assert.deepEqual(requests,["https://warmth.invalid/os/call-vad.wasm"]);
+
+// A lagging worker cannot accumulate an unlimited history. Revocation
+// clears the last result and terminates it even before it becomes ready.
+const workers=[];
+let now=4200;
+const env={Math,performance:{now:()=>now},URL,document:{currentScript:{src:self.location.href}},WebAssembly,
+  Worker:class {
+    constructor(){this.queue=[];workers.push(this);}
+    postMessage(m){this.queue.push(m);}
+    terminate(){this.dead=true;}
+  }};
+env.window=env;
+runInNewContext(read("os/call-sense.js").toString(),env);
+const gate=new env.WarmthVoiceSense.QuietGate();
+const input=voice.subarray(0,320);
+const push=(enabled=true)=>gate.push(input,16000,.003,false,false,enabled);
+push(false);assert.equal(workers.length,0);
+push();const worker=workers[0];assert.equal(worker.queue.length,0);
+worker.onmessage({data:{ready:true}});
+const firstEpoch=worker.queue[0].epoch;
+worker.onmessage({data:{epoch:firstEpoch,reset:true}});
+for(let i=0;i<7;i++)push();
+assert.equal(worker.queue.filter(m=>m.audio).length,6);
+assert.ok(worker.queue.at(-1).reset);
+worker.onmessage({data:{epoch:firstEpoch,seq:2,score:1}});
+for(let i=0;i<16;i++)push();
+assert.equal(gate.score,null);
+assert.equal(worker.queue.filter(m=>m.audio).length,6);
+worker.onmessage({data:{epoch:worker.queue.at(-1).epoch,reset:true}});
+push();assert.equal(worker.queue.filter(m=>m.audio).length,7);
+// A stalled reset is cleared, then a new authorized frame can start a
+// fresh detector after cooldown. No queued audio or timer can revive it.
+gate.reset();now+=550;push();
+assert.ok(worker.dead&&!worker.onmessage);
+push();assert.equal(workers.length,1);
+now+=1200;push();assert.equal(workers.length,2);
+gate.suspend();assert.ok(workers[1].dead);
+push();assert.equal(workers.length,3);
+gate.close();assert.ok(workers[2].dead);
+console.log("✓ Local 32 ms voice detector, input rates, quiet speech, stale frames, bounded worker and release.");

@@ -1627,3 +1627,9 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | [Huninn 粉圓](https://github.com/justfont/Huninn) | 5.3.2（Fontsource） | OFL-1.1 | 外觀 → 字體 |
 | [Iansui 芫荽](https://github.com/ButTaiwan/iansui) | 5.3.2（Fontsource） | OFL-1.1 | 外觀 → 字體 |
 | [Nunito](https://github.com/googlefonts/nunito) | 5.3.1（Fontsource） | OFL-1.1 | 搭配粉圓的英文 |
+
+## 餘溫通話的人聲偵測
+
+[Silero VAD v6.3](https://github.com/snakers4/silero-vad/tree/v6.3) 提供 16 kHz 人聲偵測權重。餘溫轉換權重的排列與儲存精度後，將其封裝在 `os/call-vad.wasm`。本機推論、測試和重新建置方式見 [工具說明](tools/call-vad/README.md)。[完整 MIT 授權](vendor/silero/LICENSE.txt) 隨應用程式提供。
+
+Copyright (c) 2020-present Silero Team
