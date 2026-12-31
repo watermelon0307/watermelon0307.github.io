@@ -401,17 +401,58 @@
   }
   function piano(n) {return ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][n%12]+(Math.floor(n/12)-1);}
   function songEditor(track,p) {
-    if(!track?.score||p.singMode!=="hum") return "";
-    const v=view;
-    if(v.songId!==track.score.seed) {
-      v.songId=track.score.seed;v.edit=JSON.parse(JSON.stringify(track.score));v.note=0;v.editChanged=false;
+    if(!track?.score||p.singMode!=="hum")return "";
+    const v=view,engine=music();
+    if(v.origin!==track.score) {
+      v.origin=track.score;v.edit=JSON.parse(JSON.stringify(track.score));
+      v.note=0;v.lane=0;v.undo=[];v.editChanged=false;
     }
     const items=v.edit.notes;
     const n=items[v.note];
-    const row=items.map((x,i)=>'<button type="button" data-note="'+i+'" aria-pressed="'+(i===v.note)+'" aria-label="第 '+(i+1)+' 音 '+piano(x.pitch+p.shift)+'" style="--y:'+Math.min(90,Math.max(0,100-2.4*(x.pitch-43)))+'%;flex-grow:'+x.duration+'"><i></i></button>').join("");
-    return title("旋律工作室","4 / 4 · 4 小節")+block(stack('<div class="wcp-roll">'+row+'</div>'+
-      '<div class="wcp-notes"><button type="button" data-step="-1" aria-label="降低一個半音">−</button><span>第 '+(v.note+1)+' 音  ·  <b>'+piano(n.pitch+p.shift)+
-      '</b></span><button type="button" data-step="1" aria-label="升高一個半音">＋</button></div>'))+button("mix","套用音符與調音","sliders");
+    if(!n)return "";
+    const [field,level,name]=engine.parts[v.lane];
+    const off=engine.muted(n,v.lane),velocity=n.levels?.[v.lane]??n.strength;
+    const lanes=engine.parts.map(([,key,text],i)=>
+      '<button type="button" data-lane="'+i+'" aria-pressed="'+(i===v.lane)+'">'+text+(p[key]?"":" · 靜音")+'</button>').join("");
+    const row=items.map((x,i)=>{
+      const rest=engine.muted(x,v.lane);
+      const height=Math.min(89,Math.max(1,100-1.68*(x[field]-29)));
+      return '<button type="button" data-note="'+i+'" class="'+(x.tick%8?"":"measure ")+(rest?"rest":"")+'" aria-pressed="'+(i===v.note)+
+        '" aria-label="第 '+(i+1)+' 音 '+(rest?"休止":piano(x[field]+p.shift))+'，'+(x.duration/2)+' 拍" '+
+        'style="--y:'+height+'%;--power:'+(4+(x.levels?.[v.lane]??x.strength)/15).toFixed(2)+'px;flex-grow:'+x.duration+'"><i></i></button>';
+    }).join("");
+    const command=(id,label,disabled)=>'<button type="button" data-grid="'+id+'" '+(disabled?"disabled":"")+'>'+label+'</button>';
+    const next=items[v.note+1],join=next&&Math.floor(next.tick/8)===Math.floor(n.tick/8);
+    return title("旋律工作室","4 / 4 · 4 小節")+block(stack(
+      '<div class="wcp-group" role="group" aria-label="編輯音軌">'+lanes+'</div>'+
+      '<div class="wcp-roll">'+row+'</div>'+
+      '<div class="wcp-notes"><button type="button" data-step="-1" aria-label="降低一個半音" '+(off||n[field]<=30?"disabled":"")+'>−</button><span>第 '+(Math.floor(n.tick/8)+1)+
+      ' 小節 · '+(n.duration/2)+' 拍 · <b>'+(off?"休止":piano(n[field]+p.shift))+
+      '</b></span><button type="button" data-step="1" aria-label="升高一個半音" '+(off||n[field]>=88?"disabled":"")+'>＋</button></div>'+
+      '<label><span class="wcp-line">'+name+'力度<output>'+velocity+'</output></span>'+
+      '<input type="range" aria-label="目前音符力度" data-velocity min="1" max="127" value="'+velocity+'" '+(off?"disabled":"")+'></label>'+
+      '<div class="wcp-grid-buttons">'+command("rest",off?"發聲":"休止")+command("split","切分",n.duration<2)+
+      command("join","併後拍",!join)+command("undo","復原",!v.undo.length)+'</div>'+
+      (p[level]?"":'<small>這條音軌的音量為零，可在下方混音調整。</small>')+
+      '<small>切分與併拍會同步調整三軌節奏。併拍保留前一音。</small>'))+
+      button("mix","套用音符與調音","sliders");
+  }
+  function scoreChange(action,value) {
+    const v=view;
+    if(!v.edit||v.origin!==get()?.music?.score)return;
+    if(action==="undo") {
+      const prev=v.undo.pop();
+      if(!prev)return;
+      v.edit=prev.score;v.note=prev.index;v.lane=prev.lane;
+    } else {
+      const copy=JSON.parse(JSON.stringify(v.edit));
+      if(!music().edit(copy,v.note,v.lane,action,value))return;
+      v.undo.push({score:v.edit,index:v.note,lane:v.lane});
+      if(v.undo.length>48)v.undo.shift();
+      v.edit=copy;
+    }
+    v.editChanged=JSON.stringify(v.edit)!==JSON.stringify(v.origin);
+    syncSong(true);
   }
   function syncSong(force=false) {
     const target=panel?.querySelector(".wcp-transport");
@@ -430,7 +471,7 @@
     const roll=target.querySelector(".wcp-roll");
     if(roll) roll.scrollLeft=scroll;
     if(active) {
-      const k=["action","note","step"].find(k=>Object.hasOwn(active,k));
+      const k=["action","note","step","lane","grid","velocity"].find(k=>Object.hasOwn(active,k));
       if(k) Array.from(target.querySelectorAll("[data-"+k+"]")).find(b=>b.dataset[k]===active[k])?.focus({preventScroll:true});
     }
   }
@@ -499,7 +540,7 @@
         if(!ok)return say("這首作品目前無法重播。");
         const track=get().music;
         v.currentPrefs=track.prefs;
-        v.songs.delete(id);v.editChanged=false;v.topic=track.name;v.songId=null;
+        v.songs.delete(id);v.editChanged=false;v.topic=track.name;v.origin=null;
         v.bookOpen=false;
         draw(true);
       }
@@ -586,13 +627,16 @@
     const prefs=V().sanitize(v.p);
     const engine=music();
     if(v.editChanged&&action==="apply") {
-      if(v.edit?.seed!==get()?.music?.score?.seed||songPreferences().singMode!=="hum") {
+      if(v.origin!==get()?.music?.score||songPreferences().singMode!=="hum") {
         return say("旋律已切換。若想保留音符編輯，請先回到本機哼唱並套用。");
       }
       action="mix";
     }
     const opt=engine&&["sing","mix"].includes(action)?engine.request({...songPreferences(),topic:v.topic},get()?.perception?.reply_language):null;
     if(opt?.error) return say(opt.error);
+    if(action==="mix"&&(!v.edit||v.origin!==get()?.music?.score||opt?.prefs?.singMode!=="hum"))
+      return say("請重新選擇要編輯的本機作品。");
+    if(action==="mix"&&!engine.audible(v.edit,opt.prefs))return say("請至少保留一個有聲的音符。");
     if (opt && (!v.inCall||!get()?.music?.available)) return say("通話尚未準備好。");
     if (v.p.wake.trim()&&!prefs.wake) return say("喚醒詞請用文字、數字或空格。");
     if (v.inCall&&(v.microphone!=null||v.output!=null)) {
@@ -639,7 +683,7 @@
     if (opt&&v.id===get()?.state?.id) {
       get().unlock();
       if (action==="mix") {
-        if (v.edit&&v.edit.seed===get().music?.score?.seed) get().songStart({...opt,topic:v.topic||get().music.name},{at:0,score:v.edit});
+        if (v.edit&&v.origin===get().music?.score) get().songStart({...opt,topic:v.topic||get().music.name},{at:0,score:v.edit});
       } else get().songStart(opt);
     }
   }
@@ -714,11 +758,11 @@
     if(d.recall!=null||d.remove!=null) return libraryClick(d.recall??d.remove,d.remove!=null);
     if (d.note!=null) {
       view.note=+d.note;syncSong(true);
-    } else if(d.step) {
-      const n=view.edit?.notes[view.note];
-      if(n) {n.pitch=Math.min(84,Math.max(42,n.pitch+Number(d.step)));view.editChanged=true;}
-      syncSong(true);
-    } else if (d.action?.startsWith("song-")) {
+    } else if(d.lane!=null) {
+      view.lane=+d.lane;syncSong(true);
+    } else if(d.grid) scoreChange(d.grid);
+    else if(d.step) scoreChange("pitch",Number(d.step));
+    else if (d.action?.startsWith("song-")) {
       const action=d.action.slice(5),exporting=action==="export"||action==="midi";
       const ok=get()?.songControl({kind:exporting?"export":action,type:action});
       if(!ok) return say("這首歌目前無法執行此操作。");
@@ -762,10 +806,12 @@
     node.addEventListener("click",clicked);
     node.addEventListener("change",ev=>{
       const el=ev.target;
+      if (el.matches("[data-velocity]")) scoreChange("level",Number(el.value));
       if (el.matches("select[data-pref]")) {change(el.dataset.pref,el.value);draw();}
     });
     node.addEventListener("input",ev=>{
       const el=ev.target;
+      if(el.matches("[data-velocity]"))label(el.parentElement.querySelector("output"),el.value);
       if (!el.matches("input[data-pref],textarea[data-pref]")) return;
       const k=el.dataset.pref;
       const val=el.type==="range"?Number(el.value):el.value;
@@ -774,7 +820,7 @@
       if (view.tab==="music"&&el.type==="range") {
         const graph=node.querySelector(".wcp-pitch");
         if(graph) graph.outerHTML=songCurve(songPreferences());
-        if(k==="shift") syncSong(true);
+        if(["shift","lead","harmony","backing"].includes(k)) syncSong(true);
       }
       if (k==="sample") {
         node.querySelector("#wcp-results").innerHTML=previewResult();

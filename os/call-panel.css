@@ -115,6 +115,13 @@ dialog.wcp .wcp-roll button{min-width:31px;height:100px;position:relative;backgr
 dialog.wcp .wcp-roll button[aria-pressed=true]{background-color:var(--select)}
 dialog.wcp .wcp-roll i{position:absolute;display:block;top:var(--y);left:5%;width:90%;height:9px;border-radius:5px;background:var(--line)}
 dialog.wcp .wcp-roll button[aria-pressed=true] i{background:var(--primary)}
+dialog.wcp .wcp-roll button.measure{border-inline-start:1px solid var(--line)}
+dialog.wcp .wcp-roll button i{height:var(--power,9px)}
+dialog.wcp .wcp-roll button.rest i{height:3px;top:50%;border:1px dashed var(--line);background:none}
+dialog.wcp .wcp-grid-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+dialog.wcp .wcp-grid-buttons button{min-height:44px;background:var(--select);border-radius:12px;font-size:14px;color:var(--primary)}
+dialog.wcp .wcp-grid-buttons button:disabled{opacity:.46}
+dialog.wcp [data-lane]{min-width:74px!important}
 dialog.wcp .wcp-notes button{width:44px;height:44px;border-radius:16px;color:var(--primary);background:var(--paper);font-size:21px}
 .wcp-transport:empty{display:none}
 .wcp-transport span>b+small{display:block;margin-top:4px}

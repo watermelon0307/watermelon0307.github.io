@@ -47,6 +47,9 @@
         Math.floor(n.tick/8)!==Math.floor((n.tick+n.duration-1)/8)) throw Error("beat");
       for(const k of ["pitch","lower","bass"]) if(!Number.isInteger(n[k])||n[k]<30||n[k]>88) throw Error("note");
       if (!Number.isInteger(n.strength)||n.strength<0||n.strength>127) throw Error("velocity");
+      if(n.rests!=null&&(!Number.isInteger(n.rests)||n.rests<0||n.rests>7))throw Error("rest");
+      if(n.levels!=null&&(!Array.isArray(n.levels)||n.levels.length!==3||
+        !n.levels.every(x=>Number.isInteger(x)&&x>=1&&x<=127)))throw Error("level");
       at+=n.duration;
     }
     if (at!==32) throw Error("length");
@@ -60,12 +63,12 @@
       if(!lines[bar]) lines[bar]={start,text:"",end:0};
       const line=lines[bar];
       events.push({line:bar,k:line.text.length,start,dur});
-      line.text+=line.text.length?"唔":"嗯";line.end=start+dur;
+      line.text+=(n.rests&1||!n.strength||!p.lead)?"·":line.text.length?"唔":"嗯";line.end=start+dur;
       const add=(i,pitch,level,offset=0)=>{
-        if(!level)return;
+        if(!level||n.rests&(1<<i)||!n.strength)return;
         const key=pitch+p.shift;
         voices[i].push({key,start:start+offset,dur:Math.max(.07,dur-offset),
-          tick:n.tick,held:n.duration,f:frequency(key),vel:limit(Math.round(level*n.strength/100),1,127)});
+          tick:n.tick,held:n.duration,f:frequency(key),vel:limit(Math.round(level*(n.levels?.[i]??n.strength)/100),1,127)});
       };
       add(0,n.pitch,p.lead);
       add(1,n.lower,p.harmony,.012);
@@ -134,8 +137,8 @@
       while ((v>>=7)>0) a.unshift((v&127)|128);
       return a;
     }
-    const write=bytes=>{
-      bytes.push(0,255,47,0);
+    const write=(bytes,tail=0)=>{
+      bytes.push(...time(tail),255,47,0);
       out.push(...text("MTrk"),...long(bytes.length),...bytes);
     };
     out.push(...text("MThd"),...long(6),0,1,0,voices.length+1,1,224);
@@ -149,7 +152,7 @@
         bytes.push(...time(start-prev),144+c,note.key,note.vel,...time(duration),128+c,note.key,0);
         prev=start+duration;
       }
-      write(bytes);
+      write(bytes,32*240-prev);
     });
     return Uint8Array.from(out).buffer;
   }
@@ -158,6 +161,7 @@
     score=score||compose(seed,prefs);
     validate(score);
     const {voices,timeline}=arrange(score,prefs);
+    if(!voices.some(v=>v.length))throw Error("all muted");
     const mix=new Float32Array(Math.ceil(rate*timeline.total));
     for(let i=0;i<voices.length;i++) voice(mix,voices[i],i,prefs,score.seed);
     const {wav,env}=encode(mix,prefs.room);

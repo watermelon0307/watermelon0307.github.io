@@ -70,11 +70,37 @@ export async function exercise(p,shot) {
   await action("song-pause");
   await until(()=>YWCall.music.paused&&document.querySelector("[data-action=song-resume]"));
   await shot(p,"song-studio");
+  const second=await p.evaluate(()=>YWCall.music.score.notes[1]);
+  await click('button[data-lane="1"]');
+  await click('button[data-note="1"]');
+  await click('button[data-step="-1"]');
+  await p.locator('input[data-velocity]').evaluate(x=>{
+    x.value="55";
+    x.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  await click('button[data-grid="rest"]');
+  await p.waitForSelector('button.rest[aria-pressed=true]',{timeout:2100});
+  await click('button[data-grid="undo"]');
+  await click('button[data-lane="2"]');
+  await click('button[data-grid="rest"]');
+  await click('button[data-lane="0"]');
+  await click('button[data-note="0"]');
+  const count=await p.locator('button[data-note]').count();
+  await click('button[data-grid="join"]');
+  assert.equal(await p.locator('button[data-note]').count(),count-1);
+  await click('button[data-grid="split"]');
+  assert.equal(await p.locator('button[data-note]').count(),count);
+  await click('button[data-grid="undo"]');
+  await click('button[data-grid="undo"]');
   await click("button[data-step='1']");
+  await shot(p,"song-grid");
   await action("apply");
   await until(()=>YWCall.music.active&&YWCall.state.song.time>.15);
   assert.equal(await p.evaluate(()=>YWCall.music.score.notes[0].pitch),result.score.notes[0].pitch+1);
   assert.equal(await p.evaluate(()=>YWCall.music.prefs.bpm),65);
+  const amended=await p.evaluate(()=>YWCall.music.score.notes[1]);
+  assert.equal(amended.pitch,second.pitch);assert.equal(amended.lower,second.lower-1);
+  assert.equal(amended.levels[1],55);assert.equal(amended.rests,4);
   await open();
   for(const [id,ext,header] of [["song-export",".wav","RIFF"],["song-midi",".mid","MThd"]]) {
     const [d]=await Promise.all([p.waitForEvent("download",{timeout:5000}),action(id)]);

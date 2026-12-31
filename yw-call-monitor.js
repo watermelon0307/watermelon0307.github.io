@@ -2132,6 +2132,7 @@
         el._dots=notes.map(n=>{
           const dot=document.createElement("i");
           dot.style.flexGrow=n.duration;
+          if(n.rests&1)dot.classList.add("yc-rest");
           dot.style.top=(89-81*(n.pitch-low)/range)+"%";
           legend.append(dot);
           return dot;

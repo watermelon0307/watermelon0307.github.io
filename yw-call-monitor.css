@@ -417,6 +417,7 @@ html:root.wos-oncall .wos-pill{top:var(--wp-safe);right:calc(env(safe-area-inset
   background:var(--wp-accent);border-radius:3px;transition:transform .13s,opacity .13s
 }
 .yc-notes i.seen{opacity:.86}
+.yc-notes i.yc-rest{height:1px;opacity:.4}
 .yc-notes i.now{opacity:1;transform:scaleY(2);background:var(--wp-bright)}
 .yc-clock{display:flex;justify-content:space-between;color:var(--wp-dim);font:500 12px/1.65 var(--wk-sans,sans-serif);
   font-variant-numeric:tabular-nums;letter-spacing:.04em}

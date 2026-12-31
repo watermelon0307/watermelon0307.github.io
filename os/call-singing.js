@@ -124,6 +124,43 @@
     if (command.semitones) v.shift+=command.semitones;
     return validate(v);
   }
+  const parts=[["pitch","lead","主旋律"],["lower","harmony","和聲"],["bass","backing","伴奏"]];
+  const muted=(n,lane)=>!!((n.rests||0)&(1<<lane));
+  function audible(score,prefs) {
+    return score.notes.some(n=>n.strength&&parts.some(([,name],i)=>prefs[name]&&!muted(n,i)));
+  }
+  // Each vertical slice shares the clock across all three tracks. Split and
+  // join operate on this grid. Pitch, attack and rest are track-specific.
+  function edit(score,index,lane,action,value) {
+    const list=score.notes,unit=list[index],part=parts[lane];
+    if(!unit||!part)return false;
+    const [k]=part,following=list[index+1];
+    switch(action){
+      case "pitch": {
+        const target=unit[k]+value;
+        if(!Number.isInteger(target)||target<30||target>88)return false;
+        unit[k]=target;break;
+      }
+      case "rest":
+        unit.rests=(unit.rests||0)^(1<<lane);break;
+      case "level":
+        if(!Number.isInteger(value)||value<1||value>127||unit.levels?.[lane]===value)return false;
+        unit.levels=[...(unit.levels||[unit.strength,unit.strength,unit.strength])];
+        unit.levels[lane]=value;break;
+      case "split": {
+        if(unit.duration<2||list.length>=32)return false;
+        const length=Math.ceil(unit.duration/2);
+        list.splice(index+1,0,{...unit,tick:unit.tick+length,duration:unit.duration-length});
+        unit.duration=length;break;
+      }
+      case "join":
+        if(!following||Math.floor(following.tick/8)!==Math.floor(unit.tick/8))return false;
+        unit.duration+=following.duration;
+        list.splice(index+1,1);break;
+      default:return false;
+    }
+    return true;
+  }
   function perform(role,opts) {
     const timeout=15000;
     let task,done,reject;
@@ -163,5 +200,5 @@
     return true;
   }
   window.WarmthSinging=Object.freeze({settings,save,validate,defaults,styles,modes,languages,genres,
-    intent,request,voiceStyle,adjust,perform,download});
+    intent,request,voiceStyle,adjust,perform,download,parts,muted,audible,edit});
 })();

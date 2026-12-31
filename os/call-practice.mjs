@@ -69,7 +69,7 @@ export function guide(score, bpm, seconds, shift = 0) {
   const index = score?.notes?.findIndex((n) => n.tick <= tick && tick < n.tick + n.duration);
   if (index == null || index < 0) return;
   const item = score.notes[index];
-  if (item.rest || item.strength === 0) return;
+  if (item.rest || item.rests & 1 || item.strength === 0) return;
   const midi = item.pitch + shift;
   return {
     midi,
