@@ -815,7 +815,10 @@
         // the complete sentence, but never an unfinished or held one.
         const reserved=!!this.inputOrder.length||this.userSpeaking;
         const text=row.text;
-        const meta={endpoint:true,voicedMs:row.duration,prosody:row.prosody,language:row.language,confidence:row.confidence,acousticYue:row.acousticYue};
+        // Both marks are on performance.now(). As in the PCM path, a
+        // transcript arriving late cannot extend the measured pause.
+        const meta={endpoint:true,voicedMs:row.duration,startAt:row.start,endAt:row.end,
+          prosody:row.prosody,language:row.language,confidence:row.confidence,acousticYue:row.acousticYue};
         const plan=this.sense.plan(text,meta,{
           mode:R().mode(),speaking:row.overlap||this.retake,expectAnswer:!!this.safety&&!this.fragments.length,
           quiet:row.end==null?0:performance.now()-row.end

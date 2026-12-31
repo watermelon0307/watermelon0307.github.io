@@ -93,6 +93,7 @@
       });
       if(action==="start") {
         this.yue=false;
+        if(!this.voiced)this.began=now-this.meter.burst;
         this.voiced+=this.meter.burst;this.last=now;
         if(!this.active)this.open();
       }
@@ -130,7 +131,7 @@
       // The provider can commit several segments before an actual acoustic
       // boundary. Preserve them together, never grant a partial transcript.
       const text=this.parts.join(" ").slice(-12000);
-      const meta={endAt:this.last||Date.now(),sttAt:Date.now(),voicedMs:this.voiced,
+      const meta={startAt:this.voiced?this.began:undefined,endAt:this.last||Date.now(),sttAt:Date.now(),voicedMs:this.voiced,
         semanticProbability:this.probability,endpoint:true,acousticYue:this.yue,
         prosody:WarmthVoiceSense.cues(this.sense.samples)};
       this.yue=false;

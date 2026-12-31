@@ -52,16 +52,25 @@ assert.equal(prefs.previewAudio,false);
   assert.equal(storage.size,0);
   events.length=0;
 }
+{
+  const clip={localModel:true,voicedMs:520},last={quiet:600};
+  const continuation=V.decide("今日は？",clip,last);
+  assert.equal(continuation.kind,"question");
+  assert.ok(continuation.wait>=220&&continuation.wait<800);
+  assert.equal(V.decide("今日は？",clip,{quiet:1500}).wait,0);
+  assert.equal(V.decide("どう思う？",clip,last).wait,0);
+  assert.equal(c.WarmthPolyglot.compactSpeech("中 文 會 話 English 名 詞\n日 本 語"),"中文會話 English 名詞\n日本語");
+}
 const tests={
-  stop:['等等，我還沒說完。','等一下，我還沒說完！','請你讓我說完','等等','欸，等等！','ちょっと待って！','我還沒講完呢','等陣','wait!','let me finish','I’m not done','잠깐만요','請先停一下','嗯嗯，不對，等一下','うん、ちょっと待って','Yeah, wait a second.','응, 잠깐만요.'],
-  thinking:['嗯……我想一下','我想想','嗯嗯','我想一下','那個…','えっと…','let me think','um…','음…'],
+  stop:['等等，我還沒說完。','等一下，我還沒說完！','請你讓我說完','等等','欸，等等！','ちょっと待って！','ちょっと 待 って。','等 一 下，我 還 沒 說 完','我還沒講完呢','等陣','wait!','let me finish','I’m not done','잠깐만요','請先停一下','嗯嗯，不對，等一下','うん、ちょっと待って','Yeah, wait a second.','응, 잠깐만요.'],
+  thinking:['嗯……我想一下','我想想','嗯嗯','我想一下','那個…','えっと…','もう 少し 考 えたい。','let me think','um…','음…'],
   open:['我今天想去……','然後、然後就是……','然後呢……','我今天本來想說……','我今天想去','就是','他剛剛跟我說……','今天是星期五，但是','我想問一下','啊我有一個','I was going to','I want to…','それで…','그래서…'],
-  resume:['繼續說','好，換你說','我說完了','請繼續','go ahead','continue','続けて','계속해 줘'],
+  resume:['繼續說','好，換你說','我說完了','請繼續','go ahead','continue','続けて','続け て。','계속해 줘'],
   cancel:['算了，不用了。','取消吧','Never mind','cancel that','不要了'],
   repair:['不是星期三，是星期五。','啊不對，是明天。','欸等等，我剛剛講錯了。','不是，我不是這個意思。','Actually, Friday.'],
   complete:['我今天去學校了。','我今天真的超累','等一下我會去吃飯。','欸，餘溫，你幫我看一下。','我今天咳嗽','我因為冷氣在打噴嚏。','大家都去了。','I never said stop.','I decided to wait.','I like to wait.','喔，已經好了。','うん、そうだね。'],
   noise:['咳嗽','咳咳','阿嚏！','打噴嚏','（咳嗽）','[coughing]','[silence]','[background noise]','[sneeze]','[BLANK_AUDIO]','（鍵盤聲）','[breathing]','…',''],
-  other:['媽，我等一下就去吃飯。','媽，我等一下去。','奇怪，我手機放哪去了……','阿姨，我出門了','媽，等一下','Hey Siri, what time is it?','Mom, I will be there','媽媽，先不要。'],
+  other:['媽，我等一下就去吃飯。','媽，我等一下去。','奇怪，我手機放哪去了……','奇怪，我手机忘哪去了？','阿姨，我出門了','媽，等一下','Hey Siri, what time is it?','Mom, I will be there','媽媽，先不要。'],
   background:['（影片中的人物正在說話）','【背景人聲】','[music playing]','（電視聲）','背景聊天'],
   question:['你覺得怎麼樣？','你覺得呢','要不要聽聽看嗎','今天好嗎？','What do you think?','どう思う？','한국 영화는 어때?','你食飽未？']
 };
@@ -71,6 +80,27 @@ for(const [kind,phrases] of Object.entries(tests)) for(const text of phrases) {
 }
 for (const t of ['嗯嗯','對啊','原來如此','係呀','OK','Yeah','I see','うん','そうなんだ','그렇구나']) {
   assert.equal(V.decide(t,{}, {speaking:true}).kind,'feedback',t);
+}
+{
+  const plan=(tail,config={},mode="natural",quiet=0)=>{
+    const s=new V.Session({},{simulate:true,prefs:{...prefs,...config}});
+    const say=(t,a,b)=>s.plan(t,{voicedMs:b-a,startAt:a,endAt:b},{mode,quiet});
+    say("我計畫週五出門。",1000,2400);
+    say("會先去看看海。",2960,4530);
+    const result=say(tail,5470,6150);
+    s.commit("我計畫週五出門。會先去看看海。"+tail);
+    const isolated=say(tail,6400,7080);
+    assert.ok(isolated.wait<350||isolated.wait===null);
+    s.close();
+    return result;
+  };
+  assert.ok(plan("花園也去。").wait>=1200);
+  assert.equal(plan("花園也去。",{},"natural",900).wait,360);
+  assert.equal(plan("花園也去。",{},"natural",1450).wait,0);
+  assert.ok(plan("花園也去。",{patience:false}).wait<350);
+  assert.ok(plan("花園也去。",{},"flash").wait<1000);
+  assert.ok(plan("你覺得呢？").wait<110);
+  assert.equal(plan("我還沒說完。").action,"hold");
 }
 const opts={...prefs,learn:true};
 const d=V.decide('我今天去學校了。'), q=V.decide('你覺得呢？');

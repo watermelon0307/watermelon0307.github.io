@@ -749,15 +749,15 @@ const PUBLIC_COPIES = [
 // skip these optional copies as well. Never substitute stale program code.
 const CALL_COPIES = [
   ["os/call-panel.js",65011,"fe67593108e89fb37e67aa96b150fc5eca7c22d43c246be60a59886b7d2ccd72"],
-  ["os/call-singing.js",18898,"ee1a826718d65d8816bbcd30f11fa25ff07bff16a9e8a1e3a73842f27ae919b2"],
+  ["os/call-singing.js",18929,"984b78cbeb9817e9d3c4649c10ad549d890e061ef1456db0c26f592730ed8c87"],
   ["os/call-score.js",10274,"598f990199d6dd9e1b9417db08acbfc7c33e4520bc4c94c11a1f648c28766df5"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",16208,"f48ba6ddacbf2d02bf6c921af3b8331dfebe2bc5b7e3f53911e8ddfe644b2921"],
   ["os/call-rhythm.js",10512,"8107644f14e4dac24fb360cae9249d23acdd3e914d7af36059bfa18ecce743d0"],
-  ["os/call-sense.js",36965,"7cfbca6eadfd8aa2f974bf2667c17e89c45239d00b99616811fed9280be185d2"],
-  ["os/call-language.js",39221,"73df811e76ca719b55bab68476803c380d1fffed9e79e7af6a0f465ca838daef"],
+  ["os/call-sense.js",38659,"dfe942614926cbc2def751678dea4d3381239885de3bed52bdd14171dbf23f26"],
+  ["os/call-language.js",40288,"e4a59cad2fc35fd06139a30049b1dbf76732de5061866b4c8150ae0164f40062"],
   ["os/call-stream.js",11874,"5402e23162dfd09e4a7c3e8c7188faa8b171ce84225cecf7b0fb1b118831f1a0"],
   ["os/call-capture.js",2378,"0b6dbc6423256de98eef97cedb5c4ec3cf865b437baf5d891188d266de4ea673"],
   ["os/call-vad-worker.js",8489,"e5b1373c4446f7929bfe78fccac3e492d23488915b8f19a8afc87d9f39d59bd0"],
@@ -770,8 +770,8 @@ const CALL_COPIES = [
   ["vendor/ort/ort-wasm-simd-threaded.mjs",24738,"30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"],
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
-  ["os/call-scribe.js",9748,"9c9674518db7a5f12aef90e14e6ee57dc37fd4461372edc5ccdee7198dc2d86a"],
-  ["os/call-webrtc.js",57887,"ac9942d9768d8e4b208857765c0442671336e73d2122df87d6838a8beadd7273"]
+  ["os/call-scribe.js",9846,"33d53a3ee06c84d26a51e0fe2e08b831c9ed7b461bf8ee3d474e11a66ae1b340"],
+  ["os/call-webrtc.js",58070,"ec02822bf4b3050aeb01e5934779fede1c3d26f1a47f140377a94dea61f7a6af"]
 ]; // call copies
 const STARTUP_VERSION = "2026-12-31-v11048-voice";
 const STARTUP_COPIES = [
@@ -800,7 +800,7 @@ const STARTUP_COPIES = [
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",102831,"83d67dc6c30b1b93435c39e20cdc0db6a47dc758829ef8efb34e97921b6c0e4d"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
-  ["yw-stt.js",93716,"8326dde7ecedb1be97fa931da7ca1207a3d098bdc4521c0121c390476d4c4d28"],
+  ["yw-stt.js",93933,"1ace7d98f6c09b93734c2cc4f1c2879cc00f223cac2d4690443252388c6b121f"],
   ["yw-voice-api.js",32897,"053972c1a1f249c13eb7d08e5c0156e3e7621575fae3a0f20365ede6aa75710c"],
   ["yw-voice-out.js",61710,"5b8172d566070321f37e9b447cd2579e1992f54fe201e045784f7828001e85d6"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],

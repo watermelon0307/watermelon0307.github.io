@@ -116,6 +116,9 @@ for(const [text,id] of [
   ['把字幕改成日文',''],['請切換語言設定',''],['可以換成英文字幕嗎',''],['將「換回粵語」翻成中文',''],
   ['請改用日語回答我。','ja-JP'],['請說韓文','ko-KR'],['可以用英文回答嗎？','en-US'],
   ['Please switch to Spanish','es-ES'],['英語で話してください','en-US'],['중국어로 대답해 줘','zh-TW'],
+  ['用英文回答我。','en-US'],['用粵語回覆我。','yue-HK'],['用 日 語 回 答 我','ja-JP'],['自動 切り替え に 戻 して','auto'],['請翻譯「用 日 語 回 答 我」',''],
+  ['他 說。用 英 文 回 答 我',''],['不用了，回复自动跟随。','auto'],['請回復自動語言跟隨模式','auto'],['回覆自動跟隨吧','auto'],
+  ['他的回覆自動跟隨我',''],['她說，回复自动跟随',''],['不要回复自动跟随',''],['回覆「自動跟隨」',''],
   ['請把「用日語回答我」翻成英文',''],['他跟我說用日語回答我',''],['不要用英文回答我',''],
   ['what does "speak Japanese" mean?',''],['「恢復自動跟隨」是什麼？',''],['我平常用日語',''],
   ['用英文怎麼說？',''],['I like to speak French.',''],['請用中文介紹日本語','']
@@ -126,6 +129,15 @@ const withLoans=local().commit(codes,yueWords);
 assert.equal(withLoans.reply,"yue-HK");
 assert.equal(withLoans.evidence,"device");
 assert.ok(withLoans.mixed&&withLoans.segments.some(x=>x.locale==="en-US"));
+for (const suffix of ["n f c", "n 。f c", "n f 。c", "N-F-C"]) {
+  const text="搭車可以刷交通卡 IC，也能用 "+suffix+" 支付。";
+  const result=local().commit(text,yueWords);
+  assert.equal(result.reply,"yue-HK",text);
+  const parts=result.segments.filter(x=>x.locale==="en-US").map(x=>text.slice(x.start,x.end));
+  assert.deepEqual([...parts].join("").replace(/[^a-z]/ig,"").toLowerCase(),"icnfc");
+  assert.equal(local({loans:false}).commit(text,yueWords).reply,"zh-TW");
+}
+assert.notEqual(local().commit("買車票到附近的車站可以用 credit or debit card 嗎？",yueWords).reply,"yue-HK");
 for(const option of [{loans:false},{dialect:false}])assert.equal(local(option).commit(codes,yueWords).reply,"zh-TW");
 assert.equal(local().commit(codes,{...yueWords,languageConfidence:.64}).reply,"zh-TW");
 assert.equal(local().commit("明天想去看電影。Please find a film you would like to watch tonight.",yueWords).reply!=="yue-HK",true);

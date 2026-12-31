@@ -22,7 +22,7 @@ for (const [input,mode,language] of [
 }
 for(const input of ['請唱一首《測試》','唱一首原版','Sing a cover song','哼一段原曲'])assert.equal(S.intent(input)?.kind,'protected',input);
 for(const [t,action] of [
-  ['繼續','resume'],['先停一下','pause'],['pause singing','pause'],['接著唱','resume'],['再唱一次','replay'],
+  ['繼續','resume'],['先停一下','pause'],['ちょっと 待 って。','pause'],['続け て。','resume'],['pause singing','pause'],['接著唱','resume'],['再唱一次','replay'],
   ['等一下，先不要唱了。','stop'],['不要唱了','stop'],['stop singing','stop'],['やめて','stop'],['잠깐만','pause'],
   ['唱慢一點','tune'],['可以唱慢一點嗎？','tune'],['降兩個半音','tune'],['升調','tune'],['switch to Japanese','language'],
   ['換成中文唱','language'],['120 BPM','tune']

@@ -331,15 +331,15 @@
   const wait=/^(?:(?:欸+|哎|喂|誒|诶|嗯+|先|請|请|你|麻煩|うん|はい|응|네|[不唔]對|不对|yeah|okay|hey|oh|please)[,，、….\s]*){0,3}(?:(?:先|請|请)?(?:等等|等[等下]|等一[等下]|等會[兒儿]?|等我(?:一下|[說说講讲]完)|等陣|等一陣|稍[等候](?:一下)?|停(?:一下|下[來来])?|先停(?:一下)?|暫停|暂停|讓我[說講]完|让我[说讲]完|先[聽听]我[說说]|我?[還还][沒没](?:有)?[說说講讲]完(?:呢)?|我還在[說講]|不要(?:再)?[講讲說说]了?|[別别]插[話话]|先[別别][說说講讲]|安靜(?:一下)?|安静(?:一下)?|咪住|我未講完|(?:ちょっと|少し)?待って(?:ください)?|まだ話してる|まだ話し終わってない|ストップ|止めて|잠깐(?:만|만요)?|기다려(?:요| ?줘)?|멈춰|please wait|wait(?: a (?:second|minute|moment))?|hold on(?: a (?:sec(?:ond)?|minute))?|one moment|stop(?: talking)?|pause|let me finish|i(?:['’]?m| am) not (?:done|finished)|attends?|arrête|espera|warte)[啊呀哦喔啦吧]?(?:[，,、!。\s]+|(?=[等我先停還还請请別别])|$)){1,3}$/iu;
   const resume=/^(?:(?:好[啊啦了]?|那|請|请|你|ok(?:ay)?|please)[\s，,.]*){0,4}(?:接[著着][講讲說说]|繼續[說講聊]?|继续[说讲聊]?|你可以[說说講讲](?:了)?|換你[說講]?|换你[说讲]?|[說说講讲]吧|[講讲說说]完了|我[說说講讲]完了|你[說说講讲]|答我|可以回答(?:了)?|講落去|続けて(?:ください)?|続き(?:は)?|どうぞ|계속(?:해|해 ?줘|하세요)?|go (?:on|ahead)|please continue|resume|continue|your turn|i(?:'m| am) done|vas-y|contin[uú]a|weiter)(?:吧|啦|啊|喔)?$/iu;
   const back=/^(?:(?:嗯+|恩+|啊+|喔+|哦+|唔+|是[啊的呀喔嗎]?|好[喔的啊]?|對[啊呀喔的]?|对[啊呀哦的]?|沒錯|原來如此|原來係咁|係呀|按呢喔|嗯哼|哦哦|うん+|はい|ええ|なるほど|そう(?:だね|なんだ|ですね)|へえ|응|네|맞아|그렇구나|아|mm+|mm[- ]?hm+|uh[- ]?huh|yes|yup|yeah|right|i see|ok(?:ay)?|aha|oui|ah bon|ja|claro|ajá)[ ,，、.。…]*){1,4}$/iu;
-  const thinking=/^(?:嗯+|唔+|呃+|噢+|那[個个]|[啊咦]+|等我想想|我(?:先)?想(?:想|一下)|我在想|讓我想(?:想|一下)|让我想(?:想|一下)|我想一想|我思考一下|umm*|hmm*|uh+|well|let me think|give me a second|あの[ぉー]*|え[えー]?っと|考え中|ちょっと考えさせて|그게|음+|글쎄|잠시 생각할게|euh+|ähm+|a ver)$/iu;
+  const thinking=/^(?:嗯+|唔+|呃+|噢+|那[個个]|[啊咦]+|等我想想|我(?:先)?想(?:想|一下)|我在想|讓我想(?:想|一下)|让我想(?:想|一下)|我想一想|我思考一下|umm*|hmm*|uh+|well|let me think|give me a second|あの[ぉー]*|え[えー]?っと|考え中|(?:もう少し|ちょっと|少し)?考え(?:させて|たい)|그게|음+|글쎄|잠시 생각할게|euh+|ähm+|a ver)$/iu;
   const fragment=/(?:然[後后](?:呢|就(?:是)?)?|就是|我是[想說说]|我[本原][來来]想[說说講讲]?|我今天想|我想[問问說说講讲]|有一[個个]|如果|那[個个]|因[為为]|所以|比如[說说]?|比如|不過|不过|可是|但是|還有|还有|要是|[想打要準准計计]去|想要|想吃|想[買买]|[打預预]算|準備|准备|應該要|应该要|[關关][於于]|關鍵是|问题是|問題是|[還还]是那[個个]|他[說说]|[對对跟和]我[說说]|我[覺觉]得|提到|另一[個个]|剛剛[講說]|刚刚[讲说]|我諗住|仲有|我欲去|それで|だから|っていうか|けれど(?:も)?|それから|えっと|があるんだけど|と言うのは|というのは|그러니까|그리고|그래서|그런데|(?:^|\s)(?:and|so|or|but|because|if|when i|i was going to|i want to|i['’]?m trying to|i think that|the thing is|for example|what i mean is|et puis|parce que|mais|weil|aber|porque|pero|entonces))$/iu;
   const reject=/^(?:算了[,， ]*)?(?:不用了|[別别]做了|取消(?:吧|[剛刚]才的(?:操作|指令)?)?|不要了|不用回答了|不用回[覆复]了|先不要|やめて|やっぱりいい|취소해|never mind|nevermind|cancel(?: that)?|forget it|don't do that)$/iu;
   const repair=/(?:[啊欸哎哦]?不[對对]|不是[，,、 ]|不是.{1,16}[，, ]是|更正|我(?:[剛刚]剛?|刚刚|方才|剛才)?[講讲說说][錯错]|[錯错]了[,， ]|[其應]實是|係唔係|いや[、,]|じゃなくて|違う|訂正|아니[ ,]|아니라|i meant|i mean[, ]|no,|actually,|sorry,? i meant)/iu;
   const someone=/^(?:(?:欸|喂|誒|诶|hey|hi|喔)[,，、 ]*)?(?:[爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒]([爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒])?|老師|老师|同學|同学|老闆|老板|阿姨|同事|小朋友|大家|mom|mum|mother|dad|daddy|papa|guys|siri|alexa|google|お母さん|お父さん|先生|엄마|아빠)(?:[，、,!\s]|我[等就馬马]|先|ちょっと)/iu;
-  const self=/^(?:奇怪|咦|唉|糟糕|怪了|我的天)[,，\s]*(?:我[的]?.{1,14}(?:放[到在]?[哪那]|放[哪那]|在哪|跑[哪那]|怎麼又|忘了|不見)|怎[麼么]又)|^我(?:的)?(?:手機|手机|鑰匙|钥匙|錢包|钱包).{0,6}(?:放[到在]?哪|跑哪|在哪).*(?:去[了啦]|去的|了呢)$|^where did i (?:put|leave) (?:my|the) |^(?:あれ|おかしい)[、 ]/iu;
+  const self=/^(?:奇怪|咦|唉|糟糕|怪了|我的天)[,，\s]*(?:我[的]?.{1,14}(?:放[到在]?[哪那]|放[哪那]|在哪|跑[哪那]|怎麼又|忘[了哪那]|不見)|怎[麼么]又)|^我(?:的)?(?:手機|手机|鑰匙|钥匙|錢包|钱包).{0,6}(?:放[到在]?哪|跑哪|在哪).*(?:去[了啦]|去的|了呢)$|^where did i (?:put|leave) (?:my|the) |^(?:あれ|おかしい)[、 ]/iu;
   const question=/(?:嗎|吗|怎[樣样]|怎[麼么](?:[樣样辦办用]|做)|[覺觉]得呢|怎[樣样]呢|好[嘛嗎吗]|\bhow about you|にする|ですか|ますか|どう思う|どうしよう|どうかな|どうする|いいかな|でしょうか|食飽未|點[呀算]|有冇|[咩㗎]|어때|할까|나요|까요|니)$/iu;
   function intent(raw,p,ctx={},meta={}) {
-    const t=String(raw||"").trim(),s=norm(t);
+    const t=L()?.compactSpeech?.(raw)?.trim()??String(raw||"").trim(),s=norm(t);
     const small=s.length<100, lead=s.replace(/^(?:嗯+|唔+|呃+|あの|えっと|uh+|um+)[,\s…、.]+/iu,"");
     if (!s||!/\p{L}|\p{N}/u.test(s)||meta.echo===true) return "noise";
     if (p.nonverbal&&(meta.nonverbal||small&&nonverbal.test(s))) return "noise";
@@ -421,7 +421,18 @@
     const uncertainty=p.patience&&!isQuestion?Math.max(0,(.79-score)*650):0;
     const slow=p.patience&&!isQuestion?Math.max(gap*.5,clamp(cues.pause,0,1200)*.48,(personalized.correction||0)*370):0;
     const sustain=p.prosody&&!isQuestion&&rising>.14?135:0;
-    const goal=Math.round(Math.max(ctx.patient&&!isQuestion?460:0,a*(base*voice+slow+uncertainty+sustain)));
+    // Repeated gaps followed by a short clause can be a list or an
+    // aside. Preserve this speaker's current cadence for one beat.
+    // No additional delay on a question, a correction or a single turn.
+    const spacing=kind==="complete"&&p.patience&&ctx.clauses>=2&&
+      meta.voicedMs>0&&meta.voicedMs<=1100&&ctx.spacing>=350
+      ?Math.min(1450,ctx.spacing+320)*(m==="flash"?.7:1):0;
+    // In isolation the Japanese topic marker は can be punctuated as
+    // a question by the recognizer. It is often followed by a predicate.
+    // Give the speaker one beat, then allow a genuine short question.
+    const topic=p.semantic&&p.patience&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<1100
+      &&/^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー々]{1,8}は$/u.test(norm(L()?.compactSpeech?.(text)??text));
+    const goal=Math.round(Math.max(topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
     // A definitive endpoint or a recognizer's own final is useful evidence
     // but a previous chunk arriving mid-speech is never a hand-off.
     const wait=Math.round(clamp(goal-age,0,2200));
@@ -567,11 +578,21 @@
       const d=this.router.preview(text,this.meta(text,meta));
       const info=meta.prosody||!this.samples.length?meta:{...meta,prosody:cues(this.samples)};
       const h=this.prefs.learn&&!this.simulate?history()[d.primary]:null;
-      const v=decide(text,info,{role:this.role,paused:this.paused,fragment:this.fragments>0,history:h,...ctx},this.prefs);
+      const rhythm=this.currentGaps;
+      const gap=Number.isFinite(info.startAt)&&rhythm?info.startAt-rhythm.end:0;
+      const spacing=gap>=0&&gap<1800?Math.max(rhythm?.spacing||0,gap):0;
+      const v=decide(text,info,{role:this.role,paused:this.paused,fragment:this.fragments>0,history:h,
+        clauses:rhythm?.count||0,spacing,...ctx},this.prefs);
       if(v.action==="ignore") {
         this.emit("speech.paused",null,v.kind);
         return v;
       }
+      // Ephemeral to an uncommitted turn. Silence, noise and excluded
+      // speakers do not count. No learning or persistent history here.
+      if(Number.isFinite(info.startAt)&&Number.isFinite(info.endAt)&&info.startAt<info.endAt&&
+         (v.action==="reply"||v.kind==="open"||v.kind==="held")) {
+        this.currentGaps={count:(rhythm?.count||0)+1,spacing,end:info.endAt};
+      } else if(["stop","cancel","thinking","resume"].includes(v.kind))this.currentGaps=null;
       this.emit("transcript.final",d,v.kind);
       if (v.kind==="stop") { this.paused=true;this.corrected=!!ctx.speaking; }
       if (v.kind==="cancel"||v.kind==="resume"||v.action==="reply") this.paused=false;
@@ -624,7 +645,7 @@
     interrupt(kind) { this.emit("speech.interrupted",null,kind); }
     clear() {
       this.paused=false;this.corrected=false;this.fragments=0;this.filler=false;
-      this.pending=this.chunkCue=null;this.samples=[];this.resetHint();
+      this.pending=this.chunkCue=this.currentGaps=null;this.samples=[];this.resetHint();
     }
     policy(role=this.role) {
       const policy=this.router.policy(role);

@@ -869,6 +869,9 @@
       if (vms < 160) { if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ } return; }   // 太短：咳嗽、喀噠聲，不送
       var info={};
       if (call&&opts.sense) {
+        // Exclude pre-roll. Derive inter-clause spacing from the captured
+        // frames, never from variable model or network turnaround times.
+        info.startAt=endWall-Math.max(vms,(lastVoice+1-PRE)*FR_MS);
         // A hard clip boundary is never proof of a complete sentence.
         info.continues=why==='cap'||why==='split';
         if (quietGate?.yue) info.acousticYue=true;

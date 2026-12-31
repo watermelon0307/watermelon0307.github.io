@@ -132,22 +132,30 @@
     return "";
   }
 
+  // A streaming recognizer can insert spaces at Japanese word/morpheme
+  // boundaries or between Han characters. Keep the original transcript
+  // and segment offsets intact, especially next to Latin words.
+  const compactSpeech=input=>String(input??"").replace(/([\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー々])[ \t\u3000]+(?=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー々])/gu,"$1");
+
   // Only direct commands, never the words inside quotes, questions about a
   // phrase, song title, transcription, or an arbitrary generated instruction.
   function command(input) {
     const full=String(input||"").trim();
     if (full.length>1800 || /[「『“《"‘]/u.test(full)) return "";
-    const clean=stripQuotes(full).toLowerCase();
+    const clean=compactSpeech(stripQuotes(full)).toLowerCase();
     // A request can follow a complete question (e.g. a name in a group
     // call). Never reinterpret a clipped sentence or reported speech.
     const clauses=clean.split(/[。！？?!；;]+|\.\s+|\n/u).map(s=>s.trim()).filter(Boolean);
     if(clauses.length>1&&/(?:[他她]說|[他她]说|[跟對对]我[說说]|引用|怎[麼么][說说]|翻[譯译]|歌詞|歌词|said|told me|translate|quote|lyrics)/iu.test(clean)) return "";
     const s=(clauses.at(-1)||"").replace(/[?？!！。,，.、\s]+$/u,"");
     if (!s || s.length>240 || /^(?:不要|別|别|請勿|请勿|don't |do not |never )/i.test(s)) return "";
+    // In Mandarin ASR, 恢復 and 回復/回复 are close enough to swap.
+    // Accept the transcribed variant only for the full, direct request.
+    if (/^(?:(?:好[了吧]?|不用了|那|請|请|現在|现在)[ ,，]*){0,4}回[復覆复]自[動动](?:[語语]言)?跟[隨随](?:模式)?(?:吧)?$/u.test(s)) return "auto";
     if (/^(?:(?:好[了吧]?|不用了|那|請|请|現在|现在)[ ,，]*){0,4}(?:(?:恢[復复]|改回|回到|切[換换](?:回|到|成)?|解除|開啟|开启)(?:自[動动](?:跟[隨随]|切[換换])?|[語语]言[鎖锁]定)|[跟随隨]我[說说]的[語语]言|(?:switch (?:back )?to |resume |use )?(?:auto(?:matic)?(?: ?follow)?|my language)|自動(?:切替|に戻して)|자동으로 돌아가)$/iu.test(s)) return "auto";
     if(/^(?:請|请|那|可以)?(?:(?:跟[隨随]|依照|跟著|跟着)我[說说]的[語语]言(?:回答|回[覆复])?|(?:請|请)?(?:切[換换]回|切回|回到)自[動动]跟[隨随]|(?:please )?(?:(?:switch|go) back to auto(?:[- ]?follow)?|follow my language(?: again)?)|自動(?:追従|切り替え)に戻して(?:ください)?|자동으로\s*전환해\s*줘)$/u.test(s))return "auto";
     const m=s.match(/^(?:(?:接下[來来]|之[後后]|[現现]在|以[後后]|[請请]你?|幫我|帮我|你|我們|我们|先|那|好[了呀]?|可以)[,，\s]*){0,5}(?:切[換换](?:回|到|成)?|[改換换](?:成|回)|換個|换个)\s*([\p{L}（）]{1,15}?)(?:[來来])?(?:回答我?|回[覆复]我?|[講讲說说]話|[講讲說说]话|聊天|講|說|讲|说)?(?:吧|好[嗎吗]|可以[嗎吗]|[嗎吗]|啦|啊)?$/u)
-      ||s.match(/^(?:(?:由而家開始|之後|唔該你?|麻煩你?|可唔可以)[,，\s]*){0,3}(?:改用|轉用|轉做|用|講)(\p{L}{1,14}?)(?:答我|覆我|同我講嘢|傾偈)(?:呀|啊|啦|吖)?$/u)
+      ||s.match(/^(?:(?:由而家開始|之後|唔該你?|麻煩你?|可唔可以)[,，\s]*){0,3}(?:改用|轉用|轉做|用|講)(\p{L}{1,14}?)(?:回答我|回[覆复]我|答我|覆我|同我講嘢|傾偈)(?:呀|啊|啦|吖)?$/u)
       ||s.match(/^(?:(?:can we|could we|please|let['’]s|can you)[, ]+){0,2}(?:(?:change|switch|go) (?:back )?to|(?:keep |continue )?(?:talking|speaking|chatting) in|answer me in) ([\p{Script=Latin} \-]{2,36}?)(?: please| from now on| now)?$/u)
       ||s.match(/^(?:これからは?|今から|次から|今後は?)?[、\s]*(\S{2,10}?)(?:に(?:切り替えて|変えて|戻して)|で(?:会話して|返事して))(?:くれる|ください)?$/u)
       ||s.match(/^(?:지금부터|이제부터|앞으로|오늘은)?\s*(\S{2,10}?)(?:으로|로)\s*(?:말해|대답해|답해|바꿔)\s*(?:줘|주세요|줄래요?)$/u)
@@ -265,7 +273,10 @@
       const isLatin=latin.test(part);
       const found=(isLatin?languages:scripts).find(item=>item[1].test(part));
       if (!isLatin&&!found) continue;
-      const words=isLatin?part.trim().split(/\s+/u).length:0;
+      // ASR may split an initialism into individual letters, even across
+      // multiple chunks ("N. F C"). Keep the original span and display
+      // offsets. Count each spelled-out token as a single borrowed term.
+      const words=!isLatin?0:/^[a-z](?:[ .-]+[a-z]){1,7}$/i.test(part.trim())?1:part.trim().split(/\s+/u).length;
       let id=locale(found?.[0]||"en");
       if(opts.dialect!==false&&id==="ko-KR"&&/뭐하노|아이가$|맞나예|고마쌔리|머라카노/u.test(part)) id="ko-x-busan";
       records.push({start,end,locale:id,dialect:id.includes("-x-")?id:null,words,
@@ -550,6 +561,6 @@
     try { return await Promise.race([translate(),cancelled]); }
     finally { clearTimeout(timer);parent?.removeEventListener("abort",close); }
   }
-  window.WarmthPolyglot=Object.freeze({catalogue,addressedBody,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,
+  window.WarmthPolyglot=Object.freeze({catalogue,addressedBody,compactSpeech,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,
     voiceLocale,deviceVoice,compatibility,ability,modes,needsTarget:m=>targetModes.has(m)||m==="native"});
 })();

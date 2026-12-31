@@ -65,7 +65,7 @@
   const resume=/^(?:請|请|再|好[了啊][,， ]*|可以|please )?(?:[繼继][續续](?:唱|哼|播放|剛才的歌|演唱)?|接著唱|接着唱|從剛才那裡唱|再接下去|resume(?: singing| the song)?|continue(?: singing)?|keep singing|続けて|続きから歌って|계속 불러|이어서 불러)(?:了|吧|呀|啊|喔|好嗎)?$/iu;
   const replay=/^(?:再唱一[次遍]|重[播唱]|再[聽听]一遍|從頭唱|從頭播放|play (?:it )?again|replay|もう一度|다시 불러)$/iu;
   function intent(input,options={}) {
-    const t=String(input||"").normalize("NFKC").trim().replace(/[。？！.!?,，…\s]+$/u,"");
+    const t=(L()?.compactSpeech?.(input)??String(input||"")).normalize("NFKC").trim().replace(/[。？！.!?,，…\s]+$/u,"");
     if(!t||t.length>150) return null;
     if (/["「『“”』」]/u.test(t)) return null;
     if(options.active) {
