@@ -34,7 +34,9 @@
   // 裝置權限、感知開關、位置圍欄、歷史和紙條由這台裝置管理。讀舊存檔也不能自動授權。
   // 通知排程綁定裝置代號。手機操作權與兩種本機鎖的驗證值不能從別台移入或被其他存檔清除。
   // 讀不到身分模組時，不匯出或還原其他帳號和分身的實體儲存鍵。
-  const EXCL = /^(yw\.percept\.|yw\.device\.(id|v1)$|yw\.push\.|yw\.screen\.|yw\.android\.notifApps$|yw\.visit\.lock$|yw_phone_v1$|warmth\.(gallery\.pin|archive\.lock\.v1)$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.workspace\.(?!v1$)|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|acct:|__)|(_migration_|_legacy_)/;
+  // Showing the first Home hint is a device-local observation, not an
+  // edit. Keep explicit dismissals and onboarding progress independent.
+  const EXCL = /^(warmth\.hint\.chat\.offered\.v1$|yw\.percept\.|yw\.device\.(id|v1)$|yw\.push\.|yw\.screen\.|yw\.android\.notifApps$|yw\.visit\.lock$|yw_phone_v1$|warmth\.(gallery\.pin|archive\.lock\.v1)$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.workspace\.(?!v1$)|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|acct:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'connectionId', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理

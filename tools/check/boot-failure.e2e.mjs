@@ -30,13 +30,23 @@ async function failed(stage,reason){
   assert.ok(text.startsWith(reason),text);
   assert.equal(await page.locator('#wos-stuck .s').textContent(),text);
   assert.doesNotMatch(await page.locator('#wos-stuck').innerText(),/PRIVATE_|一直打不開嗎|還沒開始執行/);
-  assert.equal(await page.locator('#wos-stuck button').count(),2);
+  assert.equal(await page.locator('#wos-stuck .r button').count(),2);
+  const local=page.locator('#wos-stuck #yw-boot-backups');
+  assert.equal(await local.count(),stage==='app'?1:0);
+  if(stage==='app'){
+    assert.equal(await local.textContent(),'備份與還原');
+    await local.click();
+    const panel=page.locator('#yw-bk');
+    await panel.locator('[data-a="file"]').waitFor({state:'visible'});
+    assert.equal(await panel.locator('[data-a="exp"],[data-a="cloud"],[data-a="now"]').count(),0);
+    await panel.locator('[data-a="x"]').click();
+  }
 }
 async function recover(pos){
   fault='';
   await Promise.all([
     page.waitForEvent('domcontentloaded'),
-    page.locator('#wos-stuck button').nth(pos).click()
+    page.locator('#wos-stuck .r button').nth(pos).click()
   ]);
   await ready();
   assert.equal(await page.evaluate(()=>YWVecMemApp.db.getSetting('boot-test')),'存檔仍在');
@@ -83,7 +93,9 @@ try {
   await page.evaluate(()=>sessionStorage.setItem('test-boot-once','1'));
   await page.reload({waitUntil:'domcontentloaded'});
   await failed('app','開啟餘溫主程式時發生錯誤。');
-  assert.equal(await page.evaluate(()=>!!window.YWVecMemApp?.db && !!window.__yuwenLocal?.ok),true);
+  // The fault fires after both objects were published. The stored
+  // database is readable, but a failed app may never grant write access.
+  assert.deepEqual(await page.evaluate(()=>[!!window.YWVecMemApp?.db,!!window.__yuwenLocal,window.__yuwenLocal?.ok]),[true,true,false]);
   // Both 15s watchdogs have expired. Neither may overwrite the cause.
   await page.waitForTimeout(16000);
   await failed('app','開啟餘溫主程式時發生錯誤。');

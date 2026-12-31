@@ -2425,6 +2425,7 @@ const ywDeviceKeys = new Set([
 ]);
 const ywDeviceKey = key => ["yw:device-settings", key];
 const ywDeviceRecords = new Map();
+let ywDeviceIssue=false;
 const ywSecretFile = name => /(^|\/)secret\.key$/i.test(name);
 function ywPortableFiles(files) {
   const portable = new Map();
@@ -2749,7 +2750,51 @@ function ywCanReconnect(lost) {
     ywBootOwnerMatches(lost.owner) &&
     (globalThis.ywLock?.writable?.()!==false || globalThis.ywLock?.draining?.()===true);
 }
-function ywCheckReceipt(db) {
+// Uint8Array(null), Uint8Array(aBlob) and Uint8Array({}) all look like
+// empty files. For SQLite that silently creates a *new* writable profile.
+// Decode only recognized storage formats, before publishing any handles.
+function ywInvalidRecord() {
+  return Object.assign(new Error("本機存檔格式異常"),{code:"SAVE_INVALID"});
+}
+function ywFileBytes(value) {
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value) && (value instanceof DataView || value.BYTES_PER_ELEMENT===1))
+    return new Uint8Array(value.buffer,value.byteOffset,value.byteLength);
+  // Early portable stores may contain numeric arrays. Do not implicitly
+  // coerce strings, holes, arbitrary length fields, NaN or wrapped bytes.
+  if (value?.type==="Buffer" && Array.isArray(value.data)) value=value.data;
+  if (Array.isArray(value)) {
+    for (const n of value) if (!Number.isInteger(n) || n<0 || n>255) throw ywInvalidRecord();
+    return Uint8Array.from(value);
+  }
+  throw ywInvalidRecord();
+}
+async function ywBlobBytes(blob) {
+  try {
+    const buffer=await blob.arrayBuffer();
+    if (buffer instanceof ArrayBuffer && buffer.byteLength===blob.size) return new Uint8Array(buffer);
+  } catch {}
+  throw ywInvalidRecord();
+}
+function ywCheckImage(bytes) {
+  const signature="SQLite format 3\0";
+  for (let i=0;i<signature.length;i++) if (bytes[i]!==signature.charCodeAt(i)) throw ywInvalidRecord();
+  const size=(bytes[16]<<8)|bytes[17], page=size===1 ? 65536 : size;
+  if (page<512 || (page & (page-1)) || bytes.length%page) throw ywInvalidRecord();
+  // The page count is authoritative only when both header counters
+  // agree. An older SQLite image may have zero or a legacy count.
+  const header=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const pages=header.getUint32(28);
+  if (pages && header.getUint32(24)===header.getUint32(92) && pages*page!==bytes.length)
+    throw ywInvalidRecord();
+}
+function ywSameBytes(expected,bytes) {
+  if (bytes.length!==expected.length) return false;
+  for (let i=0;i<bytes.length;i++) if (bytes[i]!==expected[i]) return false;
+  return true;
+}
+async function ywCheckReceipt(db) {
   const files=new Map();
   for (const [path,bytes] of zs)
     if (path.startsWith("sqlite:") || ywSecretFile(path)) files.set(path,bytes);
@@ -2762,8 +2807,8 @@ function ywCheckReceipt(db) {
   }
   if (![...files.keys()].some(key=>key.startsWith("sqlite:")) || ywPendingSecret)
     throw Error("沒有可比對的本機存檔");
-  const devices=new Map(ywDeviceRecords);
-  return new Promise((resolve,reject)=>{
+  const devices=new Map(ywDeviceRecords), blobs=[];
+  await new Promise((resolve,reject)=>{
     const tx=db.transaction(XI,"readonly"), store=tx.objectStore(XI);
     const different=()=>{ try { tx.abort(); } catch {} reject(Error("重新連線時存檔已更動")); };
     tx.onabort=()=>reject(Error("無法核對本機存檔"));
@@ -2784,11 +2829,10 @@ function ywCheckReceipt(db) {
               try {
                 if (device) {
                   if (JSON.stringify(expected)!==JSON.stringify(req.result)) return different();
-                } else {
-                  const bytes=req.result instanceof Uint8Array ? req.result : new Uint8Array(req.result);
-                  if (bytes.length!==expected.length) return different();
-                  for (let i=0;i<bytes.length;i++) if (bytes[i]!==expected[i]) return different();
-                }
+                } else if (req.result instanceof Blob) {
+                  if (expected.byteLength!==req.result.size) return different();
+                  blobs.push([expected,req.result]);
+                } else if (!ywSameBytes(expected,ywFileBytes(req.result))) return different();
                 records.delete(id);
               } catch { different(); }
             };
@@ -2799,6 +2843,8 @@ function ywCheckReceipt(db) {
     }
     page();
   });
+  for (const [expected,blob] of blobs)
+    if (!ywSameBytes(expected,await ywBlobBytes(blob))) throw Error("重新連線時存檔已更動");
 }
 function ywReconnect(lost) {
   if (lost.retry) return lost.retry;
@@ -2892,8 +2938,23 @@ function ywReadRange(range,clips,store,read,remember,nextRange) {
   }
   page(range);
 }
-function ywReadProfile(ranges,speech,data) {
-  return new Promise((resolve, reject) => {
+async function ywReadProfile(ranges,speech,data) {
+  const blobs=[];
+  const main="sqlite:"+Xs.join(IF.dataDir,"yuwen.db"), secret=Xs.join(IF.dataDir,"secret.key");
+  let invalid=false;
+  function storeFile(key,bytes) {
+    if (key===main) ywCheckImage(bytes);
+    if (key===secret && !IF.appSecret) {
+      const encoded=bytes.length<=1024 && new TextDecoder().decode(bytes).trim();
+      if (!encoded || !/^[A-Za-z0-9+/_-]{43}=?$/.test(encoded) || Buffer.from(encoded,"base64").length!==32) {
+        ywDeviceIssue=true;
+        throw ywInvalidRecord();
+      }
+    }
+    data.files.set(key,bytes);
+    return bytes.byteLength;
+  }
+  await new Promise((resolve, reject) => {
     const tx = data.db.transaction(XI, "readonly"), store = tx.objectStore(XI);
     let finished = false;
     const fail = error => {
@@ -2919,13 +2980,31 @@ function ywReadProfile(ranges,speech,data) {
     function remember(key, value) {
       if (Array.isArray(key) && key[0] === "yw:pending-save") return 0;
       if (Array.isArray(key) && key[0] === "yw:device-settings") {
-        if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("裝置連線設定格式錯誤");
+        if (key.length!==2 || typeof key[1]!=="string" || !value ||
+            Object.getPrototypeOf(value)!==Object.prototype ||
+            Object.values(value).some(v=>v!==undefined && typeof v!=="string")) {
+          invalid=ywDeviceIssue=true;
+          return 0;
+        }
         data.devices.set(key[1], value);
         return 0;
       }
-      const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
-      data.files.set(String(key), bytes);
-      return bytes.byteLength;
+      try {
+        if (typeof key!=="string") throw ywInvalidRecord();
+        if (value instanceof Blob) {
+          // Preserve key order without ever publishing a placeholder.
+          data.files.set(key,null);
+          blobs.push([key,value]);
+          return value.size;
+        }
+        return storeFile(key,ywFileBytes(value));
+      } catch {
+        if (key===secret) ywDeviceIssue=true;
+        // Read all remaining valid records for the recovery screen. Never
+        // substitute empty bytes for an unreadable database or attachment.
+        invalid=true;
+        return 0;
+      }
     }
 
     // Queue every range from the preceding success callback. In particular
@@ -2942,6 +3021,16 @@ function ywReadProfile(ranges,speech,data) {
     nextRange();
     tx.oncomplete = () => finished ? resolve() : reject(new Error("存檔未完整讀取"));
   });
+  // The objects came from the same snapshot. Do not await inside an IDB
+  // callback or start all decoders at once, especially on memory-limited iOS.
+  for (const [key,blob] of blobs) {
+    if (ywGaveUp) throw Error("timeout");
+    try { storeFile(key,await ywBlobBytes(blob)); } catch {
+      if (key===secret) ywDeviceIssue=true;
+      invalid=true;
+    }
+  }
+  if (invalid || (!data.files.has(main) && data.devices.has(main))) throw ywInvalidRecord();
 }
 // A normal db.close() need not dispatch a close event. Before granting
 // writes, verify the handle still opens and the primary keys still exist
@@ -2990,7 +3079,7 @@ async function LIA(assertOwner) {
     const markClosed=()=>{closed=true;};
     db.addEventListener("close",markClosed);
     function adopt() {
-      for (const [key,value] of data.files) zs.set(key,value);
+      for (const [key,value] of data.files) if (value!==null) zs.set(key,value);
       for (const [key,value] of data.devices) ywDeviceRecords.set(key,value);
       for (const key of data.clips) ywSpeechCache.names.add(key);
     }
@@ -3129,15 +3218,14 @@ function ywPairSecret(tx, pending) {
         store.add(pending.bytes,pending.path);
         return;
       }
-      const bytes=req.result instanceof Uint8Array ? req.result : new Uint8Array(req.result);
-      if (bytes.length!==pending.bytes.length || bytes.some((v,i)=>v!==pending.bytes[i])) tx.abort();
+      if (!ywSameBytes(pending.bytes,ywFileBytes(req.result))) tx.abort();
     } catch { try { tx.abort(); } catch {} }
   };
 }
 function AS(e, A, force, device, deviceOnly=false) {
   // 舊畫面的寫入只在還原失敗時補寫，避免蓋掉剛還原的資料。
   if (ywRestoreTransaction) return ywRestoreTransaction.then(() => {}, () => AS(e, A, force, device));
-  if (!ywLoadOk && !force) {
+  if (!ywLoadOk) {
     if (!ywWarned) ywWarned = true, console.warn("[存檔保護] 這次啟動沒有完整讀到存檔，先不寫入，免得蓋掉原本的資料");
     return Promise.resolve();
   }
@@ -3261,7 +3349,9 @@ async function ywRestoreFiles(entries, replace = true, signal) {
     if (!ywSecretFile(path)) files.set(path, bytes);
   }
   const databases = [...files.keys()].filter(path => path.startsWith("sqlite:"));
-  if (!databases.length || [...DD].some(db => db.key && !files.has(db.key))) throw new Error("備份缺少目前使用的資料庫");
+  // A startup failure may leave no registered handles. An unrelated
+  // secondary database is never a replacement for the user's profile.
+  if (!files.has("sqlite:"+Xs.join(IF.dataDir,"yuwen.db")) || [...DD].some(db => db.key && !files.has(db.key))) throw new Error("備份缺少目前使用的資料庫");
   for (const path of databases) {
     const bytes = files.get(path);
     if (!bytes.length) throw new Error("備份資料庫是空的");
@@ -3972,6 +4062,14 @@ class FIA {
     this.savedDevice = ywDeviceRecords.get(this.key) || {};
     const legacy = ywTakeDeviceRows(this.db);
     this.device = legacy ? { ...legacy, ...this.savedDevice } : this.savedDevice;
+    // A fresh installation may have no device key yet. An existing
+    // encrypted configuration may not silently receive a replacement.
+    if (!IF.appSecret && !zs.has(Xs.join(IF.dataDir,"secret.key")) &&
+        Object.values(this.device).some(v=>typeof v==="string" && v.includes("enc:v1:"))) {
+      ywDeviceIssue=true;
+      ywLoadOk=false;
+      ywGaveUp=true;
+    }
     if (legacy) this.dirty("settings");
   }
   writeSnapshot(bytes, automatic, deviceOnly) {
@@ -49421,7 +49519,8 @@ async function ywBackupsUI() {
     } catch (x) {
       err = String(x && x.message || x);
     }
-    const cur = ywSnapCount(ywBackupMain(zs));
+    const emergency=document.getElementById("boot")?.dataset.startupFailed==="yes";
+    const cur = emergency ? null : ywSnapCount(ywBackupMain(zs));
     const line = (m) => `${m.chars ?? "?"} 位角色 · ${m.convs ?? "?"} 段對話` + (m.msgs != null ? ` · ${m.msgs} 則訊息` : "");
     el.innerHTML = `<div style="background:#fff;width:100%;max-width:460px;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.18)">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:17px">存檔備份與還原</b><button type="button" data-a="x" aria-label="關閉" style="${btn};padding:6px 10px">×</button></div>
@@ -49438,6 +49537,13 @@ ${err ? `<p>讀不到備份：${ywEsc(err)}</p>` : list.length ? list.map((m) =>
 <button type="button" data-a="cloud" style="${btn}"${window.YWCloud ? "" : " disabled"}>雲端存檔</button>
 ${window.YWCloud && window.YWCloud.history ? `<button type="button" data-a="hist" style="${btn};grid-column:1/-1">找回以前的存檔（雲端）</button>` : ""}</div>
 <p style="margin:12px 0 0;color:#7A8796;font-size:12.5px">${ywBeforeRestore()}備份只存在這台裝置；清除網站資料會一起清掉，換手機請用「匯出成檔案」或雲端存檔。</p></div>`;
+    if (emergency) {
+      // The engine can validate a backup but no live profile, cloud
+      // bridge or export is ready. Keep only the two local restore paths.
+      for (const button of el.querySelectorAll('button[data-a]'))
+        if (!["x","r","file"].includes(button.dataset.a)) button.remove();
+      el.querySelector('[data-a="x"]')?.focus();
+    }
   };
   el.addEventListener("click", async (ev) => {
     const b = ev.target.closest && ev.target.closest("button[data-a]");
@@ -49745,6 +49851,8 @@ function ywStartupFailure() {
   const el=document.getElementById("boot");
   if(!el||el.dataset.startupFailed)return;
   const stage=el.dataset.startupStage;
+  ywLoadOk=false;
+  ywGaveUp=true;
   const reason=stage==="lock"?"無法確認存檔的寫入權限，這個分頁沒有開啟存檔。":
     stage==="library"?"無法讀取內建角色庫。":
     stage==="engine"?"無法啟動本機資料庫引擎。":
@@ -49755,7 +49863,27 @@ function ywStartupFailure() {
   note.className="boot-msg";
   note.setAttribute("role","alert");
   note.textContent=reason+"請重新整理。若問題持續，請恢復網路後重新開啟網頁，並保留瀏覽器內的資料。";
-  el.replaceChildren(note);
+  const content=document.createElement("div");
+  content.appendChild(note);
+  // A valid SQLite header is no guarantee that the tables can open.
+  // Only offer recovery once storage, the engine and the owner are ready.
+  if (JE && _y && !DD.size && (stage==="app" || stage==="engine")) {
+    try {
+      const {check}=ywBackupScope();
+      check();
+      const recover=document.createElement("button");
+      recover.type="button";
+      recover.id="yw-boot-backups";
+      recover.textContent="備份與還原";
+      recover.style.cssText="display:block;min-height:44px;margin:16px auto 0;padding:8px 18px;border:1px solid;border-radius:14px;color:inherit;background:transparent;font:inherit;cursor:pointer";
+      recover.onclick=()=>{
+        try { check(); } catch { recover.disabled=true; return; }
+        void ywBackupsUI();
+      };
+      content.appendChild(recover);
+    } catch {}
+  }
+  el.replaceChildren(content);
   window.dispatchEvent(new Event("warmth:startup-failed"));
 }
 function ZoA(e) {
@@ -49920,7 +50048,8 @@ async function hKA() {
   } catch (x) {
     A=false;
     ywGaveUp=true;
-    ywWhy=x?.message==="timeout" ? "timeout" : (JE || x?.code==="SAVE_REOPEN") ? "interrupted" : "unavailable";
+    ywWhy=x?.message==="timeout" ? "timeout" : x?.code==="SAVE_INVALID" ? "invalid" :
+      (JE || x?.code==="SAVE_REOPEN") ? "interrupted" : "unavailable";
     console.warn("[存檔] 這次沒有讀完：", ywWhy, x);
   }
   clearTimeout(ywSlow);
@@ -49990,6 +50119,7 @@ async function hKA() {
   document.getElementById("boot")?.remove();
   ywStartupStage("ready");
   window.dispatchEvent(new Event("warmth:startup-ready"));
+  if (A && !ywLoadOk) { A=false; ywWhy="invalid"; }
   if (A) {
     QKA();
     // A late startup timer may run while navigation is already pending.
@@ -50012,9 +50142,10 @@ async function hKA() {
     }, 1500);
     setInterval(() => ywBackupBoot(), 36e5);
   }
-  else if (ywWhy === "timeout" || ywWhy === "interrupted") {
-    const why = ywWhy === "timeout" ? "存檔讀取逾時" : "存檔讀取中斷";
-    ywBanner(`<b>${why}</b>。為保護原有資料，已暫停本機儲存與雲端存檔同步。請先重新讀取。`, [
+  else if (ywWhy === "timeout" || ywWhy === "interrupted" || ywWhy==="invalid") {
+    const why = ywWhy === "timeout" ? "存檔讀取逾時" : ywWhy==="invalid" ? "存檔內容異常" : "存檔讀取中斷";
+    const deviceHint = ywDeviceIssue ? "此裝置的連線設定無法讀取。聊天備份不含裝置金鑰，還原備份無法修復這些設定。" : "";
+    ywBanner(`<b>${why}</b>。為保護原有資料，已暫停本機儲存與雲端存檔同步。請先重新讀取。${deviceHint}`, [
       ["重新讀取", () => {
         if (!confirm("重新整理會放棄這次尚未保存的變更。要重新讀取存檔嗎？")) return false;
         location.reload();

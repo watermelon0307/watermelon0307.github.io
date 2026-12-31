@@ -33,7 +33,7 @@ const ctx=vm.createContext({
   },
   AS(key,bytes){return new Promise(resolve=>writes.push({key,bytes,resolve}));}
 });
-vm.runInContext(section('const ywSpeechCache=', 'function ywReadProfile(')+
+vm.runInContext(section('const ywSpeechCache=', 'async function ywReadProfile(')+
   section('let ywActiveTerms', 'function ywTermsAllowed(')+
   section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
   section('const ywServiceWork=', 'class LdA {')+

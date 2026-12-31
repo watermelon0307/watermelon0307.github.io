@@ -111,21 +111,31 @@ async function quiet(ms) { let last = LLM.reqs.length, t = Date.now(); while (Da
 /** 把背景工作塞進排程（現在就到期），等它們跑完，回傳這段時間每位角色收到幾個 AI 請求，以及工作的下場 */
 async function background(p, chars, label) {
   await quiet(2500);
-  // 清掉上一輪的節制紀錄（每天上限、每小時上限、最短間隔都看這個），不然第二輪起會被「太頻繁」擋下，看不出是誰擋的
-  await run(p, "DELETE FROM jobs WHERE type = 'proactive_log'");
-  await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type IN (" + INIT.map(() => '?').join(',') + ')', ...INIT);
-  await run(p, "DELETE FROM posts WHERE author_type = 'character'");
-  const now = Date.now(), ids = [];
-  for (const c of chars) {
-    await p.evaluate((id) => { const db = YWVecMemApp.db, k = 'pstate:' + id, s = db.getSetting(k, {}) || {}; s.lastUserAt = null; s.unanswered = 0; db.setSetting(k, s); }, c.id);
-    const jobs = [['proactive', {}], ['char_post', {}], ['home_note', {}], ['greeting', { when: 'morning' }], ['care', { said: '我今天頭有點痛', madeAt: now - 3 * 36e5 }], ['festival', { name: '測試節', amount: 52 }], ['promise_checkin', { text: '明天要早點睡', owner: 'user', kind: 'checkin', topic: '早睡', expiresAt: now + 864e5, madeAt: now - 36e5 }]];
-    for (const [type, pl] of jobs) {
-      const id = 'jt_' + Math.random().toString(36).slice(2);
-      ids.push(id);
-      await run(p, "INSERT INTO jobs(id, type, character_id, run_at, payload, created_at) VALUES(?,?,?,?,?,?)", id, type, c.id, now - 1000, JSON.stringify(pl), now);
-    }
-  }
-  const t0 = Date.now();
+  // 開始觀測後再把整批到期的工作放進同一筆交易。排程可能在
+  // evaluate 回到 Node 之前已經啟動，不能在逐筆插入後才取時間戳。
+  const requestStart = LLM.reqs.length;
+  const ids = await p.evaluate(({ actors, types }) => {
+    const app = YWVecMemApp, db = app.db, now = app.now().getTime(), ids = [];
+    db.tx(() => {
+      db.run("DELETE FROM jobs WHERE type = 'proactive_log'");
+      db.run("UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type IN (" + types.map(() => '?').join(',') + ')', ...types);
+      db.run("DELETE FROM posts WHERE author_type = 'character'");
+      const jobs = [['proactive', {}], ['char_post', {}], ['home_note', {}], ['greeting', { when: 'morning' }], ['care', { said: '我今天頭有點痛', madeAt: now - 3 * 36e5 }], ['festival', { name: '測試節', amount: 52 }], ['promise_checkin', { text: '明天要早點睡', owner: 'user', kind: 'checkin', topic: '早睡', expiresAt: now + 864e5, madeAt: now - 36e5 }]];
+      for (const actor of actors) {
+        const key = 'pstate:' + actor, state = db.getSetting(key, {}) || {};
+        state.lastUserAt = null;
+        state.unanswered = 0;
+        db.setSetting(key, state);
+        for (const [type, payload] of jobs) {
+          const id = 'jt_' + Math.random().toString(36).slice(2);
+          ids.push(id);
+          db.run("INSERT INTO jobs(id, type, character_id, run_at, payload, created_at) VALUES(?,?,?,?,?,?)",
+            id, type, actor, now - 1000, JSON.stringify(payload), now);
+        }
+      }
+    });
+    return ids;
+  }, { actors: chars.map(c => c.id), types: INIT });
   // 排程每 5 秒跑一次、一次最多 8 件：等全部都不是 pending／running，再多等一下讓還在路上的請求回來
   for (let i = 0; i < 160; i++) {
     const left = (await sql(p, 'SELECT COUNT(*) n FROM jobs WHERE id IN (' + ids.map(() => '?').join(',') + ") AND status IN ('pending','running')", ...ids))[0].n;
@@ -133,7 +143,7 @@ async function background(p, chars, label) {
     await sleep(500);
   }
   await quiet(3000);
-  const reqs = LLM.reqs.filter((r) => r.at >= t0), per = {};
+  const reqs = LLM.reqs.slice(requestStart), per = {};
   for (const c of chars) per[c.key] = 0;
   for (const r of reqs) for (const k of who(r, chars)) per[k]++;
   const st = await sql(p, 'SELECT j.type, j.character_id cid, j.status, j.last_error err FROM jobs j WHERE id IN (' + ids.map(() => '?').join(',') + ')', ...ids);

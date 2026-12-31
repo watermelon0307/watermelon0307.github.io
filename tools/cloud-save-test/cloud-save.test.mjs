@@ -53,6 +53,22 @@ const J = JSON.stringify;
 const P = (s) => JSON.parse(s);
 
 {
+  const offered='warmth.hint.chat.offered.v1',dismissed='warmth.hint.chat.v1';
+  const local=make({[offered]:'1',[dismissed]:'120'});
+  assert.deepEqual({...local.lsExport()},{[dismissed]:'120'});
+  const undo=local.lsApply({[offered]:'0',[dismissed]:'300'});
+  assert.equal(local.store.get(offered),'1');
+  assert.equal(local.store.get(dismissed),'300');
+  undo();
+  assert.equal(local.store.get(offered),'1');
+  assert.equal(local.store.get(dismissed),'120');
+  const fresh=make({});
+  fresh.lsApply({[offered]:'1'});
+  assert.equal(fresh.store.has(offered),false);
+  console.log('✓ 首頁聊天提示只在這台裝置記錄曝光，使用者明確關閉的設定仍能同步');
+}
+
+{
   const key='warmth.workspace.v1', bak=key+'.bak';
   const pin={type:'todo',ref:'one',at:123}, second={type:'note',ref:'two',at:456};
   const source={v:1,pins:[{...pin,private:'foreign pin'},second],scratch:'foreign memo',

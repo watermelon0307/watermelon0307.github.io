@@ -28,7 +28,7 @@ try {
         const request=original.apply(this,args);
         if(!db.name.includes('yuwen-html')||this.name!=='files')return request;
         if(tx.mode==='readwrite'){
-          if(stat.faults&&!stat.fixture)stat.writes++;
+          if((stat.faults||mode==='normal')&&!stat.fixture)stat.writes++;
           return request;
         }
         const range=method==='getAllRecords'?args[0]?.query:args[0];
@@ -128,6 +128,15 @@ try {
     const result=await open(mode,false);
     assert.equal(result.adjusted,true,mode);
     if(mode==='early-key')assert.equal(result.value,'保存完整');
+    if(mode==='early-sql'){
+      // The fixture left an empty SQL record on disk. Reopening it
+      // normally must still refuse writes. Reuse the early-empty fixture
+      // to start the next case from a genuinely empty temporary store.
+      const blocked=await open('normal',false);
+      assert.equal(blocked.stale,true);
+      assert.equal(blocked.value,undefined);
+      assert.equal((await open('early-empty',false)).adjusted,true);
+    }
     await seed();
   }
   const changed=await open('changed');

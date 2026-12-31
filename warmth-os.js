@@ -325,6 +325,14 @@
     const el=document.getElementById("boot");
     return el?.dataset.startupFailed==="yes"?el.querySelector(".boot-msg")?.textContent:"";
   }
+  function attachStartupRecovery(box){
+    // Keep the existing owner-checked action. The boot screen is behind
+    // the OS cover, and can be replaced before or after the slow hint.
+    const recover=document.querySelector("#boot #yw-boot-backups");
+    if (!recover || missingAuth || html.classList.contains("wos-locked")) return;
+    recover.style.cssText="display:block;width:100%;margin-top:10px";
+    box.appendChild(recover);
+  }
   function showStartupIssue(){
     const text=startupIssue();
     if(!text)return;
@@ -334,6 +342,7 @@
     current.querySelector(".t").textContent="餘溫未能啟動";
     current.querySelector(".s").textContent=text;
     current.querySelector(".e")?.remove();
+    attachStartupRecovery(current);
   }
   window.addEventListener("warmth:startup-failed",showStartupIssue);
   function stuck() {
@@ -368,6 +377,7 @@
     b2.addEventListener("click", () => { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } location.reload(); });
     row.append(b2, b1);
     box.appendChild(row);
+    if (issue) attachStartupRecovery(box);
     document.body.appendChild(box);
   }
 
