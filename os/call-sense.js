@@ -505,10 +505,16 @@
     // Very short local chunks can contain only a breath plus a low
     // confidence guess. Never infer a turn from that alone. Stop, cancel,
     // an explicit cue or a requested answer still take priority above.
-    if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<800&&
-        meta.wordPeak<.38&&ack&&!ctx.expectAnswer)return "noise";
-    if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<380&&
-        meta.languageConfidence<(meta.voicedMs<300?.94:.82)&&!ctx.expectAnswer&&!question.test(s)) return "noise";
+    if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&!ctx.expectAnswer){
+      const brief=meta.voicedMs<550&&!ctx.afterQuestion;
+      // A weak isolated nod after silence is especially prone to false
+      // positives. Keep the previous threshold after an audible question.
+      if(ack&&meta.voicedMs<800&&meta.wordPeak<(brief ? .6 : .38))return "noise";
+      if(!question.test(s)&&!/[?？؟]/.test(t)){
+        if(brief&&!ctx.speaking&&meta.wordPeak<.32&&s.length<=4&&!meta.continues&&!repair.test(s))return "noise";
+        if(meta.voicedMs<380&&meta.languageConfidence<(meta.voicedMs<300?.94:.82))return "noise";
+      }
+    }
     if (p.semantic&&small&&(thinking.test(lead)||reflect.test(body)||addressed&&thinking.test(body))) return "thinking";
     const correcting=p.repair&&repair.test(s);
     if (meta.continues) return "open";

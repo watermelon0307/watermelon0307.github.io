@@ -152,7 +152,7 @@
 /* 通話控制列：聊天輸入列的 .cbtn（40×40 圓鈕）也會套到通話按鈕上，把圖示和文字擠到下一排。只在通話畫面還原。 */
 .call .ctrls .cbtn{width:auto;height:auto;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:8px;place-items:normal}
 .call .typebox .cbtn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;gap:0}
-.call .typebox input{min-width:0;flex:1}
+.call .typebox :is(input,textarea){min-width:0;flex:1}
 /* 系統提示：說明可能有兩三行（例如麥克風權限怎麼開），不要截成一行 */
 .toast .b.ellipsis{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
 
@@ -296,6 +296,13 @@ html:root.wos-oncall .wos-pill{top:var(--wp-safe);right:calc(env(safe-area-inset
   color:var(--wp-text);overflow-wrap:anywhere;text-shadow:0 1px 5px rgb(var(--wp-sky))
 }
 :root .call.yc-on .subs .me,:root .call.yc-on .subs .yc-orig{color:var(--wp-dim);opacity:1}
+:root .call.yc-on .yc-revise,:root .call.yc-on .yc-drop-edit{
+  color:var(--wp-accent);font:inherit;background:transparent;border:0;cursor:pointer;min-height:36px;
+  display:inline-flex;align-items:center;gap:3px;padding:0 7px;border-radius:12px;white-space:nowrap;vertical-align:middle
+}
+:root .call.yc-on .yc-drop-edit{height:44px;padding:0 3px;font-size:14px}
+:root .call.yc-on :is(.yc-revise,.yc-drop-edit):is(:hover,:focus-visible){background:var(--wp-card)}
+:root .call.yc-on .typebox .cbtn:disabled{opacity:.45}
 :root .call.yc-on.yc-sub-off>.subs{display:none}
 :root .call.yc-on.yc-think .subs>div:first-child:empty::after{background:var(--wp-accent);box-shadow:-12px 0 0 var(--wp-accent),12px 0 0 var(--wp-accent)}
 :root .call.yc-on>.ctrls{
@@ -349,12 +356,14 @@ html:root.wos-oncall .wos-pill{top:var(--wp-safe);right:calc(env(safe-area-inset
   color:var(--wp-accent);background:var(--wp-tint);box-shadow:inset 0 0 0 1px var(--wp-cast)
 }
 :root .call.yc-on .typebox{grid-area:1/1/2/-1;margin:0 0 10px;align-items:center}
-:root .call.yc-on .typebox input{
+:root .call.yc-on .typebox :is(input,textarea){
   width:0;min-height:44px;background:var(--wp-card);border:1px solid var(--wp-cast);
   color:var(--wp-text);font-size:16px;box-sizing:border-box
 }
 :root .call.yc-on .typebox input::placeholder{color:var(--wp-dim)}
-:root .call.yc-on .typebox input:focus{border-color:var(--wp-accent)}
+:root .call.yc-on .typebox textarea{resize:none;padding:8px 12px;border-radius:16px;font-family:inherit;line-height:1.45;max-height:clamp(48px,11dvh,96px)}
+:root .call.yc-on .typebox :is(input,textarea):focus{border-color:var(--wp-accent);outline:2px solid var(--wp-cast)}
+:root .call.yc-on .typebox :is(input,textarea)::selection{background:#2d629e;color:white}
 :root .call.yc-on .typebox .cbtn{width:44px;height:44px;flex:none}
 :root .call.yc-on>.self-view,:root .call.yc-on>.self-note{z-index:4;top:calc(var(--wp-safe) + 58px)}
 :root .call.yc-on>.yx-see{top:calc(var(--wp-safe) + 64px + clamp(97px,calc((50vw - 78px)*1.346),140px))}

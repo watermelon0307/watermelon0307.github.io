@@ -1109,23 +1109,30 @@
     ask(text,{screen:true});paint();
     return true;
   }
-  function send(x, text) {
+  function send(x, text, correction=false) {
+    if(correction && (!S.id||x.id!==S.id||S.sense?.paused||S.patient||S.userVoice||S.waitResult||
+       S.prefix||S.acc||S.live?.userSpeaking||S.live?.inputOrder?.length||S.live?.fragments?.length||
+       S.engine==="moss"||S.leaving||G.on)) {
+      x.toast({title:"更正還沒送出",body:"請先完成目前這一輪，草稿會保留在輸入框。"});
+      return false;
+    }
     text = String(text || "").trim();
     if (!text) return;
-    if (!adopt(x)) return;
+    if (!adopt(x)) return false;
     unlock(); heard();
-    if (S.live&&songInput(text)) return;
+    if (S.live&&!correction&&songInput(text)) return;
     if (S.live&&S.engine==="moss") {
       // The selected service has no text channel. Typing leaves its
       // microphone and stops the billable session before sending text.
       stopNative(); x.mic(false);
     }
     if (S.live) {
-      if (!S.live.typed(text)) x.toast({title:"尚未送出",body:"連線尚未就緒，請稍後再試。"});
-      return;
+      const sent=S.live.typed(text);
+      if (!sent) x.toast({title:"尚未送出",body:"連線尚未就緒，請稍後再試。"});
+      return sent;
     }
     clearTimeout(S.mergeT); S.acc = "";
-    return ask(text, { byVoice: false, typed:true });
+    return ask(text, { byVoice: false, typed:true, correction });
   }
   /** 問 TA 一輪。o.byVoice：用說的（這一截可能還沒說完）；o.again：把還沒被回答的那句再問一次；o.idle：安靜了幾分鐘，請 TA 自己說；o.bye：道別的原因 */
   async function ask(text, o) {
@@ -1145,7 +1152,7 @@
     if (!idleMin) { text = join(S.prefix, String(text || "").trim()); if (S.gift) { text = S.gift + text; S.gift = ""; } if (!text) return; S.prefix = ""; }
     // Only explicit user requests can launch a performance. The model
     // has no authority to start Music or to spend the caller's credits.
-    if (!idleMin && !o.again && !o.system && !o.screen && songInput(text,!!o.byVoice,S.sense?.lastInfo?.confidence)) return;
+    if (!idleMin && !o.again && !o.system && !o.screen && !o.correction && songInput(text,!!o.byVoice,S.sense?.lastInfo?.confidence)) return;
     songAfterOff();
     const may = !idleMin && !!o.byVoice && !S.patient && opt.wait();     // 讓模型也能保留發言權
     if (!idleMin) { S.patient = false; clearTimeout(S.patientT); if (T) S.waitMode = T.askedToWait(text); }
@@ -1156,12 +1163,13 @@
     newTurn(o); mark("sent");
     S.said = []; S.lineAll = ""; S.genDone = false; S.lastEnd = 0;
     S.asked = idleMin ? "" : text; S.hangAfter = bye ? "bye" : "";
-    S.x.mine(idleMin ? "" : text); clearLine();
+    S.x.mine(idleMin ? "" : text, !idleMin&&o.byVoice&&!o.again ? S.sense?.router?.primary||"auto" : null);
+    clearLine();
     if (!idleMin) talk("user", { text });
     setPhase("think");
     if (!idleMin) armHum(my, may ? HUM_MAY_MS : HUM_MS);                    // 可能還沒說完（讓模型判斷）時多等一下：模型多半在 2 秒內就說「等」，你在想，TA 就安靜地等
     const body = { stream: true, playback: my, night: opt.night() };
-    if(S.screen&&!idleMin&&!o.again&&!o.system&&(o.screen||S.screen.repeat&&(o.byVoice||o.typed))) {
+    if(S.screen&&!idleMin&&!o.again&&!o.system&&!o.correction&&(o.screen||S.screen.repeat&&(o.byVoice||o.typed))) {
       S.screen.turn=my;body.display=true;
     }
     if (idleMin) { body.idle = idleMin; if (bye) body.bye = bye; } else { body.text = text; if (may) body.mayContinue = true; if (rejoin) body.join = true; }
@@ -1405,7 +1413,8 @@
     // complete sentence. Explicit holds and dangling clauses still win.
     const observed=meta?.continues&&Number.isInteger(meta.pendingChunks)?{...meta,continues:false}:meta;
     const plan=S.sense?.plan(t,observed||{},{
-      speaking:during,patient:S.patient,mode:R?.resolve(R.mode(),t),pause:S.tone?.p.pause
+      speaking:during,patient:S.patient,mode:R?.resolve(R.mode(),t),pause:S.tone?.p.pause,
+      afterQuestion:!during&&S.lastEnd>0&&S.sit?.at(-1)?.complete&&/[?？؟][」』”’")）\s]*$/u.test(S.lastText)
     });
     const kind=plan?.kind||R?.classify(t)||"complete";
     S.action=plan;

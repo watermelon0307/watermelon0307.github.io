@@ -788,6 +788,7 @@ function pTA() {
   };
   M.useEffect(() => {
     const owner = session.current = { id: e };
+    setSpoken(null); setRevision(null); I(""); p(""); f(false);
     if (_A.get().incoming?.callId === e) _A.set({ incoming: null });
     const hide = () => {
       if (owner !== session.current) return;
@@ -867,7 +868,52 @@ function pTA() {
     const IA = setInterval(() => S(Math.floor((Date.now() - n.startedAt) / 1e3)), 1e3);
     return () => clearInterval(IA);
   }, [n?.status, n?.startedAt]);
-  const ywCX = () => ({ id: e, ch: q, me: i.user && (i.user.nickname || i.user.name) || "", line: r, mine: I, busy: L, mic: B, typing: f, micOn: C, toast: (IA) => _A.toast(IA) }), H = (IA, V = q) => {
+  // Only a final, submitted voice turn is editable. A correction is a new
+  // user-confirmed message. It cannot rewrite what a provider already heard.
+  const [spoken,setSpoken]=M.useState(null),[revision,setRevision]=M.useState(null);
+  const writing=revision?.id===e;
+  const typeInput=M.useRef(null);
+  const mine=(text,language)=>{
+    if(!current(session.current))return;
+    I(text);
+    setSpoken(language&&text?{id:e,language,text}:null);
+  };
+  const revise=()=>{
+    const call=window.YWCall;
+    if(!current(session.current)||spoken?.id!==e||spoken.text!==g||call?.state?.id!==e)return;
+    if(m){
+      f(true);typeInput.current?.focus();
+      _A.toast({title:"輸入框裡還有草稿",body:"請先送出或清空草稿。"});
+      return;
+    }
+    const locale=spoken.language.split("-")[0];
+    const prefix=({zh:"更正，",yue:"更正，",nan:"更正，",ja:"言い直すね。",ko:"정정할게요. ",
+      en:"I meant to say, ",de:"Ich meinte, ",fr:"Je voulais dire, ",es:"Quise decir, ",
+      it:"Intendevo dire, ",pt:"Eu quis dizer, ",vi:"Ý mình là, ",ru:"Уточню. "})[locale]||"";
+    const seed=prefix+g;
+    call.interrupt();
+    setRevision({id:e,prefix,seed,original:g});
+    p(seed);f(true);
+    typeInput.current?.focus();
+  };
+  const canSendEdit=!!m.trim()&&(!writing||
+    ![revision.prefix,revision.seed,revision.original].some(t=>m.trim()===t.trim()));
+  const submitText=event=>{
+    event.preventDefault();
+    if(!current(session.current)||!canSendEdit||event.nativeEvent?.isComposing)return;
+    if(revision){
+      if(m.trim().length>1000){
+        _A.toast({title:"更正內容太長",body:"請縮短到 1000 字元內，原稿已保留。"});
+        typeInput.current?.focus();
+        return;
+      }
+      if(!writing||!window.YWCall||window.YWCall.send(ywCX(),m,true)===false)return;
+      setRevision(null);
+    }else _(m);
+    p("");
+  };
+  const cancelEdit=()=>{setRevision(null);p("");f(false);};
+  const ywCX = () => ({ id: e, ch: q, me: i.user && (i.user.nickname || i.user.name) || "", line: r, mine, busy: L, mic: B, typing: f, micOn: C, toast: (IA) => _A.toast(IA) }), H = (IA, V = q) => {
     if (window.YWCall) return window.YWCall.speak(ywCX(), IA, V);
     r(IA), V && (Y.current = true, kb(IA, V).finally(() => {
       Y.current = false;
@@ -1049,9 +1095,21 @@ function pTA() {
       call:{end:n?CA:null,ringing:n?.status==='ringing'}
     })});
   }
-  return o.jsxs("div", { ref: window.YWCall?.view, className: ("call " + (window.YWCharacterTheme?.className(n?.characterId) || "")).trim(), children: [o.jsx("div", { className: `blur-bg ${q?.avatar ? "" : "mono"}`, style: q?.avatar ? { backgroundImage: `url(${q.avatar})` } : void 0 }), c && o.jsx("video", { ref: x, className: "self-view", autoPlay: true, playsInline: true, muted: true }), c && o.jsxs("div", { className: "self-note", "aria-live": "polite", children: [o.jsx("span", { children: "相機被系統" }), o.jsx("span", { children: "暫停了" })] }), o.jsxs("div", { className: "top", children: [o.jsx("div", { className: mA === "ringing" ? "pulse" : "", style: { display: "inline-block" }, children: o.jsx(Xi, { ch: q, size: 108 }) }), o.jsx("h2", { children: q?.name ?? "…" }), o.jsxs("div", { className: "st", children: [mA === "ringing" && (n?.kind === "wake" ? n.video ? "打視訊叫你起床…" : "打來叫你起床…" : n?.video ? "邀請你視訊通話…" : "邀請你語音通話…"), mA === "active" && (b ? "對方正在說話…" : hA(y)), (mA === "ended" || mA === "declined") && "通話已結束", mA === "missed" && "未接來電"] })] }), mA === "active" && o.jsxs("div", { className: "subs", "aria-live": "polite", children: [o.jsx("div", { children: a }), g && o.jsxs("div", { className: "me", children: ["你：", g] })] }), o.jsxs("div", { className: "ctrls", children: [mA === "ringing" && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row3", style: { marginBottom: 34 }, children: [o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(o8, { size: 24 }) }), "麥克風（已關閉）"] }), o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(i8, { size: 24 }) }), "鏡頭（已關閉）"] })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "拒接"] }), o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.removeItem("yw.call.video"); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsx(vE, { size: 28 }) }), n?.video ? "語音接聽" : "接聽"] }), n?.video && o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.setItem("yw.call.video", String(e)); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsxs("svg", { "aria-hidden": true, width: 28, height: 28, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", children: [o.jsx("rect", { x: 2, y: 6, width: 14, height: 12, rx: 2.4 }), o.jsx("path", { d: "m16 10.6 6-3.2v9.2l-6-3.2" })] }) }), "視訊接聽"] })] })] }), mA === "active" && o.jsxs(o.Fragment, { children: [d && o.jsxs("form", { className: "typebox", onSubmit: (IA) => {
-    IA.preventDefault(), _(m), p("");
-  }, children: [o.jsx("input", { autoFocus: true, value: m, onChange: (IA) => p(IA.target.value), placeholder: "打字跟 TA 說…" }), o.jsx("button", { className: "cbtn", type: "submit", "aria-label": "送出", children: o.jsx("span", { className: "c", style: { width: 42, height: 42 }, children: o.jsx(CaA, { size: 18 }) }) })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: nA, children: [o.jsx("span", { className: `c ${C ? "on" : ""}`, children: C ? o.jsx(raA, { size: 24 }) : o.jsx(o8, { size: 24 }) }), C ? "麥克風開" : "麥克風關"] }), o.jsxs("button", { className: "cbtn", onClick: () => f((IA) => !IA), children: [o.jsx("span", { className: `c ${d ? "on" : ""}`, children: o.jsx(MJA, { size: 24 }) }), "打字"] }), o.jsxs("button", { className: "cbtn", onClick: rA, children: [o.jsx("span", { className: `c ${c ? "on" : ""}`, children: c ? o.jsx(Db, { size: 24 }) : o.jsx(i8, { size: 24 }) }), c ? "鏡頭開" : "鏡頭關"] })] }), o.jsx("div", { className: "row3", style: { marginTop: 26 }, children: o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "掛斷"] }) })] }), (mA === "ended" || mA === "missed" || mA === "declined") && o.jsx("div", { className: "row3", children: o.jsxs("button", { className: "cbtn", onClick: BA, children: [o.jsx("span", { className: "c", children: o.jsx(pr, { size: 26 }) }), "回到聊天"] }) })] })] });
+  return o.jsxs("div", { ref: window.YWCall?.view, className: ("call " + (window.YWCharacterTheme?.className(n?.characterId) || "")).trim(), children: [o.jsx("div", { className: `blur-bg ${q?.avatar ? "" : "mono"}`, style: q?.avatar ? { backgroundImage: `url(${q.avatar})` } : void 0 }), c && o.jsx("video", { ref: x, className: "self-view", autoPlay: true, playsInline: true, muted: true }), c && o.jsxs("div", { className: "self-note", "aria-live": "polite", children: [o.jsx("span", { children: "相機被系統" }), o.jsx("span", { children: "暫停了" })] }), o.jsxs("div", { className: "top", children: [o.jsx("div", { className: mA === "ringing" ? "pulse" : "", style: { display: "inline-block" }, children: o.jsx(Xi, { ch: q, size: 108 }) }), o.jsx("h2", { children: q?.name ?? "…" }), o.jsxs("div", { className: "st", children: [mA === "ringing" && (n?.kind === "wake" ? n.video ? "打視訊叫你起床…" : "打來叫你起床…" : n?.video ? "邀請你視訊通話…" : "邀請你語音通話…"), mA === "active" && (b ? "對方正在說話…" : hA(y)), (mA === "ended" || mA === "declined") && "通話已結束", mA === "missed" && "未接來電"] })] }), mA === "active" && o.jsxs("div", { className: "subs", "aria-live": "polite", children: [o.jsx("div", { children: a }), g && o.jsxs("div", { className: "me", children: ["你：", g,
+      !writing&&spoken?.id===e&&spoken.text===g&&o.jsxs("button",{
+        type:"button",className:"yc-revise",onClick:revise,"aria-label":"更正我的語音字幕，另送一句",
+        children:[o.jsx("svg",{"aria-hidden":true,width:14,height:14,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinejoin:"round",children:o.jsx("path",{d:"M15 4l5 5M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"})}),"更正"]
+      })] })] }), o.jsxs("div", { className: "ctrls", children: [mA === "ringing" && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row3", style: { marginBottom: 34 }, children: [o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(o8, { size: 24 }) }), "麥克風（已關閉）"] }), o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(i8, { size: 24 }) }), "鏡頭（已關閉）"] })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "拒接"] }), o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.removeItem("yw.call.video"); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsx(vE, { size: 28 }) }), n?.video ? "語音接聽" : "接聽"] }), n?.video && o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.setItem("yw.call.video", String(e)); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsxs("svg", { "aria-hidden": true, width: 28, height: 28, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", children: [o.jsx("rect", { x: 2, y: 6, width: 14, height: 12, rx: 2.4 }), o.jsx("path", { d: "m16 10.6 6-3.2v9.2l-6-3.2" })] }) }), "視訊接聽"] })] })] }), mA === "active" && o.jsxs(o.Fragment, { children: [d && o.jsxs("form", { className: "typebox", onSubmit:submitText, children: [
+    writing&&o.jsx("button",{className:"yc-drop-edit",type:"button","aria-label":"取消更正",onClick:cancelEdit,children:"取消"}),
+    o.jsx(writing?"textarea":"input", {ref:typeInput, autoFocus: true, value: m, dir:"auto",
+      rows:writing?2:void 0, onKeyDown:writing?(ev)=>{
+        if(ev.key==="Enter"&&!ev.nativeEvent.isComposing&&(ev.metaKey||ev.ctrlKey)){
+          ev.preventDefault();
+          ev.currentTarget.form.requestSubmit();
+        }
+      }:void 0,onChange: (IA) => p(IA.target.value),
+      "aria-label":writing?"更正後另送一句":"打字跟 TA 說",placeholder:writing?"更正後另送一句":"打字跟 TA 說…" }),
+    o.jsx("button", { className: "cbtn", type: "submit", disabled:writing&&!canSendEdit,"aria-label":writing?"送出更正":"送出", children: o.jsx("span", { className: "c", style: { width: 42, height: 42 }, children: o.jsx(CaA, { size: 18 }) }) })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: nA, children: [o.jsx("span", { className: `c ${C ? "on" : ""}`, children: C ? o.jsx(raA, { size: 24 }) : o.jsx(o8, { size: 24 }) }), C ? "麥克風開" : "麥克風關"] }), o.jsxs("button", { className: "cbtn", onClick: () => f((IA) => !IA), children: [o.jsx("span", { className: `c ${d ? "on" : ""}`, children: o.jsx(MJA, { size: 24 }) }), "打字"] }), o.jsxs("button", { className: "cbtn", onClick: rA, children: [o.jsx("span", { className: `c ${c ? "on" : ""}`, children: c ? o.jsx(Db, { size: 24 }) : o.jsx(i8, { size: 24 }) }), c ? "鏡頭開" : "鏡頭關"] })] }), o.jsx("div", { className: "row3", style: { marginTop: 26 }, children: o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "掛斷"] }) })] }), (mA === "ended" || mA === "missed" || mA === "declined") && o.jsx("div", { className: "row3", children: o.jsxs("button", { className: "cbtn", onClick: BA, children: [o.jsx("span", { className: "c", children: o.jsx(pr, { size: 26 }) }), "回到聊天"] }) })] })] });
 }
 function wTA(ywc) {
   if (window.YWRing) try {

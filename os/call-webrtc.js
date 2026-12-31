@@ -895,7 +895,7 @@
       this.fragments=[];
       this.sense.commit(text);
       const row=this.slot("user","merged-"+(++this.typedN));
-      this.finish(row,text);this.x.mine(text);
+      this.finish(row,text);this.x.mine(text,this.sense.router?.primary||"auto");
       this.grant();return true;
     }
     configure() {
@@ -1094,8 +1094,8 @@
         }
         this.fragments=[];
         if (plan.action!=="clarify") {
-          this.x.mine(full);
           this.sense.commit(full,meta);
+          this.x.mine(full,this.sense.router?.primary||"auto");
           if (discard) {
             const joined=this.slot("user","joined-"+(++this.typedN));
             this.finish(joined,full);
