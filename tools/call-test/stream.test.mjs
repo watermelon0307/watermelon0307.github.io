@@ -76,6 +76,19 @@ console.log(JSON.stringify({msInput:Math.round(duration),msVoiced:total,msCPU:Ma
 // answer has a separate threshold from the provisional speaker mute.
 const overlap=new Endpoint();
 const speaker=Float32Array.from({length:480},(_,i)=>.04*(Math.sin(2*Math.PI*190*i/24000)+Math.sin(2*Math.PI*380*i/24000)));
+// A worker may miss a few frames even while the other end is silent.
+// Keep the same pre-roll and wait for evidence or a genuine outage.
+for(const returns of ["negative","speech","outage"]){
+  const ep=new Endpoint();
+  const g=ep.quietGate={score:.1,pending:false,push(){return false;}};
+  const feed=()=>ep.push(speaker,24000,{playing:false,prefs:{nonverbal:true}});
+  for(let k=0;k<8;k++)assert.equal(feed(),"");
+  g.pending=true;g.score=null;
+  for(let k=0;k<5;k++)assert.equal(feed(),"");
+  g.pending=false;
+  if(returns!=="outage")g.score=returns==="negative"?.1:.98;
+  assert.equal(feed(),returns==="negative"?"":"start");
+}
 const gate=overlap.quietGate={push(){return false;},score:.3};
 const playing=()=>overlap.push(speaker,24000,{playing:true});
 for(let i=0;i<6;i++)assert.equal(playing(),"");

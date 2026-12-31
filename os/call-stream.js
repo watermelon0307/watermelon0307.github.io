@@ -206,7 +206,7 @@
       const provisional=confidence==null&&!this.on&&opts.playing;
       const startScore=opts.playing?.9:.52;
       const possible=confidence!=null?confidence>=(this.on?.12:startScore):
-        !provisional||(!this.quietGate?.pending&&zc<3000);
+        (this.on||opts.prefs?.nonverbal===false||!this.quietGate?.pending)&&(!provisional||zc<3000);
       const quietStart=opts.playing&&confidence>=.94&&rms>=Math.max(.0018,this.floor*1.8);
       const voiced=soft||(quietStart||rms>=threshold)&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);
       // If the detector drops out mid-answer, energy alone must not

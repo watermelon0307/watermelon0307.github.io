@@ -46,7 +46,7 @@ try{
       silence.offset.value=0;silence.connect(t.output);silence.start();
       await ac.resume();
       t.job=YWSTT.listen((text,info)=>t.final.push([text,!!info.earlyDecode,!!info.continues]),()=>{},true,{
-        callEnd:()=>500,sense:{prefs:{nonverbal:false},listening:()=>"auto"},pack:true,
+        callEnd:()=>500,sense:{prefs:{nonverbal:!!window.missingTest},listening:()=>"auto"},pack:true,
         status:(state,error)=>{if(error)t.errors.push(error);if(state==="speaking")t.live=true;}
       });
       t.sequence=intervals=>{
@@ -103,6 +103,31 @@ try{
   await page.evaluate(()=>closeTest());
   await page.waitForTimeout(680);
   assert.deepEqual(await page.evaluate(()=>fixture.final),[]);
+  // Non-speech can be loud for seconds. A missed detector message in
+  // the middle of it is not an onset. A real outage must still recover.
+  await page.evaluate(()=>{
+    window.missingTest=true;
+    window.WarmthVoiceSense={QuietGate:class{
+      high=0;
+      push(audio,hz,rms){
+        if(rms>.15)this.high++;
+        const gap=this.high>=10&&this.high<=13;
+        if(gap)fixture.gaps=(fixture.gaps||0)+1;
+        this.pending=gap;
+        this.score=gap||fixture.offline?null:.02;
+        return false;
+      }
+      close(){}
+    }};
+  });
+  await ready(false,40);
+  await page.evaluate(()=>fixture.sequence([[0,.70]]));
+  await page.waitForFunction(()=>fixture.gaps>=4);
+  await page.waitForTimeout(850);
+  assert.equal(await page.evaluate(()=>fixture.live),false);
+  assert.equal(await page.evaluate(()=>fixture.work.length),0);
+  await page.evaluate(()=>{fixture.offline=true;fixture.sequence([[0,.72]]);});
+  assert.equal((await end(1)).final.length,1);
   assert.deepEqual(errors,[]);
   console.log("PASS tentative endpoint reuse, uninterrupted continuation, slow-device caps and hang-up.");
 }finally{await browser.close();srv.close();}

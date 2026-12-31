@@ -898,8 +898,12 @@
       }
       var on = Math.max(0.011, nf * 3), off = Math.max(0.007, nf * 2);
       if (pb) on = Math.max(on * 1.7, echo * 2.2, 0.024);
-      var softVoice = quietGate?.push(x, 16000, r, speaking, pb, opts.sense?.prefs?.nonverbal !== false, null, opts.sense?.prefs, opts.sense);
-      var probable = quietGate?.score == null ? !(pb && !speaking && quietGate?.pending) : quietGate.score >= (speaking ? .12 : .52);
+      var useGate = opts.sense?.prefs?.nonverbal !== false;
+      var softVoice = quietGate?.push(x, 16000, r, speaking, pb, useGate, null, opts.sense?.prefs, opts.sense);
+      // During a short worker gap, keep collecting pre-roll instead of
+      // promoting loud background audio into a fresh turn. A continuing
+      // vowel or a real outage still has the energy fallback.
+      var probable = quietGate?.score == null ? speaking || !useGate || !quietGate?.pending : quietGate.score >= (speaking ? .12 : .52);
       ring.push(x);
       if (!speaking) {
         if(quietGate?.cue&&r>Math.max(.004,echo*1.6))opts.onOverlap?.(quietGate.cue);
