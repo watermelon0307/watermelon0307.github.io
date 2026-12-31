@@ -141,7 +141,7 @@
         };
       } catch {this.close();}
     }
-    observe(samples,enabled) {
+    observe(samples,enabled,capture) {
       if(!enabled){
         if(this.worker)this.close();
         this.closed=false;
@@ -159,6 +159,13 @@
         if(performance.now()>this.resetUntil)this.cooldown();
         return null;
       }
+      const direct=capture?.detector?.(this.worker,this.epoch);
+      if(direct!==undefined){
+        this.capture=capture;
+        this.score=direct;
+        return direct;
+      }
+      if(this.capture){this.reset();return null;}
       // Never accumulate more than 6 frames (120 ms) behind the audio
       // clock, even on a backgrounded or thermally constrained device.
       if(this.seq-this.ack>=6){
@@ -176,6 +183,7 @@
       return this.score!==null&&performance.now()-this.at<130?this.score:null;
     }
     reset() {
+      this.capture?.releaseDetector();this.capture=null;
       this.epoch++;
       this.seq=this.ack=0;
       this.score=null;
@@ -193,6 +201,7 @@
       this.stalls=0;
     }
     close() {
+      this.capture?.releaseDetector();this.capture=null;
       this.retryAt=0;this.ready=false;this.closed=true;
       this.score=null;
       if(this.worker) {
@@ -212,8 +221,8 @@
     }
     close(){this.activity.close();this.score=null;}
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
-    push(samples,rate,rms,active,playing=false,useModel=true) {
-      this.score=this.activity.observe(samples,useModel);
+    push(samples,rate,rms,active,playing=false,useModel=true,capture) {
+      this.score=this.activity.observe(samples,useModel,capture);
       if(playing)return false;
       if(!active){
         this.low=Math.min(this.low,rms);

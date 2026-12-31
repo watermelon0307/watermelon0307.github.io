@@ -25,6 +25,14 @@
           if (this.closed||!this.on||this.epoch!==data.epoch) return;
           // Don't flush seconds of old speech after a suspended tab wakes up.
           if(ac.currentTime-data.end>.38) return;
+          if(this.sensor) {
+            const s=this.sensor;
+            if(data.ticket===s.ticket) {
+              s.confirmed=true;
+              s.score=data.score;
+              if(data.stalled)this.fallback();
+            } else if(s.confirmed||performance.now()-s.start>700) this.fallback();
+          }
           this.receive(data.audio,ac.sampleRate);
         };
       } catch { /* A restrictive webview may lack an AudioWorklet. */ }
@@ -45,6 +53,34 @@
       this.zero=ac.createGain();this.zero.gain.value=0;
       this.node.connect(this.zero).connect(ac.destination);
     }
+    // AudioWorklet sends a separate copy to the VAD worker and includes
+    // the most recent valid score with the original frame. No extra mic or
+    // PCM queue on the page. Older webviews keep the bounded page path.
+    detector(worker,epoch) {
+      const port=this.node?.port;
+      if(!port||!this.on||this.unsupported||typeof MessageChannel!=="function")return;
+      if(!this.sensor||worker!==this.sensor.worker||epoch!==this.sensor.epoch) {
+        this.releaseDetector();
+        const {port1,port2}=new MessageChannel();
+        const ticket=this.ticket=(this.ticket||0)+1;
+        try {
+          this.sensor={ticket,worker,epoch,start:performance.now(),score:null};
+          worker.postMessage({epoch,port:port1},[port1]);
+          port.postMessage({epoch:this.epoch,ticket,port:port2},[port2]);
+        } catch {
+          port1.close();port2.close();this.fallback();return;
+        }
+      }
+      return this.sensor.score;
+    }
+    releaseDetector() {
+      if(!this.sensor)return;
+      try {this.node?.port?.postMessage({epoch:this.epoch,port:null});} catch {}
+      this.sensor=null;
+    }
+    fallback() {
+      this.releaseDetector();this.unsupported=true;
+    }
     attach(stream) {
       if(this.closed) return;
       const next=this.ac.createMediaStreamSource(stream);
@@ -53,12 +89,14 @@
       this.toggle(this.on);
     }
     toggle(on) {
+      this.releaseDetector();
       this.on=!!on&&!this.closed;
       this.epoch++;this.index=0;
       this.node?.port?.postMessage(this.on?this.epoch:0);
     }
     close() {
       if(this.closed) return;
+      this.releaseDetector();
       this.closed=true;this.on=false;
       this.source?.disconnect();
       if(this.node?.port) {
@@ -97,7 +135,7 @@
       // Suppress very brief ticks, stationary tones and wideband noise.
       // Uncertain frames can extend a vowel but cannot start a new turn.
       const start=zc>=50&&zc<=3900&&crest>1.51&&crest<7.7;
-      const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false);
+      const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false,opts.capture);
       const confidence=this.quietGate?.score;
       const possible=confidence==null||confidence>=(this.on?.12:.52);
       const voiced=soft||rms>=threshold&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);

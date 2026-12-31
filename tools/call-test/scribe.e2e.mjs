@@ -66,6 +66,8 @@ try {
     YWCall.toggleMic(p.x);return intro;
   }),[0,0,0]);
   await until(()=>YWCall.state.status==="listening"&&YWCall.inputLevel>0);
+  await until(()=>Number.isFinite(p.meter.quietGate.score));
+  assert.equal(await page.evaluate(()=>p.meter.quietGate.activity.capture?.sensor?.confirmed),true);
   const params=await page.evaluate(()=>p.params);
   assert.equal(params.model_id,"scribe_v3_live");
   assert.equal(params.commit_strategy,"turn_prediction");

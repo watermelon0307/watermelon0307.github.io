@@ -79,6 +79,50 @@ clear();self.onmessage({data:{epoch:epoch-1,seq:1,audio:voice}});
 assert.equal(posts.length,0);
 assert.deepEqual(requests,["https://warmth.invalid/os/call-vad.wasm"]);
 
+// The worklet and the model have their own audio clock. Simulate a
+// blocked page and a stalled worker, then swap microphone generations.
+let Worklet;
+const frames=[];
+const node={currentTime:0,sampleRate:16000,registerProcessor:(_,ctor)=>{Worklet=ctor;},
+  AudioWorkletProcessor:class {constructor(){this.port={postMessage:info=>frames.push(info)};}}};
+runInNewContext(read('os/call-capture.js').toString(),node);
+const tap=new Worklet();
+const receive=data=>tap.port.onmessage({data});
+const one=()=>{
+  tap.process([[new Float32Array(320)]],[[new Float32Array(320)]]);
+  node.currentTime+=.02;
+  return frames.pop();
+};
+const pending=[];
+const route={close(){this.closed=true;},postMessage(data){pending.push(data);}};
+const counterpart={close(){this.closed=true;},postMessage(data){route.onmessage({data});}};
+receive(1);
+receive({epoch:1,ticket:7,port:route});
+self.onmessage({data:{epoch,port:counterpart}});
+assert.equal(one().ticket,7);
+counterpart.onmessage({data:pending.shift()});
+one();counterpart.onmessage({data:pending.shift()});
+assert.ok(one().score<.1);
+for(let n=0;n<29;n++)one();
+const blocked=one();
+assert.equal(blocked.score,null);
+assert.equal(blocked.stalled,true);
+assert.equal(pending.length,6);
+const delayed=route.onmessage,workerFrame=counterpart.onmessage;
+receive(0);
+clear();
+assert.ok(route.closed&&counterpart.closed);
+assert.equal(one(),undefined);
+workerFrame({data:pending.shift()});
+delayed({data:{seq:38,score:1}});
+receive(2);
+receive({epoch:1,ticket:1,port:route});
+assert.equal(one().score,undefined);
+assert.equal(one().ticket,undefined);
+receive(-1);
+assert.equal(tap.process([],[]),false);
+assert.equal(posts.length,0);
+
 // A lagging worker cannot accumulate an unlimited history. Revocation
 // clears the last result and terminates it even before it becomes ready.
 const workers=[];

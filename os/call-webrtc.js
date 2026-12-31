@@ -232,7 +232,7 @@
       if (this.userSpeaking&&!this.capture?.local)return;
       const meter=this.endpoint;
       const action=meter.push(block,rate,{
-        end:this.gap||300,prefs:this.sense.prefs,kind:this.liveKind,
+        end:this.gap||300,prefs:this.sense.prefs,kind:this.liveKind,capture:this.tap,
         playing:this.playing||this.music?.active(),
         rising:meter.quiet>=120&&WarmthVoiceSense.cues(this.sense.samples).pitch>.14
       });

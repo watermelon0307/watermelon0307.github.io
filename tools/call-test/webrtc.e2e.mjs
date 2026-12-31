@@ -363,7 +363,20 @@ try {
   const minutes=Number(process.env.RTC_SOAK_MINUTES||0);
   if(minutes>0) {
     const start=performance.now(),duration=minutes*60000;
-    let i=0,last=0,inBytes=0,outBytes=0,priorLink=2,observed=0;
+    // Measure coverage on every processed frame as well as at each turn.
+    // The counter never reads the audio, sample text or score value.
+    await page.evaluate(()=>{
+      p.cover={frames:0,fallback:0,direct:0};
+      const proto=WarmthVoiceSense.QuietGate.prototype,original=proto.push;
+      proto.push=function(...args){
+        const result=original.apply(this,args);
+        p.cover.frames++;
+        if(!Number.isFinite(this.score))p.cover.fallback++;
+        if(this.activity.capture?.sensor?.confirmed)p.cover.direct++;
+        return result;
+      };
+    });
+    let i=0,last=0,inBytes=0,outBytes=0,priorLink=2,observed=0,coverage;
     do {
       i++;
       await until(()=>p.client.connected&&p.dc.readyState==="open"&&p.client.inLevel>0&&p.pc.connectionState==="connected");
@@ -398,6 +411,7 @@ try {
         const samples=new Float32Array(1024);p.analyser.getFloatTimeDomainData(samples);
         return {
           newest,rows:p.history.length,energy:samples.reduce((n,x)=>n+x*x,0),
+          coverage:p.cover,
           detector:p.client.endpoint?.quietGate?.activity.ready&&Number.isFinite(p.client.endpoint.quietGate.score),
           detectorState:((m)=>[m.ready===true,m.closed===true,m.epoch,m.seq-m.ack,m.stalls,!!m.retryAt])(
             p.client.endpoint.quietGate.activity
@@ -409,6 +423,7 @@ try {
       assert.equal(stats.rows,result+(i%4?2:1));assert.equal(stats.newest,i%4?'回答 '+i:'問題 '+i+'？');
       assert.equal(stats.mic,'live');assert.equal(stats.access,baseMic);assert.equal(stats.renew,true);assert.equal(stats.status,'connected');
       assert.ok(stats.energy>0);
+      coverage=stats.coverage;
       if(stats.detector)observed++;
       else if(i<5||i%10===0)console.log('VAD fallback',i,stats.detectorState);
       if(i>1&&stats.requests===priorLink)assert.ok(stats.received>inBytes && stats.sent>outBytes);
@@ -416,13 +431,16 @@ try {
       inBytes=stats.received;outBytes=stats.sent;
       const ms=Math.round(performance.now()-start);
       if(i===1 || ms-last>290000 || ms>=duration) {
-        console.log(JSON.stringify({ms,rounds:i,interrupts:Math.floor(i/4),inBytes,outBytes,lost:stats.lost,renewals:stats.requests-2,errors:errors.length,vadSamples:observed}));
+        console.log(JSON.stringify({ms,rounds:i,interrupts:Math.floor(i/4),inBytes,outBytes,lost:stats.lost,renewals:stats.requests-2,errors:errors.length,vadSamples:observed,...coverage}));
         last=ms;
       }
       if(ms>=duration)break;
       await new Promise(r=>setTimeout(r,Math.min(9700,Math.max(320,duration-ms))));
     }while(true);
-    if(i>30)assert.ok(observed>=i*.95,'voice activity running on at least 95% of sampled turns');
+    if(i>30) {
+      assert.ok(observed>=i*.95,'voice activity running on at least 95% of sampled turns');
+      assert.ok(coverage.frames>0&&coverage.fallback<=coverage.frames*.05,'usable VAD score on 95% of processed frames');
+    }
   }
   const links=await page.evaluate(()=>p.requests);
   if(minutes>=120)assert.equal(links,4);
@@ -430,7 +448,7 @@ try {
   const stopped=await page.evaluate(async()=>{
     const gate=p.client.endpoint.quietGate,detector=gate.activity;
     YWCall.toggleMic(p.x);const off=!p.device.getAudioTracks()[0].enabled && !p.mic;
-    if(!detector.closed||detector.worker||gate.score!=null)throw Error("detector retained on mute");
+    if(!detector.closed||detector.worker||detector.capture||p.client.tap.sensor||gate.score!=null)throw Error("detector retained on mute");
     YWCall.toggleMic(p.x);const on=p.device.getAudioTracks()[0].enabled && p.mic;
     p.late=true;
     const pending=YWCall.changeDevice("input","slow-permission");
