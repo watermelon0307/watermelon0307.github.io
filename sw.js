@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11042-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11043-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -739,7 +739,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11042-recore";
+const STARTUP_VERSION = "2026-12-31-v11043-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -860,7 +860,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"ac76dd348109628ab0dd44b4d6d6d8ed98bf5ee0f13a91f4d9f7ed4d3c8718f5"];
+const ENTRY_DOCUMENT = ["index.html",102970,"0128243655adfe70ea322ed1f3e98f9e6d0aa42d8cbeb041643566403c0ba1a9"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -941,7 +941,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3589491,"c6a0448bcb57e119e4173815f41e48fe000cbfb4b366d9420ddf73c6bf25d2d6"],
+  ["index.app.js",3591302,"c1030dba59d98787d90ce72871897ba39f585258b8c4897e4f24583f718cc427"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",397838,"0b2bb239daefcc27278978a7e3d06b751bf0de5dea8da36b1e492c46f872f059"],
   ["os/Main.dc.html",483250,"aada6c24ac894a0520aa0a2782054d47c9e86f428a70c972323476c63cfaf493"],
@@ -1070,7 +1070,7 @@ const PATCH_FILES = [
   ["os/music-mini.js",19460,"48c5e9d3669df5e7debc6c3055a2b474c39fa96f4ca9b5124f8719f1d1bee121"],
   ["os/nocturne-widget.js",6183,"79fd4a2b0fec2acf5c39a52d8c46c9c09e7d4f117fe22b51c985e6589e2da5e7"],
   ["os/notes/book.mjs",3548,"9945fb7f03ff66729d0f71955699e908c3d727150214912d837fca2bde88566d"],
-  ["os/notify-center.js",70296,"d42d5cf7220d007c06d95236f79e28ae120fe63db56c73ae436d6bd7896d4dc6"],
+  ["os/notify-center.js",76588,"f253fb9bb0a226b9c6de7b430043f78ae58b473ca057f665928031d9c1197fa7"],
   ["os/ost.js",52025,"dfcd5381333c4b185763d43c62f83d65ffc9b8412433f3d6ea5d5f8e616dcd6b"],
   ["os/phone-agent-page.js",22701,"b69c08363f818c78a009f2a1a0e5bad40c5c4abf20a77cf5cb4792ba9273b57f"],
   ["os/phone-theme.css",3883,"90945d03eb273858c967ed185b0e256191b0d50113c582ce8802b97ae6b5d94e"],
@@ -1089,7 +1089,7 @@ const PATCH_FILES = [
   ["os/skin/motion.js",12836,"439cbe531859f895d08de7074b134eacff0d506e72e7b0be0be217b1978359a6"],
   ["os/soul-day.css",8162,"61b54525ca056b85e8aa0a0a7954bb4310bd2f01dbbbe8d0f59b9a5480e09fb8"],
   ["os/soul-day.js",11854,"99730282e4c04d86b70ae278a87f5bc9437ca0bda0d59878b1a9c95d54bc13b2"],
-  ["os/statusbar.js",28162,"2d3cea49a3ef893efdd1c598f6e275ed2849fe0121d5a559cdca6295c01ecde1"],
+  ["os/statusbar.js",28201,"bd82444f900315cff870d0159707f57e0d74353569387e85049d46c8c6d03ad2"],
   ["os/studio-draft.js",2921,"e0e1e90e83ffbc672e5812e746b192069f2132d88db916880790caf14a35b3ce"],
   ["os/sticker-names.mjs",10123,"f4b8e3709a578b5cef529a604eb57ac1e2c47b5aa75e451a1deefbc3978b5b99"],
   ["os/tasks.js",6022,"f8defa9958da5eb0121b14a58b408c76a716504298a1777d9ca23e8e5ab79adb"],

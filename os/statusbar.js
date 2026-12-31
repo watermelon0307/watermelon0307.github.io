@@ -348,7 +348,7 @@
     var first=!P.on;
     if (first) {
       if (dy > 10 && dy > Math.abs(dx) * 1.2) {
-        var N = notifyApi();
+        var N = notifyApi(), handoff = N?.isClosing?.();
         if (!N || !N.drag('start', 0, P.v)) { abortPull(); return; }
         P.on = true; pulled = true;
       } else if (Math.abs(dx) > 12 || dy < -10) { abortPull(); return; }
@@ -358,7 +358,7 @@
     P.ly = e.clientY; P.dy = dy;
     // An interrupted close hands off its visual position in this event.
     // Coalesce the subsequent pointer samples once per frame.
-    if (first) { N.drag('move', dy, P.v); return; }
+    if (first && handoff) { N.drag('move', dy, P.v); return; }
     if (!P.frame) P.frame = requestAnimationFrame(function () {
       P.frame = 0;
       var N = notifyApi();

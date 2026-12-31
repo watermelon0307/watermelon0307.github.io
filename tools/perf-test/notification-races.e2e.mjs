@@ -20,6 +20,7 @@ async function shell(p,seed) {
     window.YOWEN_AUTH_CONFIG={}
     window.WarmthOS={visible:true,subscribe(fn){window.notify=fn}}
     window.WarmthFluid={policy:{motion:false}}
+    window.__yuwenLocal={noticeRooms:1}
     window.full=true
     window.YWPreferences={notifications:()=>({notify:true,preview:full?'full':'name'})}
     window.say=(conversationId,id,createdAt=Date.now(),type='message')=>notify({type,message:{
@@ -57,17 +58,17 @@ try {
   console.log('✓ updates replace the matching card, retain the other conversation and ignore duplicates')
 
   await page.evaluate(()=>{
-    pending['/api/conversations']=pending['/api/calls/test-call']=true
+    pending['/api/conversations?view=notices']=pending['/api/calls/test-call']=true
     recent=[{id:'rapid',unread:0,lastMessageAt:Date.now()}]
     ring()
     WarmthNotify.open('n')
   })
-  await page.waitForFunction(()=>typeof pending['/api/conversations']==='function')
+  await page.waitForFunction(()=>typeof pending['/api/conversations?view=notices']==='function')
   await page.waitForFunction(()=>typeof pending['/api/calls/test-call']==='function')
   await page.evaluate(()=>{
     // Different messages can have identical timestamps.
     say('rapid','d',recent[0].lastMessageAt)
-    pending['/api/conversations']()
+    pending['/api/conversations?view=notices']()
   })
   await page.evaluate(()=>{
     const card=[...document.querySelectorAll('.wos-nc-card')].find(el=>el.dataset.id.startsWith('call:'))
@@ -117,8 +118,13 @@ try {
     card.querySelector('[data-a="del"]').click()
   })
   await page.waitForFunction(()=>!names().includes('msg:older'))
+  const merged=()=>[names().includes('msg:older'),read().list.find(e=>e.key==='msg:left')?.mid]
   await page.evaluate(()=>dispatchEvent(new Event('pagehide')))
-  assert.deepEqual(await second.evaluate(()=>[names().includes('msg:older'),read().list.find(e=>e.key==='msg:left').mid]),[false,'m3'])
+  assert.deepEqual(await page.evaluate(merged),[false,'m3'])
+  // Another renderer's localStorage cache catches up on a storage task,
+  // not necessarily before the first RPC after a synchronous pagehide.
+  await second.waitForFunction(()=>read().list.some(e=>e.key==='msg:left'&&e.mid==='m3'))
+  assert.deepEqual(await second.evaluate(merged),[false,'m3'])
 
   // Conversely, an old dismissal must not erase the replacement on B.
   await page.evaluate(()=>{
@@ -304,6 +310,122 @@ try {
   })
   assert.equal(await fault.evaluate(()=>names().includes('msg:old-scope')),false)
   console.log('✓ same-key bursts stay ordered, the fallback works and an expired owner cannot flush')
+  // The local API can settle after a switch even when an abort signal
+  // was sent. A late call must not open over another account or panel.
+  for (const action of ['switch','reopen','leave','twice','dismiss','front','clear','hide']) {
+    const nav=await browser.newPage()
+    try {
+      await shell(nav)
+      const result=await nav.evaluate(async action=>{
+        const deadline=async promise=>{
+          let timer
+          try {
+            return await Promise.race([promise,new Promise((_,fail)=>{
+              timer=setTimeout(()=>fail(new Error('Notification navigation did not settle: '+action)),8000)
+            })])
+          } finally { clearTimeout(timer) }
+        }
+        const finish=()=>new Promise(resolve=>setTimeout(resolve,0))
+        const seen=[],waiting=[]
+        let begin,complete
+        const started=new Promise(ok=>{begin=ok})
+        const opened=new Promise(ok=>{complete=ok})
+        WarmthOS.nav=id=>seen.push(id)
+        WarmthOS.openApp=id=>{seen.push(id);complete()}
+        window.WarmthIsland={openConv:id=>seen.push(id)}
+        WarmthNotify.open('n')
+        await finish()
+        window.fetch=async (url,init={})=>{
+          if(url.startsWith('/api/characters')) return Response.json({id:'r',name:'小雨'})
+          if(url.startsWith('/api/calls/') || url.includes('conversations')) {
+            if(action==='reopen' && url.startsWith('/api/calls/')) return Response.json({status:'missed'})
+            return new Promise(resolve=>{
+              waiting.push({resolve,signal:init.signal,url})
+              begin()
+            })
+          }
+          return Response.json([])
+        }
+        notify({type:'call',callId:'held-'+action,characterId:'r'})
+        const click=()=>document.querySelector('.wos-nc-card[data-id^="call:"] [data-a=open]').click()
+        click()
+        if(action==='twice') click()
+        await deadline(started)
+        if(action==='switch') document.querySelector('[data-v=c][role=tab]').click()
+        if(action==='reopen') WarmthNotify.open('c')
+        if(action==='dismiss') document.querySelector('.wos-nc-card [data-a=del]').click()
+        if(action==='clear') document.querySelector('[data-a=clear]').click()
+        if(action==='hide') dispatchEvent(new Event('pagehide'))
+        if(action==='front'){
+          document.body.appendChild(document.createElement('section')).className='wos-win top'
+          dispatchEvent(new Event('wos:front'))
+        }
+        if(action==='leave') document.dispatchEvent(new Event('yw:owner-leaving'))
+        const held=waiting.splice(0)
+        for(const q of held)q.resolve(Response.json(q.url.includes('conversations')?[{id:'other',type:'direct',members:['r']}]:{status:'active'}))
+        if(action==='twice') await deadline(opened)
+        await finish()
+        return [held.length,held[0]?.signal?.aborted??null,seen,WarmthNotify.isOpen()]
+      },action)
+      if(action==='twice') assert.deepEqual(result,[1,false,['#/call/held-twice'],false])
+      else assert.deepEqual(result,[1,true,[],action!=='leave'],action)
+    }finally{await nav.close()}
+  }
+  console.log('✓ held call and direct lookups stop on panel or account change and ignore double taps')
+  const legacy=await browser.newPage()
+  try {
+    await shell(legacy)
+    assert.deepEqual(await legacy.evaluate(async()=>{
+      delete window.__yuwenLocal
+      const calls=[]
+      window.fetch=async (url,options={})=>{
+        if(url.startsWith('/api/conversations')) {
+          calls.push([url,!!options.headers])
+          return Response.json([{id:'room',type:'group',title:'相容群組',unread:1}])
+        }
+        return Response.json([])
+      }
+      say('room','legacy')
+      WarmthNotify.open('n')
+      return calls
+    }),[['/api/conversations',false]])
+    await legacy.waitForFunction(()=>document.querySelector('.wos-nc-card b')?.textContent.includes('相容群組'))
+  } finally {await legacy.close()}
+  const calendar=await browser.newPage({timezoneId:'America/New_York'})
+  try {
+    await shell(calendar)
+    await calendar.clock.setFixedTime(new Date('2026-03-09T03:59:45Z'))
+    await calendar.evaluate(()=>{
+      say('early','mar7',Date.parse('2026-03-08T04:30:00Z'))
+      say('late','mar8',Date.now()-5000)
+      WarmthNotify.open('n')
+    })
+    await calendar.waitForFunction(()=>document.querySelector('.wos-nc-card b')?.textContent==='小雨')
+    await calendar.evaluate(()=>{window.heldRow=document.querySelector('.wos-nc-card')})
+    const checkDate=()=>calendar.evaluate(()=>{
+      document.dispatchEvent(new Event('visibilitychange'))
+      const node=document.querySelector('.wos-nc-card')
+      return {
+        headings:[...document.querySelectorAll('.wos-nc-day')].map(n=>n.textContent),
+        same:node===heldRow,
+        time:node.querySelector('time').textContent,
+        label:node.querySelector('[data-a=open]').getAttribute('aria-label')
+      }
+    })
+    assert.deepEqual((await checkDate()).headings,['今天','昨天'])
+    await calendar.clock.setFixedTime(new Date('2026-03-09T04:01:00Z'))
+    const after=await checkDate()
+    assert.deepEqual(after.headings,['昨天','3 月 7 日'])
+    assert.equal(after.same,true)
+    assert.equal(after.time,'1 分鐘前')
+    assert.match(after.label,/mar8，1 分鐘前/)
+    await calendar.clock.setFixedTime(new Date('2026-11-02T05:01:00Z'))
+    await calendar.evaluate(()=>say('autumn','nov1',Date.parse('2026-11-01T04:30:00Z')))
+    const autumn=await checkDate()
+    assert.equal(autumn.headings[0],'昨天')
+    assert.equal(autumn.time,'昨天 00:30')
+    console.log('✓ timestamps stay current on a 23 / 25 hour day without replacing the card')
+  } finally {await calendar.close()}
   assert.deepEqual(errors,[])
 } finally {
   await browser.close()

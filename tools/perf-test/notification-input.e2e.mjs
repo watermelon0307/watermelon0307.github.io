@@ -137,6 +137,31 @@ try{
     assert.deepEqual(await read(),[1,1,false],'a reversal above the threshold cancels the preview');
     await f.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
     assert.deepEqual(await page.evaluate(()=>moves.map(dy=>Number(dy.toFixed(2)))),[137,185]);
+    // A finger may catch the sheet while it is sliding back. Only this
+    // handoff must be applied synchronously in the original input task.
+    const interrupted=await controls.evaluate(handle=>{
+      const api=top.WarmthNotify
+      const sheet=top.document.querySelector('.wos-nc-sheet')
+      api.drag('start',0,'c')
+      api.drag('move',210,'c')
+      api.drag('cancel',210,'c')
+      const motion=sheet.getAnimations().find(a=>a.transitionProperty==='transform')
+      if(!motion)throw Error('Control centre did not slide back')
+      motion.pause()
+      motion.currentTime=50
+      const before=sheet.getBoundingClientRect().bottom
+      const send=(phase,y)=>handle.dispatchEvent(new PointerEvent('pointer'+phase,{
+        bubbles:true,cancelable:true,pointerType:'touch',pointerId:33,isPrimary:true,clientX:200,clientY:y
+      }))
+      send('down',6)
+      send('move',32)
+      const delta=sheet.getBoundingClientRect().bottom-before
+      send('cancel',32)
+      return {before,delta}
+    })
+    assert.ok(interrupted.before>1&&Math.abs(interrupted.delta-26)<.5,JSON.stringify(interrupted))
+    await waitClosed(page)
+    assert.deepEqual(await read(),[1,1,false])
   } finally {
     await page.evaluate(()=>{ window.WarmthNotify=Object.getPrototypeOf(window.WarmthNotify); delete window.moves; });
   }

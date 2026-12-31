@@ -17,7 +17,13 @@ try {
   assert.equal(await m.locator('.yqs, .yqb').count(), 0); assert.equal(await wand.getAttribute('aria-label'), '快捷面板');
   ok('頂端只有一行：沒有另外的簽名列和八顆功能鈕');
 
-  const l0 = await list(); await wand.click(); await until(open, '單擊展開'); await sleep(350);
+  const l0 = await list(); await wand.click(); await until(open, '單擊展開');
+  // Measure the resting layout. The card alone transitions for 360 ms,
+  // and a busy WebKit renderer can also defer the very first frame.
+  await m.waitForFunction(() => {
+    const el = document.querySelector('.yq-s.qp.in .yq-card');
+    return el && getComputedStyle(el).transform === 'none' && getComputedStyle(el).opacity === '1';
+  }, null, { timeout: 3000 });
   assert.deepEqual(await tiles(), ['theme', 'memory', 'model', 'note', 'voice', 'world', 'search', 'fav']);
   const b = await m.locator('.yq-s.qp .yq-card').boundingBox(), w = await wand.boundingBox();
   if (pad) { assert.ok(b.y >= w.y + w.height && b.y < w.y + w.height + 40 && b.width < 400 && b.x > W / 2 - 40 && b.x + b.width <= W && b.height < 480, '右上角懸浮 ' + JSON.stringify(b)); } else assert.ok(Math.abs(b.y + b.height - H) < 3 && Math.round(b.width) === W && b.height < H * .6, '底部彈出 ' + JSON.stringify(b));

@@ -11995,10 +11995,11 @@ function dc(e, A) {
 // Reuse the same visibility rules for the inbox, a single conversation and paging.
 // idx_messages_conv covers the two ordered probes. No separate JS/SQL round trips
 // per conversation and no JSON decoding of an entire character just to get its name.
-const ywUnreadSql = `(SELECT COUNT(*) FROM messages u
+const ywUnreadSource = `FROM messages u
     WHERE u.conversation_id=c.id AND u.deleted_at IS NULL AND u.created_at>c.last_read_at
       AND u.sender!='user' AND u.kind NOT IN ('system','tool','thinking')
-      AND (u.turn_id IS NULL OR u.variant=(SELECT active_variant FROM turns WHERE id=u.turn_id)))`;
+      AND (u.turn_id IS NULL OR u.variant=(SELECT active_variant FROM turns WHERE id=u.turn_id))`;
+const ywUnreadSql = `(SELECT COUNT(*) ${ywUnreadSource})`;
 // 話題頻道與對話分支：同一位角色可以有好幾段一對一對話，settings.branchOf 指回主線。
 // 主線＝沒有 branchOf 的那一段。主動訊息、通話、禮物、日記等「找這位角色的對話」一律拿主線。
 const ywSideOf = (t) => `COALESCE(json_extract(CASE WHEN json_valid(${t}) THEN ${t} ELSE '{}' END,'$.branchOf'),'')<>''`;
@@ -12497,6 +12498,36 @@ function ywGroupInbox(ctx,c,cards) {
     return {id,type,title,pinned,unread,lastMessageAt,preview:String(preview||intro||"").slice(0,80),
       settings:{avatar:typeof avatar==="string"?avatar:"",mute:!!(mute||dnd)}};
   }));
+}
+// A notification only needs to know whether any unread message remains.
+// Probe the same index and variants as the inbox, for the requested rooms
+// only. Neither the URL nor the response includes message text or settings.
+function ywNoticeRooms(ctx,c) {
+  c.header("Cache-Control","private, no-store");
+  if (!ywRoleRequest(ctx,c.req.raw)() || globalThis.YWIdn?.isCurrent?.()===false)
+    return c.json({error:"已切換帳號"},409);
+  const invalid=()=>c.json({error:"通知範圍無效"},400);
+  const raw=c.req.header("x-yw-notices");
+  if (!raw || raw.length>65536) return invalid();
+  let keys;
+  try { keys=JSON.parse(decodeURIComponent(raw)); } catch { return invalid(); }
+  const valid=id=>typeof id==="string" && id.length>0 && id.length<=512 && !id.includes("\0");
+  if (valid(keys)) {
+    // Calls and tasks open the same first direct conversation as the
+    // ordered inbox, including legacy arrays with extra whitespace.
+    const row=ctx.db.get(`SELECT id FROM conversations
+      WHERE type='direct' AND CASE WHEN json_valid(members)
+        THEN json_extract(members,'$[0]')=? ELSE 0 END
+      ORDER BY ${ywSideOf("settings")},pinned DESC,last_message_at DESC LIMIT 1`,keys);
+    return c.json({id:row?.id??null});
+  }
+  if (!Array.isArray(keys) || keys.length>100 || !keys.every(valid)) return invalid();
+  const rows=ctx.db.all(`SELECT c.id,c.type,c.last_message_at AS lastMessageAt,
+      CASE WHEN c.type='group' THEN substr(c.title,1,40) END AS title,
+      EXISTS(SELECT 1 ${ywUnreadSource}) AS unread
+    FROM conversations c WHERE c.id IN (SELECT value FROM json_each(?))
+      AND (c.type!='story' OR c.last_message_at>0)`,JSON.stringify(keys));
+  return c.json(rows);
 }
 function p3(e, includeLast=false, labelsOnly=false) {
   // The world-book picker needs the same order and fallback titles as the
@@ -44932,6 +44963,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   i.get("/api/conversations/:id/excerpts",c=>ywToolHistory(A,c)),
   i.get("/api/conversations", (c) => {
     const view=c.req.query("view");
+    if(view==="notices")return ywNoticeRooms(A,c);
     if(view==="labels"){
       c.header("Cache-Control","private, no-store");
       if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
@@ -49980,7 +50012,7 @@ async function ywPrepareUpdate(current) {
   return null;
 }
 function uKA() {
-  window.__yuwenLocal = { prepareUpdate: ywPrepareUpdate, prepareInbox:ywPrepareInbox, watchInbox:ywWatchInbox, chatPreviews:1, inboxPreviews:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { prepareUpdate: ywPrepareUpdate, prepareInbox:ywPrepareInbox, watchInbox:ywWatchInbox, chatPreviews:1, inboxPreviews:1, noticeRooms:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     // Restoring files stops the old writer before its IndexedDB commit.
     // visibilitychange during reload must not push this retired session.
     return ywLoadOk && !ywDisconnected && !gF && !ywRestoreTransaction;

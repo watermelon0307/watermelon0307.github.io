@@ -296,10 +296,17 @@
     }
     emit();
   }
-  function emit() {
+  function emit(opening = false) {
     const n = unseen();
     for (const fn of [...listeners]) { try { fn(n); } catch { listeners.delete(fn); } }
-    if (ui && isOpen()) paint();
+    if (ui && isOpen()) {
+      if (fresh.size > CAP) {
+        const ids = new Set(S.list.map(row=>row.id));
+        for (const id of fresh) if (!ids.has(id)) fresh.delete(id);
+      }
+      if (!opening && view === "c") paintCount();
+      else paint(!opening);
+    }
   }
   const unseen = () => (S ? S.list.filter((x) => !x.seen).length : 0);
   // 「只顯示名字」：內容不留在這台裝置
@@ -528,10 +535,25 @@
   }
 
   // ---------------------------------------------------------------- 打開時核對：讀過的、接過的拿掉
-  let readSeq = 0;
+  // Expose selectors only to the local engine that owns this view. An
+  // older version can still answer with its ordinary ordered inbox.
+  function noticeRooms(keys,signal) {
+    if (window.__yuwenLocal?.noticeRooms!==1)
+      return window.fetch("/api/conversations",{cache:"no-store",signal});
+    return window.fetch("/api/conversations?view=notices",{
+      cache:"no-store",signal,headers:{"x-yw-notices":encodeURIComponent(JSON.stringify(keys))}
+    });
+  }
+  let readSeq = 0, reading = null;
+  function abortReads() {
+    readSeq++;
+    reading?.abort();
+    reading=null;
+  }
   async function reconcile() {
     if (!S || !current()) return;
-    const seq = ++readSeq;
+    abortReads();
+    const seq = readSeq, ctrl=reading=new AbortController();
     const active = () => current() && seq === readSeq;
     const messages = S.list.filter(e => e.kind === "msg");
     const calls = S.list.filter(e => e.kind === "call" && (e.st === "ringing" || e.st === "active")).slice(0, 8);
@@ -540,8 +562,10 @@
     async function conversations() {
       if (!messages.length) return;
       try {
-        const r = await window.fetch("/api/conversations", { cache: "no-store" });
-        const rows = r.ok ? await r.json() : null;
+        const ids=[...new Set(messages.map(e=>e.convId).filter(id=>typeof id==="string" && id))];
+        if (!ids.length) return;
+        const r = await noticeRooms(ids,ctrl.signal);
+        const rows = r.ok && active() ? await r.json() : null;
         if (!active() || !Array.isArray(rows)) return;
         const convs = new Map(rows.map(c => [String(c.id), c]));
         let changed = false;
@@ -563,7 +587,7 @@
     async function call(e) {
       try {
         const before = e.st;
-        const r = await window.fetch("/api/calls/" + encodeURIComponent(e.callId), { cache: "no-store" });
+        const r = await window.fetch("/api/calls/" + encodeURIComponent(e.callId), { cache: "no-store", signal:ctrl.signal });
         const c = r.ok ? await r.json() : null;
         const i = S.list.indexOf(e);
         if (!active() || i < 0 || e.st !== before) return;
@@ -579,14 +603,17 @@
         emit();
       } catch { /* 下次再確認 */ }
     }
-    await Promise.all([conversations(), ...calls.map(call)]);
+    try { await Promise.all([conversations(), ...calls.map(call)]); }
+    finally { if (reading===ctrl) reading=null; }
   }
 
   // ---------------------------------------------------------------- 點通知 → 真的去處
-  async function convOf(charId) {
+  async function convOf(charId,signal) {
+    if (!charId || !current()) return "";
     try {
-      const r = await window.fetch("/api/conversations", { cache: "no-store" });
-      const rows = r.ok ? await r.json() : [];
+      const r = await noticeRooms(charId,signal);
+      const rows = r.ok && !signal.aborted ? await r.json() : [];
+      if (!Array.isArray(rows)) return typeof rows?.id==="string" ? rows.id : "";
       const c = rows.find((x) => x && x.type === "direct" && Array.isArray(x.members) && x.members[0] === charId);
       return c ? String(c.id) : "";
     } catch { return ""; }
@@ -597,22 +624,54 @@
     try { sessionStorage.setItem("wos.openConv", id); } catch { /* 略過 */ }
     OS()?.nav(PAGE("Main.dc.html"));
   }
+  let navigating=null, missingTimer=0;
+  function stopNavigation() {
+    clearTimeout(missingTimer);
+    const pending=navigating;
+    navigating=null;
+    pending?.ctrl.abort();
+  }
   async function go(e) {
     const O = OS();
-    if (!O) return;
+    if (!O || !current() || (navigating && sameEvent(navigating.card,e))) return;
+    stopNavigation();
     if (e.kind === "msg") { drop(e.id); close(); openConv(e.convId); return; }
     if (e.kind === "timer") { drop(e.id); close(); O.nav(PAGE("Clock.dc.html")); return; }
-    if (e.kind === "call") {
-      let st = "";
-      try { const r = await window.fetch("/api/calls/" + encodeURIComponent(e.callId), { cache: "no-store" }); const c = r.ok ? await r.json() : null; st = String(c && c.status || ""); } catch { st = ""; }
+    const ctrl=new AbortController();
+    const action=navigating={ctrl,card:e,front:document.querySelector(".wos-win.top")};
+    const active=()=>current() && navigating===action && O.visible &&
+      !html.classList.contains("wos-locked") && document.querySelector(".wos-win.top")===action.front;
+    try {
+      let status="";
+      if (e.kind==="call") {
+        try {
+          const r=await window.fetch("/api/calls/"+encodeURIComponent(e.callId),
+            {cache:"no-store",signal:ctrl.signal});
+          const call=r.ok && active() ? await r.json() : null;
+          status=String(call?.status||"");
+        } catch { /* Try the direct conversation if still current. */ }
+        if (!active()) return;
+      }
+      // The same row ID can already refer to a newer notification.
+      const live=S?.list.find(row=>row.id===e.id);
+      if (!sameEvent(e,live)) return;
       drop(e.id);
-      close();
-      if (st === "ringing" || st === "active") { O.openApp("#/call/" + encodeURIComponent(e.callId)); return; }
-    } else { drop(e.id); close(); }
-    // 未接來電、TA 加的待辦：打開和 TA 的聊天（TA 是在聊天裡加的；那段聊天也能回撥）
-    const conv = await convOf(e.charId);
-    if (conv) openConv(conv);
-    else { O.nav(PAGE("Main.dc.html")); setTimeout(() => O.toast?.("找不到和" + (e.name || "TA") + "的聊天，可能已經刪掉了"), 600); }
+      if (!active()) return;
+      close(false,0,action);
+      if (status==="ringing" || status==="active") {
+        O.openApp("#/call/"+encodeURIComponent(e.callId));
+        return;
+      }
+      const conv=await convOf(e.charId,ctrl.signal);
+      if (!active()) return;
+      if (conv) openConv(conv);
+      else {
+        O.nav(PAGE("Main.dc.html"));
+        missingTimer=setTimeout(()=>{
+          if (current()) O.toast?.("找不到和"+(e.name||"TA")+"的聊天，可能已經刪掉了");
+        },600);
+      }
+    } finally { if (navigating===action) navigating=null; }
   }
 
   // ---------------------------------------------------------------- 控制中心的真實狀態
@@ -746,21 +805,29 @@
   }
 
   // ---- 時間的說法
-  function ago(t) {
-    const now = Date.now(), d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
-    const min = Math.floor((now - t) / 60000);
+  // Use calendar boundaries in local time. Yesterday may be 23 or 25
+  // hours long, and every row in one render belongs to the same minute.
+  function calendar() {
+    const now=Date.now(), d=new Date(now);
+    const year=d.getFullYear();
+    const today=d.setHours(0,0,0,0);
+    const yesterday=d.setDate(d.getDate()-1);
+    return {now,today,yesterday,year};
+  }
+  function ago(t, clock) {
+    const min = Math.floor((clock.now - t) / 60000);
     if (min < 1) return "剛剛";
     if (min < 60) return min + " 分鐘前";
-    if (t >= today.getTime()) return hm(t);
-    if (t >= today.getTime() - 86400000) return "昨天 " + hm(t);
+    if (t >= clock.today) return hm(t);
+    if (t >= clock.yesterday) return "昨天 " + hm(t);
+    const d = new Date(t);
     return (d.getMonth() + 1) + "/" + d.getDate() + " " + hm(t);
   }
-  function dayOf(t) {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    if (t >= today.getTime()) return "今天";
-    if (t >= today.getTime() - 86400000) return "昨天";
+  function dayOf(t, clock) {
+    if (t >= clock.today) return "今天";
+    if (t >= clock.yesterday) return "昨天";
     const d = new Date(t);
-    return (d.getFullYear() !== today.getFullYear() ? d.getFullYear() + " 年 " : "") + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日";
+    return (d.getFullYear() !== clock.year ? d.getFullYear() + " 年 " : "") + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日";
   }
   const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
   const clockDate = (d) => (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 星期" + WEEK[d.getDay()];
@@ -771,8 +838,7 @@
     if (!node) return;
     const d = new Date(), time = hm(d.getTime());
     const b = node.querySelector("b"), date = node.querySelector("span");
-    if (b.textContent !== time) b.textContent = time;
-    if (date.textContent !== clockDate(d)) date.textContent = clockDate(d);
+    if (b.textContent !== time || date.textContent !== clockDate(d)) paint(true);
     clockT = setTimeout(updateClock, 60000 - Date.now() % 60000 + 10);
   }
   function clockHtml() {
@@ -781,7 +847,9 @@
   }
 
   // ---- 一則通知
-  function cardHtml(e) {
+  const describe = (label,time) => label + "，" + time + "。點一下打開";
+  function cardHtml(e, part) {
+    const time=part.time;
     const c = chars.get(e.charId), name = (c && c.name) || e.name || "";
     const [app, icon] = APP[e.kind];
     let title = "", body = "", sub = "", label = "";
@@ -806,42 +874,105 @@
       label = "計時器時間到了";
     }
     const av = e.kind === "timer" || !e.charId ? '<span class="wos-nc-av sys">' + icon + "</span>"
-      : (c && c.avatar ? '<span class="wos-nc-av"><img alt="" src="' + esc(c.avatar) + '" onerror="this.remove()"><i>' + esc(Array.from(name || "TA").slice(-1)[0]) + "</i></span>"
+      : (c && c.avatar ? '<span class="wos-nc-av"><img alt="" loading="lazy" decoding="async" src="' + esc(c.avatar) + '" onerror="this.remove()"><i>' + esc(Array.from(name || "TA").slice(-1)[0]) + "</i></span>"
         : '<span class="wos-nc-av"><i>' + esc(Array.from(name || "TA").slice(-1)[0]) + "</i></span>");
+    part.label=label;
     const missed = e.kind === "call" && e.st === "missed";
     return '<article class="wos-nc-card' + (fresh.has(e.id) ? " new" : "") + (missed ? " missed" : "") + '" data-id="' + esc(e.id) + '">' +
-      '<button type="button" class="wos-nc-open" data-a="open" aria-label="' + esc(label + "，" + ago(e.at) + "。點一下打開") + '">' + av +
-      '<span class="wos-nc-txt"><span class="wos-nc-meta"><em><i aria-hidden="true">' + icon + "</i>" + app + "</em><time>" + esc(ago(e.at)) + "</time></span>" +
+      '<button type="button" class="wos-nc-open" data-a="open" aria-label="' + esc(describe(label,time)) + '">' + av +
+      '<span class="wos-nc-txt"><span class="wos-nc-meta"><em><i aria-hidden="true">' + icon + "</i>" + app + "</em><time>" + esc(time) + "</time></span>" +
       "<b>" + esc(title) + "</b><span class=\"wos-nc-p\">" + esc(body) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span></button>" +
       '<button type="button" class="wos-nc-del" data-a="del" aria-label="清除這則通知">' + SVG.x + "</button></article>";
   }
+  // Match the few changed elements instead of detaching every card.
+  // Keep no global list of elements or event data after a pane is released.
+  const rendered = new WeakMap();
+  function reconcileNodes(parent, parts) {
+    const previous = new Map();
+    for (const node of parent.children) {
+      const prior = rendered.get(node);
+      if (prior) previous.set(prior.key, node);
+    }
+    const additions = [], keep = new Set();
+    for (const part of parts) {
+      const node = previous.get(part.key), data = rendered.get(node);
+      if (data && data.state.length === part.state.length &&
+          data.state.every((value,i) => value === part.state[i])) {
+        if (part.time !== data.time) {
+          node.querySelector("time").textContent = part.time;
+          node.querySelector('[data-a="open"]').setAttribute("aria-label",describe(data.label,part.time));
+          data.time = part.time;
+        }
+        part.node = node;
+        keep.add(node);
+        previous.delete(part.key);
+      } else {
+        additions.push(part);
+      }
+    }
+    if (additions.length) {
+      const source = document.createElement("template");
+      source.innerHTML = additions.map(part => part.html()).join("");
+      for (const part of additions) {
+        part.node = source.content.firstElementChild;
+        part.node.remove();
+        rendered.set(part.node, {key:part.key,state:part.state,label:part.label,time:part.time});
+      }
+    }
+    // Remove superseded events before inserting their replacements. In
+    // particular, do not move a sibling that owns pointer capture.
+    for (const node of Array.from(parent.children)) {
+      if (keep.has(node)) continue;
+      if (g?.el === node) { end(); swipeEat = true; }
+      node.remove();
+    }
+    let cursor = parent.firstElementChild;
+    for (const {node} of parts) {
+      if (node !== cursor) parent.insertBefore(node, cursor);
+      else cursor = cursor.nextElementSibling;
+    }
+  }
   function paintNotify() {
     const P = prefs(), list = S ? S.list : [];
-    let h = clockHtml();
+    const shell = [], rows = [];
+    const add = (key,value) => shell.push({key,state:[value],html:()=>value});
+    add("clock",clockHtml());
     if (!list.length) {
       const why = !P.notify ? "「訊息通知」關著，新訊息、來電和 TA 加的待辦不會記在這裡。"
         : "TA 傳訊息、打電話、在聊天裡幫你加待辦，或計時器時間到，會記在這裡。";
-      h += '<div class="wos-nc-empty" data-pull><span class="wos-nc-bell" aria-hidden="true">' + SVG.bell + "</span><b>沒有通知</b><p>" + why + "</p>" +
-        (!P.notify ? '<button type="button" class="wos-nc-pill" data-a="settings">打開通知設定</button>' : "") + "</div>";
+      add("empty",'<div class="wos-nc-empty" data-pull><span class="wos-nc-bell" aria-hidden="true">' + SVG.bell + "</span><b>沒有通知</b><p>" + why + "</p>" +
+        (!P.notify ? '<button type="button" class="wos-nc-pill" data-a="settings">打開通知設定</button>' : "") + "</div>");
     } else {
-      h += '<div class="wos-nc-bar"><span>' + list.length + " 則通知</span>" +
-        '<button type="button" class="wos-nc-clear' + (armClear ? " armed" : "") + '" data-a="clear">' + (armClear ? "確定清除 " + list.length + " 則" : "全部清除") + "</button></div>";
-      let day = "";
-      h += '<div class="wos-nc-list">';
+      add("bar",'<div class="wos-nc-bar"><span>' + list.length + " 則通知</span>" +
+        '<button type="button" class="wos-nc-clear' + (armClear ? " armed" : "") + '" data-a="clear">' + (armClear ? "確定清除 " + list.length + " 則" : "全部清除") + "</button></div>");
+      add("list",'<div class="wos-nc-list"></div>');
+      const clock=calendar();
+      let day;
       for (const e of list) {
-        const d = dayOf(e.at);
-        if (d !== day) { h += '<h3 class="wos-nc-day">' + d + "</h3>"; day = d; }
-        h += cardHtml(e);
+        const d = dayOf(e.at,clock);
+        if (d !== day) {
+          rows.push({key:"day:"+d,state:[d],html:()=>'<h3 class="wos-nc-day">'+d+"</h3>"});
+          day = d;
+        }
+        // Storage events rehydrate every object. Compare the delivery
+        // identity and display fields, including in-place edits and privacy.
+        const who = chars.get(e.charId);
+        rows.push({
+          key:"notice:"+e.id, time:ago(e.at,clock),
+          state:[e.kind,e.key,e.at,e.mid,e.charId,e.convId,e.callId,e.todoId,e.ck,e.video,
+            e.name,e.group,e.text,e.title,e.due,e.st,e.n,e.priv,who?.name,who?.avatar,fresh.has(e.id)],
+          html(){return cardHtml(e,this);}
+        });
       }
-      h += "</div>";
     }
     const notes = [];
     if (S && S.dropped > 0) notes.push("通知中心只留最近 " + CAP + " 則，更早的 " + S.dropped + " 則已經拿掉（訊息本身還在聊天裡）。");
     if (saveErr) notes.push("新的通知沒有存起來。請檢查可用空間與儲存權限。舊資料未能備份時會保留原本的紀錄。");
     if (P.preview !== "full") notes.push("「通知預覽」是「只顯示名字」，所以這裡不記訊息內容。");
     notes.push("只記在這台裝置、只有現在這個身分看得到；在聊天裡讀過的會自己拿掉。");
-    h += '<div class="wos-nc-notes">' + notes.map((t) => "<p>" + esc(t) + "</p>").join("") + "</div>";
-    ui.pn.innerHTML = h;
+    add("notes",'<div class="wos-nc-notes">' + notes.map((t) => "<p>" + esc(t) + "</p>").join("") + "</div>");
+    reconcileNodes(ui.pn,shell);
+    if (rows.length) reconcileNodes(ui.pn.querySelector(".wos-nc-list"),rows);
   }
   function tile(k, on, icon, title, sub, opts) {
     const o = opts || {};
@@ -905,9 +1036,24 @@
     ui.veil.style.opacity = ui.veil.style.transition = "";
     ui.root.classList.remove("pulling");
   }
-  function paint() {
+  function paintCount() {
+    const cnt = ui.root.querySelector(".wos-nc-cnt"), n = S ? S.list.length : 0;
+    const text = n > 99 ? "99+" : String(n);
+    if (cnt.hidden !== !n) cnt.hidden = !n;
+    if (cnt.textContent !== text) cnt.textContent = text;
+  }
+  function paint(noticesOnly = false) {
     if (!ui || !openNow || !current()) return;
     const keep = document.activeElement && ui.root.contains(document.activeElement) ? focusKey(document.activeElement) : "";
+    // Do not read scrollTop between independent messages. The retained
+    // pane already owns its scroll position and focused controls.
+    if (noticesOnly && view === "n" && !ui.pn.hidden && ui.pn.firstChild) {
+      const active = document.activeElement;
+      paintCount();
+      paintNotify();
+      if (keep && !active.isConnected) ui.root.querySelector(keep)?.focus({preventScroll:true});
+      return;
+    }
     const pane = view === "n" ? ui.pn : ui.pc, y = pane.firstChild ? pane.scrollTop : scroll[view];
     if (view === "n") releasePane(ui.pc, "c"); else releasePane(ui.pn, "n");
     ui.root.querySelectorAll('[role="tab"]').forEach((b) => {
@@ -915,8 +1061,7 @@
       b.setAttribute("aria-selected", String(on));
       b.tabIndex = on ? 0 : -1;
     });
-    const cnt = ui.root.querySelector(".wos-nc-cnt"), n = S ? S.list.length : 0;
-    cnt.hidden = !n; cnt.textContent = n > 99 ? "99+" : String(n);
+    paintCount();
     ui.pn.hidden = view !== "n"; ui.pc.hidden = view !== "c";
     if (view === "n") paintNotify(); else paintControl();
     pane.scrollTop = y;
@@ -931,6 +1076,7 @@
     return "";
   }
   function setView(v, focus) {
+    stopNavigation();
     view = v === "c" ? "c" : "n";
     if (view === "c") readPause();
     else { cancelPauseRead(); markSeen(); }
@@ -954,9 +1100,10 @@
     if (b.getAttribute("role") === "tab") { setView(b.dataset.v, false); return; }
     const a = b.dataset.a, card = b.closest(".wos-nc-card"), e = card && S && S.list.find((x) => x.id === card.dataset.id);
     if (a === "close") close();
-    else if (a === "open" && e) go(e);
+    else if (a === "open" && e && !dismissing.has(card)) go(e);
     else if (a === "del" && card) dismiss(card, true);
     else if (a === "clear") {
+      stopNavigation();
       if (!armClear) { armClear = setTimeout(() => { armClear = 0; paint(); }, 4000); paint(); ui.root.querySelector('[data-a="clear"]')?.focus(); return; }
       clearTimeout(armClear); armClear = 0;
       const n = S.list.length;
@@ -982,6 +1129,7 @@
   const dismissing = new WeakSet();
   function dismiss(card, focusNext) {
     if (!card.isConnected || dismissing.has(card)) return;
+    if (navigating?.card.id===card.dataset.id) stopNavigation();
     dismissing.add(card);
     const id = card.dataset.id, next = card.nextElementSibling?.matches?.(".wos-nc-card") ? card.nextElementSibling : card.previousElementSibling?.matches?.(".wos-nc-card") ? card.previousElementSibling : null;
     const nid = next && next.dataset.id;
@@ -1181,6 +1329,7 @@
     for (const w of ui.host.querySelectorAll(":scope > .wos-win")) { inertSet.push([w, w.inert]); w.inert = true; }
   }
   function show(v) {
+    stopNavigation();
     build();
     try { window.WarmthIsland?.hush?.(); } catch { /* 靈動島沒載入 */ }
     load();
@@ -1199,7 +1348,7 @@
     }
     view = v === "c" ? "c" : "n";
     if (view === "c") readPause(); else { cancelPauseRead(); markSeen(); }
-    emit();
+    emit(true);
     updateClock();
   }
   function open(v) {
@@ -1218,7 +1367,8 @@
     ui.sheet.focus({ preventScroll: true });
     return true;
   }
-  function close(now,speed=0) {
+  function close(now,speed=0,action) {
+    if (navigating!==action) stopNavigation();
     if (!ui) return;
     if (!openNow) { if (now) hiddenPanel(); return; }
     finishPreview();
@@ -1303,6 +1453,8 @@
     const off = O.subscribe(onEvent);
     document.addEventListener("yw:owner-leaving", () => {
       retired = true;
+      abortReads();
+      stopNavigation();
       dirty = false; disk = null; ownsHead = false; bases.clear(); dismissed.clear();
       forgetActors();
       S={v:1,list:[],dropped:0,todoAt:0};
@@ -1333,7 +1485,10 @@
       if (!e.key || /warmth\.settings$/.test(e.key)) changePrivacy();
       if (!e.key || e.key === KEY) refresh(e.newValue);
     });
-    window.addEventListener("pagehide", flush);
+    window.addEventListener("pagehide", () => { stopNavigation(); flush(); });
+    window.addEventListener("wos:front", () => {
+      if (navigating && document.querySelector(".wos-win.top")!==navigating.front) stopNavigation();
+    });
     window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) flush();
@@ -1351,6 +1506,7 @@
     close,
     toggle: (v) => (openNow && (!v || v === view) ? (close(), false) : open(v)),
     isOpen,
+    isClosing: () => !!ui && !openNow && !ui.root.hidden,
     get view() { return view; },
     /** 主畫面頂端往下拉（os/statusbar.js）：phase start｜move｜end｜cancel，dy＝往下拉了幾 px，vy＝放手時的速度（px/ms） */
     drag,

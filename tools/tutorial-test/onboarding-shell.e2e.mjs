@@ -109,10 +109,37 @@ try {
   await frame().locator('[data-do="dot:11"]').click()
   await frame().locator('[data-do="next"]').click()
   await frame().locator('.complete .orb-icon[data-app="me"]').waitFor()
+  // The whole 650 ms transition may fit between two remote polls on a
+  // busy web process. Observe insertion before dispatching the real tap.
+  await page.evaluate(() => {
+    const watch = window.guideTransition = { tiles: [], removed: 0 }
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!node.matches?.('[data-guide-flight]')) continue
+          watch.tiles.push([parseFloat(node.style.width), parseFloat(node.style.height)])
+        }
+        for (const node of record.removedNodes) {
+          if (node.matches?.('[data-guide-flight]')) watch.removed++
+        }
+      }
+    })
+    observer.observe(document.body, { childList: true })
+    watch.stop = () => observer.disconnect()
+  })
   await frame().locator('[data-do=exit]').click()
-  await page.locator('[data-guide-flight]').waitFor({ state: 'attached', timeout: 2500 })
   await waitForApp('Home')
   await page.locator('[data-guide-flight]').waitFor({ state: 'detached' })
+  const transition = await page.evaluate(() => {
+    const { tiles, removed, stop } = window.guideTransition
+    stop()
+    delete window.guideTransition
+    return { tiles, removed }
+  })
+  console.log('Guide return',transition)
+  assert.equal(transition.tiles.length, 1)
+  assert.ok(transition.tiles[0].every(n => n > 0))
+  assert.equal(transition.removed, 1)
   assert.equal(await frame().locator('[data-guide-dock]').count(), 1)
   assert.equal((await state()).records['role.save'], undefined)
   console.log('PASS completion returns to a measured desktop tile and removes transition overlays')
