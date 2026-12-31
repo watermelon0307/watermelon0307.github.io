@@ -21,10 +21,13 @@ def key(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def load_background(folder):
+def load_background(folder, fold=5):
     groups = defaultdict(list)
-    for row in Path(__file__).with_name("esc10-order.txt").read_text().splitlines():
+    manifest = "esc10-order.txt" if fold == 5 else "esc10-quiet.txt"
+    for row in Path(__file__).with_name(manifest).read_text().splitlines():
         digest, name, kind = row.split()
+        if not name.startswith(f"{fold}-"):
+            continue
         source = folder / name
         if key(source) != digest:
             raise ValueError(f"Not an unmodified ESC-10 clip: {name}")
@@ -32,7 +35,7 @@ def load_background(folder):
         if rate != 44100 or pcm.dtype != np.int16 or pcm.shape != (rate * 5,):
             raise ValueError("Expected a 5-second ESC-10 WAV")
         groups[kind].append((name, resample_poly(pcm.astype(float) / 32768., 160, 441)))
-    if len(groups) != 8 or not all(len(v) == 8 for v in groups.values()):
+    if len(groups) != (8 if fold == 5 else 10) or not all(len(v) == 8 for v in groups.values()):
         raise ValueError("Incomplete noise manifest")
     return sorted(groups.items())
 

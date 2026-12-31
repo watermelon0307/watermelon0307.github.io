@@ -82,6 +82,10 @@ if(dialogue) {
   }
   console.log(JSON.stringify({
     playback,n:rows.length,full:rows.length===dialogue.length,sourceMs:rows.reduce((sum,r)=>sum+r.duration,0),
+    onsets:rows.filter(r=>r.onsets>0).length,
+    decoded:rows.filter(r=>r.results.length).length,
+    triggered:rows.filter(r=>r.decisions.length).length,
+    waiting:rows.filter(r=>r.waiting).length,
     all:grade(rows),oneReply:grade(speech),keepQuiet:grade(rows.filter(r=>r.locale==="-")),
     mixed:grade(rows.filter(r=>r.mixed)),multiple:rows.filter(r=>r.decisions.length>1).map(r=>r.i),
     lastTranscriptMs:times(speech.map(r=>r.results.at(-1)?.ms)),

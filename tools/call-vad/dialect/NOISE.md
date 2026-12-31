@@ -33,3 +33,27 @@ do
   node "$dir/report-device.mjs" "$DATA/noise$db.log"
 done
 ```
+
+## 只有聲音時，會不會誤答？
+
+把兩種對照分開測。所有錄音都依序經過實際通話輸入，辨識器收不到參考標籤。角色端以本機回呼計數，沒有網路付費請求。研究問題是這個聲音會不會**觸發一次回答**，和它有沒有觸發人聲偵測、讓 AI 暫時降音、出現字幕或讓角色說完話不同。
+
+* **純環境聲**取自上列 ESC-10。第二折供開發用，第三折留給測試。每折八十段，每段五秒，十類各八段，包括噴嚏、嬰兒哭聲、狗叫、時鐘和直升機聲。每四十段共用一通電話。完整檔名和 SHA-256 見 [esc10-quiet.txt](esc10-quiet.txt)。經轉換的聲音只在測試機使用。
+* **簡短人聲**取自 [ASCEND](MIXED.md) 同一公開版本，使用 Holy Lovenia 等人的 2022 年語料，授權為 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。每個分割從 0.1 至 1.2 秒的錄音中依原標註選取四十段，以「好」「對」「嗯」等簡短回應為主。先取每個詞的第一筆、接著第二筆，直到湊滿數量，再按檔案原順序播放。同一輪可能只有聆聽回饋，沒有回答不一定是漏答。故僅呈現人聲起點、解碼與回應次數，勿把 `oneReply` 或 `all` 當作正確率。
+
+沿用上方 Python 環境及 [ASCEND 檔案準備方式](MIXED.md#重現)。`ASCEND` 是兩份原始 Parquet 所在的資料夾，`ESC10` 指向未改動的音檔目錄。準備程式會核對每份輸入檔案，在網站目錄外建立三組測試輸入。結果摘要中 `full` 應為 `true`，`triggered` 表示至少觸發一次回答的錄音段數。
+
+```bash
+"$py" -m pip install duckdb==1.4.4
+for split in validation test
+do
+  out="$DATA/controls-$split"
+  "$py" "$dir/prepare-quiet.py" "$split" "$ESC10" \
+    "$ASCEND/$split-00000-of-00001.parquet" "$out"
+  for set in noise0 noise1 speech
+  do
+    DIALOGUE=1 node "$dir/evaluate-device.mjs" "$PACK" "$out/$set" > "$out/$set.log"
+    node "$dir/report-device.mjs" "$out/$set.log" "$out/$set/turns.json"
+  done
+done
+```
