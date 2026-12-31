@@ -273,7 +273,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='groups-vn')return new Response('offline',{status:503});
       return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     }
-    if(callModels.includes(path)||path==='os/call-review.mjs'||callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path.startsWith('os/vn') || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
+    if(callModels.includes(path)||path==='os/call-review.mjs'||callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path==='os/emoji.js' || path==='os/emoji-art.js' || path.startsWith('os/vn') || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
