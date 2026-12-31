@@ -792,7 +792,7 @@ const STARTUP_COPIES = [
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
   ["yw-call-monitor.css",31098,"f048ac95fa0b9e173466ae9e98e053d4e26d2989fba9cb5d73ebf396488d32cb"],
-  ["yw-call-monitor.js",145741,"fdaf11af3e15cf4074ebd447c6c90482e7b99d29185ec302266a96fed2ac405d"],
+  ["yw-call-monitor.js",146342,"6791d5d04aecbe9cba3d34a501e3eeea40d9d784fa68f92d12258d7514c4f4e1"],
   ["yw-call-turn.js",25752,"4cc4baf6372f9e76ad1bf4e09be22551a576fccf8f37370f61e3f282e284c908"],
   ["yw-say.js",33676,"c045b838bee8ed2e59354658e1f8b52bf516799c298199f2aaac1b82c5db568c"],
   ["yw-call-extras.css",8268,"fab65f5448c6a82fd39adec0fc5cdfa64c3f6129c70ad200f8bd60ac81ab0942"],

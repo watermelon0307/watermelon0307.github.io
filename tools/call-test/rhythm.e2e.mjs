@@ -176,6 +176,29 @@ try {
       remaining:'這是第一個句子。',muted:true,late:true,preplay:'',
       segs:'測試時間是 3:30，今天共有 1,280 人，謝謝你。',clean:true
     });
+    // A streamed response can stall just after a sentence. A period at
+    // a packet edge is ambiguous: don't break numbers, domain names or
+    // forms of address. Korean and RTL scripts also use sentence marks.
+    const edges=await page.evaluate(async()=>{
+      const run=async (head,next)=>{
+        const seen=[],s=YWCall.splitter(t=>seen.push(t));
+        s.feed(head);
+        if(next) s.feed(next);
+        await new Promise(r=>setTimeout(r,220));
+        const early=seen.join("");
+        s.end();
+        return {early,full:seen.join("")};
+      };
+      const clips=["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","Hello Dr.","It is 1.","See https://test.","Have a nice day."];
+      const values=[];
+      for(const clip of clips)values.push(await run(clip,clip==="Have a nice day."?"”":""));
+      values.push(await run("It is 1.", "25 metres."));
+      values.push(await run("Visit example.", "org today."));
+      return values;
+    });
+    assert.deepEqual(edges.map(x=>x.early),["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","","","","Have a nice day.”","It is 1.25 metres.","Visit example.org today."]);
+    assert.deepEqual(edges.slice(4,7).map(x=>x.full),["Hello Dr.","It is 1.","See https://test."]);
+    for(const edge of edges)if(edge.early)assert.equal(edge.full,edge.early);
     console.log('✓ Preserve pauses, merge a continuation, cut off unheard words, ignore stale results and protect numeric boundaries');
   }
   assert.deepEqual(errors,[]);

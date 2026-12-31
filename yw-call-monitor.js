@@ -843,7 +843,7 @@
     let buf="", n=0, timer=0, pending=false, closed=false;
     const round=S.turnNo, settings=S.tone?.settings, first=settings?.first||5, max=settings?.max||44;
     S.zq=[]; S.mood="";
-    const HARD="。！？!?；;\n…", SOFT="，、,：:", CLOSE="」』”’）)》】";
+    const HARD="。！？!?；;\n…؟؛۔।॥։។", SOFT="，、,：:،", CLOSE="」』”’）)》】\"»";
     function stopEdge() {
       clearTimeout(timer); timer=0;
       if (S.stopEdge===stopEdge) S.stopEdge=null;
@@ -874,11 +874,17 @@
           const hard=HARD.includes(c), soft=SOFT.includes(c);
           if (!hard && !soft && c!=="." && i+1<max) continue;
           if (/[\ud800-\udbff]/.test(c)) continue;
-          const number=/[,:：.]/.test(c) && /\d/.test(last) && (!next ? !final : /\d/.test(next));
+          if(c===":" && /(?:^|\s)https?$/i.test(buf.slice(Math.max(0,i-6),i))) continue;
+          const number=/[,:：.]/.test(c) && /\p{N}/u.test(last) && (!next ? !final : /\p{N}/u.test(next));
           if (number) { if (!next) pending=true; continue; }
-          const period=c==="." && /[A-Za-z0-9]/.test(last) && (!next ? final : /\s/.test(next)) &&
-            !/(?:^|\s)(?:Mr|Mrs|Dr|Prof|Ms|vs|e\.g|i\.e|[A-Z])$/i.test(buf.slice(0,i));
-          if (c==="." && !next && !final) { pending=true; break; }
+          // A model can pause after a period or deliver the closing
+          // quote separately. Allow a little more time for another
+          // token than after unambiguous punctuation. Never put an
+          // address, abbreviation or decimal on the edge timer.
+          const period=c==="." && /[\p{L}\p{M}\p{N}]/u.test(last) &&
+            (!next || /\s/.test(next) || CLOSE.includes(next)) &&
+            !/(?:^|\s)(?:Mr|Mrs|Dr|Prof|Ms|St|Sr|Jr|vs|e\.g|i\.e|etc|(?:[a-z]\.)*[a-z]|(?:https?:\/\/|www\.)\S+|\S+@\S+)$/i.test(buf.slice(0,i));
+          if (c==="." && !next && !final && !period) { pending=true; break; }
           if (!hard && !soft && !period && /[\dA-Za-z.]/.test(c) && (!next?!final:/[\dA-Za-z.,:]/.test(next))) continue;
           const len=Array.from(core(clean(buf.slice(0,i+1)))).length;
           if (!hard && !period && !(soft && len>=(n===0?first:26)) && len<max) continue;
@@ -889,12 +895,13 @@
             // Only wait a small grace period for a closing quotation mark.
             // A model that pauses between sentences must not gate the TTS.
             pending=true;
-            if (!n && (hard || soft)) {
+            if (!n && (hard || soft || period)) {
               S.stopEdge=stopEdge;
               timer=setTimeout(()=>{
                 stopEdge();
                 if (!closed && S.turnNo===round) scan(false,true);
-              },S.tone?.m==="studio"?60:S.tone?.m==="flash"?12:26);
+              },period?(S.tone?.m==="studio"?150:S.tone?.m==="flash"?62:98):
+                S.tone?.m==="studio"?60:S.tone?.m==="flash"?12:26);
             }
             break;
           }
@@ -913,7 +920,7 @@
       feed(t) {
         if (closed || !t) return;
         stopEdge(); buf+=String(t);
-        if (!pending && buf.length<max && !/[。！？!?；;\n…，、,：:.\]）)]/.test(t)) return;
+        if (!pending && buf.length<max && !/[。！？!?；;\n…؟؛۔।॥։។，、,：:،.\]）)]/.test(t)) return;
         scan(false);
       },
       end() { if (!closed) { stopEdge(); closed=true; scan(true); } }
