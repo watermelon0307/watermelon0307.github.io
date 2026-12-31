@@ -187,12 +187,14 @@ export function remove(){
   return exclusive(()=>{speechSlot.discard();return caches.delete(cacheName);});
 }
 
+// Verify and benchmark the local copy, with no new network request.
+export const retest=signal=>install(signal,null,speechFiles,true);
 export async function install(signal,progress,files=speechFiles,retest=false){
   const {cacheName,key,version,total}=files;
   const {variant}=files;
   return exclusive(async()=>{
     if(retest){
-      if(!variant||!await installed(files))throw Error("pack-missing");
+      if(!await installed(files))throw Error("pack-missing");
       pool(files).discard();
     }else{
       if(await installed(files))return;
@@ -298,6 +300,24 @@ export function preferTerm(result,terms,convert=t=>t){
 
 // An independent worker per open microphone. Kill it on mute, a revoked
 // grant or a user switch, including during a synchronous WASM inference.
+// The installation benchmark can coincide with thermal throttling or a busy
+// tab. Recheck actual decoding speed in this worker only. Ignore very short
+// clips and require a streak before changing the next utterance's cap.
+export function speechPace(initial){
+  let limited=!!initial,streak=0;
+  return {
+    get limited(){return limited;},
+    update(ms,rate){
+      if(ms<1200||!Number.isFinite(rate)||rate<0)return;
+      if(limited?rate<.58:rate>1.55)streak++;
+      else streak=0;
+      if(streak>=(limited?3:2)){
+        limited=!limited;streak=0;
+      }
+    }
+  };
+}
+
 export async function open(signal,failed,files=speechFiles){
   const {cacheName,key}=files;
   const {variant}=files;
@@ -314,6 +334,7 @@ export async function open(signal,failed,files=speechFiles){
   }finally{slot.opening--;}
   if(signal.aborted)throw closed();
   if(variant&&slow){slot.discard();throw Error("pack-slow");}
+  const pace=speechPace(slow);
   const warm=slot.take();
   const worker=warm?.worker||modelWorker(variant);
   const calls=new Map();
@@ -348,6 +369,7 @@ export async function open(signal,failed,files=speechFiles){
     clearTimeout(task.timer);
     const rate=Math.min(2,(performance.now()-task.at)/Math.max(500,task.ms));
     workRate=workRate==null?rate:.55*workRate+.45*rate;
+    if(!variant)pace.update(task.ms,rate);
     if(m.result?.choices){
       m.result.text=preferTerm(m.result,task.terms,globalThis.YWSTT?.toTW);
       delete m.result.choices;
@@ -358,8 +380,9 @@ export async function open(signal,failed,files=speechFiles){
   else if(warm.ready){clearTimeout(timer);ready=true;resolveWarm();}
   await warmed;
   return {
-    close:cancel,slow,
-    get previewAt(){return slow?Infinity:previewAfter(workRate);},
+    close:cancel,
+    get slow(){return pace.limited;},
+    get previewAt(){return pace.limited?Infinity:previewAfter(workRate);},
     get busy(){return calls.size>0;},
     decode(samples,locale,terms){
       if(closedNow||signal.aborted)return Promise.reject(closed());

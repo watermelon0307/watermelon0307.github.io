@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {decode,features,vectors,dictionary,checked} from "../../os/call-pack-worker.mjs";
-import {parts,total,language,previewAfter,preferTerm} from "../../os/call-pack.mjs";
+import {parts,total,language,previewAfter,preferTerm,speechPace} from "../../os/call-pack.mjs";
 
 // Schedule an early partial only if there is adequate decoder headroom.
 assert.equal(previewAfter(),2600);
@@ -12,6 +12,19 @@ assert.ok(previewAfter(.26)<previewAfter(.46));
 assert.ok(previewAfter(.82)>previewAfter(.46));
 assert.equal(previewAfter(1.1),Infinity);
 assert.equal(previewAfter(NaN),2600);
+{
+  const speed=speechPace(true);
+  for(const r of [.25,.32,.61,.33,.44])speed.update(2500,r);
+  speed.update(600,.1);
+  assert.equal(speed.limited,true);
+  speed.update(1300,.33);
+  assert.equal(speed.limited,false);
+  for(const r of [1.7,1,1.9])speed.update(1700,r);
+  assert.equal(speed.limited,false);
+  speed.update(2200,1.6);
+  assert.equal(speed.limited,true);
+  assert.equal(speechPace(false).limited,false);
+}
 
 assert.equal(total,254398587);
 for(const p of parts) {

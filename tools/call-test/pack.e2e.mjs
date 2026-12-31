@@ -118,7 +118,37 @@ try{
     }finally{restore();}
   });
   assert.deepEqual(used,[1,1,1]);
-  await page.evaluate(()=>WarmthCallPanel.open());
+  // A slow installation benchmark must not force a 254 MB reinstall.
+  // Retest uses open, never install. Cancel keeps the previous measurement.
+  await page.evaluate(async()=>{
+    const cache=await caches.open(local.cacheName);
+    await cache.put(local.key("ready"),new Response("ready",{headers:{"X-Voice-Pace":"slow"}}));
+    const real=window.Worker;
+    window.probes=[];
+    window.endProbe=()=>{window.Worker=real;};
+    window.Worker=class{
+      postMessage(data){probes.push({worker:this,data});}
+      terminate(){this.stopped=true;}
+    };
+    WarmthCallPanel.open();
+  });
+  const retest=page.locator("[data-action=pack-retest]");
+  for(const i of [0,1]){
+    await retest.click();
+    await page.waitForFunction(i=>probes.length===i+1,i);
+    assert.deepEqual(await page.evaluate(i=>probes[i].data,i),{open:true,benchmark:true});
+    if(!i){
+      await page.locator("[data-action=pack-cancel]").click();
+      await retest.waitFor();
+      assert.ok(await page.evaluate(async()=>probes[0].worker.stopped&&await local.limited()));
+    }else{
+      await page.evaluate(()=>probes[1].worker.onmessage({data:{ready:true,slow:false}}));
+      await page.locator("[data-action=pack-remove]").waitFor();
+      assert.equal(await retest.count(),0);
+      assert.ok(await page.evaluate(async()=>await local.installed()&&!await local.limited()));
+    }
+  }
+  await page.evaluate(()=>endProbe());
   await page.locator('[data-action=pack-remove]').click();
   await page.locator('[data-action=pack-get]').waitFor();
   // Inspect, cancel twice, explicitly activate, then remove. Opening

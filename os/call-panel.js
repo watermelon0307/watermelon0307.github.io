@@ -218,9 +218,9 @@
         '<small>下載後會用靜音測試速度。離開設定會取消安裝。</small>'+action("cancel","取消下載","close"):
         p?.act==="retest"?action("cancel","取消測速","close"):
         !p||p.act?"":installed?
-          (p.limited?'<small role="status">'+(wide||sound?"測速未通過，將沿用輕量判斷。可在結束通話後重新測速。":turn?"連續兩次測速超過 1.3 秒。通話沿用原本的斷句方式，可稍後離線重新測速。":"此裝置的辨識速度較慢，長句可能超時。建議先用短句試說。")+'</small>':"")+
+          (p.limited?'<small role="status">'+(wide||sound?"測速未通過，將沿用輕量判斷。可在結束通話後重新測速。":turn?"連續兩次測速超過 1.3 秒。通話沿用原本的斷句方式，可稍後離線重新測速。":"先用較短的片段辨識，通話中依速度調整。可在裝置空閒時離線重測。")+'</small>':"")+
           '<small>這台裝置的帳號共用。移除不影響聊天與角色資料。</small>'+
-          (extra&&!v.inCall&&p.limited?action("retest","重新測速"):"")+
+          (!v.inCall&&p.limited?action("retest","重新測速"):"")+
           (v.inCall?"":action("remove",sound?"移除過濾包":wide?"移除初判包":turn?"移除斷句包":"移除語音包")):
           '<small>從 Hugging Face 和 jsDelivr 下載，儲存在這個瀏覽器。初次開麥需要時間載入模型。</small>'+
           action("get",sound?"下載過濾包":wide?"下載初判包":turn?"下載斷句包":"下載語音包","down",true))
@@ -251,7 +251,7 @@
     draw();
     try {
       if(action==="remove")await p.api.remove();
-      if(action==="retest"&&source!=="pack")await p.api.retest(ctrl.signal);
+      if(action==="retest")await p.api.retest(ctrl.signal);
       if(action==="get")await p.api.install(ctrl.signal,(n,total)=>{
         if(v!==view||!current()){ctrl.abort();return;}
         p.done=n===total?100:Math.min(99,Math.floor(n*100/total));

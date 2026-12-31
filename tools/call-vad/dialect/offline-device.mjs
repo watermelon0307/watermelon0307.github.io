@@ -65,6 +65,9 @@ try{
     const pack=await import("./os/call-pack.mjs");
     const ctrl=new AbortController();
     try{
+      // The five-language pack can be remeasured entirely offline and
+      // the verified worker handed directly to the microphone owner.
+      await pack.retest(ctrl.signal);
       const worker=await pack.open(ctrl.signal);
       const detected=await worker.decode(fixture,"auto");
       return {network:navigator.onLine,lang:detected.language,caption:!!detected.text};

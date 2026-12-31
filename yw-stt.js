@@ -741,7 +741,7 @@
     var call = continuous && typeof opts.callEnd === 'function';
     var quietGate = call && opts.sense && window.WarmthVoiceSense?.QuietGate ? new window.WarmthVoiceSense.QuietGate() : null;
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
-    var pack=opts.pack===true, device=null, utterance=0, previewAfter=0;
+    var pack=opts.pack===true, device=null, utterance=0, previewAfter=0, shortChunks=false;
     var probe=null, probeAfter=0;
     var schedule = call && opts.sense ? callJobs(signal, function (code, error) {
       fail(code, error ? rawOf(error) : '');
@@ -760,7 +760,7 @@
       return result;
     }
     function devicePreview(quiet) {
-      if(!device||device.slow||!onInterim||pending||device.busy||quiet>60||voiced*FR_MS<previewAfter)return;
+      if(!device||shortChunks||!onInterim||pending||device.busy||quiet>60||voiced*FR_MS<previewAfter)return;
       const id=utterance,start=performance.now();
       previewAfter=Infinity;
       device.decode(pcm(ring,ring.length*FR),opts.sense.listening(false),opts.terms?.()).then(result=>{
@@ -778,7 +778,7 @@
     // Resumed speech invalidates it. A brief utterance has at most one
     // extra job and never submits two copies to a remote provider.
     function atLull(quiet,len,gap) {
-      if(!device||device.slow||pending||device.busy||probe||quiet<160||gap<=220||
+      if(!device||shortChunks||pending||device.busy||probe||quiet<160||gap<=220||
          quiet>=gap||len>4200||voiced*FR_MS<probeAfter)return;
       probeAfter=voiced*FR_MS+1600;
       const language=opts.sense.listening(false);
@@ -917,6 +917,9 @@
         if (probable && (fast || (c >= need && cv >= needV))) {
           var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
           if (ring.length > back) ring = ring.slice(ring.length - back);
+          // An earlier decode can finish mid-sentence. Adapt only at onset
+          // so a moving deadline never splits the current phrase.
+          shortChunks=!!device?.slow;
           utterance++; previewAfter=device?.previewAt??2600;probeAfter=440;probe=null;
           speaking = true; internalGap=0; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
           if (keep) uKeep = Math.max(0, keep.length - ring.length);
@@ -939,10 +942,10 @@
         if (Number.isFinite(target)) gap=Math.max(180,Math.min(END_MS,target));
       }
       if (pack) atLull(quiet,len,gap);
-      const segment=pack&&!pending&&!device?.busy ? (device?.slow?2800:5100) : SPLIT_MS;
+      const segment=pack&&!pending&&!device?.busy ? (shortChunks?2800:5100) : SPLIT_MS;
       if (quiet >= gap) finish('pause');
       else if (len >= segment && quiet >= (pack?200:SPLIT_GAP)) finish('split');
-      else if (len >= (device?.slow?4600:CAP_MS)) finish('cap');
+      else if (len >= (shortChunks?4600:CAP_MS)) finish('cap');
     }
     function acceptFrame(fr) {
       if (keep) {
