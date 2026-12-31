@@ -1,6 +1,6 @@
 // Optional endpoint benchmark. Serve the very same decoded FLEURS clips as
 // tools/call-vad/dialect/evaluate-device, without any live accounts or ASR.
-// Observe the mute transition on a real receiving media element. This is
+// Observe the mute transition on the live receiving output path. This is
 // not a measurement of speaker hardware, DAC or Bluetooth latency.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -54,11 +54,11 @@ export async function exercise(page,until) {
       p.beforeFrame(x,hz);
     };
     c.syncVolume=()=>{
-      const before=c.remote.muted;
+      const before=c.outputMuted;
       volume();
       const k=p.probe;
-      if (!k||before===c.remote.muted) return;
-      k.rows.push({mute:c.remote.muted,ms:Math.round(1000*(ac.currentTime-k.start)),score:c.endpoint.quietGate.score});
+      if (!k||before===c.outputMuted) return;
+      k.rows.push({mute:c.outputMuted,ms:Math.round(1000*(ac.currentTime-k.start)),score:c.endpoint.quietGate.score});
     };
     p.testMic=async(raw,kind,vol)=>{
       const hz=16000,hop=hz/100,buffer=ac.createBuffer(1,hz*1.04,hz),audio=buffer.getChannelData(0);
@@ -107,7 +107,7 @@ export async function exercise(page,until) {
       p.packet({type:'output_audio_buffer.started',response_id:id});
       p.packet({type:'response.output_audio_transcript.delta',response_id:id,delta:"還有一段"});
     },id);
-    await until(()=>p.client.playing&&!p.client.remote.muted&&p.client.outLevel>.005);
+    await until(()=>p.client.playing&&!p.client.outputMuted&&p.client.outLevel>.005);
     await page.evaluate(({audio,kind,gain})=>p.testMic(audio,kind,gain),{audio,kind,gain});
     await page.waitForFunction(()=>p.probe.done,{},{timeout:18000});
     await until(()=>!p.client.userSpeaking&&p.ending()-p.probe.commits===p.client.unsynced.length);

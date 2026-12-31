@@ -65,3 +65,88 @@ class WarmthCapture extends AudioWorkletProcessor {
   }
 }
 registerProcessor("warmth-capture",WarmthCapture);
+
+// Remote AI audio only. Run in the same render graph as the capture clock,
+// with no additional read-ahead on the normal path. A possible interruption
+// temporarily delays playback. No samples leave the render thread.
+class WarmthAnswer extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.fifo=new Float32Array(Math.ceil(sampleRate*2));
+    this.clear();
+    this.port.onmessage=({data})=>{
+      if(this.closed)return;
+      if(data==="close"){this.clear();this.closed=true;return;}
+      if(data==="stop"){this.clear();return;}
+      if(data.op==="start"){this.clear();this.id=data.id;return;}
+      if(!this.id)return;
+      if(data==="end")this.draining=true;
+      if(data==="hold"||data==="resume") {
+        this.hold=data==="hold";
+        if(this.hold)this.update("held");
+      }
+    };
+  }
+  clear(){
+    this.fifo.fill(0);
+    this.id=this.n=this.read=this.count=this.quiet=this.since=0;
+    this.draining=this.hold=this.started=false;
+  }
+  update(type){
+    this.port.postMessage({id:this.id,type,queued:this.n,played:this.count});
+  }
+  process(inputs,outputs){
+    if(this.closed)return false;
+    const out=outputs[0][0];
+    if(!this.id)return true;
+    const x=inputs[0]?.[0],size=out.length,data=this.fifo,cap=data.length;
+    if(!this.draining){
+      if(!this.hold&&!this.n){
+        if(x)out.set(x);
+      } else {
+        // Never grow the queue, loop a syllable or play a stale answer
+        // if the page was frozen while a possibly ambiguous sound persisted.
+        if(this.hold&&this.n+size>cap) {
+          this.update("overflow");this.clear();return true;
+        }
+        for(let i=0;i<size;i++){
+          if(!this.hold&&this.n) {
+            out[i]=data[this.read];data[this.read]=0;
+            this.read=(this.read+1)%cap;this.n--;
+          }
+          data[(this.read+this.n)%cap]=x?x[i]:0;this.n++;
+        }
+      }
+    } else if(!this.hold) {
+      const n=Math.min(size,this.n);
+      for(let i=0;i<n;i++) {
+        out[i]=data[this.read];data[this.read]=0;
+        this.read=(this.read+1)%cap;
+      }
+      this.n-=n;
+    }
+    if(!this.hold) {
+      let peak=0;
+      for(let i=0;i<size;i++)peak=Math.max(peak,Math.abs(out[i]));
+      if(peak>.001)this.started=true;
+      if(this.started)this.count+=size;
+      this.quiet=peak>.0005?0:this.quiet+size;
+      // Pay back delay only in near-silence, never change voice pitch.
+      // Keep at least 100 ms of each pause and one quantum of lead-in.
+      if(!this.draining&&this.quiet>sampleRate*.1&&this.n>2*size){
+        let silent=true;
+        for(let i=0;i<2*size;i++)if(Math.abs(data[(this.read+i)%cap])>.0005){silent=false;break;}
+        if(silent){
+          for(let i=0;i<size;i++)data[(this.read+i)%cap]=0;
+          this.read=(this.read+size)%cap;this.n-=size;
+        }
+      }
+    }
+    if(this.draining&&!this.n){this.update("ended");this.clear();}
+    else if(this.n&&!this.hold&&(this.since+=size)>=sampleRate*.06){
+      this.since=0;this.update("playing");
+    }
+    return true;
+  }
+}
+registerProcessor("warmth-answer",WarmthAnswer);

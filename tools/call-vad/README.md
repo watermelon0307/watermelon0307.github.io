@@ -27,12 +27,18 @@ node tools/call-test/vad.test.mjs
 
 在 WebRTC 角色通話中，先以短暫音量、過零率、波峰因數、週期性與最近的人聲訊號做可恢復的靜音。音訊區塊長 20 ms，模型每 32 ms 更新一次，兩個時鐘會逐漸錯開。保留最近十格的音量，讓晚到的模型訊號能對應到很短的字音。這段資料不含音檔。連續的人聲證據或明確插話才可取消回覆。附和之後可以繼續說「等一下」，同一段輸入仍能轉成插話。
 
-WebSocket 路徑的語意斷句交由服務處理。自動回覆與自動中斷都關閉，由用戶端掌握回覆權。短暫停播會保留 PCM 佇列和各段已播的取樣位置，確認附和後續播，真正取消時排除停播時間。WebRTC 由供應商控制播放進度，靜音後恢復時可能略過中間的音節。
+WebSocket 路徑的語意斷句交由服務處理。自動回覆與自動中斷都關閉，由用戶端掌握回覆權。短暫停播會保留 PCM 佇列和各段已播的取樣位置，確認附和後續播，真正取消時排除停播時間。WebRTC 在已有 AudioWorklet 而且音訊環境運行時，改由同一個音訊處理緒暫存最多兩秒的角色聲音。平常直接透傳，遇到附和就從還沒播的取樣接續。只有出現低於門檻的空白段才略為收回延遲，不改變角色音高。若回覆的結束事件先於緩衝區排空，會等尾段播完才記入聊天。取消會先在本機靜音及清空，若已知音訊項目則以渲染時鐘估計播放進度，額外要求服務端修剪。估計值不含系統混音或外接裝置緩衝。舊瀏覽器仍採用媒體元素靜音，恢復時可能略過部分音節。
+
+重複的短音節可能被人聲模型當成固定背景。連續三個 32 ms 分析窗提供人聲證據後，再經過 384 ms 無人聲，重置模型的循環狀態。麥克風、訊框相位、底噪估計及語意等待維持原狀。這個重置與發言結束無關。測試分成模型內連續 120 次、80 種時間差和瀏覽器實際傳輸三項，三者使用相同一段合成語音，不代表 300 位不同的使用者。
 
 在專案根目錄使用現有 Node.js 和 Playwright 環境。第一項會把專案內同一段 160 ms 合成語音每次平移 2 ms，覆蓋兩個時鐘對齊前的 80 種相位，不需要外部服務。
 
 ```bash
+node tools/call-test/answer.test.mjs
+node tools/call-test/answer.e2e.mjs
+node tools/call-test/vad.test.mjs
 node tools/call-test/overlap.test.mjs
+RTC_FIREFOX=1 RTC_SHORT=100 node tools/call-test/webrtc.e2e.mjs
 node tools/call-test/stream.test.mjs
 node tools/call-test/socket.e2e.mjs
 RTC_FIREFOX=1 RTC_IMPAIR=1 node tools/call-test/webrtc.e2e.mjs
@@ -50,7 +56,7 @@ RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$FLEURS_AUDIO" RTC_BARGE_OFFSET=16 node tools/c
 RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$DIALOGUE_AUDIO" RTC_BARGE_DIALOGUE=1 RTC_BARGE_COUNT=40 node tools/call-test/webrtc.e2e.mjs
 ```
 
-每個測試以同一音訊時鐘排程麥克風訊號並量測播放元素第一次靜音。按 10 ms 計 RMS，找到第一個超過第 99 百分位值 9% 且在連續九格中有至少六格超過門檻的位置，再取前 80 ms 到後 800 ms。第 99 百分位值縮放為 0.09。開頭若有底噪、低頻爆音或空白，這個能量參考點就可能早於實際人聲。單獨回報早於參考點、沒量到以及 150 ms 內三種情況。分位數只計非負有效樣本，不代表實體揚聲器、耳機、藍牙或服務端取消延遲。
+每個測試以同一音訊時鐘排程麥克風訊號並量測接收端第一次套用靜音。按 10 ms 計 RMS，找到第一個超過第 99 百分位值 9% 且在連續九格中有至少六格超過門檻的位置，再取前 80 ms 到後 800 ms。第 99 百分位值縮放為 0.09。開頭若有底噪、低頻爆音或空白，這個能量參考點就可能早於實際人聲。單獨回報早於參考點、沒量到以及 150 ms 內三種情況。分位數只計非負有效樣本，不代表實體揚聲器、耳機、藍牙或服務端取消延遲。
 
 另可在本機準備 [Karol J. Piczak 的 ESC-10](https://github.com/karolpiczak/ESC-50#license) 環境音和 list.txt，每行為原始 WAV 檔名、空格、類別。僅採用該資料集 CC BY 子集，依[原作者標示](https://github.com/karolpiczak/ESC-50/blob/master/LICENSE)取得測試用素材。調整用的 64 段包括全部 sneezing 以及第一折的 dog、rain 和 clock_tick。另取第五折其餘九種聲音做獨立檢查。每輪額外有四段程式產生的非語音測試訊號。
 

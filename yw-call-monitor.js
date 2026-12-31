@@ -2541,7 +2541,7 @@
     const active=S.micOn;
     const stream=S.live?.local||S.live?.mic||S.stopListen?.stream||(active?window.YWSTT?.stream:null);
     const input=stream?.getAudioTracks?.()[0];
-    const output=(S.live?.socket?S.live.ac:S.live?.remote||S.live?.ac)||(!S.live&&cloudVoice()?player():null);
+    const output=(S.live?.sink||S.live?.remote||S.live?.ac)||(!S.live&&cloudVoice()?player():null);
     return {
       inId:S.sense?.device||"",outId:output?.sinkId||"",
       canIn:!!input&&active&&input.readyState==="live"&&S.engine!=="browser"&&(!S.live||S.live.connected),
@@ -2567,7 +2567,7 @@
           stopMic(); session.device=id;startHybridInput(x);
         }
       } else if (kind==="output"&&info.canOut) {
-        const sink=(S.live?.socket?S.live.ac:S.live?.remote||S.live?.ac)||player();
+        const sink=(S.live?.sink||S.live?.remote||S.live?.ac)||player();
         await sink.setSinkId(id);
         if(S.id!==owner || session!==S.sense) {
           sink.setSinkId("")?.catch(()=>{});return false;

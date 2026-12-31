@@ -76,6 +76,19 @@ for(let i=0;i<next;i++)exchange[i]=file.readInt16LE(offset+i*2)/32768;
 for(let i=0;i<voice.length;i++)exchange[quiet+i]=voice[i]/32768*.003;
 const last=run(exchange,24000).slice(Math.ceil(quiet/768));
 assert.ok(last.filter(v=>v>.52).length>=10);
+// The SAME short reply should not become background noise after a
+// series of isolated acknowledgements. Do not reset between clips.
+const burst=voice.slice(3190*24,3350*24);
+const repeated=new Int16Array(24000*105);
+const starts=Array.from({length:120},(_,i)=>(i*850+360+i*29%160)*24);
+for(const first of starts)repeated.set(burst,first);
+const responses=run(repeated,24000);
+const detected=starts.filter(first=>{
+  const frame=Math.floor(first/768);
+  return responses.slice(frame,frame+9).some(v=>v>=.72);
+}).length;
+console.log("Short repeated speech on one detector",detected,"/",starts.length);
+assert.ok(detected>=118);
 for(const rate of [16000,44100,48000]) {
   const silence=new Float32Array(rate);
   assert.ok(run(silence,rate).every(v=>v<.12));
@@ -91,7 +104,7 @@ assert.deepEqual(requests,["https://warmth.invalid/os/call-vad.wasm"]);
 // blocked page and a stalled worker, then swap microphone generations.
 let Worklet;
 const frames=[];
-const node={currentTime:0,sampleRate:16000,registerProcessor:(_,ctor)=>{Worklet=ctor;},
+const node={currentTime:0,sampleRate:16000,registerProcessor:(name,ctor)=>{if(name==="warmth-capture")Worklet=ctor;},
   AudioWorkletProcessor:class {constructor(){this.port={postMessage:info=>frames.push(info)};}}};
 runInNewContext(read('os/call-capture.js').toString(),node);
 const tap=new Worklet();

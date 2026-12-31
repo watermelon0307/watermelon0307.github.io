@@ -71,6 +71,80 @@
       };
     } catch { return null; }
   }
+  // A WebRTC receiver cannot pause its peer's RTP clock. Route just this
+  // call's AI track through a bounded, reversible playout gate. Older
+  // webviews retain the normal media element and native device controls.
+  function answerOutput(call,media) {
+    const ac=call.ac;
+    if(!call.tap?.node?.port||ac?.state!=="running")return null;
+    let node,source,gain,meter,bridge,timer,active,seq=0,held=false;
+    function close(){
+      active=null;clearTimeout(timer);
+      if(node) {
+        node.onprocessorerror=node.port.onmessage=null;
+        node.port.postMessage("close");node.port.close();
+      }
+      source?.disconnect();node?.disconnect();gain?.disconnect();meter?.disconnect();bridge?.disconnect();
+      closeTracks(bridge?.stream);
+    }
+    try{
+      node=new AudioWorkletNode(ac,"warmth-answer",{
+        numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:"explicit"
+      });
+      gain=ac.createGain();gain.gain.value=0;
+      source=ac.createMediaStreamSource(media);
+      meter=ac.createAnalyser();meter.fftSize=1024;meter.smoothingTimeConstant=.38;
+      const wave=new Float32Array(meter.fftSize);
+      // Firefox versions with an element-only sink picker still route to
+      // that picker. Never connect the raw stream AND the graph to output.
+      if(call.remote.setSinkId&&!ac.setSinkId)bridge=ac.createMediaStreamDestination();
+      source.connect(node).connect(gain).connect(meter).connect(bridge||ac.destination);
+      function abort(row) {
+        if(!call.closed&&row&&row===call.response){call.interrupt();call.idle();}
+      }
+      node.onprocessorerror=()=>{if(!call.closed)call.fail("device");};
+      node.port.onmessage=({data})=>{
+        if(call.closed||!active||active!==call.response||data.id!==seq)return;
+        active.playedMs=Math.floor(1000*data.played/ac.sampleRate);
+        active.queuedMs=Math.round(1000*data.queued/ac.sampleRate);
+        if(data.type==="overflow")abort(active);
+        if(data.type==="ended"&&active.draining)call.outputEnded(active);
+      };
+      return {
+        graph:true,direct:!bridge,stream:bridge?.stream||media,
+        level(){
+          meter.getFloatTimeDomainData(wave);
+          let sum=0;for(const v of wave)sum+=v*v;
+          return Math.sqrt(sum/wave.length);
+        },
+        spectrum(bins){meter.getByteFrequencyData(bins);},
+        sync(row,muted,hold) {
+          gain.gain.value=muted?0:1;
+          if(active!==row){
+            clearTimeout(timer);active=row;held=false;
+            node.port.postMessage(row?{op:"start",id:++seq}:"stop");
+          }
+          if(row&&hold!==held) {
+            held=hold;
+            if(hold)row.delayed=true;
+            node.port.postMessage(hold?"hold":"resume");
+          }
+        },
+        drain(row) {
+          if(row!==active||!row.delayed)return false;
+          if(!row.draining) {
+            row.draining=true;
+            node.port.postMessage("end");
+            // A suspended render thread must never promote an unheard
+            // response to history or block the next turn indefinitely.
+            timer=setTimeout(()=>abort(row),4000);
+          }
+          return true;
+        },
+        close
+      };
+    } catch {close();return null;}
+  }
   function supported(engine=R()?.engine()) {
     const link=engine==="socket"?window.WebSocket:window.RTCPeerConnection;
     return !!(link && window.WarmthVoiceLink && (window.AudioContext||window.webkitAudioContext) &&
@@ -265,12 +339,16 @@
       const row=this.capture;
       if(!row?.local||row.stopped||row.final)return;
       if(row.ducked&&!["feedback","noise","other","background"].includes(this.liveKind)) {
-        if(meter.voiced>=420&&meter.confirmed)this.takeFloor(row);
-        // If the first few scores rise while we wait for confirmation,
-        // avoid unmuting a sliver of the answer in the middle of a word.
-        else if(this.dip&&(action==="commit"||
-          meter.age>=300&&(meter.quiet>=100||(meter.quietGate?.score??.5)<.32)||meter.age>=1000))
-          this.restoreFloor(row,true);
+        // Actual words can interrupt on the first interim transcript.
+        // Without words a sneeze may yield a very confident half-second
+        // of apparent speech. Delay irreversible cancellation, not silence.
+        if(meter.voiced>=720&&meter.confirmed)this.takeFloor(row);
+        else if(this.dip) {
+          const awaitText=this.output?.graph&&meter.voiced>=180&&meter.confirmed;
+          if(!awaitText&&(action==="commit"||
+             meter.age>=300&&(meter.quiet>=100||(meter.quietGate?.score??.5)<.32))||meter.age>=1250)
+            this.restoreFloor(row,true);
+        }
       }
       if(!["drop","commit","split"].includes(action))return;
       const duration=meter.voiced,quiet=meter.quiet;
@@ -459,6 +537,7 @@
         this.pc.close();this.pc=null;
       }
       this.sender=this.receiver=this.ws=null;
+      this.trims?.clear();
       this.output?.close();this.output=this.player=null;
       this.remote.pause();closeTracks(this.remote.srcObject);this.remote.srcObject=null;
     }
@@ -482,8 +561,10 @@
       if (this.closed || e.track.kind!=="audio") {e.track.stop();return;}
       this.receiver=e.receiver;
       const media=e.streams?.[0]||new MediaStream([e.track]);
-      this.output?.close(); this.output=sampler(this.ac,media);
-      this.remote.srcObject=media;
+      this.output?.close();
+      this.output=answerOutput(this,media)||sampler(this.ac,media);
+      this.syncVolume();
+      this.remote.srcObject=this.output?.stream||media;
       this.play();
     }
     play() {
@@ -495,16 +576,23 @@
         this.notify(this);
       });
     }
+    get sink() {
+      return this.socket||this.output?.direct?this.ac:this.remote;
+    }
     speaker(on) {
       this.silent=!on;
       if (on) { this.blocked=false;this.play();this.ac?.resume()?.catch(()=>{}); }
       this.syncVolume();this.notify(this);
     }
     syncVolume() {
-      this.remote.muted=!!(this.silent || !this.playing || this.recover || this.dip || this.closed);
-      this.player?.mute(this.remote.muted);
-      // Only the PCM transport can pause at a sample offset. Do not
-      // restart a cancelled queue just before issuing a truncation.
+      this.outputMuted=!!(this.silent || !this.playing || this.recover || this.dip || this.closed);
+      // For direct Web Audio playback the raw muted element keeps
+      // inbound RTP running on browsers that require an attached stream.
+      this.remote.muted=this.output?.direct||this.outputMuted;
+      const active=this.playing&&!this.closed&&!this.recover?this.response:null;
+      if(this.output?.graph)this.output.sync(active,this.outputMuted,!!this.dip);
+      this.player?.mute(this.outputMuted);
+      // Do not restart a cancelled queue just before a truncation.
       if(this.player&&this.playing&&!this.closed) {
         if(this.dip)this.player.hold();
         else this.player.resume();
@@ -514,7 +602,7 @@
       if (this.closed || this.ac?.state!=="running") return;
       const now=performance.now();
       const input=(this.muted||this.recover)?0:this.input?.level()||0, out=this.output?.level()||0;
-      this.inLevel=input;this.outLevel=this.remote.muted?0:out;
+      this.inLevel=input;this.outLevel=this.outputMuted?0:out;
       // Audio onset is measured at the local renderer, never at text,
       // server response.created or opening an empty incoming media track.
       if (this.outLevel>.006 && this.measure && this.endVoice!=null) {
@@ -523,6 +611,8 @@
       }
       if (input>.018 && (this.userSpeaking||!this.playing)) this.lastInput=now;
       const row=this.capture;
+      if(this.output?.graph&&this.dip&&row?.ducked&&!this.userSpeaking&&now-this.lastSpeechAt>=420)
+        this.restoreFloor(row,true);
       if(this.socket&&this.dip&&row?.ducked&&!row.acknowledging) {
         // A long active turn lets go of the old answer even if the
         // provider hasn't transcribed it yet. A short, already stopped
@@ -530,7 +620,7 @@
         if(this.userSpeaking&&now-row.start>=720)this.takeFloor(row);
         else if(!this.userSpeaking&&now-this.lastSpeechAt>=1100)this.restoreFloor(row,true);
       }
-      // A provisional cue cannot keep the remote element muted if
+      // A provisional cue cannot keep the output muted if
       // speech is never confirmed, even in loud continuous noise.
       if(this.dip&&!this.capture?.ducked&&now-this.dippedAt>220){
         this.dip=false;this.syncVolume();
@@ -686,11 +776,20 @@
       if (this.dip && automatic) R().note("barge",this.duckMs);
       this.dip=false;this.syncVolume();
       if (!current && !speaking) return false;
-      // On semantic VAD, WebRTC truncates the conversation server-side.
-      // Manual interruption additionally clears the provider's output buffer.
+      // The provider sees the RTP queue, not a local pause. If playback
+      // was held, explicitly exclude its unheard tail from model context.
       if (!automatic) {
         if (current && !current.done) this.send({type:"response.cancel",response_id:current.id});
-        if(!this.socket)this.send({type:"output_audio_buffer.clear"});
+        if(!this.socket){
+          this.send({type:"output_audio_buffer.clear"});
+          if(current?.item&&current.delayed) {
+            const tag="yw_tail_"+current.item;
+            (this.trims??=new Map()).set(tag,current.item);
+            if(this.trims.size>16)this.trims.delete(this.trims.keys().next().value);
+            this.send({type:"conversation.item.truncate",event_id:tag,
+              item_id:current.item,content_index:0,audio_end_ms:current.playedMs||0});
+          }
+        }
       }
       if(this.socket) {
         const cut=this.player?.stop();
@@ -1045,6 +1144,11 @@
       }
       return true;
     }
+    outputEnded(row) {
+      if(this.closed||this.response!==row||row.stopped)return;
+      this.playing=false;this.lastSpeechAt=performance.now();this.syncVolume();
+      row.stopped=true;this.settleOutput(row);
+    }
     settleOutput(row) {
       if (!row?.stopped || !row.done || row.final) return;
       if (this.response===row) this.response=null;
@@ -1155,11 +1259,15 @@
         return;
       }
       if (e.type==="conversation.item.truncated" || e.type==="output_audio_buffer.cleared") {
-        if (e.response_id && this.response?.id!==e.response_id ||
-            e.item_id && this.response?.item && e.item_id!==this.response.item) return;
+        if(e.response_id&&this.response?.id!==e.response_id||
+           e.item_id&&e.item_id!==this.response?.item)return;
         this.interrupt(true);this.idle();return;
       }
       if (e.type==="error") {
+        // A provider may have already shortened or removed this item.
+        if(this.trims?.has(e.error?.event_id)){
+          this.remove(this.trims.get(e.error.event_id));this.trims.delete(e.error.event_id);return;
+        }
         const code=String(e.error?.code||"");
         if (!/response_cancel_not_active|response_cancel_already_cancelled|input_audio_buffer_empty|item_delete_invalid_item_id/.test(code))
           this.fail(/limit|quota/.test(code)?"quota":"service");
@@ -1177,6 +1285,7 @@
       const row=this.outputs.get(id);
       if (!row || row.final || this.response!==row) return;
       if (e.item_id) row.item=e.item_id;
+      else if (e.type==="response.output_item.added"&&e.item?.type==="message")row.item=e.item.id;
       switch(e.type) {
         case "response.output_audio.delta":
           if (!this.socket) return;
@@ -1192,11 +1301,12 @@
           row.text=clamp(e.transcript||row.text);
           this.caption("",row.text);this.subtitle(row);break;
         case "output_audio_buffer.started":
+          if(row.started||row.stopped)return;
           this.playing=this.measure=true;this.dip=false;row.started=true;
           this.syncVolume();this.state("speaking");break;
         case "output_audio_buffer.stopped":
-          this.playing=false;this.lastSpeechAt=performance.now();this.syncVolume();
-          row.stopped=true;this.settleOutput(row);break;
+          if(!this.output?.drain?.(row))this.outputEnded(row);
+          break;
         case "response.function_call_arguments.done":
           row.tool=true;void this.tool(e);break;
         case "response.done":

@@ -160,8 +160,8 @@ function updatePreview(score) {
   }catch{lid=null;unsupported=true;}
 }
 
-// Prolonged high input can make recurrent features insensitive to a much
-// softer next turn. Release that state once, after 512 ms without speech.
+// Repeated short replies and long, loud turns can both suppress the next
+// onset. Release recurrent state once after 384 ms of non-speech.
 // Keep the loaded model, message port, input sample clock and adaptive
 // noise floor. A short pause never flushes a pending conversational turn.
 let release=0,strongFrames=0;
@@ -185,9 +185,11 @@ function feed(samples) {
       if(!Number.isFinite(score)||score<0||score>1)throw Error();
       if(mode&YUE)updateHint(score);
       if(mode&PREVIEW)updatePreview(score);
-      // Do not repeatedly re-arm on taps or a stationary appliance.
-      strongFrames=score>=.70?Math.min(5,strongFrames+1):0;
-      if(strongFrames===5||release&&score>=.14)release=16;
+      // Three 32 ms windows can fit inside a short acknowledgement.
+      // Only arm a future reset here. This does not admit a new turn,
+      // cancel playback or shorten the semantic wait.
+      strongFrames=score>=.50?Math.min(3,strongFrames+1):0;
+      if(strongFrames===3||release&&score>=.14)release=12;
       else if (release) {
         release--;
         if (!release) resetModel();
