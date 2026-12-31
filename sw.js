@@ -362,8 +362,8 @@ const CHAT_EXTRAS = ["os/stk-plus.js", "os/pinch-view.js", "os/douyin-together.j
 // Opening an audio or video call loads these together. History photos can
 // use the album helper independently without enabling a whole call bundle.
 const CALL_VIEW = ["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
-// Only restore optional acoustic models that were actually loaded.
-const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
+// Only restore optional call modules and readings that were actually loaded.
+const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/finder/jyutping.json","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
 const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs",...CALL_VIEW,...CALL_MODELS];
 // Older installations cached the entire studio under the launcher URL.
 // Verify and refresh that URL independently of the optional editor.
@@ -748,14 +748,15 @@ const PUBLIC_COPIES = [
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
 const CALL_COPIES = [
+  ["os/finder/jyutping.json",119612,"7091e830f993388c950164f5ea8296c88129de78034aff3ddfbedf255fa246d5"],
   ["os/call-take.mjs",18377,"879652fd72287df21e5108ffdc79788a3b7774e19cc4bccc33c5c2001c2a58d0"],
   ["os/call-practice.mjs",3916,"c811aa1da738def87b8c3edabb79a5c98f168fb5be427a0a79fe6af1370a2263"],
-  ["os/call-diction.mjs",8182,"bf7b7fde03d9344537776f37a2155680c4cd0c8c857c4fbbdf43831d9f39acef"],
+  ["os/call-diction.mjs",11158,"5d1ff09867c00edc700ef113f0dd2f01440aec0bb6f1dbd4d58793352bf5f08c"],
   ["os/call-turn.mjs",3144,"2f8559f2923e8509ef5d2db2e01f1c0a1efaf25a478e0d19b1ad65a440da6df8"],
   ["os/call-turn-worker.mjs",4221,"6b3d6320ad5380afa6771d61ea47358e761f6ffb9de61ce1f91fbdf1a9f87a5e"],
   ["os/call-panel.js",73327,"4ca112aa4e91ba6ec3ce145a5ca175b8cd7d17e18cc09107eea1e12446e30c54"],
-  ["os/call-singing.js",24379,"2b471702100d6f7ece038794249d2575a344699df62c4749fef3074c07f0527e"],
-  ["os/call-score.js",18748,"1d8f7c35b8bc6fdc29bae11c070d2c1a13b532cf09927e504eeb2bddb28cd06c"],
+  ["os/call-singing.js",24551,"c261d2970da1fc65e2ee8dcc9d77ef9fca652e000f83998c9f50a24f5a0f3929"],
+  ["os/call-score.js",19367,"ef146fbb462a8811a3583c4f63c6d09a41071e76d3a7a5879693598ae3b18269"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
@@ -1505,7 +1506,7 @@ async function pinnedFile([path,size,digest], read, signal) {
   const mime=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
   if ((path.endsWith(".mjs") && !/^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(mime)) ||
       (path.endsWith(".webp") && mime!=="image/webp") || (path.endsWith(".png") && mime!=="image/png") ||
-      (path.endsWith(".json") && ((path!=="os/tutorial.json" && !ACADEMY_LESSONS.has(path)) || mime!=="application/json")) ||
+      (path.endsWith(".json") && ((path!=="os/tutorial.json" && path!=="os/finder/jyutping.json" && !ACADEMY_LESSONS.has(path)) || mime!=="application/json")) ||
       (path.endsWith(".woff2") && mime!=="font/woff2" && mime!=="application/font-woff2")) return;
   if (!file.headers.has("Content-Encoding") && file.headers.has("Content-Length") &&
       Number(file.headers.get("Content-Length"))!==size) return;

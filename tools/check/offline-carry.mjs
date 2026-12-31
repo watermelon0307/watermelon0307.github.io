@@ -180,7 +180,8 @@ assert.ok(to>=from);
 // Only the common entry points and their lazy dependencies are eligible.
 // New pages, personal data, URLs with queries and arbitrary stored files
 // are out of scope. Review additions against the offline browser trace.
-const callAssets=[
+const jyutping='os/finder/jyutping.json';
+const callAssets=[jyutping,
   'os/call-take.mjs', 'os/call-practice.mjs', 'os/call-diction.mjs', 'os/call-turn.mjs', 'os/call-turn-worker.mjs',
   'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-lid.wasm', 'os/call-end.wasm', 'os/call-pack.mjs', 'os/call-pack-worker.mjs', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
 ];
@@ -314,17 +315,21 @@ const ort=new Map([
 const callCopies=[];
 let callBytes=0;
 for (const path of callAssets) {
-  if(!ort.has(path))assert.match(path,/^os\/call-[a-z-]+\.(?:m?js|css|wasm)$/);
+  if(path!==jyutping&&!ort.has(path))assert.match(path,/^os\/call-[a-z-]+\.(?:m?js|css|wasm)$/);
   const data=await readFile(new URL(path,root));
   assert.ok(data.length>0&&data.length<=(path==='os/call-vad.wasm'?512:192)*1024,path);
   if (path.endsWith('.wasm')) assert.ok(WebAssembly.validate(data),path);
-  callBytes+=data.length;
+  // Only the dedicated Cantonese dictionary uses the lexical-data budget.
+  if(path===jyutping){
+    assert.ok(data.length<=128*1024);
+    assert.equal(JSON.parse(data).syllables.length,1869);
+  }else callBytes+=data.length;
   const hash=createHash('sha256').update(data).digest('hex');
   if(ort.has(path))assert.equal(hash,ort.get(path),path);
   callCopies.push('  '+JSON.stringify([path,data.length,hash]));
 }
 // Local overdubs, pitch practice and lyric entry share the same byte budget.
-assert(callBytes<=1280*1024 && callCopies.length<=30,'Call module budget exceeded');
+assert(callBytes<=1280*1024 && callCopies.length<=31,'Call module budget exceeded');
 const callHeader='const CALL_COPIES = [\n',callFooter=']; // call copies';
 assert.equal(coreStamped.split(callHeader).length,2);
 assert.equal(coreStamped.split(callFooter).length,2);
@@ -611,5 +616,5 @@ if(entryHtml!==document){
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+(total+wallSize+portraitSize)+' bytes');
-console.log(callCopies.length+' optional call modules, '+callBytes+' bytes');
+console.log((callCopies.length-1)+' optional call modules, '+callBytes+' bytes plus the on-demand Jyutping table');
 console.log(rows.length+' startup files, '+size+' bytes, '+version);

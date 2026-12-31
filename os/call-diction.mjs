@@ -24,14 +24,51 @@ function korean(ch) {
   const i=ch.codePointAt(0)-44032;
   return (onset[Math.floor(i/588)]+vowel[Math.floor(i/28)%21].replace("w","u").replace("y","i")+tail[i%28]).replace(/-/g,"");
 }
-const valid=/^(?:ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
+const valid=/^(?:(?:hm|m|ng|(?:gw|kw|ng|[bpmfdtnlgkhwzcsj])?(?:a(?:a?[iumnptk]|a?ng|a)?|e(?:[ikntu]|ng|o[int])?|i(?:[kmnptu]|ng)?|o(?:e(?:k|ng)?|[ikntu]|ng)?|u(?:[iknt]|ng)?|yu[nt]?))[1-6]|ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
 function latin(text) {
   return text.toLowerCase().replace(/ü/gu,"v").normalize("NFD")
     .replace(/u[\p{M}]*\u0308/gu,"v").replace(/\p{M}/gu,"")
     .replace(/[0-9]$/,"").replace(/([gkdthpb])w(?=[aeoi])/,"$1u");
 }
-let dictionary;
-function readings(){
+// Cantonese tones survive as Jyutping numbers in the score. Only
+// the local synthesizer approximates the nucleus and tone contour.
+const variants={樂:"ngok6",行:"hong4",長:"zoeng2",重:"cung4 zung6",朝:"ziu1",彈:"taan4",還:"waan4",覺:"gaau3",數:"sou2",空:"hung3",便:"pin4",轉:"zyun3",種:"zung3",為:"wai6",更:"gang3",和:"wo4"};
+export function jyutIndex(data){
+  const map=new Map();
+  if(data?.syllables?.length!==1869)throw Error("jyutping");
+  for(const [sound,glyphs] of data.syllables){
+    if(!valid.test(sound)||!/[1-6]$/.test(sound)||typeof glyphs!=="string")throw Error("jyutping");
+    const single={sounds:[sound]};
+    for(const glyph of glyphs){
+      const more=variants[glyph];
+      map.set(glyph,more?{sounds:[sound,...more.split(" ")]}:single);
+    }
+  }
+  if(map.size!==29936)throw Error("jyutping");
+  return map;
+}
+function yueSounds(sounds,chars,i){
+  const pair=chars[i-1]+chars[i],following=chars[i]+chars[i+1];
+  // A few frequent compounds. Always let the singer override.
+  const first=({音樂:"ngok6",銀行:"hong4",成長:"zoeng2",睡覺:"gaau3"})[pair]||
+    ({樂器:"ngok6",樂隊:"ngok6",行業:"hong4",重來:"cung4",重新:"cung4",重複:"cung4",長大:"zoeng2",朝早:"ziu1",彈琴:"taan4",種子:"zung2"})[following];
+  return first?[first,...sounds]:sounds;
+}
+// Tâi-lô input is already segmented. The practice synth approximates
+// nasalisation with a coda, glottal stops with a short release.
+function tai(text){
+  return latin(text).replace(/^tsh/,"ch").replace(/h$/,"t")
+    .replace(/nnt$/,"t").replace(/nn$/,"ng").replace(/oo/,"o");
+}
+let dictionary,cantonese;
+function readings(mode){
+  if(mode==="yue"){
+    return cantonese??=fetch(new URL("./finder/jyutping.json",import.meta.url),{
+      credentials:"omit",referrerPolicy:"no-referrer",mode:"same-origin",redirect:"error"
+    }).then(r=>{if(!r.ok)throw Error();return r.json();}).then(jyutIndex).catch(e=>{
+      cantonese=null;throw e;
+    });
+  }
   // The request URL is fixed. Never put user text in a request or log.
   if(!dictionary) dictionary=fetch(new URL("./finder/readings.json",import.meta.url),{
     credentials:"omit",referrerPolicy:"no-referrer"
@@ -40,16 +77,18 @@ function readings(){
   });
   return dictionary;
 }
-export async function parsePhrase(value,load=readings) {
+export async function parsePhrase(value,load=readings,mode="zh") {
   const raw=value.normalize("NFKC").trim();
   if(raw.length>256)return {error:"請縮短這一段歌詞。"};
   const parts=[],chars=Array.from(raw);
   let index;
-  if(/[\u3400-\u9fff]/u.test(raw)){
-    try {index=await load();}
+  if(/\p{Script=Han}/u.test(raw)){
+    if(mode==="nan")return {error:"台語請直接輸入台羅，音節之間用空格或連字號。"};
+    try {index=await load(mode);}
     catch {return {error:"本機讀音表尚未就緒。可先用空格分開的拼音。"};}
   }
-  const unsupported=ch=>({error:"「"+ch+"」需要改用拼音或假名。"});
+  const unsupported=ch=>({error:"「"+ch+"」"+(mode==="yue"?"請改用粵拼和 1–6 聲調數字。":
+    mode==="nan"?"請檢查台羅，音節用空格分開。":"需要改用拼音或假名。")});
   for(let i=0;i<chars.length;i++){
     const letter=chars[i],c=hiragana(letter);
     if(/^[\s.,!?、。…・·，！？~—:;\-]$/u.test(c))continue;
@@ -74,10 +113,13 @@ export async function parsePhrase(value,load=readings) {
       prev.text+=letter;
       continue;
     }else if(/[가-힣]/u.test(c)) choices=[korean(c)];
-    else if(index?.has(c)) choices=index.get(c).sounds.map(latin);
+    else if(index?.has(c)){
+      const sounds=index.get(c).sounds;
+      choices=mode==="yue"?yueSounds(sounds,chars,i):sounds.map(latin);
+    }
     else if(/\p{Script=Latin}/u.test(c)){
       while(/^[\p{Script=Latin}\p{M}\d]$/u.test(chars[i+1]||""))text+=chars[++i];
-      choices=[latin(text)];
+      choices=[mode==="nan"?tai(text):mode==="yue"&&/\d$/.test(text)?text.toLowerCase():latin(text)];
     }else return unsupported(letter);
     choices=[...new Set(choices.filter(s=>valid.test(s)))];
     if(!choices.length)return unsupported(text);
@@ -100,6 +142,7 @@ export function openDiction({owner,score,index,lane,current,apply,closed}){
     '<h2 id="wd-title">逐音配詞</h2><button type="button" data-apply disabled>填入</button></div>'+
     '<div class="wcp-body"><div class="wcp-block"><div class="wcp-stack">'+
     '<label class="wcp-line" for="wd-text">'+name+' · 從第 '+(index+1)+' 音開始<output></output></label>'+
+    '<label class="wcp-row">字音<select id="wd-lang" aria-label="配詞字音"><option value="zh">華語 · 拼音</option><option value="yue">粵語 · 粵拼</option><option value="nan">台語 · 台羅</option></select></label>'+
     '<textarea id="wd-text" rows="3" maxlength="256" autocomplete="off" autocapitalize="none" spellcheck="false" '+
     'placeholder="輸入漢字、假名、韓文或拼音"></textarea>'+
     '<small>每個音節佔一個音符，自動跳過休止。拼音用空格分開，多音字可以選讀音。</small>'+
@@ -124,7 +167,9 @@ export function openDiction({owner,score,index,lane,current,apply,closed}){
     check.checked=false;choices=[];update();
     list.replaceChildren();counter(0);
     const status=pick(".wd-hint");status.textContent="";
-    const {parts,error}=await parsePhrase(input.value);
+    const mode=pick("#wd-lang").value;
+    input.placeholder=mode==="nan"?"lí hó · Tâi-uân":mode==="yue"?"輸入漢字或粵拼，如 nei5 hou2":"輸入漢字、假名、韓文或拼音";
+    const {parts,error}=await parsePhrase(input.value,readings,mode);
     if(!active()||n!==revision)return;
     if(error){status.textContent=error;return;}
     counter(parts.length);
@@ -150,6 +195,7 @@ export function openDiction({owner,score,index,lane,current,apply,closed}){
     update();
   }
   input.oninput=preview;
+  pick("#wd-lang").onchange=preview;
   check.onchange=update;
   ok.onclick=()=>{
     if(active()&&!ok.disabled){const result=choices.slice();dismiss();apply(result);}

@@ -209,3 +209,16 @@ done
 | 3 | 780 ms | 3,375 ms |
 
 正式程式最高只開兩個執行緒。一般 GitHub Pages 頁面不符合跨來源隔離要求，上表不能視為正式站的速度或首聲延遲。
+
+### 歌唱配詞的粵拼表
+
+本機逐音配詞可選用 Unicode 16.0.0 Unihan 的 `kCantonese`。從 [Unicode 官方資料](https://www.unicode.org/Public/16.0.0/ucd/Unihan.zip) 抽出 `Unihan_Readings.txt`。壓縮檔 SHA-256 與 [輸入法的既有鎖定版本](../../ime/sources.lock.json) 相同。重建工具會先核對解壓後的來源，僅收錄 29,936 個有讀音的漢字，按 1,869 個帶調粵拼分組。輸出含原授權聲明，不含私人歌詞。字音選擇和聲調微調都在裝置上處理。
+
+```bash
+node tools/call-vad/dialect/jyutping.mjs /path/to/Unihan_Readings.txt --write
+node tools/call-vad/dialect/jyutping.mjs /path/to/Unihan_Readings.txt
+node tools/call-test/singing.test.mjs
+CALL_SONG=1 node tools/call-test/call.e2e.mjs
+```
+
+省略 `--write` 可比對已簽入的字表。字表沒有多音字詞性或全句消歧資料，另由少量手寫規則處理「音樂」和「銀行」等詞。這個表只供配詞讀音使用，不參與通話中的語言或口音推斷。

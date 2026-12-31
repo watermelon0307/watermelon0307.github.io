@@ -1,4 +1,4 @@
-/* Local humming instrument. Worker receives numbers only. There is no audio
+/* Local humming instrument. Numeric score and validated phonetic cues only. There is no audio
    input, song lookup or external model. One beat clock drives the score,
    PCM mix, syllable cues and multi-track MIDI. The same score is retained
    for edits and changes of tempo, so transposition never changes the tune. */
@@ -41,7 +41,7 @@
   }
   // Only canonical practice sounds and short phonetic tokens enter the
   // timeline and MIDI. A value of 17 follows the transposed MIDI key.
-  const pronunciation=/^(?:ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
+  const pronunciation=/^(?:(?:hm|m|ng|(?:gw|kw|ng|[bpmfdtnlgkhwzcsj])?(?:a(?:a?[iumnptk]|a?ng|a)?|e(?:[ikntu]|ng|o[int])?|i(?:[kmnptu]|ng)?|o(?:e(?:k|ng)?|[ikntu]|ng)?|u(?:[iknt]|ng)?|yu[nt]?))[1-6]|ng|n|m|(?:[bpmfdtnlgkhjqxrzcsywv]|sh|ch|zh|ts|ng|kh|th|ph|[kgbpmnhdr]y)?[aiueov]{1,3}(?:ng|[nmrlptk])?)$/;
   const symbols="·啊咿嗚欸喔啦咪呢哆唻發嗦西噠嚕哪";
   const phones=["","a","i","u","e","o","la","mi","ne","do","re","fa","so","si","ta","lu","na"];
   const fixedDo=[9,9,10,10,7,11,11,12,12,6,6,13];
@@ -175,6 +175,8 @@
     return {count,closed,change,gain:1/Math.sqrt(1+.68*sum)};
   }
   function articulate(phone) {
+    if(/[1-6]$/.test(phone))phone=phone.slice(0,-1).replace(/^hm$/,"m").replace(/^([gk])w/,"$1u")
+      .replace(/^j/,"y").replace(/yu/,"v").replace(/aa/,"a").replace(/oe|eo/,"e");
     if(!phone||phone==="n"||phone==="m"||phone==="ng")
       return {onset:"",vowel:"",tail:"",hum:!!phone};
     const [,start,core,tail]=phone.match(/^(v(?=[aiueo])|[^aiueov]*)([aiueov]+)(.*)$/);
@@ -198,6 +200,9 @@
       const legato=n.start-lastEnd<.08;
       const from=legato&&lastPitch?lastPitch:target*.975;
       lastEnd=n.start+n.dur;
+      // Small expressive bends centred on the composed pitch. Tone
+      // digits are phonetic cues only and never change the MIDI note.
+      const bend=({2:.022,4:-.017,5:.014})[n.phone?.at(-1)]||0;
       const shape=articulate(n.phone);
       const tract=!pad&&resonances(from,target,color,channel,shape.vowel);
       const entry=shape.lead&&resonances(from,target,color,channel,shape.lead);
@@ -223,6 +228,7 @@
         } else {
           if (t<glide) f=from+(target-from)*fade(t/glide);
           f*=1+extent*fade((t-.041)/.168)*Math.sin(tau*speed*t+motion);
+          if(bend)f*=1+bend*(fade(x)*1.6-1);
           phase+=tau*f/rate;
           const s=Math.sin(phase),c=2*Math.cos(phase);
           const open=shape.hum?0:n.phone?fade((t-edge*.56)/(edge?.037:.022))*fade((1-x)*(shape.tail?4:8)):

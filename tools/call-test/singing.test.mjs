@@ -253,7 +253,37 @@ assert.throws(()=>partTest("invalid"),/ensemble/);
 console.log("✓ Four-bar ensemble, active singer changes, individual timbres and numbered MIDI parts.");
 
 {
-  const {parsePhrase}=await import("../../os/call-diction.mjs");
+  const {parsePhrase,jyutIndex}=await import("../../os/call-diction.mjs");
+  const raw=JSON.parse(readFileSync(new URL("../../os/finder/jyutping.json",import.meta.url)));
+  const yue=jyutIndex(raw);
+  assert.equal(yue.size,29936);
+  assert.throws(()=>jyutIndex({syllables:[]}),/jyutping/);
+  const read=(s,mode="yue")=>parsePhrase(s,()=>yue,mode);
+  const local=await read("星光音樂鍾意唔 m4 ngo5 粵語 月");
+  assert.deepEqual(local.parts.map(x=>x.choices[0]),["sing1","gwong1","jam1","ngok6","zung1","ji3","m4","m4","ngo5","jyut6","jyu5","jyut6"]);
+  assert.deepEqual(local.parts[3].choices,["ngok6","lok6"]);
+  assert.equal((await read("快樂")).parts[1].choices[0],"lok6");
+  assert.equal((await read("銀行")).parts[1].choices[0],"hong4");
+  assert.ok((await read("sik9")).error);
+  assert.ok((await read("關","nan")).error);
+  const roman=await read("lí hó · Tâi-uân tsia̍h-pá--buē","nan");
+  assert.deepEqual(roman.parts.map(x=>x.choices[0]),["li","ho","tai","uan","tsiat","pa","bue"]);
+  const draft=JSON.parse(JSON.stringify(normal.score));
+  assert.equal(S.edit(draft,0,0,"phrase",local.parts.map(x=>x.choices[0])),true);
+  const first=render(base,draft);
+  assert.equal(first.timeline.events[1].cue,"gwong1");
+  for(const word of ["gwong1","ngok6","m4","jyu5","jyut6"])assert.ok(Buffer.from(first.midi).includes(Buffer.from(word)));
+  const shifted=JSON.parse(JSON.stringify(draft));
+  shifted.notes[0].readings[0]="sing2";
+  const variant=render(base,shifted);
+  assert.notDeepEqual(variant.wav,first.wav);
+  assert.equal(variant.timeline.total,first.timeline.total);
+  for(const b of ["<i>2","001","lee8","m0","ng0","ng99","p.1","0","apple4"]){
+    assert.equal(S.edit(draft,0,0,"phrase",[b]),false);
+    shifted.notes[0].readings[0]=b;
+    assert.throws(()=>render(base,shifted),/reading/);
+  }
+  console.log("✓ Cantonese characters, alternative readings, manual Jyutping, Tâi-lô, tone bends, elapsed beats and MIDI.");
   const {makeIndex}=await import("../../os/finder/pinyin.mjs");
   const index=makeIndex(JSON.parse(readFileSync(new URL("../../os/finder/readings.json",import.meta.url))));
   let requests=0;

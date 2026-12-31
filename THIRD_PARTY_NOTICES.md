@@ -257,7 +257,7 @@ SOFTWARE.
 | `zh.bin`（拼音、注音詞庫） | fxsjy/jieba `dict.txt`、`dict.txt.big`（v0.42.1） | MIT | `os/ime/data/LICENSE-jieba.txt` |
 | | mozillazg/pinyin-data `pinyin.txt`（v0.15.0） | MIT | `os/ime/data/LICENSE-pinyin-data.txt` |
 | | mozillazg/phrase-pinyin-data `pinyin.txt`（v0.18.0；沒有用混了 CC-CEDICT 的 `large_pinyin.txt`） | MIT | `os/ime/data/LICENSE-phrase-pinyin-data.txt` |
-| | Unicode Unihan `Unihan_Readings.txt`（16.0.0） | Unicode License v3 | `os/ime/data/LICENSE-unicode.txt` |
+| | Unicode Unihan `Unihan_Readings.txt`（16.0.0，含通話配詞 `os/finder/jyutping.json` 的 kCantonese 讀音） | Unicode License v3 | `os/ime/data/LICENSE-unicode.txt` |
 | | BYVoid/OpenCC 字典（npm `opencc-data` 1.4.2） | Apache-2.0 | `os/ime/data/LICENSE-opencc.txt` |
 | `zh-bi.bin`（拼音、注音的上下文詞組：詞與詞的搭配分數） | zake7749/Gossiping-Chinese-Corpus `Gossiping-QA-Dataset-2_0.csv`（commit 65b7e36；PTT 八卦板的標題與推文，約 77 萬組） | Apache-2.0（語料專案自己標示的授權） | `os/ime/data/LICENSE-ptt-gossiping.txt` |
 | | Tatoeba 中文例句（tatoeba.org 及其貢獻者；經 OPUS-Tatoeba v2023-04-12 `mono/cmn.txt.gz` 取得，約 7.7 萬句） | CC BY 2.0 FR | `os/ime/data/LICENSE-tatoeba.txt` |
