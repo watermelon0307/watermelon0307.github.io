@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11049-voice";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11052-voice";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -775,7 +775,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",9939,"e58d98e7d0941b731c5c2d7da43403322b3df63266b7e98ca35d180986d7f32b"],
   ["os/call-webrtc.js",59772,"54be8da43d8aa3a64a3deca9d5cb61c1ff39b1635f9bb36cf93158174ffbd4a4"]
 ]; // call copies
-const STARTUP_VERSION = "2026-12-31-v11049-voice";
+const STARTUP_VERSION = "2026-12-31-v11052-voice";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -896,7 +896,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102969,"59f63cd06f0e5c5727eeffe92ba11bcee8805bb142d29f143cc4697934c966ea"];
+const ENTRY_DOCUMENT = ["index.html",102969,"7b431f970107d6b9557577a11ce4f30f93b9e65979015c16d5022ba2e2169e76"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -977,7 +977,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3623617,"d51db44200e00d503005cd84e46f4cc359608d16bee93d0b8050a7b0d06de9db"],
+  ["index.app.js",3641558,"cf3db50aaca6fbac3e63bc498f72a1492a4572c5adde8741e85b9436f675a8f6"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",412529,"57d58cd0e2d7473fb148ab5ab24507dbee3a9ec48eb9aa42cb68f3feeb2f3b70"],
   ["os/Main.dc.html",483250,"b5fd0a04dc02e1804c3de282d8bb979447630400e1fcc5f4647c73a3c8e2b8c4"],
