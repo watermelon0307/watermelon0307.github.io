@@ -50,8 +50,17 @@
   const stripCtrl = (t) => String(t || "").replace(/\[\[(?!\s*(?:zh(?![a-z])|中文|字幕))[^\]]*\]\]/gi, "");
   // 給人看的字：控制標記、語氣標記、括號動作、表情符號都拿掉
   const clean = (t) => (T ? T.caption(t) : stripAll(t).replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")).replace(/[ \t]+/g, " ").replace(/ +([，。！？、…；：～」』）])/g, "$1").trim();
-  // 把句子接成一行字幕：前一句沒有標點收尾（模型用換行分句）就補一個空格，英文單字之間也補
-  const glue = (a, b) => (!a ? b : a + (/[。！？!?，、…；;：:~～」』”）)\s]$/.test(a) ? (/[,.!?]$/.test(a) && /^[A-Za-z0-9]/.test(b) ? " " : "") : " ") + b);
+  // Caption and interruption history share the same spacing. Keep CJK
+  // and Southeast Asian word boundaries tight. Latin, Cyrillic, Hangul
+  // and Arabic need spaces even when they don't start with an ASCII letter.
+  const unspaced=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Khmer}\p{Script=Lao}\p{Script=Myanmar}]/u;
+  function glue(a,b) {
+    if (!a||!b) return a||b||"";
+    const tight=/[。！？，、；：～」』）\s]$/u.test(a)||/^[\s，。！？、…；：,.:;!?」』”）)]/u.test(b)||
+      unspaced.test(String.fromCodePoint(b.codePointAt(0)))&&
+      (unspaced.test(a.slice(-2))||/[.,!?;:~…”)ー]$/u.test(a));
+    return a+(tight?"":" ")+b;
+  }
   const join = (a, b) => (T ? T.joinSaid(a, b) : !a ? b : !b ? a : a.replace(/[，,。.\s]+$/, "") + "，" + b);
   const hint = (code) => { try { if (window.YWVoiceHint) return window.YWVoiceHint(code); } catch { /* 略過 */ } return { title: "麥克風沒有開成功", body: "可以先用打字跟 TA 說話。" }; };
 
@@ -877,6 +886,24 @@
   const soundText = (t) => { if (!nat()) return t; const m = /^((?:\[[^\]]*\]|\([^)]*\)|\s)*)([\s\S]*)$/.exec(String(t || "")); return m && /[^嗯唔哈啊咳噠啦—…、，。！？\s]/.test(m[2]) ? m[1] + "嗯——嗯……" : t; };
 
   // ---------- 分句：邊收字邊切，第一句盡量早點出來 ----------
+  // A length limit requests a phrase break, not a UTF-16 slice. At a
+  // packet edge the next character may still be part of the same word.
+  // Spaced languages can wait for a space. Consult the browser dictionary
+  // only for long, unpunctuated runs that need word segmentation.
+  let wordBreaks;
+  function phraseEdge(text,end,lim) {
+    if(end>=lim)return false;
+    const after=text.slice(end,end+2);
+    if(/^[\p{M}\u200d]/u.test(after)||text[end-1]==="\u200d")return false;
+    if(/\s/u.test(text[end-1])||/^\s/u.test(after))return true;
+    if(!unspaced.test(String.fromCodePoint(text.codePointAt(end))))return false;
+    if(wordBreaks===undefined){
+      try { wordBreaks=new Intl.Segmenter(undefined,{granularity:"word"}); }
+      catch { wordBreaks=null; }
+    }
+    if(!wordBreaks)return /[\u3041-\u30ff\u3400-\u9fff]/u.test(text[end]);
+    return wordBreaks.segment(text.slice(0,lim)).containing(end)?.index===end;
+  }
   function splitter(onSeg) {
     let buf="", n=0, timer=0, pending=false, closed=false;
     const round=S.turnNo, settings=S.tone?.settings, first=settings?.first||5, max=settings?.max||44;
@@ -913,7 +940,7 @@
           if (!hard && !soft && c!=="." && i+1<max) continue;
           if (/[\ud800-\udbff]/.test(c)) continue;
           if(c===":" && /(?:^|\s)https?$/i.test(buf.slice(Math.max(0,i-6),i))) continue;
-          const number=/[,:：.]/.test(c) && /\p{N}/u.test(last) && (!next ? !final : /\p{N}/u.test(next));
+          const number=/[,，،:：.]/.test(c) && /\p{N}/u.test(last) && (!next ? !final : /\p{N}/u.test(next));
           if (number) { if (!next) pending=true; continue; }
           // A model can pause after a period or deliver the closing
           // quote separately. Allow a little more time for another
@@ -923,7 +950,7 @@
             (!next || /\s/.test(next) || CLOSE.includes(next)) &&
             !/(?:^|\s)(?:Mr|Mrs|Dr|Prof|Ms|St|Sr|Jr|vs|e\.g|i\.e|etc|(?:[a-z]\.)*[a-z]|(?:https?:\/\/|www\.)\S+|\S+@\S+)$/i.test(buf.slice(0,i));
           if (c==="." && !next && !final && !period) { pending=true; break; }
-          if (!hard && !soft && !period && /[\dA-Za-z.]/.test(c) && (!next?!final:/[\dA-Za-z.,:]/.test(next))) continue;
+          if (!hard && !soft && !period && (c==="."||!phraseEdge(buf,i+1,lim))) continue;
           const len=Array.from(core(clean(buf.slice(0,i+1)))).length;
           if (!hard && !period && !(soft && len>=(n===0?first:26)) && len<max) continue;
           let j=i+1;

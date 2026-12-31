@@ -2,7 +2,7 @@
 // Run the same file against a baseline checkout via CALL_RHYTHM_BASELINE=1.
 import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
-const {base,browser,context,page,srv}=await localBrowser(undefined,[],{serve(req,res,path){
+const {base,browser,context,page,srv}=await localBrowser(undefined,[],{firefoxLoopback:process.env.RTC_FIREFOX==="1",serve(req,res,path){
   if(path!=='test')return;
   res.writeHead(200,{'content-type':'text/html;charset=UTF-8'}).end('<div class="call"><div class="subs"></div></div>');
   return true;
@@ -246,6 +246,46 @@ try {
     assert.deepEqual(edges.map(x=>x.early),["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","","","","Have a nice day.”","It is 1.25 metres.","Visit example.org today."]);
     assert.deepEqual(edges.slice(4,7).map(x=>x.full),["Hello Dr.","It is 1.","See https://test."]);
     for(const edge of edges)if(edge.early)assert.equal(edge.full,edge.early);
+    const text=await page.evaluate(async()=>{
+      const C=YWCall;
+      const cases=["Vraiment? Ça marche!","안녕하세요! 괜찮으세요?","聽到了嗎？聽到了。","الطقس جميل؟ نعم!"];
+      const actual=[];
+      C.toggleMic(p.x);
+      try {
+        for(const d of cases) {
+          p.respond=()=>new Response('data: '+JSON.stringify({d})+'\n\ndata: {"done":1}\n\n',
+            {headers:{"content-type":"text/event-stream"}});
+          p.say("你覺得呢？");await p.until(()=>p.live);
+          const first=p.live;
+          first.onend?.();
+          await p.until(()=>p.live&&p.live!==first);
+          actual.push(p.line);
+          C.interrupt();
+        }
+        return {cases,actual};
+      } finally {C.stop();p.respond=null;}
+    });
+    assert.deepEqual(text.actual,text.cases);
+    const spokenWords=await page.evaluate(()=>{
+      // One UTF-16 unit per packet, including a base/combining mark and
+      // the two halves of a supplementary character in separate packets.
+      const words=["élève","improvisación","Bäckerei","confiance","naïveté","e\u0301le\u0300ve",
+        "приветствие","한국어로","كِتاب","हिन्दी","\u{10400}\u{10401}\u{10402}","we’ll","d'accord","8:30","3,205.75"];
+      const failures=[];
+      for(const word of words)for(const lead of [41,42,43]){
+        const parts=[],out=YWCall.splitter(t=>parts.push(t));
+        const phrase="a".repeat(lead)+" "+word+" next time.";
+        for(let i=0;i<phrase.length;i++)out.feed(phrase[i]);
+        out.end();
+        if(!parts.some(t=>t.includes(word)))failures.push({word,lead,parts});
+      }
+      const parts=[],stream=YWCall.splitter(t=>parts.push(t));
+      stream.feed("日本語の文には空白がない場合もあります".repeat(8));
+      const noSpaces=parts.length;stream.end();
+      return {failures,noSpaces};
+    });
+    assert.deepEqual(spokenWords.failures,[]);
+    assert.ok(spokenWords.noSpaces>=2,"still stream continuous Japanese");
     console.log('✓ Preserve pauses, merge a continuation, cut off unheard words, ignore stale results and protect numeric boundaries');
   }
   assert.deepEqual(errors,[]);
