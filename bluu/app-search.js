@@ -201,6 +201,19 @@ const BluuFind=window.BluuFind=(()=>{
   const a=[],t=clean(q),draft=quickDraft(q),how=window.BluuGuide?.intent(q);
   if(how)a.push(result('操作說明','vHelp',how[0],how[1],()=>runAction(how[2])));
   if(how?.[2]==='vwGuideRead:ai')return a;
+  const direct=window.BluuButler?.shortcut(q);
+  if(direct&&!BluuSpace.privateView()){
+     if(direct==='trResumeHere'){
+       if(enabled('trip')&&J.hasParkedTrip?.())a.push(result('快捷操作','plane','繼續旅行草稿','接著填寫暫放的旅行',()=>runAction(direct)))
+     }else if(BluuApps.allowed('agenda')){
+       const single=direct==='dyOne';
+       a.push(result('快捷操作',single?'cal':'check',single?'一次一件':'今天做過的事',
+         single?'從今天的安排挑一件':'查看已勾選的日常事項',()=>runAction(direct)))
+     }
+  }
+  // A request to resume a trip is never a destination, including when
+  // no draft is available or when the application is hidden.
+  if(direct==='trResumeHere')return a;
   if(draft)a.push(result('快捷草稿',draft.icon,draft.title,draft.detail,()=>draft.open()));
   const m=t.match(/^(?:剛剛)?(?:喝了?|飲水|喝水|水)\s*(\d{1,4})\s*(?:ml|毫升|cc|ml的水)?\s*水?$/i);
   if(m&&Number(m[1])>0&&Number(m[1])<=3000&&!Health.hidden('water'))a.push(result('快捷草稿','drop','飲水 · '+m[1]+' mL','先確認時間與容量，再儲存',()=>ACTS.cup(m[1])));

@@ -27,12 +27,15 @@ const BluuGuide=window.BluuGuide=(()=>{
    [['管理應用','dsManage'],['模組管理','spaceModules'],['健康工具','modules']]],
   ['ai','AI 連不上','s_think','檢查餘溫設定','連接 連線 模型 帳號 登入 網路 離線 AI 重試 語音 安排行程 無法使用',
    ['從餘溫開啟 Bluu.','檢查帳號與 AI 模型設定','回到原工具，重新確認模型','看過內容與費用提示再送出'],[]],
-  ['trip','用 AI 安排行程','s_walk','先看草稿，再加入手帳','旅行 行李 海外 行程規劃 旅遊 交通 旅遊規劃 AI',
-   ['試試「下個月三號去京都住三晚」','核對日期和人數','確認送給 AI 的內容','核對草稿與預約再加入手帳'],
+  ['trip','用 AI 安排行程','s_walk','先看草稿，再加入手帳','旅行 行李 海外 行程規劃 旅遊 交通 旅遊規劃 AI 旅行草稿 暫放 手動帶入',
+   ['試試「下個月三號去京都住三晚」','核對日期和人數','暫放後可回旅行頁繼續','離開布嚕後清除暫放草稿','確認送給 AI 的內容','核對草稿與預約再加入手帳'],
    [['安排行程','trNewAI','tripAI'],['旅行手帳','go:travel','travel'],['連線說明','vwGuideRead:ai']],'travel'],
   ['house','陪布嚕玩','s_hop','鏡頭、互動與換裝','狗狗 3D 摸摸 旋轉 互動 服裝 衣服 換裝 小屋 暫停 攝影 放大',
    ['滑動畫面空白處轉動鏡頭','雙指捏合調整遠近','點耳朵、臉頰或小爪試試','想看全景時，點「沉浸」'],
    [['進入小屋','go:house','house'],['衣帽間','go:collection:closet','closet'],['布嚕圖鑑','go:collection','collect']],'house'],
+  ['one','今天先做一件','s_sit','記待辦、改期與回顧','一次一件 今天完成 生活待辦 今日安排 先做一件 回顧待辦 子任務',
+   ['從「今日安排」選日期','輸入「下午三點取包裹」','核對時間後按加號','有多項待辦可選「一次一件」','完成後勾選，也能取消'],
+   [['今日事項','dyBrief','agenda'],['一次一件','dyOne','agenda'],['今天做過的事','dyDone','agenda']],'agenda'],
   ['day','補記之前的生活','s_water','選日期與紀錄類別','補登 健康 飲水 補記 歷史 日誌 上週 昨天 時間軸',
    ['在健康中心點選日期','選要補記的工具','核對時間與內容再儲存','用藥只確認實際服用情況'],
    [['健康中心','go:health','health'],['日記','go:library','library']],'health'],
@@ -90,7 +93,7 @@ const BluuGuide=window.BluuGuide=(()=>{
  ];
  const groups=[
   ['上手','start find week desk tools ai link'],
-  ['生活','day clinic kitchen plant tray clothes review'],
+  ['生活','one day clinic kitchen plant tray clothes review'],
   ['玩樂','house look play film album atlas trip'],
   ['設定','notify rules display save compact private camera']
  ].map(([title,keys])=>[title,keys.split(' ')]);
@@ -114,7 +117,7 @@ const BluuGuide=window.BluuGuide=(()=>{
    };
    return list.map(t=>[t,rank(t)]).filter(([,n])=>n>=0).sort((a,b)=>a[1]-b[1]).map(([t])=>t)
  };
- const visible=x=>(!x[7]||BluuApps.allowed(x[7]))&&(x[0]!=='week'||BluuApps.allowed('ask'));
+ const visible=x=>(x[0]!=='one'||!BluuSpace.privateView()&&BluuApps.allowed('lists'))&&(!x[7]||BluuApps.allowed(x[7]))&&(x[0]!=='week'||BluuApps.allowed('ask'));
  const topics=()=>desk().filter(visible);
  const readQuery=q=>q.replace(/^(?:請問|請|教我|布嚕|幫我)\s*/,'').replace(/^(?:(?:請)?問一下|使用指南|操作說明|怎麼|如何|在哪裡|教學)\s*(?:找到|找|開啟|看|用|使用|進入|設定)?/,'');
  const get=k=>topics().find(t=>t[0]===k);
@@ -141,7 +144,7 @@ const BluuGuide=window.BluuGuide=(()=>{
  ACTS.vwGuide=()=>{
   const lessons=new Set(topics().map(t=>t[0]));
   const o={title:'使用指南',group:0,query:'',body:()=>h`<div class="vwGuide">
-    <div class="vwWelcome"><div><small>BLUU LIFE · 2.1</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
+    <div class="vwWelcome"><div><small>BLUU LIFE · 2.2</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
     <label class="vwLearnFind">${ic('search')}<input type="search" enterkeyhint="search" aria-label="搜尋操作說明" placeholder="搜尋操作說明" value="${o.query}" maxlength="48" autocomplete="off" autocapitalize="none"></label>
     <div class="vwLearnGroups" role="group" aria-label="指南分類"${BluuKit.attr('hidden',!!o.query.trim())}>
      ${groups.map(([title,keys],i)=>keys.some(k=>lessons.has(k))?h`<button type="button" data-guide="${i}" aria-pressed="${i===o.group}">${title}</button>`:'')}

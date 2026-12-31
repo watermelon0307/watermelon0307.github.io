@@ -159,6 +159,7 @@ const BluuDay=window.BluuDay=(()=>{
  }
  function update(){
    if(Sheet.top()?.dyView){Sheet.refresh();fillPhotos()}
+   else if(Sheet.top()?.weekView)Sheet.refresh()
    UI.render()
  }
  function remove(id){
@@ -278,12 +279,24 @@ const BluuDay=window.BluuDay=(()=>{
    const until=el.form.elements.until;if(!until)return;
    until.disabled=v==='once';until.closest('label').hidden=until.disabled
  };
+ function blank(k,d){
+    const now=Date.now();
+    return {kind:k,id:uid('dl'),n:'',d,time:'',note:'',created:now,updated:now,repeat:'once',until:'',photo:'',remind:false}
+ }
+ // Same validator, single transaction and undo as the full task editor.
+ function quickTask({n,d,time}){
+   assert(enabled('lists')&&!S.privateView()&&T.date(d)&&(!time||T.time(time)),'請重新選擇日期');
+   const base=blank('lists',d),name=text(ensure(n),120);
+   assert(name&&n.length<=120,'請填入待辦');
+   const fields=types.get('lists').read({},null,base);
+   return record(base,{...fields,n:name,time:time||''},{create:true,toast:'已加入待辦 · '+dayName(d)})
+ }
  function edit(k,id='',draft={},options={}){
    const def=types.get(k);
    if(!def||!enabled(k))return toast('這個應用已停用');
    const old=id?get(id):null;if(id&&old?.kind!==k)return toast('已沒有這筆紀錄');
    if(!draft||typeof draft!=='object')draft={};
-   const now=Date.now(),base={kind:k,id:uid('dl'),n:'',d:BluuRecords.entryDate()||today(),time:'',note:'',created:now,updated:now,repeat:'once',until:'',photo:'',remind:false};
+   const base=blank(k,BluuRecords.entryDate()||today());
    const x=old?(options.prepare?{...old,...options.prepare(old)}:old):{...base,...def.initial?.(),...draft,id:base.id,kind:k};
    const dialog=form((old?'編輯':'新增')+title(k),o=>h`<div class="dyForm">
      ${options.notice?quiet(options.notice):''}
@@ -452,5 +465,5 @@ const BluuDay=window.BluuDay=(()=>{
  function reset(){views.clear()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&UI.tab!=='days')reset()});
  addEventListener('bluu:covered',reset);
- return {types,pages,define,page,mount,art,quick,enabled,valid,app,route,title,linkId,words,clip,text,lines,dayName,assert,fail,recurrence,dateSort,recent,all,get,index,range,permitted,onDay,history,event,evtKey,record,mark,increment,update,occurs,when,previous,onMonth,done,planned,next,todayList,edit,view,item,fields,empty,nav,shell,state,choose,filter,list,limited,findText,redraw,reset}
+ return {types,pages,define,page,mount,art,quick,enabled,valid,app,route,title,linkId,words,clip,text,lines,dayName,assert,fail,recurrence,dateSort,recent,all,get,index,range,permitted,onDay,history,event,evtKey,record,mark,increment,update,occurs,when,previous,onMonth,done,planned,next,todayList,quickTask,edit,view,item,fields,empty,nav,shell,state,choose,filter,list,limited,findText,redraw,reset}
 })();

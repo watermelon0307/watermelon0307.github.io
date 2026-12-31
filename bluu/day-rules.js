@@ -526,7 +526,7 @@ const BluuLoop=window.BluuLoop=(()=>{
         <button class="lpView" data-a="daRun:${r.id}" aria-label="${'預覽'+r.name}">${img(r.pic)}
          <span><b>${r.name}</b><small>${x.on?status(r,x,d,t,rules,seen):r.desc}</small></span>
         </button>
-        <button class="lpOpen" data-a="lpEdit:${r.id}" aria-label="${r.name}設定，${badge(r,x)}" data-on="${x.on}">
+        <button class="lpOpen" data-a="lpEdit:${r.id}" aria-label="${r.name}設定，${badge(r,x)}" data-on="${String(x.on)}">
           ${x.on?h`<span class="lpTime"><b>${x.time}</b><small>${cycle(x)}</small></span>`:h`<span>未開啟</span>`}${ic('tune')}
         </button>
        </article>`)}</div>

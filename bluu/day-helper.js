@@ -73,6 +73,43 @@ const BluuButler=window.BluuButler=(()=>{
    return {time,end,rest:before+(end?tail.slice(b[0].length):tail),rawEnd:end?b[0]:''}
  }
  const parseTime=s=>span(strip(s)).time;
+ // The day drawer accepts a leading date and/or clock only. Never treat
+ // numbers in the middle of a title as times. Keep the user's typography.
+ const quickDate=/^(?:(?:(?:[12]\d{3}[-/.年]\d{1,2}[-/.月]|\d{1,2}[月/])\d{1,2})(?:[日號]|(?!\d))|(?:下下|上|下|本|這)?(?:星期|週|周|禮拜)[一二三四五六日天]|大?[前後]天|今天|今日|明天|明日|昨天|昨日)/;
+ // 一點 2 份便當 names a quantity. Only consume separated numbers
+ // when the following 分 makes the minute unambiguous.
+ const minuteWord=String.raw`一刻|三刻|半|${digits}(?=\s*分(?!鐘))|(?<!\s)(?:\d{2}|[零〇一二兩三四五六七八九十]{2,3})(?![\d個份本件顆包杯張位人次分])`;
+ const quickSource=String.raw`(${parts})?\s*(${digits})\s*(?:[點時](?:\s*(${minuteWord})(?:\s*分(?!鐘))?)?|:\s*(\d{2})(?!\d))`;
+ const quickClock=new RegExp(String.raw`^${quickSource}`);
+ const quickEnd=new RegExp(String.raw`^\s*(?:到|至|~|～|—|–|-)\s*${quickSource}`);
+ function slot(value,selected){
+    const original=String(value||'').trim();
+    const plain={d:selected,time:'',end:'',n:original};
+    if(!original)return plain;
+    const line=original.replace(/[０-９：／－．]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
+    const date=line.match(quickDate)?.[0]||'';
+    const when=date||line.match(/^(?:今晚|明早|明晚)/)?.[0]||'';
+    const d=when?dateOf(when):selected;
+    if(!d)return {...plain,error:'請確認日期'};
+    let body=line.slice(date.length).trimStart();
+    const m=body.match(quickClock);
+    let time='',end='';
+    if(m){
+       // Ambiguous nouns like 三點水 and 一點心意 are titles.
+       const rest=body.slice(m[0].length);
+       if(!m[1]&&!m[3]&&!m[4]&&!/^\d/.test(m[2])&&rest&&(!date||/^(水|心意|點)/.test(rest))&&!/^[,，、\s至到~～—–-]/.test(rest))return {...plain,d,n:original.slice(line.length-body.length)};
+       time=minuteOf(m.slice(1));
+       if(!time)return {...plain,error:'請確認時間'};
+       const b=rest.match(quickEnd);
+       if(b){
+         end=minuteOf(b.slice(1),time);
+         if(!end||end<=time)return {...plain,error:'請確認起迄時間'}
+       }
+       body=rest.slice(b?.[0].length||0).trimStart()
+    }
+    if(date||time)body=body.replace(/^[,，、]\s*/,'');
+    return {d,time,end,n:original.slice(line.length-body.length)}
+ }
  function taskDraft(s){
     s=strip(s);
     if(/服藥|吃藥|用藥|藥量|劑量|處方|藥物|訂票|付款|轉帳|匯款|預約掛號/.test(s))return;
@@ -302,11 +339,32 @@ const BluuButler=window.BluuButler=(()=>{
         link('storage','讀取標籤','hmReader')]);
     return emit(chosen.n,A.description(chosen),results.slice(0,4).map(x=>[x.n,x.act]))
  }
+ function shortcut(text){
+    const s=lc(text);
+    if(s.length>48)return '';
+    if(/^(?:幫我|請|我|想|打開|繼續|接續|恢復|找|查看|暫放|上次|的)*(?:旅[行遊]|行程)草稿$/.test(s))return 'trResumeHere';
+    const one=/^(?:布嚕|請|先|我|幫我|今天|想|只|現在|要|可以|給我|能不能)*(?:一次一件|(?:挑|選|做|看|找|推薦)(?:出)?一件)(?:小事|事情|事|待辦|任務)?(?:來做)?(?:就好)?[吧嗎]?$/.test(s);
+    const recap=/今天|回顧|哪些|什麼|哪幾|幾件/.test(s)&&/^(?:我|今天|請|幫我|布嚕|回顧|看看|有|已經|都|剛剛|目前)*(?:做完|做過|完成|做好)(?:了|的|哪些|哪幾|幾件|什麼|事|小事|安排|任務|待辦|呢|嗎)*$/.test(s);
+    return one?'dyOne':recap?'dyDone':''
+ }
  function intent(raw){
     const q=strip(raw),s=lc(q);
     if(!s)return;
     if(!enabled('ask'))return unavailable();
     const launch=launcher(s);if(launch)return launch;
+    // The reply is just a door into the authorized live list. Do not
+    // copy titles, task counts, dates or private details into the chat log.
+    const quick=shortcut(s);
+    if(quick==='trResumeHere'){
+      const blocked=guard('travel');if(blocked)return blocked;
+      return BluuJournal.hasParkedTrip?.()?emit('旅行草稿','接著填上次的旅行資料。',[['繼續填寫',quick]]):
+         emit('旅行草稿','此分頁沒有暫放的旅行。',[link('travel','旅行手帳')])
+    }
+    if(quick){
+      const blocked=guard('agenda');if(blocked)return blocked;
+      return quick==='dyOne'?emit('一次一件','從今天的安排裡挑一件。',[['看一件','dyOne'],['全部安排','dyBrief']]):
+        emit('今天做過的事','回顧今天勾選的日常事項。',[['看完成項目','dyDone'],['全部安排','dyBrief']])
+    }
     if(/^(?:請|幫我|我想|我要|布嚕|麻煩|替我|可以)*(?:(?:安排|規劃|排|整理)(?:一下|好)?(?:這|本|下)(?:週|周|星期|禮拜)(?:的)?(?:生活|作息|日程|日常|家務|休息|待辦)(?:計畫|安排|規劃)?|(?:這|本|下)(?:週|周|星期|禮拜)(?:的)?生活(?:安排|提案|計畫|規劃))(?:好嗎|一下|吧)?$/.test(s)){
        const stop=guard('agenda');if(stop)return stop;
        const from=T.shift(monday(),/下(?:週|周|星期|禮拜)/.test(s)?7:0),plan=BluuWeek.proposal(from);
@@ -399,7 +457,12 @@ const BluuButler=window.BluuButler=(()=>{
     if(/(?:今天|今日|明天|明日|後天|這週|下週).*(?:日程|課表|行事曆|行程|排班|要做什麼|待辦|有什麼事)|我的日程/.test(s)&&!/安排|出遊|旅行|提醒|新增|加入|記下|記得/.test(s)){
        if(S.privateView())return unavailable(true);
        const d=dateOf(q)||today(),rows=D.planned(d),hints=enabled('remind')&&rows.filter(x=>x.remind).length;
-       return emit(dayName(d)+'的安排',rows.length?rows.length+' 項還沒完成':'這天還沒有待辦',[link('agenda','看日曆','daSchedule:'+d),link('agenda','新增日程','dyNew:agenda:'+d),link('lists','待辦清單'),link('remind',hints?hints+' 項提醒':'提醒中心')],
+       const allRows=D.onDay(d),finished=allRows.length-rows.length;
+       const line=rows.length?words([allRows.length+' 項安排',finished?'已完成 '+finished+' 項':'']):finished?'這天的安排都完成了':'這天留有空白';
+       const tasks=d===today()&&allRows.filter(x=>['lists','agenda','chores','outdoor'].includes(x.kind));
+       const next=tasks&&tasks.some(x=>!D.done(x));
+       const glance=tasks?.length&&link('agenda',next?'一次一件':'看完成項目',next?'dyOne':'dyDone');
+       return emit(dayName(d)+'的安排',line,[link('agenda','看日曆','daSchedule:'+d),glance,link('agenda','新增日程','dyNew:agenda:'+d),link('lists','待辦清單'),link('remind',hints?hints+' 項提醒':'提醒中心')],
         {links:rows.slice(0,5).map(x=>entry(app(x.kind).icon,x.n,words([x.time,enabled('remind')&&x.remind?'已設提醒':'',x.place]),view(x,d)[1]))})
     }
     if(/^(?:幫我|請|我要|想要|打開|開始)*(?:萬物相機|辨識照片|拍照辨識|拍張收據|掃收據|掃描商品條碼)$/.test(s))return enabled('dayLens')?emit('萬物相機','選擇影像後再辨識',[['開啟相機','dyLens'+(/收據/.test(s)?':receipt':/條碼/.test(s)?':barcode':'')]]):unavailable();
@@ -699,5 +762,5 @@ const BluuButler=window.BluuButler=(()=>{
     ['free','我現在有 15 分鐘'],['progress','繼續上次的作品'],['library','幫我整理今天'],
     ['memory','上次換床單是什麼時候'],['plain','這個帳單是什麼意思'],['progress','幫我記住看到第幾集'],['nap','我今天好累'],['h_sleep','整理睡眠紀錄'],['h_visit','幫我準備看診資料']
  ].filter(([k])=>enabled(k)).map(x=>x[1]);
- return {dateOf,parseTime,billDraft,taskDraft,draft,intent,edit,expenses,forecast,expiring,summary,track,bring,compose,planWithAI,review,modeBar,pane,suggestions}
+ return {dateOf,parseTime,slot,shortcut,billDraft,taskDraft,draft,intent,edit,expenses,forecast,expiring,summary,track,bring,compose,planWithAI,review,modeBar,pane,suggestions}
 })();

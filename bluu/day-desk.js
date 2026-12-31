@@ -209,8 +209,9 @@ const BluuDesk=window.BluuDesk=(()=>{
  function homeCell(k){
     const item=byId(k);
     const [name,tip,art,act]=painted[k]||[k==='safe'?'資料保險庫':item.n,captions[k]||label(k)];
-    const count=k==='agenda'&&!S.privateView()&&A.allowed('agenda')?BluuDay.planned(today()).length:0;
-    const subtitle=count?(count>99?'99+':count)+' 項安排':tip;
+    const calendar=k==='agenda'&&!S.privateView()&&A.allowed('agenda');
+    const count=calendar?BluuDay.planned().length:0;
+    const subtitle=count?(count>99?'99+':count)+' 項安排':calendar&&BluuDay.onDay().length?'今天已完成':tip;
     const icon=art&&DB.pref('appIcon','clay')==='clay'?img('dy_'+art):A.art(item);
     return h`<button class="leTile" type="button" data-key="${k}" data-a="${act||item.act}" aria-haspopup="${act?'dialog':'false'}"
         aria-description="長按開啟快捷操作" title="${name} · ${subtitle}">

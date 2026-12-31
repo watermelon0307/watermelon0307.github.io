@@ -27,7 +27,7 @@ const BluuAgenda=window.BluuAgenda=(()=>{
       D.update();return
    }
    if(def.requiresSteps&&x.steps.length>completedSteps(x,d).length){
-      if(!Sheet.top()&&UI.tab==='days'&&UI.sub===x.kind)return D.view(id,d);
+      if(Sheet.top()?.weekView||!Sheet.top()&&UI.tab==='days'&&UI.sub===x.kind)return D.view(id,d);
       return toast('先核對每一項')
    }
    D.mark(x,'done',def.completedLabel||'已完成',{on:correctDay(x,d),...d<today()&&x.repeat!=='once'?{d,time:''}:{}})
@@ -403,7 +403,7 @@ const BluuAgenda=window.BluuAgenda=(()=>{
    })
  }
  ACTS.agClass=()=>{D.state('agenda').filter='課表';UI.go('days','agenda')};
- return {addNote,date,set,dates,monthStep,dayRows,overlap,taskList,completedSteps,stepData,steps,ensureURL,basicStrings,checkCodes,tools,tick,mark,lastList}
+ return {addNote,date,set,dates,monthStep,dayRows,overlap,taskList,completedSteps,stepData,steps,shiftable,ensureURL,basicStrings,checkCodes,tools,tick,mark,lastList}
 })();
 
 /* A seven-day view backed by the same local calendar. Appointments lacking

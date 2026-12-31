@@ -191,9 +191,66 @@
    for(const b of $$('.trAmount button',f))b.setAttribute('aria-pressed',String(el===b));
    estimate(f)
  };
- const launch=(pref={},kind='new')=>{
+ // Opt-in, one draft in this tab. Only the editable trip fields and
+ // resolved city choices survive. Never store prompt text, AI permissions,
+ // files, request handles, account objects or a detached form here.
+ let parked=null;
+ const discard=()=>{parked=null;$('#page .trParked')?.remove()};
+ const eligible=()=>!BluuSpace.privateView()&&BluuApps.allowed('travel')&&
+    (!window.YWIdn?.isCurrent||window.YWIdn.isCurrent());
+ const resumable=()=>parked&&parked.demo===DB.useDemo&&eligible();
+ addEventListener('pagehide',discard);
+ addEventListener('bluu:covered',discard);
+ DB.subs.push(k=>{
+   if(parked&&(k==='sync'||k==='pref/hideSummary'||DB.useDemo!==parked.demo||k?.startsWith?.('pref/')&&!eligible()))discard()
+ });
+ J.parkedTrip=()=>resumable()?h`<div class="trParked">
+    <button data-a="trResumeForm">${ic('rewind')}繼續旅行草稿${ic('right')}</button>
+    ${icoBtn('trForgetForm','x','清除旅行草稿')}</div>`:'';
+ ACTS.trForgetForm=()=>{
+   if(!resumable())return;
+   const was=parked;
+   ask2('清除旅行草稿？','已建立的手帳會保留','清除',()=>{
+     if(parked===was){discard();UI.render();toast('已清除草稿')}
+   })
+ };
+ J.hasParkedTrip=()=>!!resumable();
+ ACTS.trResumeHere=()=>{
+   if(!resumable()||Sheet.top())return;
+   if(UI.tab!=='travel'||UI.sub)UI.go('travel');
+   ACTS.trResumeForm()
+ };
+ ACTS.trResumeForm=()=>{
+   if(!resumable()||Sheet.top()||UI.tab!=='travel'||UI.sub)return;
+   launch(parked.pref,'new',parked)
+ };
+ ACTS.trParkForm=()=>{
+   const sheet=Sheet.top(),f=sheet?.id&&document.getElementById(sheet.id);
+   if(!sheet?.canPark||sheet.busy||!eligible()||!f?.elements.dest)return;
+   const old=parked;
+   const keep=()=>{
+     if(!eligible()||sheet!==Sheet.top()||sheet.busy||old!==parked||!f.isConnected)return;
+     const data=new FormData(f),pref={};
+     for(const k of ['mode','dest','start','end','size','pace','base','name','must','origin','ride','border','climate','needs'])pref[k]=String(data.get(k)??'');
+     pref.tags=data.getAll('theme');
+     const total=data.get('budgetBasis')==='all',price=String(data.get('per')??'');
+     if(total&&price)pref.totalBudget=Number(price);
+     else pref.per=price;
+     const start=f.elements.start;
+     if(+start.dataset.days)pref.draftDays=+start.dataset.days;
+     parked={pref,demo:DB.useDemo,total,price,size:pref.size,extra:!!$('details[open]',f),
+       chosen:new Map(sheet.chosen||[])};
+     UI.go('travel','','',{top:true});
+     $('#page [data-a=trResumeForm]')?.focus({preventScroll:true});
+     toast('已暫放於旅行頁')
+   };
+   if(sheet.resuming&&old===sheet.resuming)return keep();
+   ask2(old?'取代上一份草稿？':'先把草稿放在旅行頁？','離開布嚕或開啟隱私時清除','暫放',keep)
+ };
+ const launch=(pref={},kind='new',resuming=null)=>{
   const orig=kind==='edit',isCopy=kind==='copy',d0=isCopy?'':pref.start;
   const defaults=(pref.cities||[]).map(c=>c.name).join('、')||pref.dest;
+  const canPark=!orig&&!isCopy&&!pref.pins&&eligible();
   const body=()=>h`<div class="trCreate">
    ${orig||isCopy?'':h`<div class="brTripMode">${img('dy_flight')}${select('mode','規劃方式',[['online','AI 安排行程'],['local','布嚕本機安排'],['manual','自己規劃']],pref.mode||(J.aiAvailable()?'online':'local'))}</div>`}
    ${input('dest','想去哪裡？',defaults,'text',{ph:'多城用「、」分隔　例 東京、京都',input:'trDest',req:true,maxlength:280})}
@@ -239,15 +296,25 @@
    if(pref.pins){p.stops=pref.pins(p);T.apply(p,T.propose(p))}
    if(!isCopy&&v.mode==='online')return J.online(p,preview,{text:pref.aiRequest||''});
    preview(p)
-  },{protected:!!pref.aiRequest,button:orig?'檢查變更':'預覽旅行計畫',icon:'right',after:f=>{
+  },{protected:!!(pref.aiRequest||resuming),button:orig?'檢查變更':'預覽旅行計畫',icon:'right',
+   extra:()=>canPark?btn('trParkForm','暫放','s sm'):'',after:(f,o)=>{
+   o.canPark=canPark;o.resuming=resuming;
    if(!BluuPlaces.cities.length)A.loadCities().catch(()=>{});
    if(f.elements.mode){
-    const update=()=>{const b=$('#modal footer button.wide');if(b)b.textContent=f.elements.mode.value==='online'?'下一步 · 確認 AI 設定':'預覽旅行計畫'};
+    const update=()=>{const b=$('#modal footer button.wide');if(b)b.textContent=f.elements.mode.value==='online'?'確認 AI 設定':'預覽旅行計畫'};
     f.elements.mode.onchange=update;update()
    }
    const el=f.elements.start;
    const fresh=!el.dataset.draftReady;
    if(fresh){
+     if(resuming){
+       o.chosen=new Map(resuming.chosen);
+       f.elements.per.value=resuming.price;f.elements.size.value=resuming.size;
+       if(resuming.total&&f.elements.budgetBasis.value!=='all'){
+         const b=$('[data-a="trBasis:all"]',f);ACTS.trBasis('all',b)
+       }
+       if(resuming.extra)$('details',f).open=true
+     }
      if(pref.checkBudget)f.elements.per.dataset.conflict='1';
      for(const key of ['size','per','base'])f.elements[key].addEventListener('input',()=>estimate(f));
      el.dataset.draftReady='1';
@@ -466,7 +533,7 @@
  J.preview=preview;
  ACTS.trConfirm=()=>{
   const o=Sheet.top(),p=o?.itinerary?.finalize()||o?.trip;if(!o?.trip||!p)return;
-  try{J.store(p);J.show='all';go('book',p);toast('已建立「'+p.name+'」')}catch(e){toast(e.message)}
+  try{J.store(p);if(parked&&Sheet.st.some(x=>x.resuming===parked))discard();J.show='all';go('book',p);toast('已建立「'+p.name+'」')}catch(e){toast(e.message)}
  };
  // A draft belongs to one picker. Typing and selecting are local, even if
  // the next screen offers online planning. No destination log is created.

@@ -4112,7 +4112,7 @@ const Snd = {
     try {
       const c = Snd.c = new AC(); Snd.out = c.createGain(); Snd.out.gain.value = Snd.on ? .55 : 0; const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; Snd.out.connect(cp); cp.connect(c.destination);
       Snd.mus = c.createGain(); Snd.mus.gain.value = Snd.mv; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; Snd.mus.connect(lp); const bg=c.createGain();bg.gain.value=.55;lp.connect(bg);bg.connect(cp);
-      const n = c.sampleRate, b = c.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; Snd.nb = b; if (Snd.tune) Snd.music(Snd.tune, 1);
+      Snd.nb = null; if (Snd.tune) Snd.music(Snd.tune, 1);
     } catch (e) { Snd.c = null; }
   },
   mute(m) { Snd.on = !m; if (Snd.c) Snd.out.gain.setTargetAtTime(m ? 0 : .55, Snd.c.currentTime, .03); },
@@ -4122,6 +4122,13 @@ const Snd = {
     const v = (o.v || .2); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + (o.a || .008)); g.gain.exponentialRampToValueAtTime(.0004, t + d); let last = s; if (o.bp) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = o.bp; b.Q.value = o.q || 2.5; s.connect(b); last = b; } last.connect(g); g.connect(o.to || Snd.out); s.start(t); s.stop(t + d + .05);
   },
   noise(d, f0, f1, o = {}) {
+    // Most interface sounds are short tones. Build the shared noise
+    // source only when an effect needs it, once per live audio context.
+    if (!Snd.nb) {
+      const c=Snd.c, n=c.sampleRate, b=c.createBuffer(1,n,n), data=b.getChannelData(0);
+      for (let i=0;i<n;i++) data[i]=Math.random()*2-1;
+      Snd.nb=b;
+    }
     const c = Snd.c, t = o.t || c.currentTime + (o.at || 0), s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = Snd.nb; s.loop = true; b.type = o.ty || 'bandpass'; b.Q.value = o.q || 1; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.v || .15, t + (o.a || .01)); g.gain.exponentialRampToValueAtTime(.0004, t + d); s.connect(b); b.connect(g); g.connect(o.to || Snd.out); s.start(t, Math.random() * .6); s.stop(t + d + .05);
   },

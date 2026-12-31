@@ -669,6 +669,64 @@ const Saver = {
 
 /* 布嚕健康 · AI、朗讀、語音輸入。全部可以缺席：沒有時改用本機規則 */
 const AI = {
+  // Read the containing account's selected model. The router never submits
+  // prompts. Both travel and life tools still need a fresh, explicit approval.
+  routing:(()=>{
+   const same=(a,b)=>!!a&&!!b&&['provider','model','mode','bound','char','honoured'].every(k=>a[k]===b[k]);
+   // The shell wraps upstream HTTP errors in a 502. Prefer its inner status.
+   // Never render the raw service error. It may echo a prompt or a credential.
+   function reason(e,official=false){
+    if(e?.planCode)return e.planCode;
+    const code=e?.data?.why||e?.code,body=String(e?.data?.error||'');
+    const status=Number(e?.data?.status??e?.status);
+    if(code==='route_changed')return code;
+    if(/billing_unknown|charge_conflict|unconfirmed|扣款.*待確認|尚未確認傳送/i.test(body))return 'pending';
+    if(status===401)return official?'login':'auth';
+    if(status===403)return /consent|取消傳送/i.test(body)?'stopped':'auth';
+    if(status===402||/額度|虹幣用完|insufficient_quota|credits? exhausted|insufficient.balance/i.test(body))return 'quota';
+    if(status===429)return 'rate_limited';
+    if(status===408||status===504)return 'timeout';
+    if([413,422,400].includes(status)&&/max.?tokens|context.length|token.limit|too (?:many|long)|上限|太長/i.test(body))return 'limit';
+    if([400,404,405,422].includes(status)||/回應是網頁/.test(body))return official?'service':'provider_config';
+    if(code==='empty')return 'no_reply';
+    if(code==='provider'&&status!==503)return 'provider';
+    if(status>=500)return official?'service':'upstream';
+    if(navigator.onLine===false)return 'offline';
+    if(e?.name==='TypeError'&&/fetch|network|load failed/i.test(e.message))return 'net';
+    return code
+   }
+   const problems={
+    stale:'手帳或帳號變更，請重新開啟',demo:'尚未設定模型，請開啟 AI 設定',
+    paused_check:'已停止檢查，需求尚未送出',
+    unavailable:'預設模型無法使用，請查看 AI 設定',
+    login:'請登入餘溫，再連接官方模型',link:'請連接餘溫模型',
+    save_model:'模型未儲存，請檢查 AI 設定',lookup_timeout:'讀取模型逾時，請重新檢查',
+    service:'餘溫服務暫時無法使用',upstream:'模型服務暫時無法使用',
+    provider_config:'請檢查服務網址和模型名稱',provider:'模型回覆異常，請檢查服務',
+    access_check:'未能核對模型權限，請重新檢查',
+    auth:'授權失敗，請查看 AI 設定',pending:'傳送狀態未明，請先核對用量',
+    empty:'沒有合適時段，請調整需求',no_reply:'模型沒有回覆，可換個模型',
+    format:'行程格式不完整，請再試一次',limit:'請縮短需求或減少天數',
+    length:'模型回覆過長，請縮短需求',think:'模型只回傳思考，請調低推理',
+    timeout:'模型回覆逾時，請稍後再試',route_changed:'模型已更換，請重新確認',
+    offline:'目前離線，連線後會重新檢查',net:'連不上模型，請查看 AI 設定',
+    refusal:'模型未接受，請調整需求',filter:'模型未接受，請調整需求',
+    stopped:'已停止，原行程不變',not_granted:'請先開啟 AI 權限',
+    quota:'額度不足，請查看 AI 設定',rate_limited:'請求過多，請稍後再試',
+    content:'請選擇適合全家的活動'
+   };
+   const fault=code=>Object.assign(new Error(code),{planCode:code});
+   const recoverable=code=>['login','offline','link','service','demo','net','lookup_timeout','access_check','unavailable'].includes(code);
+   async function inspect(host,signal,connect=false){
+     if(!host.current())throw fault('stale');
+     const route=await AI.until(signal,()=>host.planningRoute?
+       host.planningRoute(signal,connect):host.route(signal));
+     if(!host.current())throw fault('stale');
+     if(!['own','official'].includes(route?.mode))throw fault('demo');
+     return route
+   }
+   return Object.freeze({same,reason,problems:Object.freeze(problems),recoverable,inspect})
+  })(),
   s: null, off: '', lim: {}, busy: null,
   async init() { try { AI.s = window.claude && claude.use ? await claude.use('sample') : null; } catch (e) { } if (AI.s && AI.s.limits) try { AI.lim = await AI.s.limits() || {}; } catch (e) { } if (AI.onReady) AI.onReady(); },
   get ok() { return !!AI.s && AI.off !== 'no'; },
@@ -760,7 +818,31 @@ const money = n => 'NT$' + Math.round(n || 0).toLocaleString('en-US');
 
 /* —— 動作派送：data-a="名稱:參數:參數" —— */
 const ACTS = {};
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const p = el.dataset.a.split(':'), f = ACTS[p[0]]; if (!f) return; e.preventDefault(); if (window.Snd) { Snd.unlock(); if (!el.dataset.q) Snd.play('tap'); }
+// Starting an audio device can block the first layout on a cold launch.
+// Let the next screen paint before opening one for a short navigation tap.
+// Media, recording and permission controls keep synchronous activation.
+function tapSound(el,trusted){
+  if(!window.Snd)return;
+  const action=el.dataset.a;
+  const navigation=el.classList.contains('leTile')||action.startsWith('go:')||
+    action.startsWith('apGroup:')||action.startsWith('dsFolder:')||el.closest('#nav');
+  const tap=Snd.on&&!el.dataset.q;
+  if(navigation&&!Snd.tune){
+    if(!tap)return;
+    if(!Snd.c&&trusted&&navigator.userActivation?.isActive){
+      const at=performance.now();
+      requestAnimationFrame(()=>setTimeout(()=>{
+        if(Snd.c||!Snd.on||document.hidden||window.BluuShell?.covered||
+            !navigator.userActivation.isActive||performance.now()-at>240)return;
+        Snd.unlock();
+        if(performance.now()-at<280)Snd.play('tap')
+      },0));
+      return
+    }
+  }
+  Snd.unlock();if(tap)Snd.play('tap')
+}
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const p = el.dataset.a.split(':'), f = ACTS[p[0]]; if (!f) return; e.preventDefault(); tapSound(el,e.isTrusted);
   // WebKit does not focus a tapped button. Keep the trigger only while
   // dispatching its action. Programmatic clicks preserve keyboard focus.
   const trigger=Sheet.control;
@@ -1195,7 +1277,7 @@ function submitMeal(k,text,clear=false,diary=false){
 ACTS.savemeal=(v,k)=>submitMeal(k,v.t);
 ACTS.clrmeal=k=>submitMeal(k,'',true);
 ACTS.toDiary=k=>submitMeal(k,$('#mealin')?.value||'',false,true);
-ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 2.1</h3><p>讓生活中的每一件小事，都變得簡單一點。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
+ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 2.2</h3><p>讓生活中的每一件小事，都變得簡單一點。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
 
 /* ============ 問問布嚕 ============ */
 const Ask = {

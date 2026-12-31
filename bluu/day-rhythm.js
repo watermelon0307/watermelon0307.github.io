@@ -175,7 +175,7 @@ const BluuRhythm=window.BluuRhythm=(()=>{
      return h`<section class="leHello dyRhythm" data-band="${x.b}">
        <div class="leMoment vwBrief">
         <button class="dyMain" data-a="${jumpTo}" aria-live="polite">
-         <b>${title}</b><small>${teaser}${next||active?ic('right'):''}</small>
+         <b>${title}</b><small><span>${teaser}</span>${next||active?ic('right'):''}</small>
         </button>
         ${alt}
         <button class="leClock" data-a="leWhen" aria-label="${x.name}，切換時段" aria-haspopup="dialog" title="時段與作息">
@@ -201,22 +201,233 @@ const BluuRhythm=window.BluuRhythm=(()=>{
     </section>`
  };
  A.cards.rhythm=brief;
+ // Drafts only live in the open drawer. Switching day or opening the full
+ // editor must not change the target or silently discard another draft.
+ function jot(o,d){
+   if(!A.allowed('lists'))return '';
+   return h`<form class="dyJot" data-s="dyJotSave:${d}" autocomplete="off">
+      <div><input name="note" data-i="dyJotParse:${d}" type="text" enterkeyhint="done" maxlength="120"
+         placeholder="加個待辦，例　下午三點取包裹" aria-label="快速新增待辦" aria-describedby="dyWhen"
+         value="${o.drafts.get(d)||''}">
+       <button type="submit" aria-label="加入待辦" disabled>${ic('plus')}</button></div>
+      <div hidden><span id="dyWhen" aria-live="polite"></span>
+        <button type="button" data-a="dyJotEdit:${d}">詳細設定${ic('right')}</button></div>
+    </form>`
+ }
+ const canJot=(o,d)=>o?.weekView&&visibleWeek()&&o.date===d&&BluuTravel.date(d)&&A.allowed('lists');
+ function entry(raw,d){
+   // Repetition and notifications always go to an editable, unsaved form.
+   const prefix=raw.trim().match(/^(提醒我|每天|每日|每週|每周|每星期|每個月)\s*/);
+   let value=prefix?raw.trim().slice(prefix[0].length):raw;
+   if(prefix&&/^每(週|周|星期)$/.test(prefix[1])&&/^[一二三四五六日天]/.test(value))value='週'+value;
+   const x=BluuButler.slot(value,d);
+   if(prefix){
+     if(prefix[1]==='提醒我')x.remind=true;
+     else x.repeat=prefix[1]==='每個月'?'month':/^每[天日]/.test(prefix[1])?'day':'week'
+   }
+   return x
+ }
+ const needsEditor=x=>x.end||x.remind||x.repeat;
+ ACTS.dyJotParse=(v,d,el)=>{
+   const o=Sheet.top();
+   if(!canJot(o,d)||!el?.isConnected||!el.form)return;
+   if(v.length)o.drafts.set(d,v);else o.drafts.delete(d);
+   const x=entry(v,d),editor=!!needsEditor(x);
+   const form=el.form,send=$('[type=submit]',form),hint=$('#dyWhen',form);
+   send.disabled=!!x.error||!x.n;
+   send.setAttribute('aria-label',editor?'核對安排':'加入待辦');
+   const label=x.error||(v.trim()?BluuDay.words([BluuDay.dayName(x.d),BluuDay.words([x.time,x.end],' – '),!x.n?'再寫下要做的事':editor?'核對後加入':'待辦']):'');
+   if(hint.textContent!==label)hint.textContent=label;
+   hint.parentNode.hidden=!label;
+   el.setAttribute('aria-invalid',String(!!x.error))
+ };
+ function jotAction(d,f,edit){
+   const o=Sheet.top();
+   if(!canJot(o,d)||!f?.isConnected||f!==$('#modal .dyJot'))return;
+   const raw=f.elements.note.value,x=entry(raw,d);
+   if(x.error&&!edit)return toast(x.error);
+   const saved=item=>{
+      o.drafts.delete(d);
+      o.date=item.d;o.title=item.d===today()?'今日事項':'每日安排';
+      o.pin=item.id
+   };
+   if(edit||needsEditor(x)){
+      const k=x.end?'agenda':'lists';
+      return BluuDay.edit(k,'',x,{saved})
+   }
+   if(!x.n)return f.elements.note.focus();
+   try{
+      const item=BluuDay.quickTask(x);
+      saved(item);
+      BluuDay.update();
+      const input=$('#modal .dyJot input');
+      if(input&&document.activeElement!==input)input.focus({preventScroll:true})
+   }catch(e){toast(e.message)}
+ }
+ ACTS.dyJotSave=(_,d,f)=>jotAction(d,f,false);
+ ACTS.dyJotEdit=(d,el)=>jotAction(d,el?.form,true);
+ // A lighter view of the same occurrences, never a second list. Keep the
+ // current row stable after a tick so a second tap cannot mark the next one.
+ const simple=x=>['lists','agenda','chores','outdoor'].includes(x.kind)&&BluuDay.types.get(x.kind)?.tick;
+ const oneRows=()=>visibleWeek()?BluuDay.onDay().filter(simple):[];
+ function focusDay(o,mode){
+   const list=mode==='one'?oneRows().filter(x=>!BluuDay.done(x)):[];
+   const next=list.length&&BluuDay.next();
+   o.reviewIds=mode==='done'?new Set():null;o.reviewPage=0;
+   o.one=mode;o.stepId='';o.chosen=(list.find(x=>x===next)||list[0])?.id;
+   o.title=mode==='one'?'一次一件':mode==='done'?'今天做過的事':'今日事項'
+ }
+ function changeView(mode){
+   if(!visibleWeek())return;
+   const o=Sheet.top();
+   if(!o?.weekView)return openDay(today(),mode);
+   if(o.date!==today())return;
+   focusDay(o,mode);Sheet.refresh();
+   $('#modal .body').scrollTop=0;
+   $('#modal .dyOneTitle, #modal [data-a=dyOne], #modal .vwStrip [aria-pressed=true]')?.focus({preventScroll:true})
+ }
+ ACTS.dyOne=()=>changeView('one');
+ ACTS.dyDone=()=>changeView('done');
+ ACTS.dyBackList=()=>changeView('');
+ const perPage=12;
+ ACTS.dyTurnReview=delta=>{
+   const o=Sheet.top();
+   if(!o?.weekView||o.one!=='done'||o.date!==today()||!visibleWeek()||!['1','-1'].includes(delta))return;
+   const next=o.reviewPage+Number(delta);
+   if(next<0||next>=o.pages)return;
+   o.reviewPage=next;Sheet.refresh();
+   $('#modal .body').scrollTop=0;
+   $('#modal .dyReviewPage')?.focus({preventScroll:true})
+ };
+ ACTS.dyAnother=()=>{
+   const o=Sheet.top();
+   if(!o?.weekView||o.one!=='one'||o.date!==today()||!visibleWeek())return;
+   const list=oneRows(),i=list.findIndex(x=>x.id===o.chosen);
+   const next=[...list.slice(i+1),...list.slice(0,Math.max(0,i))].find(x=>!BluuDay.done(x));
+   if(!next)return;
+   o.chosen=next.id;o.stepId='';Sheet.refresh();
+   const body=$('#modal .body');body.scrollTop=0;
+   $('#modal .dyOneTitle')?.focus({preventScroll:true})
+ };
+ // Reuse the checklist event and confirmation rules. Advancing never ticks
+ // a step. A completed child still needs the user to confirm its parent.
+ const stepsFor=(x,d)=>x?.steps?.length&&BluuDay.types.get(x.kind)?.requiresSteps?
+   BluuAgenda.completedSteps(x,d):null;
+ function oneStep(o,x,ok){
+   const first=x.stepIds.find(id=>!ok.includes(id))||x.stepIds.at(-1);
+   const key=x.stepIds.includes(o.stepId)?o.stepId:first;
+   const i=x.stepIds.indexOf(key);o.stepId=key;
+   const label=(i+1)+' / '+x.steps.length;
+   return h`<div class="dySubstep">
+      <div class="dySubhead">
+       <small role="status">${label} · 已核對 ${ok.length} 項</small>
+       ${x.steps.length>1?h`<div>${icoBtn('dyStep:-1','left','上一步')}${icoBtn('dyStep:1','right','下一步')}</div>`:''}
+      </div>
+      <div class="agSteps"><button data-a="agStepCheck:${x.id}:${i}:${o.date}" aria-pressed="${ok.includes(key)}">
+         <i>${ic('check')}</i>${x.steps[i]}</button></div>
+   </div>`
+ }
+ ACTS.dyStep=delta=>{
+   const o=Sheet.top();
+   if(!o?.weekView||o.one!=='one'||o.date!==today()||!visibleWeek()||!['1','-1'].includes(delta))return;
+   const x=oneRows().find(x=>x.id===o.chosen);
+   if(!x?.stepIds?.includes(o.stepId)||BluuDay.done(x))return;
+   const n=x.stepIds.length,i=x.stepIds.indexOf(o.stepId);
+   o.stepId=x.stepIds[(i+Number(delta)+n)%n];
+   Sheet.refresh()
+ };
+ function oneView(o,rows,item){
+   const list=rows.filter(simple),past=o.one==='done';
+   // Hold only the IDs of items seen on this visit. Undo must not shift
+   // another checkbox beneath a pointer. Visibility, labels and completion
+   // are always read from the live, authorized day, even across pages.
+   let visible,checked=0;
+   if(past){
+      const review=list.filter(x=>{
+         if(BluuDay.done(x)){checked++;return true}
+         return o.reviewIds.has(x.id)
+      });
+      o.pages=Math.max(1,Math.ceil(review.length/perPage));
+      o.reviewPage=Math.min(o.reviewPage,o.pages-1);
+      const start=o.reviewPage*perPage;
+      visible=review.slice(start,start+perPage);
+      for(const x of visible)o.reviewIds.add(x.id)
+   }else visible=list.filter(x=>x.id===o.chosen);
+   const current=past?null:visible[0],complete=current&&BluuDay.done(current);
+   const steps=!complete&&stepsFor(current,o.date);
+   const late=current&&BluuAgenda.shiftable(current);
+   const moved=!past&&!current&&o.chosen&&BluuDay.get(o.chosen);
+   const shifted=moved&&BluuDay.enabled(moved.kind)&&moved.d!==o.date;
+   const more=!past&&list.some(x=>x.id!==o.chosen&&!BluuDay.done(x));
+   const message=past?(checked?'今天完成了 '+checked+' 件':visible.length?'想勾回來，點一下就好':'慢慢來，照自己的步調'):
+       complete?'這件完成了':steps&&steps.length===current.steps.length?'核對好了，完成後再勾選':
+       shifted?'已留到另一天':visible.length?'先做這件就好':'留點空白也很好';
+   return h`<section class="dyOnePane">
+     <div class="dyOneLead">
+       ${img(complete||past&&visible.length?'s_love':'s_sit')}
+       <b class="dyOneTitle" tabindex="-1" role="status">${message}</b>
+     </div>
+     ${past&&o.pages>1?h`<div class="dyReviewNav">
+       <button type="button" class="ico" data-a="dyTurnReview:-1" aria-label="上一頁" ${o.reviewPage?'':'disabled'}>${ic('left')}</button>
+       <span class="dyReviewPage" role="status" tabindex="-1">第 ${o.reviewPage+1} / ${o.pages} 頁</span>
+       <button type="button" class="ico" data-a="dyTurnReview:1" aria-label="下一頁" ${o.reviewPage+1<o.pages?'':'disabled'}>${ic('right')}</button>
+     </div>`:''}
+     <div class="dyOneList">${visible.map(item)}${steps?oneStep(o,current,steps):''}</div>
+     <div class="dyOneTools">${btn('dyBackList','全部安排','s sm','left')}
+       ${late?btn('agShift:'+current.id,'改期','s sm'):''}
+       ${more?btn('dyAnother',complete||shifted?'看下一件':'換一件','sm','right'):''}</div>
+   </section>`
+ }
  function dayBody(o){
    const D=BluuDay,avail=visibleWeek(),d=avail?o.date:today(),now=d===today();
    const rows=avail?D.onDay(d):[],label=d.slice(0,4)===today().slice(0,4)?Number(d.slice(5,7))+' 月 '+Number(d.slice(-2))+' 日':d;
+   const item=x=>{
+     const date=x.repeat==='once'?x.d:d,act='dyView:'+x.id+':'+date;
+     const note=D.words([date<d?D.dayName(date):'',D.words([x.time,x.end],' – '),D.title(x.kind)]);
+     const done=D.done(x,date);
+     if(date>today()||!simple(x))
+       return jump(act,D.app(x.kind).icon,x.n,D.words([note,done&&'已完成']));
+     return h`<div class="dyLine" data-done="${String(done)}">${BluuAgenda.mark(x,date)}
+        <button data-a="${act}"><span>${x.n}<small>${note}</small></span>${ic('right')}</button></div>`
+   };
+   if(o.one&&avail&&now)return oneView(o,rows,item);
    const earlier=avail&&now?D.planned(d,true).filter(x=>x.d<d&&x.repeat==='once'):[];
-   const item=x=>jump('dyView:'+x.id+':'+(x.repeat==='once'?x.d:d),D.app(x.kind).icon,x.n,D.words([x.d<d&&x.repeat==='once'?D.dayName(x.d):'',x.time,D.title(x.kind),D.done(x,d)&&'已完成']));
+   const done=[],pending=[];
+   let finished=0,choices=0;
+   for(const x of rows){
+     const ok=D.done(x,d);
+     (ok?done:pending).push(x);
+     if(now&&simple(x)){if(ok)finished++;else choices++}
+   }
+   const count=done.length,offer=choices>1||choices>0&&pending.some(x=>simple(x)&&x.steps?.length);
+   // Reserve the seven visible places for unfinished tasks when opening a
+   // busy day. Keep them in place as the user works through this drawer.
+   let subset=rows;
+   if(rows.length>7){
+     const prev=o.preview?.day===d?o.preview.ids:[];
+     const keep=new Map(rows.map(x=>[x.id,x]));
+     const priority=prev.map(id=>keep.get(id)).filter(Boolean);
+     if(o.pin&&keep.has(o.pin)&&!priority.includes(keep.get(o.pin)))priority.unshift(keep.get(o.pin));
+     subset=[...new Set([...priority,...pending.slice(0,7),...done.slice(0,7)])].slice(0,7)
+   }
+   o.preview={day:d,ids:rows.length>7?subset.map(x=>x.id):[]};
    return h`<div class="dyAgenda">
      ${avail?h`<section class="vwPlanner">
-       <header><b>${label} · 星期${wdOf(d)}</b>
+       <header><b><span>${label} · 星期${wdOf(d)}</span><time datetime="${d}">${d.slice(d.slice(0,4)===today().slice(0,4)?5:0).replaceAll('-','/')}（${wdOf(d)}）</time></b>
         ${btn('dyPickDay:'+today(),'今天','s sm')}${icoBtn('dyPickDay:'+addDay(d,-7),'left','上一週')}${icoBtn('dyPickDay:'+addDay(d,7),'right','下一週')}</header>
        ${week(d,true)}
        <div class="vwDayTools">
           ${btn('daSchedule:'+d,'生活日曆','s sm','cal')}
           ${btn('dyNew:agenda:'+d,'新增日程','sm','plus')}
        </div>
-       ${rows.length?h`<div class="vwSlots">${rows.slice(0,7).map(item)}
-          ${rows.length>7?btn('daSchedule:'+d,'查看全部 '+rows.length+' 項','g sm wide'):''}</div>`:quiet('這天還沒有安排','cal')}
+       ${jot(o,d)}
+       ${rows.length?h`<div class="vwSlots">
+          ${count||offer?h`<div class="dyAgendaTop">
+            ${count?h`<div class="dyGood" role="status">${ic('check')}${count===rows.length?'這天的安排都完成了':'完成 '+count+' 件'}</div>`:''}
+            ${offer?btn('dyOne','一次一件','s sm'):finished>1?btn('dyDone','看完成項目','s sm'):''}
+          </div>`:''}
+          ${subset.map(item)}
+          ${rows.length>7?btn('daSchedule:'+d,'查看全部 '+rows.length+' 項','g sm wide'):''}</div>`:quiet(now?'今天可以慢慢安排':'這天還沒有安排','cal')}
        ${earlier.length?h`<details class="vwCatch"><summary>之前的待辦 · ${earlier.length}</summary>${earlier.slice(0,6).map(item)}${earlier.length>6?btn('daSchedule:'+d,'查看日曆','s sm wide'):''}</details>`:''}
      </section>`:D.todayList()}
      ${now?h`${!S.privateView()&&A.allowed(current().id)?jump(A.data.get(current().id).act,A.data.get(current().id).icon,current().n,current().tip):''}
@@ -224,15 +435,21 @@ const BluuRhythm=window.BluuRhythm=(()=>{
        ${jump('spaceTracking','check','選擇健康事項')}`:''}
    </div>`
  }
- ACTS.dyBrief=date=>{
-   const o={title:'今日事項',protected:true,weekView:true,date:visibleWeek()&&BluuTravel.date(date)?date:today(),tools:()=>icoBtn('dySchedule','tune','時段與作息'),body:()=>dayBody(o)};
+ function openDay(date,mode=''){
+   const o={title:'今日事項',protected:true,weekView:true,drafts:new Map(),onClose:()=>o.drafts.clear(),after:m=>{
+     const el=$('.dyJot input',m);
+     if(el)ACTS.dyJotParse(el.value,o.date,el);
+     else if(!visibleWeek()||!A.allowed('lists'))o.drafts.clear()
+   },date:visibleWeek()&&BluuTravel.date(date)?date:today(),tools:()=>icoBtn('dySchedule','tune','時段與作息'),body:()=>dayBody(o)};
    if(o.date!==today())o.title='每日安排';
+   else if(mode&&visibleWeek())focusDay(o,mode);
    Sheet.open(o)
- };
+ }
+ ACTS.dyBrief=date=>openDay(date);
  ACTS.dyPickDay=date=>{
    const o=Sheet.top();
    if(!o?.weekView||!visibleWeek()||!BluuTravel.date(date))return;
-   o.date=date;o.title=date===today()?'今日事項':'每日安排';Sheet.refresh();
+   o.one='';o.date=date;o.title=date===today()?'今日事項':'每日安排';Sheet.refresh();
    $('#modal .body').scrollTop=0;
    $('#modal .vwStrip [aria-pressed=true]')?.focus({preventScroll:true})
  };

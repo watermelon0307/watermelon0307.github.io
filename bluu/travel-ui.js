@@ -249,6 +249,7 @@ const BluuJournal=window.BluuJournal=(()=>{
     <div class="trPlanHint" role="status" aria-live="polite">${previewPrefs(draft)}</div>
     <div class="trLaunch">${btn('trNewAI','AI 安排行程','','spark')}${btn('trNew','新增旅行','s','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
     </form>
+    ${!hide&&J.parkedTrip?.()||''}
     <div class="trHomeLinks">${[['trWish','wishpin','願望清單'],['trCardBook','post','明信片'],['trWalk','sneaker','散步旅行'],['trOpenTools','compass','隨身工具']].map(([a,i,n])=>h`<button data-a="${a}"><i>${img('dy_'+i)}</i><span>${n}</span></button>`)}</div>
     ${hide?btn('trPeek','暫時顯示旅行','s wide','vHide'):list.length?h`<div class="trListHead"><h2>我的旅行${BluuSpace.privateView()?icoBtn('trPeek','vOpen','隱藏我的旅行'):''}</h2><div>${[['all','全部'],['next','將出發 '+n],['past','回憶']].map(([id,n])=>h`<button data-a="trFilter:${id}" aria-pressed="${show===id}">${n}</button>`)}</div></div>
     ${list.length>6?h`<div class="ask trLookup">${ic('search')}<input id="trQuery" data-i="trFindTrip" type="search" value="${query}" maxlength="100" autocomplete="off" enterkeyhint="search" aria-label="搜尋旅行" placeholder="旅行名稱、城市或日期"></div>`:''}

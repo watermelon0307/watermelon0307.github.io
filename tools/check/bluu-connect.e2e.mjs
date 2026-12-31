@@ -58,9 +58,9 @@ async function signedOut(){
   }finally{await browser.close();srv.closeAllConnections?.();srv.close()}
 }
 
-async function verify(custom,direct=false){
+async function verify(custom,direct=false,expire=false){
   const errors=[],calls=[];
-  let service='ok',action='normal',probes=0;
+  let service='ok',action='normal',probes=0,quotaReads=0;
   let release;
   const ready=new Promise(done=>release=done);
   async function serve(req,res,path){
@@ -73,7 +73,8 @@ async function verify(custom,direct=false){
      return reply({ok:true,ready:true})
    }
    if(path===prefix+'/quota'){
-    if(custom)await ready;
+    if(custom){quotaReads++;await ready}
+    if(res.destroyed)return true;
     return reply({tier:'lite',limits:{ownApi:true,chat:50},used:{chat:0},items:[]})
    }
    if(path!==(custom?'local-model/v1':prefix+'/v1')+'/chat/completions')return reply({},404);
@@ -155,6 +156,11 @@ async function verify(custom,direct=false){
      assert.equal(await peer.evaluate(()=>opener===null),true);
      assert.doesNotMatch(peer.url(),/bluuPlan|SECRET|東京|2027/);
      assert.deepEqual(await fr.evaluate(()=>[...document.querySelectorAll('#modal [name]')].filter(el=>['dest','start','end','size','mode','per','must','name','needs','origin'].includes(el.name)).map(el=>el.value)),['online',dest,start,end,''+size,'','','','','']);
+     if(dest){
+      await page.waitForFunction(()=>document.querySelector('.trCarryStatus')?.textContent.startsWith('已帶入'),null,{timeout:12000});
+      assert.equal(await page.locator('[data-a="trAiStopCarry"]').isVisible(),false);
+      assert.equal(await page.locator('[data-a="trAiContinue"]').isEnabled(),true);
+     }
      if(draftDays)assert.equal(await fr.locator('[name=start]').getAttribute('data-days'),''+draftDays);
      assert.equal(await fr.evaluate(()=>BluuTravel.list().length),0);
      assert.equal(calls.length,0);
@@ -212,26 +218,43 @@ async function verify(custom,direct=false){
     llm.setDefault(chosen.id);
    });
    await begin();
-   await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('正在確認'));
+   // Capture the pending UI within one render. A provider timeout can
+   // otherwise interleave separate WebKit reads under load.
+   const checking=await wait(()=>{
+    if(!document.querySelector('.trAiModel')?.textContent.includes('正在確認'))return false;
+    const submit=document.querySelectorAll('#modal footer button[data-a^="sub:"]');
+    const cancel=document.querySelector('#modal [data-a="trAiCancel"]');
+    const visible=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).visibility==='visible';
+    return [submit.length,submit[0]?.matches(':disabled'),visible(submit[0]),visible(cancel),cancel?.matches(':enabled'),cancel?.innerText];
+   });
+   assert.deepEqual(await checking.jsonValue(),[1,true,false,true,true,'停止檢查']);
+   await checking.dispose();
    await fill('request','公園與博物館');
-   // The 2.1 planner leaves the local option and stop control available
-   // while the provider check is pending. Target the submit itself, not
-   // the next visible wide button after an eventual provider timeout.
-   const confirmPlan=fr.locator('#modal footer button[data-a^="sub:"]');
-   const cancelCheck=fr.locator('#modal [data-a="trAiCancel"]');
-   assert.equal(await confirmPlan.count(),1);
-   assert.equal(await confirmPlan.isDisabled(),true);
-   assert.equal(await confirmPlan.isVisible(),false);
-   assert.equal(await cancelCheck.isVisible(),true);
-   assert.equal(await cancelCheck.isEnabled(),true);
-   assert.equal(await cancelCheck.innerText(),'停止檢查');
-
    assert.equal(calls.length,0);
+   // Optional slow path. Let the actual foreground membership read
+   // expire. Never accelerate or replace the shell's production clock.
+   if(expire){
+    await wait(()=>/核對模型權限|模型逾時/.test(document.querySelector('.trAiStatus')?.textContent),21500);
+    assert.equal(await fr.locator('#modal [name=request]').inputValue(),'公園與博物館');
+    assert.ok(await fr.locator('#modal footer button[data-a^="sub:"]').isDisabled());
+    assert.ok(await fr.locator('[data-a="trAiRefresh"]').isVisible());
+    assert.ok(quotaReads>0);
+    assert.equal(calls.length,0);
+    assert.equal(await fr.evaluate(()=>BluuTravel.list().length),0);
+    await snap('access-retry');
+   }
    release();
+   if(expire)await tap('trAiRefresh');
    await page.waitForFunction(()=>YWVecMem._app().llm.configs().length,null,{timeout:16000});
    if(custom){
     await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('saved-model'),10000);
     assert.equal(calls.length,0);
+    if(expire){
+     assert.ok(quotaReads>=2);
+     assert.equal(await fr.locator('#modal [name=request]').inputValue(),'公園與博物館');
+     assert.equal(await fr.evaluate(()=>BluuTravel.list().length),0);
+     console.log('Recovered on explicit retry after quota timeout. Input unchanged, no generation or saved trip.');
+    }
     await send();
     await wait(()=>document.querySelector('[data-a=trConfirm]')||document.querySelector('.trAiStatus')?.textContent&&!/正在/.test(document.querySelector('.trAiStatus').innerText));
     assert.equal(calls.length,1);
@@ -344,5 +367,6 @@ async function verify(custom,direct=false){
 
 await signedOut();
 await verify(true);
+if(process.env.BLUU_SLOW_CHECK==='1')await verify(true,false,true);
 await verify(false);
 await verify(false,true);

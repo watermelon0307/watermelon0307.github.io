@@ -826,3 +826,17 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
 .trCreate #trEstimate:not(:empty){display:block;color:var(--ink2);font-size:.83rem;line-height:1.4;margin:.35rem 0 .25rem;overflow-wrap:anywhere}
 :root.moreContrast .trAmount button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
 @media(forced-colors:active){.trAmount button[aria-pressed=true]{outline:2px solid Highlight}}
+
+.trCarryHelp{font-size:.875rem;line-height:1.5}
+.trCarryHelp summary{cursor:pointer;color:var(--deep);padding:12px 2px;font-weight:700}
+.trCarryHelp small{font-size:.875rem;display:block;margin-block:6px;color:var(--ink2)}
+.trCarryHelp small:empty{display:none}
+.trCarryHelp textarea{font-size:1rem;line-height:1.5;background:var(--glass2);border-radius:14px;width:100%;padding:9px 12px;color:var(--ink);border:1px solid var(--line);resize:vertical}
+.trCarryHelp>div{display:flex;gap:8px;flex-wrap:wrap;padding-block:5px}
+.trCarryHelp .btn{flex:1 0 auto;min-height:44px}
+.trAiHandoff [hidden]{display:none!important}
+
+.trParked{display:flex;align-items:center;background:var(--space-soft);padding:3px 6px;margin:10px 0;border-radius:16px;color:var(--deep)}
+.trParked>button:first-child{min-height:44px;flex:1;display:flex;gap:10px;align-items:center;text-align:left;font-weight:700;padding-inline-start:8px}
+.trParked>button:first-child .i:last-child{width:16px}
+#modal [data-a=trParkForm]{min-width:66px;min-height:46px;flex:none}

@@ -77,7 +77,7 @@ const BluuActions=window.BluuActions=(()=>{
        if(x.items.some(op=>op.key.startsWith('lifeTemplate/')))BluuFind.clear();
        x.items=[];
        UI.render();if(Sheet.top()?.dyView&&!BluuDay.get(Sheet.top().dyView))Sheet.close();
-       if(Sheet.top()?.historyMenu||Sheet.top()?.stockView||Sheet.top()?.dyView||Sheet.top()?.listShelf)Sheet.refresh();toast('已復原')
+       if(Sheet.top()?.weekView||Sheet.top()?.historyMenu||Sheet.top()?.stockView||Sheet.top()?.dyView||Sheet.top()?.listShelf)Sheet.refresh();toast('已復原')
  }
  ACTS.actHistory=(filter='')=>{
     const o={title:'操作歷史',historyMenu:true,protected:true,ai:filter==='ai',body:()=>{

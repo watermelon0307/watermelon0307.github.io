@@ -199,49 +199,7 @@
 
  const host=()=>window.BluuShell?.tripAI;
  const ready=()=>!!(host()||AI.ok);
- const same=(a,b)=>!!a&&!!b&&['provider','model','mode','bound','char','honoured'].every(k=>a[k]===b[k]);
- // The shell wraps upstream HTTP errors in a 502. Prefer its inner status.
- // Never render the raw service error. It may echo a prompt or a credential.
- function reason(e,official=false){
-  if(e?.planCode)return e.planCode;
-  const code=e?.data?.why||e?.code,body=String(e?.data?.error||'');
-  const status=Number(e?.data?.status??e?.status);
-  if(code==='route_changed')return code;
-  if(/billing_unknown|charge_conflict|unconfirmed|扣款.*待確認|尚未確認傳送/i.test(body))return 'pending';
-  if(status===401)return official?'login':'auth';
-  if(status===403)return /consent|取消傳送/i.test(body)?'stopped':'auth';
-  if(status===402||/額度|虹幣用完|insufficient_quota|credits? exhausted|insufficient.balance/i.test(body))return 'quota';
-  if(status===429)return 'rate_limited';
-  if(status===408||status===504)return 'timeout';
-  if([413,422,400].includes(status)&&/max.?tokens|context.length|token.limit|too (?:many|long)|上限|太長/i.test(body))return 'limit';
-  if([400,404,405,422].includes(status)||/回應是網頁/.test(body))return official?'service':'provider_config';
-  if(code==='empty')return 'no_reply';
-  if(code==='provider'&&status!==503)return 'provider';
-  if(status>=500)return official?'service':'upstream';
-  if(navigator.onLine===false)return 'offline';
-  if(e?.name==='TypeError'&&/fetch|network|load failed/i.test(e.message))return 'net';
-  return code
- }
- const problems={
-  stale:'手帳或帳號變更，請重新開啟',demo:'尚未設定模型，請開啟 AI 設定',
-  paused_check:'已停止檢查，需求尚未送出',
-  unavailable:'預設模型無法使用，請查看 AI 設定',
-  login:'請登入餘溫，再連接官方模型',link:'請連接餘溫模型',
-  save_model:'模型未儲存，請檢查 AI 設定',lookup_timeout:'讀取模型逾時，請重新檢查',
-  service:'餘溫服務暫時無法使用',upstream:'模型服務暫時無法使用',
-  provider_config:'請檢查服務網址和模型名稱',provider:'模型回覆異常，請檢查服務',
-  access_check:'未能核對模型權限，請重新檢查',
-  auth:'授權失敗，請查看 AI 設定',pending:'傳送狀態未明，請先核對用量',
-  empty:'沒有合適時段，請調整需求',no_reply:'模型沒有回覆，可換個模型',
-  format:'行程格式不完整，請再試一次',limit:'請縮短需求或減少天數',
-  length:'模型回覆過長，請縮短需求',think:'模型只回傳思考，請調低推理',
-  timeout:'模型回覆逾時，請稍後再試',route_changed:'模型已更換，請重新確認',
-  offline:'目前離線，連線後會重新檢查',net:'連不上模型，請查看 AI 設定',
-  refusal:'模型未接受，請調整需求',filter:'模型未接受，請調整需求',
-  stopped:'已停止，原行程不變',not_granted:'請先開啟 AI 權限',
-  quota:'額度不足，請查看 AI 設定',rate_limited:'請求過多，請稍後再試',
-  content:'請選擇適合全家的活動'
- };
+ const {same,reason,problems,recoverable,inspect}=AI.routing;
  function specifiedDay(p,text){
   const s=text.normalize('NFKC');
   const matches=Array.from(s.matchAll(/(?:第\s*(\d{1,3}|[一二兩三四五六七八九十]{1,3})\s*[天日]|day\s*(\d{1,3}))/gi));
@@ -281,27 +239,51 @@
  }
  function goOnline(p){
   const data=sharedFields(p);
-  const details=[data.dest,data.start,data.end?'至 '+data.end:data.draftDays?data.draftDays+' 天':'',
-    data.size?data.size+' 人':'',data.tags?.join('、')].filter(Boolean);
-  const carry=details.length&&window.MessageChannel&&window.crypto?.getRandomValues;
+  const dates=data.end?data.start+' 到 '+data.end:data.start;
+  const summary=[data.dest,dates,data.draftDays?data.draftDays+' 天':'',
+    data.size?data.size+' 人':'',data.tags?.join('、')].filter(Boolean).join('，');
+  const carry=summary&&window.MessageChannel&&window.crypto?.getRandomValues;
   return h`<div class="trAiHandoff">
-    ${carry?h`<div class="trPaper">${details.join(' · ')}</div>
-     ${quiet('只帶上方資料，原手帳不變')}
-     ${btn('trAiContinue','連接餘溫 AI 並帶入','wide','spark')}
-     <small role="status" class="trCarryStatus"></small>`:''}
+    ${summary?h`<div class="trPaper">${summary}</div>
+     ${quiet('只帶上方資料，原手帳不變')}`:''}
+    ${carry?h`${btn('trAiContinue','連接餘溫 AI 並帶入','wide','spark')}
+     <small role="status" class="trCarryStatus"></small>
+     <button class="btn g sm wide" hidden data-a="trAiStopCarry">停止帶入</button>`:''}
     <a class="btn wide ${carry?'s sm':''}" target="_blank" rel="noopener noreferrer" href="${osUrl()+'&bluuPlan=new'}">${carry?'開啟空白表單':h`${ic('spark')}開啟餘溫 AI 規劃`}</a>
+    ${summary?h`<details class="trCarryHelp"${attr('open',!carry)}><summary>手動帶入摘要</summary>
+      <small>到餘溫旅行頁，貼上後再安排行程。</small>
+      <textarea aria-label="可複製的旅行摘要" readonly rows="2">${summary}</textarea>
+      <div>${btn('trAiCopy','複製摘要','s sm','copy')}
+       <a class="btn s sm" target="_blank" rel="noopener noreferrer" href="${osUrl()}">開啟旅行頁${ic('right')}</a></div>
+      <small role="status"></small>
+    </details>`:''}
   </div>`
  }
+ ACTS.trAiCopy=async button=>{
+   const box=button.closest('.trCarryHelp'),src=$('textarea',box),msg=$('[role=status]',box);
+   if(!src?.isConnected||!src.value)return;
+   try{
+     await navigator.clipboard.writeText(src.value);
+     msg.textContent='已複製，可貼到旅行頁'
+   }catch{
+     if(!src.isConnected)return;
+     src.focus();src.select();src.setSelectionRange(0,src.value.length);
+     msg.textContent='已選取，請手動複製'
+   }
+ };
 
  // The receiver lives on the trusted WARMTH origin. The URL carries
  // only a random rendezvous ID. Wait for the new tab to acknowledge
  // over its own MessagePort before transferring any selected fields.
  const offerType='bluu:planner:v1';
  let cancelOffer;
+ ACTS.trAiStopCarry=button=>{if(button?.isConnected)cancelOffer?.('已停止帶入')};
  ACTS.trAiContinue=button=>{
   const o=Sheet.top(),data=o?.planStart;
   if(!data||ready()||!button?.isConnected)return;
-  const link=new URL(osUrl()),status=button.parentElement.querySelector('.trCarryStatus');
+  const box=button.closest('.trAiHandoff');
+  const link=new URL(osUrl()),status=$('.trCarryStatus',box),stopButton=$('[data-a=trAiStopCarry]',box);
+  const backup=()=>{const help=$('.trCarryHelp',box);if(help)help.open=true};
   const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   link.searchParams.set('bluuPlan',key);
   cancelOffer?.();
@@ -313,33 +295,43 @@
    peer.location.replace(link.href)
   }catch{
    try{peer?.close()}catch{}
-   status.textContent='請允許新視窗，或開空白表單';return
+   status.textContent='請允許新視窗，或手動帶入';backup();return
   }
   const until=Date.now()+60000;
-  function finish(note=''){
+  function finish(note='',manual=false){
    clearTimeout(timer);port?.close();
    removeEventListener('pagehide',stop);
-   cancelOffer=null;button.disabled=false;status.textContent=note
+   cancelOffer=null;button.disabled=false;stopButton.hidden=true;status.textContent=note;
+   if(manual)backup()
   }
-  function stop(){finish()}
+  function stop(note){finish(typeof note==='string'?note:'')}
   function active(){
    return !peer.closed&&Date.now()<until&&o===Sheet.top()&&!o.closed&&cancelOffer===stop&&
      (!window.YWIdn?.isCurrent||window.YWIdn.isCurrent())
   }
   function offer(){
-   if(!active())return finish('未能帶入，可再試一次');
+   if(!active())return finish('可重新連接，或手動帶入',true);
    port?.close();
    const channel=new MessageChannel();
    port=channel.port1;
    port.onmessage=e=>{
     if(e.target!==port||e.data!==key||!active())return;
-    port.postMessage(data);
-    finish('已帶入，請在餘溫核對')
+    // The key only confirms a ready receiver. Do not claim success until
+    // the receiving tab has actually mounted the editable draft.
+    clearTimeout(timer);stopButton.hidden=true;
+    status.textContent='等待餘溫開啟草稿…';
+    port.onmessage=ack=>{
+      if(ack.target!==port||cancelOffer!==stop||ack.data?.key!==key)return;
+      if(ack.data.opened===true)finish('已帶入，請在餘溫核對');
+      else finish('請回到旅行頁重新帶入',true)
+    };
+    timer=setTimeout(()=>finish('請先查看餘溫的草稿',true),8000);
+    port.postMessage(data)
    };
    try{peer.postMessage({type:offerType,key},link.origin,[channel.port2])}catch{}
    timer=setTimeout(offer,900)
   }
-  cancelOffer=stop;button.disabled=true;status.textContent='正在開啟餘溫…';
+  cancelOffer=stop;button.disabled=true;stopButton.hidden=false;status.textContent='正在開啟餘溫…';
   addEventListener('pagehide',stop,{once:true});
   // The new tab initially has an opaque URL. Let its navigation start.
   timer=setTimeout(offer,450)
@@ -350,7 +342,11 @@
   const visit=UI.visit;
   const clear=()=>UI.visit===visit&&UI.tab==='travel'&&!UI.sub&&!Sheet.top()&&
     hst.current()&&!window.BluuShell.covered&&BluuApps.allowed('tripAI')&&!field.value;
-  const launch=data=>{if(clear())J.launch({...basics(data),mode:'online'})};
+  const launch=data=>{
+    if(!clear())return false;
+    const draft=J.launch({...basics(data),mode:'online'});
+    return !!draft&&Sheet.top()===draft&&!!document.getElementById(draft.id)?.elements.dest
+  };
   if(key==='new'){queueMicrotask(()=>launch());return}
   let timer,port;
   function close(){
@@ -365,7 +361,9 @@
    port=e.ports[0];
    port.onmessage=m=>{
     if(m.target!==port)return;
-    close();launch(m.data)
+    const reply=port;
+    try{reply.postMessage({key,opened:launch(m.data)})}
+    finally{close()}
    };
    port.postMessage(key)
   }
@@ -469,12 +467,8 @@
    // Shell status and access checks can take 12 and 15 seconds respectively.
    const timer=setTimeout(()=>request.abort(),16000);
    try{
-    if(!hst.current())throw fault('stale');
-    const route=await AI.until(request.signal,()=>hst.planningRoute?
-      hst.planningRoute(request.signal,connect):hst.route(request.signal));
+    const route=await inspect(hst,request.signal,connect);
     if(request!==lookup||request.signal.aborted)return;
-    if(!hst.current())throw fault('stale');
-    if(!['own','official'].includes(route?.mode))throw fault('demo');
     model=route
    }catch(e){
      if(request===lookup)describe(request.signal.aborted?'lookup_timeout':reason(e))
@@ -514,7 +508,7 @@
    // Only retry a read. A selected service never switches behind the
    // visitor's back and no event can replay a generation request.
    if(model||lookup||run||!alive(dlg)||!hst||window.BluuShell?.covered||
-      !['login','offline','link','service','demo','net','lookup_timeout','access_check','unavailable'].includes(issue))return;
+      !recoverable(issue))return;
    const f=document.getElementById(dlg.id);
    if(f)refresh(f,dlg)
   }
@@ -680,7 +674,7 @@
   if(c!=null||a.length>1||b?.length>1)return 0;
   return b==null?digits.indexOf(a):digits.indexOf(a||'一')*10+digits.indexOf(b||'零')
  }
- const lengthRE=/(?<![第\d])(\d{1,3}|[一二兩三四五六七八九十]{1,3})(?:天|日(?=遊|游|行程|旅行|[一二兩三四五六七八九十\d]+夜))(?:[一二兩三四五六七八九十\d]+夜)?/;
+ const lengthRE=/(?<![第\d])(\d{1,3}|[一二兩三四五六七八九十]{1,3})(?:天|日(?=遊|游|行程|旅行|[一二兩三四五六七八九十\d]+夜))(?:([一二兩三四五六七八九十\d]+)夜)?/;
  // Interpret dates against the device's local calendar. All results are
  // editable suggestions. Leave ambiguous/past dates blank for the form.
  function relativeTrip(s,base=today()){
@@ -733,6 +727,41 @@
  // index is open. Do not infer a destination from arbitrary private text.
  const regions=new Set('沖繩 福岡 札幌 北海道 那霸 別府 神戶 奈良 橫濱 仙台 名古屋 長崎 由布院 廣島 金澤 鎌倉 沖繩島 大阪府 濟州島 濟州 釜山 仁川 慶州 大邱 香港 澳門 上海 杭州 北京 南京 蘇州 青島 成都 廣州 深圳 重慶 西安 廈門 高雄 台南 宜蘭 花蓮 台中 新竹 台東 新北 台北 桃園 新加坡 倫敦 紐約 西雅圖 洛杉磯 舊金山 巴黎 羅馬 柏林 河內 峴港 胡志明市 曼谷 清邁 吉隆坡'.split(' '));
  const regionNames=new RegExp([...regions].sort((a,b)=>b.length-a.length).join('|'),'g');
+ // Resolve relative departures in the device calendar (including the year
+ // boundary). Ambiguous alternatives are left for the date picker.
+ const departureWords=/大後天|後天|後日|明天|明日|今天|今日|(?:今年|明年|後年)?元旦/g;
+ const backLabel=/^(?:早上|下午|晚上|傍晚)?(?:回程|回來|回國|回家|返回|回去|返程|回台|回港|飛回)/;
+ const planningOnly=/^(?:幫我|記得|記錄|提醒|想想|安排|規劃|訂|買|查|的?天氣)/;
+ const departureMatches=s=>[...s.matchAll(departureWords)].filter(m=>!planningOnly.test(s.slice(m.index+m[0].length)));
+ function asDay(token,base){
+   if(token.endsWith('元旦')){
+     const y=+base.slice(0,4),key=token.slice(0,-2);
+     const year=y+(key?['今年','明年','後年'].indexOf(key):Number(!base.endsWith('-01-01')));
+     return year+'-01-01'
+   }
+   return T.shift(base,/大後/.test(token)?3:/後/.test(token)?2:/明/.test(token)?1:0)
+ }
+ function uncertainDate(s,hits){
+   return /(?:不確定|也許|可能|不想|取消|改到|改成|或是|或者|還是|還沒決定|避開|不含|除外|別去)/.test(s)||
+      hits.some(m=>/(?:不|別|不要|不是|除了|上個|去年)(?:在)?$/.test(s.slice(0,m.index)))
+ }
+ function departureHint(s,base){
+   const hits=departureMatches(s);
+   if(!hits.length)return;
+   if(uncertainDate(s,hits))return {checkDate:true};
+   const start=asDay(hits[0][0],base);
+   if(start<base||hits.length>2)return {checkDate:true};
+   if(hits.length===2){
+     const between=s.slice(hits[0].index+hits[0][0].length,hits[1].index);
+     const after=s.slice(hits[1].index+hits[1][0].length);
+     if(!/^[~至到–—-]$/.test(between)&&!backLabel.test(after))return {checkDate:true};
+     const end=asDay(hits[1][0],base);
+     return end<start||T.diff(start,end)>=730?{start,checkEnd:true}:{start,end}
+   }
+   const token=hits[0][0],last=s.slice(hits[0].index+token.length);
+   if(backLabel.test(last))return {checkDate:true};
+   return {start}
+ }
  const ambiguousDates=/(?:\d{1,2}[日號]?)(?:還是|或者|或是|或|改到|改成|改為)(?:改成)?(?:\d|下|這|本|明)/;
  function planPrefs(text){
   const q=String(text||'').normalize('NFKC').trim().slice(0,400);
@@ -755,9 +784,26 @@
   else if(amounts.length>1)pref.checkBudget=true;
   const pace=T.paces.filter(k=>s.includes(k)&&!s.includes('不要'+k)&&!s.includes('不想'+k));
   if(pace.length===1)pref.pace=pace[0];
-  const base=today(),raw=tripDates(s,base);
+  const base=today();let raw=tripDates(s,base);
   const stamp=/(?<!\d)(?:(\d{4})[.年\/-])?(\d{1,2})[.月\/-](\d{1,2})(?!\d)[日號]?(?:[~至到–—-](?:(\d{4})[.年\/-])?(?:(\d{1,2})[.月\/-])?(\d{1,2})[日號]?(?!\d))?/;
-  const conflict=ambiguousDates.test(raw);
+  // A numeric return should never replace a relative departure, or vice versa.
+  // Only join mixed formats when the range or the return is explicit.
+  const digits=raw.match(stamp),spoken=digits&&departureMatches(raw);
+  let conflict=ambiguousDates.test(raw);
+  if(spoken?.length){
+   const token=spoken[0],date=asDay(token[0],base),first=token.index<digits.index;
+   const [a,b]=first?[token,digits]:[digits,token];
+   const middle=raw.slice(a.index+a[0].length,b.index),after=raw.slice(b.index+b[0].length);
+   const backwards=backLabel.test(middle)&&!backLabel.test(after);
+   if(spoken.length!==1||digits[6]||date<base||uncertainDate(raw,spoken)||
+     !backwards&&!/^[~至到–—-]$/.test(middle)&&!backLabel.test(after)&&!/(?:回程|回國|返程)(?:是|在|:)?$/.test(middle))conflict=true;
+   else{
+    const interval=first!==backwards?date+'至'+digits[0]:digits[0]+'至'+date;
+    raw=raw.slice(0,a.index)+interval+'，'+middle+after
+   }
+  }
+  if(digits&&!spoken.length&&!digits[6]&&(
+      backLabel.test(raw.slice(digits.index+digits[0].length))||/(?:回程|回國|返程)(?:是|在|:)?$/.test(raw.slice(0,digits.index))))conflict=true;
   const dates=conflict?null:raw.match(stamp),relative=dates||conflict?null:relativeTrip(raw,base);
   const when=(y,m,d)=>[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
   if(conflict)pref.checkDate=true;
@@ -783,12 +829,16 @@
    }else pref.checkDate=true
   }else if(relative){
    pref.start=relative.start;if(relative.end)pref.end=relative.end
-  }else if(/(?:明天|後天|明日|後日)(?:出發|去|到|起)/.test(raw)){
-   pref.start=T.shift(base,/後天|後日/.test(raw)?2:1)
-  }
+  }else Object.assign(pref,departureHint(raw,base));
   const rest=relative?raw.replace(relative.raw,''):raw.replace(stamp,'');
   const nights=count(/(?:住宿|住|過夜)(\d{1,3}|[一二兩三四五六七八九十]{1,3})[晚夜]/.exec(rest)?.[1]);
-  const len=count(lengthRE.exec(rest)?.[1])||(nights?nights+1:relative?.weekend?2:0);
+  const sameDay=/(?:當[日天]|[一1][日天])(?:來回|往返)/.test(rest)&&!/(?:不|不要)(?:當[日天]|[一1][日天])(?:來回|往返)/.test(rest);
+  const length=lengthRE.exec(rest),stated=count(length?.[1]),sleep=count(length?.[2]);
+  const len=stated||(nights?nights+1:sameDay?1:relative?.weekend?2:0);
+  if((stated&&nights&&stated!==nights+1)||(sleep&&stated!==sleep+1)||(sameDay&&len!==1)||
+     pref.end&&(stated||nights||sameDay)&&len!==T.diff(pref.start,pref.end)+1){
+    delete pref.end;pref.checkEnd=true
+  }
   if(len>0&&len<=730&&!pref.end&&!pref.checkEnd){
    pref.draftDays=len;
    if(pref.start)pref.end=T.shift(pref.start,len-1)
@@ -851,7 +901,8 @@
   const s=String(q||'').normalize('NFKC').replace(/\s+/g,'');
   if(/(?:規劃|安排|幫我排|出發|去|旅遊|旅行|前往)/.test(s)&&!/(?:不要|不想|取消|避免)(?:去|旅行|規劃|安排)/.test(s)){
    const dated=/(?:\d{1,2}[月.\/-]\d{1,2}|月(?:的)?[\d一二兩三四五六七八九十]{1,3}[日號]|住[\d一二兩三四五六七八九十]{1,3}[晚夜])/.test(s)
-     ||/(?:週|周|星期|禮拜)[一二三四五六日天末1-7]/.test(s)&&relativeTrip(s);
+     ||/(?:週|周|星期|禮拜)[一二三四五六日天末1-7]/.test(s)&&relativeTrip(s)
+     ||/(?:今天|明天|後天|元旦)(?:去|到|出發|前往)/.test(s)&&departureHint(s,today())?.start;
    if(dated&&(A.mentioned(s).length||s.replaceAll('臺','台').search(regionNames)>=0||/去.{2,12}(?:旅行|旅遊)/.test(s)))return true
   }
   return /(?:規劃|安排|重排|排行程|設計|生成|制定|計畫|规划|计画).{0,68}(?:旅行|行程|旅遊|景點|旅程|天遊|日遊|旅游|游玩)|(?:旅行|旅遊|行程|旅程|景點|旅游).{0,16}(?:規劃|安排一下|重排|排一下|幫我排|规划)|(?:幫我|幫忙|請|帮我|请).{0,12}排.{0,8}(?:行程|旅行|旅遊)|^(?:AI\s*)?排行程|(?:重排|規劃|安排|安排一下|幫我排|帮我排|规划).{0,6}第.{1,3}[天日]|(?:行程|行程表)安排|(?:幫我|請|帮我|请)安排.{1,12}(?:天|日)(?:兩|三|四|五|六|七|八|九|十|\d+)?夜/i.test(s)||/(?:幫我排|幫我規劃|安排行程|出國|想去|旅遊|旅行|規劃|景點|行程)/.test(s)&&lengthRE.test(s)||(/(?:天|日)[一二兩三四五六七八九十\d]+夜/.test(s)&&!!A.mentioned(s).length)
