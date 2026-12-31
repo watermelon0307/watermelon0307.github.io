@@ -19999,10 +19999,18 @@ async function OJ(e, A, t, ywO) {
   const policy=globalThis.YWCall?.policy?.(A.id);
   const i = zA(e.db, A.characterId), n = ot(e.db), s = Zl({ callLanguage:!!policy, character: i, user: n, rules: mr(e, i.id).map((B) => B.content), relations: dc(e.db, i.id), allowActions: false, scene: "call", oocNotes: ywCallFeedback(e, i.id), stageLines: ywTone.add((GtA(e, i) ?? "").split(`
 `).map((B) => B.replace(/^[-・\s]+/, "").trim()).filter(Boolean), i, ywToneOk(e, i), "call"), speechLine: oi(e), worldLine: Lg(e, i) }), a = fAA(e, A)?.seed ?? A.reason, g = [{ role: "user", content: (A.kind === "user" ? "（導演提示）對方打電話給你，你剛接起來。" : `（導演提示）你打電話給對方，TA剛接起來。你打這通電話的原因：${a}`) + (A.video ? "（這是視訊電話，對方可能會開鏡頭、也可能只用聲音；沒有看到畫面就不要描述對方的樣子。）" : "") }];
-  for (const B of A.transcript) {
-    const c = B.who === "user" ? "user" : "assistant", E = g[g.length - 1];
-    E.role === c ? E.content += `
-` + B.text : g.push({ role: c, content: B.text });
+  // Keep the complete local record for playback receipts, safety, camera
+  // ownership and review. Limit only the text in a long inference request.
+  const ywNoMem = st(ywMainRow(e.db, i.id, "settings")?.settings, {})?.noRecall === true;
+  const windowed=policy?.compactVoice&&!A.crisis?globalThis.WarmthRhythm?.callWindow?.(A.transcript,t,undefined,!ywNoMem):null;
+  const history=windowed?.rows||A.transcript;
+  const prior=windowed?.prior||0;
+  if(history.length!==A.transcript.length)
+    g[0].content+="\n（本通電話有省略部分對話。按原順序列出，較早的問答只作背景，以最新補充為準。）";
+  for (let j=0;j<history.length;j++) {
+    const B=history[j], c = B.who === "user" ? "user" : "assistant", E = g[g.length - 1];
+    const tag=prior&&j===prior?"（回到最近的對話）\n":j<prior&&c==="user"?"（較早片段）\n":"";
+    E.role === c ? E.content += "\n"+tag+B.text : g.push({ role:c, content:tag+B.text });
   }
   g[g.length - 1].role !== "user" && g.push({ role: "user", content: "（對方沉默了一下）" });
   let ywGot = new Set(), ywLiveFrame = null;
@@ -20027,7 +20035,7 @@ async function OJ(e, A, t, ywO) {
     else if (ywSee) g[g.length - 1] = { role: "user", content: [{ type: "image", mime: ywSee.mime, data: ywSee.data }, { type: "text", text: g[g.length - 1].content + "\n（對方開著鏡頭，上面那張是對方這一刻的畫面。可以自然地提一句你看到的，不用每句都提；看不清楚就別亂猜。）" }] };
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (!ywSeeOn() ? "\n（對方開著鏡頭，但把「讓 TA 看見我」關掉了，所以你看不到畫面。不用主動提；對方問你看不看得到，就老實說現在看不到，不要假裝看得到，也不要描述畫面。）" : globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
-  const ywNoMem = st(ywMainRow(e.db, i.id, "settings")?.settings, {})?.noRecall === true, ywRs = ywNoMem || !ywMP(e, i.id).longTerm ? [] : ywRecallRows(e, i.id,null,true), ywKeep = ywResident(ywRs);
+  const ywRs = ywNoMem || !ywMP(e, i.id).longTerm ? [] : ywRecallRows(e, i.id,null,true), ywKeep = ywResident(ywRs);
   const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: ywNoMem ? null : await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) }) + (ywNoMem || !ywMP(e, i.id).longTerm ? "" : ywMfText(globalThis.YWMemFile?.note(e, i.id, { text: t ?? "", recent: `${A.transcript.slice(-6).map((B) => B.text).join("\n")} ${a}` }))) + (ywNoMem ? "" : ywChCall(e, i.id));   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條、記憶檔案也不帶）
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   const ywLm = g[g.length - 1];

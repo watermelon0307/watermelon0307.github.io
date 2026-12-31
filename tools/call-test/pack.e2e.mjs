@@ -40,6 +40,13 @@ try{
     await YWSTT.check(true);
     WarmthCallPanel.open();
   });
+  await page.locator("select[data-pref=engine]").selectOption("socket");
+  assert.equal(await page.locator("[data-switch=resumeTopics]").getAttribute("aria-checked"),"false");
+  await page.locator("[data-switch=resumeTopics]").click();
+  await page.locator("[data-action=apply]").click();
+  assert.equal(await page.evaluate(()=>WarmthVoiceSense.settings().resumeTopics),true);
+  await page.evaluate(()=>WarmthCallPanel.open());
+  await page.locator("[data-switch=resumeTopics]").click();
   await page.locator('select[data-pref=engine]').selectOption('pack');
   await page.locator('[data-action=pack-get]').waitFor();
   for(const [width,height] of [[320,568],[844,390],[390,844]]){

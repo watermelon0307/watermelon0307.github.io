@@ -60,6 +60,9 @@ export async function exercise(p,shot) {
     window.YWCall.turns.push({t:{sent:110000,audio1:110276}});
   });
   await click("[data-wcp=call]");
+  assert.equal(await p.locator("[data-switch=compactVoice]").getAttribute("aria-checked"),"true");
+  await click(".wcp [data-switch=compactVoice]");
+  assert.equal(await p.locator("[data-switch=compactVoice]").getAttribute("aria-checked"),"false");
   await click(".wcp-latency summary");
   assert.equal(await p.locator(".wcp-tick").count(),6);
   assert.match(await p.locator(".wcp-latency").innerText(),/820 ms/);

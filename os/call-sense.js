@@ -32,7 +32,7 @@
   });
   const defaults=Object.freeze({
     semantic:true,prosody:true,patience:true,address:true,expression:false,nonverbal:true,background:true,noise:true,
-    turnAudio:false,learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
+    compactVoice:true,resumeTopics:false,turnAudio:false,learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
     follow:true,dialect:true,yueAudio:false,previewAudio:false,wideAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
     threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original",localCaptions:false
   });
@@ -853,6 +853,7 @@
     }
     policy(role=this.role) {
       const policy=this.router.policy(role);
+      policy.compactVoice=this.prefs.compactVoice;
       if (this.prefs.expression) {
         const p=this.lastInfo?.prosody;
         if (p?.energy>.33||p?.energy<-.42) policy.prompt+=" 尾音"+(p.energy>0?"稍強":"稍輕")+"，可配合說話節奏，勿推斷情緒。";

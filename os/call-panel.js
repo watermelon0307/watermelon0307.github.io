@@ -292,6 +292,10 @@
     if(v.engine==="pack")h+=packPage(v);
     h+=block(check("silent","安靜聆聽","只在提問或叫到角色時回覆")+
       check("barge","開口打斷","語音播放中繼續收音，點頭像也能打斷"));
+    const native=["webrtc","socket"],selected=active?.engine||v.engine;
+    if(selected!=="moss")h+=title("接續話題")+block(
+      (native.includes(selected)?"":check("compactVoice","精簡長通話","角色語音優先傳送近期對話與本通電話較早的相關片段。保留完整通話紀錄。"))+
+      (native.includes(selected)||selected==="smart"?check("resumeTopics","重連時補充話題","同一通 OpenAI 即時語音重連時，除最近六句外，再帶入開啟後最多六句較早對話。"):""));
     if(v.inCall&&window.WarmthCallContext?.notes)h+=title("通話記憶")+button("notes","查看與整理筆記","book");
     h+=callExtras();
     const metrics=get()?.metrics||{};

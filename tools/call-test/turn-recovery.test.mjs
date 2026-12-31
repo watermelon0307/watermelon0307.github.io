@@ -48,6 +48,44 @@ function fixture(engine="socket") {
   return {c,begin,end,final,say,grants,lines,packets,close};
 }
 
+// Resume carries text from this link only. Turning it off at any
+// point, even during reconnection, must erase the expanded selection.
+for (const engine of ["socket","webrtc"]){
+  const {c,grants,close}=fixture(engine);
+  const past=(who,text)=>{
+    const row=c.slot(who,"row-"+n++);
+    row.frame="private image";row.note="private note";
+    c.finish(row,text);
+  };
+  let n=0;
+  for(let i=0;i<8;i++){past("user","before consent");past("char","earlier");}
+  const allow=enabled=>{
+    c.sense.configure({...c.sense.prefs,resumeTopics:enabled});
+    c.configure();
+  };
+  assert.equal(c.reconnectText().length,6);
+  assert.equal(c.topics.length,0);
+  allow(true);
+  past("user","旅行の予定");past("char","どこに行く？");
+  past("user","うちの猫はソラです。");past("char","ソラ、いい名前ですね。");
+  for(let i=0;i<13;i++){past("user","散步"+i);past("char","河堤"+i);}
+  past("user","How about the cat?");past("char","On the train?");
+  const replay=c.reconnectText(),body=JSON.stringify(replay);
+  assert.ok(replay.length>6&&replay.length<=12);
+  assert.match(body,/うちの猫はソラです/);
+  assert.doesNotMatch(body,/before consent|private/);
+  assert.equal(JSON.stringify(replay.slice(-6)),JSON.stringify(c.recent));
+  assert.equal(grants(),0);
+  c.connected=false;
+  allow(false);
+  assert.equal(c.topics.length,0);
+  allow(true);
+  assert.equal(c.reconnectText().length,6);
+  past("user","after re-enable");
+  close();
+  assert.equal(c.topics.length+c.recent.length,0);
+}
+
 // Explicit speed changes take effect in the same call. The role and
 // existing audio output must not be reconfigured after speech starts.
 for (const engine of ["webrtc","socket"]){

@@ -174,6 +174,7 @@
       else this.overlap=new WarmthVoiceSense.Overlap();
       this.id=id;this.ch=ch;this.x=x;this.store=store;
       this.recent=(store?.recent||[]).slice(-6);
+      this.topics=[];
       this.notify=notify;this.failed=failed;
       this.sense=sense||new WarmthVoiceSense.Session(ch);this.ownSense=!sense;
       this.inputOrder=[]; this.fragments=[]; this.grants=[]; this.serial=0;
@@ -577,7 +578,7 @@
       clearTimeout(this.timer);this.connected=true;
       if(this.renewing!=null) {R().note("reconnect",performance.now()-this.renewing);this.renewing=null;}
       // Restore only text from this call. Do not trigger a new reply.
-      for (const entry of this.recent) {
+      for (const entry of this.reconnectText()) {
         const user=entry.who==="user";
         if (entry.text) this.send({type:"conversation.item.create",item:{
           type:"message",role:user?"user":"assistant",
@@ -587,6 +588,14 @@
       this.setMute(this.muted);
       this.poll=setInterval(()=>this.levels(),20);
       if(!this.socket)this.netTimer=setInterval(()=>this.quality(),3500);
+    }
+    reconnectText() {
+      // Only the utterances completed since opt-in on this connection
+      // may supplement the standard six. Never include notes or pixels.
+      if(!this.sense?.prefs?.resumeTopics||this.topics.length<=6)return this.recent;
+      const last=this.recent.filter(r=>r.who==="user").slice(-2).map(r=>r.text).join(" ");
+      const prior=R().earlier(this.topics,this.topics.length-6,last);
+      return prior.concat(this.recent);
     }
     receive(e) {
       if (this.closed || e.track.kind!=="audio") {e.track.stop();return;}
@@ -779,7 +788,12 @@
         this.forget(row.id);
         (row.who==="user"?this.inputs:this.outputs).delete(row.id);
         if (!row.text) continue;
-        this.recent.push({who:row.who,text:row.text.slice(0,400)});
+        const entry={who:row.who,text:row.text.slice(0,400).replace(/[\uD800-\uDBFF]$/,"")};
+        this.recent.push(entry);
+        if(this.sense?.prefs?.resumeTopics){
+          this.topics.push(entry);
+          if(this.topics.length>1536)this.topics.splice(4,128);
+        }else this.topics.length=0;
         if(this.recent.length>6)this.recent.shift();
         const safety=this.store?.append(row.who,row.text,row);
         if (safety && !this.closed) {
@@ -885,6 +899,7 @@
       this.grant();return true;
     }
     configure() {
+      if(!this.sense?.prefs?.resumeTopics)this.topics.length=0;
       if (!this.connected||this.closed||!this.sense) return;
       this.clearCaption();
       if (!this.sense.prefs.adapt) {this.link=this.counts=null;this.tunePlayout(null);}
@@ -1386,7 +1401,7 @@
       this.unsynced=[];this.early.clear();if(this.ownSense)this.sense.close();
       closeTracks(this.local);this.local=null;
       this.input?.close();this.dropLink();
-      this.recent=[];this.ac?.close()?.catch(()=>{});
+      this.recent=[];this.topics=[];this.ac?.close()?.catch(()=>{});
       // Unfinished responses and missing ASR results are never promoted to
       // completed turns. Release queued final rows in their original order.
       for (const row of this.order) if (!row.final) { row.text="";row.final=true; }

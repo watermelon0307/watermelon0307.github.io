@@ -754,15 +754,15 @@ const CALL_COPIES = [
   ["os/call-diction.mjs",11158,"5d1ff09867c00edc700ef113f0dd2f01440aec0bb6f1dbd4d58793352bf5f08c"],
   ["os/call-turn.mjs",5541,"b42f4f451120404c5d01556cc4b5be893071521211571d3a842f4e0334e3aa0d"],
   ["os/call-turn-worker.mjs",4221,"6b3d6320ad5380afa6771d61ea47358e761f6ffb9de61ce1f91fbdf1a9f87a5e"],
-  ["os/call-panel.js",76902,"405a5e1202d45482ac28f938c2ff7b287187799e94e048171cf3b2ee7231f98d"],
+  ["os/call-panel.js",77429,"97ae65a0e639a563ea764851f0be70a2a022fbc984a7b63d7f237b02cf556e97"],
   ["os/call-singing.js",27107,"fdc72caf11d5a23a071475922a224c93cb4d76d82de381d2e5295152b6cc7a02"],
   ["os/call-score.js",19994,"45aeab14570439374b361b35a18b61808c4197fcbe068d265cea620ad7c14ac2"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",23371,"cdfc2e6882bf7e0ae10166ba6b0eec2822c82fd95b3894a41c9f1c137d4df7f5"],
-  ["os/call-rhythm.js",11917,"4fdaf94c1594ad54c214a5e2f71c24e5103ce150f6440acd936817f92d98de7b"],
-  ["os/call-sense.js",50706,"85c5e311af7fd62d4bdbeb8c41ea6890b41b34e6aff4f8aecf104b86e6fc13fd"],
+  ["os/call-rhythm.js",15671,"53dd7bcea3db067ebb1b77b9932bb5b418c7e8c2e301c5528e73637233d4a0f8"],
+  ["os/call-sense.js",50794,"ab25a49b424bded2bd71c73446431f733d908459e55694b09e6e7a105ad364bc"],
   ["os/call-language.js",46883,"d6ef20102635441e3828e287ed54eb58b90879789fbdf5e0e1c9ef28b25ca07d"],
   ["os/call-stream.js",17292,"556454b0bd1dd53aa2a2cceb774b5bab00f21654a49f07e0c05b2fc29cc25d4e"],
   ["os/call-capture.js",6207,"af610160fd745eb584fe122c50a1adabf5d2e1b8bb35169767b489a66525aad5"],
@@ -779,7 +779,7 @@ const CALL_COPIES = [
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
   ["os/call-scribe.js",10351,"969e454a9a8ff068c614bfd22492079ba5e45582785ad303b7cd07f34744536a"],
-  ["os/call-webrtc.js",67381,"c004324d9516c5e6f36c9a70ec2264e72f79a564f8d994c9abad53545cae903a"]
+  ["os/call-webrtc.js",68187,"e2da29105fca35a8658363a94a26849d962894b285e169d168ddfdcdbaefb637"]
 ]; // call copies
 const STARTUP_VERSION = "2026-12-31-v11056-voice";
 const STARTUP_COPIES = [
@@ -800,7 +800,7 @@ const STARTUP_COPIES = [
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
   ["yw-call-monitor.css",31098,"f048ac95fa0b9e173466ae9e98e053d4e26d2989fba9cb5d73ebf396488d32cb"],
-  ["yw-call-monitor.js",150030,"a86304b9cf34e3c1290ffe0f84af59ebe4c0cbfc3b1fa9935f26b46d73ae1449"],
+  ["yw-call-monitor.js",150109,"5f8272d023741ce7c99d1a9954ac870dd474ab49e83f06715cadaf9974bcab87"],
   ["yw-call-turn.js",25752,"4cc4baf6372f9e76ad1bf4e09be22551a576fccf8f37370f61e3f282e284c908"],
   ["yw-say.js",33676,"c045b838bee8ed2e59354658e1f8b52bf516799c298199f2aaac1b82c5db568c"],
   ["yw-call-extras.css",8268,"fab65f5448c6a82fd39adec0fc5cdfa64c3f6129c70ad200f8bd60ac81ab0942"],
@@ -902,7 +902,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102969,"98c2f42b7794e1e1c9402d2265b1e0101ea4da182f87439906f2cdf8e0e3d710"];
+const ENTRY_DOCUMENT = ["index.html",102969,"2e224cad8040d55e0d33c3cc76b9033bf913590b0ec47c98b198e8ef3b69f4ed"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -983,7 +983,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3645382,"0008b9388693396a0c75804b8f4516646712351883f801ef4456592d623529fa"],
+  ["index.app.js",3646066,"f4d3f7d07c62c5bb8cfb15b81b2f5c0d83977762396333a09582c10db7b84123"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",412529,"57d58cd0e2d7473fb148ab5ab24507dbee3a9ec48eb9aa42cb68f3feeb2f3b70"],
   ["os/Main.dc.html",483250,"b5fd0a04dc02e1804c3de282d8bb979447630400e1fcc5f4647c73a3c8e2b8c4"],

@@ -17,7 +17,9 @@ for(let i=0;i<Math.max(...groups.map(g=>+g[2]));i++){
 const install=process.env.SMALL_ONLY!=="1";
 const files=install?wideFiles.parts.map(p=>resolve(folder,basename(p.source))):[];
 files.forEach((f,i)=>assert.equal(statSync(f).size,wideFiles.parts[i].size));
-const samples=rows.slice(0,Number(process.argv[4])||rows.length);
+const offset=Number(process.env.LID_OFFSET||0);
+assert.ok(Number.isSafeInteger(offset)&&offset>=0&&offset<rows.length);
+const samples=rows.slice(offset,offset+(Number(process.argv[4])||rows.length));
 const wasm=readFileSync(new URL("../../../os/call-vad.wasm",import.meta.url));
 const vad=(await WebAssembly.instantiate(wasm,{env:Math})).instance.exports;
 const audio=new Float32Array(vad.memory.buffer,vad.init(),512);
@@ -191,6 +193,6 @@ try{
   const times=kept.map(x=>x.ms).sort((a,b)=>a-b);
   const jobs=results.flatMap(x=>x.jobs).sort((a,b)=>a-b);
   const ms=x=>[.5,.95].map(p=>x[Math.ceil(p*x.length)-1]);
-  console.log(JSON.stringify({split,wide,count:results.length,shown:kept.length,correct:yes.length,ms:ms(times),work:ms(jobs),
+  console.log(JSON.stringify({split,wide,offset,count:results.length,shown:kept.length,correct:yes.length,ms:ms(times),work:ms(jobs),
     small:kept.filter(x=>x.source==="small").length,cooling:results.filter(x=>x.cooling).length}));
 }finally{await browser.close();srv.close();}

@@ -187,6 +187,10 @@ try {
   await page.evaluate(()=>p.client.sense.configure());
   // Switch in the same session. The transcript service here is a fixture,
   // so these verify the app's actual per-response routing, not model fluency.
+  const resume=process.env.SOCKET_TOPICS==="1";
+  if(resume)await page.evaluate(()=>{
+    p.client.sense.configure({...p.client.sense.prefs,resumeTopics:true});p.client.configure();
+  });
   const turns=[
     ["中文","聊聊電影好嗎？","zh","喜歡喜劇嗎？"],
     ["日語","でも、今日はちょっと疲れてるんだよね。","ja","少し休む？"],
@@ -222,7 +226,12 @@ try {
   await wait(()=>links===2&&audio>before+3);
   await until(()=>p.client.available());
   const replay=sent.slice(offset).filter(e=>e.type==="conversation.item.create");
-  assert.deepEqual(replay.map(e=>[e.item.role,...e.item.content.map(t=>t.text)]),
+  if(resume){
+    assert.ok(replay.length>6&&replay.length<=12);
+    assert.ok(JSON.stringify(replay).includes("聊聊電影好嗎？"));
+    assert.doesNotMatch(JSON.stringify(replay),/語言測試用中文筆記|搭火車|input_audio|input_image/);
+  }else assert.equal(replay.length,6);
+  assert.deepEqual(replay.slice(-6).map(e=>[e.item.role,...e.item.content.map(t=>t.text)]),
     saved.map(([role,t])=>[role==="user"?"user":"assistant",t]));
   assert.deepEqual(await page.evaluate(()=>[p.calls,p.access,p.signs,p.stream.getTracks()[0].enabled]),[2,1,2,true]);
   assert.equal(grantCount(),grants);

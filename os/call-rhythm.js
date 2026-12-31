@@ -138,6 +138,77 @@
     const p=dna(id), m=resolve(mode(),text);
     return {p,m,settings:modes[m],prompt:rules(p,m)};
   }
+  // Select only completed exchanges from this call. No generated
+  // summaries, embeddings, storage, external lookup or chat history.
+  // A shared noun can bridge a language change even when spelling cannot.
+  const topics=[
+    /貓|猫|ねこ|ネコ|고양이|\bcats?\b/u,
+    /狗|小犬|いぬ|イヌ|강아지|\bdogs?\b/u,
+    /寵物|宠物|動物|动物|ペット|동물|반려|\b(?:pets?|animals?)\b/u,
+    /音[樂乐楽]|樂器|歌手|樂團|歌單|演唱|バンド|음악|노래|\b(?:songs?|bands?|music|concert)\b/u,
+    /電影|电影|映画|드라마|영화|\b(?:movies?|films?)\b/u,
+    /遊戲|游戏|ゲーム|게임|\b(?:games?|gaming)\b/u,
+    /名[前字]|名稱|昵称|暱稱|이름|\b(?:name|nickname)\b/u,
+    /約定|约定|約束|予定|약속|幾點|几点|何時|시간|\b(?:plans?|appointment|schedule|meeting)\b/u,
+    /顏色|颜色|いろ|色が|何色|색깔|\bcolou?rs?\b/u,
+    /旅行|旅遊|旅游|여행|\b(?:trips?|vacation|travel)\b/u
+  ];
+  const common=new Set("what which where about that have will with this from when there your some just please remember tell like want would could should said talk before going".split(" "));
+  function queries(text){
+    const s=String(text||"").slice(-500).normalize("NFKC").toLowerCase();
+    const roots=new Set();
+    for(const term of s.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2,}|[\p{L}\p{N}\p{M}]{3,}/gu)||[]){
+      if(/^\p{Script=Han}/u.test(term)||/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term)){
+        const letters=Array.from(term);
+        for(let n=1;n<letters.length;n++)roots.add(letters[n-1]+letters[n]);
+      }else if(!common.has(term))roots.add(term);
+    }
+    return {terms:[...roots].slice(-16),matches:topics.filter(re=>re.test(s))};
+  }
+  function earlier(list,end,query,units=2300){
+    if(end<2)return [];
+    const {terms,matches}=queries(query);
+    const best=[];
+    for(let i=0;i+1<end;i++){
+      const user=list[i],reply=list[i+1];
+      if(user?.who!=="user"||reply?.who!=="char"||!user.text||!reply.text||
+        user.shots?.length||reply.shots?.length||user.text.length+reply.text.length>units)continue;
+      // Keep a little of the opening even if there is no lexical match.
+      let rank=i<=2?1:0;
+      if(terms.length||matches.length){
+        const a=user.text.toLowerCase(),b=reply.text.toLowerCase();
+        for(const k of terms)rank+=a.includes(k)?4:b.includes(k)?2:0;
+        for(const re of matches)rank+=re.test(a)?10:re.test(b)?5:0;
+      }
+      if(!rank)continue;
+      const spot=best.findIndex(v=>rank>=v.rank);
+      if(spot>=0)best.splice(spot,0,{rank,i});
+      else if(best.length<3)best.push({rank,i});
+      if(best.length>3)best.pop();
+    }
+    const indices=[];
+    for(const {i} of best){
+      const cost=list[i].text.length+list[i+1].text.length;
+      if(cost>units)continue;
+      units-=cost;indices.push(i);
+    }
+    return indices.sort((a,b)=>a-b).flatMap(i=>[list[i],list[i+1]]);
+  }
+  // Character limits use UTF-16 units. Preserve entire utterances and
+  // keep gaps explicit. Never trim or edit the source transcript.
+  function callWindow(lines,query,speed=resolve(mode(),query),recall=true) {
+    const [count,budget]=speed==="flash"?[42,5200]:speed==="studio"?[114,12000]:[90,9000];
+    let edge=lines.length,remaining=budget;
+    while(edge>0&&lines.length-edge<count){
+      const size=lines[edge-1].text?.length||0;
+      if(remaining<size&&lines.length-edge>=2)break;
+      remaining-=size;edge--;
+    }
+    if(!edge)return {rows:lines,prior:0};
+    if(lines[edge]?.who==="char"&&lines.length-edge>2)edge++;
+    const prior=recall?earlier(lines,edge,query):[];
+    return {rows:prior.concat(lines.slice(edge)),prior:prior.length};
+  }
   // All data stays in memory and is cleared on account handoff. Never join
   // clocks from two devices, count a typed turn as spoken, or report a goal
   // as an observation. Each distribution has its own sample count.
@@ -189,5 +260,5 @@
   const clear=()=>samples.clear();
   document.addEventListener("yw:owner-leaving",clear);
   window.WarmthRhythm=Object.freeze({profile,mode,modes,resolve,setMode,engines,engine,setEngine,route,defaults,styles,lengths,dna,save,
-    validate,dictionary,pronounce,classify,timing,gap,rules,stats,note,clear,latency});
+    validate,dictionary,pronounce,classify,timing,gap,rules,stats,note,clear,latency,earlier,callWindow});
 })();

@@ -2605,6 +2605,7 @@
   function configure() {
     if (!S.id) return;
     S.sense?.configure();
+    if(S.language&&S.sense)S.language.compactVoice=S.sense.prefs.compactVoice;
     if (S.sense?.prefs.localCaptions) S.subController?.abort();
     if (!talking()) tune();
     S.live?.configure();
