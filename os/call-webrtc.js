@@ -216,10 +216,15 @@
         if(!this.socket) await this.sender.replaceTrack(track);
         if (this.closed) return false;
         this.endpoint?.quietGate?.suspend();
-        if(this.capture?.local&&!this.capture.stopped) {
+        if(this.capture&&!this.capture.stopped&&(this.capture.local||this.socket&&this.userSpeaking)) {
+          // CLEAR need not yield a provider speech_stopped event. A
+          // discarded source must not hold the next microphone's turn.
           const row=this.capture;
           this.capture=null;this.userSpeaking=false;
-          this.finish(row,"");this.sense.pause();this.restoreFloor(row);
+          const k=this.inputOrder.indexOf(row);
+          if(k>=0){this.inputOrder.splice(k,1);clearTimeout(row.deadline);}
+          if(row.committed)this.remove(row.id);
+          this.finish(row,"");this.forget(row.id);this.sense.pause();this.restoreFloor(row);
           this.music?.unduck();this.idle();
         }
         this.resetEndpoint();
@@ -299,7 +304,10 @@
     }
     resetEndpoint({keepGate=false}={}) {
       this.endpoint?.reset();this.overlap?.reset();
-      if(!keepGate)this.endpoint?.quietGate?.reset();
+      if(!keepGate){
+        this.endpoint?.quietGate?.reset();
+        this.socketProbe?.close();this.socketProbe=null;
+      }
       this.liveKind="";
       for (const key of this.early.keys())this.forget(key);
       this.early.clear();
@@ -308,13 +316,23 @@
       if(this.closed||this.muted||!this.connected||this.recover||this.switching)return;
       this.sense.sample(block,rate);
       if(this.socket) {
-        if((this.playing||this.music?.active())&&!this.userSpeaking)
+        const playing=this.playing||this.music?.active();
+        if(playing&&!this.userSpeaking)
           this.anticipate(this.overlap.push(block,rate,null,Math.max(.005,this.outLevel*.18||0)));
         else this.overlap.reset();
         // Fail closed on prolonged backpressure instead of building an
         // unbounded or several-seconds-stale microphone queue.
         if(this.ws.bufferedAmount>65536||
-            !this.send({type:"input_audio_buffer.append",audio:WarmthVoiceLink.encode(block)})) this.fail("network");
+            !this.send({type:"input_audio_buffer.append",audio:WarmthVoiceLink.encode(block)})) return this.fail("network");
+        // Optional, display-first analysis of the very same authorized
+        // stream. Nothing here commits audio or changes server VAD.
+        const p=this.sense.prefs;
+        if(p.detect&&p.nonverbal&&!p.listen&&(p.previewAudio||p.yueAudio&&p.dialect)){
+          const gate=this.socketProbe??=new WarmthVoiceSense.QuietGate();
+          gate.observe(block,rate,this.userSpeaking,!!playing,true,this.tap,p,this.sense,false);
+        }else if(this.socketProbe){
+          this.socketProbe.close();this.socketProbe=null;
+        }
         return;
       }
       // A server-originated start (older sessions) owns its own endpoint.
@@ -1224,6 +1242,10 @@
           row.stopped=true;row.duration=e.duration??(performance.now()-row.start);
           this.queue(row);
           if (this.capture!==row && this.userSpeaking) { this.drain();return; }
+          if(this.socketProbe){
+            if(row===this.capture)row.acousticYue=this.socketProbe.yue;
+            this.socketProbe.reset();
+          }
           this.sense.pause();
           row.prosody=window.WarmthVoiceSense.cues(this.sense.samples);
         }

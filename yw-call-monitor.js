@@ -1013,14 +1013,19 @@
       }
       if (window.WarmthRTC && ["webrtc","socket"].includes(rhythm()?.route(S.id,c)) && window.WarmthCallContext?.ready?.(S.id,c.id))
         window.WarmthRTC.warm();
-      const warmTurn=S.sense?.prefs?.turnAudio&&S.sense.prefs.semantic&&rhythm()?.route(S.id,c)!=="socket";
-      const warmPack=rhythm()?.engine()==="pack";
-      if(warmPack||warmTurn) {
+      const pref=S.sense?.prefs;
+      const mode=rhythm()?.route(S.id,c);
+      const pcm=["webrtc","socket","pack","scribe","hybrid"].includes(mode);
+      const warmPack=mode==="pack";
+      const warmTurn=pcm&&mode!=="socket"&&pref?.turnAudio&&pref.semantic;
+      const warmWide=pcm&&pref?.wideAudio&&pref.previewAudio&&pref.nonverbal&&pref.detect&&!pref.listen;
+      if(warmPack||warmTurn||warmWide) {
         // Load an already installed local pack while the call opens. No
         // fetch of model weights, microphone access or transcript here.
         import("./os/call-pack.mjs").then(m=>{
           if(warmPack)m.prepare(signal).catch(()=>{});
           if(warmTurn)m.turnPack.prepare(signal).catch(()=>{});
+          if(warmWide)m.widePack.prepare(signal).catch(()=>{});
         }).catch(()=>{});
       }
       // 語音偏好可能已更新。相同角色再次接通時也不能沿用上一通的回應。

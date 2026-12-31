@@ -59,7 +59,7 @@
     if (!p.follow || p.mode==="fixed") return L().name(p.target);
     if (p.mode!=="auto") return L().modes[p.mode]?.[0]||"自動跟隨";
     if(p.previewAudio&&d?.speech_active&&d.language_source==="acoustic-preview")
-      return "初判 "+L().name(d.primary_language).replace(/^繁體中文.*/,"中文");
+      return "初判 "+L().name(d.primary_language).replace(/^繁體中文.*/,"中文").replace(/（.*$/,"");
     return d?.primary_language&&d.language_source!=="setting" && d.language_score>0?
       "跟隨 "+L().name(d.reply_language).replace(/^繁體中文.*/,"中文"):"自動跟隨";
   }
@@ -128,7 +128,7 @@
     const node=panel;
     stopSolo();
     clearInterval(view?.meter);
-    view?.pack?.ctrl?.abort();view?.turn?.ctrl?.abort();
+    view?.pack?.ctrl?.abort();view?.turn?.ctrl?.abort();view?.wide?.ctrl?.abort();
     view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();view?.diction?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
@@ -187,15 +187,25 @@
     "pack-timeout":"裝置或網路回應過久，請稍後再試。"
   };
   function packPage(v,source="pack") {
-    const p=v[source],turn=source==="turn";
-    const label=turn?"聲音斷句包":"五語辨識包";
+    const p=v[source],turn=source==="turn",wide=source==="wide";
+    const label=wide?"語音初判包":turn?"聲音斷句包":"五語辨識包";
+    const extra=turn||wide;
     const action=(id,...args)=>button(source+"-"+id,...args);
     const progress=p?.act==="get",installed=p?.ready,failed=p?.error;
     const heading=!p?"正在檢查":p.act==="retest"?"正在測速":p.act==="remove"?"正在移除":progress?p.done===100?"正在驗證":p.done+"%":
-      installed?turn&&p.limited?"暫停使用":"已安裝":turn?"約 23.5 MB":"約 254 MB";
-    return title(label,heading)+block((turn&&(installed&&!p.limited||v.p.turnAudio)?
-      check("turnAudio","輔助語意斷句",p?.limited?"測速通過後才會使用。":v.p.semantic?"僅參考及時的結果，收音時在本機分析。":"請先開啟語意斷句。"):"")+stack(
-      (turn?'<b>Smart Turn 3.2</b><small>Pipecat · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/pipecat-ai/smart-turn-v3">模型來源</a></small>'+
+      installed?extra&&p.limited?"暫停使用":"已安裝":wide?"約 41.5 MB":turn?"約 23.5 MB":"約 254 MB";
+    const option=wide?"wideAudio":"turnAudio";
+    let setting="";
+    if(extra&&(installed&&!p.limited||v.p[option])){
+      const help=!installed?"請先下載。":p.limited?"測速通過後才會使用。":
+        wide?(!v.p.detect||!v.p.nonverbal||v.p.listen?"暫停使用。需開啟語言與非語言偵測，聆聽設為自動。":"同時啟用語音初判。已有逐字稿時，以文字為準。"):
+        v.p.semantic?"僅參考及時的結果，收音時在本機分析。":"請先開啟語意斷句。";
+      setting=check(option,wide?"擴充語音初判":"輔助語意斷句",help);
+    }
+    return title(label,heading)+block(setting+stack(
+      (wide?'<b>VoxLingua107</b><small>SpeechBrain · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107">模型來源</a></small>'+
+        '<small>通話時在本機聽辨最多 2.7 秒的語音。僅顯示可能的語言，不會增加可轉錄或發聲的語言。粵語沿用輕量判斷。</small>':
+        turn?'<b>Smart Turn 3.2</b><small>Pipecat · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/pipecat-ai/smart-turn-v3">模型來源</a></small>'+
         '<small>用最近八秒的語音判斷是否說完。支援裝置多語、角色語音的 PCM 收音、WebRTC 和 Scribe。錄音不留存，轉錄仍依通話設定。</small>':
         '<b>SenseVoiceSmall</b><small>阿里巴巴 · FunASR · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall">模型來源</a></small>')+
       (failed?'<span role="alert">'+esc(failed)+'</span>':"")+
@@ -203,27 +213,27 @@
         '<small>下載後會用靜音測試速度。離開設定會取消安裝。</small>'+action("cancel","取消下載","close"):
         p?.act==="retest"?action("cancel","取消測速","close"):
         !p||p.act?"":installed?
-          (p.limited?'<small role="status">'+(turn?"連續兩次測速超過 1.3 秒。通話沿用原本的斷句方式，可稍後離線重新測速。":"此裝置的辨識速度較慢，長句可能超時。建議先用短句試說。")+'</small>':"")+
+          (p.limited?'<small role="status">'+(wide?"測速未通過，將沿用輕量判斷。可在結束通話後重新測速。":turn?"連續兩次測速超過 1.3 秒。通話沿用原本的斷句方式，可稍後離線重新測速。":"此裝置的辨識速度較慢，長句可能超時。建議先用短句試說。")+'</small>':"")+
           '<small>這台裝置的帳號共用。移除不影響聊天與角色資料。</small>'+
-          (turn&&!v.inCall&&p.limited?action("retest","重新測速"):"")+
-          (v.inCall?"":action("remove",turn?"移除斷句包":"移除語音包")):
+          (extra&&!v.inCall&&p.limited?action("retest","重新測速"):"")+
+          (v.inCall?"":action("remove",wide?"移除初判包":turn?"移除斷句包":"移除語音包")):
           '<small>從 Hugging Face 和 jsDelivr 下載，儲存在這個瀏覽器。初次開麥需要時間載入模型。</small>'+
-          action("get",turn?"下載斷句包":"下載語音包","down",true))
+          action("get",wide?"下載初判包":turn?"下載斷句包":"下載語音包","down",true))
     ));
   }
   async function inspectPack(v,source="pack") {
     const checking="checking"+source;
     if(v[source]||v[checking])return;
     v[checking]=true;
-    const turn=source==="turn";
+    const turn=source==="turn",wide=source==="wide";
     try {
       const pack=await import("./call-pack.mjs");
-      const api=turn?pack.turnPack:pack;
+      const api=wide?pack.widePack:turn?pack.turnPack:pack;
       const ready=await api.installed();
       v[source]={api,ready,limited:ready&&await api.limited()};
     } catch {v[source]={error:packErrors["pack-support"]};}
     finally {v[checking]=false;}
-    if(v===view&&current()&&(turn?v.tab==="sense":v.tab==="call"&&v.engine==="pack"))draw();
+    if(v===view&&current()&&(wide?v.tab==="language":turn?v.tab==="sense":v.tab==="call"&&v.engine==="pack"))draw();
   }
   async function packAction(action,source="pack") {
     const v=view,p=v[source];
@@ -236,7 +246,7 @@
     draw();
     try {
       if(action==="remove")await p.api.remove();
-      if(action==="retest"&&source==="turn")await p.api.retest(ctrl.signal);
+      if(action==="retest"&&source!=="pack")await p.api.retest(ctrl.signal);
       if(action==="get")await p.api.install(ctrl.signal,(n,total)=>{
         if(v!==view||!current()){ctrl.abort();return;}
         p.done=n===total?100:Math.min(99,Math.floor(n*100/total));
@@ -247,7 +257,7 @@
       });
       p.ready=await p.api.installed();
       p.limited=p.ready&&await p.api.limited();
-      if(source==="turn"&&action==="remove"&&v===view&&current())change("turnAudio",false);
+      if(source!=="pack"&&action==="remove"&&v===view&&current())change(source+"Audio",false);
     }catch(e){
       if(e.name!=="AbortError")p.error=packErrors[e.message]||"未能完成，請稍後再試。";
     }finally{
@@ -337,7 +347,7 @@
         "在裝置上先聽辨中、日、英、韓及粵語。初判只供顯示，回覆以轉錄為準。") +
       check("yueAudio","粵語聽辨 · 實驗",!p.detect||!p.dialect||!p.nonverbal||p.listen?
         "暫停使用。需開啟語言、方言與非語言偵測，聆聽設為自動。":
-        "在本機比對華語與粵語長句。只用於 WebRTC、Scribe 和可取得音訊的角色辨識。") +
+        "在本機比對華語與粵語長句。支援 WebRTC、WebSocket、Scribe 和可取得音訊的角色辨識。") +
       check("mixed","辨識句內混語","保留每段的原文與語言")+
       check("short","辨識外語短句")+
       check("loans","略過外來語與引用")+
@@ -348,7 +358,8 @@
     const id=p.listen||p.target;
     const cap=l.ability(id,voice(),window.speechSynthesis?.getVoices?.()||[]);
     return h+title("支援情況",l.name(id))+block(stack(pairs([["辨識",cap.listen],["語意",cap.understand],["音色",cap.speak],["即時通話",cap.live]])))+
-      note("較高門檻會沿用上一輪的語言。清單是可指定的語言與變體，辨識和合成仍由所選服務決定。裝置辨識可能只支援單一語言。")+button("reset","恢復語言預設","reset");
+      note("較高門檻會沿用上一輪的語言。清單是可指定的語言與變體，辨識和合成仍由所選服務決定。裝置辨識可能只支援單一語言。")+
+      packPage(view,"wide")+button("reset","恢復語言預設","reset");
   }
   function role() { return view.roles.find(x=>x.id===view.charId)||{}; }
   function voice() { return view.inCall?get()?.voice:role().data?.voice; }
@@ -942,6 +953,7 @@
     if(tab==="call"&&view.inCall) watchDevices();
     if(tab==="call"&&view.engine==="pack"&&!view.pack)inspectPack(view);
     if(tab==="sense"&&!view.turn)inspectPack(view,"turn");
+    if(tab==="language"&&!view.wide)inspectPack(view,"wide");
     meter();
   }
   function say(msg) {
@@ -953,7 +965,7 @@
   async function storeChanges(action) {
     const v=view, r=R();
     if (!current()) { close();return; }
-    if(v.pack?.act)return say("請等語音包處理完成，或先取消下載。");
+    if(v.pack?.act||v.turn?.act||v.wide?.act)return say("請等語音包處理完成，或先取消下載。");
     const prefs=V().sanitize(v.p);
     if(v.engine==="pack"&&v.pack?.api&&v.pack.api.language(prefs.listen)==null)
       return say("裝置多語支援華語、粵語、日語、韓語和英語，請在語言分頁調整聆聽語言。");
@@ -1051,6 +1063,8 @@
       v.dna[key]=value;v.voices.set(v.charId,v.dna);v.dirty.add("voice");
     } else if (Object.hasOwn(v.p,key)) {
       v.p[key]=value;v.dirty.add(key==="barge"?"barge":"p");
+      if(key==="wideAudio"&&value)v.p.previewAudio=true;
+      if(key==="previewAudio"&&!value)v.p.wideAudio=false;
       if (key==="mode") v.p.follow=value!=="fixed";
       if (key==="follow"&&value&&v.p.mode==="fixed") v.p.mode="auto";
     }
@@ -1063,7 +1077,7 @@
       for (const [key,t] of Object.entries(R().defaults)) change(key,t);
     } else {
       const keys=view.tab==="sense"?[...Object.keys(V().controls),"sensitivity","silent","wake","turnAudio"]:
-        ["detect","follow","dialect","yueAudio","previewAudio","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
+        ["detect","follow","dialect","yueAudio","previewAudio","wideAudio","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
       for(const key of keys) change(key,V().defaults[key]);
     }
     draw();
@@ -1110,6 +1124,7 @@
     }
     if(d.action?.startsWith("pack-"))return packAction(d.action.slice(5));
     if(d.action?.startsWith("turn-"))return packAction(d.action.slice(5),"turn");
+    if(d.action?.startsWith("wide-"))return packAction(d.action.slice(5),"wide");
     if(d.action==="clear-metrics"){get()?.clearMetrics?.();draw();say("計時資料已清除");return;}
     if(d.action==="notes") return notes();
     if(d.action==="study") return study();

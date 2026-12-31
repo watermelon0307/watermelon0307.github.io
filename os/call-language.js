@@ -18,7 +18,10 @@
     "kk-KZ 哈薩克語 uz-UZ 烏茲別克語 ky-KG 吉爾吉斯語 tg-TJ 塔吉克語 az-AZ 亞塞拜然語 hy-AM 亞美尼亞語 ka-GE 喬治亞語 "+
     "ar-SA 阿拉伯語 ar-EG 埃及阿拉伯語 he-IL 希伯來語 fa-IR 波斯語 tr-TR 土耳其語 ku-TR 庫德語 ps-AF 普什圖語 "+
     "sw-KE 斯瓦希里語 zu-ZA 祖魯語 af-ZA 南非語 ha-NG 豪薩語 am-ET 阿姆哈拉語 so-SO 索馬利亞語 yo-NG 約魯巴語 ig-NG 伊博語 "+
-    "mi-NZ 毛利語 sm-WS 薩摩亞語 fj-FJ 斐濟語 qu-PE 克丘亞語 gn-PY 瓜拉尼語 nah-MX 納瓦特爾語 ami-TW 阿美語 tay-TW 泰雅語 pwn-TW 排灣語 bnn-TW 布農語"
+    "mi-NZ 毛利語 sm-WS 薩摩亞語 fj-FJ 斐濟語 qu-PE 克丘亞語 gn-PY 瓜拉尼語 nah-MX 納瓦特爾語 ami-TW 阿美語 tay-TW 泰雅語 pwn-TW 排灣語 bnn-TW 布農語 "+
+    "ab-GE 阿布哈茲語 as-IN 阿薩姆語 ba-RU 巴什基爾語 br-FR 布列塔尼語 eo 世界語 fo-FO 法羅語 gv-IM 曼島語 haw-US 夏威夷語 ht-HT 海地克里奧爾語 ia 國際語 "+
+    "la 拉丁語 lb-LU 盧森堡語 ln-CD 林加拉語 mg-MG 馬達加斯加語 mt-MT 馬爾他語 nn-NO 新挪威語 oc-FR 奧克語 sa-IN 梵語 sco-GB 蘇格蘭語 sd-PK 信德語 "+
+    "sn-ZW 紹納語 tk-TM 土庫曼語 tl-PH 他加祿語 tt-RU 韃靼語 war-PH 瓦瑞語 yi 意第緒語"
   ).match(/\S+ \S+/g).map(entry=>entry.split(" "))));
   const ids=Object.keys(catalogue);
   const lookup=new Map();
@@ -29,6 +32,7 @@
     if (!lookup.has(root(id))) lookup.set(root(id),id);
   }
   const aliases={
+    iw:"he-IL",jw:"jv-ID",no:"nb-NO",
     "zh-hk":"yue-HK","zh-mo":"yue-MO","zh-yue":"yue-HK","zh-hant-hk":"yue-HK","zh-hans":"zh-CN","zh-hant":"zh-TW","zh-hans-cn":"zh-CN",
     "zh-hant-tw":"zh-TW",cmn:"zh-TW","cmn-tw":"zh-TW","cmn-cn":"zh-CN",chinese:"zh-TW",mandarin:"zh-TW",zho:"zh-TW",chi:"zh-TW",
     cantonese:"yue-HK", "zh-nan":"nan-TW",taiwanese:"nan-TW",japanese:"ja-JP",jpn:"ja-JP",korean:"ko-KR",kor:"ko-KR",

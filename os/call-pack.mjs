@@ -17,24 +17,31 @@ export const key=name=>new URL("./.pack/"+version+"/"+name,import.meta.url).href
 const speechFiles={version,cacheName,total,parts,key};
 // Separate readiness, cache and inference worker. Only the signed-off
 // runtime bytes may be reused, after a full length and digest check.
-const turnVersion="turn-3.2-cpu-ort1311";
-const turnParts=[parts[0],{name:"model",size:8679182,
-  source:"https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx",
-  sha:"2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f"}];
-export const turnFiles={
-  version:turnVersion,cacheName:"warmth-speech-"+turnVersion,parts:turnParts,
-  key:name=>new URL("./.pack/"+turnVersion+"/"+name,import.meta.url).href,
-  total:turnParts.reduce((n,p)=>n+p.size,0)
-};
-export const turnPack={
-  installed:()=>installed(turnFiles),
-  prepare:signal=>prepare(signal,turnFiles),
-  remove:()=>exclusive(()=>{turnSlot.discard();return caches.delete(turnFiles.cacheName);}),
-  install:(signal,progress)=>install(signal,progress,turnFiles),
-  limited:()=>limited(turnFiles),
-  retest:signal=>install(signal,null,turnFiles,true),
-  open:(signal,failed)=>open(signal,failed,turnFiles)
-};
+function classifier(version,variant,size,source,sha){
+  return {
+    version,variant,cacheName:"warmth-speech-"+version,
+    key:name=>new URL("./.pack/"+version+"/"+name,import.meta.url).href,
+    parts:[parts[0],{name:"model",size,source,sha}],total:parts[0].size+size
+  };
+}
+export const turnFiles=classifier("turn-3.2-cpu-ort1311",{turn:true},8679182,
+  "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx",
+  "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f");
+export const wideFiles=classifier("vox107-ecapa-int8-ort1311",{wide:true},26602386,
+  "https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107/resolve/f050aac33e6908a2da7a74f6dde9790b79b69673/lid-ecapa-voxlingua107.int8.onnx",
+  "3f1504000353f1da5015ae0df0bdae8d1fd7064680e45a8c9cb02740d78c4fa9");
+function controls(files){
+  return {
+    installed:()=>installed(files),
+    prepare:signal=>prepare(signal,files),
+    remove:()=>exclusive(()=>{pool(files).discard();return caches.delete(files.cacheName);}),
+    install:(signal,progress)=>install(signal,progress,files),
+    limited:()=>limited(files),
+    retest:signal=>install(signal,null,files,true),
+    open:(signal,failed)=>open(signal,failed,files)
+  };
+}
+export const turnPack=controls(turnFiles),widePack=controls(wideFiles);
 export function language(id){
   const root=String(id||"auto").replaceAll("_","-").toLowerCase();
   if(/^(?:zh-hk|zh-mo|zh-yue|yue)(?:-|$)/.test(root))return 7;
@@ -68,7 +75,8 @@ export function threads(env=globalThis){
 let serial=false;
 function modelWorker(variant){
   const make=()=>new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
-  if(serial||threads()===1)return make();
+  // Spoken language previews are disposable and never take a second core.
+  if(variant?.wide||serial||threads()===1)return make();
   let current,install=false,ready=false;
   // Nested workers can still be blocked by CSP. Only retry initialization
   // from the verified local files; never replay a microphone buffer or
@@ -158,15 +166,16 @@ function reservation(){
   }
   return {take,discard,reserve,attach,opening:0,get occupied(){return !!idle||this.opening>0;}};
 }
-const speechSlot=reservation(),turnSlot=reservation();
+const speechSlot=reservation(),turnSlot=reservation(),wideSlot=reservation();
+const pool=files=>files===turnFiles?turnSlot:files===wideFiles?wideSlot:speechSlot;
 export async function prepare(signal,files=speechFiles){
   if(!signal||signal.aborted)return;
-  const slot=files===turnFiles?turnSlot:speechSlot;
-  if(files===turnFiles&&await limited(files))return;
+  const slot=pool(files);
+  if(files.variant&&await limited(files))return;
   if(signal.aborted)return;
   if(slot.occupied)return slot.attach(signal);
   if(!await installed(files)||slot.occupied||signal.aborted)return;
-  const variant=files===turnFiles?{turn:true}:null;
+  const {variant}=files;
   const worker=modelWorker(variant);
   slot.reserve(worker,false,signal);
   worker.postMessage({open:true,...variant});
@@ -177,11 +186,11 @@ export function remove(){
 
 export async function install(signal,progress,files=speechFiles,retest=false){
   const {cacheName,key,version,total}=files;
-  const variant=files===turnFiles?{turn:true}:null;
+  const {variant}=files;
   return exclusive(async()=>{
     if(retest){
       if(!variant||!await installed(files))throw Error("pack-missing");
-      turnSlot.discard();
+      pool(files).discard();
     }else{
       if(await installed(files))return;
       const store=await navigator.storage?.estimate?.().catch(()=>null);
@@ -221,7 +230,7 @@ export async function install(signal,progress,files=speechFiles,retest=false){
       await cache.put(key("ready"),new Response(version,{headers:{"X-Voice-Pace":slow?"slow":"normal"}}));
       if(signal.aborted)throw closed();
       // Reuse the exact instance that validated the download.
-      const slot=variant?turnSlot:speechSlot;
+      const slot=pool(files);
       if(slot.occupied||variant&&slow)w.terminate();
       else slot.reserve(w,true);
     }catch(e){
@@ -257,9 +266,9 @@ export function previewAfter(rate) {
 // grant or a user switch, including during a synchronous WASM inference.
 export async function open(signal,failed,files=speechFiles){
   const {cacheName,key}=files;
-  const variant=files===turnFiles?{turn:true}:null;
+  const {variant}=files;
   if(signal.aborted)throw closed();
-  const slot=variant?turnSlot:speechSlot;
+  const slot=pool(files);
   slot.opening++;
   let slow=false;
   try{

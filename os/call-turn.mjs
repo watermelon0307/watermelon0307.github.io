@@ -1,24 +1,23 @@
 // One window per live AI microphone. An estimate is handed to ASR as a
 // small, mutable ticket. There is no promise to wait for in a turn decision.
 // This module never requests a device, starts speech, or sends a recording.
-import {turnPack} from "./call-pack.mjs";
+import {turnPack,widePack} from "./call-pack.mjs";
 
-const size=8*16000,pre=3200;
-export class TurnWindow{
-  constructor(model){
-    this.model=model;this.slow=0;
+// Shared sampler, never shared audio. Each detector owns its window
+// and can discard it without affecting the other task or the recognizer.
+class SampleWindow{
+  constructor(model,size,pre){
+    this.model=model;this.slow=0;this.pre=pre;
     this.ring=new Int16Array(size);
-    this.clear();
+    this.n=this.pos=0;
   }
   clear(){
     this.n=this.pos=0;
-    this.hint=null;
     this.ring.fill(0);
   }
-  // A raw frame remains in the rolling window for at most eight seconds
-  // during speech, or 200 ms of pre-roll while waiting for an onset.
   push(x,hz,active){
     if(this.closed)return;
+    const size=this.ring.length,pre=this.pre;
     const length=Math.round(x.length*16000/hz);
     if(!(length>0&&length<=1600&&x.length>=1)){this.clear();return;}
     const scale=x.BYTES_PER_ELEMENT===2?1:32768;
@@ -41,6 +40,24 @@ export class TurnWindow{
     }
     this.n=Math.min(active?size:pre,this.n+length);
   }
+  copy(n){
+    const size=this.ring.length,from=(size+this.pos-this.n)%size;
+    const data=new Int16Array(n);
+    const count=Math.min(n,size-from);
+    data.set(this.ring.subarray(from,from+count));
+    if(count<n)data.set(this.ring.subarray(0,n-count),count);
+    return data;
+  }
+  close(){
+    if(this.closed)return;
+    this.closed=true;this.clear();
+    this.model.close();
+  }
+}
+
+export class TurnWindow extends SampleWindow{
+  constructor(model){super(model,8*16000,3200);this.hint=null;}
+  clear(){super.clear();this.hint=null;}
   // Use the VAD's own end of speech, not a second energy threshold.
   // Revoke this pause if the speaker continues. No backlog, and never
   // run an inference on every frame of silence.
@@ -50,11 +67,7 @@ export class TurnWindow{
     if(this.hint||quiet<80||quiet>260||voiced<260||this.n<4800||this.model.busy)return;
     const trim=Math.max(0,Math.round((quiet-60)*16));
     if(this.n-trim<4800)return;
-    const n=this.n-trim,from=(size+this.pos-this.n)%size;
-    const data=new Int16Array(n);
-    const count=Math.min(n,size-from);
-    data.set(this.ring.subarray(from,from+count));
-    if(count<n)data.set(this.ring.subarray(0,n-count),count);
+    const data=this.copy(this.n-trim);
     const hint=this.hint={};
     const at=performance.now();
     this.model.decode(data).then(score=>{
@@ -70,17 +83,69 @@ export class TurnWindow{
     this.clear();
     return hit;
   }
-  close(){
+}
+
+// Optional SpeechBrain VoxLingua107 acoustic preview. A language label is
+// never an identity, transcription, calibrated probability or reply command.
+const first=1640*16,last=2700*16;
+export class LanguageWindow extends SampleWindow{
+  constructor(model){super(model,last,140*16);this.clear();}
+  clear(){
+    super.clear();
+    this.ticket=null;this.offered=false;this.prior=null;this.voiced=0;
+  }
+  feed(x,hz,active,playing,session,score){
     if(this.closed)return;
-    this.closed=true;this.clear();
-    this.model.close();
+    if(!session||session.closed||playing||performance.now()<this.cooldown){
+      if(this.n||this.ticket)this.clear();
+      return;
+    }
+    if(!active){
+      if(this.ticket)this.clear();
+      this.push(x,hz,false);
+      return;
+    }
+    if(this.ticket&&this.ticket.sequence!==session.sequence)this.clear();
+    const turn=this.ticket??={sequence:session.sequence};
+    if(!session.active||session.previewed||this.offered){
+      if(this.n)super.clear();
+      return;
+    }
+    this.push(x,hz,true);
+    if(score>=.52)this.voiced+=x.length/hz;
+    const size=this.prior?last:first;
+    if(this.n<size||this.model.busy||this.voiced<.30)return;
+    const data=this.copy(size);
+    const start=performance.now();
+    if(size===last){this.offered=true;super.clear();}
+    this.model.decode(data).then(({code,weight})=>{
+      const ms=performance.now()-start;
+      if(this.closed)return;
+      // Drop late work instead of queuing it behind the next turn.
+      if(ms>950){
+        if(++this.slow>=2){
+          this.clear();this.slow=0;this.cooldown=performance.now()+30000;
+        }else if(this.ticket===turn)this.offered=true;
+        return;
+      }
+      this.slow=0;
+      if(this.ticket!==turn||session.sequence!==turn.sequence||session.previewed||
+         !session.active||session.closed)return;
+      if(weight>=.995||weight>=.98&&code===this.prior){
+        this.offered=true;
+        super.clear();
+        session.acousticPreview(code,true);
+      }else this.prior=code;
+    }).catch(()=>this.close());
   }
 }
 
-export async function open(signal){
-  const model=await turnPack.open(signal);
+async function attach(signal,pack,Window){
+  const model=await pack.open(signal);
   if(signal.aborted){model.close();return;}
-  const capture=new TurnWindow(model);
+  const capture=new Window(model);
   signal.addEventListener("abort",()=>capture.close(),{once:true});
   return capture;
 }
+export const open=signal=>attach(signal,turnPack,TurnWindow);
+export const openLanguage=signal=>attach(signal,widePack,LanguageWindow);

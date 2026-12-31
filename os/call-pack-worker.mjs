@@ -155,7 +155,7 @@ export async function createModel(ort,model,words) {
   };
 }
 
-import {cacheName as speechCache,parts as speechParts,key as speechKey,turnFiles} from "./call-pack.mjs";
+import {cacheName as speechCache,parts as speechParts,key as speechKey,turnFiles,wideFiles} from "./call-pack.mjs";
 const speechFiles={cacheName:speechCache,parts:speechParts,key:speechKey};
 
 export async function checked(response,part,notify){
@@ -180,8 +180,38 @@ export async function checked(response,part,notify){
   return bytes;
 }
 
-async function boot(install,parallel,turn){
-  const {cacheName,key,parts}=turn?turnFiles:speechFiles;
+// Original output order, krut42/voice-lid-ecapa-voxlingua107 f050aac3.
+// Apache-2.0. See tools/call-vad/dialect/LANGUAGES.md for provenance.
+export const labels=Object.freeze("ab af am ar as az ba be bg bn bo br bs ca ceb cs cy da de el en eo es et eu fa fi fo fr gl gn gu gv ha haw hi hr ht hu hy ia id is it iw ja jw ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sco sd si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi war yi yo zh".split(" "));
+export async function createLanguageModel(ort,model){
+  const session=await ort.InferenceSession.create(model,{
+    executionProviders:["wasm"],executionMode:"sequential",graphOptimizationLevel:"all",
+    logSeverityLevel:3,enableCpuMemArena:false,enableMemPattern:false
+  });
+  return async pcm=>{
+    if(!(pcm instanceof Int16Array)||pcm.length<16000||pcm.length>2700*16)throw Error("pack-input");
+    const values=Float32Array.from(pcm,v=>v/32768);
+    const wav=new ort.Tensor("float32",values,[1,values.length]);
+    let out;
+    try{
+      out=(await session.run({wav})).logp;
+      const v=out?.data;
+      if(!v||v.length!==labels.length)throw Error("pack-output");
+      let best=0,mass=0;
+      for(let j=0;j<v.length;j++){
+        mass+=Math.exp(v[j]);
+        if(v[j]>v[best])best=j;
+      }
+      if(!Number.isFinite(mass)||Math.abs(mass-1)>.001)throw Error("pack-output");
+      // Do not retain a ranking. A second short view of the same utterance
+      // can support an otherwise uncertain first candidate.
+      return {code:labels[best],weight:Math.min(1,Math.exp(v[best]))};
+    }finally{values.fill(0);out?.dispose();wav.dispose();}
+  };
+}
+
+async function boot(install,parallel,turn,wide){
+  const {cacheName,key,parts}=wide?wideFiles:turn?turnFiles:speechFiles;
   const cache=await caches.open(cacheName);
   const files={};
   let seen=0,last=0;
@@ -189,8 +219,11 @@ async function boot(install,parallel,turn){
     let response;
     if(install){
       if(part.name==="runtime"){
-        const other=turn?speechFiles:turnFiles;
-        response=await caches.match(other.key("runtime"),{cacheName:other.cacheName});
+        for(const other of [speechFiles,turnFiles,wideFiles]){
+          if(other.cacheName===cacheName)continue;
+          response=await caches.match(other.key("runtime"),{cacheName:other.cacheName});
+          if(response)break;
+        }
       }
       response??=await fetch(part.source,{
         cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",mode:"cors"
@@ -215,6 +248,9 @@ async function boot(install,parallel,turn){
   ort.env.wasm.wasmPaths={mjs:new URL("../vendor/ort/ort-wasm-simd-threaded.mjs",import.meta.url).href};
   // Only a verified model counts as a candidate for single-thread retry.
   try{
+    if(wide){
+      return await createLanguageModel(ort,files.model);
+    }
     if(turn){
       const {createTurnModel}=await import("./call-turn-worker.mjs");
       return await createTurnModel(ort,files.model);
@@ -252,8 +288,8 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
     if(!starting&&(data?.install||data?.open)){
       starting=true;
       const install=!!data.install;
-      const turn=data.turn===true;
-      boot(install,data.parallel===true&&globalThis.crossOriginIsolated===true,turn).then(async fn=>{
+      const turn=data.turn===true,wide=data.wide===true;
+      boot(install,data.parallel===true&&globalThis.crossOriginIsolated===true,turn,wide).then(async fn=>{
         run=fn;
         let slow=false;
         if(install||data.benchmark){
@@ -261,10 +297,10 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
           // recording. Repeat a slow cold pass to discount JIT startup.
           const sample=async()=>{
             const start=performance.now();
-            await fn(new Int16Array(16000),0);
+            await fn(new Int16Array(wide?26240:16000),0);
             return performance.now()-start;
           };
-          const budget=turn?1300:1450;
+          const budget=wide?720:turn?1300:1450;
           slow=(await sample())>budget&&(await sample())>budget;
         }
         postMessage({ready:true,slow});

@@ -33,7 +33,7 @@
   const defaults=Object.freeze({
     semantic:true,prosody:true,patience:true,address:true,expression:false,nonverbal:true,background:true,noise:true,
     turnAudio:false,learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
-    follow:true,dialect:true,yueAudio:false,previewAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
+    follow:true,dialect:true,yueAudio:false,previewAudio:false,wideAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
     threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original",localCaptions:false
   });
   function sanitize(input) {
@@ -300,7 +300,7 @@
   class QuietGate {
     constructor() {this.activity=new LocalActivity();this.overlap=new Overlap();this.reset();}
     reset() {
-      this.turn?.clear();
+      this.turn?.clear();this.wide?.clear();
       this.floor=.0024;this.low=this.previous=1;this.count=0;
       this.score=null;this.activity.reset();this.overlap.reset();this.cue=0;this.missing=7;
     }
@@ -309,6 +309,7 @@
       this.activity.edge(quiet,voiced);
     }
     finishTurn(valid){
+      this.wide?.clear();
       const hint=this.turn?.finish(valid);
       const more=valid&&this.activity.continuing;
       this.activity.dropEdge();
@@ -324,22 +325,34 @@
         .then(capture=>{if(this.turnOwner===owner)this.turn=capture;})
         .catch(()=>{}); // Absent or damaged download. Never retry on a mic frame.
     }
-    close(){this.releaseTurn();this.activity.close();this.score=null;}
+    releaseWide(){
+      this.wideOwner?.abort();
+      this.wideOwner=this.wide=null;
+    }
+    startWide(){
+      const owner=this.wideOwner=new AbortController();
+      import("./call-turn.mjs").then(m=>owner.signal.aborted?null:m.openLanguage(owner.signal))
+        .then(input=>{if(this.wideOwner===owner)this.wide=input;})
+        .catch(()=>{}); // A missing language pack never disables the small preview.
+    }
+    close(){this.releaseTurn();this.releaseWide();this.activity.close();this.score=null;}
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
     get yue(){return this.activity.yue===true;}
     // A brief gap between scores is not evidence of a new speaker.
     // Keep the acoustic pre-roll, but do not turn a negative result
     // into a positive one just because the worker skipped a frame.
     get pending(){return this.missing>=1&&this.missing<=6;}
-    push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs,session) {
-      if(prefs?.turnAudio&&prefs.semantic){
+    // The socket provider owns endpointing. It can use the language
+    // path independently, without a second local turn detector.
+    observe(samples,rate,active,playing,useModel,capture,prefs,session,local=true) {
+      if(local&&prefs?.turnAudio&&prefs.semantic){
         if(!this.turnOwner)this.startTurn();
         this.turn?.push(samples,rate,active);
       }else if(this.turnOwner)this.releaseTurn();
       const auto=useModel&&prefs?.detect!==false&&!prefs?.listen;
       const yue=auto&&prefs?.yueAudio===true&&prefs.dialect!==false;
       const preview=auto&&prefs?.previewAudio===true;
-      const edge=useModel&&prefs?.semantic&&prefs.prosody&&prefs.patience&&
+      const edge=local&&useModel&&prefs?.semantic&&prefs.prosody&&prefs.patience&&
         (!this.turn||this.turn.closed);
       const mode=((yue?1:0)|(preview?4:0)|(edge?16:0))<<(active&&!playing?1:0);
       this.score=this.activity.observe(samples,useModel,capture,mode);
@@ -348,6 +361,13 @@
         if(mode&8)session?.acousticPreview?.(this.activity.preview);
         this.activity.preview="";
       }
+      if(preview&&prefs.wideAudio){
+        if(!this.wideOwner)this.startWide();
+        this.wide?.feed(samples,rate,active,playing,session,this.score);
+      }else if(this.wideOwner)this.releaseWide();
+    }
+    push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs,session) {
+      this.observe(samples,rate,active,playing,useModel,capture,prefs,session);
       this.cue=0;
       if(playing){
         if(!active)this.cue=this.overlap.push(samples,rate,this.pending?0:this.score,Math.max(.004,this.floor*2));
@@ -678,13 +698,17 @@
       this.modelResult=null;this.lookedUp="";this.sequence++;
       this.partialAt=-Infinity;this.previewed=false;
     }
-    acousticPreview(code) {
+    acousticPreview(code,wide=false) {
       // A display-only cue. Do not touch conversation history, an
       // explicit language lock, the current turn's router or reply.
       const p=this.prefs;
       if(this.closed||!this.active||this.previewed||this.partialAt!==-Infinity||
-         !p.previewAudio||!p.detect||p.listen||!p.nonverbal||(!p.dialect&&code==="yue-HK")||
-         !["zh-TW","yue-HK","ja-JP","en-US","ko-KR"].includes(code))return;
+         !p.previewAudio||!p.detect||p.listen||!p.nonverbal||(!p.dialect&&code==="yue-HK"))return;
+      if(wide){
+        if(!p.wideAudio||!/^[a-z]{2,3}$/.test(code))return;
+        code=L().locale(code);
+        if(!code)return;
+      }else if(!["zh-TW","yue-HK","ja-JP","en-US","ko-KR"].includes(code))return;
       this.previewed=true;
       this.emit("language.detecting",{primary:code,evidence:"acoustic-preview"});
     }

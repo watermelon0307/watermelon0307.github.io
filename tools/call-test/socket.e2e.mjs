@@ -109,7 +109,18 @@ try {
   await until(()=>p.client?.connected&&YWCall.state.status==="listening");
   await wait(()=>positive>3);
   assert.equal(bad,0);
-  input("a","我今天想去……","zh");
+  // The opt-in local language preview shares the authorized input.
+  // Server endpointing still owns all of the socket's turn events.
+  assert.ok(await page.evaluate(()=>!p.client.socketProbe));
+  await page.evaluate(()=>p.client.sense.configure({...p.client.sense.prefs,previewAudio:true,yueAudio:true,turnAudio:true}));
+  await until(()=>p.client.socketProbe?.activity.mode===5);
+  send({type:"input_audio_buffer.speech_started",item_id:"a"});
+  await until(()=>p.client.socketProbe?.activity.mode===10);
+  assert.ok(await page.evaluate(()=>!p.client.socketProbe.turnOwner&&!p.client.socketProbe.wideOwner));
+  assert.equal(sent.some(m=>m.type==="input_audio_buffer.commit"),false);
+  send({type:"input_audio_buffer.speech_stopped",item_id:"a"});
+  send({type:"input_audio_buffer.committed",item_id:"a"});
+  send({type:"conversation.item.input_audio_transcription.completed",item_id:"a",transcript:"我今天想去……",languages:[{code:"zh"}]});
   await until(()=>YWCall.state.status==="waiting");
   assert.equal(grantCount(),0);
   input("b","看海，好不好？","zh");
@@ -164,11 +175,16 @@ try {
   assert.deepEqual(await page.evaluate(()=>[p.calls,p.access,p.signs,p.history.length,p.client.player.queue.length]),[1,1,1,5,0]);
   await page.evaluate(()=>YWCall.toggleMic(p.x));
   await wait(()=>sent.some(m=>m.type==="input_audio_buffer.clear"));
+  assert.ok(await page.evaluate(()=>!p.client.socketProbe&&!p.client.tap.sensor));
   const stopped=audio;
   await page.waitForTimeout(210);
   assert.equal(audio,stopped);
   await page.evaluate(()=>YWCall.toggleMic(p.x));
   await wait(()=>audio>stopped+2);
+  await until(()=>p.client.socketProbe?.activity.mode===5);
+  await page.evaluate(()=>p.client.sense.configure({...p.client.sense.prefs,listen:"zh-TW"}));
+  await until(()=>!p.client.socketProbe&&!p.client.tap.sensor);
+  await page.evaluate(()=>p.client.sense.configure());
   // Switch in the same session. The transcript service here is a fixture,
   // so these verify the app's actual per-response routing, not model fluency.
   const turns=[
@@ -233,6 +249,23 @@ try {
   await page.evaluate(()=>p.client.interrupt());
   await wait(()=>removed(next)===1);
   assert.ok(!JSON.stringify(await page.evaluate(()=>[p.history,p.client.recent])).includes('demo-no-pixels'));
+  // Change input with the old provider turn still open. The old
+  // transcript may still be in flight and cannot take a new turn.
+  await page.evaluate(()=>p.client.sense.configure({...p.client.sense.prefs,previewAudio:true}));
+  await until(()=>p.client.socketProbe?.activity.ready);
+  send({type:"input_audio_buffer.speech_started",item_id:"old-device"});
+  await until(()=>p.client.userSpeaking);
+  const changed=await page.evaluate(async()=>{
+    const tap=p.stream.getTracks()[0],worker=p.client.socketProbe.activity;
+    const ok=await p.client.changeInput("fixture-b");
+    return [ok,worker.closed,tap.readyState,p.client.userSpeaking,p.client.capture===null,
+      p.stream.getTracks()[0].readyState,p.client.sense.active,p.client.ignored.has("old-device")];
+  });
+  assert.deepEqual(changed,[true,true,"ended",false,true,"live",false,true]);
+  input("old-device","遲到的話","zh");
+  await wait(()=>removed("old-device")===1);
+  await until(()=>p.client.socketProbe?.activity.ready);
+  assert.ok(await page.evaluate(()=>!p.client.userSpeaking&&!p.client.inputOrder.length&&!p.history.some(x=>x[1]==="遲到的話")));
   const end=await page.evaluate(async()=>{
     YWCall.stop(p.x.id);
     await new Promise(ok=>setTimeout(ok,35));
