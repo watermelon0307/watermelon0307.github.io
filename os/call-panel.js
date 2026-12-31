@@ -204,7 +204,7 @@
     }
     return title(label,heading)+block(setting+stack(
       (wide?'<b>VoxLingua107</b><small>SpeechBrain · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107">模型來源</a></small>'+
-        '<small>通話時在本機聽辨最多 2.7 秒的語音。僅顯示可能的語言，不會增加可轉錄或發聲的語言。粵語沿用輕量判斷。</small>':
+        '<small>通話時在本機聽辨最多 2.7 秒的語音。僅顯示可能的語言，不會增加可轉錄或發聲的語言。擴充包可能把粵語顯示成中文。常講粵語可只開輕量初判。</small>':
         turn?'<b>Smart Turn 3.2</b><small>Pipecat · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/pipecat-ai/smart-turn-v3">模型來源</a></small>'+
         '<small>用最近八秒的語音判斷是否說完。支援裝置多語、角色語音的 PCM 收音、WebRTC 和 Scribe。錄音不留存，轉錄仍依通話設定。</small>':
         '<b>SenseVoiceSmall</b><small>阿里巴巴 · FunASR · <a class="wcp-origin" target="_blank" rel="noreferrer noopener" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall">模型來源</a></small>')+
