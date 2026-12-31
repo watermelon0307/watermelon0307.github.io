@@ -233,6 +233,10 @@ function appendPlain(packed,keys) {
 // unrecognized bytes, captions, and anything requiring Unicode folding.
 const simpleBits=new Uint32Array(WORDS||0);
 const {pair,triple}=self.WarmthSearch.blocks||{};
+function plainSymbol(c) {
+  return (c>=0x2600 && c<=0x27bf) || (c>=0x2018 && c<=0x201f) ||
+    c===0x200d || c===0xfe0e || c===0xfe0f || c===0x2013 || c===0x2014 || c===0x22ef;
+}
 function skipPlainPage(bytes,ids) {
   if (!directory || bytes[0]!==84 ||
       !pair || !triple || !missesSlices) return false;
@@ -262,19 +266,42 @@ function skipPlainPage(bytes,ids) {
       next=sliceOf(ids[rows-1],lo);
       ab=pair(b,32);
       b=c=32;
-    } else if (c>=128) {
-      // A small closed subset of UTF-8. This also excludes combining
-      // marks and compatibility ideographs. Never decode a short tail.
-      if (c<227 || (c>233 && c!==239) || i+2>=bytes.length) return false;
+    } else if (c>=226 && c<=239) {
+      // A small closed subset of UTF-8. Keep combining accents and
+      // compatibility ideographs on the normalizer path. Never decode a short tail.
+      if (c===238 || i+2>=bytes.length) return false;
       const d=bytes[++i], e=bytes[++i];
       if ((d&192)!==128 || (e&192)!==128) return false;
       c=((c&15)<<12)|((d&63)<<6)|(e&63);
       if (c>=0xff01 && c<=0xff5e) c-=0xfee0;
       else if (c===0x3000) c=32;
       else if ((c>=0x30a1 && c<=0x30f6) || (c>=0x30fd && c<=0x30fe)) c-=96;
-      else if (!(c>=0x3400 && c<=0x9fff) && !(c>=0x3001 && c<=0x3002) &&
-               !(c>=0x3008 && c<=0x3011) && !(c>=0x3041 && c<=0x3096)) return false;
-    } else if (c===30) return false;
+      else if (!(c>=0x3400 && c<=0x9fff) && !(c>=0xac00 && c<=0xd7a3) &&
+               !(c>=0x3001 && c<=0x3011) && !(c>=0x3041 && c<=0x3096) &&
+               !(c>=0x30fb && c<=0x30fc) && !plainSymbol(c)) return false;
+    } else if (c===195) {
+      // Precomposed Latin-1 letters (U+00C0..FF). The multiplication
+      // sign between the two uppercase runs has no lowercase mapping.
+      const d=bytes[++i];
+      if ((d&192)!==128) return false;
+      c=0xc0|(d&63);
+      if (c<=0xde && c!==0xd7) c+=32;
+    } else if (c===240) {
+      // Emoji and regional indicators that already match NFKC and lower
+      // case. Include both UTF-16 units, even for a query splitting a pair.
+      if (i+3>=bytes.length || bytes[++i]!==159) return false;
+      const d=bytes[++i],e=bytes[++i];
+      if ((d&192)!==128 || (e&192)!==128) return false;
+      const cp=0x1f000|((d&63)<<6)|(e&63);
+      if (!(cp>=0x1f300 && cp<=0x1faff) && !(cp>=0x1f1e6 && cp<=0x1f1ff)) return false;
+      const lead=0xd800+((cp-0x10000)>>>10);
+      const p=ab>>>17,t=triple(ab,lead);
+      mask[at+((p>>>5)&255)]|=1<<(p&31);
+      mask[at+((t>>>5)&255)]|=1<<(t&31);
+      ab=pair(b,lead);
+      b=lead;
+      c=0xdc00|(cp&1023);
+    } else if (c===30 || c>=128) return false;
     if (c>=65 && c<=90) c+=32;
     const p=ab>>>17, t=triple(ab,c);
     mask[at+((p>>>5)&255)]|=1<<(p&31);

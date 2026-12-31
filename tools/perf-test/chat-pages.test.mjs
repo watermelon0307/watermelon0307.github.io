@@ -422,6 +422,79 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   console.log('✓ Each 128-row slice protects its own matches at the original memory budget');
 }
 
+// Check the complete additional ranges against the UI's real Unicode
+// folding. Use one row per block to avoid masking a miss with another row.
+{
+  let decoded=0;
+  class Measured extends TextDecoder {
+    decode(...args) {
+      decoded++;
+      return super.decode(...args);
+    }
+  }
+  const ranges=[[0xc0,0xff],[0x200d],[0x2013,0x2014],[0x2018,0x201f],
+    [0x22ef],[0x2600,0x27bf],[0x3001,0x3011],[0x30fb,0x30fc],[0xac00,0xd7a3],
+    [0xfe0e,0xfe0f],[0x1f1e6,0x1f1ff],[0x1f300,0x1faff]];
+  const symbols=[];
+  for(const [lo,hi=lo] of ranges)
+    for(let cp=lo;cp<=hi;cp++) symbols.push(String.fromCodePoint(cp));
+  const samples=[];
+  for(let i=0;i<symbols.length;i+=96) samples.push('Ａ'+symbols.slice(i,i+96).join('文')+'Ｒ');
+  const push=worker(4,Measured),range={lo:1,hi:(samples.length+1)*512};
+  const probe={needle:'這一段並不存在於測試樣本',includeCaption:true,scanOnly:true};
+  assert.ok(push({...compact(['T開始']),bounded:true,probe,range}).limited);
+  const count=decoded;
+  for(const [i,t]of samples.entries())
+    assert.equal(push({...compact(['T'+t],[513+i*512]),bounded:true,probe})?.visible,1);
+  const {directory}=push({...probe,takeDirectory:true});
+  for(const [i,t]of samples.entries()){
+    const ref=new Uint32Array(256);
+    blocks.addText(ref,0,fold(t+'  '),255);
+    const from=(i+1)*blocks.WORDS;
+    for(let j=0;j<256;j++)assert.equal(directory.bits[from+j]&ref[j],ref[j]|0,'missing folded text '+i);
+  }
+  assert.ok(decoded-count<3,'ordinary misses should not need a string for each page');
+  // A malformed continuation is not an absence proof, even at the end.
+  for(const bad of [[0xf0,0x9f,0x98],[0xf0,0x9f,0x8d,0x32],[0xc3],[0xc3,0xff],[0xed,0xa0,0x80]]){
+    const send=worker();
+    assert.ok(send({...compact(['T開始']),bounded:true,probe,range}).limited);
+    const page=compact(['T'],[513]);
+    page.buffers[0]=Uint8Array.of(84,...bad);
+    assert.equal(send({...page,bounded:true,probe}),false);
+    assert.equal(send({...probe,takeDirectory:true}),null);
+  }
+  console.log('✓ Covered',symbols.length,'additional code points with no missing hints');
+}
+
+// Force the byte path after the first page with a supplementary scalar,
+// a split surrogate at each boundary, and fallback records on either side.
+{
+  const run=worker(), probe={needle:'無關字詞',includeCaption:false,scanOnly:true};
+  const range={lo:1,hi:2048};
+  const pages=[
+    [[1,'起點']],
+    [[513,'一🌊'],[640,'🌻集'],[641,'🏳️‍🌈'],[768,'☀︎雲'],[769,'👩🏽‍🔧值班'],[896,'🇹🇼早安'],[897,'🫧散步'],[1024,'終點🍂']],
+    [[1025,'🍀Ａカタカナ'],[1152,'⭐夜'],[1153,'✈️旅程'],[1280,'星星🪽'],[1409,'🇦🇿，🏿零']],
+    // Combining sequences, compatibility symbols, embedded NUL, CJK extension.
+    [[1537,'👩🏽‍🔧ｅ\u0301'],[1665,'𠮷🌲'],[1793,'🄰🏡'],[1921,'🌠\0月']]
+  ];
+  for(const [i,rows] of pages.entries()){
+    const out=run({...compact(rows.map(([,s])=>'T'+s),rows.map(([id])=>id)),probe,range:i?undefined:range,bounded:true});
+    assert.equal(out?.visible,rows.length);
+  }
+  const {directory,ids}=run({...probe,takeDirectory:true});
+  assert.deepEqual([...ids],[]);
+  for(const rows of pages)for(const [id,content] of rows){
+    const value=fold(content+'  ');
+    for(let i=0;i<value.length-1;i++)for(const n of [2,3,8]){
+      const key=value.slice(i,i+n);
+      const skip=blocks.exclusions(directory,key,true);
+      assert.equal(skip[(id-1)>>7],0,'missed '+JSON.stringify(key)+' in '+content);
+    }
+  }
+  console.log('✓ Emoji, flags, variation selectors, joined sequences and fallback text');
+}
+
 // A large dense import can reach the memory limit before the user types.
 // Only a complete, compatible directory may leave a speculative worker.
 // Never use a later batch as if the text from the first batch were present.

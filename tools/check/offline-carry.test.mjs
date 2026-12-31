@@ -218,7 +218,7 @@ try{
     console.log('✓ opening modules participate in the release check, including same-size edits');
   }
 
-  // The Memory viewer stamps its own two dependencies. A stale URL
+  // The Memory viewer stamps its account-scoped scripts. A stale URL
   // should fail verification without first editing any deployed file.
   const viewer=join(temp,'os/Memory.html'), originalPage=await readFile(viewer,'utf8');
   for(const [name,size,old] of hall){
