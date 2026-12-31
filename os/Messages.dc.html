@@ -150,6 +150,10 @@ body{margin:0}
 .gch .chip::after{content:"";position:absolute;inset:-6px 0}.lop,.cqn,.cqx{position:relative}.cqn::after{content:"";position:absolute;inset:-8px -4px}.cqx::after{content:"";position:absolute;inset:-10px -12px -10px -4px}.lop::after{content:"";position:absolute;inset:-6px 0 -8px}.chip{position:relative;height:32px;padding:0 12px;border-radius:16px;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;white-space:nowrap;flex:none;color:rgba(232,236,248,.72);transition:background .25s,color .25s,box-shadow .25s}
 .chip[aria-pressed="true"]{color:#fff;background:linear-gradient(145deg,rgba(220,232,255,.24),rgba(120,140,190,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(225,235,255,.22),0 6px 16px -8px rgba(0,0,0,.6)}
 .row{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;text-align:left;border-radius:20px;transition:background .25s,transform .2s}
+.sms-issue{position:absolute;z-index:110;top:max(52px,env(safe-area-inset-top));left:12px;right:12px;padding:15px 18px 8px;background:#29283a;color:#fff;box-shadow:0 4px 22px #0004;border:1px solid #ffffff36;border-radius:20px;font-size:14px;line-height:1.55}
+.sms-issue button{min-height:44px;padding:0 10px;color:#ffd6a7;font-weight:700}
+.sms-issue div{display:flex;flex-wrap:wrap;justify-content:flex-end}
+.sms-page{display:block;min-height:44px;margin:6px auto;padding:0 14px;font-size:13px;border-radius:20px;background:rgba(155,155,180,.17)}
 @media (hover:hover){.row:hover{background:rgba(255,255,255,.04)}}
 .av{position:relative;width:48px;height:48px;border-radius:24px;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700}
 .bdg{min-width:20px;height:20px;padding:0 6px;border-radius:10px;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;color:#140A10}
@@ -180,6 +184,11 @@ body{margin:0}
 .cardh{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:11.5px;font-weight:700;color:rgba(220,228,248,.8)}
 .cbtn{display:flex;align-items:center;justify-content:center;gap:6px;height:40px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px;font-weight:800;width:100%}
 .vbar{width:3px;border-radius:2px;background:currentColor;opacity:.75;flex:none}
+.sms-voice-progress{position:absolute;inset:0;transform-origin:left;background:rgba(255,230,160,.25);animation:sms-voice-fill linear forwards}
+@keyframes sms-voice-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.sms-voice-progress{animation:none;opacity:.6}}
+.sms-record{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.sms-record:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 .comp{position:absolute;left:10px;right:10px;z-index:30;transition:bottom .38s cubic-bezier(.2,.9,.25,1)}
 .cap{display:flex;align-items:flex-end;gap:6px;padding:6px;border-radius:26px}
 .field{flex:1;min-height:38px;max-height:120px;overflow-y:auto;padding:9px 6px;font-size:15px;line-height:20px;white-space:pre-wrap;word-break:break-word;cursor:text}
@@ -191,6 +200,21 @@ body{margin:0}
 .sact{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 6px;border-radius:14px;font-size:14px;font-weight:600;text-align:left}
 @media (hover:hover){.sact:hover{background:rgba(255,255,255,.05)}}
 .lab{font-size:13px;font-weight:500;letter-spacing:0;color:rgba(200,210,235,.6);margin:16px 2px 8px}
+#llist .row{height:70px}
+.M .sheet{max-height:min(690px,calc(100% - 28px - env(safe-area-inset-top,0px)));overscroll-behavior:contain}
+.M .sms-picker{color:#fff}
+html.wk .M[style*="rgb(8, 13, 24)"] .sms-picker{background:var(--wk-surface-solid);color:var(--wk-ink);box-shadow:0 1px 0 var(--wk-line)}
+html.wk .M[style*="rgb(8, 13, 24)"] .sms-picker button{color:var(--wk-ink)}
+html.wk .M[style*="rgb(8, 13, 24)"] .sms-picker input::placeholder{color:var(--wk-ink-2)}
+html.wk .M[style*="rgb(8, 13, 24)"] .sms-issue{color:var(--wk-ink);background:var(--wk-surface-solid);border-color:var(--wk-line);box-shadow:var(--wk-float-shadow)}
+html.wk .M[style*="rgb(8, 13, 24)"] .sms-issue button{color:var(--wk-ink);background:var(--wk-surface-2);border-radius:12px;margin:8px 0 2px 8px}
+.sms-picker{position:sticky;z-index:3;top:-16px;margin:-8px 0 12px;padding:10px 0 4px;background:#191e31;border-radius:14px;font-size:13px}
+.sms-picker div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sms-picker button{min-height:44px;min-width:70px;color:#ffd6a7;font-weight:700}
+.M .sms-picker input{font-size:16px;padding:8px 12px;width:calc(100% - 20px);margin:0 10px;background:#ffffff16;border-radius:12px}
+#llist .row:focus-visible{outline-offset:-3px}
+#llist .lab{height:38px;display:flex;align-items:center;margin:0 2px}
+#llist .row b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .opt{height:32px;padding:0 12px;border-radius:12px;font-size:12px;font-weight:700;background:rgba(255,255,255,.06);border:1px solid rgba(225,235,255,.12);color:rgba(232,236,248,.8);white-space:nowrap;flex:none}
 .opt:not([style*="height"]){position:relative}.opt:not([style*="height"])::after{content:"";position:absolute;inset:-5px -3px}
 .opt[aria-pressed="true"]{background:rgba(221,161,183,.28);border-color:rgba(255,210,226,.55);color:#fff}
@@ -323,9 +347,9 @@ body{margin:0}
 </helmet>
 <div data-wos-root="Messages" data-dc-defer class="{{cls}}" sc-camel-on-pointer-move="{{rootMove}}" sc-camel-on-pointer-up="{{rootUp}}" style="background: {{bg}}; color: {{ink}}">
   <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
-    <i style="position: absolute; left: -20%; top: 70px; width: 140%; height: 320px; background: radial-gradient(40% 50% at 30% 40%, rgba(157,174,219,.18), rgba(157,174,219,0)), radial-gradient(30% 40% at 78% 60%, rgba(185,165,221,.16), rgba(185,165,221,0)); transform: translateY({{y1}}px)"></i>
-    <svg width="390" height="844" sc-camel-view-box="0 0 390 844" style="position: absolute; left: 0; top: 0; transform: translateY({{y1}}px); filter: blur(1.2px); opacity: .55"><rect x="-6" y="257" width="28" height="663" fill="#1A2240"></rect><rect x="-2" y="351" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="12" y="351" width="2" height="3" fill="#B9C8FF" opacity="0.40"></rect><rect x="5" y="375" width="2" height="3" fill="#E8D9B0" opacity="0.46"></rect><rect x="5" y="411" width="2" height="3" fill="#E8D9B0" opacity="0.43"></rect><rect x="-2" y="435" width="2" height="3" fill="#E8D9B0" opacity="0.67"></rect><rect x="5" y="435" width="2" height="3" fill="#B9C8FF" opacity="0.69"></rect><rect x="-2" y="447" width="2" height="3" fill="#E6C8F0" opacity="0.34"></rect><rect x="5" y="459" width="2" height="3" fill="#B9C8FF" opacity="0.59"></rect><rect x="12" y="459" width="2" height="3" fill="#E8D9B0" opacity="0.57"></rect><rect x="-2" y="471" width="2" height="3" fill="#B9C8FF" opacity="0.61"></rect><rect x="12" y="495" width="2" height="3" fill="#B9C8FF" opacity="0.70"></rect><rect x="-2" y="507" width="2" height="3" fill="#E6C8F0" opacity="0.39"></rect><rect x="-2" y="531" width="2" height="3" fill="#E8D9B0" opacity="0.35"></rect><rect x="12" y="543" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="5" y="555" width="2" height="3" fill="#B9C8FF" opacity="0.42"></rect><rect x="12" y="627" width="2" height="3" fill="#E8D9B0" opacity="0.48"></rect><rect x="5" y="687" width="2" height="3" fill="#E8D9B0" opacity="0.66"></rect><rect x="-2" y="699" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="12" y="699" width="2" height="3" fill="#B9C8FF" opacity="0.42"></rect><rect x="-2" y="747" width="2" height="3" fill="#E8D9B0" opacity="0.46"></rect><rect x="-2" y="759" width="2" height="3" fill="#E6C8F0" opacity="0.54"></rect><rect x="12" y="771" width="2" height="3" fill="#E6C8F0" opacity="0.42"></rect><rect x="-2" y="783" width="2" height="3" fill="#E6C8F0" opacity="0.58"></rect><rect x="5" y="795" width="2" height="3" fill="#B9C8FF" opacity="0.66"></rect><rect x="24" y="382" width="33" height="538" fill="#1A2240"></rect><rect x="28" y="392" width="2" height="3" fill="#E6C8F0" opacity="0.30"></rect><rect x="28" y="428" width="2" height="3" fill="#E8D9B0" opacity="0.35"></rect><rect x="42" y="440" width="2" height="3" fill="#B9C8FF" opacity="0.31"></rect><rect x="49" y="500" width="2" height="3" fill="#E8D9B0" opacity="0.68"></rect><rect x="28" y="548" width="2" height="3" fill="#E8D9B0" opacity="0.38"></rect><rect x="49" y="584" width="2" height="3" fill="#E8D9B0" opacity="0.53"></rect><rect x="49" y="608" width="2" height="3" fill="#B9C8FF" opacity="0.49"></rect><rect x="28" y="620" width="2" height="3" fill="#E8D9B0" opacity="0.37"></rect><rect x="35" y="644" width="2" height="3" fill="#E6C8F0" opacity="0.42"></rect><rect x="35" y="656" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="42" y="716" width="2" height="3" fill="#B9C8FF" opacity="0.40"></rect><rect x="35" y="740" width="2" height="3" fill="#E6C8F0" opacity="0.40"></rect><rect x="28" y="776" width="2" height="3" fill="#E8D9B0" opacity="0.45"></rect><rect x="66" y="295" width="20" height="625" fill="#1A2240"></rect><rect x="77" y="317" width="2" height="3" fill="#E8D9B0" opacity="0.48"></rect><rect x="77" y="353" width="2" height="3" fill="#E6C8F0" opacity="0.46"></rect><rect x="70" y="425" width="2" height="3" fill="#B9C8FF" opacity="0.53"></rect><rect x="70" y="449" width="2" height="3" fill="#E8D9B0" opacity="0.32"></rect><rect x="77" y="449" width="2" height="3" fill="#B9C8FF" opacity="0.39"></rect><rect x="70" y="473" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="70" y="509" width="2" height="3" fill="#E6C8F0" opacity="0.44"></rect><rect x="70" y="653" width="2" height="3" fill="#B9C8FF" opacity="0.49"></rect><rect x="77" y="677" width="2" height="3" fill="#E6C8F0" opacity="0.56"></rect><rect x="70" y="701" width="2" height="3" fill="#E6C8F0" opacity="0.54"></rect><rect x="70" y="737" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="70" y="761" width="2" height="3" fill="#E8D9B0" opacity="0.63"></rect><rect x="77" y="773" width="2" height="3" fill="#E8D9B0" opacity="0.31"></rect><rect x="77" y="785" width="2" height="3" fill="#E8D9B0" opacity="0.40"></rect><rect x="88" y="221" width="34" height="699" fill="#1A2240"></rect><rect x="92" y="231" width="2" height="3" fill="#E8D9B0" opacity="0.33"></rect><rect x="113" y="243" width="2" height="3" fill="#E8D9B0" opacity="0.61"></rect><rect x="99" y="315" width="2" height="3" fill="#B9C8FF" opacity="0.39"></rect><rect x="106" y="315" width="2" height="3" fill="#B9C8FF" opacity="0.70"></rect><rect x="92" y="327" width="2" height="3" fill="#B9C8FF" opacity="0.68"></rect><rect x="92" y="363" width="2" height="3" fill="#E6C8F0" opacity="0.30"></rect><rect x="106" y="375" width="2" height="3" fill="#B9C8FF" opacity="0.36"></rect><rect x="113" y="399" width="2" height="3" fill="#E6C8F0" opacity="0.55"></rect><rect x="113" y="459" width="2" height="3" fill="#E8D9B0" opacity="0.51"></rect><rect x="113" y="471" width="2" height="3" fill="#B9C8FF" opacity="0.59"></rect><rect x="92" y="483" width="2" height="3" fill="#E6C8F0" opacity="0.68"></rect><rect x="99" y="483" width="2" height="3" fill="#E8D9B0" opacity="0.44"></rect><rect x="92" y="519" width="2" height="3" fill="#E6C8F0" opacity="0.44"></rect><rect x="99" y="519" width="2" height="3" fill="#E8D9B0" opacity="0.41"></rect><rect x="99" y="615" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="113" y="615" width="2" height="3" fill="#E6C8F0" opacity="0.38"></rect><rect x="99" y="735" width="2" height="3" fill="#B9C8FF" opacity="0.35"></rect><rect x="113" y="735" width="2" height="3" fill="#B9C8FF" opacity="0.47"></rect><rect x="92" y="807" width="2" height="3" fill="#B9C8FF" opacity="0.26"></rect><rect x="126" y="378" width="19" height="542" fill="#1A2240"></rect><rect x="137" y="400" width="2" height="3" fill="#E6C8F0" opacity="0.28"></rect><rect x="130" y="424" width="2" height="3" fill="#B9C8FF" opacity="0.28"></rect><rect x="137" y="436" width="2" height="3" fill="#E8D9B0" opacity="0.37"></rect><rect x="130" y="448" width="2" height="3" fill="#B9C8FF" opacity="0.29"></rect><rect x="130" y="700" width="2" height="3" fill="#B9C8FF" opacity="0.58"></rect><rect x="130" y="736" width="2" height="3" fill="#B9C8FF" opacity="0.66"></rect><rect x="137" y="736" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="155" y="334" width="29" height="586" fill="#1A2240"></rect><rect x="173" y="356" width="2" height="3" fill="#E8D9B0" opacity="0.43"></rect><rect x="166" y="392" width="2" height="3" fill="#E8D9B0" opacity="0.65"></rect><rect x="173" y="452" width="2" height="3" fill="#E6C8F0" opacity="0.60"></rect><rect x="159" y="464" width="2" height="3" fill="#E8D9B0" opacity="0.62"></rect><rect x="166" y="464" width="2" height="3" fill="#B9C8FF" opacity="0.53"></rect><rect x="173" y="476" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="173" y="500" width="2" height="3" fill="#B9C8FF" opacity="0.34"></rect><rect x="159" y="536" width="2" height="3" fill="#B9C8FF" opacity="0.70"></rect><rect x="173" y="536" width="2" height="3" fill="#E8D9B0" opacity="0.56"></rect><rect x="159" y="548" width="2" height="3" fill="#B9C8FF" opacity="0.55"></rect><rect x="159" y="584" width="2" height="3" fill="#E8D9B0" opacity="0.64"></rect><rect x="173" y="620" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="166" y="656" width="2" height="3" fill="#E8D9B0" opacity="0.53"></rect><rect x="159" y="680" width="2" height="3" fill="#B9C8FF" opacity="0.52"></rect><rect x="166" y="680" width="2" height="3" fill="#E8D9B0" opacity="0.26"></rect><rect x="159" y="800" width="2" height="3" fill="#E6C8F0" opacity="0.32"></rect><rect x="188" y="218" width="32" height="702" fill="#1A2240"></rect><rect x="206" y="240" width="2" height="3" fill="#E6C8F0" opacity="0.34"></rect><rect x="213" y="240" width="2" height="3" fill="#E8D9B0" opacity="0.47"></rect><rect x="206" y="252" width="2" height="3" fill="#B9C8FF" opacity="0.37"></rect><rect x="199" y="276" width="2" height="3" fill="#B9C8FF" opacity="0.33"></rect><rect x="213" y="288" width="2" height="3" fill="#E6C8F0" opacity="0.65"></rect><rect x="199" y="312" width="2" height="3" fill="#E8D9B0" opacity="0.43"></rect><rect x="206" y="348" width="2" height="3" fill="#E6C8F0" opacity="0.42"></rect><rect x="206" y="372" width="2" height="3" fill="#E6C8F0" opacity="0.60"></rect><rect x="199" y="384" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="213" y="432" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="192" y="480" width="2" height="3" fill="#E8D9B0" opacity="0.50"></rect><rect x="206" y="516" width="2" height="3" fill="#E6C8F0" opacity="0.61"></rect><rect x="206" y="528" width="2" height="3" fill="#E8D9B0" opacity="0.58"></rect><rect x="213" y="528" width="2" height="3" fill="#E8D9B0" opacity="0.28"></rect><rect x="199" y="552" width="2" height="3" fill="#E8D9B0" opacity="0.45"></rect><rect x="213" y="576" width="2" height="3" fill="#B9C8FF" opacity="0.63"></rect><rect x="199" y="612" width="2" height="3" fill="#E8D9B0" opacity="0.39"></rect><rect x="206" y="672" width="2" height="3" fill="#E6C8F0" opacity="0.35"></rect><rect x="192" y="696" width="2" height="3" fill="#E8D9B0" opacity="0.45"></rect><rect x="213" y="696" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="192" y="732" width="2" height="3" fill="#E8D9B0" opacity="0.69"></rect><rect x="199" y="732" width="2" height="3" fill="#B9C8FF" opacity="0.66"></rect><rect x="213" y="732" width="2" height="3" fill="#B9C8FF" opacity="0.28"></rect><rect x="192" y="744" width="2" height="3" fill="#E6C8F0" opacity="0.66"></rect><rect x="213" y="744" width="2" height="3" fill="#B9C8FF" opacity="0.48"></rect><rect x="206" y="804" width="2" height="3" fill="#E6C8F0" opacity="0.69"></rect><rect x="213" y="804" width="2" height="3" fill="#B9C8FF" opacity="0.64"></rect><rect x="206" y="816" width="2" height="3" fill="#B9C8FF" opacity="0.61"></rect><rect x="226" y="382" width="14" height="538" fill="#1A2240"></rect><rect x="230" y="392" width="2" height="3" fill="#E8D9B0" opacity="0.51"></rect><rect x="230" y="464" width="2" height="3" fill="#B9C8FF" opacity="0.62"></rect><rect x="230" y="764" width="2" height="3" fill="#B9C8FF" opacity="0.65"></rect><rect x="243" y="226" width="15" height="694" fill="#1A2240"></rect><rect x="247" y="392" width="2" height="3" fill="#B9C8FF" opacity="0.51"></rect><rect x="247" y="536" width="2" height="3" fill="#B9C8FF" opacity="0.41"></rect><rect x="247" y="704" width="2" height="3" fill="#E6C8F0" opacity="0.37"></rect><rect x="247" y="812" width="2" height="3" fill="#E8D9B0" opacity="0.32"></rect><rect x="265" y="204" width="18" height="716" fill="#1A2240"></rect><rect x="269" y="226" width="2" height="3" fill="#B9C8FF" opacity="0.63"></rect><rect x="276" y="394" width="2" height="3" fill="#B9C8FF" opacity="0.41"></rect><rect x="276" y="406" width="2" height="3" fill="#E8D9B0" opacity="0.59"></rect><rect x="276" y="418" width="2" height="3" fill="#E6C8F0" opacity="0.38"></rect><rect x="276" y="478" width="2" height="3" fill="#B9C8FF" opacity="0.30"></rect><rect x="269" y="670" width="2" height="3" fill="#E8D9B0" opacity="0.41"></rect><rect x="269" y="802" width="2" height="3" fill="#E8D9B0" opacity="0.56"></rect><rect x="285" y="246" width="18" height="674" fill="#1A2240"></rect><rect x="289" y="280" width="2" height="3" fill="#E6C8F0" opacity="0.69"></rect><rect x="296" y="280" width="2" height="3" fill="#E6C8F0" opacity="0.47"></rect><rect x="296" y="460" width="2" height="3" fill="#E8D9B0" opacity="0.62"></rect><rect x="296" y="496" width="2" height="3" fill="#E6C8F0" opacity="0.64"></rect><rect x="296" y="508" width="2" height="3" fill="#B9C8FF" opacity="0.43"></rect><rect x="296" y="784" width="2" height="3" fill="#B9C8FF" opacity="0.61"></rect><rect x="307" y="301" width="32" height="619" fill="#1A2240"></rect><rect x="318" y="359" width="2" height="3" fill="#E8D9B0" opacity="0.41"></rect><rect x="332" y="359" width="2" height="3" fill="#E8D9B0" opacity="0.25"></rect><rect x="325" y="371" width="2" height="3" fill="#B9C8FF" opacity="0.47"></rect><rect x="325" y="395" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="332" y="419" width="2" height="3" fill="#E8D9B0" opacity="0.68"></rect><rect x="332" y="431" width="2" height="3" fill="#E6C8F0" opacity="0.39"></rect><rect x="318" y="443" width="2" height="3" fill="#E8D9B0" opacity="0.28"></rect><rect x="332" y="491" width="2" height="3" fill="#E8D9B0" opacity="0.35"></rect><rect x="325" y="527" width="2" height="3" fill="#B9C8FF" opacity="0.35"></rect><rect x="311" y="539" width="2" height="3" fill="#E8D9B0" opacity="0.50"></rect><rect x="332" y="539" width="2" height="3" fill="#E8D9B0" opacity="0.42"></rect><rect x="318" y="551" width="2" height="3" fill="#B9C8FF" opacity="0.48"></rect><rect x="325" y="575" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="325" y="647" width="2" height="3" fill="#E6C8F0" opacity="0.56"></rect><rect x="332" y="671" width="2" height="3" fill="#E6C8F0" opacity="0.45"></rect><rect x="318" y="683" width="2" height="3" fill="#E8D9B0" opacity="0.67"></rect><rect x="325" y="743" width="2" height="3" fill="#E8D9B0" opacity="0.57"></rect><rect x="332" y="767" width="2" height="3" fill="#E6C8F0" opacity="0.45"></rect><rect x="325" y="779" width="2" height="3" fill="#B9C8FF" opacity="0.63"></rect><rect x="318" y="803" width="2" height="3" fill="#E8D9B0" opacity="0.67"></rect><rect x="332" y="815" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="348" y="378" width="16" height="542" fill="#1A2240"></rect><rect x="352" y="436" width="2" height="3" fill="#B9C8FF" opacity="0.56"></rect><rect x="359" y="484" width="2" height="3" fill="#B9C8FF" opacity="0.30"></rect><rect x="359" y="688" width="2" height="3" fill="#B9C8FF" opacity="0.40"></rect><rect x="352" y="724" width="2" height="3" fill="#E6C8F0" opacity="0.36"></rect><rect x="359" y="784" width="2" height="3" fill="#E8D9B0" opacity="0.29"></rect><rect x="371" y="229" width="14" height="691" fill="#1A2240"></rect><rect x="375" y="419" width="2" height="3" fill="#B9C8FF" opacity="0.55"></rect><rect x="375" y="515" width="2" height="3" fill="#E8D9B0" opacity="0.25"></rect><rect x="375" y="695" width="2" height="3" fill="#B9C8FF" opacity="0.49"></rect><rect x="375" y="719" width="2" height="3" fill="#E8D9B0" opacity="0.39"></rect><rect x="375" y="779" width="2" height="3" fill="#E6C8F0" opacity="0.39"></rect><rect x="394" y="345" width="15" height="575" fill="#1A2240"></rect><rect x="398" y="379" width="2" height="3" fill="#E8D9B0" opacity="0.63"></rect><rect x="398" y="391" width="2" height="3" fill="#E6C8F0" opacity="0.32"></rect><rect x="398" y="487" width="2" height="3" fill="#E8D9B0" opacity="0.61"></rect><rect x="398" y="499" width="2" height="3" fill="#E6C8F0" opacity="0.57"></rect><rect x="398" y="535" width="2" height="3" fill="#E8D9B0" opacity="0.47"></rect><rect x="398" y="751" width="2" height="3" fill="#E6C8F0" opacity="0.38"></rect></svg>
-    <svg width="390" height="844" sc-camel-view-box="0 0 390 844" style="position: absolute; left: 0; top: 0; transform: translateY({{y2}}px); opacity: .9"><rect x="-6" y="559" width="52" height="541" fill="#0C1122"></rect><rect x="-6" y="559" width="52" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="38" y="579" width="3" height="39" rx="1.5" fill="#9DAEDB" opacity=".75"></rect><rect x="38" y="569" width="3" height="4" fill="#E6C8F0" opacity="0.45"></rect><rect x="-2" y="585" width="3" height="4" fill="#E8D9B0" opacity="0.69"></rect><rect x="18" y="585" width="3" height="4" fill="#E6C8F0" opacity="0.58"></rect><rect x="38" y="585" width="3" height="4" fill="#E8D9B0" opacity="0.52"></rect><rect x="38" y="617" width="3" height="4" fill="#B9C8FF" opacity="0.33"></rect><rect x="38" y="649" width="3" height="4" fill="#B9C8FF" opacity="0.27"></rect><rect x="-2" y="697" width="3" height="4" fill="#E8D9B0" opacity="0.57"></rect><rect x="38" y="713" width="3" height="4" fill="#B9C8FF" opacity="0.43"></rect><rect x="18" y="729" width="3" height="4" fill="#E8D9B0" opacity="0.61"></rect><rect x="8" y="761" width="3" height="4" fill="#B9C8FF" opacity="0.50"></rect><rect x="-2" y="777" width="3" height="4" fill="#E6C8F0" opacity="0.49"></rect><rect x="38" y="841" width="3" height="4" fill="#E6C8F0" opacity="0.31"></rect><rect x="18" y="873" width="3" height="4" fill="#E6C8F0" opacity="0.68"></rect><rect x="18" y="889" width="3" height="4" fill="#E8D9B0" opacity="0.59"></rect><rect x="-2" y="905" width="3" height="4" fill="#E6C8F0" opacity="0.45"></rect><rect x="18" y="905" width="3" height="4" fill="#E6C8F0" opacity="0.37"></rect><rect x="8" y="937" width="3" height="4" fill="#B9C8FF" opacity="0.42"></rect><rect x="18" y="937" width="3" height="4" fill="#B9C8FF" opacity="0.52"></rect><rect x="8" y="985" width="3" height="4" fill="#E8D9B0" opacity="0.65"></rect><rect x="28" y="985" width="3" height="4" fill="#B9C8FF" opacity="0.30"></rect><rect x="49" y="436" width="51" height="664" fill="#0C1122"></rect><rect x="49" y="436" width="51" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="53" y="446" width="3" height="4" fill="#E8D9B0" opacity="0.37"></rect><rect x="53" y="462" width="3" height="4" fill="#E8D9B0" opacity="0.37"></rect><rect x="73" y="462" width="3" height="4" fill="#E8D9B0" opacity="0.33"></rect><rect x="53" y="494" width="3" height="4" fill="#E8D9B0" opacity="0.66"></rect><rect x="73" y="494" width="3" height="4" fill="#E6C8F0" opacity="0.56"></rect><rect x="83" y="510" width="3" height="4" fill="#E8D9B0" opacity="0.52"></rect><rect x="63" y="526" width="3" height="4" fill="#E8D9B0" opacity="0.32"></rect><rect x="93" y="606" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="93" y="670" width="3" height="4" fill="#E8D9B0" opacity="0.43"></rect><rect x="63" y="686" width="3" height="4" fill="#E8D9B0" opacity="0.44"></rect><rect x="83" y="702" width="3" height="4" fill="#E8D9B0" opacity="0.59"></rect><rect x="73" y="734" width="3" height="4" fill="#E8D9B0" opacity="0.59"></rect><rect x="53" y="782" width="3" height="4" fill="#E6C8F0" opacity="0.51"></rect><rect x="73" y="782" width="3" height="4" fill="#E6C8F0" opacity="0.60"></rect><rect x="83" y="782" width="3" height="4" fill="#E8D9B0" opacity="0.56"></rect><rect x="53" y="814" width="3" height="4" fill="#B9C8FF" opacity="0.68"></rect><rect x="63" y="846" width="3" height="4" fill="#E8D9B0" opacity="0.33"></rect><rect x="83" y="846" width="3" height="4" fill="#E6C8F0" opacity="0.65"></rect><rect x="83" y="862" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="93" y="862" width="3" height="4" fill="#E8D9B0" opacity="0.31"></rect><rect x="73" y="894" width="3" height="4" fill="#B9C8FF" opacity="0.38"></rect><rect x="93" y="894" width="3" height="4" fill="#E8D9B0" opacity="0.34"></rect><rect x="73" y="910" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="93" y="910" width="3" height="4" fill="#B9C8FF" opacity="0.59"></rect><rect x="73" y="942" width="3" height="4" fill="#E6C8F0" opacity="0.52"></rect><rect x="73" y="958" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="83" y="958" width="3" height="4" fill="#E6C8F0" opacity="0.48"></rect><rect x="63" y="974" width="3" height="4" fill="#E8D9B0" opacity="0.32"></rect><rect x="103" y="541" width="42" height="559" fill="#0C1122"></rect><rect x="103" y="541" width="42" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="137" y="561" width="3" height="41" rx="1.5" fill="#B9A5DD" opacity=".75"></rect><rect x="107" y="551" width="3" height="4" fill="#E8D9B0" opacity="0.45"></rect><rect x="117" y="551" width="3" height="4" fill="#B9C8FF" opacity="0.41"></rect><rect x="117" y="583" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="137" y="599" width="3" height="4" fill="#B9C8FF" opacity="0.56"></rect><rect x="107" y="615" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="107" y="647" width="3" height="4" fill="#B9C8FF" opacity="0.49"></rect><rect x="137" y="679" width="3" height="4" fill="#E8D9B0" opacity="0.65"></rect><rect x="117" y="711" width="3" height="4" fill="#B9C8FF" opacity="0.55"></rect><rect x="107" y="727" width="3" height="4" fill="#E6C8F0" opacity="0.52"></rect><rect x="137" y="823" width="3" height="4" fill="#E8D9B0" opacity="0.30"></rect><rect x="107" y="839" width="3" height="4" fill="#B9C8FF" opacity="0.38"></rect><rect x="117" y="839" width="3" height="4" fill="#E8D9B0" opacity="0.30"></rect><rect x="127" y="919" width="3" height="4" fill="#B9C8FF" opacity="0.26"></rect><rect x="107" y="951" width="3" height="4" fill="#E6C8F0" opacity="0.34"></rect><rect x="117" y="951" width="3" height="4" fill="#E6C8F0" opacity="0.34"></rect><rect x="117" y="967" width="3" height="4" fill="#B9C8FF" opacity="0.37"></rect><rect x="137" y="983" width="3" height="4" fill="#E8D9B0" opacity="0.67"></rect><rect x="127" y="999" width="3" height="4" fill="#E6C8F0" opacity="0.64"></rect><rect x="150" y="519" width="47" height="581" fill="#0C1122"></rect><rect x="150" y="519" width="47" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="189" y="539" width="3" height="51" rx="1.5" fill="#9DAEDB" opacity=".75"></rect><rect x="154" y="561" width="3" height="4" fill="#E8D9B0" opacity="0.25"></rect><rect x="184" y="561" width="3" height="4" fill="#B9C8FF" opacity="0.56"></rect><rect x="164" y="593" width="3" height="4" fill="#E8D9B0" opacity="0.25"></rect><rect x="174" y="593" width="3" height="4" fill="#E8D9B0" opacity="0.29"></rect><rect x="154" y="609" width="3" height="4" fill="#E8D9B0" opacity="0.56"></rect><rect x="164" y="753" width="3" height="4" fill="#E8D9B0" opacity="0.64"></rect><rect x="184" y="769" width="3" height="4" fill="#E6C8F0" opacity="0.32"></rect><rect x="174" y="801" width="3" height="4" fill="#E8D9B0" opacity="0.49"></rect><rect x="174" y="849" width="3" height="4" fill="#E8D9B0" opacity="0.60"></rect><rect x="184" y="849" width="3" height="4" fill="#B9C8FF" opacity="0.58"></rect><rect x="174" y="865" width="3" height="4" fill="#E6C8F0" opacity="0.43"></rect><rect x="184" y="865" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="174" y="881" width="3" height="4" fill="#E8D9B0" opacity="0.51"></rect><rect x="184" y="913" width="3" height="4" fill="#B9C8FF" opacity="0.41"></rect><rect x="184" y="929" width="3" height="4" fill="#E8D9B0" opacity="0.64"></rect><rect x="154" y="961" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="154" y="977" width="3" height="4" fill="#E6C8F0" opacity="0.27"></rect><rect x="204" y="499" width="48" height="601" fill="#0C1122"></rect><rect x="204" y="499" width="48" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="208" y="509" width="3" height="4" fill="#B9C8FF" opacity="0.40"></rect><rect x="238" y="509" width="3" height="4" fill="#B9C8FF" opacity="0.59"></rect><rect x="208" y="525" width="3" height="4" fill="#E6C8F0" opacity="0.47"></rect><rect x="208" y="589" width="3" height="4" fill="#E8D9B0" opacity="0.52"></rect><rect x="208" y="605" width="3" height="4" fill="#E6C8F0" opacity="0.33"></rect><rect x="228" y="605" width="3" height="4" fill="#B9C8FF" opacity="0.58"></rect><rect x="208" y="653" width="3" height="4" fill="#B9C8FF" opacity="0.68"></rect><rect x="228" y="653" width="3" height="4" fill="#E6C8F0" opacity="0.59"></rect><rect x="238" y="653" width="3" height="4" fill="#B9C8FF" opacity="0.66"></rect><rect x="228" y="701" width="3" height="4" fill="#E6C8F0" opacity="0.26"></rect><rect x="218" y="733" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="208" y="749" width="3" height="4" fill="#E8D9B0" opacity="0.55"></rect><rect x="238" y="749" width="3" height="4" fill="#B9C8FF" opacity="0.56"></rect><rect x="208" y="765" width="3" height="4" fill="#E8D9B0" opacity="0.41"></rect><rect x="208" y="925" width="3" height="4" fill="#E8D9B0" opacity="0.51"></rect><rect x="238" y="925" width="3" height="4" fill="#E6C8F0" opacity="0.46"></rect><rect x="238" y="957" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="257" y="480" width="69" height="620" fill="#0C1122"></rect><rect x="257" y="480" width="69" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="271" y="490" width="3" height="4" fill="#E6C8F0" opacity="0.45"></rect><rect x="281" y="490" width="3" height="4" fill="#E8D9B0" opacity="0.49"></rect><rect x="321" y="490" width="3" height="4" fill="#B9C8FF" opacity="0.46"></rect><rect x="261" y="506" width="3" height="4" fill="#B9C8FF" opacity="0.38"></rect><rect x="271" y="506" width="3" height="4" fill="#B9C8FF" opacity="0.41"></rect><rect x="301" y="506" width="3" height="4" fill="#E6C8F0" opacity="0.35"></rect><rect x="261" y="522" width="3" height="4" fill="#E8D9B0" opacity="0.69"></rect><rect x="281" y="538" width="3" height="4" fill="#E8D9B0" opacity="0.67"></rect><rect x="291" y="538" width="3" height="4" fill="#E8D9B0" opacity="0.40"></rect><rect x="301" y="554" width="3" height="4" fill="#B9C8FF" opacity="0.52"></rect><rect x="301" y="586" width="3" height="4" fill="#B9C8FF" opacity="0.49"></rect><rect x="291" y="618" width="3" height="4" fill="#E6C8F0" opacity="0.65"></rect><rect x="301" y="618" width="3" height="4" fill="#B9C8FF" opacity="0.62"></rect><rect x="271" y="650" width="3" height="4" fill="#E8D9B0" opacity="0.37"></rect><rect x="281" y="650" width="3" height="4" fill="#B9C8FF" opacity="0.42"></rect><rect x="311" y="650" width="3" height="4" fill="#E6C8F0" opacity="0.59"></rect><rect x="321" y="666" width="3" height="4" fill="#B9C8FF" opacity="0.33"></rect><rect x="281" y="682" width="3" height="4" fill="#B9C8FF" opacity="0.52"></rect><rect x="261" y="714" width="3" height="4" fill="#E6C8F0" opacity="0.29"></rect><rect x="281" y="730" width="3" height="4" fill="#E8D9B0" opacity="0.64"></rect><rect x="301" y="730" width="3" height="4" fill="#E8D9B0" opacity="0.63"></rect><rect x="311" y="730" width="3" height="4" fill="#E6C8F0" opacity="0.32"></rect><rect x="291" y="746" width="3" height="4" fill="#B9C8FF" opacity="0.47"></rect><rect x="311" y="746" width="3" height="4" fill="#E6C8F0" opacity="0.64"></rect><rect x="321" y="746" width="3" height="4" fill="#E8D9B0" opacity="0.30"></rect><rect x="261" y="778" width="3" height="4" fill="#E8D9B0" opacity="0.32"></rect><rect x="281" y="778" width="3" height="4" fill="#E6C8F0" opacity="0.46"></rect><rect x="301" y="778" width="3" height="4" fill="#B9C8FF" opacity="0.63"></rect><rect x="301" y="810" width="3" height="4" fill="#E8D9B0" opacity="0.34"></rect><rect x="311" y="810" width="3" height="4" fill="#B9C8FF" opacity="0.53"></rect><rect x="291" y="826" width="3" height="4" fill="#E6C8F0" opacity="0.58"></rect><rect x="261" y="842" width="3" height="4" fill="#B9C8FF" opacity="0.32"></rect><rect x="311" y="842" width="3" height="4" fill="#B9C8FF" opacity="0.25"></rect><rect x="321" y="858" width="3" height="4" fill="#B9C8FF" opacity="0.37"></rect><rect x="271" y="890" width="3" height="4" fill="#E8D9B0" opacity="0.57"></rect><rect x="321" y="906" width="3" height="4" fill="#E6C8F0" opacity="0.57"></rect><rect x="271" y="922" width="3" height="4" fill="#E8D9B0" opacity="0.31"></rect><rect x="321" y="922" width="3" height="4" fill="#E6C8F0" opacity="0.60"></rect><rect x="281" y="938" width="3" height="4" fill="#E8D9B0" opacity="0.26"></rect><rect x="321" y="938" width="3" height="4" fill="#E8D9B0" opacity="0.26"></rect><rect x="311" y="970" width="3" height="4" fill="#E8D9B0" opacity="0.60"></rect><rect x="335" y="443" width="66" height="657" fill="#0C1122"></rect><rect x="335" y="443" width="66" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="379" y="485" width="3" height="4" fill="#E8D9B0" opacity="0.55"></rect><rect x="389" y="485" width="3" height="4" fill="#E8D9B0" opacity="0.56"></rect><rect x="339" y="501" width="3" height="4" fill="#E6C8F0" opacity="0.58"></rect><rect x="359" y="517" width="3" height="4" fill="#E6C8F0" opacity="0.49"></rect><rect x="389" y="517" width="3" height="4" fill="#E8D9B0" opacity="0.26"></rect><rect x="339" y="533" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="369" y="549" width="3" height="4" fill="#E6C8F0" opacity="0.28"></rect><rect x="389" y="549" width="3" height="4" fill="#E6C8F0" opacity="0.48"></rect><rect x="339" y="565" width="3" height="4" fill="#B9C8FF" opacity="0.70"></rect><rect x="379" y="581" width="3" height="4" fill="#E8D9B0" opacity="0.35"></rect><rect x="369" y="597" width="3" height="4" fill="#E8D9B0" opacity="0.31"></rect><rect x="339" y="613" width="3" height="4" fill="#E8D9B0" opacity="0.39"></rect><rect x="389" y="645" width="3" height="4" fill="#B9C8FF" opacity="0.69"></rect><rect x="349" y="709" width="3" height="4" fill="#E8D9B0" opacity="0.45"></rect><rect x="369" y="709" width="3" height="4" fill="#E6C8F0" opacity="0.69"></rect><rect x="389" y="725" width="3" height="4" fill="#E8D9B0" opacity="0.55"></rect><rect x="369" y="741" width="3" height="4" fill="#E8D9B0" opacity="0.49"></rect><rect x="349" y="757" width="3" height="4" fill="#E8D9B0" opacity="0.25"></rect><rect x="359" y="789" width="3" height="4" fill="#E6C8F0" opacity="0.30"></rect><rect x="369" y="789" width="3" height="4" fill="#B9C8FF" opacity="0.28"></rect><rect x="369" y="821" width="3" height="4" fill="#E6C8F0" opacity="0.47"></rect><rect x="369" y="837" width="3" height="4" fill="#E6C8F0" opacity="0.40"></rect><rect x="389" y="837" width="3" height="4" fill="#B9C8FF" opacity="0.26"></rect><rect x="379" y="853" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="359" y="885" width="3" height="4" fill="#E6C8F0" opacity="0.67"></rect><rect x="349" y="901" width="3" height="4" fill="#E8D9B0" opacity="0.40"></rect><rect x="389" y="917" width="3" height="4" fill="#E6C8F0" opacity="0.53"></rect><rect x="339" y="949" width="3" height="4" fill="#B9C8FF" opacity="0.37"></rect><rect x="379" y="949" width="3" height="4" fill="#E8D9B0" opacity="0.48"></rect><rect x="369" y="965" width="3" height="4" fill="#E6C8F0" opacity="0.36"></rect><rect x="339" y="997" width="3" height="4" fill="#B9C8FF" opacity="0.31"></rect><rect x="359" y="997" width="3" height="4" fill="#E8D9B0" opacity="0.53"></rect><rect x="369" y="997" width="3" height="4" fill="#B9C8FF" opacity="0.31"></rect><rect x="389" y="997" width="3" height="4" fill="#B9C8FF" opacity="0.68"></rect></svg>
+    <i style="position: absolute; left: -20%; top: 70px; width: 140%; height: 320px; background: radial-gradient(40% 50% at 30% 40%, rgba(157,174,219,.18), rgba(157,174,219,0)), radial-gradient(30% 40% at 78% 60%, rgba(185,165,221,.16), rgba(185,165,221,0)); transform: translateY(var(--sms-y1,0px))"></i>
+    <svg width="390" height="844" sc-camel-view-box="0 0 390 844" style="position: absolute; left: 0; top: 0; transform: translateY(var(--sms-y1,0px)); filter: blur(1.2px); opacity: .55"><rect x="-6" y="257" width="28" height="663" fill="#1A2240"></rect><rect x="-2" y="351" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="12" y="351" width="2" height="3" fill="#B9C8FF" opacity="0.40"></rect><rect x="5" y="375" width="2" height="3" fill="#E8D9B0" opacity="0.46"></rect><rect x="5" y="411" width="2" height="3" fill="#E8D9B0" opacity="0.43"></rect><rect x="-2" y="435" width="2" height="3" fill="#E8D9B0" opacity="0.67"></rect><rect x="5" y="435" width="2" height="3" fill="#B9C8FF" opacity="0.69"></rect><rect x="-2" y="447" width="2" height="3" fill="#E6C8F0" opacity="0.34"></rect><rect x="5" y="459" width="2" height="3" fill="#B9C8FF" opacity="0.59"></rect><rect x="12" y="459" width="2" height="3" fill="#E8D9B0" opacity="0.57"></rect><rect x="-2" y="471" width="2" height="3" fill="#B9C8FF" opacity="0.61"></rect><rect x="12" y="495" width="2" height="3" fill="#B9C8FF" opacity="0.70"></rect><rect x="-2" y="507" width="2" height="3" fill="#E6C8F0" opacity="0.39"></rect><rect x="-2" y="531" width="2" height="3" fill="#E8D9B0" opacity="0.35"></rect><rect x="12" y="543" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="5" y="555" width="2" height="3" fill="#B9C8FF" opacity="0.42"></rect><rect x="12" y="627" width="2" height="3" fill="#E8D9B0" opacity="0.48"></rect><rect x="5" y="687" width="2" height="3" fill="#E8D9B0" opacity="0.66"></rect><rect x="-2" y="699" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="12" y="699" width="2" height="3" fill="#B9C8FF" opacity="0.42"></rect><rect x="-2" y="747" width="2" height="3" fill="#E8D9B0" opacity="0.46"></rect><rect x="-2" y="759" width="2" height="3" fill="#E6C8F0" opacity="0.54"></rect><rect x="12" y="771" width="2" height="3" fill="#E6C8F0" opacity="0.42"></rect><rect x="-2" y="783" width="2" height="3" fill="#E6C8F0" opacity="0.58"></rect><rect x="5" y="795" width="2" height="3" fill="#B9C8FF" opacity="0.66"></rect><rect x="24" y="382" width="33" height="538" fill="#1A2240"></rect><rect x="28" y="392" width="2" height="3" fill="#E6C8F0" opacity="0.30"></rect><rect x="28" y="428" width="2" height="3" fill="#E8D9B0" opacity="0.35"></rect><rect x="42" y="440" width="2" height="3" fill="#B9C8FF" opacity="0.31"></rect><rect x="49" y="500" width="2" height="3" fill="#E8D9B0" opacity="0.68"></rect><rect x="28" y="548" width="2" height="3" fill="#E8D9B0" opacity="0.38"></rect><rect x="49" y="584" width="2" height="3" fill="#E8D9B0" opacity="0.53"></rect><rect x="49" y="608" width="2" height="3" fill="#B9C8FF" opacity="0.49"></rect><rect x="28" y="620" width="2" height="3" fill="#E8D9B0" opacity="0.37"></rect><rect x="35" y="644" width="2" height="3" fill="#E6C8F0" opacity="0.42"></rect><rect x="35" y="656" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="42" y="716" width="2" height="3" fill="#B9C8FF" opacity="0.40"></rect><rect x="35" y="740" width="2" height="3" fill="#E6C8F0" opacity="0.40"></rect><rect x="28" y="776" width="2" height="3" fill="#E8D9B0" opacity="0.45"></rect><rect x="66" y="295" width="20" height="625" fill="#1A2240"></rect><rect x="77" y="317" width="2" height="3" fill="#E8D9B0" opacity="0.48"></rect><rect x="77" y="353" width="2" height="3" fill="#E6C8F0" opacity="0.46"></rect><rect x="70" y="425" width="2" height="3" fill="#B9C8FF" opacity="0.53"></rect><rect x="70" y="449" width="2" height="3" fill="#E8D9B0" opacity="0.32"></rect><rect x="77" y="449" width="2" height="3" fill="#B9C8FF" opacity="0.39"></rect><rect x="70" y="473" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="70" y="509" width="2" height="3" fill="#E6C8F0" opacity="0.44"></rect><rect x="70" y="653" width="2" height="3" fill="#B9C8FF" opacity="0.49"></rect><rect x="77" y="677" width="2" height="3" fill="#E6C8F0" opacity="0.56"></rect><rect x="70" y="701" width="2" height="3" fill="#E6C8F0" opacity="0.54"></rect><rect x="70" y="737" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="70" y="761" width="2" height="3" fill="#E8D9B0" opacity="0.63"></rect><rect x="77" y="773" width="2" height="3" fill="#E8D9B0" opacity="0.31"></rect><rect x="77" y="785" width="2" height="3" fill="#E8D9B0" opacity="0.40"></rect><rect x="88" y="221" width="34" height="699" fill="#1A2240"></rect><rect x="92" y="231" width="2" height="3" fill="#E8D9B0" opacity="0.33"></rect><rect x="113" y="243" width="2" height="3" fill="#E8D9B0" opacity="0.61"></rect><rect x="99" y="315" width="2" height="3" fill="#B9C8FF" opacity="0.39"></rect><rect x="106" y="315" width="2" height="3" fill="#B9C8FF" opacity="0.70"></rect><rect x="92" y="327" width="2" height="3" fill="#B9C8FF" opacity="0.68"></rect><rect x="92" y="363" width="2" height="3" fill="#E6C8F0" opacity="0.30"></rect><rect x="106" y="375" width="2" height="3" fill="#B9C8FF" opacity="0.36"></rect><rect x="113" y="399" width="2" height="3" fill="#E6C8F0" opacity="0.55"></rect><rect x="113" y="459" width="2" height="3" fill="#E8D9B0" opacity="0.51"></rect><rect x="113" y="471" width="2" height="3" fill="#B9C8FF" opacity="0.59"></rect><rect x="92" y="483" width="2" height="3" fill="#E6C8F0" opacity="0.68"></rect><rect x="99" y="483" width="2" height="3" fill="#E8D9B0" opacity="0.44"></rect><rect x="92" y="519" width="2" height="3" fill="#E6C8F0" opacity="0.44"></rect><rect x="99" y="519" width="2" height="3" fill="#E8D9B0" opacity="0.41"></rect><rect x="99" y="615" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="113" y="615" width="2" height="3" fill="#E6C8F0" opacity="0.38"></rect><rect x="99" y="735" width="2" height="3" fill="#B9C8FF" opacity="0.35"></rect><rect x="113" y="735" width="2" height="3" fill="#B9C8FF" opacity="0.47"></rect><rect x="92" y="807" width="2" height="3" fill="#B9C8FF" opacity="0.26"></rect><rect x="126" y="378" width="19" height="542" fill="#1A2240"></rect><rect x="137" y="400" width="2" height="3" fill="#E6C8F0" opacity="0.28"></rect><rect x="130" y="424" width="2" height="3" fill="#B9C8FF" opacity="0.28"></rect><rect x="137" y="436" width="2" height="3" fill="#E8D9B0" opacity="0.37"></rect><rect x="130" y="448" width="2" height="3" fill="#B9C8FF" opacity="0.29"></rect><rect x="130" y="700" width="2" height="3" fill="#B9C8FF" opacity="0.58"></rect><rect x="130" y="736" width="2" height="3" fill="#B9C8FF" opacity="0.66"></rect><rect x="137" y="736" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="155" y="334" width="29" height="586" fill="#1A2240"></rect><rect x="173" y="356" width="2" height="3" fill="#E8D9B0" opacity="0.43"></rect><rect x="166" y="392" width="2" height="3" fill="#E8D9B0" opacity="0.65"></rect><rect x="173" y="452" width="2" height="3" fill="#E6C8F0" opacity="0.60"></rect><rect x="159" y="464" width="2" height="3" fill="#E8D9B0" opacity="0.62"></rect><rect x="166" y="464" width="2" height="3" fill="#B9C8FF" opacity="0.53"></rect><rect x="173" y="476" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="173" y="500" width="2" height="3" fill="#B9C8FF" opacity="0.34"></rect><rect x="159" y="536" width="2" height="3" fill="#B9C8FF" opacity="0.70"></rect><rect x="173" y="536" width="2" height="3" fill="#E8D9B0" opacity="0.56"></rect><rect x="159" y="548" width="2" height="3" fill="#B9C8FF" opacity="0.55"></rect><rect x="159" y="584" width="2" height="3" fill="#E8D9B0" opacity="0.64"></rect><rect x="173" y="620" width="2" height="3" fill="#E8D9B0" opacity="0.34"></rect><rect x="166" y="656" width="2" height="3" fill="#E8D9B0" opacity="0.53"></rect><rect x="159" y="680" width="2" height="3" fill="#B9C8FF" opacity="0.52"></rect><rect x="166" y="680" width="2" height="3" fill="#E8D9B0" opacity="0.26"></rect><rect x="159" y="800" width="2" height="3" fill="#E6C8F0" opacity="0.32"></rect><rect x="188" y="218" width="32" height="702" fill="#1A2240"></rect><rect x="206" y="240" width="2" height="3" fill="#E6C8F0" opacity="0.34"></rect><rect x="213" y="240" width="2" height="3" fill="#E8D9B0" opacity="0.47"></rect><rect x="206" y="252" width="2" height="3" fill="#B9C8FF" opacity="0.37"></rect><rect x="199" y="276" width="2" height="3" fill="#B9C8FF" opacity="0.33"></rect><rect x="213" y="288" width="2" height="3" fill="#E6C8F0" opacity="0.65"></rect><rect x="199" y="312" width="2" height="3" fill="#E8D9B0" opacity="0.43"></rect><rect x="206" y="348" width="2" height="3" fill="#E6C8F0" opacity="0.42"></rect><rect x="206" y="372" width="2" height="3" fill="#E6C8F0" opacity="0.60"></rect><rect x="199" y="384" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="213" y="432" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="192" y="480" width="2" height="3" fill="#E8D9B0" opacity="0.50"></rect><rect x="206" y="516" width="2" height="3" fill="#E6C8F0" opacity="0.61"></rect><rect x="206" y="528" width="2" height="3" fill="#E8D9B0" opacity="0.58"></rect><rect x="213" y="528" width="2" height="3" fill="#E8D9B0" opacity="0.28"></rect><rect x="199" y="552" width="2" height="3" fill="#E8D9B0" opacity="0.45"></rect><rect x="213" y="576" width="2" height="3" fill="#B9C8FF" opacity="0.63"></rect><rect x="199" y="612" width="2" height="3" fill="#E8D9B0" opacity="0.39"></rect><rect x="206" y="672" width="2" height="3" fill="#E6C8F0" opacity="0.35"></rect><rect x="192" y="696" width="2" height="3" fill="#E8D9B0" opacity="0.45"></rect><rect x="213" y="696" width="2" height="3" fill="#E6C8F0" opacity="0.51"></rect><rect x="192" y="732" width="2" height="3" fill="#E8D9B0" opacity="0.69"></rect><rect x="199" y="732" width="2" height="3" fill="#B9C8FF" opacity="0.66"></rect><rect x="213" y="732" width="2" height="3" fill="#B9C8FF" opacity="0.28"></rect><rect x="192" y="744" width="2" height="3" fill="#E6C8F0" opacity="0.66"></rect><rect x="213" y="744" width="2" height="3" fill="#B9C8FF" opacity="0.48"></rect><rect x="206" y="804" width="2" height="3" fill="#E6C8F0" opacity="0.69"></rect><rect x="213" y="804" width="2" height="3" fill="#B9C8FF" opacity="0.64"></rect><rect x="206" y="816" width="2" height="3" fill="#B9C8FF" opacity="0.61"></rect><rect x="226" y="382" width="14" height="538" fill="#1A2240"></rect><rect x="230" y="392" width="2" height="3" fill="#E8D9B0" opacity="0.51"></rect><rect x="230" y="464" width="2" height="3" fill="#B9C8FF" opacity="0.62"></rect><rect x="230" y="764" width="2" height="3" fill="#B9C8FF" opacity="0.65"></rect><rect x="243" y="226" width="15" height="694" fill="#1A2240"></rect><rect x="247" y="392" width="2" height="3" fill="#B9C8FF" opacity="0.51"></rect><rect x="247" y="536" width="2" height="3" fill="#B9C8FF" opacity="0.41"></rect><rect x="247" y="704" width="2" height="3" fill="#E6C8F0" opacity="0.37"></rect><rect x="247" y="812" width="2" height="3" fill="#E8D9B0" opacity="0.32"></rect><rect x="265" y="204" width="18" height="716" fill="#1A2240"></rect><rect x="269" y="226" width="2" height="3" fill="#B9C8FF" opacity="0.63"></rect><rect x="276" y="394" width="2" height="3" fill="#B9C8FF" opacity="0.41"></rect><rect x="276" y="406" width="2" height="3" fill="#E8D9B0" opacity="0.59"></rect><rect x="276" y="418" width="2" height="3" fill="#E6C8F0" opacity="0.38"></rect><rect x="276" y="478" width="2" height="3" fill="#B9C8FF" opacity="0.30"></rect><rect x="269" y="670" width="2" height="3" fill="#E8D9B0" opacity="0.41"></rect><rect x="269" y="802" width="2" height="3" fill="#E8D9B0" opacity="0.56"></rect><rect x="285" y="246" width="18" height="674" fill="#1A2240"></rect><rect x="289" y="280" width="2" height="3" fill="#E6C8F0" opacity="0.69"></rect><rect x="296" y="280" width="2" height="3" fill="#E6C8F0" opacity="0.47"></rect><rect x="296" y="460" width="2" height="3" fill="#E8D9B0" opacity="0.62"></rect><rect x="296" y="496" width="2" height="3" fill="#E6C8F0" opacity="0.64"></rect><rect x="296" y="508" width="2" height="3" fill="#B9C8FF" opacity="0.43"></rect><rect x="296" y="784" width="2" height="3" fill="#B9C8FF" opacity="0.61"></rect><rect x="307" y="301" width="32" height="619" fill="#1A2240"></rect><rect x="318" y="359" width="2" height="3" fill="#E8D9B0" opacity="0.41"></rect><rect x="332" y="359" width="2" height="3" fill="#E8D9B0" opacity="0.25"></rect><rect x="325" y="371" width="2" height="3" fill="#B9C8FF" opacity="0.47"></rect><rect x="325" y="395" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="332" y="419" width="2" height="3" fill="#E8D9B0" opacity="0.68"></rect><rect x="332" y="431" width="2" height="3" fill="#E6C8F0" opacity="0.39"></rect><rect x="318" y="443" width="2" height="3" fill="#E8D9B0" opacity="0.28"></rect><rect x="332" y="491" width="2" height="3" fill="#E8D9B0" opacity="0.35"></rect><rect x="325" y="527" width="2" height="3" fill="#B9C8FF" opacity="0.35"></rect><rect x="311" y="539" width="2" height="3" fill="#E8D9B0" opacity="0.50"></rect><rect x="332" y="539" width="2" height="3" fill="#E8D9B0" opacity="0.42"></rect><rect x="318" y="551" width="2" height="3" fill="#B9C8FF" opacity="0.48"></rect><rect x="325" y="575" width="2" height="3" fill="#B9C8FF" opacity="0.44"></rect><rect x="325" y="647" width="2" height="3" fill="#E6C8F0" opacity="0.56"></rect><rect x="332" y="671" width="2" height="3" fill="#E6C8F0" opacity="0.45"></rect><rect x="318" y="683" width="2" height="3" fill="#E8D9B0" opacity="0.67"></rect><rect x="325" y="743" width="2" height="3" fill="#E8D9B0" opacity="0.57"></rect><rect x="332" y="767" width="2" height="3" fill="#E6C8F0" opacity="0.45"></rect><rect x="325" y="779" width="2" height="3" fill="#B9C8FF" opacity="0.63"></rect><rect x="318" y="803" width="2" height="3" fill="#E8D9B0" opacity="0.67"></rect><rect x="332" y="815" width="2" height="3" fill="#E6C8F0" opacity="0.53"></rect><rect x="348" y="378" width="16" height="542" fill="#1A2240"></rect><rect x="352" y="436" width="2" height="3" fill="#B9C8FF" opacity="0.56"></rect><rect x="359" y="484" width="2" height="3" fill="#B9C8FF" opacity="0.30"></rect><rect x="359" y="688" width="2" height="3" fill="#B9C8FF" opacity="0.40"></rect><rect x="352" y="724" width="2" height="3" fill="#E6C8F0" opacity="0.36"></rect><rect x="359" y="784" width="2" height="3" fill="#E8D9B0" opacity="0.29"></rect><rect x="371" y="229" width="14" height="691" fill="#1A2240"></rect><rect x="375" y="419" width="2" height="3" fill="#B9C8FF" opacity="0.55"></rect><rect x="375" y="515" width="2" height="3" fill="#E8D9B0" opacity="0.25"></rect><rect x="375" y="695" width="2" height="3" fill="#B9C8FF" opacity="0.49"></rect><rect x="375" y="719" width="2" height="3" fill="#E8D9B0" opacity="0.39"></rect><rect x="375" y="779" width="2" height="3" fill="#E6C8F0" opacity="0.39"></rect><rect x="394" y="345" width="15" height="575" fill="#1A2240"></rect><rect x="398" y="379" width="2" height="3" fill="#E8D9B0" opacity="0.63"></rect><rect x="398" y="391" width="2" height="3" fill="#E6C8F0" opacity="0.32"></rect><rect x="398" y="487" width="2" height="3" fill="#E8D9B0" opacity="0.61"></rect><rect x="398" y="499" width="2" height="3" fill="#E6C8F0" opacity="0.57"></rect><rect x="398" y="535" width="2" height="3" fill="#E8D9B0" opacity="0.47"></rect><rect x="398" y="751" width="2" height="3" fill="#E6C8F0" opacity="0.38"></rect></svg>
+    <svg width="390" height="844" sc-camel-view-box="0 0 390 844" style="position: absolute; left: 0; top: 0; transform: translateY(var(--sms-y2,0px)); opacity: .9"><rect x="-6" y="559" width="52" height="541" fill="#0C1122"></rect><rect x="-6" y="559" width="52" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="38" y="579" width="3" height="39" rx="1.5" fill="#9DAEDB" opacity=".75"></rect><rect x="38" y="569" width="3" height="4" fill="#E6C8F0" opacity="0.45"></rect><rect x="-2" y="585" width="3" height="4" fill="#E8D9B0" opacity="0.69"></rect><rect x="18" y="585" width="3" height="4" fill="#E6C8F0" opacity="0.58"></rect><rect x="38" y="585" width="3" height="4" fill="#E8D9B0" opacity="0.52"></rect><rect x="38" y="617" width="3" height="4" fill="#B9C8FF" opacity="0.33"></rect><rect x="38" y="649" width="3" height="4" fill="#B9C8FF" opacity="0.27"></rect><rect x="-2" y="697" width="3" height="4" fill="#E8D9B0" opacity="0.57"></rect><rect x="38" y="713" width="3" height="4" fill="#B9C8FF" opacity="0.43"></rect><rect x="18" y="729" width="3" height="4" fill="#E8D9B0" opacity="0.61"></rect><rect x="8" y="761" width="3" height="4" fill="#B9C8FF" opacity="0.50"></rect><rect x="-2" y="777" width="3" height="4" fill="#E6C8F0" opacity="0.49"></rect><rect x="38" y="841" width="3" height="4" fill="#E6C8F0" opacity="0.31"></rect><rect x="18" y="873" width="3" height="4" fill="#E6C8F0" opacity="0.68"></rect><rect x="18" y="889" width="3" height="4" fill="#E8D9B0" opacity="0.59"></rect><rect x="-2" y="905" width="3" height="4" fill="#E6C8F0" opacity="0.45"></rect><rect x="18" y="905" width="3" height="4" fill="#E6C8F0" opacity="0.37"></rect><rect x="8" y="937" width="3" height="4" fill="#B9C8FF" opacity="0.42"></rect><rect x="18" y="937" width="3" height="4" fill="#B9C8FF" opacity="0.52"></rect><rect x="8" y="985" width="3" height="4" fill="#E8D9B0" opacity="0.65"></rect><rect x="28" y="985" width="3" height="4" fill="#B9C8FF" opacity="0.30"></rect><rect x="49" y="436" width="51" height="664" fill="#0C1122"></rect><rect x="49" y="436" width="51" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="53" y="446" width="3" height="4" fill="#E8D9B0" opacity="0.37"></rect><rect x="53" y="462" width="3" height="4" fill="#E8D9B0" opacity="0.37"></rect><rect x="73" y="462" width="3" height="4" fill="#E8D9B0" opacity="0.33"></rect><rect x="53" y="494" width="3" height="4" fill="#E8D9B0" opacity="0.66"></rect><rect x="73" y="494" width="3" height="4" fill="#E6C8F0" opacity="0.56"></rect><rect x="83" y="510" width="3" height="4" fill="#E8D9B0" opacity="0.52"></rect><rect x="63" y="526" width="3" height="4" fill="#E8D9B0" opacity="0.32"></rect><rect x="93" y="606" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="93" y="670" width="3" height="4" fill="#E8D9B0" opacity="0.43"></rect><rect x="63" y="686" width="3" height="4" fill="#E8D9B0" opacity="0.44"></rect><rect x="83" y="702" width="3" height="4" fill="#E8D9B0" opacity="0.59"></rect><rect x="73" y="734" width="3" height="4" fill="#E8D9B0" opacity="0.59"></rect><rect x="53" y="782" width="3" height="4" fill="#E6C8F0" opacity="0.51"></rect><rect x="73" y="782" width="3" height="4" fill="#E6C8F0" opacity="0.60"></rect><rect x="83" y="782" width="3" height="4" fill="#E8D9B0" opacity="0.56"></rect><rect x="53" y="814" width="3" height="4" fill="#B9C8FF" opacity="0.68"></rect><rect x="63" y="846" width="3" height="4" fill="#E8D9B0" opacity="0.33"></rect><rect x="83" y="846" width="3" height="4" fill="#E6C8F0" opacity="0.65"></rect><rect x="83" y="862" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="93" y="862" width="3" height="4" fill="#E8D9B0" opacity="0.31"></rect><rect x="73" y="894" width="3" height="4" fill="#B9C8FF" opacity="0.38"></rect><rect x="93" y="894" width="3" height="4" fill="#E8D9B0" opacity="0.34"></rect><rect x="73" y="910" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="93" y="910" width="3" height="4" fill="#B9C8FF" opacity="0.59"></rect><rect x="73" y="942" width="3" height="4" fill="#E6C8F0" opacity="0.52"></rect><rect x="73" y="958" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="83" y="958" width="3" height="4" fill="#E6C8F0" opacity="0.48"></rect><rect x="63" y="974" width="3" height="4" fill="#E8D9B0" opacity="0.32"></rect><rect x="103" y="541" width="42" height="559" fill="#0C1122"></rect><rect x="103" y="541" width="42" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="137" y="561" width="3" height="41" rx="1.5" fill="#B9A5DD" opacity=".75"></rect><rect x="107" y="551" width="3" height="4" fill="#E8D9B0" opacity="0.45"></rect><rect x="117" y="551" width="3" height="4" fill="#B9C8FF" opacity="0.41"></rect><rect x="117" y="583" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="137" y="599" width="3" height="4" fill="#B9C8FF" opacity="0.56"></rect><rect x="107" y="615" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="107" y="647" width="3" height="4" fill="#B9C8FF" opacity="0.49"></rect><rect x="137" y="679" width="3" height="4" fill="#E8D9B0" opacity="0.65"></rect><rect x="117" y="711" width="3" height="4" fill="#B9C8FF" opacity="0.55"></rect><rect x="107" y="727" width="3" height="4" fill="#E6C8F0" opacity="0.52"></rect><rect x="137" y="823" width="3" height="4" fill="#E8D9B0" opacity="0.30"></rect><rect x="107" y="839" width="3" height="4" fill="#B9C8FF" opacity="0.38"></rect><rect x="117" y="839" width="3" height="4" fill="#E8D9B0" opacity="0.30"></rect><rect x="127" y="919" width="3" height="4" fill="#B9C8FF" opacity="0.26"></rect><rect x="107" y="951" width="3" height="4" fill="#E6C8F0" opacity="0.34"></rect><rect x="117" y="951" width="3" height="4" fill="#E6C8F0" opacity="0.34"></rect><rect x="117" y="967" width="3" height="4" fill="#B9C8FF" opacity="0.37"></rect><rect x="137" y="983" width="3" height="4" fill="#E8D9B0" opacity="0.67"></rect><rect x="127" y="999" width="3" height="4" fill="#E6C8F0" opacity="0.64"></rect><rect x="150" y="519" width="47" height="581" fill="#0C1122"></rect><rect x="150" y="519" width="47" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="189" y="539" width="3" height="51" rx="1.5" fill="#9DAEDB" opacity=".75"></rect><rect x="154" y="561" width="3" height="4" fill="#E8D9B0" opacity="0.25"></rect><rect x="184" y="561" width="3" height="4" fill="#B9C8FF" opacity="0.56"></rect><rect x="164" y="593" width="3" height="4" fill="#E8D9B0" opacity="0.25"></rect><rect x="174" y="593" width="3" height="4" fill="#E8D9B0" opacity="0.29"></rect><rect x="154" y="609" width="3" height="4" fill="#E8D9B0" opacity="0.56"></rect><rect x="164" y="753" width="3" height="4" fill="#E8D9B0" opacity="0.64"></rect><rect x="184" y="769" width="3" height="4" fill="#E6C8F0" opacity="0.32"></rect><rect x="174" y="801" width="3" height="4" fill="#E8D9B0" opacity="0.49"></rect><rect x="174" y="849" width="3" height="4" fill="#E8D9B0" opacity="0.60"></rect><rect x="184" y="849" width="3" height="4" fill="#B9C8FF" opacity="0.58"></rect><rect x="174" y="865" width="3" height="4" fill="#E6C8F0" opacity="0.43"></rect><rect x="184" y="865" width="3" height="4" fill="#E6C8F0" opacity="0.44"></rect><rect x="174" y="881" width="3" height="4" fill="#E8D9B0" opacity="0.51"></rect><rect x="184" y="913" width="3" height="4" fill="#B9C8FF" opacity="0.41"></rect><rect x="184" y="929" width="3" height="4" fill="#E8D9B0" opacity="0.64"></rect><rect x="154" y="961" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="154" y="977" width="3" height="4" fill="#E6C8F0" opacity="0.27"></rect><rect x="204" y="499" width="48" height="601" fill="#0C1122"></rect><rect x="204" y="499" width="48" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="208" y="509" width="3" height="4" fill="#B9C8FF" opacity="0.40"></rect><rect x="238" y="509" width="3" height="4" fill="#B9C8FF" opacity="0.59"></rect><rect x="208" y="525" width="3" height="4" fill="#E6C8F0" opacity="0.47"></rect><rect x="208" y="589" width="3" height="4" fill="#E8D9B0" opacity="0.52"></rect><rect x="208" y="605" width="3" height="4" fill="#E6C8F0" opacity="0.33"></rect><rect x="228" y="605" width="3" height="4" fill="#B9C8FF" opacity="0.58"></rect><rect x="208" y="653" width="3" height="4" fill="#B9C8FF" opacity="0.68"></rect><rect x="228" y="653" width="3" height="4" fill="#E6C8F0" opacity="0.59"></rect><rect x="238" y="653" width="3" height="4" fill="#B9C8FF" opacity="0.66"></rect><rect x="228" y="701" width="3" height="4" fill="#E6C8F0" opacity="0.26"></rect><rect x="218" y="733" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="208" y="749" width="3" height="4" fill="#E8D9B0" opacity="0.55"></rect><rect x="238" y="749" width="3" height="4" fill="#B9C8FF" opacity="0.56"></rect><rect x="208" y="765" width="3" height="4" fill="#E8D9B0" opacity="0.41"></rect><rect x="208" y="925" width="3" height="4" fill="#E8D9B0" opacity="0.51"></rect><rect x="238" y="925" width="3" height="4" fill="#E6C8F0" opacity="0.46"></rect><rect x="238" y="957" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="257" y="480" width="69" height="620" fill="#0C1122"></rect><rect x="257" y="480" width="69" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="271" y="490" width="3" height="4" fill="#E6C8F0" opacity="0.45"></rect><rect x="281" y="490" width="3" height="4" fill="#E8D9B0" opacity="0.49"></rect><rect x="321" y="490" width="3" height="4" fill="#B9C8FF" opacity="0.46"></rect><rect x="261" y="506" width="3" height="4" fill="#B9C8FF" opacity="0.38"></rect><rect x="271" y="506" width="3" height="4" fill="#B9C8FF" opacity="0.41"></rect><rect x="301" y="506" width="3" height="4" fill="#E6C8F0" opacity="0.35"></rect><rect x="261" y="522" width="3" height="4" fill="#E8D9B0" opacity="0.69"></rect><rect x="281" y="538" width="3" height="4" fill="#E8D9B0" opacity="0.67"></rect><rect x="291" y="538" width="3" height="4" fill="#E8D9B0" opacity="0.40"></rect><rect x="301" y="554" width="3" height="4" fill="#B9C8FF" opacity="0.52"></rect><rect x="301" y="586" width="3" height="4" fill="#B9C8FF" opacity="0.49"></rect><rect x="291" y="618" width="3" height="4" fill="#E6C8F0" opacity="0.65"></rect><rect x="301" y="618" width="3" height="4" fill="#B9C8FF" opacity="0.62"></rect><rect x="271" y="650" width="3" height="4" fill="#E8D9B0" opacity="0.37"></rect><rect x="281" y="650" width="3" height="4" fill="#B9C8FF" opacity="0.42"></rect><rect x="311" y="650" width="3" height="4" fill="#E6C8F0" opacity="0.59"></rect><rect x="321" y="666" width="3" height="4" fill="#B9C8FF" opacity="0.33"></rect><rect x="281" y="682" width="3" height="4" fill="#B9C8FF" opacity="0.52"></rect><rect x="261" y="714" width="3" height="4" fill="#E6C8F0" opacity="0.29"></rect><rect x="281" y="730" width="3" height="4" fill="#E8D9B0" opacity="0.64"></rect><rect x="301" y="730" width="3" height="4" fill="#E8D9B0" opacity="0.63"></rect><rect x="311" y="730" width="3" height="4" fill="#E6C8F0" opacity="0.32"></rect><rect x="291" y="746" width="3" height="4" fill="#B9C8FF" opacity="0.47"></rect><rect x="311" y="746" width="3" height="4" fill="#E6C8F0" opacity="0.64"></rect><rect x="321" y="746" width="3" height="4" fill="#E8D9B0" opacity="0.30"></rect><rect x="261" y="778" width="3" height="4" fill="#E8D9B0" opacity="0.32"></rect><rect x="281" y="778" width="3" height="4" fill="#E6C8F0" opacity="0.46"></rect><rect x="301" y="778" width="3" height="4" fill="#B9C8FF" opacity="0.63"></rect><rect x="301" y="810" width="3" height="4" fill="#E8D9B0" opacity="0.34"></rect><rect x="311" y="810" width="3" height="4" fill="#B9C8FF" opacity="0.53"></rect><rect x="291" y="826" width="3" height="4" fill="#E6C8F0" opacity="0.58"></rect><rect x="261" y="842" width="3" height="4" fill="#B9C8FF" opacity="0.32"></rect><rect x="311" y="842" width="3" height="4" fill="#B9C8FF" opacity="0.25"></rect><rect x="321" y="858" width="3" height="4" fill="#B9C8FF" opacity="0.37"></rect><rect x="271" y="890" width="3" height="4" fill="#E8D9B0" opacity="0.57"></rect><rect x="321" y="906" width="3" height="4" fill="#E6C8F0" opacity="0.57"></rect><rect x="271" y="922" width="3" height="4" fill="#E8D9B0" opacity="0.31"></rect><rect x="321" y="922" width="3" height="4" fill="#E6C8F0" opacity="0.60"></rect><rect x="281" y="938" width="3" height="4" fill="#E8D9B0" opacity="0.26"></rect><rect x="321" y="938" width="3" height="4" fill="#E8D9B0" opacity="0.26"></rect><rect x="311" y="970" width="3" height="4" fill="#E8D9B0" opacity="0.60"></rect><rect x="335" y="443" width="66" height="657" fill="#0C1122"></rect><rect x="335" y="443" width="66" height="1" fill="rgba(185,165,221,.35)"></rect><rect x="379" y="485" width="3" height="4" fill="#E8D9B0" opacity="0.55"></rect><rect x="389" y="485" width="3" height="4" fill="#E8D9B0" opacity="0.56"></rect><rect x="339" y="501" width="3" height="4" fill="#E6C8F0" opacity="0.58"></rect><rect x="359" y="517" width="3" height="4" fill="#E6C8F0" opacity="0.49"></rect><rect x="389" y="517" width="3" height="4" fill="#E8D9B0" opacity="0.26"></rect><rect x="339" y="533" width="3" height="4" fill="#E8D9B0" opacity="0.62"></rect><rect x="369" y="549" width="3" height="4" fill="#E6C8F0" opacity="0.28"></rect><rect x="389" y="549" width="3" height="4" fill="#E6C8F0" opacity="0.48"></rect><rect x="339" y="565" width="3" height="4" fill="#B9C8FF" opacity="0.70"></rect><rect x="379" y="581" width="3" height="4" fill="#E8D9B0" opacity="0.35"></rect><rect x="369" y="597" width="3" height="4" fill="#E8D9B0" opacity="0.31"></rect><rect x="339" y="613" width="3" height="4" fill="#E8D9B0" opacity="0.39"></rect><rect x="389" y="645" width="3" height="4" fill="#B9C8FF" opacity="0.69"></rect><rect x="349" y="709" width="3" height="4" fill="#E8D9B0" opacity="0.45"></rect><rect x="369" y="709" width="3" height="4" fill="#E6C8F0" opacity="0.69"></rect><rect x="389" y="725" width="3" height="4" fill="#E8D9B0" opacity="0.55"></rect><rect x="369" y="741" width="3" height="4" fill="#E8D9B0" opacity="0.49"></rect><rect x="349" y="757" width="3" height="4" fill="#E8D9B0" opacity="0.25"></rect><rect x="359" y="789" width="3" height="4" fill="#E6C8F0" opacity="0.30"></rect><rect x="369" y="789" width="3" height="4" fill="#B9C8FF" opacity="0.28"></rect><rect x="369" y="821" width="3" height="4" fill="#E6C8F0" opacity="0.47"></rect><rect x="369" y="837" width="3" height="4" fill="#E6C8F0" opacity="0.40"></rect><rect x="389" y="837" width="3" height="4" fill="#B9C8FF" opacity="0.26"></rect><rect x="379" y="853" width="3" height="4" fill="#E6C8F0" opacity="0.55"></rect><rect x="359" y="885" width="3" height="4" fill="#E6C8F0" opacity="0.67"></rect><rect x="349" y="901" width="3" height="4" fill="#E8D9B0" opacity="0.40"></rect><rect x="389" y="917" width="3" height="4" fill="#E6C8F0" opacity="0.53"></rect><rect x="339" y="949" width="3" height="4" fill="#B9C8FF" opacity="0.37"></rect><rect x="379" y="949" width="3" height="4" fill="#E8D9B0" opacity="0.48"></rect><rect x="369" y="965" width="3" height="4" fill="#E6C8F0" opacity="0.36"></rect><rect x="339" y="997" width="3" height="4" fill="#B9C8FF" opacity="0.31"></rect><rect x="359" y="997" width="3" height="4" fill="#E8D9B0" opacity="0.53"></rect><rect x="369" y="997" width="3" height="4" fill="#B9C8FF" opacity="0.31"></rect><rect x="389" y="997" width="3" height="4" fill="#B9C8FF" opacity="0.68"></rect></svg>
     <i style="position: absolute; left: 0; right: 0; bottom: 0; height: 260px; background: linear-gradient(0deg, rgba(221,161,183,.12), rgba(221,161,183,0)); filter: blur(4px)"></i>
     <i class="rain" style="opacity: {{rain}}"></i>
     <i style="position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 30%, rgba(0,0,0,0) 50%, rgba(0,0,0,.5))"></i>
@@ -351,19 +375,19 @@ body{margin:0}
         <span style="display: flex; gap: 4px"><button class="opt lop" sc-camel-on-click="{{L.mode}}" style="display: flex; align-items: center; gap: 5px; height: 28px"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path sc-camel-d="{{L.modeIc}}"></path></svg>{{L.modeL}}</button><button class="opt lop" sc-camel-on-click="{{L.sel}}" aria-pressed="{{L.selMode}}" style="height: 28px">選取</button></span>
       </div>
     </div>
-    <div id="llist" class="ns" sc-camel-on-scroll="{{onScroll}}" style="position: absolute; left: 0; right: 0; top: 266px; bottom: 0; overflow-y: auto; padding: 4px 8px 110px">
+    <div id="llist" class="ns" sc-camel-on-key-down="{{L.key}}" sc-camel-on-scroll="{{onScroll}}" style="position: absolute; left: 0; right: 0; top: 266px; bottom: 0; overflow-y: auto; overflow-anchor: none; padding: 4px 8px 110px">
       <sc-if value="{{L.searching}}" hint-placeholder-val="{{false}}"><div>
-        <sc-if value="{{L.hasSCt}}" hint-placeholder-val="{{false}}"><div class="lab" style="margin-left: 10px">聯絡人</div><sc-for list="{{L.sCt}}" as="r" hint-placeholder-count="1"><button class="row" sc-camel-on-click="{{r.tap}}"><span class="av" style="background: {{r.col}}; color: {{r.ink}}">{{r.mark}}</span><span style="flex: 1; min-width: 0"><b style="font-size: 15px">{{r.name}}</b><span style="display: block; font-size: 12.5px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.prev}}</span></span></button></sc-for></sc-if>
-        <sc-if value="{{L.hasSMs}}" hint-placeholder-val="{{false}}"><div class="lab" style="margin-left: 10px">短信</div><sc-for list="{{L.sMs}}" as="r" hint-placeholder-count="1"><button class="row" sc-camel-on-click="{{r.go}}"><span class="av" style="width: 38px; height: 38px; font-size: 14px; background: {{r.a.col}}; color: {{r.a.ink}}">{{r.a.mark}}</span><span style="flex: 1; min-width: 0"><span style="display: flex; justify-content: space-between"><b style="font-size: 13.5px">{{r.name}}</b><span style="font-size: 11px; color: {{sub}}">{{r.time}}</span></span><span style="display: block; font-size: 12.5px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.pre}}<mark style="background: rgba(255,230,160,.3); color: #FFF2C8; border-radius: 3px">{{r.hit}}</mark>{{r.post}}</span></span></button></sc-for></sc-if>
-        <sc-if value="{{L.noRes}}" hint-placeholder-val="{{false}}"><div style="text-align: center; padding: 40px 20px; font-size: 13px; color: {{sub}}">找不到符合的聯絡人或短信</div></sc-if>
+        <sc-if value="{{L.hasSCt}}" hint-placeholder-val="{{false}}"><div class="lab" style="margin-left: 10px">聯絡人</div><div aria-hidden="true" style="height:{{L.cPage.top}}px"></div><sc-for list="{{L.sCt}}" as="r" hint-placeholder-count="1"><button class="row" data-sms-zone="{{r.zone}}" data-sms-index="{{r.index}}" aria-posinset="{{r.pos}}" aria-setsize="{{r.size}}" sc-camel-on-click="{{r.tap}}"><span class="av" style="background: {{r.col}}; color: {{r.ink}}">{{r.mark}}</span><span style="flex: 1; min-width: 0"><b style="font-size: 15px">{{r.name}}</b><span style="display: block; font-size: 12.5px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.prev}}</span></span></button></sc-for><div aria-hidden="true" style="height:{{L.cPage.bottom}}px"></div></sc-if>
+        <sc-if value="{{L.hasSMs}}" hint-placeholder-val="{{false}}"><div class="lab" style="margin-left: 10px">短信</div><div aria-hidden="true" style="height:{{L.mPage.top}}px"></div><sc-for list="{{L.sMs}}" as="r" hint-placeholder-count="1"><button class="row" data-sms-zone="{{r.zone}}" data-sms-index="{{r.index}}" aria-posinset="{{r.pos}}" aria-setsize="{{r.size}}" sc-camel-on-click="{{r.go}}"><span class="av" style="width: 38px; height: 38px; font-size: 14px; background: {{r.a.col}}; color: {{r.a.ink}}">{{r.a.mark}}</span><span style="flex: 1; min-width: 0"><span style="display: flex; justify-content: space-between"><b style="font-size: 13.5px">{{r.name}}</b><span style="font-size: 11px; color: {{sub}}">{{r.time}}</span></span><span style="display: block; font-size: 12.5px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.pre}}<mark style="background: rgba(255,230,160,.3); color: #FFF2C8; border-radius: 3px">{{r.hit}}</mark>{{r.post}}</span></span></button></sc-for><div aria-hidden="true" style="height:{{L.mPage.bottom}}px"></div></sc-if>
+        <sc-if value="{{L.noRes}}" hint-placeholder-val="{{false}}"><div style="text-align: center; height:100px;padding: 40px 20px; font-size: 13px; color: {{sub}}">找不到符合的聯絡人或短信</div></sc-if>
       </div></sc-if>
       <sc-if value="{{L.isTime}}" hint-placeholder-val="{{true}}"><div><sc-if value="{{L.searching}}" hint-placeholder-val="{{false}}"><div class="lab" style="margin-left: 10px">目前分組</div></sc-if>
-        <sc-for list="{{L.rows}}" as="r" hint-placeholder-count="5"><button class="row" sc-camel-on-click="{{r.tap}}" sc-camel-on-pointer-down="{{r.down}}" sc-camel-on-pointer-up="{{r.up}}" sc-camel-on-pointer-leave="{{r.up}}" aria-label="{{r.name}}"><sc-if value="{{r.selMode}}" hint-placeholder-val="{{false}}"><span aria-pressed="{{r.selOn}}" style="display: flex"><i class="cb"></i></span></sc-if><span class="av" style="background: {{r.col}}; color: {{r.ink}}; box-shadow: {{r.ring}}">{{r.mark}}<sc-if value="{{r.star}}" hint-placeholder-val="{{false}}"><svg aria-label="特別關注" width="14" height="14" sc-camel-view-box="0 0 24 24" style="position: absolute; right: -2px; bottom: -2px"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="#FFE6A0" stroke="#3A2A10" stroke-width="1"></path></svg></sc-if></span><span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 5px"><b style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</b><sc-if value="{{r.pin}}" hint-placeholder-val="{{false}}"><span aria-label="置頂" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7"></path></svg></span></sc-if><sc-if value="{{r.mute}}" hint-placeholder-val="{{false}}"><span aria-label="免打擾" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6"></path></svg></span></sc-if><span style="margin-left: auto; font-size: 11.5px; opacity: .6; flex: none">{{r.time}}</span></span><span style="display: flex; align-items: center; gap: 8px; margin-top: 3px"><span style="flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .72; color: {{r.pcol}}">{{r.prev}}</span><sc-if value="{{r.q}}" hint-placeholder-val="{{false}}"><span aria-label="安靜時段送達" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15.5 3.2a8.8 8.8 0 1 0 5.3 15.1A7.2 7.2 0 0 1 15.5 3.2z"></path></svg></span></sc-if><sc-if value="{{r.hasUn}}" hint-placeholder-val="{{false}}"><span class="bdg" style="background: {{r.unBg}}">{{r.un}}</span></sc-if></span></span></button></sc-for>
+        <div aria-hidden="true" style="height:{{L.tPage.top}}px"></div><sc-for list="{{L.rows}}" as="r" hint-placeholder-count="5"><button class="row" data-sms-zone="{{r.zone}}" data-sms-index="{{r.index}}" aria-posinset="{{r.pos}}" aria-setsize="{{r.size}}" sc-camel-on-click="{{r.tap}}" sc-camel-on-pointer-down="{{r.down}}" sc-camel-on-pointer-up="{{r.up}}" sc-camel-on-pointer-leave="{{r.up}}" aria-label="{{r.name}}"><sc-if value="{{r.selMode}}" hint-placeholder-val="{{false}}"><span aria-pressed="{{r.selOn}}" style="display: flex"><i class="cb"></i></span></sc-if><span class="av" style="background: {{r.col}}; color: {{r.ink}}; box-shadow: {{r.ring}}">{{r.mark}}<sc-if value="{{r.star}}" hint-placeholder-val="{{false}}"><svg aria-label="特別關注" width="14" height="14" sc-camel-view-box="0 0 24 24" style="position: absolute; right: -2px; bottom: -2px"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="#FFE6A0" stroke="#3A2A10" stroke-width="1"></path></svg></sc-if></span><span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 5px"><b style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</b><sc-if value="{{r.pin}}" hint-placeholder-val="{{false}}"><span aria-label="置頂" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7"></path></svg></span></sc-if><sc-if value="{{r.mute}}" hint-placeholder-val="{{false}}"><span aria-label="免打擾" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6"></path></svg></span></sc-if><span style="margin-left: auto; font-size: 11.5px; opacity: .6; flex: none">{{r.time}}</span></span><span style="display: flex; align-items: center; gap: 8px; margin-top: 3px"><span style="flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .72; color: {{r.pcol}}">{{r.prev}}</span><sc-if value="{{r.q}}" hint-placeholder-val="{{false}}"><span aria-label="安靜時段送達" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15.5 3.2a8.8 8.8 0 1 0 5.3 15.1A7.2 7.2 0 0 1 15.5 3.2z"></path></svg></span></sc-if><sc-if value="{{r.hasUn}}" hint-placeholder-val="{{false}}"><span class="bdg" style="background: {{r.unBg}}">{{r.un}}</span></sc-if></span></span></button></sc-for><div aria-hidden="true" style="height:{{L.tPage.bottom}}px"></div>
         <sc-if value="{{L.none}}" hint-placeholder-val="{{false}}"><div style="text-align: center; padding: 50px 20px; font-size: 13px; color: {{sub}}">這個分組目前沒有短信</div></sc-if>
       </div></sc-if>
-      <sc-if value="{{L.isGroup}}" hint-placeholder-val="{{false}}"><div><sc-for list="{{L.secs}}" as="g" hint-placeholder-count="3"><div class="lg fl" style="margin: 0 2px 10px; border-radius: 22px; padding: 4px">
+      <sc-if value="{{L.isGroup}}" hint-placeholder-val="{{false}}"><div><sc-for list="{{L.secs}}" as="g" hint-placeholder-count="3"><div class="lg fl" style="margin: 0 2px 10px; border-radius: 22px; padding: 5px; border-width: 0">
         <button sc-camel-on-click="{{g.tog}}" aria-expanded="{{g.fold}}" style="display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 12px; text-align: left"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{g.ic}}"></path></svg><b style="flex: 1; font-size: 14.5px">{{g.n}}</b><span style="font-size: 11.5px; color: {{acc}}">{{g.un}}</span><span style="font-size: 11.5px; color: {{sub}}">{{g.cnt}}</span></button>
-        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2"><button class="row" sc-camel-on-click="{{r.tap}}" sc-camel-on-pointer-down="{{r.down}}" sc-camel-on-pointer-up="{{r.up}}" sc-camel-on-pointer-leave="{{r.up}}" aria-label="{{r.name}}"><sc-if value="{{r.selMode}}" hint-placeholder-val="{{false}}"><span aria-pressed="{{r.selOn}}" style="display: flex"><i class="cb"></i></span></sc-if><span class="av" style="background: {{r.col}}; color: {{r.ink}}; box-shadow: {{r.ring}}">{{r.mark}}<sc-if value="{{r.star}}" hint-placeholder-val="{{false}}"><svg aria-label="特別關注" width="14" height="14" sc-camel-view-box="0 0 24 24" style="position: absolute; right: -2px; bottom: -2px"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="#FFE6A0" stroke="#3A2A10" stroke-width="1"></path></svg></sc-if></span><span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 5px"><b style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</b><sc-if value="{{r.pin}}" hint-placeholder-val="{{false}}"><span aria-label="置頂" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7"></path></svg></span></sc-if><sc-if value="{{r.mute}}" hint-placeholder-val="{{false}}"><span aria-label="免打擾" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6"></path></svg></span></sc-if><span style="margin-left: auto; font-size: 11.5px; opacity: .6; flex: none">{{r.time}}</span></span><span style="display: flex; align-items: center; gap: 8px; margin-top: 3px"><span style="flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .72; color: {{r.pcol}}">{{r.prev}}</span><sc-if value="{{r.q}}" hint-placeholder-val="{{false}}"><span aria-label="安靜時段送達" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15.5 3.2a8.8 8.8 0 1 0 5.3 15.1A7.2 7.2 0 0 1 15.5 3.2z"></path></svg></span></sc-if><sc-if value="{{r.hasUn}}" hint-placeholder-val="{{false}}"><span class="bdg" style="background: {{r.unBg}}">{{r.un}}</span></sc-if></span></span></button></sc-for>
+        <div aria-hidden="true" style="height:{{g.page.top}}px"></div><sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2"><button class="row" data-sms-zone="{{r.zone}}" data-sms-index="{{r.index}}" aria-posinset="{{r.pos}}" aria-setsize="{{r.size}}" sc-camel-on-click="{{r.tap}}" sc-camel-on-pointer-down="{{r.down}}" sc-camel-on-pointer-up="{{r.up}}" sc-camel-on-pointer-leave="{{r.up}}" aria-label="{{r.name}}"><sc-if value="{{r.selMode}}" hint-placeholder-val="{{false}}"><span aria-pressed="{{r.selOn}}" style="display: flex"><i class="cb"></i></span></sc-if><span class="av" style="background: {{r.col}}; color: {{r.ink}}; box-shadow: {{r.ring}}">{{r.mark}}<sc-if value="{{r.star}}" hint-placeholder-val="{{false}}"><svg aria-label="特別關注" width="14" height="14" sc-camel-view-box="0 0 24 24" style="position: absolute; right: -2px; bottom: -2px"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="#FFE6A0" stroke="#3A2A10" stroke-width="1"></path></svg></sc-if></span><span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 5px"><b style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</b><sc-if value="{{r.pin}}" hint-placeholder-val="{{false}}"><span aria-label="置頂" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7"></path></svg></span></sc-if><sc-if value="{{r.mute}}" hint-placeholder-val="{{false}}"><span aria-label="免打擾" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6"></path></svg></span></sc-if><span style="margin-left: auto; font-size: 11.5px; opacity: .6; flex: none">{{r.time}}</span></span><span style="display: flex; align-items: center; gap: 8px; margin-top: 3px"><span style="flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .72; color: {{r.pcol}}">{{r.prev}}</span><sc-if value="{{r.q}}" hint-placeholder-val="{{false}}"><span aria-label="安靜時段送達" style="opacity: .55; display: flex"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15.5 3.2a8.8 8.8 0 1 0 5.3 15.1A7.2 7.2 0 0 1 15.5 3.2z"></path></svg></span></sc-if><sc-if value="{{r.hasUn}}" hint-placeholder-val="{{false}}"><span class="bdg" style="background: {{r.unBg}}">{{r.un}}</span></sc-if></span></span></button></sc-for><div aria-hidden="true" style="height:{{g.page.bottom}}px"></div>
       </div></sc-for></div></sc-if>
       <div style="text-align: center; font-size: 11px; color: {{sub}}; margin-top: 14px; opacity: .8">長按對話可置頂、免打擾、封存或加入分組</div>
     </div>
@@ -382,11 +406,12 @@ body{margin:0}
     <sc-if value="{{C.hasBg}}" hint-placeholder-val="{{false}}"><i aria-hidden="true" style="position: absolute; inset: 0; background: {{C.bgOv}}; opacity: .92"></i></sc-if>
     <div class="lg" style="position: absolute; left: 8px; right: 8px; top: 8px; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 30px; z-index: 20">
       <button class="ib" sc-camel-on-click="{{C.back}}" aria-label="返回短信列表"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></button>
-      <button sc-camel-on-click="{{C.prof}}" aria-label="查看聯絡人資料" style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-align: left"><span class="av" style="width: 40px; height: 40px; font-size: 15px; background: {{C.col}}; color: {{C.ink}}; box-shadow: {{C.ring}}">{{C.mark}}</span><span style="min-width: 0"><b style="display: block; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{C.name}}</b><span style="display: block; font-size: 11px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{C.ident}} · {{C.num}}</span></span></button>
+      <button sc-camel-on-click="{{C.prof}}" aria-label="查看聯絡人資料" style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-align: left"><span class="av" style="width: 40px; height: 40px; font-size: 15px; background: {{C.col}}; color: {{C.ink}}; box-shadow: {{C.ring}}">{{C.mark}}</span><span style="min-width: 0"><b style="display: block; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{C.name}}</b><span style="display: block; font-size: 11px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{C.subtitle}}</span></span></button>
       <button class="ib" sc-camel-on-click="{{C.more}}" aria-label="更多"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg></button>
     </div>
     <sc-if value="{{C.searching}}" hint-placeholder-val="{{false}}"><div class="lg fl" style="position: absolute; left: 12px; right: 12px; top: 76px; height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 21px; z-index: 19"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"></path></svg><input value="{{C.cq}}" sc-camel-on-input="{{C.cqIn}}" placeholder="搜尋這段對話" aria-label="搜尋這段對話" style="flex: 1; height: 100%; font-size: 16px"><span style="font-size: 11px; color: {{sub}}; white-space: nowrap">{{C.hits}}</span><button sc-camel-on-click="{{C.cqNext}}" class="opt cqn" style="height: 26px">下一筆</button><button sc-camel-on-click="{{C.cqX}}" class="cqx" aria-label="關閉搜尋"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
-    <div id="mlist" class="ns" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow-y: auto; padding: 84px 12px {{C.padB}}px">
+    <div id="mlist" sc-camel-on-scroll="{{C.scroll}}" class="ns" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow-y: auto; overflow-anchor:none; padding: {{C.padT}}px 12px {{C.padB}}px">
+      <sc-if value="{{C.older}}" hint-placeholder-val="{{false}}"><button class="sms-page" sc-camel-on-click="{{C.prevPage}}">載入較早短信 · 還有 {{C.older}} 則</button></sc-if>
       <sc-for list="{{C.items}}" as="it" hint-placeholder-count="6">
         <sc-if value="{{it.sep}}" hint-placeholder-val="{{false}}"><div class="sep">{{it.sepT}}</div></sc-if>
         <sc-if value="{{it.div}}" hint-placeholder-val="{{false}}"><div class="divl"><i></i>以下為新訊息<i></i></div></sc-if>
@@ -398,7 +423,7 @@ body{margin:0}
               <sc-if value="{{it.hasQuote}}" hint-placeholder-val="{{false}}"><div style="margin: 0 0 6px; padding: 5px 9px; border-radius: 10px; background: rgba(0,0,0,.18); border-left: 3px solid {{acc}}; font-size: 12px; line-height: 17px"><b style="display: block; font-size: 11px; opacity: .8">{{it.qWho}}</b>{{it.qText}}</div></sc-if>
               <sc-if value="{{it.hasText}}" hint-placeholder-val="{{true}}"><span class="msg-local-text">{{it.text}}</span></sc-if>
               <sc-if value="{{it.isImg}}" hint-placeholder-val="{{false}}"><div style="width: 220px; height: 160px; border-radius: 14px; background: {{it.imgBg}}; position: relative; overflow: hidden"><span style="position: absolute; left: 8px; bottom: 6px; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,.35)">{{it.cap}}</span></div></sc-if>
-              <sc-if value="{{it.isVoice}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; padding: 4px 8px; width: 210px"><button sc-camel-on-click="{{it.play}}" class="ib" aria-label="播放語音" style="width: 32px; height: 32px; background: rgba(255,255,255,.16)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="currentColor"><path sc-camel-d="{{it.pIc}}"></path></svg></button><span style="position: relative; display: flex; align-items: center; gap: 2px; height: 22px; flex: 1; overflow: hidden"><sc-for list="{{it.bars}}" as="b" hint-placeholder-count="8"><i class="vbar" style="height: {{b.h}}px"></i></sc-for><i aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{it.pPct}}; background: rgba(255,230,160,.25); transition: width .9s linear"></i></span><span style="font-size: 12px; font-variant-numeric: tabular-nums">{{it.dur}}</span></div></sc-if>
+              <sc-if value="{{it.isVoice}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; padding: 4px 8px; width: 210px"><button sc-camel-on-click="{{it.play}}" class="ib" aria-label="{{it.playLabel}}" style="width: 32px; height: 32px; background: rgba(255,255,255,.16)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="currentColor"><path sc-camel-d="{{it.pIc}}"></path></svg></button><span style="position: relative; display: flex; align-items: center; gap: 2px; height: 22px; flex: 1; overflow: hidden"><sc-for list="{{it.bars}}" as="b" hint-placeholder-count="8"><i class="vbar" style="height: {{b.h}}px"></i></sc-for><sc-if value="{{it.playing}}" hint-placeholder-val="{{false}}"><i aria-hidden="true" class="sms-voice-progress" style="animation-duration: {{it.playTime}}"></i></sc-if></span><span style="font-size: 12px; font-variant-numeric: tabular-nums">{{it.dur}}</span></div></sc-if>
               <sc-if value="{{it.isCard}}" hint-placeholder-val="{{false}}"><div class="card">
                 <sc-if value="{{it.cLoc}}" hint-placeholder-val="{{false}}"><div><div style="height: 92px; position: relative; background: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0/18px 18px, linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px) 0 0/18px 18px, linear-gradient(160deg, #22305A, #141A30)"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" style="position: absolute; left: 105px; top: 26px"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" fill="#DDA1B7"></path><circle cx="12" cy="10" r="2.6" fill="#fff"></circle></svg></div><div style="padding: 9px 12px"><b style="font-size: 13.5px">{{it.c1}}</b><div style="font-size: 11.5px; opacity: .7">新霓市 · {{it.c2}}</div></div><a href="NeonCity.dc.html" class="cbtn">在新霓市查看 <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></svg></a></div></sc-if>
                 <sc-if value="{{it.cMusic}}" hint-placeholder-val="{{false}}"><div><div style="display: flex; gap: 10px; align-items: center; padding: 12px"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 26px; flex: none; background: radial-gradient(circle, #1A1A24 0 18%, #DDA1B7 19% 24%, #121218 25% 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.2); animation: spin 6s linear infinite"></span><span style="min-width: 0"><b style="display: block; font-size: 13.5px">{{it.c1}}</b><span style="font-size: 11.5px; opacity: .7">{{it.c2}}</span><i style="display: block; height: 3px; width: 140px; margin-top: 8px; border-radius: 2px; background: linear-gradient(90deg, {{acc}} 38%, rgba(255,255,255,.2) 38%)"></i></span></div><a href="Music.dc.html" class="cbtn">在一起聽打開 <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></svg></a></div></sc-if>
@@ -418,9 +443,10 @@ body{margin:0}
           <sc-if value="{{it.fav}}" hint-placeholder-val="{{false}}"><svg aria-label="已收藏" width="12" height="12" sc-camel-view-box="0 0 24 24" style="flex: none; margin-bottom: 6px"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="#FFE6A0"></path></svg></sc-if>
         </div></sc-if>
       </sc-for>
+      <sc-if value="{{C.newer}}" hint-placeholder-val="{{false}}"><button class="sms-page" sc-camel-on-click="{{C.nextPage}}">載入較新短信 · 還有 {{C.newer}} 則</button></sc-if>
       <sc-if value="{{C.typing}}" hint-placeholder-val="{{false}}"><div class="brow them"><span class="mav" style="background: {{C.col}}; color: {{C.ink}}">{{C.mark}}</span><div class="bub b-round them" style="padding: 12px 14px"><i class="bbg" style="background: {{glass}}"></i><span class="typ" aria-label="對方正在輸入"><i></i><i></i><i></i></span></div></div></sc-if>
     </div>
-    <sc-if value="{{C.jump}}" hint-placeholder-val="{{false}}"><button class="lg fl" sc-camel-on-click="{{C.jumpGo}}" style="position: absolute; right: 16px; bottom: {{C.jumpB}}px; height: 40px; padding: 0 14px; border-radius: 20px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; z-index: 25"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>新訊息</button></sc-if>
+    <sc-if value="{{C.jump}}" hint-placeholder-val="{{false}}"><button class="lg fl" sc-camel-on-click="{{C.jumpGo}}" style="position: absolute; right: 16px; bottom: {{C.jumpB}}px; height: 40px; padding: 0 14px; border-radius: 20px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; z-index: 25"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>回到最新</button></sc-if>
     <div class="comp" style="bottom: {{C.compB}}px">
       <sc-if value="{{C.quote}}" hint-placeholder-val="{{false}}"><div class="lg fl" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 6px; border-radius: 16px; font-size: 12px"><i style="width: 3px; align-self: stretch; border-radius: 2px; background: {{acc}}"></i><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><b>{{C.qWho}}</b>：{{C.qText}}</span><button sc-camel-on-click="{{C.qX}}" aria-label="取消引用"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
       <div class="lg cap">
@@ -471,6 +497,14 @@ body{margin:0}
 
   </div></sc-if>
   <sc-if value="{{sh.on}}" hint-placeholder-val="{{false}}"><div><div class="shbk" sc-camel-on-click="{{sh.close}}"></div><div class="sheet lg ns" role="dialog" aria-modal="true" style="background: rgba(18,24,40,.84)">
+    <sc-if value="{{sh.pages}}" hint-placeholder-val="{{false}}"><div class="sms-picker">
+      <sc-if value="{{sh.pg.filter}}" hint-placeholder-val="{{false}}"><input aria-label="篩選聯絡人" placeholder="姓名或號碼" value="{{sh.pg.q}}" sc-camel-on-input="{{sh.pg.type}}"></sc-if>
+      <div>
+        <button sc-camel-on-click="{{sh.pg.prev}}" disabled="{{sh.pg.first}}">上一頁</button>
+        <span aria-live="polite">{{sh.pg.label}}</span>
+        <button sc-camel-on-click="{{sh.pg.next}}" disabled="{{sh.pg.last}}">下一頁</button>
+      </div>
+    </div></sc-if>
   <i aria-hidden="true" style="display: block; width: 38px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.25); margin: -6px auto 12px"></i>
   <sc-if value="{{sh.row}}" hint-placeholder-val="{{false}}"><div><div style="display: flex; align-items: center; gap: 10px"><span class="av" style="width: 40px; height: 40px; font-size: 15px; background: {{sh.R.a.col}}; color: {{sh.R.a.ink}}">{{sh.R.a.mark}}</span><div class="sht">{{sh.R.name}}</div></div>
     <div style="margin-top: 10px"><sc-for list="{{sh.R.acts}}" as="x" hint-placeholder-count="7"><button class="sact" sc-camel-on-click="{{x.go}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{x.ic}}"></path></svg>{{x.n}}</button></sc-for></div>
@@ -506,6 +540,8 @@ body{margin:0}
     <div class="lab">外觀</div>
     <button class="trow nav" sc-camel-on-click="{{sh.S.goLook}}"><span class="navt"><b>流暢優先</b><small>{{sh.S.lowSub}}</small></span><span class="navg">到設定調整<svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span></button>
     <button class="trow nav" sc-camel-on-click="{{sh.S.goKb}}"><span class="navt"><b>鍵盤皮膚</b><small>{{sh.S.kbName}}</small></span><span class="navg">到介面工作室調整<svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span></button>
+    <button class="opt" sc-camel-on-click="{{sh.S.backup}}" style="margin-top:14px;width:100%;min-height:44px">另存短信副本</button>
+    <div style="font-size:12px;line-height:1.5;color:{{sub}};margin-top:6px">JSON 副本包含私人短信、草稿、暫不顯示的對話與設定。請妥善保管。</div>
     <div style="display: flex; gap: 8px; margin-top: 14px"><button class="opt" sc-camel-on-click="{{sh.S.test}}" style="flex: 1; height: 40px">模擬一則角色短信</button><button class="opt" sc-camel-on-click="{{sh.S.wipe}}" style="flex: 1; height: 40px; color: #FF9AA8">清除短信資料</button></div>
   </div></sc-if>
   <sc-if value="{{sh.groups}}" hint-placeholder-val="{{false}}"><div><div class="sht">分組管理</div><div class="shs">排序、隱藏、免打擾；自訂分組可改名或刪除</div>
@@ -523,7 +559,7 @@ body{margin:0}
   </div></sc-if>
   <sc-if value="{{sh.att}}" hint-placeholder-val="{{false}}"><div><div class="sht" style="margin-bottom: 12px">附件</div><div class="grid4"><sc-for list="{{sh.A}}" as="x" hint-placeholder-count="12"><button class="attb" sc-camel-on-click="{{x.go}}"><i class="gl2"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{x.ic}}"></path></svg></i>{{x.n}}</button></sc-for></div></div></sc-if>
   <sc-if value="{{sh.img}}" hint-placeholder-val="{{false}}"><div><div class="sht">照片</div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px"><sc-for list="{{sh.I}}" as="x" hint-placeholder-count="4"><button sc-camel-on-click="{{x.go}}" style="height: 110px; border-radius: 16px; background: {{x.bg}}; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; font-weight: 700">{{x.n}}</button></sc-for></div></div></sc-if>
-  <sc-if value="{{sh.voice}}" hint-placeholder-val="{{false}}"><div style="text-align: center"><div class="sht">語音短信</div><div class="shs">模擬錄音，不會使用麥克風</div><button sc-camel-on-pointer-down="{{sh.V.down}}" sc-camel-on-pointer-up="{{sh.V.up}}" aria-label="按住錄音" style="width: 96px; height: 96px; border-radius: 48px; margin: 20px auto 8px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(221,161,183,.55), rgba(221,161,183,.15)); box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 0 30px rgba(221,161,183,.4)"><svg aria-hidden="true" width="34" height="34" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button><div style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{sh.V.secs}}</div></div></sc-if>
+  <sc-if value="{{sh.voice}}" hint-placeholder-val="{{false}}"><div style="text-align: center"><div class="sht">語音短信</div><div class="shs">模擬錄音，不會使用麥克風。移出按鈕可取消發送。</div><button class="sms-record" sc-camel-on-pointer-down="{{sh.V.down}}" sc-camel-on-pointer-up="{{sh.V.up}}" sc-camel-on-pointer-cancel="{{sh.V.cancel}}" sc-camel-on-lost-pointer-capture="{{sh.V.cancel}}" sc-camel-on-key-down="{{sh.V.key}}" sc-camel-on-key-up="{{sh.V.release}}" sc-camel-on-blur="{{sh.V.blur}}" aria-label="按住模擬錄音，放開發送。移出按鈕或按 Escape 取消" style="width: 96px; height: 96px; border-radius: 48px; margin: 20px auto 8px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(221,161,183,.55), rgba(221,161,183,.15)); box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 0 30px rgba(221,161,183,.4)"><svg aria-hidden="true" width="34" height="34" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button><div style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{sh.V.secs}}</div></div></sc-if>
   <sc-if value="{{sh.loc}}" hint-placeholder-val="{{false}}"><div><div class="sht">傳送位置</div><div style="margin-top: 8px"><sc-for list="{{sh.Lc}}" as="x" hint-placeholder-count="4"><button class="sact" sc-camel-on-click="{{x.go}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 7.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"></path></svg><span style="flex: 1">{{x.n}}<span style="display: block; font-size: 11px; opacity: .72">新霓市 · {{x.d}}</span></span></button></sc-for></div></div></sc-if>
   <sc-if value="{{sh.contact}}" hint-placeholder-val="{{false}}"><div><div class="sht">分享名片</div><div style="margin-top: 8px"><sc-for list="{{sh.Ct}}" as="x" hint-placeholder-count="3"><button class="sact" sc-camel-on-click="{{x.go}}"><span class="av" style="width: 34px; height: 34px; font-size: 13px; background: {{x.a.col}}; color: {{x.a.ink}}">{{x.a.mark}}</span>{{x.n}}</button></sc-for></div></div></sc-if>
   <sc-if value="{{sh.music}}" hint-placeholder-val="{{false}}"><div><div class="sht">分享音樂</div><div class="shs">分享你在「音樂」最近放的那首歌</div><sc-if value="{{sh.noMu}}" hint-placeholder-val="{{false}}"><div style="margin-top: 14px; padding: 16px; border-radius: 16px; background: rgba(127,127,127,.1)"><div class="shs" style="margin: 0; font-size: 13px; line-height: 20px">還沒有播放紀錄。在「音樂」放一首歌，回來就能分享那首歌。</div><a href="Music.dc.html" class="sact" style="justify-content: center; margin-top: 10px; height: 44px; border-radius: 14px; background: rgba(127,127,127,.14); font-weight: 800">打開音樂</a></div></sc-if><div style="margin-top: 8px"><sc-for list="{{sh.Mu}}" as="x" hint-placeholder-count="3"><button class="sact" sc-camel-on-click="{{x.go}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 18.5a2.5 2.5 0 1 1-2.5-2.5H9V5l10-2v12.5a2.5 2.5 0 1 1-2.5-2.5H19V6.5L9 8.5z"></path></svg><span style="flex: 1">{{x.n}}<span style="display: block; font-size: 11px; opacity: .72">{{x.d}}</span></span></button></sc-for></div></div></sc-if>
@@ -539,6 +575,15 @@ body{margin:0}
   <sc-if value="{{sh.newc}}" hint-placeholder-val="{{false}}"><div><div class="sht">新短信</div><div class="shs">選擇聯絡人</div><div style="margin-top: 8px"><sc-for list="{{sh.Nc}}" as="x" hint-placeholder-count="5"><button class="sact" sc-camel-on-click="{{x.go}}"><span class="av" style="width: 34px; height: 34px; font-size: 13px; background: {{x.a.col}}; color: {{x.a.ink}}">{{x.a.mark}}</span><span style="flex: 1">{{x.n}}<span style="display: block; font-size: 11px; opacity: .72">{{x.d}}</span></span></button></sc-for></div></div></sc-if>
 </div></div></sc-if>
 
+  <sc-if value="{{loadingRoster}}" hint-placeholder-val="{{false}}"><div role="status" style="position:absolute;inset:120px 20px auto;text-align:center">載入聯絡人…</div></sc-if>
+  <sc-if value="{{issue.show}}" hint-placeholder-val="{{false}}"><aside role="alert" class="sms-issue">
+    <strong>{{issue.label}}</strong>
+    <div>
+      <sc-if value="{{issue.retry}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{issue.save}}">重試儲存</button></sc-if>
+      <sc-if value="{{issue.copy}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{issue.exportFile}}">另存副本</button></sc-if>
+      <sc-if value="{{issue.again}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{issue.reload}}">重新讀取</button></sc-if>
+    </div>
+  </aside></sc-if>
   <sc-if value="{{cf.on}}" hint-placeholder-val="{{false}}"><div class="shbk" style="z-index: 90; display: flex; align-items: center; justify-content: center; padding: 30px" sc-camel-on-click="{{cf.no}}"><div class="lg fl" role="alertdialog" sc-camel-on-click="{{stop}}" style="width: 100%; padding: 20px; border-radius: 26px; background: rgba(20,26,42,.9)"><div style="font-size: 14.5px; line-height: 22px">{{cf.text}}</div><div style="display: flex; gap: 8px; margin-top: 16px"><button class="opt" sc-camel-on-click="{{cf.no}}" style="flex: 1; height: 42px">取消</button><button class="opt" sc-camel-on-click="{{cf.ok}}" style="flex: 1; height: 42px; background: rgba(255,120,140,.3); color: #fff">確定</button></div></div></div></sc-if>
   <sc-if value="{{bn.on}}" hint-placeholder-val="{{false}}"><button class="ban lg" sc-camel-on-click="{{bn.go}}" role="status"><span class="av" style="width: 40px; height: 40px; font-size: 15px; background: {{bn.a.col}}; color: {{bn.a.ink}}">{{bn.a.mark}}</span><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{bn.name}}</b><span style="display: block; font-size: 12.5px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{bn.text}}</span></span><span style="font-size: 11px; color: {{sub}}">現在</span></button></sc-if>
   <div role="status" aria-live="polite" class="lg" style="position: absolute; left: 50%; bottom: 96px; z-index: 95; max-width: 320px; padding: 10px 18px; border-radius: 20px; font-size: 13px; font-weight: 700; text-align: center; transform: translateX(-50%) translateY({{toast.y}}px); opacity: {{toast.op}}; transition: transform .35s cubic-bezier(.2,1.3,.4,1), opacity .35s; pointer-events: none; background: rgba(20,26,42,.88)">{{toast.t}}</div>
@@ -860,9 +905,21 @@ class Component extends DCLogic {
   lsGet(k) { try { const l = this.ls(); return l ? JSON.parse(l.getItem(k) || 'null') : null; } catch (e) { return null; } }
   toastMsg(t) { this.setState({ toast: t }); clearTimeout(this._tt); this._tt = this.later(() => this.setState({ toast: null }), 2300); }
   componentDidMount() {
-    const saved = this.lsGet('warmth.msg'), up = { kbc: this.kbLoad() };
+    const up = { kbc: this.kbLoad() };
+    this._owner = window.WOS?.draftOwner?.();
+    this._rosterPending = !!window.WOS?.live;
+    if (this._rosterPending && !window.__demoChars) up.rosterFailed = true;
+    try {
+      if (!this.owned()) throw Error('sms_owner');
+      this._raw = this.ls().getItem('warmth.msg');
+      if (this._raw !== null) up.data = this.readMessages(this._raw);
+    } catch (_) {
+      this._blocked = true;
+      this.setState({ ...up, view: '', saveIssue: this.owned() ? 'invalid' : 'retired' });
+      return;
+    }
     this._sv = this.lsGet('warmth.neon.save'); this._cz = this.lsGet('warmth.neon.citizen');
-    up.data = saved && saved.v === 1 && saved.convs ? this.migrate(saved) : this.seed();
+    if (!up.data) { up.data = this.seed(); this._seeded = true; }
     // 通知、勿擾、低效能以前短信自己存一份（cfg.quiet／qs／qe／preview／low／rm）；現在看「設定」那一份。舊的值只帶過去一次（cfg.nmig）
     let moved = false;
     if (!up.data.cfg.nmig) { this.carryOver(up.data.cfg); up.data.cfg = Object.assign({}, up.data.cfg, { nmig: 1, low: false, rm: false }); moved = true; }
@@ -870,14 +927,8 @@ class Component extends DCLogic {
     if (this._sv && this._sv.wx) up.wx = /rain|storm/.test(this._sv.wx) ? 'rain' : 'clear';
     this.setState(up);
     if (moved) this.persist();
-    // 從設定、介面工作室回來（或別的畫面改了設定）：重新讀一次
-    this._onSys = () => this.setState({ sys: this.sysRead() });
-    window.addEventListener('storage', this._onSys);
-    ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onSys));
-    this._eng = setInterval(() => this.tick(), 20000);
-    this._clk = setInterval(() => this.clock(), 1000);
+    this.watchMessages();
   }
-  componentWillUnmount() { window.removeEventListener('storage', this._onSys); ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onSys)); clearInterval(this._eng); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); clearTimeout(this._svT); }
   // ---------- 通知與勿擾、流暢優先：跟「設定」同一份 ----------
   //   warmth.settings：notify（訊息通知）、preview（'full' 顯示內容｜'name' 只顯示名字）、dnd／dndFrom／dndTo（深夜勿擾；yw-ring.js 的來電也看這份）
   //   warmth.lowpower === '1'：流暢優先（我的 › 外觀與主題）
@@ -894,7 +945,7 @@ class Component extends DCLogic {
     this.setState({ sheet: '' });
     const O = window.WOS; if (O && O.go) O.go(url); else window.location.href = url;
   }
-  migrate(d) { const out = Object.assign({ seq: 1, groups: this.defGroups(), cfg: {} }, d); out.cfg = Object.assign({}, this.CFG0, d.cfg || {}); out.cfg.types = Object.assign({}, this.CFG0.types, (d.cfg || {}).types || {}); Object.keys(this.CT).forEach((k) => { if (!out.convs[k]) out.convs[k] = this.newConv(); }); return out; }
+  migrate(d) { const out = Object.assign({ seq: 1, groups: this.defGroups(), cfg: {} }, d); out.cfg = Object.assign({}, this.CFG0, d.cfg || {}); out.cfg.types = Object.assign({}, this.CFG0.types, (d.cfg || {}).types || {}); Object.keys(this.CT).forEach((k) => { if (!out.convs[k] && !(this._rosterPending && this.CT[k][7] === 'npc')) out.convs[k] = this.newConv(); }); return out; }
   defGroups() { return this.GROUPS0.map((g) => ({ id: g[0], n: g[1], ic: g[2], c: '', custom: false, hide: false, mute: false })); }
   newConv() { return { pin: false, mute: false, arch: false, block: false, star: false, unread: 0, draft: '', dcur: 0, msgs: [], theme: {}, grp: [] }; }
   seed() {
@@ -917,26 +968,194 @@ class Component extends DCLogic {
     if (sv && sv.home === 'green') add('star', 'them', 18 * H, { text: '提醒：青禾公寓的代收包裹櫃已開通，可以直接寄到公寓。' });
     return { v: 1, seq, convs, groups: this.defGroups(), cfg: Object.assign({}, this.CFG0, { types: Object.assign({}, this.CFG0.types), nmig: 1 }), log: [] };
   }
-  persist() { clearTimeout(this._svT); this._svT = this.later(() => { try { const l = this.ls(); if (l) l.setItem('warmth.msg', JSON.stringify(this.state.data)); } catch (e) { this.toastMsg('裝置空間不足，短信沒有存到'); } }, 250); }
-  setData(fn) { this.setState((s) => ({ data: fn(s.data) })); this.persist(); }
-  updConv(id, patch) { this.setData((d) => { const c = Object.assign({}, d.convs[id], typeof patch === 'function' ? patch(d.convs[id]) : patch); return Object.assign({}, d, { convs: Object.assign({}, d.convs, { [id]: c }) }); }); }
+  // 舊版短信以同一份 v1 保存。只移動畫面視窗，不截斷原文。
+  owned() {
+    const W = window.WOS;
+    return !this._retired && W?.isCurrentProfile?.() !== false && W?.draftOwner?.() === this._owner;
+  }
+  readMessages(raw) {
+    const d = JSON.parse(raw);
+    const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && !Object.hasOwn(v,'__proto__');
+    const check = (ok) => { if (!ok) throw Error('sms_format'); };
+    check(object(d) && d.v === 1 && object(d.convs));
+    check(d.cfg === undefined || object(d.cfg));
+    check(d.cfg?.types === undefined || object(d.cfg.types));
+    check(d.groups === undefined || (Array.isArray(d.groups) && d.groups.length &&
+      d.groups.every(g => object(g) && typeof g.id === 'string' && typeof g.n === 'string')));
+    check(d.held === undefined || Array.isArray(d.held));
+    let seq = d.seq ?? 1;
+    check(Number.isSafeInteger(seq) && seq > 0);
+    for (const c of Object.values(d.convs).concat(d.held || [])) {
+      check(object(c) && Array.isArray(c.msgs) && (c.draft == null || typeof c.draft === 'string') &&
+        (c.grp == null || Array.isArray(c.grp)) && (c.theme == null || object(c.theme)));
+      const ids = new Set();
+      for (const m of c.msgs) {
+        check(object(m) && Number.isSafeInteger(m.id) && !ids.has(m.id) && Number.isFinite(m.at) &&
+          (m.text == null || typeof m.text === 'string'));
+        ids.add(m.id);
+        seq = Math.max(seq, m.id + 1);
+        // A saved handoff might have reached the model. Never resubmit on boot.
+        if (m.from === 'me' && (m.st === 'sending' || m.st === 'sent')) m.st = 'paused';
+      }
+    }
+    check(Number.isSafeInteger(seq + 1));
+    d.seq = seq;
+    return this.migrate(d);
+  }
+  canWrite() {
+    if (!this.owned() || this._blocked || !this.state.data) return false;
+    try {
+      if (this.ls().getItem('warmth.msg') === this._raw) return true;
+      this._blocked = true;
+      this.setState({ saveIssue: 'changed' });
+    } catch (_) { this.setState({ saveIssue: 'failed' }); }
+    return false;
+  }
+  persist() {
+    if (this._blocked || !this.owned()) return;
+    this._dirty = true;
+    clearTimeout(this._svT);
+    this._svT = setTimeout(() => this.saveNow(), 220);
+  }
+  saveNow() {
+    clearTimeout(this._svT);
+    if (!this._dirty) {
+      if (this.state.saveIssue === 'failed' && this.canWrite()) this.setState({saveIssue:''});
+      return this.owned() && !this._blocked && !this.state.saveIssue;
+    }
+    if (!this.canWrite()) return false;
+    try {
+      const raw = JSON.stringify(this.state.data);
+      if (raw !== this._raw) this.ls().setItem('warmth.msg', raw);
+      this._raw = raw;
+      this._dirty = false;
+      if (this.state.saveIssue === 'failed') this.setState({ saveIssue: '' });
+      return true;
+    } catch (_) { this.setState({ saveIssue: 'failed' }); return false; }
+  }
+  exportCopy() {
+    if (!this.owned()) return;
+    const raw = this.state.data ? JSON.stringify(this.state.data) : this._raw;
+    if (typeof raw !== 'string') return;
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    a.download = 'warmth-sms-' + Date.now() + '.json';
+    a.href = url;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  reloadCopy() {
+    if (!this.owned()) return;
+    if (this._dirty && !window.confirm('這裡有尚未存下的短信或草稿。建議先另存副本。確定放棄這裡的變更，重新讀取裝置上的版本？')) return;
+    this._blocked = true;
+    window.location.reload();
+  }
+  // Actual deadlines have a single wake-up. A covered window has no polling loop.
+  reschedule() {
+    clearTimeout(this._wake);
+    if (!this.owned() || this._blocked || !this.state.data || this._rosterPending) return;
+    let at = Infinity;
+    for (const [id,c] of Object.entries(this.state.data.convs)) {
+      if (!this.CT[id] || c.block) continue;
+      for (const m of c.msgs) if (m.st === 'sched' && !m.gone) at = Math.min(at, m.at);
+    }
+    if (Number.isFinite(at)) this._wake = setTimeout(() => this.sendDue(), Math.min(2147483000, Math.max(10, at - Date.now())));
+  }
+  sendDue() {
+    if (!this.owned() || this._blocked || this._rosterPending) return;
+    if (!this.canWrite()) return;
+    const now = Date.now();
+    for (const [id,c] of Object.entries(this.state.data.convs)) {
+      if (!this.CT[id] || c.block) continue;
+      for (const m of c.msgs) {
+        if (m.st !== 'sched' || m.gone || m.at > now) continue;
+        this.patchMsg(id, m.id, { st: 'sending', at: now });
+        this.deliver(id, m.id);
+      }
+    }
+    this.reschedule();
+  }
+  watchMessages() {
+    this._onSys = (ev) => {
+      if (!this.owned()) return;
+      if (!ev?.key || ev.key.endsWith('warmth.msg')) this.canWrite();
+      if (!ev?.key || /warmth\.(settings|lowpower)$/.test(ev.key)) this.setState({ sys: this.sysRead() });
+    };
+    this._hide = () => { this.stopVoice(); this.saveNow(); };
+    this._visible = (visible) => {
+      clearInterval(this._eng);
+      clearInterval(this._clk);
+      this._clk = this._eng = 0;
+      if (!visible) { this._hide(); return; }
+      if (!this.owned() || this._blocked) return;
+      this._onSys();
+      if (this._blocked) return;
+      this.clock();
+      this._eng = setInterval(() => this.tick(), 20000);
+      this._clk = setInterval(() => this.clock(), 30000);
+      this.reschedule();
+    };
+    this._exit = () => {
+      this.stopVoice();
+      this._retired = true;
+      clearInterval(this._eng);
+      clearInterval(this._clk);
+      [this._svT,this._wake,this._voiceEnd,this._lp].forEach(clearTimeout);
+      this.timers.forEach(clearTimeout);
+      this._raw = null;
+      this._hits = this._listMemo = null;
+      this.setState({ data: null, view: '', cur: '', banner: null, sheet: '', quote: null, arg: null, confirm: null, q: '', cq: '', toast: null, saveIssue: 'retired' });
+    };
+    window.addEventListener('storage', this._onSys);
+    window.addEventListener('pagehide', this._hide);
+    window.addEventListener('wos:closing', this._hide);
+    if (window.WOS?.onVisibility) {
+      this._offOwner = WOS.onOwnerChange(this._exit);
+      this._offVisibility = WOS.onVisibility(this._visible);
+    } else {
+      this._visibility = () => this._visible(!document.hidden);
+      document.addEventListener('visibilitychange', this._visibility);
+      this._visibility();
+    }
+  }
+  componentWillUnmount() {
+    this.saveNow();
+    this._retired = true;
+    clearTimeout(this._recTick);
+    this._offOwner?.();
+    this._offVisibility?.();
+    window.removeEventListener('storage', this._onSys);
+    window.removeEventListener('pagehide', this._hide);
+    window.removeEventListener('wos:closing', this._hide);
+    if (this._visibility) document.removeEventListener('visibilitychange', this._visibility);
+    clearInterval(this._eng);
+    clearInterval(this._clk);
+    this.timers.forEach(clearTimeout);
+    [this._svT,this._wake,this._voiceEnd,this._lp,this._kbpt,this._kbslp].forEach(clearTimeout);
+    [this._scrollFrame,this._listFrame].forEach(t => cancelAnimationFrame(t));
+  }
+  setData(fn) { if (!this.owned() || this._blocked) return; this.setState((s) => ({ data: fn(s.data) })); this.persist(); }
+  updConv(id, patch) { if (!this.conv(id)) return; this.setData((d) => { const c = Object.assign({}, d.convs[id], typeof patch === 'function' ? patch(d.convs[id]) : patch); return Object.assign({}, d, { convs: Object.assign({}, d.convs, { [id]: c }) }); }); if (typeof patch !== 'function' && ('block' in patch || 'msgs' in patch)) this.reschedule(); }
   cfgSet(k, v) { this.setData((d) => Object.assign({}, d, { cfg: Object.assign({}, d.cfg, { [k]: v }) })); }
   conv(id) { const d = this.state.data; return d ? d.convs[id || this.state.cur] : null; }
   addMsg(id, m) {
+    if (!this.owned() || this._blocked || !this.CT[id] || !this.conv(id)) return null;
     const d0 = this.state.data; this._seq = Math.max(this._seq || 0, d0 ? d0.seq : 1);
     const made = Object.assign({ id: this._seq++, at: Date.now(), t: 'text', text: '', st: '' }, m), cnt = m.from !== 'me' && !(this.state.view === 'chat' && this.state.cur === id);
-    this.setData((d) => { const c = d.convs[id]; return Object.assign({}, d, { seq: Math.max(d.seq, made.id + 1), convs: Object.assign({}, d.convs, { [id]: Object.assign({}, c, { msgs: c.msgs.concat([made]).slice(-160), unread: cnt ? c.unread + 1 : c.unread }) }) }); });
+    this.setData((d) => { const c = d.convs[id]; return Object.assign({}, d, { seq: Math.max(d.seq, made.id + 1), convs: Object.assign({}, d.convs, { [id]: Object.assign({}, c, { msgs: c.msgs.concat([made]), unread: cnt ? c.unread + 1 : c.unread }) }) }); });
+    if (made.st === 'sched') this.reschedule();
     return made;
   }
   patchMsg(id, mid, patch) { this.updConv(id, (c) => ({ msgs: c.msgs.map((m) => (m.id === mid ? Object.assign({}, m, patch) : m)) })); }
   clock() {
     const s = this.state, d = s.data; if (!d) return;
     const now = Date.now(); if (now - s.now > 29000) this.setState({ now });
-    Object.keys(d.convs).forEach((k) => d.convs[k].msgs.forEach((m) => { if (m.st === 'sched' && m.at <= now) { this.patchMsg(k, m.id, { st: 'sending', at: now }); this.deliver(k, m.id); } }));
+
     if (s.play && now - s.play.t0 >= s.play.dur * 1000) this.setState({ play: null });
   }
   // ---------- sending ----------
   send(extra) {
+    if (!this.owned() || this._blocked || this._rosterPending) return;
     const s = this.state, id = s.cur, c = this.conv(id); if (!c) return;
     const text = (c.draft || '').trim();
     if (!extra && !text) return;
@@ -945,17 +1164,55 @@ class Component extends DCLogic {
     const m = this.addMsg(id, Object.assign({ from: 'me', st: 'sending', text, quote: q }, extra || {}));
     if (!extra) this.updConv(id, { draft: '', dcur: 0 });
     this.setState({ quote: null, att: false, sheet: s.sheet === 'att' ? '' : s.sheet });
-    this.later(() => this.scrollEnd(true), 40);
+    this.scrollEnd(true);
     if (m && m.st === 'sending') this.deliver(id, m.id, extra);
   }
+  // Behind a same-origin Web Lock, compare the last v1 snapshot and record
+  // the attempt before handing it to a provider. Never retry an uncertain call.
+  async claimReply(id, mid, signal, valid) {
+    const claim = () => {
+      if (signal.aborted || !valid() || !this.canWrite()) return false;
+      const c = this.conv(id), m = c?.msgs.find(row => row.id === mid);
+      if (!m || c.block || m.aiRequested || m.gone || m.from !== 'me') return false;
+      this.patchMsg(id, mid, { aiRequested: true });
+      if (this.saveNow()) return true;
+      if (!this._blocked) this.patchMsg(id, mid, { aiRequested: false, st: 'failed' });
+      return false;
+    };
+    if (navigator.locks?.request) return navigator.locks.request('warmth.sms.reply', {signal}, claim);
+    return claim();
+  }
   deliver(id, mid, extra) {
+    const actor = this.conv(id)?.actor;
+    const valid = (st) => {
+      const c = this.conv(id);
+      if (!this.owned() || this._blocked || !this.CT[id] || !c || c.actor !== actor) return false;
+      const m = c.msgs.find(x => x.id === mid);
+      if (!m || m.gone || m.st !== st || m.from !== 'me') return false;
+      if (c.block || !this.canWrite() || !this.saveNow()) {
+        if (!this._blocked) this.patchMsg(id, mid, { st: 'failed' });
+        return false;
+      }
+      return true;
+    };
     this.later(() => {
+      if (!valid('sending')) return;
       if (this.state.data.cfg.weak) { this.patchMsg(id, mid, { st: 'failed' }); return; }
       this.patchMsg(id, mid, { st: 'sent' });
-      this.later(() => { this.patchMsg(id, mid, { st: 'delivered' }); this.replyTo(id, mid, extra); }, 700);
+      this.later(() => {
+        if (!valid('sent')) return;
+        this.patchMsg(id, mid, { st: 'delivered' });
+        if (this.saveNow()) this.replyTo(id, mid, extra);
+        else if (!this._blocked) this.patchMsg(id, mid, { st: 'failed' });
+      }, 700);
     }, 450);
   }
-  retry(mid) { const id = this.state.cur; this.patchMsg(id, mid, { st: 'sending', at: Date.now() }); this.deliver(id, mid); }
+  retry(mid) {
+    const id = this.state.cur, c = this.conv(id);
+    if (!this.owned() || this._blocked || c?.block || !c?.msgs.some(m => m.id === mid && m.st === 'failed' && !m.gone)) return;
+    this.patchMsg(id, mid, { st: 'sending', at: Date.now() });
+    this.deliver(id, mid);
+  }
   replyTo(id, mid, extra) {
     const ct = this.CT[id], d = this.state.data; if (!ct) return;
     if (ct[7] !== 'npc') { const c = d.convs[id]; if (!c.msgs.some((m) => m.auto)) this.later(() => this.addMsg(id, { from: 'them', text: '此為服務號碼，暫不支援回覆。如需協助請洽新霓市市民服務中心。', auto: true }), 1200); return; }
@@ -970,16 +1227,18 @@ class Component extends DCLogic {
     this.later(() => { this.setState((s) => ({ typing: s.typing === id ? '' : s.typing })); this.npcMsg(id, rep, true); }, rd + 1600 + Math.random() * 1200);
   }
   npcMsg(id, text, reply, o) {
-    const s = this.state, d = s.data, c = d.convs[id]; if (!c || c.block) return;
+    const s = this.state, d = s.data, c = d?.convs[id]; if (!this.owned() || this._blocked || !this.CT[id] || !c || c.block) return;
     const N = this.nset(), quiet = this.inQuiet(N);   // 深夜勿擾時段（我的 › 通知與聲音）：照樣送達，只是不跳通知
+    const here = s.view === 'chat' && s.cur === id, follow = here && this.followsTail();
+    if (here && !follow && s.historyAt == null)
+      this.setState({ historyAt: this.historyRange(c.msgs).start, reading: true });
     const m = this.addMsg(id, Object.assign({ from: 'them', text, q: quiet && !reply }, o || {}));
-    const here = s.view === 'chat' && s.cur === id;
-    if (here) this.later(() => this.scrollEnd(true), 40);
+    if (here) { if (follow) this.scrollEnd(true); }
     else if (N.notify && !quiet && !c.mute) { this.setState({ banner: { id, text: N.preview === 'name' ? '傳來一則訊息' : (text || '傳來一則訊息') } }); clearTimeout(this._bnT); this._bnT = this.later(() => this.setState({ banner: null }), 4200); }
     return m;
   }
   tick() {
-    const s = this.state, d = s.data; if (!d || !d.cfg.bg || !d.cfg.npc) return;
+    const s = this.state, d = s.data; if (!d || !d.cfg.bg || !d.cfg.npc || this._rosterPending || this._blocked || !this.owned() || s.saveIssue) return;
     if (Math.random() > [0, 0.18, 0.35, 0.6][d.cfg.npc]) return;
     this.engineOnce();
   }
@@ -1005,21 +1264,151 @@ class Component extends DCLogic {
     return null;
   }
   // ---------- navigation ----------
-  open(id) {
-    const c = this.conv(id); if (!c) return;
-    const first = c.unread ? c.msgs[Math.max(0, c.msgs.length - c.unread)] : null;
-    this.setState({ view: 'chat', cur: id, sheet: '', banner: null, divider: first ? first.id : null, cq: '', hl: null, quote: null, kb: Object.assign({}, this.state.kb, { on: false, panel: '' }) });
-    this.updConv(id, { unread: 0 });
-    this.later(() => this.scrollEnd(false, first ? 'm' + first.id : ''), 60);
+  // Only the visible segment owns bubble controls. The full chronological
+  // array remains available for searching, favourites and date jumps.
+  historyRange(msgs, at = this.state.historyAt) {
+    const last = Math.max(0, msgs.length - 48);
+    const start = at == null ? last : Math.max(0, Math.min(last, at));
+    return { start, end: Math.min(start + 48, msgs.length), last };
   }
-  back() { this.setState({ view: 'list', sheet: '', kb: Object.assign({}, this.state.kb, { on: false, native: false, panel: '' }) }); }
-  scrollEnd(smooth, to) { try { const el = document.getElementById('mlist'); if (!el) return; if (to) { const t = document.getElementById(to); if (t) { el.scrollTo({ top: Math.max(0, t.offsetTop - 120), behavior: smooth ? 'smooth' : 'auto' }); return; } } el.scrollTo({ top: el.scrollHeight + 999, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) {} }
-  onScroll(e) { const y = (e && e.target && e.target.scrollTop) || 0; if (this._scT) return; this._scT = this.later(() => { this._scT = null; this.setState({ scy: y }); }, 32); }
+  open(id, target) {
+    const c = this.conv(id);
+    if (!this.owned() || this._blocked || !this.CT[id] || !c) return;
+    const list = document.getElementById('llist');
+    if (list) this._returnY = list.scrollTop;
+    this.stopVoice();
+    this._listMemo = this._hits = null;
+    const first = c.unread ? c.msgs[Math.max(0, c.msgs.length - c.unread)] : null;
+    this.setState({ view: 'chat', cur: id, sheet: '', banner: null, divider: first ? first.id : null, cq: '', hl: target ?? null, quote: null, kb: { ...this.state.kb, on: false, panel: '' } });
+    if (c.unread) this.updConv(id, { unread: 0 });
+    this.scrollEnd(false, target != null ? 'm' + target : first ? 'm' + first.id : '');
+  }
+  back() {
+    this.stopVoice();
+    this._place = this._hits = null;
+    this.setState({ view: 'list', sheet: '', scy: this._returnY || 0, kb: { ...this.state.kb, on: false, native: false, panel: '' } }, () => {
+      const list = document.getElementById('llist');
+      if (list) list.scrollTop = this._returnY || 0;
+    });
+  }
+  moveChat(patch, place) {
+    const id = this.state.cur, ticket = {};
+    this._place = ticket;
+    this.setState(patch, () => {
+      if (!this.owned() || this._place !== ticket || this.state.cur !== id || this.state.view !== 'chat') return;
+      this._place = null;
+      const el = document.getElementById('mlist');
+      if (el) place(el);
+    });
+  }
+  scrollEnd(smooth, to) {
+    if (this.state.view !== 'chat') return;
+    const c = this.conv();
+    if (!c) return;
+    const index = to ? c.msgs.findIndex(m => 'm' + m.id === to) : -1;
+    if (to && index < 0) return;
+    const at = to ? Math.max(0, index - 12) : null;
+    const current = this.historyRange(c.msgs);
+    const local = index < 0 ? current.end === c.msgs.length : index >= current.start && index < current.end;
+    this.moveChat({ historyAt: at, reading: !!to }, el => {
+      const item = to && document.getElementById(to);
+      const top = item ? Math.max(0, item.offsetTop - (this.state.sheet === 'csearch' ? 132 : 108)) : el.scrollHeight;
+      el.scrollTo({ top, behavior: smooth && local && !this.state.sys?.rm ? 'smooth' : 'auto' });
+    });
+  }
+  pageChat(direction) {
+    const el = document.getElementById('mlist'), c = this.conv();
+    if (!el || !c) return;
+    const { start, end, last } = this.historyRange(c.msgs);
+    const at = Math.max(0, Math.min(last, start + direction * 36));
+    if (at === start) return;
+    // Overlap the two segments. Keep the boundary bubble at its old pixel
+    // offset even with multi-line text, inserted dates and custom cards.
+    const key = 'm' + c.msgs[direction < 0 ? start : end - 1].id;
+    const before = document.getElementById(key);
+    const y = before ? before.offsetTop - el.scrollTop : 112;
+    this.moveChat({ historyAt: at, reading: true }, box => {
+      const anchor = document.getElementById(key);
+      if (anchor) box.scrollTop = anchor.offsetTop - y;
+    });
+  }
+  followsTail() {
+    const el = document.getElementById('mlist'), c = this.conv();
+    return el && c && this.historyRange(c.msgs).end === c.msgs.length &&
+      el.scrollHeight - el.clientHeight - el.scrollTop <= 64;
+  }
+  onMessageScroll() {
+    if (this._scrollFrame) return;
+    this._scrollFrame = requestAnimationFrame(() => {
+      this._scrollFrame = 0;
+      const s = this.state, c = this.conv();
+      if (!c || this._place || s.view !== 'chat') return;
+      const reading = !this.followsTail();
+      if (reading !== !!s.reading)
+        this.setState({ reading, historyAt: reading ? this.historyRange(c.msgs).start : null });
+    });
+  }
+  resetList(patch) {
+    this._returnY = 0;
+    this.setState({ ...patch, scy: 0 }, () => {
+      const list = document.getElementById('llist');
+      if (list) list.scrollTop = 0;
+    });
+  }
+  onScroll(e) {
+    const list = e.currentTarget || e.target;
+    if (this._listFrame || !list) return;
+    this._listFrame = requestAnimationFrame(() => {
+      this._listFrame = 0;
+      if (!list.isConnected || this.state.view !== 'list') return;
+      const y = Math.max(0, list.scrollTop), height = list.clientHeight;
+      if (!this.state.sys?.rm) {
+        const root = list.closest('.M'), offset = Math.min(650, y);
+        root?.style.setProperty('--sms-y1', (-offset * .05).toFixed(1) + 'px');
+        root?.style.setProperty('--sms-y2', (-offset * .13).toFixed(1) + 'px');
+      }
+      // Scroll offsets are read once per frame. Move the rendered window
+      // by four rows at a time, never rerender for every pointer event.
+      if (Math.floor(y / 280) !== Math.floor(this.state.scy / 280) || height !== this._listHeight) {
+        this._listHeight = height;
+        this.setState({ scy: y });
+      }
+    });
+  }
+  listKey(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const target = e.target.closest?.('[data-sms-zone]');
+    if (!target) return;
+    const list = document.getElementById('llist'), zone = target.dataset.smsZone;
+    const range = this._zones.get(zone);
+    if (!list || !range) return;
+    const i = Number(target.dataset.smsIndex);
+    const step = Math.max(1, Math.floor(list.clientHeight / 70) - 1);
+    let next = ({ArrowUp:i-1,ArrowDown:i+1,Home:0,End:range.size-1,PageDown:i+step,PageUp:i-step,Tab:i+(e.shiftKey?-1:1)})[e.key];
+    if (!Number.isInteger(next) || next < 0 || next >= range.size) return;
+    e.preventDefault();
+    const top = range.y + 70 * next;
+    if (top < list.scrollTop || top + 70 > list.scrollTop + list.clientHeight - 84)
+      list.scrollTop = Math.max(0, top - 70);
+    this.setState({ scy: list.scrollTop }, () => {
+      list.querySelector('[data-sms-zone="'+zone+'"][data-sms-index="'+next+'"]')?.focus({preventScroll:true});
+    });
+  }
+  listPage(zone, ids, y, vm) {
+    const size = ids.length, top = this.state.scy - y;
+    const a = Math.max(0, Math.min(size, Math.floor(top / 70) - 7));
+    const b = Math.max(a, Math.min(size, Math.ceil((top + (this._listHeight || 640)) / 70) + 8));
+    const rows = [];
+    this._zones.set(zone, { size, y });
+    for (let i = a; i < b; i++)
+      rows.push({ ...vm(ids[i]), zone, index: String(i), pos: i + 1, size });
+    return { rows, top: a * 70, bottom: (size - b) * 70 };
+  }
   // ---------- keyboard bridge ----------
   kbGet() { const c = this.conv(); return { t: c ? c.draft || '' : '', c: c ? (c.dcur == null ? (c.draft || '').length : c.dcur) : 0 }; }
   kbPut(t, cur) { this.updConv(this.state.cur, { draft: t, dcur: cur }); }
   kbReturn() { this.send(); }
-  focusComposer() { this.setState((s) => ({ kb: Object.assign({}, s.kb, { on: !s.kb.native, panel: '' }), sheet: '' })); this.later(() => this.scrollEnd(true), 120); }
+  focusComposer() { this.setState((s) => ({ kb: Object.assign({}, s.kb, { on: !s.kb.native, panel: '' }), sheet: '' })); if (!this.state.reading) this.scrollEnd(false); }
   onNative(e) { const v = String((e && e.target && e.target.value) || ''); this.updConv(this.state.cur, { draft: v, dcur: v.length }); }
   // ---------- long press ----------
   lpStart(kind, arg) { clearTimeout(this._lp); this._lpFired = false; this._lp = this.later(() => { this._lpFired = true; this._lpAt = Date.now(); this.setState({ sheet: kind, arg }); }, 460); }
@@ -1072,9 +1461,75 @@ class Component extends DCLogic {
   }
   sendCard(card) { this.send({ t: 'card', card }); }
   sendImg(i) { this.send({ t: 'img', img: i }); }
-  recDown() { this.setState({ rec: Date.now() }); }
-  recUp() { const t0 = this.state.rec; if (!t0) return; const dur = Math.max(1, Math.min(60, Math.round((Date.now() - t0) / 1000))); this.setState({ rec: 0 }); this.send({ t: 'voice', dur }); }
-  playVoice(m) { const p = this.state.play; if (p && p.id === m.id) { this.setState({ play: null }); return; } this.setState({ play: { id: m.id, t0: Date.now(), dur: m.dur || 2 } }); }
+  recDown(e, key) {
+    if (this._recording || !this.owned() || this._blocked || this._rosterPending ||
+        this.state.sheet !== 'voice' || this.state.view !== 'chat' || !this.state.cur ||
+        (!key && (e.button !== 0 || e.isPrimary === false))) return;
+    const { cur: id } = this.state, node = e.currentTarget;
+    if (!key) {
+      try { node.setPointerCapture(e.pointerId); } catch (_) { /* abort if detached */ }
+    }
+    this.stopVoice();
+    const rec = this._recording = { id, actor:this.conv(id)?.actor, node, key, pointer:e.pointerId, at:performance.now() };
+    const tick = () => {
+      if (this._recording !== rec) return;
+      if (!this.recCurrent(rec)) return this.cancelRec();
+      const secs = Math.min(60, Math.floor((performance.now() - rec.at) / 1000));
+      this.setState({ rec: true, recSeconds: secs });
+      if (secs < 60) this._recTick = setTimeout(tick, Math.max(20, 1000 * (secs + 1) - (performance.now() - rec.at)));
+    };
+    tick();
+  }
+  recCurrent(rec) {
+    const s = this.state;
+    return rec.node.isConnected && this.owned() && !this._blocked && !this._rosterPending &&
+      !document.hidden && s.sheet === 'voice' && s.view === 'chat' && s.cur === rec.id &&
+      !!this.CT[rec.id] && rec.actor === this.conv(rec.id)?.actor && !this.conv(rec.id)?.block;
+  }
+  cancelRec(e) {
+    const rec = this._recording;
+    if (!rec || (e && (rec.key || e.pointerId !== rec.pointer))) return;
+    this._recording = null;
+    clearTimeout(this._recTick);
+    this._recTick = 0;
+    try {
+      if (!rec.key && rec.node.hasPointerCapture(rec.pointer)) rec.node.releasePointerCapture(rec.pointer);
+    } catch (_) {}
+    this.setState({ rec: false, recSeconds: 0 });
+  }
+  recUp(e, key) {
+    const rec = this._recording;
+    if (!rec || rec.key !== key || (!key && e.pointerId !== rec.pointer)) return;
+    const valid = this.recCurrent(rec) && rec.node === e.currentTarget;
+    this.cancelRec();
+    if (!valid) return;
+    if (!key) {
+      const r = rec.node.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) return;
+    }
+    const dur = Math.max(1, Math.min(60, Math.round((performance.now() - rec.at) / 1000)));
+    // A simulated voice card has no caption. Keep unsent text private.
+    this.send({ t: 'voice', dur, text: '' });
+  }
+  recKey(e, down) {
+    if (e.key === 'Escape') { this.cancelRec(); return; }
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (!e.repeat) down ? this.recDown(e, e.key) : this.recUp(e, e.key);
+  }
+  stopVoice() {
+    this.cancelRec();
+    clearTimeout(this._voiceEnd);
+    if (this.state.play) this.setState({ play: null });
+  }
+  playVoice(m) {
+    const playing = this.state.play?.id === m.id;
+    this.stopVoice();
+    if (playing || !this.owned() || this._blocked) return;
+    const dur = Math.max(1, Math.min(60, Number(m.dur) || 2));
+    this.setState({ play: { id: m.id, t0: Date.now(), dur } });
+    this._voiceEnd = setTimeout(() => this.setState({ play: null }), dur * 1000);
+  }
   coins() { const v = this.ls() ? Number(this.ls().getItem('warmth.coins')) : NaN; return isNaN(v) ? 0 : v; }
   spend(amt, n, kind) {
     const have = this.coins(); if (have < amt) { this.toastMsg('虹幣不足（目前 ' + have + '）'); return false; }
@@ -1108,29 +1563,105 @@ class Component extends DCLogic {
     const th = this.THEMES.find((t) => t[0] === (d ? d.cfg.theme : 'midnight')) || this.THEMES[0];
     const now = new Date(s.now); this._acc = th[6];
     const out = { ready: !!d, cls: 'M' + (s.sys && s.sys.low ? ' low' : '') + (s.sys && s.sys.rm ? ' rm' : '') + (d && d.cfg.hc ? ' hc' : ''), bg: th[3], glass: th[4], bub: th[5], acc: th[6], ink: th[7], sub: th[8], edge: th[9],
-      time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), y1: (-s.scy * 0.05).toFixed(1), y2: (-s.scy * 0.13).toFixed(1), rain: s.wx === 'rain' ? 1 : 0.35,
-      isList: s.view === 'list', isChat: s.view === 'chat', stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); }, rootMove: (e) => this.kbMove(e), rootUp: () => { this.kbUp(); this.lpEnd(); },
+      time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), rain: s.wx === 'rain' ? 1 : 0.35,
+      isList: s.view === 'list' && !this._blocked && !this._rosterPending, isChat: s.view === 'chat' && !this._blocked && !this._rosterPending, stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); }, rootMove: (e) => this.kbMove(e), rootUp: () => { this.kbUp(); this.lpEnd(); },
       toast: { t: s.toast || '', y: s.toast ? 0 : 16, op: s.toast ? 1 : 0 }, onScroll: (e) => this.onScroll(e) };
     out.bn = { on: !!s.banner, name: s.banner ? this.CT[s.banner.id][0] : '', text: s.banner ? s.banner.text : '', a: this.av(s.banner ? s.banner.id : 'yan'), go: () => s.banner && this.open(s.banner.id), x: () => this.setState({ banner: null }) };
     out.cf = { on: !!s.confirm, text: s.confirm ? s.confirm.text : '', danger: !!(s.confirm && s.confirm.danger), ok: () => s.confirm && s.confirm.go(), no: () => this.setState({ confirm: null }) };
-    out.L = d ? this.listVals() : this.emptyList();
-    out.C = d && s.cur ? this.chatVals() : this.emptyChat();
+    const why = s.saveIssue || (this._rosterPending && s.rosterFailed ? 'roster' : '');
+    out.loadingRoster = !!this._rosterPending && !why;
+    out.issue = {
+      show: !!why, retry: why === 'failed', again: why === 'changed' || why === 'invalid' || why === 'roster',
+      copy: !!why && why !== 'retired' && why !== 'roster' && (!!d || typeof this._raw === 'string'),
+      save: () => { if (this.saveNow()) this.reschedule(); }, exportFile: () => this.exportCopy(), reload: () => {
+        if (why !== 'roster' || !this.retryRoster) return this.reloadCopy();
+        this.setState({ rosterFailed: false });
+        this.retryRoster();
+      },
+      label: ({
+        roster: '聯絡人未能載入，短信資料仍保留。',
+        invalid: '無法讀取短信，已保留裝置上的原始資料。請確認版本或儲存權限。',
+        failed: '短信還沒存好。請檢查裝置空間與儲存權限，重試前請勿關閉。',
+        changed: '另一個視窗已更新短信。已暫停寫入，請先另存副本再重新讀取。',
+        retired: '帳號已變更，請重新開啟短信。'
+      })[why] || ''
+    };
+    out.L = d && s.view === 'list' && !this._rosterPending && !this._blocked ? this.listVals() : this.emptyList();
+    out.C = d && s.view === 'chat' && s.cur && this.CT[s.cur] && !this._blocked ? this.chatVals() : this.emptyChat();
     out.kb = this.kbVals('msg', 390, { ret: '傳送' });
-    out.sh = d ? this.sheetVals() : this.emptySheets();
+    if (s.sheet !== this._picker?.kind) this._picker = null;
+    out.sh = d && s.sheet && s.sheet !== 'csearch' && !this._blocked ? this.sheetVals() : this.emptySheets();
     return out;
   }
   emptyList() { return { grps: [], rows: [], secs: [], hasRows: false, none: true, isTime: true, isGroup: false, q: '', searching: false, sCt: [], sMs: [], hasSCt: false, hasSMs: false, selMode: false, nav: true, selN: 0, onQ: () => {}, clrQ: () => {}, mode: () => {}, modeIc: '', modeL: '', sel: () => {}, bRead: () => {}, bArch: () => {}, bDel: () => {}, bCancel: () => {}, gm: () => {}, set: () => {}, compose: () => {}, unTotal: '', grpName: '' }; }
+  listIndex() {
+    const s = this.state, d = s.data, q = s.q.trim().toLowerCase();
+    const prev = this._listMemo;
+    if (prev?.data === d && prev.grp === s.grp && prev.mode === s.mode && prev.q === q) return prev;
+    const ids = Object.keys(this.CT);
+    const grouped = s.mode === 'group' && !q;
+    const parts = [], grps = [];
+    let inG = [];
+    for (const g of d.groups) {
+      if (g.hide && g.id !== s.grp) continue;
+      const group = ids.filter(id => this.inGroup(id, g.id));
+      let un = 0, total = 0;
+      for (const id of group) {
+        const c = d.convs[id];
+        if (!c.mute && !g.mute) un += c.unread || 0;
+        total += c.unread || 0;
+      }
+      const ic = this.GIC[g.ic] || this.GIC.heart;
+      grps.push({ n: g.n, on: String(g.id === s.grp), go: () => this.resetList({ grp: g.id, sel: null }),
+        un: un ? String(un) : '', hasUn: un > 0, ic, c: g.c || 'currentColor' });
+      if (!grouped && g.id === s.grp) inG = this.sortIds(group);
+      if (grouped && !g.hide && g.id !== 'all' && group.length)
+        parts.push({ id: g.id, ids: this.sortIds(group), n: g.n, ic, cnt: group.length + ' 個對話', un: total ? total + ' 則未讀' : '' });
+    }
+    const ct = [], ms = [];
+    if (q) for (const id of ids) {
+      const ch = this.CT[id];
+      if ((ch[0] + ch[4]).toLowerCase().includes(q)) ct.push(id);
+      for (const m of d.convs[id].msgs) {
+        if (m.gone || !m.text) continue;
+        const i = m.text.toLowerCase().indexOf(q);
+        if (i >= 0) ms.push({id, m, i});
+      }
+    }
+    this._listMemo = { data:d, grp:s.grp, mode:s.mode, q, ct, ms, grouped, grps, inG, parts };
+    return this._listMemo;
+  }
   listVals() {
-    const s = this.state, d = s.data, ids = Object.keys(this.CT), q = s.q.trim().toLowerCase();
-    const vis = d.groups.filter((g) => !g.hide || g.id === s.grp);
-    const grps = vis.map((g) => { const un = ids.filter((id) => this.inGroup(id, g.id)).reduce((a, id) => a + (d.convs[id].mute || g.mute ? 0 : d.convs[id].unread), 0); return { n: g.n, on: String(g.id === s.grp), go: () => this.setState({ grp: g.id, sel: null }), un: un ? String(un) : '', hasUn: un > 0, ic: this.GIC[g.ic] || this.GIC.heart, c: g.c || 'currentColor' }; });
-    const inG = this.sortIds(ids.filter((id) => this.inGroup(id, s.grp)));
-    const sCt = q ? ids.filter((id) => (this.CT[id][0] + this.CT[id][4]).toLowerCase().indexOf(q) >= 0).map((id) => this.rowVM(id)) : [];
-    const sMs = []; if (q) ids.forEach((id) => d.convs[id].msgs.forEach((m) => { const t = m.text || ''; if (t.toLowerCase().indexOf(q) >= 0 && sMs.length < 30) { const i = t.toLowerCase().indexOf(q); sMs.push({ name: this.CT[id][0], a: this.av(id), pre: (i > 12 ? '…' + t.slice(i - 10, i) : t.slice(0, i)), hit: t.slice(i, i + q.length), post: t.slice(i + q.length, i + q.length + 24), time: this.fmtT(m.at), go: () => { this.open(id); this.later(() => { this.setState({ hl: m.id }); this.scrollEnd(true, 'm' + m.id); }, 120); } }); } }));
-    const secs = s.mode === 'group' && !q ? d.groups.filter((g) => !g.hide && g.id !== 'all').map((g) => { const L = this.sortIds(ids.filter((id) => this.inGroup(id, g.id))); const un = L.reduce((a, id) => a + d.convs[id].unread, 0); return { n: g.n, ic: this.GIC[g.ic] || this.GIC.heart, cnt: L.length + ' 個對話', un: un ? un + ' 則未讀' : '', open: !s.fold[g.id], fold: String(!s.fold[g.id]), tog: () => this.setState((st) => ({ fold: Object.assign({}, st.fold, { [g.id]: !st.fold[g.id] }) })), rows: s.fold[g.id] ? [] : L.map((id) => this.rowVM(id)), empty: !L.length }; }).filter((x) => !x.empty) : [];
+    const s = this.state, d = s.data;
+    const { q, ct, ms, grouped, grps, inG, parts } = this.listIndex();
+    this._zones = new Map();
+    const row = id => this.rowVM(id);
+    let y = 4;
+    if (ct.length) y += 38;
+    const cPage = this.listPage('c', ct, y, row);
+    y += ct.length * 70;
+    if (ms.length) y += 38;
+    const mPage = this.listPage('m', ms, y, ({id,m,i}) => ({
+      name: this.CT[id][0], a: this.av(id), time: this.fmtT(m.at),
+      pre: i > 12 ? '…' + m.text.slice(i - 10, i) : m.text.slice(0, i),
+      hit: m.text.slice(i, i + q.length), post: m.text.slice(i + q.length, i + q.length + 24),
+      go: () => this.open(id, m.id)
+    }));
+    y += ms.length * 70;
+    if (q) y += 38 + (!ct.length && !ms.length ? 100 : 0);
+    const tPage = this.listPage('t', inG, y, row);
+    const secs = parts.map((part, i) => {
+      const open = !s.fold[part.id];
+      const page = this.listPage('g' + i, open ? part.ids : [], y + 53, row);
+      y += 68 + (open ? part.ids.length * 70 : 0);
+      return { ...part, page, rows:page.rows, open, fold:String(open),
+        tog: () => this.setState(st => ({ fold: { ...st.fold, [part.id]:!open } })) };
+    });
     const G = d.groups.find((g) => g.id === s.grp) || d.groups[0], selN = Object.keys(s.sel || {}).length;
-    return { grps, rows: inG.map((id) => this.rowVM(id)), secs, hasRows: inG.length > 0, none: !inG.length, isTime: s.mode !== 'group' || !!q, isGroup: s.mode === 'group' && !q, q: s.q, searching: !!q, sCt, sMs, hasSCt: sCt.length > 0, hasSMs: sMs.length > 0, noRes: !!q && !sCt.length && !sMs.length,
-      onQ: (e) => this.setState({ q: String((e && e.target && e.target.value) || '') }), clrQ: () => this.setState({ q: '' }), mode: () => this.setState({ mode: s.mode === 'group' ? 'time' : 'group' }), modeIc: s.mode === 'group' ? this.IC.list : this.IC.layers, modeL: s.mode === 'group' ? '時間排序' : '分組檢視',
+    return { grps, rows:tPage.rows, secs, cPage, mPage, tPage, key:e=>this.listKey(e),
+      hasRows: !!inG.length, none: !inG.length, isTime: !grouped, isGroup: grouped, q: s.q, searching: !!q,
+      sCt: cPage.rows, sMs: mPage.rows, hasSCt: !!ct.length, hasSMs: !!ms.length, noRes: !!q && !ct.length && !ms.length,
+      onQ: (e) => this.resetList({ q: String((e && e.target && e.target.value) || '') }), clrQ: () => this.resetList({ q: '' }), mode: () => this.resetList({ mode: s.mode === 'group' ? 'time' : 'group' }), modeIc: s.mode === 'group' ? this.IC.list : this.IC.layers, modeL: s.mode === 'group' ? '時間排序' : '分組檢視',
       selMode: !!s.sel, nav: !s.sel, selN, sel: () => this.setState({ sel: s.sel ? null : {} }), bRead: () => this.batch('read'), bArch: () => this.batch('arch'), bDel: () => this.batch('del'), bCancel: () => this.setState({ sel: null }),
       gm: () => this.setState({ sheet: 'groups' }), set: () => this.setState({ sheet: 'settings' }), compose: () => this.setState({ sheet: 'new' }), grpName: G.n + ' · ' + (s.mode === 'group' ? '分組' : '按時間排序'), unTotal: '' };
   }
@@ -1139,37 +1670,71 @@ class Component extends DCLogic {
     const s = this.state, d = s.data, id = s.cur, c = d.convs[id], ct = this.CT[id], th = c.theme || {}, a = this.av(id, th.frame), T = this.THEMES.find((x) => x[0] === d.cfg.theme) || this.THEMES[0];
     const shape = th.bub || 'round', op = th.op == null ? 0.55 : th.op, font = th.font || 'inherit', cq = s.cq.trim();
     const items = [], msgs = c.msgs; let prev = null, lastMe = null;
-    msgs.forEach((m) => { if (m.from === 'me' && m.st !== 'sched') lastMe = m.id; });
-    msgs.forEach((m, i) => {
+    const { start, end } = this.historyRange(msgs);
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].from === 'me' && msgs[i].st !== 'sched') { lastMe = msgs[i].id; break; }
+    }
+    for (let i = start; i < end; i++) {
+      const m = msgs[i];
       if (!prev || m.at - prev.at > 15 * 60000) items.push({ key: 's' + m.id, sep: true, sepT: this.fmtT(m.at, true), div: false, msg: false });
       if (s.divider === m.id) items.push({ key: 'd' + m.id, sep: false, div: true, msg: false });
-      const nx = msgs[i + 1], joinP = prev && prev.from === m.from && m.at - prev.at < 180000, joinN = nx && nx.from === m.from && nx.at - m.at < 180000;
+      const nx = i + 1 < end && msgs[i + 1], joinP = prev && prev.from === m.from && m.at - prev.at < 180000, joinN = nx && nx.from === m.from && nx.at - m.at < 180000;
       const pos = joinP && joinN ? 'mid' : joinP ? 'last' : joinN ? 'first' : 'single', mine = m.from === 'me', cd = m.card || {};
-      const st = mine && (m.id === lastMe || m.st === 'failed' || m.st === 'sched') ? ({ sending: '傳送中…', sent: '已傳送', delivered: '已送達', read: '已讀', failed: '傳送失敗 · 點擊重試', sched: '定時 · ' + this.fmtT(m.at, true) }[m.st] || '') : '';
-      const bars = []; let h = m.id * 9301 + 49297; for (let k = 0; k < 20; k++) { h = (h * 233 + 37) % 1000; bars.push({ h: 4 + (h % 15) }); }
-      const pl = s.play && s.play.id === m.id ? Math.min(100, ((s.now - s.play.t0) / (s.play.dur * 1000)) * 100) : 0;
+      const st = mine && (m.id === lastMe || m.st === 'failed' || m.st === 'sched' || m.st === 'paused') ? ({ sending: '傳送中…', sent: '已傳送', delivered: '已送達', read: '已讀', failed: '傳送失敗 · 點擊重試', paused: '上次傳送中斷，未自動重送', sched: '定時 · ' + this.fmtT(m.at, true) }[m.st] || '') : '';
+      const bars = []; let h = m.id * 9301 + 49297; if (m.t === 'voice') for (let k = 0; k < 20; k++) { h = (h * 233 + 37) % 1000; bars.push({ h: 4 + (h % 15) }); }
+      const pl = s.play?.id === m.id;
       const hit = cq && (m.text || '').indexOf(cq) >= 0;
       items.push({ key: 'm' + m.id, sep: false, div: false, msg: true, id: 'm' + m.id, bg: mine ? T[5] : T[4], me: mine, them: !mine, row: 'brow ' + (mine ? 'me' : 'them') + (m.gone ? ' gone' : ''), cls: 'bub b-' + shape + ' p-' + pos + (mine ? ' me' : ' them') + (m.t !== 'text' ? ' rich' : '') + ((s.hl === m.id || hit) ? ' hl' : ''),
         bOp: mine ? 1 : op, font, showAv: !mine && (pos === 'last' || pos === 'single'), avSp: !mine && !(pos === 'last' || pos === 'single'), text: m.text || '', hasText: !!m.text && m.t === 'text', fwd: m.fwd ? '轉發自 ' + m.fwd : '', isFwd: !!m.fwd,
-        isImg: m.t === 'img', imgBg: (this.PHOTOS[m.img || 0] || this.PHOTOS[0])[1], cap: m.cap || (this.PHOTOS[m.img || 0] || this.PHOTOS[0])[0], isVoice: m.t === 'voice', dur: (m.dur || 1) + '″', bars, playing: pl > 0, pIc: pl > 0 ? this.IC.pause : this.IC.play, pPct: pl.toFixed(0) + '%', play: () => this.playVoice(m),
+        isImg: m.t === 'img', imgBg: (this.PHOTOS[m.img || 0] || this.PHOTOS[0])[1], cap: m.cap || (this.PHOTOS[m.img || 0] || this.PHOTOS[0])[0], isVoice: m.t === 'voice', dur: (m.dur || 1) + '″', bars, playing: pl, pIc: pl ? this.IC.pause : this.IC.play, playTime: pl ? s.play.dur + 's' : '0s', playLabel: pl ? '停止模擬播放' : '模擬播放語音', play: () => this.playVoice(m),
         isCard: m.t === 'card', cLoc: cd.k === 'loc', cMusic: cd.k === 'music', cContact: cd.k === 'contact', cFile: cd.k === 'file', cGift: cd.k === 'gift', cXfer: cd.k === 'xfer', cTrip: cd.k === 'trip', cBal: cd.k === 'bal', cCivic: cd.k === 'civic', cJob: cd.k === 'job',
         c1: cd.n || cd.p || '', c2: cd.d || cd.a || cd.sz || cd.when || cd.note || '', amt: cd.amt != null ? Number(cd.amt).toLocaleString('en-US') : '', no: cd.no || '', open: !!m.open, toggle: () => this.patchMsg(id, m.id, { open: !m.open }), cal: () => this.addToCal(m), goCt: () => cd.id && this.open(cd.id),
         hasQuote: !!m.quote, qWho: m.quote ? m.quote.who : '', qText: m.quote ? m.quote.text : '', st, hasSt: !!st, failed: m.st === 'failed', retry: () => m.st === 'failed' && this.retry(m.id), stIc: m.st === 'read' ? this.IC.checks : m.st === 'failed' ? this.IC.warn : m.st === 'sched' ? this.IC.clock : this.IC.check, fav: !!m.fav, q: !!m.q, time: this.fmtT(m.at, true),
         down: () => this.lpStart('msg', m), up: () => this.lpEnd() });
       prev = m;
-    });
-    const g = this.kbGet(), t = g.t, cur = Math.min(t.length, g.c), hits = cq ? msgs.filter((m) => (m.text || '').indexOf(cq) >= 0) : [];
+    }
+    const g = this.kbGet(), t = g.t, cur = Math.min(t.length, g.c);
+    if (!cq) this._hits = null;
+    else if (this._hits?.msgs !== msgs || this._hits.q !== cq)
+      this._hits = { msgs, q: cq, rows: msgs.filter(m => !m.gone && (m.text || '').includes(cq)) };
+    const hits = this._hits?.rows || [];
     const bgT = th.bg ? (this.THEMES.find((x) => x[0] === th.bg) || [])[3] : '';
-    return { name: ct[0], mark: a.mark, col: a.col, ink: a.ink, ring: a.ring, ident: ct[5], num: ct[4], items, typing: s.typing === id, typingAv: a, before: t.slice(0, cur), after: t.slice(cur), ph: c.block ? '已封鎖此聯絡人' : '輸入短信', hasText: !!t.trim(), noText: !t.trim(), caret: s.kb.on && !s.kb.native, native: !!s.kb.native, val: t,
+    return { name: ct[0], mark: a.mark, col: a.col, ink: a.ink, ring: a.ring, ident: ct[5], num: ct[4], subtitle: [ct[5],ct[4]].filter(Boolean).join(' · '), items, typing: s.typing === id && end === msgs.length,
+      older: start, newer: msgs.length - end, prevPage: () => this.pageChat(-1), nextPage: () => this.pageChat(1),
+      padT: s.sheet === 'csearch' || cq ? 128 : 84, scroll: () => this.onMessageScroll(), typingAv: a, before: t.slice(0, cur), after: t.slice(cur), ph: c.block ? '已封鎖此聯絡人' : '輸入短信', hasText: !!t.trim(), noText: !t.trim(), caret: s.kb.on && !s.kb.native, native: !!s.kb.native, val: t,
       quote: !!s.quote, qWho: s.quote ? s.quote.who : '', qText: s.quote ? s.quote.text : '', qX: () => this.setState({ quote: null }), back: () => this.back(), prof: () => this.setState({ sheet: 'profile' }), more: () => this.setState({ sheet: 'chatmore' }), att: () => this.setState({ sheet: s.sheet === 'att' ? '' : 'att', kb: Object.assign({}, s.kb, { on: false }) }),
-      focus: () => this.focusComposer(), send: () => this.send(), rec: () => this.setState({ sheet: 'voice' }), onNat: (e) => this.onNative(e), jump: !!s.divider, jumpGo: () => { this.setState({ divider: null }); this.scrollEnd(true); },
-      cq: s.cq, searching: s.sheet === 'csearch' || !!cq, hits: cq ? hits.length + ' 筆結果' : '輸入關鍵字', cqIn: (e) => this.setState({ cq: String((e && e.target && e.target.value) || '') }), cqX: () => this.setState({ cq: '', sheet: '' }), cqNext: () => { if (!hits.length) return; const i = hits.findIndex((m) => m.id === s.hl), nx = hits[(i + 1) % hits.length]; this.setState({ hl: nx.id }); this.scrollEnd(true, 'm' + nx.id); },
+      focus: () => this.focusComposer(), send: () => this.send(), rec: () => this.setState({ sheet: 'voice' }), onNat: (e) => this.onNative(e), jump: !!s.divider || !!s.reading || end < msgs.length, jumpGo: () => { this.setState({ divider: null }); this.scrollEnd(true); },
+      cq: s.cq, searching: s.sheet === 'csearch' || !!cq, hits: cq ? (s.hl && hits.some(m => m.id === s.hl) ? (hits.findIndex(m => m.id === s.hl) + 1) + '/' : '') + hits.length + ' 筆結果' : '輸入關鍵字', cqIn: (e) => this.setState({ hl: null, cq: String((e && e.target && e.target.value) || '') }), cqX: () => this.setState({ cq: '', sheet: '', hl: null }), cqNext: () => { if (!hits.length) return; const i = hits.findIndex((m) => m.id === s.hl), nx = hits[(i + 1) % hits.length]; this.setState({ hl: nx.id }); this.scrollEnd(true, 'm' + nx.id); },
       compB: s.kb.on && !s.kb.native ? this.kbHeight() + 8 : 14, jumpB: s.kb.on && !s.kb.native ? this.kbHeight() + 76 : 120, notNative: !s.kb.native, bgOv: bgT || 'none', hasBg: !!bgT, padB: s.kb.on && !s.kb.native ? this.kbHeight() + 96 : 104, block: c.block, star: c.star, schedN: '' };
   }
   kbHeight() { const sk = this.kbSkin(this.kbSkinId('msg')); return 46 + 4 * (sk.h + 10) + 14; }
   emptySheets() { const o = {}; ['row', 'msg', 'profile', 'settings', 'groups', 'theme', 'att', 'img', 'voice', 'loc', 'contact', 'music', 'gift', 'xfer', 'pay', 'trip', 'sched', 'fwd', 'chatmore', 'dates', 'newc'].forEach((k) => { o[k] = false; }); return Object.assign(o, { chatmoreActs: [], on: false, close: () => {}, R: {}, Mm: {}, P: {}, S: {}, G: {}, T: {}, A: [], I: [], V: {}, Lc: [], Ct: [], Mu: [], Gf: [], X: {}, Py: {}, Tr: {}, Sc: [], F: [], Dt: [], Nc: [] }); }
+  picker(out, rows, label) {
+    const sheet = this.state.sheet;
+    const prior = this._picker || {};
+    const q = label && prior.kind === sheet ? prior.q : '';
+    const term = q.trim().toLowerCase();
+    const list = !term ? rows : rows.filter(item => label(item).toLowerCase().includes(term));
+    const max = Math.max(0, Math.ceil(list.length / 18) - 1);
+    const i = prior.kind === sheet ? Math.min(prior.page, max) : 0;
+    const update = (page, text) => {
+      if (this.state.sheet !== sheet) return;
+      this._picker = { kind: sheet, page: Math.max(0, Math.min(max, page)), q: text };
+      this.setState({}, () => {
+        const box = document.querySelector('.sheet');
+        if (box) box.scrollTop = 0;
+      });
+    };
+    out.pages = rows.length > 18 || !!q;
+    out.pg = {
+      q, filter: !!label, first: i === 0, last: i === max,
+      label: list.length ? (i + 1) + ' / ' + (max + 1) + ' 頁 · ' + list.length + ' 筆' : '找不到聯絡人',
+      type: e => update(0, e.target.value || ''), prev: () => update(i - 1, q), next: () => update(i + 1, q)
+    };
+    return list.slice(i * 18, i * 18 + 18);
+  }
   sheetVals() {
-    const s = this.state, d = s.data, sh = s.sheet, id = s.cur, c = id ? d.convs[id] : null, close = () => this.setState({ sheet: '' }), cfg = d.cfg, I = this.IC;
+    const s = this.state, d = s.data, sh = s.sheet, id = s.cur, c = id ? d.convs[id] : null, close = () => { this.cancelRec(); this.setState({ sheet: '' }); }, cfg = d.cfg, I = this.IC;
     const o = this.emptySheets(); o.on = !!sh && sh !== 'csearch'; o.close = close; o[{ row: 'row', msg: 'msg', profile: 'profile', settings: 'settings', groups: 'groups', theme: 'theme', att: 'att', img: 'img', voice: 'voice', loc: 'loc', contact: 'contact', music: 'music', gift: 'gift', xfer: 'xfer', pay: 'pay', trip: 'trip', sched: 'sched', fwd: 'fwd', chatmore: 'chatmore', dates: 'dates', new: 'newc' }[sh] || 'none'] = true;
     { const rid = (sh === 'row' && s.arg && this.CT[s.arg]) ? s.arg : Object.keys(this.CT).find((k) => d.convs[k]), cc = d.convs[rid], ct = this.CT[rid]; o.R = { name: ct[0], a: this.av(rid), acts: [[cc.pin ? '取消置頂' : '置頂', I.pin, () => this.togConv(rid, 'pin')], [cc.unread ? '標為已讀' : '標為未讀', I.check, () => this.markRead(rid, !cc.unread)], [cc.star ? '取消特別關注' : '特別關注', I.star, () => this.togConv(rid, 'star', '特別關注')], [cc.mute ? '取消免打擾' : '免打擾', I.mute, () => this.togConv(rid, 'mute', '免打擾')], [cc.arch ? '移出封存' : '封存', this.GIC.archive, () => this.togConv(rid, 'arch', '封存')], [cc.block ? '解除封鎖' : '封鎖（移到垃圾短信）', I.block, () => this.togConv(rid, 'block', '封鎖')], ['刪除對話內容', I.trash, () => this.ask('刪除與「' + ct[0] + '」的全部短信？此動作無法復原。', () => this.delConv(rid), true)]].map((x) => ({ n: x[0], ic: x[1], go: x[2], red: x[1] === I.trash })),
       grps: d.groups.filter((g) => g.custom).map((g) => ({ n: g.n, on: String((cc.grp || []).indexOf(g.id) >= 0), go: () => this.grpAssign(rid, g.id) })), hasG: d.groups.some((g) => g.custom) }; }
@@ -1178,13 +1743,19 @@ class Component extends DCLogic {
       const ok = (k) => !!(k && d.convs[k] && this.CT[k]);
       const id = ok(s.cur) ? s.cur : ok('yan') ? 'yan' : (Object.keys(d.convs).find(ok) || ''), c = id ? d.convs[id] : { msgs: [], theme: {} };
       const ct = this.CT[id] || ['', '?', '#555', '#fff', '', '', '', ''], a = this.av(id, (c.theme || {}).frame), th = c.theme || {}, setT = (k, v) => this.updConv(id, (x) => ({ theme: Object.assign({}, x.theme, { [k]: v }) }));
-      o.P = { name: ct[0], num: ct[4], ident: ct[5], a, favs: c.msgs.filter((m) => m.fav).map((m) => ({ t: m.text || this.cardLine(m), time: this.fmtT(m.at, true), go: () => { this.setState({ sheet: '', hl: m.id }); this.scrollEnd(true, 'm' + m.id); } })), hasFav: c.msgs.some((m) => m.fav),
+      o.P = { name: ct[0], num: ct[4], ident: ct[5], a, favs: (sh === 'profile' ? this.picker(o, c.msgs.filter((m) => m.fav && !m.gone)) : []).map((m) => ({ t: m.text || this.cardLine(m), time: this.fmtT(m.at, true), go: () => { this.setState({ sheet: '', hl: m.id }); this.scrollEnd(true, 'm' + m.id); } })), hasFav: sh === 'profile' && c.msgs.some((m) => m.fav),
         acts: [[c.star ? '已特別關注' : '特別關注', I.star, () => this.togConv(id, 'star', '特別關注'), c.star], [c.mute ? '已免打擾' : '免打擾', I.mute, () => this.togConv(id, 'mute', '免打擾'), c.mute], ['聊天主題', I.palette, () => this.setState({ sheet: 'theme' }), false], ['搜尋紀錄', I.search, () => this.setState({ sheet: 'csearch' }), false], ['日期定位', I.cal, () => this.setState({ sheet: 'dates' }), false], [c.block ? '解除封鎖' : '封鎖', I.block, () => this.togConv(id, 'block', '封鎖'), c.block]].map((x) => ({ n: x[0], ic: x[1], go: x[2], on: String(!!x[3]) })),
         otp: id === 'otp', otpGo: () => { this.setState({ sheet: '' }); this.npcMsg('otp', '【WARMTH】驗證碼 ' + String(100000 + Math.floor(Math.random() * 899999)) + '，5 分鐘內有效。請勿提供給任何人。', true); } };
       o.T = { bubs: this.BUBS.map((b) => ({ n: b[1], on: String((th.bub || 'round') === b[0]), go: () => setT('bub', b[0]) })), ops: [0.3, 0.45, 0.55, 0.7, 0.85].map((v) => ({ n: Math.round(v * 100) + '%', on: String((th.op == null ? 0.55 : th.op) === v), go: () => setT('op', v) })), fonts: this.FONTS.map((f) => ({ n: f[1], on: String((th.font || '') === f[0]), go: () => setT('font', f[0]) })),
         bgs: [{ n: '跟隨全域', sw: 'repeating-linear-gradient(45deg,#2A2E44 0 4px,#1A1D30 4px 8px)', on: String(!th.bg), go: () => setT('bg', '') }].concat(this.THEMES.map((t) => ({ n: t[1], sw: t[3], on: String(th.bg === t[0]), go: () => setT('bg', t[0]) }))), frames: this.FRAMES.map((f) => ({ n: f[1], on: String((th.frame || 'none') === f[0]), go: () => setT('frame', f[0]) })), reset: () => this.updConv(id, { theme: {} }) };
-      const days = []; c.msgs.forEach((m) => { const k = new Date(m.at).toDateString(); if (!days.some((x) => x.k === k)) days.push({ k, n: this.fmtT(m.at, true).replace(/ \d\d:\d\d$/, '') || '今天', id: m.id }); });
-      o.Dt = days.reverse().map((x) => ({ n: x.n, go: () => { this.setState({ sheet: '', hl: x.id }); this.scrollEnd(true, 'm' + x.id); } }));
+      const days = [], seen = new Set();
+      if (sh === 'dates') for (const m of c.msgs) {
+        const k = new Date(m.at).toDateString();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        days.push({ k, n: this.fmtT(m.at, true).replace(/ \d\d:\d\d$/, '') || '今天', id: m.id });
+      }
+      o.Dt = (sh === 'dates' ? this.picker(o,days.reverse()) : []).map((x) => ({ n: x.n, go: () => { this.setState({ sheet: '', hl: x.id }); this.scrollEnd(true, 'm' + x.id); } }));
       o.chatmoreActs = [['聯絡人資料', I.card, () => this.setState({ sheet: 'profile' })], ['搜尋聊天紀錄', I.search, () => this.setState({ sheet: 'csearch' })], ['日期定位', I.cal, () => this.setState({ sheet: 'dates' })], ['聊天主題', I.palette, () => this.setState({ sheet: 'theme' })], ['清空聊天紀錄', I.trash, () => this.ask('清空與「' + ct[0] + '」的聊天紀錄？', () => this.delConv(id), true)]].map((x) => ({ n: x[0], ic: x[1], go: x[2], red: x[1] === I.trash }));
     }
     {
@@ -1195,15 +1766,22 @@ class Component extends DCLogic {
         lowSub: s.sys && s.sys.low ? '開啟中 · 短信也用省力畫面、少動畫' : '關閉中 · 打開後短信也會省力、少動畫',
         types: [['friend', '好友'], ['family', '家庭'], ['work', '工作'], ['svc', '服務'], ['gov', '官方'], ['ads', '廣告']].map((t) => ({ n: t[1], on: String(!!cfg.types[t[0]]), go: () => this.cfgSet('types', Object.assign({}, cfg.types, { [t[0]]: cfg.types[t[0]] ? 0 : 1 })) })),
         bg: tg('bg'), typing: tg('typing'), receipts: tg('receipts'), weak: tg('weak'), hc: tg('hc'), kbName: this.kbSkin(this.kbSkinId('msg')).n,
-        test: () => { const m = this.engineOnce(true); this.toastMsg(m ? '已模擬一則角色短信' : '目前沒有符合設定的角色可以傳訊'); }, wipe: () => this.ask('清除所有短信、分組與設定？此動作無法復原。', () => { try { this.ls().removeItem('warmth.msg'); } catch (e) {} this.setState({ data: this.seed(), confirm: null, sheet: '', view: 'list' }); this.toastMsg('已重設短信'); }, true) };
+        backup: () => this.exportCopy(),
+        test: () => { const m = this.engineOnce(true); this.toastMsg(m ? '已模擬一則角色短信' : '目前沒有符合設定的角色可以傳訊'); }, wipe: () => this.ask('清除所有短信、分組與設定？此動作無法復原。', () => { if (!this.canWrite()) return;
+          try { this.ls().removeItem('warmth.msg'); } catch (_) { this.toastMsg('無法重設短信，原有資料仍保留'); return; }
+          this._blocked = true;
+          this._dirty = false;
+          window.location.reload(); }, true) };
     }
     o.G = { list: d.groups.map((g, i) => ({ n: g.n, ic: this.GIC[g.ic] || this.GIC.heart, c: g.c || 'currentColor', custom: g.custom, std: !g.custom, hide: String(!g.hide), mute: String(!!g.mute), up: () => this.grpMove(i, -1), down: () => this.grpMove(i, 1), tHide: () => this.grpTog(i, 'hide'), tMute: () => this.grpTog(i, 'mute'), ren: (e) => this.grpRename(i, (e && e.target && e.target.value) || ''), del: () => this.grpDel(i), first: i === 0, last: i === d.groups.length - 1 })),
       name: s.gname, onName: (e) => this.setState({ gname: String((e && e.target && e.target.value) || '').slice(0, 8) }), ics: ['heart', 'star', 'moon', 'music', 'flower', 'brief', 'home', 'coin'].map((k) => ({ ic: this.GIC[k], on: String(s.gic === k), go: () => this.setState({ gic: k }) })), cols: ['#DDA1B7', '#9DAEDB', '#B9A5DD', '#8FE3C8', '#FFC46B', '#FF8A8A'].map((x) => ({ c: x, on: String(s.gc === x), go: () => this.setState({ gc: x }) })), make: () => this.grpNew() };
     o.A = this.ATT.map((x) => ({ n: x[1], ic: I[x[2]] || I.plus, go: () => this.attPick(x[0]) }));
     o.I = this.PHOTOS.map((p, i) => ({ n: p[0], bg: p[1], go: () => this.sendImg(i) }));
-    o.V = { rec: !!s.rec, secs: s.rec ? Math.max(0, Math.round((s.now - s.rec) / 1000)) + '″' : '按住開始錄音', down: () => this.recDown(), up: () => this.recUp() };
+    o.V = { rec: !!s.rec, secs: s.rec ? (s.recSeconds || 0) + '″' : '按住開始錄音',
+      down: e => this.recDown(e), up: e => this.recUp(e), cancel: e => this.cancelRec(e),
+      key: e => this.recKey(e,true), release: e => this.recKey(e,false), blur: () => this.cancelRec() };
     { const sv = this._sv, L = this.PLACES.slice(); if (sv && sv.dist) { const D = { core: '霓虹中心', alley: '舊巷市集', port: '星港', academy: '瀾核', green: '地下灰線', sea: '海堤' }[sv.dist]; if (D) L.unshift([D, '我在這裡（新霓市存檔）']); } o.Lc = L.map((p) => ({ n: p[1], d: p[0], go: () => this.sendCard({ k: 'loc', d: p[0], p: p[1] }) })); }
-    o.Ct = Object.keys(this.CT).filter((k) => this.CT[k][7] === 'npc' && k !== id).map((k) => ({ n: this.CT[k][0], a: this.av(k), go: () => this.sendCard({ k: 'contact', n: this.CT[k][0], a: this.CT[k][4], id: k }) }));
+    if (sh === 'contact') o.Ct = this.picker(o, Object.keys(this.CT).filter((k) => this.CT[k][7] === 'npc' && k !== id), k => this.CT[k][0] + this.CT[k][4]).map((k) => ({ n: this.CT[k][0], a: this.av(k), go: () => this.sendCard({ k: 'contact', n: this.CT[k][0], a: this.CT[k][4], id: k }) }));
     { const np = sh === 'music' ? this.npRec() : null, t = np ? String(np.t).slice(0, 40) : '', a = np ? String(np.a || '').slice(0, 40) : '';
       o.Mu = np ? [{ n: t, d: (np.playing ? '正在聽' : '最近聽的') + (a ? ' · ' + a : ''), go: () => this.sendCard({ k: 'music', n: t, a }) }] : [];
       o.noMu = !np; }
@@ -1212,8 +1790,8 @@ class Component extends DCLogic {
     { const pa = sh === 'pay' && s.arg && s.arg.amt != null ? s.arg : { kind: 'gift', amt: 0, n: '', note: '' }; o.Py = { kind: pa.kind === 'gift' ? '贈送禮物' : '虹幣轉帳', n: pa.n, amt: pa.amt.toLocaleString('en-US'), to: this.CT[s.cur] ? this.CT[s.cur][0] : '', note: pa.note || '', hasNote: !!pa.note, bal: this.coins().toLocaleString('en-US'), after: (this.coins() - pa.amt).toLocaleString('en-US'), short: this.coins() < pa.amt, ok: () => this.payOk(), no: close }; }
     o.Tr = { t: s.tripT, onT: (e) => this.setState({ tripT: String((e && e.target && e.target.value) || '').slice(0, 16) }), ws: ['明天 19:00', '週六 14:00', '下週一 10:00'].map((n, i) => ({ n, on: String(s.tripW === i), go: () => this.setState({ tripW: i }) })), make: () => this.tripMake() };
     o.Sc = ['5 分鐘後', '1 小時後', '明早 08:00'].map((n, i) => ({ n, go: () => this.schedSend(i) }));
-    o.F = Object.keys(this.CT).filter((k) => !d.convs[k].block && this.CT[k][6] !== 'spam').map((k) => ({ n: this.CT[k][0], a: this.av(k), go: () => this.forward(k) }));
-    o.Nc = Object.keys(this.CT).filter((k) => this.CT[k][6] !== 'spam').map((k) => ({ n: this.CT[k][0], d: this.CT[k][5], a: this.av(k), go: () => this.open(k) }));
+    if (sh === 'fwd') o.F = this.picker(o, Object.keys(this.CT).filter((k) => !d.convs[k].block && this.CT[k][6] !== 'spam'), k => this.CT[k][0] + this.CT[k][4]).map((k) => ({ n: this.CT[k][0], a: this.av(k), go: () => this.forward(k) }));
+    if (sh === 'new') o.Nc = this.picker(o, Object.keys(this.CT).filter((k) => this.CT[k][6] !== 'spam'), k => this.CT[k][0] + this.CT[k][4]).map((k) => ({ n: this.CT[k][0], d: this.CT[k][5], a: this.av(k), go: () => this.open(k) }));
     return o;
   }
 }

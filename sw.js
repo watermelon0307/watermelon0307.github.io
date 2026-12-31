@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11048-touch";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11051-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -742,7 +742,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11048-touch";
+const STARTUP_VERSION = "2026-12-31-v11051-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -863,7 +863,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102969,"b80d1392e405e2a619fc623965e111d380f005ed4cac6d5dd331317b4c841943"];
+const ENTRY_DOCUMENT = ["index.html",102970,"0f325e9a0df5c6efdf0a282c170c14de2446ffb5e200c9c414d00a7a95664ac8"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -944,7 +944,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3605058,"4d5ff25703b0b3b694c991165d344131f68d3d68ac8291f96dd5b3ef4a599e37"],
+  ["index.app.js",3622999,"47b6e11b24631a2ab80e10f5c7144577046ca86e443de8ee1921357dc7a59888"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",398341,"4c09e43d9c8c7781fa95a74ec9e5f44065bab4798b38cc483fc759b2513e684e"],
   ["os/Main.dc.html",483250,"5a33ee0a5f72b7517271b45d2211233cdcd916dcca152532f63321686af2ecf0"],
@@ -964,7 +964,7 @@ const PATCH_FILES = [
   ["os/chat-styles.js",120285,"63c5d5b4e66086bbab2b8f1d6b1a5d07440a83d02792faafe85bc3921668ad39"],
   ["os/mcp.js",105637,"4a6df08840d970137bf01c5332121a584c8585667ed2b5cef44dfc5bb680e9c6"],
   ["warmth-os.css",82230,"47d52959ee60129d840ecf230ade05972929f371dd131badd217048923b102ab"],
-  ["os/vecmem.js",98651,"619e3be76b602fb58bdbadd84709f63458036698f64e2afc3f00e13a2b590963"],
+  ["os/vecmem.js",99391,"226242262aeabf9dfd1fde90dfb007c28595fe145272a00a8a1e4b086cf9174b"],
   ["os/home-boards.js",132920,"770d3bd9adc2d42365a0639a4a00555210dc659218a31104dc1f6729ca55d8b8"],
   ["os/home-boards.css",56128,"5e88eba258f91dedeb98fc0b6ccd8a62bea110c2742a3e8676c1e5222a984ebb"],
   ["os/chat-styles.css",94268,"b4e8ba909f9990da1f06ad4bb1820a13e7bf4bf2718a80fc28b4778846db9e24"],
@@ -1105,7 +1105,7 @@ const PATCH_FILES = [
   ["os/wall-lib.js",4054,"9115beb826a11eb0d79f16944fba2ceb98cc5c2994891d994aedef8d429569ba"],
   ["os/warmth-agent.js",58015,"f994d5260570392d31c11e7fd87d186041e54d2d6658fb7d15746a7d9432ee54"],
   ["os/weather-bottle/home-widget.js",13075,"319f1c40f13894e63f67ebf38d1a6794bf0dc7e6837abc0f920ce3ec86a5112a"],
-  ["os/world-engine.js",13350,"c5a333fd03138fb6716e42ab3c93a360a9fc7a13c4b267e96bd2d08255feef71"],
+  ["os/world-engine.js",15688,"82ae9d7dcad97667aa958f51828ae6c4c012ad538e1876ace6448b1b08ef34cd"],
   ["vendor/fflate/fflate.umd.js",32665,"c3b34f2e9f5e74d4d7d64e01cac7a0c01954c6c406414d42185c7b53d6875ddf"],
   ["yw-chapters.js",30886,"45f8d5acbae65cbb45933b620092d086195ddc7e6cc25c775281bcaa41c73593"],
   ["yw-clip.js",17482,"8ac83073e19205c23f3c8554ad7e57a1201336a6d12c78ad6c5a6359be2a111a"],

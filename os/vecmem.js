@@ -439,7 +439,7 @@
     if (!m) return null;
     const meta = m.meta == null ? {} : jp(m.meta,null);
     if (!meta || typeof meta!=='object' || Array.isArray(meta)) return null;
-    if (meta.recalled || meta.error || meta.noMem || meta.forgot) return null;   // 「不納入記憶」的訊息不建索引
+    if (meta.recalled || meta.hidden || meta.rejected || meta.error || meta.noMem || meta.forgot) return null;   // 「不納入記憶」的訊息不建索引
     if (meta.visit != null) return null;   // 串門（角色之間聊天）的句子不建索引：不是跟你聊的，想起來會搞混是誰說的
     var k = m.kind || 'text';
     if (k !== 'text' && k !== 'voice' && k !== 'action') return null;
@@ -799,7 +799,7 @@
     let available=memoryBudget();
     for (const m of cachedCharacters.values()) available-=m?.bytes||0;
     if (available<2*1024*1024) return false;
-    const job={cid,signal,available,stop:()=>releasePreview(job)};
+    const job={cid,conversation,signal,available,stop:()=>releasePreview(job)};
     standby=job;
     signal.addEventListener('abort',job.stop,{once:true});
     try {
@@ -920,18 +920,26 @@
       }).catch(e=>{throw failure||e||new Error('記憶索引讀取中斷');});
       if (!sameAccount(session)) throw new Error('索引所屬帳號已切換');
     } while (more);
+    // An empty, *completed* range read is useful too. Do not promote
+    // opening failures, cancellations or a partial preview to a cache hit.
+    if (job && standby===job && !map.size)job.emptyUntil=now()+15000;
     return map;
   }
   function load(cid,job) {
     if (!job) {
-      if (standby?.cid===cid) releasePreview(standby,true);
+      if (standby?.cid===cid) {
+        const view=standby;
+        const fresh=!view.emptyUntil || now()<view.emptyUntil;
+        releasePreview(view,fresh && previewAllowed(view.signal) &&
+          convOwner(view.conversation)===cid && !HOLD[cid] && allowed(cid));
+      }
       touch(cid);
     }
     if (CACHE[cid]) return CACHE[cid];
     const pool=CACHE, session=APP;
     const promise=pool[cid]=readIndex(cid,session,job).then(map=>{
-      if (job && !job.claimed && (!map.size || !sameAccount(session) ||
-          pausePreview(job,map.bytes) || HOLD[cid] || !allowed(cid))) releasePreview(job);
+      if (job && !job.claimed && ((!map.size && !job.emptyUntil) || !sameAccount(session) ||
+          pausePreview(job,map.bytes) || HOLD[cid] || !allowed(cid) || convOwner(job.conversation)!==cid))releasePreview(job);
       if (pool===CACHE && pool[cid]===promise) {
         // A slow page must not promote itself over a later request.
         cachedCharacters.set(cid,map);
@@ -1108,9 +1116,11 @@
   /* ================= 新訊息自動建索引（頁內後端的事件） ================= */
   var queue = Object.create(null), qT = null;
   function convOwner(convId) {
-    var c = q1('SELECT type, members FROM conversations WHERE id = ?', convId);
-    if (!c || c.type !== 'direct') return null;
-    var mm = jp(c.members, []); return Array.isArray(mm) && mm[0] ? String(mm[0]) : null;
+    const c=q1('SELECT type,members,settings FROM conversations WHERE id = ?',convId);
+    if (!c || c.type!=='direct')return null;
+    const settings=jp(c.settings,null),members=jp(c.members,null);
+    if (!settings || typeof settings!=='object' || Array.isArray(settings) || settings.noRecall===true)return null;
+    return Array.isArray(members) && members.length===1 && typeof members[0]==='string' ? members[0] : null;
   }
   // 這段對話算在哪幾位角色身上：一對一＝那一位；群聊＝群裡的每一位（每位只收自己和你說的話）
   function convOwners(convId) {

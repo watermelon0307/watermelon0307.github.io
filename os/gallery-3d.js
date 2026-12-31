@@ -19,6 +19,13 @@ const reduceNow = () => { let a = false; try { a = (JSON.parse(localStorage.getI
 let REDUCE = reduceNow();   // 系統的「減少動態效果」或美術館設定裡的開關；每次進館重讀
 const C = (h) => new T.Color(h);
 let R = null, ctx = null;
+let studioLight = null;
+function releaseLight() {
+  if (!studioLight) return;
+  const old = studioLight;
+  studioLight=null;
+  old.target.dispose();
+}
 
 // ---------- 畫質／效能模式（PART 15）：高畫質、標準、節能、靜態＋自動調節；和共用引擎的 W3D.quality 對齊 ----------
 //   高畫質＝W3D 'high'、像素比 2、不限幀率；標準＝'mid'、1.5；節能＝'low'、像素比 1、24fps、關掉次要光學效果；
@@ -44,11 +51,12 @@ const evt = (type, i) => { try { window.dispatchEvent(new CustomEvent('ig3d-evt'
 // 釋放一棵場景樹：幾何、材質、材質上的貼圖
 function disposeTree(root) {
   root.traverse(o => {
+    if (o.isLight && o.shadow) o.shadow.dispose?.();
     if (o.geometry && o.geometry.dispose && !(o.geometry.userData && o.geometry.userData.w3dKeep)) o.geometry.dispose();
     const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
     ms.forEach(m => {
       if (!m || (m.userData && m.userData.w3dKeep)) return;
-      for (const k in m) { const v = m[k]; if (v && v.isTexture && !(v.userData && v.userData.w3dKeep)) { try { v.dispose(); } catch (e) { /* 略過 */ } } }
+      for (const k in m) { const v = m[k]; if (v && v.isTexture && v !== studioLight?.target.texture && !v.userData?.w3dEnv && !v.userData?.w3dKeep) { try { v.dispose(); } catch (e) { /* 略過 */ } } }
       if (m.dispose) m.dispose();
     });
   });
@@ -71,6 +79,12 @@ function renderer() {
 
 // 用一個小場景烘出環境光（水晶與黑曜石的反光都靠它）
 function envMap(r, top, bottom, warm) {
+  // Only scene lighting is shared. No role settings, geometry or snapshots
+  // enter this one-entry cache. Dispose the full target, not just its texture.
+  const size=perf.mode==='eco' || (perf.mode==='auto' && window.W3D?.Q?.tier==='low') ? 128 : 256;
+  const key=[top,bottom,warm,size].join('/');
+  if (studioLight?.renderer===r && studioLight.key===key) return studioLight.target.texture;
+  releaseLight();
   const pm = new T.PMREMGenerator(r), sc = new T.Scene();
   sc.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.ShaderMaterial({
     side: T.BackSide, uniforms: { a: { value: C(top) }, b: { value: C(bottom) } },
@@ -79,9 +93,14 @@ function envMap(r, top, bottom, warm) {
   })));
   const panel = (col, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: C(col), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); };
   panel('#FFFFFF', 0, 7, -3, 5, 2.4); panel(warm, -7, 2, 3, 3, 4); panel('#9DB8E8', 6, 1, 4, 2, 5);
-  const tex = pm.fromScene(sc, 0.03).texture; pm.dispose();
-  sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-  return tex;
+  try {
+    const target = pm.fromScene(sc, 0.03, 0.1, 100, {size});
+    studioLight={key,renderer:r,target};
+    return target.texture;
+  } finally {
+    pm.dispose();
+    disposeTree(sc);
+  }
 }
 function rng(seed) { let s = seed >>> 0 || 7; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
 function fib(n, i) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.399963; return new T.Vector3(Math.cos(th) * r, y, Math.sin(th) * r); }
@@ -109,12 +128,31 @@ const HALLS = {
   conservatory: { env: ['#F4DDBA', '#192522', '#D9C3A0'] }
 };
 
-const PR0 = () => Math.min(PM[perf.mode].pr, window.devicePixelRatio || 1);
+function drawBudget() {
+  const quality=window.W3D?.Q, auto=perf.mode==='auto';
+  // Respect an explicit setting. Auto shares W3D's existing device assessment.
+  // Software GL can saturate even a single 1x canvas before input is dispatched.
+  const soft=auto && !!window.W3D?.gpu?.soft && quality?.tier==='low';
+  const px=auto ? (soft ? .75 : quality?.pixelRatio || 2) : PM[perf.mode].pr;
+  return {
+    pr:Math.min(px, window.devicePixelRatio || 1),
+    shadows:auto ? quality?.shadows!==false : perf.mode!=='eco',
+    transmission:auto ? quality?.transmissionScale || 1 : perf.mode==='eco' ? .5 : 1,
+    fps:soft ? 24 : PM[perf.mode].fps,
+    level:soft ? 1 : PM[perf.mode].deg
+  };
+}
 function mount(el, hall, snap, opts, cb) {
-  unmount(); REDUCE = reduceNow();
+  retire(true);
+  REDUCE = reduceNow();
   const r = renderer(); if (!r) return false;
   // 每次進館都從裝置的像素比開始（上一館可能因為效能自動降過）
-  if (r.getPixelRatio() !== PR0()) r.setPixelRatio(PR0());
+  const budget=drawBudget();
+  perf.lvl=budget.level;
+  perf.fps=0;
+  if (r.getPixelRatio() !== budget.pr) r.setPixelRatio(budget.pr);
+  r.shadowMap.enabled=budget.shadows;
+  r.transmissionResolutionScale=budget.transmission;
   opts = Object.assign({ day: false, material: 0 }, opts || {});
   cb = cb || {};
   const H = HALLS[hall] || HALLS.midnight;
@@ -236,29 +274,77 @@ function mount(el, hall, snap, opts, cb) {
     const h0 = ray.intersectObjects(list, false)[0];
     return h0 ? h0.object.userData.idx : -1;
   }
-  const dom = r.domElement; dom.style.touchAction = 'none';
+  const dom = r.domElement;
+  dom.style.touchAction = 'none';
+  // A static snapshot may have hidden this same canvas on its previous mount.
+  dom.style.visibility = '';
+  // The renderer owns one canvas across mounts. Only the current hall may
+  // keep handlers on it; removed nodes can be reinserted during a switch.
+  const handlers = [];
+  function listen(type, fn, options) {
+    handlers.push([type, fn]);
+    dom.addEventListener(type, fn, options);
+  }
+  function cancelDrag(e) {
+    clearTimeout(longT);
+    const d=drag;
+    drag=null;
+    if (d?.layer != null && items[d.layer]) items[d.layer].hold=null;
+    if (d) mod?.up?.(d,e,true);
+  }
+  function cancelGesture(e) {
+    if (e && !ptrs.has(e.pointerId)) return;
+    const ids=[...ptrs.keys()];
+    ptrs.clear();
+    pinch0=0;
+    pinchAcc=1;
+    pinchDone=false;
+    cancelDrag(e);
+    for (const id of ids) {
+      try { if (dom.hasPointerCapture?.(id)) dom.releasePointerCapture(id); } catch {}
+    }
+  }
   const ptrs = new Map(); let drag = null, pinch0 = 0, longT = null, pinchAcc = 1, pinchDist0 = 0, pinchDone = false;
-  dom.addEventListener('pointerdown', (e) => {
+  listen('pointerdown', (e) => {
+    if (!canInteract() || ptrs.size >= 2 || ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { dom.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); pinchAcc = 1; pinchDist0 = state.dist; pinchDone = false; if (mod && mod.up && drag) mod.up(drag, e, true); drag = null; clearTimeout(longT); return; }
+    if (ptrs.size === 2) {
+      const [a,b]=ptrs.values();
+      pinch0=Math.hypot(a.x - b.x, a.y - b.y);
+      pinchAcc=1;
+      pinchDist0=state.dist;
+      pinchDone=false;
+      cancelDrag(e);
+      return;
+    }
     drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false };
     if (mod && mod.down) mod.down(drag, e);
     // 黑色雕塑「重組」沙盒：按住一層可以拖到別處，放開後依高度換順序，其餘平滑復原（磁力回歸）；只改排列，不改數值
-    if (hall === 'sculpture' && state.mode === 'shuffle') { const li = hit(e.clientX, e.clientY); if (li >= 0) { drag.layer = li; items[li].hold = { x: 0, y: 0 }; clearTimeout(longT); evt('tap', li); } }
-    const i = hit(e.clientX, e.clientY);
+    const i=hit(e.clientX,e.clientY);
+    if (hall==='sculpture' && state.mode==='shuffle' && i>=0) {
+      drag.layer=i;
+      items[i].hold={x:0,y:0};
+      clearTimeout(longT);
+      evt('tap',i);
+      return;
+    }
     if (i >= 0 || (mod && mod.long)) longT = setTimeout(() => {
-      if (!drag || drag.moved) return;
+      if (!canInteract() || !drag || drag.moved) return;
       drag.long = true;
       if (mod && mod.long) mod.long(i, drag); else { state.iso = state.iso === i ? -1 : i; cb.iso && cb.iso(state.iso); }
       evt('long', i);
     }, 520);
   });
-  dom.addEventListener('pointermove', (e) => {
+  listen('pointermove', (e) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 2 && pinch0) {
-      const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / pinch0; pinch0 = d;
+      const [a, b] = ptrs.values();
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 1) return;
+      const k = d / pinch0;
+      pinch0 = d;
       if (mod && mod.pinch && mod.pinch(k)) return;
       // 雙指：一般是縮放；累積拉開／捏合超過門檻才算解構／聚合（縮放不再和解構同時發生）
       pinchAcc *= k;
@@ -296,9 +382,26 @@ function mount(el, hall, snap, opts, cb) {
       const i = hit(e.clientX, e.clientY); if (i >= 0) { state.pulse[i] = 1; evt('tap', i); cb.pick && cb.pick(i); } else if (state.iso >= 0) { state.iso = -1; cb.iso && cb.iso(-1); }
     }
   };
-  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
-  dom.addEventListener('wheel', (e) => { e.preventDefault(); state.dist = Math.max(DMIN, Math.min(DMAX, state.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
-  const ro = new ResizeObserver(() => { const W2 = el.clientWidth, H2 = el.clientHeight; if (!W2 || !H2) return; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); if (mod && mod.resize) mod.resize(W2, H2); });
+  listen('pointerup', up);
+  listen('pointercancel', cancelGesture);
+  listen('lostpointercapture', cancelGesture);
+  listen('wheel',e=>{
+    if (!canInteract()) return;
+    e.preventDefault();
+    state.dist=Math.max(DMIN,Math.min(DMAX,state.dist*(1+e.deltaY*.001)));
+  },{passive:false});
+  let width=w,height=h;
+  const ro = new ResizeObserver(() => {
+    if (!alive) return;
+    const x=el.clientWidth,y=el.clientHeight;
+    if (!x || !y || (x===width && y===height)) return;
+    width=x;
+    height=y;
+    r.setSize(x,y,false);
+    cam.aspect=x/y;
+    cam.updateProjectionMatrix();
+    mod?.resize?.(x,y);
+  });
   ro.observe(el);
 
   function setMode(m) {
@@ -316,29 +419,60 @@ function mount(el, hall, snap, opts, cb) {
   // ---------- 動畫 ----------
   let raf=null, launch=null, alive=true, elapsed=0, lastTick=null;
   const tmp = new T.Vector3(), proj = new T.Vector3();
-  // 依實際幀率自動降級：先降像素比（2 → 1.5 → 1.25 → 1），還是太慢就請該館的模組關掉次要效果
-  const pw = { n: 0, t: 0, warm: 0, lvl: 0, ema: 0 };
+  // Measure visible frame intervals. Paused time is excluded by sync().
+  const pw={n:0,t:0,warm:0,slow:0,fn:0,ft:0};
+  function reduceEffects(level) {
+    if (!mod?.degrade || level<=perf.lvl) return;
+    mod.degrade(level);
+    perf.lvl=level;
+  }
+  function downsize(np) {
+    const pr=r.getPixelRatio();
+    if (np>=pr) return;
+    r.setPixelRatio(np);
+    const seen=new Set();
+    scene.traverse(o => {
+      const u=o.material?.uniforms?.uSize;
+      if (u && !seen.has(u)) {
+        seen.add(u);
+        u.value*=np/pr;
+      }
+    });
+    mod?.resize?.(width,height);
+  }
   function watchPerf(raw) {
-    pw.fn = (pw.fn || 0) + 1; pw.ft = (pw.ft || 0) + raw;
-    if (pw.ft >= 1) { perf.fps = Math.round(pw.fn / pw.ft); pw.fn = 0; pw.ft = 0; }
-    if (perf.mode !== 'auto') return;
-    pw.warm += raw; if (pw.warm < 2.5) return;
-    pw.n++; pw.t += raw; if (pw.t < 2) return;
-    const f = pw.n / pw.t; pw.n = 0; pw.t = 0;
-    if (f >= 45) return;
-    const pr = r.getPixelRatio();
-    if (pr > 1.01) {
-      const np = Math.max(1, pr > 1.6 ? 1.5 : pr > 1.3 ? 1.25 : 1); r.setPixelRatio(np);
-      // 點粒子的大小是以畫素計，跟著像素比一起縮
-      scene.traverse(o => { const u = o.material && o.material.uniforms; if (u && u.uSize) u.uSize.value *= np / pr; });
-      if (mod && mod.resize) mod.resize(el.clientWidth, el.clientHeight);
+    if (!raw) return;
+    pw.fn++;
+    pw.ft+=raw;
+    if (pw.ft>=1) {
+      perf.fps=Math.round(pw.fn/pw.ft);
+      pw.fn=pw.ft=0;
+    }
+    if (perf.mode!=='auto') return;
+    pw.slow=raw>.18 ? pw.slow+1 : 0;
+    if (pw.slow>=3) {
+      // A single shader compile or resume is not sustained overload.
+      downsize(.625);
+      reduceEffects(2);
+      pw.slow=pw.t=pw.n=0;
       return;
     }
-    if (f < 32 && mod && mod.degrade && pw.lvl < 2) { pw.lvl++; perf.lvl = pw.lvl; mod.degrade(pw.lvl); }
+    pw.warm+=raw;
+    if (pw.warm<2.5) return;
+    pw.n++;
+    pw.t+=raw;
+    if (pw.t<2 || pw.n<4) return;
+    const f=pw.n/pw.t, target=budget.fps||60;
+    pw.n=pw.t=0;
+    if (f>=target*.75) return;
+    const pr=r.getPixelRatio();
+    if (pr>1.01) return downsize(pr>1.6 ? 1.5 : pr>1.3 ? 1.25 : 1);
+    if (f<target*.54 && perf.lvl<2) reduceEffects(perf.lvl+1);
+    else if (f<14) downsize(.75);
   }
   let lastDraw=0, paused=true, frozenImg=null, freezeTimer=0, manual=false;
-  let compiled=false, active=false, firstPaint=true;
-  const capMs = PM[perf.mode].fps ? 1000 / PM[perf.mode].fps - 2 : 0;
+  let compiled=false, compiling=false, active=false, firstPaint=true;
+  const capMs=budget.fps ? 1000/budget.fps-2 : 0;
   function schedule() {
     if (alive && !paused && raf===null) raf=requestAnimationFrame(frame);
   }
@@ -351,7 +485,7 @@ function mount(el, hall, snap, opts, cb) {
     lastTick=now;
     elapsed+=raw;
     const dt = Math.min(0.05, raw), t = elapsed, A = ax();
-    watchPerf(Math.min(raw, 0.5));
+    watchPerf(raw);
     const speed = state.freeze ? 0 : (0.25 + A.aro * 1.4) * (REDUCE ? 0.2 : 1);
     { const sk = mod && mod.spin ? mod.spin() : 1; if (!drag && state.auto) { state.ry += (0.0016 * 60 * dt + state.vy) * speed * sk; state.vy *= Math.pow(0.95, dt * 60); } }
     world.rotation.set(state.rx, state.ry, 0);
@@ -407,12 +541,26 @@ function mount(el, hall, snap, opts, cb) {
   // tab over another app or finishing compilation cannot start a second
   // loop or override an explicit pause. Keep time on the visible scene.
   const sheet=document.getElementById('igsheet');
+  function canInteract() {
+    return alive && active && !manual && !frozenImg &&
+      (!sheet || sheet.hidden || !sheet.hasAttribute('data-ig-opaque'));
+  }
   function sync() {
-    const blocked=sheet && !sheet.hidden && sheet.hasAttribute('data-ig-opaque');
-    const run=alive && compiled && active && !manual && !blocked && !frozenImg;
+    const shown=canInteract();
+    if (!shown) {
+      if (ptrs.size) cancelGesture();
+      if (launch!==null) cancelAnimationFrame(launch);
+      launch=null;
+    } else if (!compiled && !compiling && launch===null) {
+      // A newer selection in this frame cancels this scene before submitting
+      // any shader work. A hidden tab or opaque sheet cannot start a compile.
+      launch=requestAnimationFrame(prepare);
+    }
+    const run=shown && compiled;
     if (run===!paused) return;
     paused=!run;
     lastTick=null;
+    pw.slow=pw.fn=pw.ft=pw.t=pw.n=0;
     if (run) { schedule(); return; }
     if (raf!==null) cancelAnimationFrame(raf);
     raf=null;
@@ -454,12 +602,23 @@ function mount(el, hall, snap, opts, cb) {
   const go=()=>{
     launch=null;
     if (!alive || compiled) return;
+    compiling=false;
     compiled=true;
-    if (PM[perf.mode].deg && mod?.degrade) mod.degrade(PM[perf.mode].deg);
+    if (budget.level) mod?.degrade?.(budget.level);
     sync();
   };
-  let par = false; try { par = !!(r.extensions && r.extensions.has('KHR_parallel_shader_compile')); } catch (e) { par = false; }
-  try { if (par && r.compileAsync) r.compileAsync(scene, cam).then(go,go); else launch=requestAnimationFrame(go); } catch (e) { go(); }
+  function prepare() {
+    launch=null;
+    if (!alive || compiling || compiled) return;
+    compiling=true;
+    try {
+      if (r.compileAsync && r.extensions?.has('KHR_parallel_shader_compile')) {
+        r.compileAsync(scene,cam).then(go,go);
+        return;
+      }
+    } catch { /* first draw compiles as needed */ }
+    go();
+  }
 
   ctx = {
     hall, snap, state, r, scene, cam, world, items, lights: { key, rim, amb, spot }, dust, env, el, mod,
@@ -476,39 +635,71 @@ function mount(el, hall, snap, opts, cb) {
     stoneName() { return STONES[state.matIdx % STONES.length].name; },
     // 匯出／收藏縮圖：一律用像素比 1 畫成剛好 W2×H2（手機的像素比是 2～3，不能沿用，否則只拿到左上角一塊）
     // o.canvas：回傳一張 2D 畫布（同步、可直接 drawImage）；否則回傳 PNG data URL
-    capture(W2, H2, o) {
-      o = o || {};
-      const ow = el.clientWidth || W2, oh = el.clientHeight || H2, pr = r.getPixelRatio();
-      r.setPixelRatio(1);
-      r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix();
-      const restore0 = mod && mod.captureFrame ? mod.captureFrame(W2, H2, o) : null;
-      // 攝影模式：焦距（視角）、曝光、作品上下位置；透明背景只留作品本身（黑色雕塑、午夜序曲）
-      const cs = { fov: cam.fov, exp: r.toneMappingExposure, vo: cam.view ? Object.assign({}, cam.view) : null }, hid = [];
-      if (o.fov) { cam.fov = o.fov; cam.updateProjectionMatrix(); }
-      if (o.exposure) r.toneMappingExposure = o.exposure;
-      if (o.oy) { cam.setViewOffset(W2, H2, 0, -o.oy * H2, W2, H2); }
-      if (o.transparent && (hall === 'midnight' || hall === 'sculpture')) scene.children.forEach(ch => { if (ch !== world && !ch.isLight && ch.visible) { ch.visible = false; hid.push(ch); } });
-      const restore = () => { if (restore0) restore0(); cam.fov = cs.fov; cam.clearViewOffset(); r.toneMappingExposure = cs.exp; hid.forEach(ch => { ch.visible = true; }); cam.updateProjectionMatrix(); };
-      // 粒子以畫素計：依輸出高度等比放大，和畫面上看到的一樣
-      const pk = H2 / Math.max(1, oh * pr), sized = [];
-      scene.traverse(q => { const u = q.material && q.material.uniforms; if (u && u.uSize) { sized.push([u.uSize, u.uSize.value]); u.uSize.value *= pk; } });
-      if (mod && mod.pre) mod.pre(true);
-      r.render(scene, cam);
-      let out;
-      if (o.canvas) { out = document.createElement('canvas'); out.width = W2; out.height = H2; out.getContext('2d').drawImage(r.domElement, 0, 0, W2, H2); }
-      else out = r.domElement.toDataURL('image/png');
-      sized.forEach(([u, v]) => { u.value = v; });
-      if (restore) restore();
-      r.setPixelRatio(pr); r.setSize(ow, oh, false); cam.aspect = ow / oh; cam.updateProjectionMatrix();
-      if (mod && mod.resize) mod.resize(ow, oh);
-      if (mod && mod.pre) mod.pre(true);
-      r.render(scene, cam);
-      return out;
+    capture(W2,H2,o={}) {
+      if (!alive) return null;
+      o=o||{};
+      const ow=el.clientWidth||width, oh=el.clientHeight||height, pr=r.getPixelRatio();
+      const fov=cam.fov, aspect=cam.aspect, view=cam.view && {...cam.view};
+      const exposure=r.toneMappingExposure, hidden=[], sized=new Map();
+      let restore;
+      try {
+        r.setPixelRatio(1);
+        r.setSize(W2,H2,false);
+        cam.aspect=W2/H2;
+        cam.updateProjectionMatrix();
+        restore=mod?.captureFrame?.(W2,H2,o);
+        if (o.fov) { cam.fov=o.fov; cam.updateProjectionMatrix(); }
+        if (o.exposure) r.toneMappingExposure=o.exposure;
+        if (o.oy) cam.setViewOffset(W2,H2,0,-o.oy*H2,W2,H2);
+        if (o.transparent && (hall==='midnight'||hall==='sculpture')) {
+          for (const ch of scene.children) if (ch!==world && !ch.isLight && ch.visible) {
+            ch.visible=false;
+            hidden.push(ch);
+          }
+        }
+        const pk=H2/Math.max(1,oh*pr);
+        scene.traverse(q=>{
+          const u=q.material?.uniforms?.uSize;
+          if (u && !sized.has(u)) {
+            sized.set(u,u.value);
+            u.value*=pk;
+          }
+        });
+        mod?.pre?.(true);
+        r.render(scene,cam);
+        if (!o.canvas) return dom.toDataURL('image/png');
+        const out=document.createElement('canvas');
+        out.width=W2;
+        out.height=H2;
+        out.getContext('2d').drawImage(dom,0,0,W2,H2);
+        return out;
+      } finally {
+        // Export can throw (e.g. a failed readback or an exhausted canvas
+        // budget). Never leave the on-screen camera or pixels at export size.
+        for (const [u,v] of sized) u.value=v;
+        for (const ch of hidden) ch.visible=true;
+        try { restore?.(); } finally {
+          cam.fov=fov;
+          cam.view=view;
+          cam.aspect=aspect;
+          cam.updateProjectionMatrix();
+          r.toneMappingExposure=exposure;
+          r.setPixelRatio(pr);
+          r.setSize(ow,oh,false);
+          mod?.resize?.(ow,oh);
+          mod?.pre?.(true);
+          r.render(scene,cam);
+        }
+      }
     },
     info() { return mod && mod.info ? mod.info() : {}; },
     pause, resume, thaw, freeze: freezeToImage, get paused() { return paused; }, get frozen() { return !!frozenImg; },
     stop() {
+      if (!alive) return;
       alive=false;
+      for (const [type,fn] of handlers) dom.removeEventListener(type,fn);
+      handlers.length=0;
+      cancelGesture();
       sync();
       if (launch!==null) cancelAnimationFrame(launch);
       clearTimeout(freezeTimer);
@@ -519,13 +710,20 @@ function mount(el, hall, snap, opts, cb) {
       if (frozenImg) frozenImg.remove();
       if (mod && mod.stop) mod.stop();
       disposeTree(scene);
-      env.dispose();
+      r.renderLists?.dispose?.();
       if (dom.parentNode) dom.parentNode.removeChild(dom);
     }
   };
   return true;
 }
-function unmount() { if (ctx) { ctx.stop(); ctx = null; } }
+function retire(changing) {
+  if (ctx) { ctx.stop(); ctx = null; }
+  if (!changing) {
+    releaseLight();
+    if (R) window.W3D?.env?.release?.(R);
+  }
+}
+function unmount() { retire(false); }
 
 window.IG3D = {
   mount, unmount,

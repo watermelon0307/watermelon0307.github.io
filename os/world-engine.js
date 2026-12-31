@@ -47,6 +47,76 @@ function completeMatch(text,needle){
   }
   return false
 }
+// One set of access and scene checks for both editor diagnostics and live
+// turns. Preview can explain denials. A live worker must never receive them.
+function unavailable(b,e,ctx){
+  if(!b.enabled||!e.enabled) return '未啟用'
+  if((b.character&&b.character!==ctx.character)||(e.character&&e.character!==ctx.character)) return '角色權限不足'
+  if(b.conversation&&b.conversation!==ctx.conversation) return '對話範圍不符'
+  // 夢境的世界線（2026-12-17）：綁了某一條夢（dream＝夢的 id）或某一種世界（dreamKind＝夢的 world.tpl）的詞條，
+  // 只在那條／那種夢裡帶。主線聊天、群聊的 ctx 沒有 dream，一律不帶；沒綁的詞條在夢裡也不帶（夢只帶這條線的設定）。
+  const tied=(typeof e.dream==='string'&&e.dream)||(typeof e.dreamKind==='string'&&e.dreamKind)
+  if(ctx.dream){
+    if(!tied) return '沒有綁這條世界線'
+    if(e.dream?e.dream!==ctx.dream.id:e.dreamKind!==ctx.dream.kind) return '綁的是別條世界線'
+  }else if(tied) return '只用在夢境的世界線'
+  if(e.line&&e.line!==b.line) return '世界線不同'
+  const chapter=Number(b.chapter??0),required=Number(e.chapter??0)
+  if(!Number.isInteger(chapter)||!Number.isInteger(required)||chapter<0||required<0||required>chapter){
+    return '章節未解鎖'
+  }
+  if(e.weather&&e.weather!==b.weather) return '天氣不符'
+  if(e.place&&e.place!==b.place) return '地點不符'
+  if(e.after&&(!b.time||b.time<e.after)) return '未到指定時間'
+  return ''
+}
+
+const turnFields=[
+  'id','title','enabled','keys','content','constant','conditional','exclude','secondary','logic','source',
+  'regex','sensitive','whole','semantic','threshold','priority','order','scan','prob','limit','position',
+  'depth','group','recursive','noIncoming','sticky','cooldown','imported',
+  'character','line','chapter','weather','place','after','dream','dreamKind'
+]
+// Build a per-invocation projection. No cross-character caches, mutable
+// shared cooldowns or editor/backup data in a structured clone.
+export function prepareTurn(data,ctx,state={}){
+  const books=[],before=Object.create(null)
+  let scan=0,count=0
+  for(const b of data.books){
+    if(!b.enabled||b.character&&b.character!==ctx.character||
+        b.conversation&&b.conversation!==ctx.conversation)continue
+    const entries=[]
+    for(const e of b.entries){
+      if(e.deleted||unavailable(b,e,ctx))continue
+      // Even an allowed entry can include private editor notes, tags,
+      // previous versions and import metadata. Only clone rule inputs.
+      const rule={}
+      for(const field of turnFields)if(Object.hasOwn(e,field))rule[field]=e[field]
+      entries.push(rule)
+      count++
+      const key=e.id,last=state&&Object.hasOwn(state,key)?state[key]:null
+      if(last)before[key]={cool:last.cool,left:last.left}
+      // A constant, sticky or conditional entry can still have filters.
+      // Recursive links inspect other entries, not the chat archive.
+      if(ctx.debug||(!(last?.cool>0)&&(e.exclude||e.secondary||
+          !(e.constant||e.conditional||last?.left>0))))
+        scan=Math.max(scan,Math.max(1,bound(e.scan,40,4)))
+    }
+    if(!entries.length)continue
+    const {character,conversation,line,chapter,weather,place,time}=b
+    books.push({enabled:true,character,conversation,line,chapter,weather,place,time,entries})
+  }
+  const source={budget:data.budget,books}
+  return {
+    scan,count,
+    evaluate(messages,seed){
+      const {character,conversation,dream,debug}=ctx
+      const history=scan?messages.slice(-scan).map(({source,text})=>({source,text})):[]
+      return evaluate(source,{character,conversation,debug,
+        dream:dream&&{id:dream.id,kind:dream.kind},messages:history},before,seed)
+    }
+  }
+}
 export function select(data,ctx,state={},random=Math.random){
   const budget=bound(data.budget,8192,2048), rows=[], picks=[], next={}, seen=new Set()
   const semantic=conceptMatcher(globalThis.YWVecMem)
@@ -93,24 +163,8 @@ export function select(data,ctx,state={},random=Math.random){
       const prev=Object.hasOwn(state,e.id)?state[e.id]:{}
       if(ctx.debug)Object.assign(row,{priority:Number(e.priority)||0,matched:[],remaining:prev.left||0,cooling:prev.cool||0})
       const deny=reason=>row.reason=reason
-      if(!b.enabled||!e.enabled){deny('未啟用');continue}
-      if((b.character&&b.character!==ctx.character)||(e.character&&e.character!==ctx.character)){deny('角色權限不足');continue}
-      if(b.conversation&&b.conversation!==ctx.conversation){deny('對話範圍不符');continue}
-      // 夢境的世界線（2026-12-17）：綁了某一條夢（dream＝夢的 id）或某一種世界（dreamKind＝夢的 world.tpl）的詞條，
-      // 只在那條／那種夢裡帶。主線聊天、群聊的 ctx 沒有 dream，一律不帶；沒綁的詞條在夢裡也不帶（夢只帶這條線的設定）。
-      const tied=(typeof e.dream==='string'&&e.dream)||(typeof e.dreamKind==='string'&&e.dreamKind)
-      if(ctx.dream){
-        if(!tied){deny('沒有綁這條世界線');continue}
-        if(e.dream?e.dream!==ctx.dream.id:e.dreamKind!==ctx.dream.kind){deny('綁的是別條世界線');continue}
-      }else if(tied){deny('只用在夢境的世界線');continue}
-      if(e.line&&e.line!==b.line){deny('世界線不同');continue}
-      const chapter=Number(b.chapter??0),required=Number(e.chapter??0)
-      if(!Number.isInteger(chapter)||!Number.isInteger(required)||chapter<0||required<0||required>chapter){
-        deny('章節未解鎖');continue
-      }
-      if(e.weather&&e.weather!==b.weather){deny('天氣不符');continue}
-      if(e.place&&e.place!==b.place){deny('地點不符');continue}
-      if(e.after&&(!b.time||b.time<e.after)){deny('未到指定時間');continue}
+      const skip=unavailable(b,e,ctx)
+      if(skip){deny(skip);continue}
       if(prev.cool>0){
         deny('冷卻中 · '+prev.cool)
         if(prev.cool>1)next[e.id]={cool:prev.cool-1}

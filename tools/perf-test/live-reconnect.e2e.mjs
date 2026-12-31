@@ -85,6 +85,11 @@ try {
   await frame.waitForFunction(()=>{const i=WOS.instance();return i.__generating(i.state.who) && i.__isTyping(i.state.who);});
   const start=await page.evaluate(async()=>{
     const p=feedProbe;
+    // The first burst-status read attaches a persistent per-store listener.
+    // Finish that lazy initialization before counting subscribers, even if
+    // the UI's own request is still pending on a busy WebKit worker.
+    const response=await fetch('/api/conversations/room_1/burst');
+    if(!response.ok || (await response.json()).n!==0)throw Error('unexpected pending burst');
     p.send(1);await p.wait(()=>p.events.includes(1));
     const old=p.sources.slice(),stats={opens:p.opens,hellos:p.hellos,bus:YWVecMemApp.bus.connected};
     for(const s of old)await s.reader.cancel();

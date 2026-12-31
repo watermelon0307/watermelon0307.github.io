@@ -286,10 +286,22 @@
     if (!G || G.__atl) return;
     G.__atl = true; T = G.T;
     const om = G.mount, ou = G.update, os = G.set, oun = G.unmount;
-    G.unmount = function () { if (A) { try { restoreAll(); } catch (e) { /* 略過 */ } } A = null; return oun.apply(G, arguments); };
+    G.unmount = function () {
+      if (A) { try { restoreAll(); } catch (e) { /* 略過 */ } }
+      A=null;
+      dragging=false;
+      clearTimeout(envT);
+      try { return oun.apply(G,arguments); }
+      finally {
+        for (const target of envCache.values()) target.dispose();
+        envCache.clear();
+      }
+    };
     G.mount = function () {
       if (A) { try { restoreAll(); } catch (e) { /* 舊場景要被拆掉了 */ } }
       A = null;
+      dragging=false;
+      clearTimeout(envT);
       const ok = om.apply(G, arguments);
       if (ok) {
         try { attach(); } catch (e) { console.warn('[atelier] attach', e); }
@@ -344,9 +356,10 @@
     const dom = c.r.domElement;
     if (!dom.__atl) {
       dom.__atl = true;
-      dom.addEventListener('pointerdown', () => { dragging = true; });
+      dom.addEventListener('pointerdown', () => { if (A && !A.c.paused) dragging = true; });
       const up = () => { dragging = false; };
       dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up); dom.addEventListener('pointerleave', up);
+      dom.addEventListener('lostpointercapture',up);
     }
     snapAll();
     const pb = Object.prototype.hasOwnProperty.call(c.scene, 'onBeforeRender') ? c.scene.onBeforeRender : null;
@@ -520,8 +533,15 @@
   const envCache = new Map();
   function lampKey(S) { return S.lamps.map((l) => l.on ? [Math.round(l.az / 5), Math.round(l.el / 5), l.gel, Math.round(l.k / 100), Math.round(l.i * 20)].join('.') : '-').join('|') + (S.link ? 'L' : ''); }
   function envFor(top, bottom, warm, S) {
-    const key = top + bottom + warm + (S ? lampKey(S) : '');
-    if (envCache.has(key)) { const t = envCache.get(key); envCache.delete(key); envCache.set(key, t); return t; }
+    const mode=window.IG3D.perf().mode;
+    const size=mode==='eco' || (mode==='auto' && window.W3D?.Q?.tier==='low') ? 128 : 256;
+    const key = size+':'+top + bottom + warm + (S ? lampKey(S) : '');
+    if (envCache.has(key)) {
+      const t=envCache.get(key);
+      envCache.delete(key);
+      envCache.set(key,t);
+      return t.texture;
+    }
     let skyTop = top;
     if (S) { const k0 = S.lamps.find((l) => l.on); if (k0) skyTop = mix(top, '#' + litColor(k0).getHexString(T.SRGBColorSpace), .12); }
     const r = A.c.r, pm = new T.PMREMGenerator(r), sc = new T.Scene();
@@ -541,11 +561,23 @@
     } else {
       panel(C('#FFFFFF'), new T.Vector3(0, 7, -3), 5, 2.4); panel(C(warm), new T.Vector3(-7, 2, 3), 3, 4); panel(C(mix(top, '#FFFFFF', .4)), new T.Vector3(6, 1, 4), 2, 5);
     }
-    const tex = pm.fromScene(sc, 0.03).texture; pm.dispose();
-    sc.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-    envCache.set(key, tex);
-    for (const [k0, t0] of envCache) { if (envCache.size <= 6) break; if (t0 === tex || (A && A.c.scene.environment === t0)) continue; envCache.delete(k0); t0.dispose(); }
-    return tex;
+    // A PMREM owns a render target with framebuffer attachments. Evict the
+    // whole target and keep the texture in use during this background switch.
+    let target;
+    try {
+      target=pm.fromScene(sc,0.03,0.1,100,{size});
+    } finally {
+      pm.dispose();
+      sc.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+    }
+    envCache.set(key,target);
+    for (const [k0,t0] of envCache) {
+      if (envCache.size<=(size===128?3:6)) break;
+      if (t0===target || A?.c.scene.environment===t0.texture) continue;
+      envCache.delete(k0);
+      t0.dispose();
+    }
+    return target.texture;
   }
   function studioEnv() { const s = cur.studio; return [mix(s, '#FFFFFF', .55), mix(s, '#000000', .55), mix(s, '#FFFFFF', .8)]; }
   const HALL_ENV = { midnight: ['#95B9E7', '#080E1C', '#E8D1A4'], sculpture: ['#737781', '#101012', '#E4D4B9'] };

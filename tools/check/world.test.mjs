@@ -217,11 +217,12 @@ console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與�
     {id:'b3',enabled:true,conversation:'room',entries:[entry('roomA','',{constant:true,dream:'dreamA'})]},
     {id:'b4',enabled:false,entries:[entry('draftA','',{constant:true,dream:'dreamA'})]}]}
   const writes=[]
-  const A={db:{getSetting:(k,d)=>k==='world.studio'?JSON.parse(JSON.stringify(studio)):d,setSetting:(k)=>writes.push(k)}}
+  const A={db:{get:(sql,k)=>k==='world.studio'?{value:JSON.stringify(studio)}:undefined,setSetting:(k)=>writes.push(k)}}
   const lines={dreamA:{cid:'speaker',kind:'campus'},dreamB:{cid:'speaker',kind:'fantasy'},none:{cid:'speaker',kind:''}}
   let epoch=1
-  const handler=new Function('A','ywDreamDB','ywSessionOwner','Go','ywFileEpoch','ywBurstCurrent',
-    'return ('+body+')')(A,()=>({binding:id=>lines[id]}),()=>'u1',()=>epoch,1,()=>true)
+  const library=src.slice(src.indexOf('function ywTurnLibrary('),src.indexOf('async function Ul('))
+  const handler=new Function('A','ywDreamDB','ywSessionOwner','Go','ywFileEpoch','ywBurstCurrent','ywRoleRequest',
+    library+'\nreturn ('+body+')')(A,()=>({binding:id=>lines[id]}),()=>'u1',()=>epoch,1,()=>true,()=>()=>true)
   const call=async q=>{let out;await handler({req:{json:async()=>q},json:(o,s)=>(out={o,s:s||200})});return out}
   const msgs=[{r:'u',t:'我們在校園'},{r:'a',t:'嗯'}]
   let r=await call({characterId:'speaker',dreamId:'dreamA',kind:'campus',messages:msgs,state:{}})
@@ -246,6 +247,13 @@ console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與�
   const late=call({characterId:'speaker',dreamId:'dreamA',kind:'campus',messages:msgs})
   epoch++
   assert.equal((await late).s,409)
+  const swap=call({characterId:'speaker',dreamId:'dreamA',kind:'campus',messages:msgs})
+  // Same revision after restore, with different entries while the worker loads.
+  await Promise.resolve()
+  await Promise.resolve()
+  studio.books[0].enabled=false
+  assert.equal((await swap).s,409)
+  studio.books[0].enabled=true
   lines.dreamA={cid:'other',kind:''}
   r=await call({characterId:'other',dreamId:'dreamA',kind:'',messages:msgs})
   assert.deepEqual(r.o.entries.map(x=>x.id).sort(),['lineA','otherA'])

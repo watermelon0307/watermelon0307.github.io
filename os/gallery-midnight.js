@@ -144,7 +144,11 @@ export function buildMidnight(K) {
   // 釋放材質連同它的貼圖（引擎做的材質標了 w3dKeep，gallery-3d 的 disposeTree 不會碰，要自己釋放，否則每次進出展館貼圖會累加）
   const killMat = (m) => { if (!m) return; try { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); } catch (e) { /* 略過 */ } };
   /* ───────── 環境與燈光 ───────── */
-  try { const e2 = W3D.env('gallery', r); if (e2) scene.environment = e2; } catch (e) { /* 沿用 gallery-3d 的環境 */ }
+  // The atelier synchronously assigns either the built-in reflection map or
+  // the user's lighting on attach. Only a standalone viewer needs this map.
+  if (!window.IG3D?.__atl) {
+    try { const e2 = W3D.env('gallery', r); if (e2) scene.environment = e2; } catch (e) { /* 沿用 gallery-3d 的環境 */ }
+  }
   scene.environmentIntensity = 0.72;
   scene.fog = new T.Fog(new T.Color('#050A16'), 12, 28);
   if (lights) {

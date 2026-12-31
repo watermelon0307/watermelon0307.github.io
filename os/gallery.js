@@ -161,6 +161,7 @@
   }
 
   // ---------- 3D ----------
+  let loadingStage = null;
   function mount() {
     var el = document.getElementById('igstage');
     var run = function () {
@@ -189,7 +190,15 @@
       hintBar(null);
       if (HALL_HINT[S.hall]) { var seen = {}; try { seen = JSON.parse(localStorage.getItem('warmth.gallery.hints') || '{}') || {}; } catch (er) { /* 略過 */ } if (!seen[S.hall]) { seen[S.hall] = 1; try { localStorage.setItem('warmth.gallery.hints', JSON.stringify(seen)); } catch (er) { /* 略過 */ } var hk = S.hall; setTimeout(function () { if (S.hall === hk) hintBar(HALL_HINT[hk]); }, 1100); } }
     };
-    if (window.IG3D) run(); else window.addEventListener('ig3d-ready', run, { once: true });
+    if (loadingStage) {
+      window.removeEventListener('ig3d-ready', loadingStage);
+      loadingStage=null;
+    }
+    if (window.IG3D) run();
+    else {
+      loadingStage=()=>{ loadingStage=null;run(); };
+      window.addEventListener('ig3d-ready',loadingStage,{once:true});
+    }
   }
   // 首次進館的操作提示：放在作品下緣、可以手動關掉，停留夠久讀得完
   var hbT = null;

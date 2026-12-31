@@ -61,7 +61,7 @@ const code=['class Store {',between('get inactiveMemorySource()','  constructor(
   'all(q,...a){return this.raw.prepare(q).all(...a).map(r=>({...r}));} get(q,...a){const r=this.raw.prepare(q).get(...a);return r?{...r}:undefined;} run(q,...a){this.raw.prepare(q).run(...a);}',
   "getSetting(k,d){const r=this.get('SELECT value FROM settings WHERE key=?',k);return r?JSON.parse(r.value):d;} setSetting(k,v){this.run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',k,JSON.stringify(v));}",
   '}',
-  ...['st','ea','ms','ywQText','ywMP','ywRecallMaxOf','ywNoMemWhy','ywSensHold','ywMemoSafeText','ywMemoDisplayName','ywMemoLine','ywConvSet','ywDirectRooms','ywPMForget','ywBranchRows','ywFdCarry','ywSaveBranch','ywKeepMemories',
+  ...['st','ywDecodedMessage','ea','ms','ywQText','ywMP','ywRecallMaxOf','ywNoMemWhy','ywSensHold','ywMemoSafeText','ywMemoDisplayName','ywMemoLine','ywConvSet','ywDirectRooms','ywPMForget','ywBranchRows','ywFdCarry','ywSaveBranch','ywKeepMemories',
     'ywSealCut','ywRawMsg','ywSlotAfter','ywSealDrop','ywSeal','ywUnseal','onA','ywRemovalCount','ywRemoveSources','ywWipeConv','jx'].map(fn),
   between('const ywSens = ','\n'),between('const ywTalkKinds = ','\n'),between('const ywMindOn = ','\n'),between('const ywPM = () => {','const ywRecallVersions'),
   between('const ywMfDeps={','// 封一章（yw-chapters.js）要用到'),between('const ywChDeps={','// AI 付（yw-pay-ask.js'),

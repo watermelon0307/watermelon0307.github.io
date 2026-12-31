@@ -122,6 +122,29 @@ try{
     assert.equal(got.n,1);
     assert.equal(got.profile,1);
     assert.equal(status.typing,'');
+    // The provider already saw a request. Neither a frame reload nor a second
+    // delivery receipt may retry it, even on an ambiguous 503.
+    const delayed=await f.evaluate(({id,mid})=>{
+      const saved=JSON.parse(localStorage.getItem('warmth.msg'));
+      return saved.convs[id]?.msgs.find(m=>m.id===mid)?.aiRequested;
+    },{id,mid});
+    assert.equal(delayed,true);
+    await Promise.all([f.waitForNavigation({waitUntil:'domcontentloaded'}),f.evaluate(()=>location.reload())]);
+    await f.waitForFunction(id=>window.WOS?.instance()?.CT?.[id] && !WOS.instance()._rosterPending,id);
+    await f.evaluate(async({id,mid})=>{
+      const s=window.sms=WOS.instance();
+      window.key=id;
+      if(!s.state.data.convs[id].msgs.some(m=>m.id===mid && m.aiRequested))throw Error('missing request record');
+      await s.replyTo(id,mid);
+      window.sendOne=async()=>{
+        const m=s.addMsg(id,{from:'me',text:'稍後集合',st:'delivered'});
+        await new Promise(resolve=>s.setState({},resolve));
+        await s.replyTo(id,m.id);
+      };
+    },{id,mid});
+    assert.equal(await page.evaluate(()=>model.length),1,'replay after frame reload');
+    assert.equal(await page.evaluate(()=>reads.filter(r=>r.path.endsWith('?view=sms-persona')).length),1);
+
     await f.evaluate(()=>{
       const api=WOS.api;
       WOS.api=async(path,opts)=>{

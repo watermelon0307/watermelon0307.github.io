@@ -52,7 +52,8 @@
       const seen=new Set(), out=[];
       for(const c of rows) {
         if(c.kind==='npc')continue;
-        const k=keyOf(c);
+        // SMS can represent two characters with the same name or legacy suffix.
+        const k=view==='sms-list'?c.id:keyOf(c);
         if(seen.has(k))continue;
         seen.add(k);
         out.push(c);
@@ -64,7 +65,7 @@
     });
     return query.ready;
   }
-  function refreshOn(fn) {
+  function refreshOn(fn, onRosterEdit) {
     let timer=0,visible=true,pending=false;
     function refresh() {
       invalidate();
@@ -77,7 +78,11 @@
       },300);
     }
     const off=W.on(ev=>{
-      if(ev?.type==='refresh' && (ev.scope==='all' || ev.scope==='characters'))refresh();
+      if(ev?.type!=='refresh')return;
+      if(ev.scope==='all' || ev.scope==='characters' || (onRosterEdit && String(ev.scope).startsWith('characters:'))){
+        onRosterEdit?.(ev);
+        refresh();
+      }
     });
     const hide=W.onVisibility?.(show=>{
       visible=show;
@@ -260,29 +265,80 @@
     var T = {}, custom = {}, byKey = {};
     TPL3.forEach(function (k) { if (inst.CT[k]) T[k] = inst.CT[k].slice(); });
     function isDemo(k) { var c = inst.CT[k]; return c && c[7] === 'npc'; }
+    let generation=0;
     function apply() {
+      const run=++generation;
       chars('sms-list').then(function (list) {
-        if (!list) return;
-        var keys = {};
-        custom = {}; byKey = {};
-        list.forEach(function (ch) {
-          var k = keyOf(ch), c = colorsOf(ch), d = ch.data || {}; keys[k] = 1; byKey[k] = ch;
-          if (T[k]) inst.CT[k] = [ch.name].concat(T[k].slice(1));
-          else { custom[k] = 1; inst.CT[k] = [ch.name, lastChar(ch.name), c.bg, c.ink, '', ch.label || clip(d.occupation || d.relation || '好友', 18), 'friend', 'npc']; }
-        });
+        const data=inst.state.data;
+        if (run!==generation || !current() || !data?.convs || inst._blocked || inst._retired) return;
+        if (!list) {
+          if (inst._rosterPending) inst.setState({rosterFailed:true});
+          return;
+        }
+        // Display slots are not identities. A rename, short-lived disappearance
+        // or colliding suffix must not transfer a draft or prompt to another actor.
+        const slots=new Map(), old=new Map(), held=[], convs={};
+        for (const ch of list) {
+          const k=keyOf(ch);
+          if(!slots.has(k))slots.set(k,[]);
+          slots.get(k).push(ch);
+        }
+        const addOld=(c,k)=>{
+          const key=c.actor ? 'id:'+c.actor : 'key:'+k;
+          if(old.has(key)) held.push(c);
+          else old.set(key,{c,k});
+        };
+        for (const [k,c] of Object.entries(data.convs)) {
+          if (inst.CT[k] && !isDemo(k)) convs[k]=c;
+          else addOld(c,k);
+        }
+        for(const c of data.held||[])addOld(c,c.slot);
+        custom={}; byKey={};
+        for (const [base,rows] of slots) {
+          // Keep a previously assigned primary slot even if the roster order changes.
+          const primary=rows.find(ch=>old.get('id:'+ch.id)?.k===base) ||
+            rows.reduce((a,b)=>a.id<b.id?a:b);
+          for (const ch of rows) {
+            const k=ch===primary ? base : 'sms:'+ch.id;
+            const key=old.has('id:'+ch.id)?'id:'+ch.id:rows.length===1?'key:'+k:null;
+            const oldItem=key && old.get(key)?.c;
+            if (oldItem) old.delete(key);
+            const c=colorsOf(ch), d=ch.data||{};
+            byKey[k]=ch;
+            convs[k]=oldItem?.actor===ch.id ? oldItem : { ...(oldItem || inst.newConv()), actor:ch.id };
+            if (T[k]) inst.CT[k]=[ch.name].concat(T[k].slice(1));
+            else {
+              custom[k]=1;
+              inst.CT[k]=[ch.name,lastChar(ch.name),c.bg,c.ink,'',ch.label || clip(d.occupation || d.relation || '好友',18),'friend','npc'];
+            }
+          }
+        }
+        // Keep retired conversations outside the active collection consumed by
+        // the desktop, widgets, diary picker, search results and model context.
+        for (const {c,k} of old.values()) {
+          if (inst._seeded && !c.actor && !c.slot) continue;
+          held.push(c.slot===k?c:{...c,slot:k});
+        }
         for(const job of active.values())if(byKey[job.id]?.id!==job.actor)cancel(job);
-        Object.keys(inst.CT).forEach(function (k) { if (isDemo(k) && !keys[k]) delete inst.CT[k]; });
-        var data = inst.state.data;
-        if (!data || !data.convs) return;
-        var convs = Object.assign({}, data.convs), dirty = false;
-        Object.keys(convs).forEach(function (k) { if (!inst.CT[k]) { delete convs[k]; dirty = true; } });
-        Object.keys(keys).forEach(function (k) { if (!convs[k]) { convs[k] = inst.newConv(); dirty = true; } });
-        var st = {};
-        if (dirty) { inst.setState({ data: Object.assign({}, data, { convs: convs }) }); if (typeof inst.persist === 'function') inst.persist(); }
-        if (inst.state.cur && !inst.CT[inst.state.cur]) st.cur = null;
+        for(const k of Object.keys(inst.CT))if(isDemo(k) && !byKey[k])delete inst.CT[k];
+        const dirty=Object.keys(convs).length!==Object.keys(data.convs).length ||
+          Object.keys(convs).some(k=>convs[k]!==data.convs[k]) || held.length!==(data.held||[]).length;
+        const st={rosterFailed:false};
+        if(dirty)st.data={...data,convs,held};
+        const same=k=>!k || (convs[k] && (!data.convs[k]?.actor || data.convs[k].actor===convs[k].actor));
+        if(!same(inst.state.cur)) Object.assign(st,{cur:'',view:'list',sheet:'',quote:null,arg:null,confirm:null,typing:''});
+        if(!same(inst.state.banner?.id))st.banner=null;
+        if(!same(inst.state.typing))st.typing='';
+        if(inst.state.sheet==='row' && !same(inst.state.arg))Object.assign(st,{sheet:'',arg:null});
+        inst._seeded=false;
+        inst._listMemo=null;
+        inst._rosterPending=false;
         inst.setState(st);
+        if(dirty)inst.persist();
+        inst.reschedule?.();
       });
     }
+    inst.retryRoster=apply;
     // 自己建立的角色沒有設計稿寫好的回覆：用你的 AI 照 TA 的人設回一則簡訊
     const active=new Map(),submitted=new Set();
     const typing=new Map();
@@ -302,12 +358,13 @@
       if (!custom[id]) return origReply.apply(inst, arguments);
       const ch=byKey[id];
       const identity=JSON.stringify([id,mid]);
-      if(!ch || !current() || active.has(mid) || submitted.has(identity))return;
+      if(!ch || !current() || inst._retired || inst._blocked || active.has(mid) || submitted.has(identity))return;
+      if(inst.state.data?.convs[id]?.msgs.find(m=>m.id===mid)?.aiRequested)return;
       const read=new AbortController(),job={id,mid,read,actor:ch.id};
       active.set(mid,job);
       function valid(){
         const cv=inst.state.data?.convs[id];
-        return current() && !read.signal.aborted && active.get(mid)===job &&
+        return current() && !inst._retired && !inst._blocked && !read.signal.aborted && active.get(mid)===job &&
           byKey[id]?.id===ch.id && cv && !cv.block && cv.msgs.some(m=>m.id===mid && !m.gone && m.from==='me');
       }
       function receipt(){
@@ -327,12 +384,17 @@
         if(!detail?.data || detail.id!==ch.id || detail.name!==ch.name)
           throw new Error('聯絡人已變更，請重新開啟簡訊');
         const cv=inst.state.data.convs[id];
-        var hist = cv.msgs.filter(m=>!m.gone).slice(-10).map(function (m) { var t = m.text || (m.card ? '[' + (m.card.n || m.card.k || '卡片') + ']' : (m.t === 'voice' ? '[語音]' : '')); return t ? (m.from === 'me' ? '對方：' : ch.name + '：') + clip(t, 80) : ''; }).filter(Boolean).join('\n');
+        const recent=[];
+        for (let i=cv.msgs.length-1; i>=0 && recent.length<10; i--) if (!cv.msgs[i].gone) recent.push(cv.msgs[i]);
+        var hist = recent.reverse().map(function (m) { var t = m.text || (m.card ? '[' + (m.card.n || m.card.k || '卡片') + ']' : (m.t === 'voice' ? '[語音]' : '')); return t ? (m.from === 'me' ? '對方：' : ch.name + '：') + clip(t, 80) : ''; }).filter(Boolean).join('\n');
         var sys = ['你是「' + ch.name + '」，玩家在「餘溫」App 裡的虛構角色。現在你們用手機簡訊（SMS）聯絡。', '', profile(detail), '',
           '規則：繁體中文；像真的在傳簡訊，一到兩句、不超過 40 字；照你的個性和說話方式；不寫旁白和動作；不提到你是 AI；不寫露骨或性的內容。'].join('\n');
         // A delayed delivery callback can arrive even after a quick error.
         // An ambiguous network result is not permission for another paid call.
+        if (inst.claimReply && !(await inst.claimReply(id,mid,read.signal,valid)))return;
+        if (!valid())return;
         submitted.add(identity);
+        job.asked=true;
         if(submitted.size>512)submitted.delete(submitted.values().next().value);
         const t=await ask(sys, '最近的簡訊：\n' + hist + '\n\n用「' + ch.name + '」的身分回下一則簡訊（只寫內容）。', 160,read.signal);
         if(!valid())return;
@@ -343,7 +405,11 @@
         inst.toastMsg(/設定|provider|模型/.test(String(e && e.message)) ? '要先到「我的 → 連線與服務 → AI 設定」選好模型，' + ch.name + ' 才會回簡訊' : ch.name + ' 現在沒辦法回簡訊：' + (e && e.message || '連線失敗'));
       } finally { end(job) }
     };
-    apply(); refreshOn(apply);
+    apply();
+    refreshOn(apply,ev=>{
+      const id=String(ev.scope).startsWith('characters:')?ev.scope.slice(11):'';
+      for (const job of active.values()) if (id===job.actor && !job.asked) cancel(job);
+    });
   });
 
   // ============================================================
