@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 
 const locale=["zh","ja","en","yue","ko"];
 const lines=readFileSync(process.argv[2],"utf8").split("\n");
+assert.ok(!lines.some(s=>s.startsWith("ASCEND ")),"Use report-mixed.mjs for ASCEND results");
 const live=lines.some(s=>s.startsWith("mic {"));
+const scenes=lines.filter(s=>s.startsWith("scene ")).map(s=>s.split(" "));
+const noise=lines.filter(s=>s.startsWith("noise "));
 const samples=lines.filter(s=>s.startsWith("fixture ")).map(s=>s.split(" "));
 const dialogue=samples.length?JSON.parse(readFileSync(process.argv[3],"utf8")):null;
 assert.ok(!dialogue||(live&&Array.isArray(dialogue)&&dialogue.length<=40),"Missing dialogue manifest");
@@ -34,6 +37,22 @@ const rows=lines.filter(s=>s.startsWith(live?"mic {":'{"i":')).map((s,i)=>{
   return r;
 });
 assert.ok(rows.length&&rows.length<=80);
+if(noise.length||scenes.length){
+  assert.ok(!dialogue&&noise.length===1&&scenes.length===rows.length);
+  const [,snr,count]=noise[0].split(" ");
+  assert.equal(rows.length,+count);
+  for(const r of rows){
+    const [,i,kind,ms]=scenes[r.i];
+    assert.equal(i,String(r.i));assert.equal(+ms,r.duration);
+    assert.ok(r.edit?.[1]>0);
+    if(live){
+      assert.equal(r.pending,0);
+      assert.ok(r.results.every(v=>v.local));
+    }
+    r.kind=kind;
+  }
+  console.log(JSON.stringify({snr:+snr,full:rows.length===80,source:"FLEURS + ESC-10"}));
+}
 
 function times(a) {
   const values=a.filter(Number.isFinite).sort((x,y)=>x-y);
@@ -69,11 +88,14 @@ if(dialogue) {
     lastPolicyMs:times(speech.map(r=>r.policyMs.at(-1)))
   }));
 }
-else for(const lang of [...locale,"all"]) {
-  const a=rows.filter(r=>lang==="all"||r.locale===lang);
+else for(const lang of [...locale,...new Set(rows.filter(r=>r.kind).map(r=>r.kind)),"all"]) {
+  const a=rows.filter(r=>lang==="all"||r.locale===lang||r.kind===lang);
   if(!a.length)continue;
   const report={lang,n:a.length,sourceMs:a.reduce((n,r)=>n+r.duration,0),
     matched:a.filter(r=>r.matched).length,normalized:errors(a,"edit")};
+  if(scenes.length&&lang!=="all"&&!locale.includes(lang)){
+    report.noise=lang;delete report.lang;
+  }
   if(live)Object.assign(report,{
     matchedExactlyOne:a.filter(r=>r.matched&&r.decisions.length===1).length,
     noReply:a.filter(r=>!r.decisions.length).length,

@@ -1634,6 +1634,14 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 
 Copyright (c) 2020-present Silero Team
 
+## ESC-10 (offline evaluation only)
+
+[Karol J. Piczak, ESC: Dataset for Environmental Sound Classification](https://github.com/karolpiczak/ESC-50), ACM Multimedia 2015. We use the ESC-10 subset under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Recording credits and original sources](https://github.com/karolpiczak/ESC-50/blob/master/LICENSE). The [test recipe](tools/call-vad/dialect/NOISE.md) resamples, repeats and scales locally supplied sounds, then mixes them with speech. The site distributes neither the source recordings nor the mixtures.
+
+## ASCEND (offline evaluation only)
+
+Holy Lovenia et al., [ASCEND: A Spontaneous Chinese-English Dataset for Code-switching in Multi-turn Conversation](https://huggingface.co/datasets/CAiRE/ASCEND/tree/737e9800ae31be9932ba8464c80366559bd28424), LREC 2022, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The optional [local benchmark](tools/call-vad/dialect/MIXED.md) selects mixed utterances, unpacks audio as PCM and normalizes reference transcripts for scoring. No recordings, transcripts or corpus files are distributed.
+
 ## Google FLEURS
 
 [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) by Google and the FLEURS contributors, [Conneau et al. (2022)](https://arxiv.org/abs/2205.12446), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

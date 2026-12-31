@@ -1,5 +1,5 @@
 // Optional, not a CI download. A real module worker, ONNX Runtime Web,
-// validated public pack bytes and FLEURS or scripted dialogue fixtures. Only loopback is used.
+// Validated pack bytes. FLEURS, ASCEND or scripted dialogue. Loopback only.
 import assert from "node:assert/strict";
 import {readFileSync,createReadStream,statSync} from "node:fs";
 import {createHash} from "node:crypto";
@@ -20,8 +20,27 @@ for(const [i,f] of files.entries())assert.equal(statSync(f).size,parts[i].size);
 // enter the microphone; keep reference checks and all grading in Node.
 const dialogue=process.env.DIALOGUE==="1"?JSON.parse(readFileSync(resolve(clips,"turns.json"),"utf8")):null;
 if(dialogue)assert.ok(Array.isArray(dialogue)&&dialogue.length>=1&&dialogue.length<=40);
-const count=Math.max(1,Math.min(dialogue?.length??80,Number(process.argv[4])||dialogue?.length||5));
-const labels=dialogue?[]:loadLabels(clips,rows,count);
+const mixed=process.env.DEVICE_MIXED==="1"?JSON.parse(readFileSync(resolve(clips,"mixed.json"),"utf8")):null;
+if(mixed){
+  assert.ok(!dialogue&&!process.env.CALL_LOCAL_MODEL&&!process.env.FLEURS_LABELS);
+  assert.ok(["test","validation"].includes(mixed.split));
+  assert.equal(mixed.rows.length,mixed.split==="test"?373:213);
+}
+const limit=dialogue?.length??mixed?.rows.length??80;
+const count=Math.max(1,Math.min(limit,Number(process.argv[4])||dialogue?.length||mixed?.rows.length||5));
+const labels=dialogue?[]:mixed?mixed.rows.slice(0,count).map(r=>({
+  text:r.text.replace(/\[UNK\]/gi," "),zh:true,mixed:true
+})):loadLabels(clips,rows,count);
+if(mixed)console.log("ASCEND",mixed.split,count);
+// Optional ambient mix. The reference captions are looked up by the hash
+// of the *mixed* WAV. Do not feed the source labels or noise to the model.
+const scene=process.env.DEVICE_NOISE==="1"?JSON.parse(readFileSync(resolve(clips,"noise.json"),"utf8")):null;
+if(scene){
+  assert.ok(!mixed&&!dialogue&&!process.env.CALL_LOCAL_MODEL&&labels.length===count);
+  assert.equal(scene.rows.length,80);
+  assert.ok(Number.isInteger(scene.snr)&&scene.snr>=0&&scene.snr<=30);
+  console.log("noise",scene.snr,count);
+}
 const errors=[],downloads=[];
 let offline=false,bench;
 if(process.env.CALL_LOCAL_MODEL&&!dialogue)throw Error("Use the synthetic DIALOGUE=1 set");
@@ -63,8 +82,23 @@ const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-
     if(/^sample[0-9]+$/.test(path)){
       const i=Number(path.slice(6));
       assert.ok(i>=0&&i<count);
+      if(mixed){
+        const part=mixed.rows[i],pcm=readFileSync(resolve(clips,i+".pcm"));
+        assert.equal(part.i,i);
+        assert.equal(part.ms,pcm.length/32);
+        assert.equal(createHash("sha256").update(pcm).digest("hex"),part.sha256);
+        res.writeHead(200,{"content-type":"application/octet-stream"}).end(pcm);
+        return true;
+      }
       const f=resolve(clips,dialogue?i+".wav":"test-"+rows[i%5]+"-"+Math.floor(i/5)+".wav");
       const b=readFileSync(f),p=b.indexOf("data")+8;
+      if(scene){
+        const row=scene.rows[i];
+        assert.equal(row.i,i);
+        assert.ok(/^[a-z_]+$/.test(row.kind));
+        assert.equal(createHash("sha256").update(b).digest("hex"),row.sha256);
+        console.log("scene",i,row.kind,row.ms);
+      }
       if(dialogue) {
         assert.equal(dialogue[i].i,i);
         assert.equal(createHash("sha256").update(b).digest("hex"),dialogue[i].sha256);
@@ -140,9 +174,15 @@ try{
       const chars=results.every(r=>r.text)?results.reduce((n,r)=>n+r.text.length,0):0;
       return {duration,ms:Math.round(performance.now()-start),language,chars,short,
         edit:difference(results.map(x=>x.text).join(""),ref),
+        mixed:measureMixed(results.map(x=>x.text).join(" "),ref),
         noise:results.some(r=>r.nonverbal),local:results.every(r=>r.localModel),parts:slices.length};
     },[i,labels[i],compare]);
     assert.equal(result.local,true);
+    if(mixed){
+      assert.equal(mixed.rows[i].ms,result.duration);
+      console.log(JSON.stringify({i,...result}));
+      continue;
+    }
     const expected=expect[i%5],row=stats[expected]??={n:0,matched:0,text:0};
     row.n++;row.matched+=Number(expected===result.language);row.text+=Number(!!result.chars);
     console.log(JSON.stringify({i,expected,...result}));

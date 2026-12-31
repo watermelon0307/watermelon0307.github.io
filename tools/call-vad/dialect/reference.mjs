@@ -1,4 +1,4 @@
-// Optional reference comparison for the *public reading* fixture.
+// Optional reference comparison for the public reading and mixed-speech fixtures.
 // SHA-256 joins labels to exact WAV files independently of archive order.
 // No labels are sent to a detector, microphone, model or outside the test.
 import {readFileSync} from "node:fs";
@@ -19,14 +19,7 @@ export function loadLabels(folder,rows,count){
 
 // This function runs *after* recognition on the isolated loopback page.
 export function enableScoring(){
-  window.difference=(words,ref)=>{
-    if(!ref)return;
-    const normalize=text=>{
-      const base=String(text).normalize("NFKC").toLowerCase();
-      const normalized=ref.zh?YWSTT.toTW(base):base;
-      return Array.from(normalized.replace(/[^\p{L}\p{M}\p{N}]/gu,""));
-    };
-    const label=normalize(ref.text),hyp=normalize(words);
+  const measure=(label,hyp)=>{
     const previous=Uint32Array.from({length:label.length+1},(_,i)=>i);
     for(let t=1;t<=hyp.length;t++){
       let diagonal=previous[0]++;
@@ -37,5 +30,27 @@ export function enableScoring(){
       }
     }
     return [previous[label.length],label.length];
+  };
+  // One token per Han character and one per Latin word. Keep numerals
+  // together. Return counts only. A single label is not a reply mandate.
+  window.measureMixed=(words,ref)=>{
+    if(!ref?.mixed)return;
+    const units=s=>YWSTT.toTW(String(s).normalize("NFKC").toLowerCase())
+      .replace(/[’']/g,"").match(/\p{Script=Han}|[a-z]+|\d+/gu)||[];
+    const refList=units(ref.text),got=units(words);
+    const count=(list,pattern)=>list.filter(t=>pattern.test(t)).length;
+    const han=/\p{Script=Han}/u,latin=/[a-z]/;
+    const foreign=refList.filter(t=>latin.test(t));
+    return {units:measure(refList,got),han:count(refList,han),english:foreign.length,
+      both:!!(count(got,han)&&count(got,latin)),latinHit:foreign.some(s=>got.includes(s))};
+  };
+  window.difference=(words,ref)=>{
+    if(!ref)return;
+    const normalize=text=>{
+      const base=String(text).normalize("NFKC").toLowerCase();
+      const normalized=ref.zh?YWSTT.toTW(base):base;
+      return Array.from(normalized.replace(/[^\p{L}\p{M}\p{N}]/gu,""));
+    };
+    return measure(normalize(ref.text),normalize(words));
   };
 }

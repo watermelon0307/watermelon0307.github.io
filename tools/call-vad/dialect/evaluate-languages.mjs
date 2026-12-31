@@ -151,8 +151,12 @@ try{
       const history=[sense.router.primary,sense.router.reply];
       const record=probe={code:"",ms:null,source:"",jobs:[],worst:0};
       gate.reset();
-      for(let i=0;i<80&&(gate.activity.resetUntil||gate.wide?.model.busy);i++)await delay(10);
-      if(gate.wide?.closed||gate.wide?.model.busy)throw Error("preview worker unavailable");
+      // A lightweight hint can win while an optional model is finishing
+      // its previous window. Drain the fixture between independent clips,
+      // outside the measured 20ms feed and the production hint deadline.
+      const drainUntil=performance.now()+4000;
+      while((gate.activity.resetUntil||gate.wide?.model.busy)&&performance.now()<drainUntil)await delay(10);
+      if(gate.wide?.closed||gate.wide?.model.busy||gate.activity.resetUntil)throw Error("preview worker unavailable");
       record.cooling=performance.now()<(gate.wide?.cooldown||0);
       const start=performance.now();
       for(let k=0;k+320<=pcm.length;k+=320){

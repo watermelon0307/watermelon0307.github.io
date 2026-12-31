@@ -129,7 +129,7 @@ export async function exercisePCM(page,count,labels=[]) {
           row.acousticMs=meta.turnHint.ms;
         }
         t.endAt=meta.endAt;t.results.push(row);
-        if(t.score)t.recognized+=text;
+        if(t.score)t.recognized+=(t.mixed&&t.recognized?" ":"")+text;
         done(text,meta);
         row.kind=YWCall.state.action;
       },text=>{
@@ -152,7 +152,7 @@ export async function exercisePCM(page,count,labels=[]) {
   for(let i=0;i<count;i++){
     const result=await page.evaluate(async([i,ref])=>{
       const t=window.stats,{ac}=t;
-      Object.assign(t,{results:[],partial:0,onsets:0,decisions:[],policyMs:[],endAt:0,routing:[],score:!!ref,recognized:"",answered:""});
+      Object.assign(t,{results:[],partial:0,onsets:0,decisions:[],policyMs:[],endAt:0,routing:[],score:!!ref,mixed:!!ref?.mixed,recognized:"",answered:""});
       if(window.benchVoice)Object.assign(t,{soundAt:null,turn:[],segments:0});
       const raw=new Int16Array(await(await fetch("/sample"+i)).arrayBuffer());
       const source=ac.createBufferSource(),buf=ac.createBuffer(1,raw.length,16000);
@@ -174,8 +174,9 @@ export async function exercisePCM(page,count,labels=[]) {
         if(busy()||t.turn.length!==t.decisions.length||t.decisions.length===0&&t.soundAt!==null)t.errors.push("playback mismatch");
       }
       const edit=difference(t.recognized,ref),sentEdit=difference(t.answered,ref);
+      const mixed=measureMixed(t.recognized,ref);
       t.recognized=t.answered="";
-      return {i,soundAt:t.soundAt,segments:t.segments,turn:t.turn,duration:raw.length/16,results:t.results,partial:t.partial,onsets:t.onsets,edit,sentEdit,
+      return {i,mixed,soundAt:t.soundAt,segments:t.segments,turn:t.turn,duration:raw.length/16,results:t.results,partial:t.partial,onsets:t.onsets,edit,sentEdit,
         waiting:YWCall.state.waiting,decisions:t.decisions,policyMs:t.policyMs,routing:t.routing,
         pending:YWSTT.voice?.pending,status:t.statusChecks,errors:t.errors,calls:t.calls,posts:t.posts};
     },[i,labels[i]]);

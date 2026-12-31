@@ -137,6 +137,12 @@ node "$D/report-device.mjs" microphone.log
 
 修正短音後的收音、縮寫斷詞及連續停頓後，以上同一批 80 段共 873.78 秒，在瀏覽器實際分成 138 段，其中 28 段提前在停頓時開始解碼。這一輪每段朗讀都只交付一次且回覆語言相符，轉錄字元錯誤率 284 / 4,276（6.64%），最後一段轉錄延遲 P50 為 2,126 毫秒、P95 為 4,643 毫秒。此組已用於找問題與複測，不能當成獨立新語料的準確率保證。
 
+### 中英混語
+
+[加上環境聲的朗讀測試](NOISE.md)以相同的 80 段語音，搭配八類環境聲，分別核對訊噪比為 +10 dB 和 0 dB 時的轉錄及回覆。
+
+[ASCEND 自然對話複測](MIXED.md)另行核對混語編輯距離、英文字詞和回答語言。朗讀、合成腳本及這些自發性對話的分母分開計算。
+
 ### 同一通電話的多輪語音
 
 另有一組 40 段可自行合成的短句與噪音。使用 [Kokoro v1.0](https://huggingface.co/hexgrad/Kokoro-82M)（hexgrad，Apache 2.0）的 [ONNX 匯出版本](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)。請保留來源及授權。在專案外另開 Python 3.12 環境，把該版本的 `onnx/model_quantized.onnx`、`tokenizer.json` 以及 `voices` 中的 `af_heart.bin`、`jf_alpha.bin`、`zf_xiaobei.bin` 放在同一個 `KOKORO` 目錄。測試腳本會查核這五個檔案的 SHA-256，不會從網站下載語音、權重或讀取現有通話。
