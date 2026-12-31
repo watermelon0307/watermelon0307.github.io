@@ -290,7 +290,7 @@
 | [Tycoon](../os/Tycoon.html) | 5 | 8 | 56 | 12 | 2 | 10 | 0 | 0 | 0 |
 | [Undercover](../os/Undercover.html) | 2 | 10 | 56 | 16 | 3 | 5 | 0 | 1 | 0 |
 | [Universe](../os/Universe.html) | 4 | 5 | 7 | 2 | 6 | 0 | 1 | 1 | 0 |
-| [Voice](../os/Voice.html) | 14 | 13 | 122 | 34 | 8 | 1 | 3 | 1 | 0 |
+| [Voice](../os/Voice.html) | 14 | 13 | 122 | 36 | 8 | 1 | 3 | 1 | 0 |
 | [Wallet](../os/Wallet.dc.html) | 12 | 6 | 20 | 3 | 3 | 18 | 1 | 1 | 0 |
 | [Wander](../os/Wander.html) | 2 | 7 | 64 | 3 | 1 | 0 | 0 | 1 | 0 |
 | [Watch](../os/Watch.html) | 9 | 3 | 46 | 7 | 3 | 0 | 0 | 1 | 0 |

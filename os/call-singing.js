@@ -146,6 +146,53 @@
   function audible(score,prefs) {
     return score.notes.some(n=>n.strength&&parts.some(([,name],i)=>prefs[name]&&!muted(n,i)));
   }
+  // A phrase is always four complete bars. Keep a flat timeline so a
+  // song saved before section editing opens as one playable phrase.
+  const maxSections=8;
+  function sections(score) {
+    const last=score?.notes?.at(-1),n=(last?.tick+last?.duration)/32;
+    return Number.isInteger(n)&&n>=1&&n<=maxSections?n:0;
+  }
+  function passage(score,part) {
+    const start=part*32;
+    if(!Number.isInteger(part)||part<0||part>=sections(score))return;
+    return {seed:score.seed,notes:score.notes.filter(n=>n.tick>=start&&n.tick<start+32)
+      .map(n=>({...n,tick:n.tick-start}))};
+  }
+  // Return the selection with the edit. Only the existing score enters
+  // this operation, never a recording, character name or outside song.
+  function sequence(score,index,cmd) {
+    const total=sections(score);
+    if(!total||!score.notes[index])return;
+    const sectionsList=Array.from({length:total},()=>[]);
+    for(const n of score.notes)sectionsList[Math.floor(n.tick/32)].push(n);
+    let at=Math.floor(score.notes[index].tick/32);
+    if(cmd==="repeat"||cmd==="vary"){
+      if(total>=maxSections)return;
+      const notes=JSON.parse(JSON.stringify(sectionsList[at]));
+      if(cmd==="vary"){
+        // A new contour within the same harmony. Change chord direction
+        // in pairs, keeping rhythm, lyrics, rests and the final cadence.
+        const sounding=notes.filter(n=>n.strength&&n.rests!==7);
+        for(let i=0;i+2<sounding.length;i+=2){
+          const a=sounding[i],b=sounding[i+1];
+          for(const [key] of parts)[a[key],b[key]]=[b[key],a[key]];
+        }
+      }
+      sectionsList.splice(++at,0,notes);
+    }else if(cmd==="remove"){
+      if(total===1)return;
+      sectionsList.splice(at,1);
+      at=Math.min(at,total-2);
+    }else{
+      const to=at+(cmd==="later"?1:cmd==="earlier"?-1:0);
+      if(to<0||to>=total||to===at)return;
+      sectionsList.splice(to,0,...sectionsList.splice(at,1));
+      at=to;
+    }
+    const notes=sectionsList.flatMap((list,i)=>list.map(n=>({...n,tick:i*32+n.tick%32})));
+    return {score:{seed:score.seed,notes},index:notes.findIndex(n=>n.tick===at*32)};
+  }
   // Each vertical slice shares the clock across all three tracks. Split and
   // join operate on this grid. Pitch, attack and rest are track-specific.
   function edit(score,index,lane,action,value) {
@@ -202,7 +249,7 @@
         break;
       }
       case "split": {
-        if(unit.duration<2||list.length>=32)return false;
+        if(unit.duration<2||list.length>=maxSections*32)return false;
         const length=Math.ceil(unit.duration/2);
         list.splice(index+1,0,{...unit,tick:unit.tick+length,duration:unit.duration-length});
         unit.duration=length;break;
@@ -216,7 +263,7 @@
     return true;
   }
   function perform(role,opts) {
-    const timeout=15000;
+    const timeout=15000+2700*Math.max(0,sections(opts.score)-1);
     let task,done,reject;
     function close() { clearTimeout(done);task?.terminate();task=null; }
     const promise=new Promise((resolve,fail)=>{
@@ -264,8 +311,10 @@
   // accumulates setInterval drift over successive bars.
   function audition({score,prefs,lane,index,title,mode,sink="",allowed,done,cache}) {
     const [,key,label]=parts[lane],n=score.notes[index];
+    const section=mode==="stem"&&sections(score)>1?-1:Math.floor(n.tick/32);
+    const base=Math.max(0,section)*32;
     const unit=30/prefs.bpm,bar=Math.floor(n.tick/8)*8;
-    const start=(mode==="note"?n.tick:mode==="loop"?bar:0)*unit;
+    const start=(mode==="note"?n.tick:mode==="loop"?bar:base)*unit;
     const span=(mode==="note"?n.duration:mode==="loop"?8:32)*unit;
     const exporting=mode==="stem",compare=mode==="compare";
     let closed=false,ctx,src,job,began=0,timer,dryGain,wetGain,splitter,side="wet";
@@ -321,12 +370,14 @@
       const identity=JSON.stringify(isolated);
       const slot=compare?"master":lane;
       let rendered=cache.get(slot);
-      if(rendered?.score!==score||rendered?.identity!==identity) {
-        job=perform(null,{score,prefs:isolated,compare});
+      if(rendered?.score!==score||rendered?.identity!==identity||rendered.section!==section) {
+        const excerpt=section<0?score:passage(score,section);
+        if(!excerpt)return stop("樂譜格式無法讀取。");
+        job=perform(null,{score:excerpt,prefs:isolated,compare});
         const p=await job.promise;
         URL.revokeObjectURL(p.url);
         if(!valid())return stop();
-        rendered={identity,score,rights:p.rights,blob:p.blob,dry:p.dry};
+        rendered={identity,score,section,rights:p.rights,blob:p.blob,dry:p.dry};
         cache.set(slot,rendered);
       }
       if(exporting) {
@@ -353,16 +404,17 @@
         src.buffer=buffer;
         src.connect(ctx.destination);
       }
+      const local=start-base*unit;
       if(mode==="loop") {
-        src.loop=true;src.loopStart=start;src.loopEnd=end;
+        src.loop=true;src.loopStart=local;src.loopEnd=local+span;
       }
       src.onended=()=>stop();
       began=ctx.currentTime;
-      src.start(began,start);
+      src.start(began,local);
       src.stop(began+span*(src.loop?8:1));
       clearTimeout(timer);
     };
-    timer=setTimeout(()=>stop("這次未能啟動試聽。"),15000);
+    timer=setTimeout(()=>stop("這次未能啟動試聽。"),exporting?36000:15000);
     // Defer callbacks for rests and missing tracks until the panel has
     // installed its cancellation handle. The gesture is still current.
     Promise.resolve().then(()=>{if(valid())return launch();stop();})
@@ -385,5 +437,5 @@
     return true;
   }
   window.WarmthSinging=Object.freeze({settings,save,validate,defaults,styles,modes,languages,genres,colors,
-    intent,request,voiceStyle,adjust,perform,download,audition,parts,muted,audible,edit,syllables,cue});
+    intent,request,voiceStyle,adjust,perform,download,audition,parts,muted,audible,edit,syllables,cue,sequence,sections,passage,maxSections});
 })();

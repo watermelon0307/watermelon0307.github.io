@@ -29,9 +29,8 @@ export function choirSheet({ body, people, valid, available, playback, back, boo
   };
   body.innerHTML = '<div class="gc-choir">' +
     '<div class="gch-meta"><span>AI 角色 · 合成哼唱</span><span data-mic></span></div>' +
-    '<div class="gch-score"><div class="gch-meta"><b data-title>星光合唱</b><span>4 小節</span></div>' +
-    '<div class="gch-bars">' + [1, 2, 3, 4].map(i => '<button type="button" data-bar="' + (i - 1) +
-      '"><small>0' + i + '</small><span></span><i></i></button>').join('') + '</div>' +
+    '<div class="gch-score"><div class="gch-meta"><b data-title>星光合唱</b><span data-bars>4 小節</span></div>' +
+    '<div class="gch-bars"></div>' +
     '<div class="gch-actions"><button type="button" data-choir="play" class="gch-main">開始輪唱</button>' +
     '<button type="button" data-choir="stop">停止</button><button type="button" data-choir="new">換一首</button></div>' +
     '<p data-hint role="status"></p></div>' +
@@ -50,13 +49,25 @@ export function choirSheet({ body, people, valid, available, playback, back, boo
     '<p class="gc-note">使用本機合成音色，不使用角色錄音。關閉面板就會停止，演唱不寫入聊天。</p>' +
     '<button type="button" data-choir="back">回到導演</button></div>';
   const say = msg => { pick('[data-hint]').textContent = msg; };
-  const buttons = all('[data-bar]');
+  const strip = pick('.gch-bars');
+  let buttons = [];
+  const length = () => perf?.res.timeline.lines.length || (music.sections(score) || 1) * 4;
+  function fitBars() {
+    const count = length();
+    if (count === buttons.length) return;
+    pick('[data-bars]').textContent = count + ' 小節';
+    strip.innerHTML = Array.from({length:count}, (_,i) => '<button type="button" data-bar="' + i +
+      '"><small>' + String(i+1).padStart(2,'0') + '</small><span></span><i></i></button>').join('');
+    buttons = all('[data-bar]');
+    strip.scrollLeft = 0;
+  }
   const position = () => source ? Math.max(0, ctx.currentTime - began) * bpm / 240 : cursor;
   function cue() {
-    const t = Math.min(4, position());
-    const bar = Math.min(3, Math.floor(t));
+    fitBars();
+    const t = Math.min(length(), position());
+    const bar = Math.min(length() - 1, Math.floor(t));
     const roster = selected();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < buttons.length; i++) {
       const el = buttons[i];
       const parts = perf?.res.timeline.lines[i].parts;
       const lead = parts ? roster[parts[0]] : roster[i % roster.length];
@@ -65,6 +76,11 @@ export function choirSheet({ body, people, valid, available, playback, back, boo
         (parts ? parts.map(p => roster[p]?.name).join('、') || '間奏' : lead?.name || '尚未選擇'));
       el.setAttribute('aria-current', i === bar ? 'step' : 'false');
       el.querySelector('i').style.transform = 'scaleX(' + Math.min(1, Math.max(0, t - i)) + ')';
+    }
+    if (section !== bar) {
+      const start = buttons[bar].offsetLeft;
+      if (start < strip.scrollLeft || start + buttons[bar].offsetWidth > strip.scrollLeft + strip.clientWidth)
+        strip.scrollLeft = start;
     }
     section = bar;
     cast.forEach((r, i) => {
@@ -99,8 +115,8 @@ export function choirSheet({ body, people, valid, available, playback, back, boo
   function tick() {
     if (!source) return;
     if (!current() || !available()) return pause();
-    const t = Math.min(4, position());
-    if (Math.min(3, Math.floor(t)) !== section) cue();
+    const t = Math.min(length(), position());
+    if (Math.min(length() - 1, Math.floor(t)) !== section) cue();
     if (section >= 0) buttons[section].querySelector('i').style.transform = 'scaleX(' + (t - section) + ')';
     frame = requestAnimationFrame(tick);
   }
@@ -108,7 +124,7 @@ export function choirSheet({ body, people, valid, available, playback, back, boo
     clearTimeout(restoreTimer); restoreTimer = null;
     interrupted = false;
     generation++;
-    cursor = reset ? 0 : Math.min(position(), 3.999);
+    cursor = reset ? 0 : Math.min(position(), length() - .001);
     rendering = false;
     job?.cancel(); job = null;
     cancelAnimationFrame(frame);
@@ -211,6 +227,7 @@ export function choirSheet({ body, people, valid, available, playback, back, boo
   }
 
   function jump(to) {
+    if (!Number.isInteger(to) || to < 0 || to >= length()) return;
     const playing = !!source;
     pause(); cursor = to;
     refresh();
@@ -244,7 +261,7 @@ export function choirSheet({ body, people, valid, available, playback, back, boo
       case 'resume': start(); return true;
       case 'tune': {
         const settings = music.adjust({ bpm, shift }, cmd);
-        const bar = Math.min(3, Math.floor(position()));
+        const bar = Math.min(length() - 1, Math.floor(position()));
         bpm = settings.bpm; shift = settings.shift;
         invalidate(); cursor = bar; start(); return true;
       }

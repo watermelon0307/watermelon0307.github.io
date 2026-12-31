@@ -658,7 +658,7 @@
   function rehearsal(id) {
     const allowed=s=>s?.pinned===true&&s.mode==='hum'&&s.source==='local'&&
       s.rights?.origin==='local-score'&&s.rights.vocal==='synth'&&s.rights.share==='private'&&
-      Array.isArray(s.score?.notes)&&s.score.notes.length>0&&s.score.notes.length<=32;
+      Array.isArray(s.score?.notes)&&s.score.notes.length>0&&s.score.notes.length<=256;
     const summary=s=>({id:s.id,title:String(s.title||'星光小調').slice(0,50),bpm:s.prefs?.bpm});
     if(!songOwner())return Promise.resolve(id?null:[]);
     return transaction(false,(store,finish)=>{

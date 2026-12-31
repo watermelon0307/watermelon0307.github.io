@@ -620,7 +620,11 @@
     try {
       const {openTake}=await import("./call-take.mjs");
       if(!lease.valid()||!canPlay(v)||v.take)return;
-      v.take=openTake({lease,score:v.edit,prefs:songPreferences(),title:v.topic||api.music.name,
+      // This consent is for a single four-bar take, even in a long piece.
+      const part=Math.floor(v.edit.notes[v.note].tick/32);
+      const excerpt=music().passage(v.edit,part);
+      if(!excerpt)return;
+      v.take=openTake({lease,score:excerpt,prefs:songPreferences(),title:v.topic||api.music.name,
         night:panel.classList.contains("night"),sink:api.deviceInfo().outId,input:api.deviceInfo().inId,done(){v.take=null;}});
     } catch { if(v===view)say("無法開啟獨唱練習，可改用分軌匯出。"); }
     finally {v.loadingTake=false;if(!v.take)lease.release();}
@@ -650,6 +654,22 @@
       const n=v.edit.notes[i];
       node.style.setProperty("--at",100*(tick-n.tick)/n.duration+"%");
     }
+  }
+  function sectionPicker(score,n) {
+    const count=music().sections(score),at=Math.floor(n.tick/32);
+    const label=(key,text,disabled=false)=>'<option value="'+key+'"'+(disabled?' disabled':'')+'>'+text+'</option>';
+    const full=count>=music().maxSections;
+    const list=Array.from({length:count},(_,i)=>'<option value="'+i+'"'+(i===at?' selected':'')+'>第 '+(i+1)+' 段 · '+(i*4+1)+'–'+(i*4+4)+' 小節</option>').join("");
+    return '<div class="wcp-sequence"><select aria-label="編輯段落" data-part '+(count===1?'disabled':'')+'>'+list+'</select>'+
+      '<select data-sequence aria-label="編排段落"><option value="" disabled selected>編排段落</option>'+
+      label("repeat","接上相同樂句",full)+label("vary","接上變奏",full)+
+      label("earlier","本段往前移",!at)+label("later","本段往後移",at===count-1)+
+      label("remove","刪除本段",count===1)+'</select></div>';
+  }
+  function revealNote() {
+    const roll=panel?.querySelector(".wcp-roll");
+    const el=roll?.children[view.note];
+    if(el)roll.scrollLeft=Math.max(0,el.offsetLeft-12);
   }
   function songEditor(track,p) {
     if(!track?.score||p.singMode!=="hum")return "";
@@ -685,7 +705,10 @@
       engine.syllables.map((s,i)=>'<option value="'+i+'" '+(!custom&&(n.syllables?.[v.lane]||0)===i?"selected":"")+'>'+s+'</option>').join("")+
       '</select></label>'+command("scale","整軌唱名",items.every(x=>x.syllables?.[v.lane]===17))+
       command("phrase","逐音配詞",off)+'</div>';
-    return title("旋律工作室","4 / 4 · 4 小節")+block(stack(
+    const count=engine.sections(v.edit);
+    const section=Math.floor(n.tick/32)+1;
+    return title("旋律工作室","4 / 4 · "+4*count+" 小節")+block(stack(
+      sectionPicker(v.edit,n)+
       '<div class="wcp-group" role="group" aria-label="編輯音軌">'+lanes+'</div>'+
       auditionBar()+'<div class="wcp-roll'+(items.some(x=>x.syllables?.[v.lane]||x.readings?.[v.lane])?" with-cues":"")+'">'+row+'</div>'+
       '<div class="wcp-notes"><button type="button" data-step="-1" aria-label="降低一個半音" '+(off||n[field]<=30?"disabled":"")+'>−</button><span>第 '+(Math.floor(n.tick/8)+1)+
@@ -696,9 +719,10 @@
       '<div class="wcp-grid-buttons wcp-history">'+command("rest",off?"發聲":"休止")+command("split","切分",n.duration<2)+
       command("join","併後拍",!join)+command("undo","復原",!v.undo.length)+command("redo","重做",!v.redo.length)+'</div>'+
       (p[level]?"":'<small>這條音軌的音量為零，可在下方混音調整。</small>')+
-      '<small>切分與併拍會同步調整三軌節奏。併拍保留前一音。</small>'))+
+      (count>1?'<small>試聽第 '+section+' 段。套用與匯出包含全部段落。</small>':
+       '<small>切分與併拍會同步調整三軌節奏。併拍保留前一音。</small>')))+
       button("mix","套用音符與調音","sliders")+
-      (v.inCall&&track.rights?.origin==="local-score"?button("solo-take","獨唱練習 · 錄四小節","mic"):"");
+      (v.inCall&&track.rights?.origin==="local-score"?button("solo-take",count>1?"獨唱練習 · 錄第 "+section+" 段":"獨唱練習 · 錄四小節","mic"):"");
   }
   async function assignWords() {
     const v=view;
@@ -727,14 +751,22 @@
       (action==="undo"?v.redo:v.undo).push(here);
       v.edit=prev.score;v.note=prev.index;v.lane=prev.lane;
     } else {
-      const copy=JSON.parse(JSON.stringify(v.edit));
-      if(!music().edit(copy,v.note,v.lane,action,value))return;
+      let copy;
+      if(action==="sequence") {
+        const next=music().sequence(v.edit,v.note,value);
+        if(!next)return;
+        copy=next.score;v.note=next.index;
+      } else {
+        copy=JSON.parse(JSON.stringify(v.edit));
+        if(!music().edit(copy,v.note,v.lane,action,value))return;
+      }
       v.undo.push(here);v.redo.length=0;
       if(v.undo.length>48)v.undo.shift();
       v.edit=copy;
     }
     v.editChanged=JSON.stringify(v.edit)!==JSON.stringify(v.origin);
     syncSong(true);
+    if(["sequence","undo","redo"].includes(action))revealNote();
   }
   function syncSong(force=false) {
     const target=panel?.querySelector(".wcp-transport");
@@ -757,7 +789,7 @@
     const roll=target.querySelector(".wcp-roll");
     if(roll) roll.scrollLeft=scroll;
     if(active) {
-      const k=["action","note","step","lane","grid","velocity","syllable"].find(k=>Object.hasOwn(active,k));
+      const k=["action","note","step","lane","grid","velocity","syllable","part","sequence"].find(k=>Object.hasOwn(active,k));
       if(k) Array.from(target.querySelectorAll("[data-"+k+"]")).find(b=>b.dataset[k]===active[k])?.focus({preventScroll:true});
     }
   }
@@ -1137,6 +1169,11 @@
     node.addEventListener("click",clicked);
     node.addEventListener("change",ev=>{
       const el=ev.target;
+      if (el.matches("[data-sequence]")&&el.value)scoreChange("sequence",el.value);
+      if (el.matches("[data-part]")&&view.edit) {
+        const i=view.edit.notes.findIndex(n=>n.tick===Number(el.value)*32);
+        if(i>=0){view.note=i;syncSong(true);revealNote();}
+      }
       if (el.matches("[data-syllable]")) scoreChange("syllable",Number(el.value));
       if (el.matches("[data-velocity]")) scoreChange("level",Number(el.value));
       if (el.matches("select[data-pref]")) {change(el.dataset.pref,el.value);draw();}

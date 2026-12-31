@@ -136,6 +136,9 @@ dialog.wcp .wcp-notes button{width:44px;height:44px;border-radius:16px;color:var
 .wcp-transport:empty{display:none}
 .wcp-transport span>b+small{display:block;margin-top:4px}
 .wcp-transport span>b{overflow-wrap:anywhere}
+.wcp-sequence{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px}
+dialog.wcp .wcp-sequence select{min-width:0;max-width:100%;width:100%;border-radius:12px;min-height:42px;padding:5px;font-size:14px}
+dialog.wcp .wcp-sequence select:disabled{opacity:1;color:var(--mute);background:transparent;border-color:transparent}
 .wcp-roll{overscroll-behavior-inline:contain;scrollbar-width:thin}
 .wcp-library{padding:0 15px;margin:12px 0 16px;border-radius:18px;background:var(--card);box-shadow:0 4px 16px var(--stage)}
 .wcp-library summary{padding:15px 0;min-height:44px;cursor:pointer;color:var(--ink);font-weight:550}

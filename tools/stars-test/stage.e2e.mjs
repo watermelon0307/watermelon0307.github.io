@@ -71,16 +71,21 @@ async function testScoreTransfer(p) {
   await p.addScriptTag({ url: '/yw-sing.js' });
   const titles = await p.evaluate(async () => {
     const worker = new Worker('/os/call-score.js');
-    const { score, wav, timeline } = await new Promise((resolve, reject) => {
+    const render = (score) => new Promise((resolve, reject) => {
       worker.onerror = reject;
-      worker.onmessage = ({ data }) => resolve(data);
+      worker.onmessage = ({ data }) => data?.wav ? resolve(data) : reject(Error('score rendering failed'));
       worker.postMessage({
-        seed: 1111,
+        seed: 1111, score,
         prefs: { bpm: 98, shift: 1, lead: 85, room: 0, vibrato: 25, feeling: 70, breath: 0 },
       });
     });
+    const phrase = (await render()).score;
+    phrase.notes.push(...phrase.notes.map(n => ({ ...n, tick: n.tick + 32 })));
+    for (const n of phrase.notes) n.syllables = [17, 7];
+    phrase.notes.at(-1).readings = ['xing', 'hoi2'];
+    const { score, wav, timeline } = await render(phrase);
     worker.terminate();
-    for (const n of score.notes) n.syllables = [17, 7];
+    if (score.notes.at(-1).readings?.[1] !== 'hoi2') throw Error('missing private reading');
     const work = {
       character: { id: 'local-character' },
       blob: new Blob([wav], {type:'audio/wav'}),
@@ -97,7 +102,8 @@ async function testScoreTransfer(p) {
     if (await YWSing.recall({ id: 'other' }, entry.id)) throw Error('wrong role');
     const subset = await YWSing.rehearsal(entry.id);
     if (!subset.score.notes.every(n => n.syllables.join() === '17,7')) throw Error('missing syllables');
-    if (JSON.stringify(subset).includes('private-words')) throw Error('song text leaked into numeric score');
+    if (subset.score.notes.at(-1).tick < 32) throw Error('missing second phrase');
+    if (/private-words|readings|hoi2/.test(JSON.stringify(subset))) throw Error('song text leaked into numeric score');
     await YWSing.keep({ ...work, song: { title: '自動版本' } });
     await YWSing.keep({ ...work, song: { title: '雲端版本' }, source: 'online' }, true);
     return (await YWSing.rehearsal()).map(x => x.title);
@@ -119,6 +125,7 @@ async function testScoreTransfer(p) {
   assert.match(await p.locator('.st-ktv').innerText(), /輪流接唱 · 99 BPM · \+2 半音/);
   await click(p, '自己試聽');
   await p.locator('.st-ktv-lyric').filter({ hasText: /換你唱.*[哆唻咪發嗦啦西]/ }).waitFor({ timeout: 8000 });
+  assert.match(await p.locator('.st-ktv-time').innerText(), /\/ 00:19$/);
   await shot(p, 'ktv-alternate');
   assert.equal((await voiceCount(p)).opened, 0);
   assert.equal(wire.some(x => x.includes('"packets"')), false);

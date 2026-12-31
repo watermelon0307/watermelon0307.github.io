@@ -2147,12 +2147,15 @@
     const tl = p.res.timeline; let li = -1;
     for (let i = 0; i < tl.lines.length; i++) if (t >= tl.lines[i].start - 0.3) li = i;
     if (el._dots) {
-      const beat=Math.max(0,Math.min(31,Math.floor(t*(p.res.prefs?.bpm||90)/30)));
+      const beat=Math.max(0,Math.min(tl.lines.length*8-1,Math.floor(t*(p.res.prefs?.bpm||90)/30)));
       if(el._beat!==beat) {
+        const part=beat>>5,changed=el._beat>>5!==part;
         el._beat=beat;
         const notes=p.res.score.notes;
         el._dots.forEach((n,i)=>{
           const start=notes[i].tick;
+          if(changed)n.style.display=start>>5===part?"":"none";
+          if(start>>5!==part)return;
           const now=start<=beat&&start+notes[i].duration>beat;
           n.classList.toggle("now",now);
           if(now&&el._reading) {
@@ -2230,6 +2233,7 @@
         el._dots=notes.map(n=>{
           const dot=document.createElement("i");
           dot.style.flexGrow=n.duration;
+          if(n.tick>=32)dot.style.display="none";
           if(n.rests&1)dot.classList.add("yc-rest");
           dot.style.top=(89-81*(n.pitch-low)/range)+"%";
           legend.append(dot);

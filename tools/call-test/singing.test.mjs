@@ -51,7 +51,7 @@ const render=(options={},score=null,compare=false)=>{
   assert.equal(wave.getUint32(40,true),wav.byteLength-44);
   assert.ok(Math.abs((wav.byteLength-44)/48000-timeline.total)<.001);
   assert.ok(Math.max(...env)<1&&Math.max(...env)>.04);
-  assert.equal(timeline.lines.length,4);
+  assert.equal(timeline.lines.length,4*S.sections(out.score));
   assert.equal(timeline.events.length,out.score.notes.length);
   if(!score?.notes.some(n=>n.readings))assert.equal(timeline.lines.map(l=>l.text).join('').length,timeline.events.length);
   else for(const e of timeline.events)if(e.cue)assert.ok(timeline.lines[e.line].text.startsWith(e.cue,e.k));
@@ -325,4 +325,77 @@ console.log("✓ Four-bar ensemble, active singer changes, individual timbres an
     assert.throws(()=>render(base,score),/reading/);
   }
   console.log("✓ Private Mandarin, kana, Hangul and phonetic underlay, rests, undo boundaries, validated readings and MIDI.");
+}
+
+// Eight independent four-bar phrases, copied on write. No lyrics or audio
+// need to be sent anywhere to edit, move, recover and render the full score.
+{
+  const original=structuredClone(normal.score);
+  assert.equal(S.sections(original),1);
+  assert.equal(S.sections(null),0);
+  assert.equal(S.sequence(original,0,"remove"),undefined);
+  assert.equal(S.sequence(original,0,"earlier"),undefined);
+  assert.equal(S.sequence(original,0,"later"),undefined);
+  assert.equal(S.sequence(original,0,"unsupported"),undefined);
+  const varied=S.sequence(original,0,"vary");
+  assert.equal(varied.index,original.notes.length);
+  assert.equal(S.sections(varied.score),2);
+  assert.notDeepEqual(S.passage(varied.score,1).notes.map(n=>n.pitch),S.passage(varied.score,0).notes.map(n=>n.pitch));
+  assert.equal(S.passage(varied.score,2),undefined);
+  const moved=S.sequence(varied.score,varied.index,"earlier");
+  assert.equal(moved.index,0);
+  assert.deepEqual(S.passage(moved.score,0),S.passage(varied.score,1));
+  const restored=S.sequence(moved.score,0,"later");
+  assert.deepEqual(restored,varied);
+  assert.deepEqual(structuredClone(S.sequence(restored.score,restored.index,"remove").score),original);
+  let expanded=varied;
+  for(let i=2;i<S.maxSections;i++)expanded=S.sequence(expanded.score,expanded.index,"repeat");
+  const {score,index}=expanded;
+  const count=score.notes.length;
+  assert.equal(S.sections(score),8);
+  assert.equal(S.sequence(score,0,"vary"),undefined);
+  assert.equal(S.sequence(score,0,"repeat"),undefined);
+  assert.equal(S.edit(score,index,0,"phrase",["la","so"]),true);
+  assert.ok(!score.notes[0].readings&&!score.notes[index-original.notes.length].readings);
+  assert.equal(S.edit(score,index-1,0,"join"),false);
+  assert.ok(S.edit(score,score.notes.findIndex((n,i)=>i>=index&&n.duration>=2),0,"split"));
+  assert.equal(score.notes.length,count+1);
+  assert.equal(S.sections(score),8);
+  assert.deepEqual(structuredClone(normal.score),original);
+  const full=render({...base,bpm:175,harmony:36,backing:49},score);
+  assert.equal(full.timeline.lines.length,32);
+  assert.ok(Math.abs(full.timeline.total-(256*30/175+.2))<1e-6);
+  assert.ok(full.timeline.events.some(e=>e.line===28&&e.cue==="la"));
+  const data=Buffer.from(full.midi);
+  for(let i=1;i<=8;i++)assert.ok(data.includes(Buffer.from("Part "+i)));
+  // Parse each MIDI track independently, including meta and variable
+  // length events. The end-of-track delta includes any trailing rests.
+  let pos=14;
+  function number(){
+    let x=0,b;
+    do{b=data.readUInt8(pos++);x=x*128+(b&127);}while(b&128);
+    return x;
+  }
+  for(let t=0;t<4;t++) {
+    assert.equal(data.toString("ascii",pos,pos+4),"MTrk");
+    const end=pos+8+data.readUInt32BE(pos+4);
+    pos+=8;let ticks=0;
+    while(pos<end){
+      ticks+=number();
+      const status=data[pos++];
+      if(status===255){pos++;const len=number();pos+=len;}
+      else pos+=(status>>4)===12?1:2;
+    }
+    assert.equal(pos,end);
+    assert.equal(ticks,256*240);
+  }
+  assert.equal(pos,data.length);
+  assert.throws(()=>render(base,{...score,notes:score.notes.slice(1)}));
+  assert.throws(()=>render(base,{...score,notes:score.notes.slice(0,-1)}));
+  assert.throws(()=>render(base,{...score,notes:[...score.notes,...original.notes.map(n=>({...n,tick:n.tick+256}))]}));
+  worker.self.onmessage({data:{score:varied.score,prefs:S.defaults,choir:{mode:"relay",cast:chPatches}}});
+  assert.equal(out.timeline.lines.length,8);
+  assert.deepEqual([...out.timeline.lines.at(-1).parts],[3]);
+  assert.equal(out.timeline.events.at(-1).line,7);
+  console.log("✓ Phrase variations, order, bounded duration, aligned 32-bar PCM, choir and MIDI clocks");
 }

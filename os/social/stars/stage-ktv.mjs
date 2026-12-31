@@ -502,7 +502,7 @@ export function karaoke({ sheet, close, valid }, mixer) {
         toast('已加入歌單。');
       };
       worker.onerror = fail;
-      limit = setTimeout(fail, 16000);
+      limit = setTimeout(fail, preset?.score?.notes?.at(-1)?.tick >= 32 ? 36000 : 16000);
       worker.postMessage({
         score: preset?.score,
         seed: crypto.getRandomValues(new Uint32Array(1))[0],
@@ -553,7 +553,7 @@ export function karaoke({ sheet, close, valid }, mixer) {
         tempo,
         bar(el('b', '', '升降調'), span('grow'), key),
         pitch,
-        note('輪流接唱時，第 1、3 小節聽導唱，第 2、4 小節由你唱。'),
+        note('輪流接唱時，奇數小節聽導唱，偶數小節由你唱。'),
         primary('合成並加入歌單', create, 'music-2'),
       ),
     ]);

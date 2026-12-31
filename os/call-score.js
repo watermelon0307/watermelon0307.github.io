@@ -51,7 +51,7 @@
   }
   function validate(score) {
     let at=0;
-    if (!Array.isArray(score.notes)||score.notes.length>32||!Number.isInteger(score.seed)) throw Error("score");
+    if (!Array.isArray(score.notes)||score.notes.length>256||!Number.isInteger(score.seed)) throw Error("score");
     for(const n of score.notes) {
       if(n.tick!==at||!Number.isInteger(n.duration)||n.duration<1||n.duration>8||
         Math.floor(n.tick/8)!==Math.floor((n.tick+n.duration-1)/8)) throw Error("beat");
@@ -67,7 +67,7 @@
           throw Error("reading");
       at+=n.duration;
     }
-    if (at!==32) throw Error("length");
+    if (!at||at%32||at>256) throw Error("length");
   }
   function arrange(score,p) {
     const tick=30/p.bpm,voices=[[],[],[]],lines=[],events=[];
@@ -97,7 +97,7 @@
       }
       add(2,n.bass,p.backing,.002);
     }
-    return {voices,timeline:{lines,events,total:32*tick+.2,sync:"beat"}};
+    return {voices,timeline:{lines,events,total:lines.length*8*tick+.2,sync:"beat"}};
   }
   // A group performance assigns the existing melody and lower part by
   // bar. Each singer has an independent oscillator and breath envelope,
@@ -115,7 +115,7 @@
     const {voices:[lead,lower,backing],timeline}=arrangement;
     const voices=cast.map(()=>[]);
     const width=mode==="relay"?1:mode==="duet"?2:count;
-    for(let bar=0;bar<4;bar++) {
+    for(let bar=0;bar<timeline.lines.length;bar++) {
       const line=timeline.lines[bar];
       line.parts=[];
       for(let lane=0;lane<width;lane++) {
@@ -346,7 +346,7 @@
     }
     return {wav,env};
   }
-  function midi(voices,bpm,group=false) {
+  function midi(voices,bpm,bars,group=false) {
     const out=[],text=t=>Array.from(t,s=>s.charCodeAt(0));
     const long=v=>[v>>>24,(v>>>16)&255,(v>>>8)&255,v&255];
     function time(v) {
@@ -359,7 +359,14 @@
       out.push(...text("MTrk"),...long(bytes.length),...bytes);
     };
     out.push(...text("MThd"),...long(6),0,1,0,voices.length+1,1,224);
-    write([0,255,81,3,...long(Math.round(6e7/bpm)).slice(1),0,255,88,4,4,2,24,8]);
+    const meta=[0,255,81,3,...long(Math.round(6e7/bpm)).slice(1),0,255,88,4,4,2,24,8];
+    // Numbered markers keep section boundaries discoverable in a DAW,
+    // without writing the song or singer's name into the file.
+    if(bars>4)for(let i=0;i<bars;i+=4){
+      const label=text("Part "+(i/4+1));
+      meta.push(...time(i?32*240:0),255,6,label.length,...label);
+    }
+    write(meta,bars>4?32*240:0);
     voices.forEach((part,c)=>{
       const backing=c===voices.length-1;
       const name=text(backing?"Backing":group?"Vocal "+(c+1):["Lead","Harmony"][c]);
@@ -372,7 +379,7 @@
         bytes.push(144+c,note.key,note.vel,...time(duration),128+c,note.key,0);
         prev=start+duration;
       }
-      write(bytes,32*240-prev);
+      write(bytes,bars*8*240-prev);
     });
     return Uint8Array.from(out).buffer;
   }
@@ -393,7 +400,7 @@
     const dry=compare===true?encode(mix,0).wav:null;
     master(mix,prefs);
     const {wav,env}=encode(mix,prefs.room);
-    const notes=midi(voices,prefs.bpm,!!choir);
+    const notes=midi(voices,prefs.bpm,timeline.lines.length,!!choir);
     self.postMessage({score,prefs,timeline,wav,midi:notes,env,...dry&&{dry}},dry?[notes,wav,dry]:[notes,wav]);
   };
 })();

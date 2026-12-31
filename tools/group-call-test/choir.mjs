@@ -11,10 +11,20 @@ export async function exercise({f,page,ev,until,shot,speakUp,sizeCall,night}) {
   const before=await ev(()=>[T.calls.length,T.tts.length,T.rows().length]);
   await f.evaluate(()=>{
     window.testNode={open:0,posted:[],starts:0,playing:0,Worker,AudioContext};
+    testNode.songLib=window.top.YWSing;
+    window.top.YWSing={...testNode.songLib,async rehearsal(key){
+      if(!key)return [{id:"paired",title:"兩段練習"}];
+      if(key!=="paired")return null;
+      const {score}=WarmthSinging.sequence(testNode.first,0,"vary");
+      return {title:"兩段練習",score,prefs:{bpm:125,shift:1}};
+    }};
     window.Worker=class extends Worker {
       constructor(...a){super(...a);this.music=String(a[0]).endsWith('/os/call-score.js');}
       postMessage(m,...args){
-        if(this.music)testNode.posted.push(m.choir);
+        if(this.music){
+          testNode.posted.push(m.choir);
+          this.addEventListener("message",e=>{testNode.first??=e.data.score;},{once:true});
+        }
         return super.postMessage(m,...args);
       }
     };
@@ -79,6 +89,20 @@ export async function exercise({f,page,ev,until,shot,speakUp,sizeCall,night}) {
   await choose('[data-mode=duet]');
   await press('play');await playing(2);
   await shot('03b-choir-night');
+  await press("book");await choose('[data-song="paired"]');
+  await until(async()=>await q("[data-bar]").count()===8,"whole score loaded");
+  await choose('[data-bar="6"]');
+  assert.equal(await q('[data-bar="6"]').getAttribute("aria-current"),"step");
+  await press("play");await playing(2);
+  await until(()=>q('[data-bar="6"][aria-current="step"]').count(),"begins inside second phrase");
+  await speakUp("降兩個半音");
+  await until(async()=>await q('[data-key]').innerText()==='-1 半音','stay in the second phrase');
+  await playing(2);
+  assert.equal(await q('[data-bar="6"]').getAttribute("aria-current"),"step");
+  assert.equal(await q('[data-bars]').innerText(),"8 小節");
+  await shot('03c-choir-long');
+  await press("new");await playing(2);
+  assert.equal(await q("[data-bar]").count(),4);
   await press('back');
   assert.equal(await visible(),false);
   assert.deepEqual(await f.evaluate(()=>[testNode.open,testNode.playing]),[0,0]);
@@ -104,6 +128,7 @@ export async function exercise({f,page,ev,until,shot,speakUp,sizeCall,night}) {
   assert.deepEqual(await ev(()=>[T.calls.length,T.tts.length,T.rows().length]),before);
   assert.equal(await ev(()=>!!T.mic),true);
   await f.evaluate(()=>{
+    window.top.YWSing=testNode.songLib;
     window.Worker=testNode.Worker;
     window.AudioContext=testNode.AudioContext;
     delete window.testNode;
