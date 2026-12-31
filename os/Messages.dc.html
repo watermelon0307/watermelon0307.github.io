@@ -15,11 +15,11 @@
 <script src="language-prefs.js"></script>
 <script src="ja-reading.js"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script src="lib/dc-runtime.js?v=0f8982c068f40568f213" data-dc-static></script>
 <script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
 <body>
-<x-dc>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <style>@font-face {
   font-family: 'Caveat';
@@ -588,7 +588,7 @@ html.wk .M[style*="rgb(8, 13, 24)"] .sms-issue button{color:var(--wk-ink);backgr
   <sc-if value="{{bn.on}}" hint-placeholder-val="{{false}}"><button class="ban lg" sc-camel-on-click="{{bn.go}}" role="status"><span class="av" style="width: 40px; height: 40px; font-size: 15px; background: {{bn.a.col}}; color: {{bn.a.ink}}">{{bn.a.mark}}</span><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{bn.name}}</b><span style="display: block; font-size: 12.5px; color: {{sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{bn.text}}</span></span><span style="font-size: 11px; color: {{sub}}">現在</span></button></sc-if>
   <div role="status" aria-live="polite" class="lg" style="position: absolute; left: 50%; bottom: 96px; z-index: 95; max-width: 320px; padding: 10px 18px; border-radius: 20px; font-size: 13px; font-weight: 700; text-align: center; transform: translateX(-50%) translateY({{toast.y}}px); opacity: {{toast.op}}; transition: transform .35s cubic-bezier(.2,1.3,.4,1), opacity .35s; pointer-events: none; background: rgba(20,26,42,.88)">{{toast.t}}</div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;

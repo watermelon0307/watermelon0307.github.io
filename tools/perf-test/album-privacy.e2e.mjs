@@ -61,6 +61,15 @@ try{
   const priv=frame.locator('.al-tab.on [data-go="sys:private"]');
   const pop=()=>frame.locator('.pg.on:not(.under) button[data-a="back"]').click();
   const modal=frame.locator('.sheet.on:visible').filter({has:frame.locator('.keys')});
+  const checkRefusal=async()=>{
+    const status=modal.getByRole('status').filter({hasText:'密碼不正確，請再試一次。'});
+    await status.waitFor();
+    await modal.locator('.pin.err').waitFor({state:'hidden'});
+    // A user with animations disabled must still receive the result.
+    assert.ok(await status.isVisible());
+    assert.equal(await modal.locator('.pin i.on').count(),0);
+    assert.equal(await unlocked(),false);
+  };
   const pad=async digits=>{
     await modal.waitFor();
     for(const d of digits)await modal.locator('[data-k="'+d+'"]').click();
@@ -230,8 +239,7 @@ try{
     const gate=frame.getByRole('button',{name:'重新解鎖'});
     await gate.click();
     await pad('915703');
-    await modal.locator('.pin.err').waitFor();
-    assert.equal(await unlocked(),false);
+    await checkRefusal();
     await pad(pin);
     await viewer.waitFor();
     assert.equal(await unlocked(),true);
@@ -309,8 +317,7 @@ try{
       },pin);
       await frame.getByRole('button',{name:'重新解鎖'}).click({timeout:4600});
       await pad(pin);
-      await modal.locator('.pin.err').waitFor();
-      assert.equal(await unlocked(),false);
+      await checkRefusal();
       await pad('357019');
       await tile.waitFor();
       await other.close();

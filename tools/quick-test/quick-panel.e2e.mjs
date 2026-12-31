@@ -17,6 +17,15 @@ try {
   assert.equal(await m.locator('.yqs, .yqb').count(), 0); assert.equal(await wand.getAttribute('aria-label'), '快捷面板');
   ok('頂端只有一行：沒有另外的簽名列和八顆功能鈕');
 
+  // The room slides from 104% on entry. WebKit may defer the animation's
+  // first frame beyond an arbitrary sleep, especially in the tablet layout.
+  // Compare two *resting* positions. Still require a visible, on-screen room.
+  await m.waitForFunction(() => {
+    const room = document.querySelector('.cr-room[data-cr-visibility="visible"]');
+    const list = document.getElementById('msglist');
+    return room && list && getComputedStyle(room).transform === 'none' &&
+      Math.abs(list.getBoundingClientRect().left)<1 && list.clientWidth>0;
+  }, null, {timeout:6000});
   const l0 = await list(); await wand.click(); await until(open, '單擊展開');
   // Measure the resting layout. The card alone transitions for 360 ms,
   // and a busy WebKit renderer can also defer the very first frame.

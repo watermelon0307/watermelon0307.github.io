@@ -1,5 +1,11 @@
 // Public modules that an upgrade must validate before changing the shell.
 // Keep the expected file names independent of the generated service worker.
+// These documents use inert source templates and require the matching
+// runtime, including for installed shells which have not been warmed.
+export const templateApps = Object.freeze(
+  'Clock Closet Diary FirstChat Forum Home Keyboard Letters Main Messages Moments Mood Notes Photos Settings Studio StudioPro'.split(' ')
+);
+
 export const accountScripts = Object.freeze([
   'yowen-id.js','yowen-supabase.js','yw-profile-sync.js',
   'yw-diag.js','yw-notice.js','yw-gift.js'

@@ -1,6 +1,7 @@
 // Only pin named, public assets. No enumeration of a user's Cache Storage.
 // Run from any directory with Node 22+. The default mode checks without writing.
 import assert from 'node:assert/strict';
+import {templateApps} from './offline-entry-set.mjs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -97,10 +98,10 @@ async function generated(file,before,after){
   await writeFile(new URL(file,root),after);
 }
 // A tab opened before this update may still have the old parser cached.
-// Pin only the two opt-in documents and the shell's matching preload.
+// Pin every raw template to the parser used by the shell's matching preload.
 const runtimePath='os/lib/dc-runtime.js';
 const runtimeHash=createHash('sha256').update(await readFile(new URL(runtimePath,root))).digest('hex');
-for (const file of ['os/Home.dc.html','os/Main.dc.html','warmth-os.js']) {
+for (const file of [...templateApps.map(name=>'os/'+name+'.dc.html'),'warmth-os.js']) {
   const source=await readFile(new URL(file,root),'utf8');
   if(file!=='warmth-os.js'){
     const markup=source.match(/<x-dc hidden><script type="text\/x-dc-template">([\s\S]*?)<\/script><\/x-dc>/);

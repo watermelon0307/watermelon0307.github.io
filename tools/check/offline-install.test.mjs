@@ -680,7 +680,14 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       const dependencies=new Set([...REOPEN,...bundle.map(p=>scope+p)]);
       for(const match of doc.matchAll(/<(?:link|script)\b[^>]*?\b(?:src|href)="([^"]+)"/g)){
         const url=new URL(match[1],scope+bundle[0]).href;
-        const exact=bundle[0]===museum && t.required.ENTRY_ALIASES.get(url);
+        // A static template must use the current renderer's exact pin.
+        // Resolve only aliases the service worker actually recognises.
+        const renderer=scope+'os/lib/dc-runtime.js';
+        const parser=url===renderer || url.startsWith(renderer+'?');
+        const exact=(bundle[0]===museum || parser) && t.required.ENTRY_ALIASES.get(url);
+        if (parser && /<x-dc hidden><script type="text\/x-dc-template">/.test(doc)) {
+          assert.equal(exact,renderer,bundle[0]+' must pin the current display runtime');
+        }
         if(url.startsWith(scope))assert.ok(dependencies.has(exact||url),bundle[0]+' needs '+url);
       }
     }
@@ -1450,8 +1457,8 @@ async function testStartup(){
     }else await checkStartup(t,[]);
     console.log('✓ optional program reuse disabled',reason);
   }
-  // A renderer from the previous release cannot read the raw Home and
-  // Main templates. Protect the old shell if the parser or an identity
+  // A renderer from the previous release cannot read raw templates.
+  // Protect the old shell if the parser or an identity
   // module is stale, marked private or unavailable.
   for(const path of [...accountScripts,'os/lib/dc-runtime.js']){
     const mismatch=path==='os/lib/dc-runtime.js'?/Incomplete display runtime/:/Incomplete entry module/;

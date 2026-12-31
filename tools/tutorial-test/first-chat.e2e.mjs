@@ -121,6 +121,18 @@ async function at(f,ui,i){
 }
 async function turn(f,ui,i,slow=false){
   await at(f,ui,i)
+  // Start looking before dispatch. A real touch can take longer to return
+  // from the driver than the 300ms typing phase in a busy mobile renderer.
+  await f.evaluate(()=>{
+    window.sawFirstTyping=false
+    const detector=new MutationObserver(()=>{
+      const node=document.querySelector('.cr-typing')
+      if(!node||!node.getClientRects().length||getComputedStyle(node).visibility==='hidden')return
+      window.sawFirstTyping=true
+      detector.disconnect()
+    })
+    detector.observe(document.getElementById('msglist'),{childList:true,subtree:true})
+  })
   if(process.env.FIRST_TOUCH==='1'){
     // On small screens scroll-to-control, keyboard focus and the next
     // physical tap must all agree on where the send button is.
@@ -150,7 +162,14 @@ async function turn(f,ui,i,slow=false){
       for(let k=0;k<6;k++)b.click()
     })
   }
-  await f.locator('.cr-typing').waitFor({state:'visible'})
+  await f.waitForFunction(()=>window.sawFirstTyping===true,null,{timeout:10000}).catch(async e=>{
+    console.error('Missed typing at turn',i+1,await f.evaluate(()=>({
+      count:document.querySelectorAll('.cr-mine').length,
+      blocked:document.querySelector('.cr-send')?.getAttribute('aria-disabled'),
+      writing:!!document.querySelector('.fc-reveal')
+    })))
+    throw e
+  })
   assert.equal(await f.locator('.cr-mine').count(),i+1)
   assert.equal((await f.locator('.cr-mine .xp-bub').last().innerText()).trim(),ui.lines[i][0])
   if(slow){

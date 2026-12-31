@@ -10,10 +10,10 @@
 <script src="bridge.js" data-page="Mood"></script>
 <script src="adapters.js"></script>
 <script src="mood-store.js"></script><script src="state-engine.js"></script><!-- 你的心情存檔（warmth.mood.v1）；TA 的模擬心情讀狀態快照 -->
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script src="lib/dc-runtime.js?v=0f8982c068f40568f213" data-dc-static></script>
 </head>
 <body>
-<x-dc>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <style>
 body{margin:0}
@@ -202,7 +202,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
     </sc-if>
   </div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;

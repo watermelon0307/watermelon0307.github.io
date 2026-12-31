@@ -1,11 +1,12 @@
 // Check each opt-in with the production template normalizer and this browser's
 // parser. No app scripts or user data are run to compare the two templates.
 import { readFileSync,readdirSync } from 'node:fs'
+import {templateApps as pinned} from '../check/offline-entry-set.mjs'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 const files = readdirSync('os').filter(f=>f.endsWith('.dc.html') &&
   /<script(?: defer)?(?: fetchpriority="high")? src="lib\/dc-runtime\.js(?:\?v=[a-f0-9]{20})?" data-dc-static>/.test(readFileSync('os/'+f,'utf8'))).map(f=>f.split('.')[0])
-assert.ok(['Home','Main','Settings','FirstChat'].every(app=>files.includes(app)))
+assert.ok(pinned.every(app=>files.includes(app)))
 const runtime = readFileSync('os/lib/dc-runtime.js','utf8')
 const marker = 'Vn(),Kn().then(Xn)'
 assert.ok(runtime.includes(marker))
@@ -38,7 +39,7 @@ try {
   for(const app of files) {
     const html = readFileSync('os/'+app+'.dc.html','utf8')
     const [ok,equal,counts] = await p.evaluate(html=>window.probeHtml(html),html)
-    if(app==='Home'||app==='Main'){
+    if(pinned.includes(app)){
       assert.ok(counts && counts[0]>1 && counts[1]===1,'no duplicate controls '+app)
       console.log(name,app,'elements inside hidden template before mount',...counts)
     }

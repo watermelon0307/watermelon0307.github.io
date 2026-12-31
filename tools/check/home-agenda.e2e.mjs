@@ -41,6 +41,38 @@ try{
   assert.ok(!(await h.locator('body').innerText()).includes('展覽'),'還沒允許就不能有內容');
   assert.deepEqual((await page.evaluate(async()=>(await(await fetch('/api/core/widgets?preview=1')).json()).data)),{});
   const box=await wag('w2').locator('button').boundingBox();assert.ok(box.height*320/Math.min(width,390)>=39.5,'主畫面會跟著螢幕縮小：320 寬時按鈕也要有 40，現在 '+box.height);
+  // Keep the preview API, board, media and permissions real. Intercept
+  // only the agenda minute clock so a boundary cannot race a slow CI run.
+  await h.evaluate(()=>{
+    const old=WOS.api, schedule=window.setTimeout, clear=window.clearTimeout;
+    const timers=new Map();
+    const audit=window.agendaAudit={reads:0,hold:false,delayed:false,signal:null,burst(){
+      for(let n=0;n<12;n++)window.dispatchEvent(new StorageEvent('storage',{key:'warmth.local.widget-view.test'}));
+    },pending:()=>timers.size, advance(){
+      for(const [key,fn] of [...timers]){window.clearTimeout(key); fn();}
+    }};
+    window.setTimeout=function(fn,ms,...args){
+      if(fn?.name!=='read'||ms>60080||ms<80)return schedule.call(window,fn,ms,...args);
+      const key=schedule.call(window,()=>{},120000);
+      timers.set(key,fn);
+      return key;
+    };
+    window.clearTimeout=function(key){timers.delete(key);return clear.call(window,key)};
+    WOS.api=async function(path,...args){
+      if(path!=='/api/core/widgets?preview=1')return old.call(this,path,...args);
+      ++audit.reads;
+      const res=await old.call(this,path,...args);
+      if(audit.hold){
+        audit.hold=false; audit.delayed=true; audit.signal=args[0]?.signal;
+        await new Promise(resolve=>{audit.release=resolve});
+      }
+      return res;
+    };
+    audit.burst();
+  });
+  await h.waitForFunction(()=>agendaAudit.reads>=1 && document.querySelector('.wag-in [data-ag-ask]'));
+  assert.deepEqual(await h.evaluate(()=>[agendaAudit.reads,agendaAudit.pending()]),[1,0],
+    '未授權時合併刷新，不能啟動每分鐘讀取');
   await shot('ask');
   await wag('w2').locator('button').click();
   const dialog=h.locator('dialog.wag-dlg');
@@ -63,12 +95,18 @@ try{
   assert.match(await wag('w2').innerText(),/明天[\s\S]*14:30/);
   assert.match(await wag('w3').innerText(),/交報告[\s\S]*整天/);
   await shot('list');
+  const beforeTick=await h.evaluate(()=>agendaAudit.reads);
+  assert.equal(await h.evaluate(()=>agendaAudit.pending()),1);
+  await h.evaluate(()=>agendaAudit.advance());
+  await h.waitForFunction(()=>agendaAudit.pending()===1);
+  assert.equal(await h.evaluate(()=>agendaAudit.reads),beforeTick+1,'三個行程小組件共用整分刷新');
   // 每一行都沒有撐破格子
   assert.deepEqual(await h.evaluate(()=>[...document.querySelectorAll('.wag-in')].filter(e=>!e.closest('x-dc')).map(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)),[true,true,true]);
   console.log('✓ 沒同意只顯示「允許顯示行程」；同意後補上看板卡片、三種尺寸照真的行程顯示，待辦不混進來');
   // 點小組件本身＝打開行事曆；離開主畫面，文字不留著
   const b=await wag('w1').boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
   await page.waitForFunction(()=>WarmthOS.current==='Settings');
+  await h.waitForFunction(()=>!agendaAudit.pending());
   await h.waitForFunction(()=>!/展覽|牙醫/.test([...document.querySelectorAll('.wag')].map(e=>e.innerText).join()));
   await page.evaluate(()=>WarmthOS.home());await wag('w1').getByText(plan,{exact:true}).waitFor();
   // 翻到第二頁看大尺寸
@@ -76,10 +114,21 @@ try{
   // 編輯面板可以關掉
   await h.evaluate(()=>{const i=WOS.instance();i.setState({edit:true,wed:'w1'});});
   const sw=h.locator('[data-ag-sw]');await sw.waitFor();assert.equal(await sw.getAttribute('aria-checked'),'true');
-  await sw.scrollIntoViewIfNeeded();await shot('edit');await sw.click();
+  await sw.scrollIntoViewIfNeeded();await shot('edit');
+  await h.evaluate(()=>{agendaAudit.hold=true;agendaAudit.advance()});
+  await h.waitForFunction(()=>agendaAudit.delayed);
+  await sw.click();
   await h.waitForFunction(()=>document.querySelector('[data-ag-sw]')?.getAttribute('aria-checked')==='false');
   assert.ok(!(await h.locator('body').innerText()).includes('展覽'));
   assert.equal((await page.evaluate(async()=>(await(await fetch('/api/core/widgets')).json()).allowed.agenda)),false);
+  await h.waitForFunction(()=>document.querySelector('.wag-in [data-ag-ask]'));
+  assert.equal(await h.evaluate(()=>agendaAudit.signal?.aborted),true);
+  const late=await h.evaluate(async()=>{
+    agendaAudit.release();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return [agendaAudit.pending(),document.body.innerText.includes('展覽')];
+  });
+  assert.deepEqual(late,[0,false],'過期預覽不能在撤權後重新顯示行程或重新啟動定時器');
   assert.deepEqual(errors,[]);
   console.log('✓ 點開行事曆、離開不留文字、編輯面板能關掉');
 }catch(e){console.error(errors);process.env.AGENDA_SHOTS&&await shot('fail').catch(()=>{});throw e;}

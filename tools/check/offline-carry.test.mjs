@@ -1,7 +1,7 @@
 // Release checks must not change the checkout. Run the real generator on a
 // temporary copy of the small public files and verify both check/write modes.
 import assert from 'node:assert/strict';
-import {entryFiles} from './offline-entry-set.mjs';
+import {entryFiles,templateApps} from './offline-entry-set.mjs';
 import {copyFile,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -70,7 +70,9 @@ try{
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
-  for(const path of [script,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
+  const templates=templateApps.map(app=>'os/'+app+'.dc.html');
+  assert.ok(templates.length>=17 && new Set(templates).size===templates.length);
+  for(const path of [script,'tools/check/offline-entry-set.mjs',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -148,13 +150,13 @@ try{
     edited[7]^=1;
     const old='lib/dc-runtime.js?v='+sha(before).slice(0,20);
     const updated='lib/dc-runtime.js?v='+sha(edited).slice(0,20);
-    const pages=await Promise.all(['os/Home.dc.html','os/Main.dc.html','warmth-os.js'].map(async file=>{
+    const pages=await Promise.all([...templates,'warmth-os.js'].map(async file=>{
       const path=join(temp,file), doc=await readFile(path,'utf8');
       assert.equal(doc.split(old).length,2,file);
       return {path,doc};
     }));
     await writeFile(asset,edited);
-    run([],/Refresh os\/Home\.dc\.html/);
+    run([],new RegExp('Refresh os/'+templateApps[0]+'\\.dc\\.html'));
     run(['--write']);
     for(const {path,doc} of pages)assert.equal(await readFile(path,'utf8'),doc.replace(old,updated));
     const row=rows(await read(),'PATCH_FILES','release patches').find(r=>r[0]===name);
@@ -164,7 +166,7 @@ try{
     run(['--write']);
     assert.equal(await read(),source);
     for(const {path,doc} of pages)assert.equal(await readFile(path,'utf8'),doc);
-    console.log('✓ Home, Main, prefetch and the offline worker agree on the renderer');
+    console.log('✓',templates.length,'templates, prefetch and the offline worker agree on the renderer');
   }
 
   for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','index.classic.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){

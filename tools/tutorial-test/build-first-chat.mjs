@@ -5,6 +5,10 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 const file = name => new URL('../../os/'+name, import.meta.url)
 const source = readFileSync(file('Main.dc.html'), 'utf8')
+// Keep the parser paired with the room the bubbles came from, including
+// when an older service worker is still controlling the page.
+const parser = source.match(/"lib\/dc-runtime\.js\?v=[a-f0-9]{20}"/)?.[0]
+assert.ok(parser, 'Pin the Main template parser first')
 const script = JSON.parse(readFileSync(file('first-chat.json'), 'utf8'))
 assert.ok(Number.isSafeInteger(script.version) && script.version > 0)
 assert.equal(script.ids.length, 9)
@@ -99,12 +103,12 @@ const content = `<!DOCTYPE html>
 <script src="bridge.js" data-page="FirstChat" data-fit="flex"></script>
 <script src="i18n.js"></script>
 <script src="first-chat.js"></script>
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script src=${parser} data-dc-static></script>
 <link rel="stylesheet" href="first-chat.css">
 </head>
 <body>
 <script type="application/json" id="lesson-script">${JSON.stringify(script).replaceAll('<','\\u003c')}</script>
-<x-dc>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <style>
 ${styles}
@@ -160,7 +164,7 @@ ${send}
     </div>
   </div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{}">
 class Component extends DCLogic {
   __wos = window.WOS.attach(this);

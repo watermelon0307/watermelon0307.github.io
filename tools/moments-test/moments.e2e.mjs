@@ -49,7 +49,7 @@ let BR, BASE;
 async function open() {
   const ctx = await BR.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', serviceWorkers: 'block' });
   // 不連外：模型、雲端一律擋掉
-  await ctx.route(/\.invalid\//, (r) => r.abort());
+  await ctx.route('**/*', r => new URL(r.request().url()).origin === BASE ? r.continue() : r.abort());
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   p.on('frameattached', () => {});

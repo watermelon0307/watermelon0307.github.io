@@ -10,10 +10,10 @@
 <script src="bridge.js" data-page="Letters" data-fit="tall"></script>
 <script src="adapters.js"></script>
 <script src="adapt/letters.js"></script>
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script src="lib/dc-runtime.js?v=0f8982c068f40568f213" data-dc-static></script>
 </head>
 <body>
-<x-dc>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <style>
 body{margin:0}
@@ -525,7 +525,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
   </div>
   <div sc-camel-on-click="{{skipOpen}}" style="position: absolute; inset: 0; display: {{blockDisp}}"></div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;deliveryMinutes&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:1,&quot;min&quot;:1,&quot;max&quot;:1440,&quot;unit&quot;:&quot;分鐘&quot;,&quot;section&quot;:&quot;寄信&quot;},&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;

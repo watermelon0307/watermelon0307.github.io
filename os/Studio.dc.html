@@ -12,10 +12,10 @@
 <script src="look-kit.js"></script>
 <script src="studio-draft.js"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 先看示例，按下暫時預覽後才讀取最近的文字 -->
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script src="lib/dc-runtime.js?v=0f8982c068f40568f213" data-dc-static></script>
 </head>
 <body>
-<x-dc>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -748,7 +748,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 
   <div class="glsf" role="status" style="position: absolute; left: 50%; bottom: 92px; background: var(--wk-surface-solid); width: max-content; max-width: 350px; padding: 10px 18px; box-sizing: border-box; border-radius: 20px; font-size: 13.5px; line-height: 20px; font-weight: 600; text-align: center; text-wrap: balance; z-index: 70; transform: translateX(-50%) {{toast.t}}; opacity: {{toast.op}}; transition: transform .45s cubic-bezier(.2,1.2,.3,1), opacity .3s; pointer-events: none">{{toast.text}}</div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;

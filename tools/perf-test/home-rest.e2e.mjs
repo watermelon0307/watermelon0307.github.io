@@ -306,6 +306,11 @@ async function exercise(){
   // and its accessible label while the continuous animation is at rest.
   await page.evaluate(()=>reportWeather(17,61));
   await wait(()=>tile()?.info().temp===17 && document.querySelector('.wbt-n')?.textContent==='17°');
+  // The worker and the visible temperature are independent. Observe a
+  // committed bitmap instead of assuming its result arrives before a timer.
+  const requested=Date.now();
+  await home.waitForFunction(()=>tile()?.canvas.toDataURL()!==heldImage,null,{polling:100,timeout:5000});
+  console.log('Updated still after label',Date.now()-requested,'ms');
   await page.waitForTimeout(900);
   const updated=await read();
   assert.equal(updated.frames,held.frames);

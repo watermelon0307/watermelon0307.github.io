@@ -1000,7 +1000,7 @@
       var has = rs[0], bio = rs[1] && (mode || 'unlock') === 'unlock' && has;
       mode = mode || (has ? 'unlock' : 'set');
       var code = '', first = '', checking = false;
-      var s = sheet('<h3>' + (mode === 'set' ? '設定私密相冊密碼' : mode === 'confirm' ? '再輸入一次' : '輸入密碼') + '</h3><p class="lead">' + (mode === 'set' ? '6 位數字。忘記密碼就看不到私密照片（只存在這台裝置）。' : '解鎖後，離開相簿就會自動上鎖。') + '</p>' +
+      var s = sheet('<h3>' + (mode === 'set' ? '設定私密相冊密碼' : mode === 'confirm' ? '再輸入一次' : '輸入密碼') + '</h3><p class="lead" role="status" aria-live="polite" aria-atomic="true">' + (mode === 'set' ? '6 位數字。忘記密碼就看不到私密照片（只存在這台裝置）。' : '解鎖後，離開相簿就會自動上鎖。') + '</p>' +
         '<div class="pin" aria-live="polite">' + [0, 1, 2, 3, 4, 5].map(function () { return '<i></i>'; }).join('') + '</div><div class="keys">' +
         [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') + '<button class="t" data-k="x">取消</button><button data-k="0">0</button><button class="t" data-k="b">刪除</button></div>' +
         (bio ? '<button class="pill wide" data-k="bio" style="margin-top:14px">' + ic('face') + '用 Face ID／指紋解鎖</button>' : ''), {
@@ -1024,12 +1024,14 @@
       // iPhone 的 Safari 要使用者親手按才肯叫出 Face ID：其他裝置先自動試一次
       if (bio && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) setTimeout(function () { bioTry(s); }, 260);
       var dots = $$('.pin i', s.el);
+      var hint = $('.lead', s.el), normalHint = hint.textContent;
       s.el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-k]'); if (!b) return;
         var k = b.getAttribute('data-k');
         if (!pinReady(s)) return;
         if (k === 'x') { s.close(); return; }
         if (checking) return;
+        if (k !== 'b' && hint.textContent !== normalHint) hint.textContent = normalHint;
         if (k === 'bio') { bioTry(s); return; }
         if (k === 'b') code = code.slice(0, -1); else if (code.length < 6) code += k;
         dots.forEach(function (d, i) { d.classList.toggle('on', i < code.length); });
@@ -1055,7 +1057,15 @@
             if (!pinReady(s)) return;
             checking = false;
             if (ok) showUnlocked(s);
-            else { var pn = $('.pin', s.el); pn.classList.add('err'); vib([30, 40, 30]); setTimeout(function () { pn.classList.remove('err'); }, 420); }
+            else {
+              var pn = $('.pin', s.el);
+              // The brief shake is not perceivable with reduced motion.
+              // Keep a readable result until the next attempt.
+              hint.textContent = '密碼不正確，請再試一次。';
+              pn.classList.add('err');
+              vib([30, 40, 30]);
+              setTimeout(function () { pn.classList.remove('err'); }, 420);
+            }
           }, failed);
         }, 160);
       });

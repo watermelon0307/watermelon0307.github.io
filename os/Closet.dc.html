@@ -9,10 +9,10 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Closet"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script src="lib/dc-runtime.js?v=0f8982c068f40568f213" data-dc-static></script>
 </head>
 <body>
-<x-dc>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <style>
 body{margin:0}
@@ -919,7 +919,7 @@ html.wk-lite .cl-glass{-webkit-backdrop-filter:none;backdrop-filter:none;backgro
 
   <div role="status" aria-live="polite" class="gls" style="position: absolute; left: 50%; bottom: 96px; z-index: 90; display: flex; align-items: center; gap: 10px; max-width: 340px; min-height: 40px; padding: 6px 6px 6px 16px; box-sizing: border-box; border-radius: 22px; font-size: 13px; font-weight: 800; white-space: nowrap; transform: translate(-50%, {{tst.y}}px); opacity: {{tst.op}}; transition: opacity .3s, transform .35s cubic-bezier(.3,1.3,.5,1); pointer-events: none"><span style="min-width: 0; padding-right: 10px; overflow: hidden; text-overflow: ellipsis">{{tst.t}}</span><sc-if value="{{tst.undo}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{tst.undoGo}}" class="chip" style="pointer-events: auto; background: var(--wk-acc-soft, rgba(111,180,255,.22)); color: #CFE4FF">復原</button></sc-if></div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;

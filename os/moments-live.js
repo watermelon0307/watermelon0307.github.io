@@ -12,8 +12,7 @@
 (function () {
   'use strict';
   var W = window.WOS;
-  if (!W || window.__momentsLive) return;
-  window.__momentsLive = true;
+  if (!W || window.__momentsLive || !window.WarmthMomentsFeed) return;
 
   const {slotKey}=window.WarmthMomentsFeed;
   var DEMO = ['yan', 'bai', 'zhou', 'xuan', 'qiao', 'mom', 'boss'];
@@ -26,7 +25,23 @@
     inst.__live = true;
     var TPLW = {};   // 設計稿內建角色原本的樣子（名字對上的官方角色沿用）
     DEMO.forEach(function (k) { if (inst.WHO[k]) TPLW[k] = Object.assign({}, inst.WHO[k]); });
-    var keyOf = {}, idOf = {}, real = {}, custom = {}, loaded = false;
+    var keyOf = {}, idOf = {}, real = {}, custom = {}, loaded = false, needsRoster = true;
+    // Resolve frames from the same authorized roster as the visible feed.
+    // Ambiguous names must not pick someone else's portrait decoration.
+    var frameIds = new Map();
+    inst.__momentActorId = k => real[k] === 1 ? idOf[k] : null;
+    inst.__momentFrameId = function (name) {
+      return active && W.isCurrentProfile() && frameIds.get(name) || null;
+    };
+    function framesChanged() {
+      frameIds.clear();
+      if (!active || !W.isCurrentProfile()) return;
+      inst.NPCS.forEach(function (key) {
+        var name = base[key]?.who;
+        if (name && idOf[key]) frameIds.set(name, frameIds.has(name) ? null : idOf[key]);
+      });
+      inst.__momentFramesChanged?.();
+    }
 
     // 找不到人時給一個名字，畫面不會因為某個欄位還沒清乾淨就出錯
     var GHOST = { who: '已刪除的角色', mark: '?', color: '#8A92B0', ink: '#ffffff', job: '', tag: '' };
@@ -91,6 +106,8 @@
       });
       Object.keys(base).forEach(function (k) { if (isGone(k)) delete base[k]; });
       inst.NPCS = keys;
+      inst.resolveGroups?.();
+      framesChanged();
       prune();
     }
     // 設計稿一開始塞的示範動態（編號 50 以內、不是從後端來的，seed() 寫的）：連上 App 之後不是真的，連自己名下那幾則也拿掉
@@ -149,10 +166,24 @@
       controller = reading = loading = refreshing = null;
     }
     function current(id) { return active && generation === id && W.isCurrentProfile(); }
+    // Only visible, current reads may publish status. A failed roster must
+    // be retried before any posts are mapped to character IDs.
+    var stage = inst.state.feedRead;
+    function setStatus(id, next) {
+      if (stage === next || !current(id)) return;
+      stage = next;
+      inst.setState({feedRead:next});
+    }
+    inst.retryFeed = function () {
+      if (!active || !W.isCurrentProfile()) return;
+      return loading || reading || (needsRoster ? load() : sync());
+    };
     function sync() {
       if (!active) return Promise.resolve(null);
+      if (needsRoster) return loading || load();
       if (reading) return reading;
       var id = generation;
+      if (stage === 'failed') setStatus(id, 'pending');
       var job = W.api('/api/feed', {signal:controller?.signal}).then(function (feed) {
         if (!current(id)) return null;
         if (!Array.isArray(feed)) throw new Error('動態資料格式錯誤');
@@ -210,9 +241,13 @@
       }).then(function (n) {
         if (!current(id)) return null;
         lastSync = Date.now();
+        setStatus(id, '');
         return n || 0;
       }, function (e) {
-        if (current(id)) console.warn('[moments-live] feed', e);
+        if (current(id)) {
+          setStatus(id, 'failed');
+          console.warn('[moments-live] feed', e);
+        }
         return null;
       }).finally(function () { if (reading === job) reading = null; });
       reading = job;
@@ -232,12 +267,12 @@
       var all = inst.NPCS;
       inst.NPCS = all.filter(function (k) { return !custom[k]; });
       try { origReact.call(inst, p); } finally { inst.NPCS = all; }
-      var see = all.filter(function (k) { return custom[k] && p.hide.indexOf(k) < 0 && !inst.state.data.muted[k]; });
+      var see = all.filter(function (k) { return custom[k] && inst.canRespond(p,k); });
       if (!see.length) return;
-      setTimeout(function () { inst.patch(p.id, function (x) { return { seen: x.seen.concat(see.filter(function (k) { return !isGone(k) && x.seen.indexOf(k) < 0; })) }; }); }, 1200);
+      inst.later(1200, function () { inst.recordViews(p.id, see); });
       // 一兩位先按個讚（按讚不用台詞）
       see.slice().sort(function () { return Math.random() - 0.5; }).slice(0, Math.min(2, see.length)).forEach(function (k, i) {
-        setTimeout(function () { inst.react(p.id, k, '', null, true); }, 2600 + i * 2200 + Math.random() * 1800);
+        inst.later(2600 + i * 2200 + Math.random() * 1800, function () { inst.react(p.id, k, '', null, true); });
       });
     };
     // 沒有罐頭台詞的角色不講示範台詞（回你的留言由後端寫）
@@ -278,8 +313,10 @@
     inst.refresh = function () {
       // 下拉更新：先看後端有沒有角色新寫的，沒有才輪到設計稿內建角色的自主動態
       if (!active || refreshing) return refreshing;
+      var task = inst.retryFeed();
+      if (!task) return;
       var id = generation;
-      var job = (loading || sync()).then(function (n) {
+      var job = task.then(function (n) {
         if (!current(id)) return;
         if (n == null) { inst.setState({ pull:0 }); inst.flash('暫時無法更新動態，請再試一次'); return; }
         if (n > 0) { inst.setState({ pull: 0 }); inst.flash(n >= 1 ? '有新動態' : '有新留言'); var el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); }
@@ -316,17 +353,19 @@
       if (!active) return;
       cancelReads();
       var id = generation;
+      needsRoster = true;
+      if (stage === 'failed') setStatus(id, 'pending');
       controller = new AbortController();
       var job = W.api('/api/characters', {signal:controller.signal}).then(function (list) {
         if (!current(id)) return null;
         if (!Array.isArray(list)) throw new Error('角色資料格式錯誤');
-        applyChars(list); loaded = true;
+        applyChars(list); loaded = true; needsRoster = false;
         inst.__updateAltNames?.(list);
         return sync();
       }).catch(function (e) {
         if (current(id)) {
           console.warn('[moments-live] characters', e);
-          if (!loaded) inst.setState({});
+          setStatus(id, 'failed');
         }
         return null;
       }).finally(function () { if (loading === job) loading = null; });
@@ -339,6 +378,7 @@
       if (key && loaded) {
         delete keyOf[id]; delete idOf[key]; delete real[key]; delete custom[key]; delete base[key];
         inst.NPCS = inst.NPCS.filter(function (k) { return k !== key; });
+        framesChanged();
         // A stale view may still have this key after a pin/order change.
         // The shell checked the current owner before removing the role.
         if (event.detail.ownsSlot !== false) prune();
@@ -363,6 +403,7 @@
       clearTimeout(t);
       clearInterval(iv);
       if (!visible) {
+        frameIds.clear();
         cancelReads();
         if (inst.state.pull) inst.setState({pull:0});
         return;
@@ -374,4 +415,6 @@
       }, 30000);
     });
   });
+  window.__momentsLive = true;
+  window.__momentsReadStatus = true;
 })();

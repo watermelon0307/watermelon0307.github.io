@@ -18,6 +18,11 @@ await page.route(/\/(nocturne|agenda)-widget\.js(?:\?.*)?$/,route=>{
   return route.continue();
 });
 try {
+  // Count placement reads independently of the minute-boundary refresh.
+  // Keep timers running so renderer loads/retries still exercise real delays.
+  const now=new Date();
+  now.setSeconds(3, 0);
+  await page.clock.setFixedTime(now);
   await page.addInitScript(()=>{
     if(window!==top)return;
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});

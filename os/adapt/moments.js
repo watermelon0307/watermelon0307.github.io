@@ -10,16 +10,17 @@ window.WOS?.bindPageAdapter?.('Moments', function ({
   });
 
   // 朋友圈的頭像戴上頭像框：按鈕的 aria-label 是「查看 名字」，用名字對回角色
-  function wearMoments(feed) {
+  function wearMoments(feed, inst) {
     if (!feed || feed.__fw) return; feed.__fw = 1;
     W.loadFrames().then(function (ok) {
       if (!ok) return;
-      var ids = {}, me = '';
+      var me = '', active = false;
       try { me = ((JSON.parse(localStorage.getItem('yowen_session') || 'null') || {}).nick) || ''; } catch (e) { me = ''; }
-      function whoOf(n) { return n === '我' || (me && n === me) ? 'me' : ids[n] || null; }
+      function whoOf(n) { return n === '我' || (me && n === me) ? 'me' : inst?.__momentFrameId?.(n) || null; }
       function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
       var root = feed.closest('[data-wos-root]') || document.body;
       function scan() {
+        if (!active || !root.isConnected || !W.isCurrentProfile()) return;
         // 動態卡片上的頭像
         each('button.av[aria-label^="查看 "]', function (b) { window.FrameWear.apply(b, whoOf(b.getAttribute('aria-label').slice(3)), {}); });
         each('button.ch > span.av', function (a) { var c = a.parentNode.querySelector('.cn'); window.FrameWear.apply(a, c ? whoOf(c.textContent.trim()) : null, {}); });
@@ -27,12 +28,33 @@ window.WOS?.bindPageAdapter?.('Moments', function ({
         each('button.pav[aria-label="編輯頭像與名字"]', function (b) { window.FrameWear.apply(b, 'me', { live: true }); });
         each('section.pc[aria-label$=" 的朋友圈"] > .pav', function (d) { window.FrameWear.apply(d, whoOf(d.parentNode.getAttribute('aria-label').slice(0, -5)), { live: true }); });
       }
-      if (W.live) W.api('/api/characters').then(function (l) { (Array.isArray(l) ? l : []).forEach(function (c) { if (c && c.name) ids[c.name] = c.id; }); scan(); }).catch(scan); else scan();
-      var t = 0; new MutationObserver(function () { clearTimeout(t); t = setTimeout(scan, 120); }).observe(root, { childList: true, subtree: true });
-      window.addEventListener('storage', function (e) { if (e.key === 'warmth.frames.equip') scan(); });
+      // Frame decorations follow the visible feed. No extra roster fetch
+      // and no subtree scans while this window is parked.
+      var timer;
+      function plan() {
+        if (!active) return;
+        clearTimeout(timer);
+        timer = setTimeout(scan, 120);
+      }
+      function changed(e) { if (e.key === 'warmth.frames.equip') plan(); }
+      var observer = new MutationObserver(plan);
+      W.onVisibility(function (visible) {
+        active = visible;
+        if (!visible) {
+          clearTimeout(timer);
+          observer.disconnect();
+          window.removeEventListener('storage', changed);
+          if (inst?.__momentFramesChanged === plan) delete inst.__momentFramesChanged;
+          return;
+        }
+        if (inst) inst.__momentFramesChanged = plan;
+        window.addEventListener('storage', changed);
+        observer.observe(root, { childList:true, subtree:true, attributes:true, attributeFilter:['aria-label'] });
+        scan();
+      });
     });
   }
-  W.adapt('Moments', function () { var f = document.getElementById('mfeed'); if (f) wearMoments(f); });
+  W.adapt('Moments', function (inst) { var f = document.getElementById('mfeed'); if (f) wearMoments(f, inst); });
   // 相機、相簿的「發朋友圈」：打開發文框，照片已經放好；兔兔跳跳的分享另外帶一段文字（text，可以只有文字）
   W.adapt('Moments', function (inst) {
     if (!inst || typeof inst.openComp !== 'function') return;

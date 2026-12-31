@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11055-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11056-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -742,7 +742,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11055-recore";
+const STARTUP_VERSION = "2026-12-31-v11056-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -863,7 +863,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"edbd8c706e031d88497fbdbcd0195dd274dcc9dd7c57703efaafaf76fb124bde"];
+const ENTRY_DOCUMENT = ["index.html",102970,"100db374f6ad6ef62c6d5d6d147738beded9da05ce3330a7d169fd5ee78aa8c5"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -953,7 +953,7 @@ const PATCH_FILES = [
   ["warmth-os.js",387767,"8ae203894329e635a72105f475b70d91abdd7fc5c7f5f5e7bc16276113781f9c"],
   ["os/i18n.js",259745,"7582c421d3d67cac356e32edbcabe1434965b43fc5658ee793248626e08a4c36"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
-  ["os/Settings.dc.html",185748,"53a07366127ce246c7b964c6fa143db54312e2478d1864b833e551ad5ec74359"],
+  ["os/Settings.dc.html",185821,"9e9fb22686ee409fc06eb8c1a1b96a9e278462198637ef6b1fee923ff8c37a47"],
   ["os/bridge.js",176303,"2a0ad8355914878c8e0580df42577fc2d29c580e5d8efbc3bd78c8e6f347fa3d"],
   ["yw-cloud-save.js",140436,"dc8296382a3641be69eb2059299d7ce6766445237d4b128c537d52b4f31274ee"],
   ["os/chat-menu.js",142576,"8cfd7594d2f21ab2a170bef303aa45ecdcf830e0a29a62c5a003e6821fef0731"],
@@ -979,7 +979,7 @@ const PATCH_FILES = [
   ["os/agenda-import-panel.mjs",18372,"65bbc075184077453486dd27a93f1913f00db87ab3f2bcf2b2cff46f9d49e176"],
   ["os/agenda-import.mjs",6781,"60bd0b6dadb248612e462af1f15f1de15469a0c0430a34911f8c8d7eba833eac"],
   ["os/agenda-sheet.mjs",15359,"3549344b342efa924bc029393bcab13046a51faf10cd2609a8ab22803b4c9625"],
-  ["os/agenda-widget.js",18144,"aebd039c43c389833ffdf5ce04211e6386cd4485464808516575ebc4e6ff45df"],
+  ["os/agenda-widget.js",19292,"086f7275669f1f11b239f6bc7e3d49e25044b5bb17b054e9526d4e42ed380a57"],
   ["os/agent-page.js",49803,"68f6efdcb9c354032f8c11addaefcd2ede020d5fa1a19e4a139a11dc86de67bd"],
   ["os/agent-settings.mjs",14929,"1951c982d762c599949cf35f1e833672fa90128fbdcfd8c2e15686e6c378af1e"],
   ["os/agent.css",9227,"6916a72a6b70ccedb62f4433f7df35e11d9ef6b3d050d6d7b2f2492ad5777d70"],

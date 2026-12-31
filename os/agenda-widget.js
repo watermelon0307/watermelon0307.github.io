@@ -91,15 +91,69 @@
       b.setAttribute('aria-checked', String(on)); b.disabled = busy || !model;
     });
   }
-  function read() {
-    if (!active || !W || !W.live || !seen || !mounts().length) return;
-    var mine = ++turn;
-    W.api(API + '?preview=1').then(function (m) { if (mine === turn && seen) { model = m; err = ''; draw(); } },
-      function (e) { if (mine === turn && seen) { model = null; err = (e && e.message) || 'x'; draw(); } });
-    clearTimeout(beat); beat = setTimeout(read, 60080 - Date.now() % 60000);   // 看得見時才每分鐘換一次（今天／明天、已經過去的那件）
+  var inFlight = null;
+  function canRead() {
+    return active && seen && W?.live && W.isCurrentProfile?.() !== false && mounts().length;
   }
-  function later() { if (!active) return; clearTimeout(t); t = setTimeout(function () { t = 0; if (mounts().length) { css(); boot(); if (model) draw(); else { draw(); read(); } } else { clearTimeout(beat); model = null; } }, 80); }
-  function hide() { turn++; clearTimeout(beat); if (model) model.data = {}; draw(); }   // 離開主畫面：行程文字不留在畫面裡
+  function stopReads() {
+    ++turn;
+    clearTimeout(beat);
+    clearTimeout(boot.t);
+    boot.t = beat = 0;
+    inFlight?.abort();
+    inFlight = null;
+  }
+  function hide() {
+    // Clear the data immediately, including when revocation or a profile
+    // change arrives before a slow preview. Ignore late completions.
+    stopReads();
+    model = null; err = ''; draw();
+  }
+  async function read() {
+    if (!canRead() || busy || inFlight) return;
+    const mine = ++turn;
+    const controller = inFlight = new AbortController();
+    clearTimeout(beat);
+    clearTimeout(boot.t);
+    boot.t = beat = 0;
+    try {
+      const next = await W.api(API + '?preview=1', {signal:controller.signal});
+      if (mine !== turn || !canRead()) return;
+      // No minute poll for a permission prompt or a different desktop.
+      // A board or storage event will refresh the permission state.
+      const live = allowed(next);
+      model = next; err = ''; draw();
+      if (live) beat = setTimeout(read, 60080 - Date.now() % 60000);
+    } catch (e) {
+      if (mine !== turn || !canRead()) return;
+      model = null; err = e?.message || 'x'; draw();
+      beat = setTimeout(read, 60000);
+    } finally {
+      if (inFlight === controller) inFlight = null;
+    }
+  }
+  function refresh(privateChange) {
+    if (!active || !seen) return;
+    if (privateChange) hide();
+    else if (model && !allowed(model)) return;
+    if (busy) return; // a confirmed change always reads the resulting board
+    clearTimeout(boot.t);
+    boot.t = setTimeout(function () {
+      boot.t = 0;
+      if (inFlight) stopReads();
+      read();
+    }, 160);
+  }
+  function later() {
+    if (!active) return;
+    clearTimeout(t);
+    t = setTimeout(function () {
+      t = 0;
+      if (!mounts().length) { stopReads(); model = null; return; }
+      css(); boot(); draw();
+      if (!model && !boot.t) read();
+    }, 80);
+  }
   var WHY = { board_changed: '小組件剛在別的視窗改過，再按一次。', profile_changed: '帳號已切換，請重新整理。', desk_changed: '桌面剛剛切換了，再按一次。', storage_failed: '這台裝置存不了設定（可能是無痕模式或空間滿了）。', board_capacity: '桌面布局數量到上限了，先到「我的 › 桌面與捷徑 › 桌面小組件」整理。', unsupported_board: '看不懂目前的小組件布局，資料沒有動；請先更新餘溫。' };
   function why(e) { var c = (e && e.data && e.data.error) || (e && e.message); return WHY[c] || '沒有完成，請再試一次。'; }
   /* 使用者按了同意才走到這裡：看板裡沒有「七天行程」這張卡就一起加，再打開這台裝置這個桌面的權限 */
@@ -119,8 +173,13 @@
     });
   }
   function run(job, bad) {
-    if (busy) return; busy = true; cfg();
-    return job().then(function () { busy = false; model = null; read(); return true; }, function (e) { busy = false; cfg(); bad(why(e)); return false; });
+    if (busy) return;
+    busy = true; stopReads(); cfg();
+    return job().then(function () {
+      busy = false; hide(); read(); return true;
+    }, function (e) {
+      busy = false; cfg(); bad(why(e)); read(); return false;
+    });
   }
   function ask(from) {
     if (document.querySelector('.wag-dlg')) return;
@@ -136,16 +195,20 @@
   }
   var disconnect = [];
   function storageChange(e) {
-    if (!e.key || e.key.indexOf('warmth.local.widget-view.') >= 0) read();
+    if (!e.key || e.key.indexOf('warmth.local.widget-view.') >= 0) refresh(true);
   }
   function boot() {
     if (!active || started) return; W = window.WOS; if (!W) return; started = true;
     if (!W.live) return;
     function watch(stop) { if (typeof stop === 'function') disconnect.push(stop); }
     if (W.onVisibility) watch(W.onVisibility(function (on) { if (seen === on) return; seen = on; if (on) read(); else hide(); }));
-    if (W.onOwnerChange) watch(W.onOwnerChange(function () { model = null; err = ''; turn++; draw(); }));
-    if (W.listenHost) watch(W.listenHost('warmth:desk-change', function () { model = null; turn++; draw(); read(); }));
-    if (W.on) watch(W.on(function (e) { if (seen && e && (e.type === 'core' || e.type === 'refresh' && ['widgets:change', 'core:privacy', 'core:changes', 'life:share', 'todos', 'all', 'characters'].indexOf(e.scope) >= 0)) { clearTimeout(boot.t); boot.t = setTimeout(read, 160); } }));
+    if (W.onOwnerChange) watch(W.onOwnerChange(hide));
+    if (W.listenHost) watch(W.listenHost('warmth:desk-change', function () { refresh(true); }));
+    if (W.on) watch(W.on(function (e) {
+      if (!seen || !e) return;
+      if (e.type === 'refresh' && ['widgets:change','core:privacy','all','characters'].includes(e.scope)) refresh(true);
+      else if (e.type === 'core' || e.type === 'refresh' && ['core:changes','life:share','todos'].includes(e.scope)) refresh(false);
+    }));
     window.addEventListener('storage', storageChange);
   }
   function action(e) {
@@ -160,13 +223,13 @@
     active = on;
     if (!on) {
       if (observer) observer.disconnect();
-      clearTimeout(t); clearTimeout(boot.t); clearTimeout(beat);
+      clearTimeout(t); stopReads();
       for (var stop of disconnect.splice(0)) stop();
       started = false; seen = true;
       document.removeEventListener('click', action, true);
       document.removeEventListener('wos:ready', later);
       window.removeEventListener('storage', storageChange);
-      turn++; model = null; err = '';
+      model = null; err = '';
       draw();
       return;
     }

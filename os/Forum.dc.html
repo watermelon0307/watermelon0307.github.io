@@ -11,12 +11,12 @@
 <script src="bridge.js" data-page="Forum"></script>
 <script src="adapters.js"></script>
 <script src="../yowen-auth-config.js"></script><!-- 雲端專案網址（玩家論壇要連雲端） -->
-<script src="lib/dc-runtime.js" data-dc-static></script>
+<script src="lib/dc-runtime.js?v=0f8982c068f40568f213" data-dc-static></script>
 <script src="forum-api.js"></script><!-- 玩家論壇的資料層 -->
 <script src="char-alts.js"></script><!-- 角色的小號：「讓 TA 發一篇／留言」可以選小號身分 -->
 </head>
 <body>
-<x-dc>
+<x-dc hidden><script type="text/x-dc-template">
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -526,7 +526,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <div aria-hidden="true" style="position: absolute; inset: 0; background: #FFFFFF; opacity: {{bt.flash}}; transition: opacity {{bt.flashTr}}; pointer-events: none"></div>
   </div>
 </div>
-</x-dc>
+</script></x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
