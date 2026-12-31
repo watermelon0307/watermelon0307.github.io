@@ -7668,6 +7668,7 @@ function deferTrack(){
     openingTransfer=null;
   }
   window.__ywOpeningSilent=true;
+  window.dispatchEvent(new Event("warmth:opening-silent"));
   Oe.musicDone=true;
 }
 function activateTrack(){
@@ -7739,8 +7740,8 @@ Oe.ripple={x:t/innerWidth,y:1-i/innerHeight,t0:performance.now(),dur:1900},Ht.hi
 /* 開場播放、登入的這段時間，先在背景把主程式存起來（service worker：sw.js 的 yw-warm），登入後進入餘溫就不用再等下載，之後沒網路也打得開。
    等開場的音樂下載完（或最多 40 秒）才開始，不跟開場搶網路。只能用舊語法寫。 */
 (function () {
-  var W = window, N = W.navigator, started = false;
-  if (!N.serviceWorker || !/^https?:$/.test(location.protocol)) return;
+  var W = window, N = W.navigator;
+  try { if (!N.serviceWorker || !/^https?:$/.test(location.protocol)) return; } catch (e) { return; }
   // Android／iOS App（Capacitor）不用 service worker：網站檔案打包在 App 裡（https://localhost 是 App 自己的假網址），
   // service worker 會繞過 App 送檔的那一層、去真的網路抓 https://localhost/…，整個畫面就會一直「載入中」。
   // 開場頁沒有載 yw-native-runtime.js，所以這裡自己擋，並拿掉舊版 App 已經註冊的。
@@ -7751,22 +7752,102 @@ Oe.ripple={x:t/innerWidth,y:1-i/innerHeight,t0:performance.now(),dur:1900},Ht.hi
       return;
     }
   } catch (e) {}
-  function go() {
-    if (started) return;
-    started = true;
+  // Keep the installer independent of the desktop. This script also runs
+  // in older WebViews, before any signed-in app can provide its policy.
+  var loaded = false, away = false, left = false, active, pending, alarm, observer;
+  var expires = 0, musicReady = false, last = 0, seq = 0, installing;
+  var connection = N.connection;
+  function blocked() {
+    if (!loaded || away || left || document.hidden || N.onLine === false ||
+        connection && (connection.saveData || /(^|-)2g$/.test(connection.effectiveType || ''))) return true;
     try {
-      N.serviceWorker.register('../sw.js', { scope: '../' }).then(function () { return N.serviceWorker.ready; }).then(function (r) {
-        if (r && r.active) r.active.postMessage({ type: 'yw-warm' });
-      })['catch'](function () {});
+      if (W.localStorage.getItem('warmth.lowpower') === '1') return true;
+      var config = JSON.parse(W.localStorage.getItem('warmth.fluid.v1') || '{}') || {};
+      return config.preload === false || config.mode === 'eco' || config.saveData === true ||
+        config.lowMemory === true;
+    } catch (e) { return true; }
+  }
+  function stopWatching() {
+    if (observer) observer.disconnect();
+    observer = null;
+    clearTimeout(alarm);
+    alarm = 0;
+    W.removeEventListener('warmth:opening-silent', release);
+  }
+  function pause() {
+    stopWatching();
+    clearTimeout(pending);
+    clearTimeout(installing);
+    pending = installing = 0;
+    seq++;
+    try { if (active) active.postMessage({ type:'yw-warm-pause' }); } catch (e) {}
+    active = null;
+  }
+  function go() {
+    pending = 0;
+    if (blocked() || active || installing) return;
+    var now = ++seq;
+    // serviceWorker.ready can remain pending after a failed install.
+    function finish(registration) {
+      if (seq !== now) return;
+      seq++;
+      clearTimeout(installing);
+      installing = 0;
+      if (blocked() || !registration || !registration.active) return;
+      try {
+        registration.active.postMessage({ type:'yw-warm' });
+        active = registration.active;
+        last = Date.now();
+      } catch (e) {}
+    }
+    installing = setTimeout(finish, 20000);
+    try {
+      N.serviceWorker.register('../sw.js', { scope: '../' }).then(function () {
+        if (seq === now) return N.serviceWorker.ready;
+      }).then(finish, function () { finish(); });
+    } catch (e) { finish(); }
+  }
+  function release() {
+    stopWatching();
+    musicReady = true;
+    if (!blocked() && !active && !pending && !installing)
+      pending = setTimeout(go, Math.max(1500, last ? Math.min(30000, last + 30000 - Date.now()) : 0));
+  }
+  function heard(entries) {
+    return entries.some(function (e) { return /\.mp3(\?|$)/.test(e.name) && e.responseEnd > 0; });
+  }
+  function check() {
+    if (blocked()) { pause(); return; }
+    if (active || pending || installing || alarm) return;
+    if (musicReady || W.__ywOpeningSilent || Date.now() >= expires) { release(); return; }
+    try { if (heard(W.performance.getEntriesByType('resource'))) { release(); return; } } catch (e) {}
+    W.addEventListener('warmth:opening-silent', release);
+    // No per-second scan of the complete resource timeline. Old engines
+    // without resource observation still get the same 40-second deadline.
+    alarm = setTimeout(release, Math.max(0, expires - Date.now()));
+    try {
+      observer = new W.PerformanceObserver(function (list) {
+        if (heard(list.getEntries())) release();
+      });
+      observer.observe({entryTypes:['resource']});
     } catch (e) {}
   }
-  function musicDone() {
-    try { return performance.getEntriesByType('resource').some(function (e) { return /\.mp3(\?|$)/.test(e.name) && e.responseEnd > 0; }); } catch (e) { return false; }
-  }
   function arm() {
-    var t0 = Date.now();
-    (function poll() { if (W.__ywOpeningSilent || musicDone() || Date.now() - t0 > 40000) { setTimeout(go, 1500); return; } setTimeout(poll, 1000); })();
+    if (loaded) return;
+    loaded = true;
+    expires = Date.now() + 40000;
+    check();
   }
+  W.addEventListener('pagehide', function () { away = true; pause(); });
+  W.addEventListener('pageshow', function () { away = false; check(); });
+  W.addEventListener('offline', check);
+  W.addEventListener('online', check);
+  W.addEventListener('storage', function (e) {
+    if (!e.key || e.key === 'warmth.lowpower' || e.key === 'warmth.fluid.v1') check();
+  });
+  document.addEventListener('visibilitychange', check);
+  document.addEventListener('yw:owner-leaving', function () { left = true; pause(); });
+  if (connection && connection.addEventListener) connection.addEventListener('change', check);
   if (document.readyState === 'complete') arm(); else W.addEventListener('load', arm);
 })();
 </script>

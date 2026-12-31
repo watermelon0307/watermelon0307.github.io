@@ -8,7 +8,7 @@
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 682 | 259 |
+| warmth.* 鍵名或前綴 | 682 | 260 |
 | API 路徑或前綴 | 377 | 325 |
 | 建表語句中的表名 | 304 | 12 |
 | 常見介面函式名稱 | 11 | 11 |
@@ -120,7 +120,7 @@
 | 種類 | 名稱 | 檔案數 | 前三處引用 |
 |---|---|---:|---|
 | 設定 | `warmth.lang` | 42 | index.app.js、index.html、os/Abyss.html |
-| 設定 | `warmth.lowpower` | 38 | index.html、os/Forum.dc.html、os/Moments.dc.html |
+| 設定 | `warmth.lowpower` | 39 | index.html、intro/index.html、os/Forum.dc.html |
 | 設定 | `warmth.ui.tone` | 24 | index.html、os/Home.dc.html、os/IconStudio.html |
 | 設定 | `warmth.wallpaper` | 18 | os/Home.dc.html、os/IconStudio.html、os/Photos.dc.html |
 | 設定 | `warmth.chat.look` | 16 | os/IconStudio.html、os/Main.dc.html、os/Studio.dc.html |

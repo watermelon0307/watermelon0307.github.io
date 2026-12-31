@@ -18,6 +18,8 @@ function tab({online=true,saveData=false,loading=false,paused=false}={}){
   }};
   if(!paused)release();
   const window={addEventListener(name,fn){events[name]=fn;}};
+  const document={readyState:loading?'loading':'complete',hidden:false,addEventListener:window.addEventListener};
+  navigator.connection.addEventListener=(type,fn)=>{if(type==='change')events.network=fn;};
   window.WarmthFluid={policy:{}};
   const notify=name=>events[name]?.();
   const saver=value=>{window.WarmthFluid.policy.dataSaver=value;notify('warmth:fluid');};
@@ -37,9 +39,11 @@ function tab({online=true,saveData=false,loading=false,paused=false}={}){
     return ++seq;
   };
   const clearTimeout=id=>{const i=queue.findIndex(e=>e.id===id);if(i!==-1)queue.splice(i,1);};
-  vm.runInNewContext(code,{navigator,window,clearTimeout,document:{readyState:loading?'loading':'complete'},
+  vm.runInNewContext(code,{navigator,window,clearTimeout,document,
     location:{protocol:'https:'},performance:{now:()=>now},setTimeout});
   return {notify,advance,calls,release,navigator,saver,
+    preload(value){window.WarmthFluid.policy.preload=value;notify('warmth:fluid');},
+    hide(value){document.hidden=value;notify('visibilitychange');},
     offline(){navigator.onLine=false;notify('offline');},
     online(){navigator.onLine=true;notify('online');}};
 }
@@ -68,9 +72,9 @@ function tab({online=true,saveData=false,loading=false,paused=false}={}){
   // A second disconnect cannot start another immediate batch.
   t.offline();t.online();
   await t.advance(29999);
-  assert.equal(t.calls.length,1);
+  assert.deepEqual(t.calls,[[47800,'yw-warm'],[47800,'yw-warm-pause']]);
   await t.advance(1);
-  assert.equal(t.calls.length,2);
+  assert.deepEqual(t.calls[2],[77800,'yw-warm']);
 }
 {
   const t=tab({paused:true});
@@ -124,3 +128,42 @@ function tab({online=true,saveData=false,loading=false,paused=false}={}){
   assert.equal(t.calls.length,1);
 }
 console.log('Initial idle, interrupted connection, coalescing, registration delay, backoff and save-data policy passed.');
+
+for (const setting of ['hidden','page','preload','policy','pressure']) {
+  const t=tab();
+  const pause=state=>{
+    if(setting==='hidden') t.hide(state);
+    if(setting==='page') t.notify(state?'pagehide':'pageshow');
+    if(setting==='preload')t.preload(!state);
+    if(setting==='policy')t.saver(state);
+    if(setting==='pressure'){
+      t.navigator.connection.effectiveType=state?'slow-2g':'4g';
+      t.notify('network');
+    }
+  };
+  pause(true);await t.advance(16000);
+  assert.deepEqual(t.calls,[],setting);
+  pause(false);pause(false);await t.advance(1200);
+  assert.deepEqual(t.calls,[[17200,'yw-warm']],setting);
+  pause(true);pause(true);t.notify('online');
+  assert.equal(t.calls.at(-1)[1],'yw-warm-pause');
+  pause(false);await t.advance(1300);
+  pause(true);await t.advance(60000);
+  assert.equal(t.calls.length,2,'pending job after '+setting);
+  pause(false);await t.advance(1200);
+  assert.equal(t.calls.length,3);
+  t.notify('yw:owner-leaving');t.notify('pageshow');t.online();
+  await t.advance(60000);
+  assert.equal(t.calls.length,4);
+  assert.equal(t.calls.at(-1)[1],'yw-warm-pause');
+}
+{
+  const t=tab({paused:true});
+  await t.advance(20000);
+  t.hide(true);t.notify('pagehide');t.release();await t.advance(5000);
+  t.hide(false);await t.advance(20000);
+  assert.deepEqual(t.calls,[]);
+  t.notify('pageshow');await t.advance(1200);
+  assert.deepEqual(t.calls,[[46200,'yw-warm']]);
+}
+console.log('Desktop respects page visibility, policy changes and delayed worker readiness.');

@@ -6448,16 +6448,20 @@
       // 斷網時不連續要求服務程式下載。若閒置時間已到，讓恢復連線
       // 的第一個穩定時段補一次，切換 Wi-Fi／行動網路也只排一個計時器。
       let started = false, waiting = false, timer = 0, last = -Infinity, worker;
-      const saving = () => !!(window.WarmthFluid?.policy?.dataSaver || navigator.connection?.saveData ||
-        /(^|-)2g$/.test(navigator.connection?.effectiveType || ""));
+      let away = false, stopped = false;
+      const saving = () => away || stopped || document.hidden || navigator.onLine === false ||
+        window.WarmthFluid?.policy?.preload === false || !!(window.WarmthFluid?.policy?.dataSaver ||
+          navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || ""));
       let paused = saving();
       const request = () => {
         timer = 0;
-        if (waiting || navigator.onLine === false || saving()) return;
+        if (waiting || saving()) return;
         waiting = true;
-        const ready = window.__yuwenLocal?.ensureWorker?.() ?? navigator.serviceWorker.ready;
-        ready.then(r => {
-          if (!r?.active || navigator.onLine === false || saving()) return;
+        let ready;
+        try { ready = window.__yuwenLocal?.ensureWorker?.() ?? navigator.serviceWorker.ready; }
+        catch { waiting = false; return; }
+        Promise.resolve(ready).then(r => {
+          if (!r?.active || saving()) return;
           worker = r.active;
           worker.postMessage({ type: "yw-warm" });
           last = performance.now();
@@ -6465,23 +6469,32 @@
       };
       const go = () => { timer = setTimeout(() => { started = true; request(); }, 15000); };
       const resume = () => {
-        if (!started || waiting || timer || saving() || navigator.onLine === false) return;
+        if (!started || waiting || timer || saving()) return;
         timer = setTimeout(request, Math.max(1200, 30000 - (performance.now() - last)));
       };
-      window.addEventListener("online", () => {
-        try { navigator.serviceWorker.controller?.postMessage({ type: "yw-online" }); } catch {}
-        resume();
-      });
-      window.addEventListener("warmth:fluid", () => {
-        if (paused === saving()) return;
-        paused = !paused;
+      const refresh = () => {
+        const next = saving();
+        if (paused === next) return;
+        paused = next;
         if (!paused) return resume();
         // Preserve the initial 15s grace timer. A pending ready() rechecks
         // this policy before it can ask the worker to start a new batch.
         if (started && timer) { clearTimeout(timer); timer = 0; }
         try { worker?.postMessage({ type: "yw-warm-pause" }); } catch {}
         worker = null;
+      };
+      window.addEventListener("online", () => {
+        try { navigator.serviceWorker.controller?.postMessage({ type: "yw-online" }); } catch {}
+        refresh();
+        resume();
       });
+      window.addEventListener("offline", refresh);
+      window.addEventListener("warmth:fluid", refresh);
+      navigator.connection?.addEventListener?.("change", refresh);
+      document.addEventListener("visibilitychange", refresh);
+      window.addEventListener("pagehide", () => { away = true; refresh(); });
+      window.addEventListener("pageshow", () => { away = false; refresh(); });
+      document.addEventListener("yw:owner-leaving", () => { stopped = true; refresh(); });
       if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
     } catch { /* 略過 */ }
   })();
