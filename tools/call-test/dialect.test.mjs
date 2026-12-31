@@ -66,6 +66,31 @@ assert.equal(runInNewContext('history.length+elapsed',env),0);
 set(2);
 runInNewContext('for(let i=0;i<64;i++)updateHint(.9);',env);
 assert.equal(replies.length,0);
+// Occasional scheduler jitter over a long call must not trip a permanent
+// circuit breaker. Two consecutive stalls withdraw the cue until a new
+// turn after the recovery interval.
+runInNewContext(`
+  let clock=0,lag=0;
+  performance.now=()=>clock;
+  hint.predict=()=>{clock+=lag;return 4};
+  function advance(ms) {
+    lag=ms;
+    const until=elapsed===256?32:24;
+    for(let i=0;i<until;++i)updateHint(.95);
+  }
+  advance(45);advance(4);advance(57);
+`,env);
+assert.equal(runInNewContext('retryAt',env),0);
+assert.equal(replies.at(-1).yue,true);
+runInNewContext('advance(46);',env);
+assert.equal(replies.at(-1).yue,false);
+assert.ok(runInNewContext('retryAt>clock&&!history.length',env));
+set(1);set(2);
+runInNewContext('clock+=16000;for(let i=0;i<100;i++)updateHint(.95);',env);
+assert.equal(runInNewContext('elapsed',env),0);
+set(1);set(2);
+runInNewContext('lag=3;for(let i=0;i<96;i++)updateHint(.95);',env);
+assert.equal(replies.at(-1).yue,true);
 set(0);
 assert.equal(runInNewContext('hint||source||target',env),null);
 send({mode:2,turn:++turn,epoch:2});

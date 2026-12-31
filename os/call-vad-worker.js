@@ -22,7 +22,7 @@ async function start() {
 // Keep spectra in this worker only. No audio, speaker ID or model logits
 // leave the worker. Mute, a turn boundary or any gap clears the context.
 let hint,source,target,loading=false,unavailable=false,mode=0,turn=0;
-let history=[],elapsed=0,silence=0,busy=0;
+let history=[],elapsed=0,silence=0,busy=0,retryAt=0,backoff=15000;
 async function prepareHint() {
   if(loading||unavailable||hint||!engine?.spectrum)return;
   loading=true;
@@ -47,9 +47,11 @@ function clearHint(next=0,id=0) {
   history=[];elapsed=0;silence=0;turn=id;mode=next;
   if(!mode)hint=source=target=null;
   else if(!hint)prepareHint();
+  // Try again only at the boundary of another authorized turn.
+  if(retryAt&&performance.now()>=retryAt)retryAt=0;
 }
 function updateHint(score) {
-  if(!hint||mode!==2)return;
+  if(!hint||mode!==2||retryAt)return;
   try{
     if(score<.14){
       if(!elapsed||++silence>11)return;
@@ -59,9 +61,16 @@ function updateHint(score) {
     const start=performance.now();
     const value=hint.predict();
     // Never compromise input processing for language hints on slow devices.
-    if(!Number.isFinite(value)||(performance.now()-start>38&&++busy>=2)) {
-      disableHint();postMessage({epoch,turn,yue:false});return;
-    }
+    if(!Number.isFinite(value))throw Error();
+    // Two unrelated scheduling stalls over a long call do not amount to
+    // sustained overload. Back off only when consecutive inferences lag.
+    if(performance.now()-start>38) {
+      if(++busy>=2) {
+        busy=0;hint.reset();history=[];elapsed=0;
+        retryAt=performance.now()+backoff;backoff=Math.min(120000,backoff*2);
+        postMessage({epoch,turn,yue:false});return;
+      }
+    } else {busy=0;backoff=15000;}
     history.push(value);
     if(history.length>4)history.shift();
     if(history.length<2)return;
