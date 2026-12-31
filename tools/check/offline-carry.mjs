@@ -313,7 +313,7 @@ const ort=new Map([
   ['vendor/ort/ort-wasm-simd-threaded.mjs','30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3']
 ]);
 const callCopies=[];
-let callBytes=0;
+let callBytes=0,loaderBytes=0;
 for (const path of callAssets) {
   if(path!==jyutping&&!ort.has(path))assert.match(path,/^os\/call-[a-z-]+\.(?:m?js|css|wasm)$/);
   const data=await readFile(new URL(path,root));
@@ -323,13 +323,15 @@ for (const path of callAssets) {
   if(path===jyutping){
     assert.ok(data.length<=128*1024);
     assert.equal(JSON.parse(data).syllables.length,1869);
-  }else callBytes+=data.length;
+  }else if(ort.has(path)) loaderBytes+=data.length;
+  else callBytes+=data.length;
   const hash=createHash('sha256').update(data).digest('hex');
   if(ort.has(path))assert.equal(hash,ort.get(path),path);
   callCopies.push('  '+JSON.stringify([path,data.length,hash]));
 }
 // Local overdubs, pitch practice and lyric entry share the same byte budget.
-assert(callBytes<=1280*1024 && callCopies.length<=31,'Call module budget exceeded');
+assert(loaderBytes<=77*1024,'Unexpected size of pinned optional ASR loaders');
+assert(callBytes<=1220*1024 && callCopies.length<=31,'Call module budget exceeded');
 const callHeader='const CALL_COPIES = [\n',callFooter=']; // call copies';
 assert.equal(coreStamped.split(callHeader).length,2);
 assert.equal(coreStamped.split(callFooter).length,2);
@@ -616,5 +618,5 @@ if(entryHtml!==document){
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+(total+wallSize+portraitSize)+' bytes');
-console.log((callCopies.length-1)+' optional call modules, '+callBytes+' bytes plus the on-demand Jyutping table');
+console.log((callCopies.length-1)+' optional call modules, '+callBytes+' bytes plus '+loaderBytes+' bytes of optional ORT loaders and the on-demand Jyutping table');
 console.log(rows.length+' startup files, '+size+' bytes, '+version);

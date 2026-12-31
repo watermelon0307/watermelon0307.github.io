@@ -79,7 +79,7 @@
     access:["無障礙交流","使用清晰短句，資訊分段，依要求重複，不自動催促。"]
   });
   const targetModes=new Set(["fixed","bilingual","tri","interpret","travel","immersion","beginner","advanced","polite","pronunciation","local"]);
-  const quotes=/「[^」\n]*」?|『[^』\n]*』?|“[^”\n]*”?|《[^》\n]*》?|"[^"\n]*"?|‘[^’\n]*’|(?:^|[ ]+)'[^'\n]+'/gu;
+  const quotes=/«[^»\n]*»?|‹[^›\n]*›?|„[^“\n]*“?|「[^」\n]*」?|『[^』\n]*』?|“[^”\n]*”?|《[^》\n]*》?|"[^"\n]*"?|‘[^’\n]*’|(?:^|[ ]+)'[^'\n]+'/gu;
   const stripQuotes=s=>s.replace(quotes,m=>" ".repeat(m.length));
   // Match the name itself, not the first comma. Speech input may omit
   // separators entirely or punctuate both the greeting and the name.
@@ -102,12 +102,12 @@
   // used in a settings payload is not safe to interpret in speech ("use
   // it", "speak to us"). Lazy, bounded, local-only ICU fallback.
   const localized=new Map();
-  function spokenName(input,utterance) {
+  function spokenName(input,utterance,local) {
     const name=input.trim().normalize("NFKC").toLowerCase();
     if(/^[a-z]{1,3}$/.test(name))return "";
     const known=locale(input)||locale(name);
     if(known)return known;
-    const tags=/\p{Script=Hangul}/u.test(utterance)?["ko"]:
+    const tags=local?[local]:/\p{Script=Hangul}/u.test(utterance)?["ko"]:
       /[\p{Script=Katakana}\p{Script=Hiragana}]/u.test(utterance)?["ja"]:
       /\p{Script=Han}/u.test(name)?["zh-Hant","zh-Hans"]:["en"];
     if(!globalThis.Intl?.DisplayNames)return "";
@@ -132,6 +132,38 @@
     return "";
   }
 
+  // Match the whole request. The language named by the user is resolved
+  // in the language of that request, independently of the OS locale.
+  const directives=[
+    ["fr",/^(?:réponds?(?:-moi)?|parle(?:-moi)?|répondez|parlez) en (.+?)(?:,? s['’]il (?:te|vous) plaît)?$/u,/^(?:suis ma langue|repasse en mode automatique)$/u],
+    ["es",/^(?:por favor,? )?(?:resp[oó]nde(?:me)?|h[aá]bla(?:me)?|cont[eé]sta(?:me)?) en (.+?)(?:,? por favor)?$/u,/^(?:sigue mi idioma|vuelve al modo automático)$/u],
+    ["pt",/^(?:por favor,? )?(?:responda|responde|fale|fala) em (.+?)(?:,? por favor)?$/u,/^(?:siga meu idioma|volte ao modo automático)$/u],
+    ["de",/^(?:bitte )?(?:antworte|sprich)(?: mir)?(?: bitte)?(?: auf)? (.+?)(?:,? bitte)?$/u,/^(?:folge meiner sprache|zurück zur automatischen spracherkennung)$/u],
+    ["it",/^(?:rispondi(?:mi)?|parla(?:mi)?) in (.+?)(?:,? per favore)?$/u,/^(?:segui la mia lingua|torna alla modalità automatica)$/u],
+    ["nl",/^(?:antwoord|spreek|praat)(?: in het| in)? (.+?)(?:,? alsjeblieft)?$/u,/^volg mijn taal$/u],
+    ["id",/^(?:tolong )?(?:jawab|bicara)(?: dalam| pakai| dengan)? bahasa (.+)$/u,/^ikuti bahasa saya$/u],
+    ["vi",/^(?:hãy )?(?:trả lời|nói)(?: tôi| mình)? bằng (tiếng .+?)(?: nhé)?$/u,/^trở lại chế độ tự động$/u],
+    ["th",/^(?:ช่วย)?(?:ตอบ|พูด)(?:เป็น)?ภาษา(.+?)(?:หน่อย|ครับ|ค่ะ)?$/u,/^กลับไปโหมดอัตโนมัติ$/u],
+    ["ar",/^(?:أجب|أجبني|رد|تكلم|تحدث) ب(?:اللغة )?(ال.+?)(?:،? من فضلك)?$/u,/^عد إلى الوضع التلقائي$/u],
+    ["hi",/^(.+?) में (?:जवाब|उत्तर) (?:दो|दीजिए|दें)$/u,/^मेरी भाषा में जवाब दो$/u],
+    ["ru",/^(?:отве(?:чай|ть)|говори) на (.+?)(?: языке)?$/u,/^вернись в автоматический режим$/u],
+    ["tr",/^(?:lütfen )?(.+?) (?:cevap ver|yanıtla|konuş)$/u,/^otomatik moda dön$/u]
+  ];
+  function localRequest(s,caller) {
+    const direct=s.replace(/[\s،。؟।]+$/u,"").replace(/\s+/gu," ");
+    for(const [tag,switchTo,release] of directives) {
+      const back=release.test(direct);
+      const request=back?null:switchTo.exec(direct);
+      if(!request&&!back)continue;
+      let label=request?.[1]||"";
+      if(tag==="ru")label=label.replace(/ском$/u,"ский");
+      const value=back?"auto":spokenName(label,s,tag);
+      if(value&&caller&&typeof caller==="object")caller.tag=tag;
+      return value;
+    }
+    return "";
+  }
+
   // A streaming recognizer can insert spaces at Japanese word/morpheme
   // boundaries or between Han characters. Keep the original transcript
   // and segment offsets intact, especially next to Latin words.
@@ -139,9 +171,9 @@
 
   // Only direct commands, never the words inside quotes, questions about a
   // phrase, song title, transcription, or an arbitrary generated instruction.
-  function command(input) {
+  function command(input,caller) {
     const full=String(input||"").trim();
-    if (full.length>1800 || /[「『“《"‘]/u.test(full)) return "";
+    if (full.length>1800 || /[«‹„「『“《"‘]/u.test(full)) return "";
     const clean=compactSpeech(stripQuotes(full)).toLowerCase();
     // A request can follow a complete question (e.g. a name in a group
     // call). Never reinterpret a clipped sentence or reported speech.
@@ -163,7 +195,7 @@
       ||s.match(/^(?:(?:from now on|can you|could you|please|let's)[, ]+){0,3}(?:(?:reply|respond|answer|talk|speak|chat)(?: to me)?(?: in)?|switch to|use) ([\p{Script=Latin} \-]{2,36}?)(?: please| from now on| now)?$/u)
       ||s.match(/^(?:これからは?|今から)?(\S{2,10}?)(?:で(?:答えて|話して|お願い|続けて)(?:くれる|ください)?|にして)$/u)
       ||s.match(/^(\S{2,10}?)(?:으로|로)\s*(?:말해\s*줘|대답해\s*줘|해줘|말해주세요)$/u);
-    return m ? spokenName(m[1],s) : "";
+    return m ? spokenName(m[1],s) : clauses.length===1 ? localRequest(s,caller) : "";
   }
 
   // Locale hints. Whole-word evidence and script boundaries matter more
@@ -389,7 +421,11 @@
     // Written Mandarin and Cantonese can look identical. Never use a
     // two-way acoustic classifier on its own, a short phrase, a quote,
     // mixed input, an explicit language choice or a non-Chinese transcript.
-    const instruction=command(source);
+    const caller={};
+    const instruction=command(source,caller);
+    if(caller.tag&&instruction) {
+      candidate=locale(caller.tag);score=.99;evidence="lexicon";probability=null;
+    }
     if(opts.yueAudio===true&&opts.dialect!==false&&opts.detect!==false&&opts.nonverbal!==false&&
        !opts.listen&&meta.acousticYue===true&&!small&&pLen>=8&&root(candidate)==="zh"&&
        (!from||root(from)==="zh")&&parts.every(p=>root(p.locale)==="zh"&&!p.dialect)&&

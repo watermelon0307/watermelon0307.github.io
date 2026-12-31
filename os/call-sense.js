@@ -425,7 +425,7 @@
     return cues(f,pause);
   }
 
-  const norm=t=>String(t||"").normalize("NFKC").trim().toLowerCase().replace(/[。，、，;：:,.!！?？…～~\s]+$/u,"");
+  const norm=t=>String(t||"").normalize("NFKC").trim().toLowerCase().replace(/[。，、，;：:,.!！?？؟।…～~\s]+$/u,"");
   const background=/^(?:[(\[【<*]?\s*(?:背景(?:人聲|人声|[雜杂]音|對話|聊天|音樂)|多人交[談谈]|[電电][視视](?:聲|声|播放|對白)?|影片(?:中的人物正在說話|播放|聲音|對白)?|media(?: playback)?|other speaker|background (?:speech|voices?|sound|music)|people talking|tv|music playing|テレビの音|話し声)\s*[)\]】>*]?)(?:\s*[:：].*)?$/iu;
   const nonverbal=/^(?:[([【<*]?\s*(?:阿嚏|哈啾|打噴嚏|打喷嚏|[噴喷]嚏|咳+[嗽咳]*|清喉嚨|清嗓子|呼吸聲?|呼吸声|[嘆叹]氣(?:聲)?|[嘆叹]气(?:声)?|[笑風雨]聲|[笑风雨]声|打哈欠|哼唱|哼歌|[鍵键]盤聲|键盘声|敲擊聲|音樂|音乐|無法辨識|[雜杂]音|無聲|[靜静]音|cough(?:ing|s)?|sneez(?:e|es|ing)|laugh(?:ter|ing|s)?|sigh(?:s|ing)?|breath(?:e|ing)?|throat clearing|applause|silent|silence|noise|inaudible|hum(?:ming)?|typing|music|blank_audio|no speech|くしゃみ|咳払い|咳き込み|기침)\s*[)\]】>*]?)$/iu;
   const wait=/^(?:(?:欸+|哎|喂|誒|诶|嗯+|先|請|请|你|麻煩|うん|はい|응|네|[不唔]對|不对|yeah|okay|hey|oh|please)[,，、….\s]*){0,3}(?:(?:先|請|请)?(?:等等|等[等下]|等一[等下]|等會[兒儿]?|等我(?:一下|[說说講讲]完)|等陣|等一陣|稍[等候](?:一下)?|停(?:一下|下[來来])?|先停(?:一下)?|暫停|暂停|讓我[說講]完|让我[说讲]完|先[聽听]我[說说]|我?[還还][沒没](?:有)?[說说講讲]完(?:呢)?|我還在[說講]|不要(?:再)?[講讲說说]了?|[別别]插[話话]|先[別别][說说講讲]|安靜(?:一下)?|安静(?:一下)?|咪住|我未講完|(?:ちょっと|少し)?待って(?:ください)?|まだ話してる|まだ話し終わってない|ストップ|止めて|잠깐(?:만|만요)?|기다려(?:요| ?줘)?|멈춰|please wait|wait(?: a (?:second|minute|moment))?|hold on(?: a (?:sec(?:ond)?|minute))?|one moment|stop(?: talking)?|pause|let me finish|i(?:['’]?m| am) not (?:done|finished)|attends?|arrête|espera|warte)[啊呀哦喔啦吧]?(?:[，,、!。\s]+|(?=[等我先停還还請请別别])|$)){1,3}$/iu;
@@ -438,6 +438,13 @@
   const someone=/^(?:(?:欸|喂|誒|诶|hey|hi|喔)[,，、 ]*)?(?:[爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒]([爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒])?|老師|老师|同學|同学|老闆|老板|阿姨|同事|小朋友|大家|mom|mum|mother|dad|daddy|papa|guys|siri|alexa|google|お母さん|お父さん|先生|엄마|아빠)(?:[，、,!\s]|我[等就馬马]|先|ちょっと)/iu;
   const self=/^(?:奇怪|咦|唉|糟糕|怪了|我的天)[,，\s]*(?:我[的]?.{1,14}(?:放[到在]?[哪那]|放[哪那]|在哪|跑[哪那]|怎麼又|忘[了哪那]|不見)|怎[麼么]又)|^我(?:的)?(?:手機|手机|鑰匙|钥匙|錢包|钱包).{0,6}(?:放[到在]?哪|跑哪|在哪).*(?:去[了啦]|去的|了呢)$|^where did i (?:put|leave) (?:my|the) |^(?:あれ|おかしい)[、 ]/iu;
   const question=/(?:嗎|吗|怎[樣样]|怎[麼么](?:[樣样辦办用]|做)|[覺觉]得呢|怎[樣样]呢|好[嘛嗎吗]|\bhow about you|にする|ですか|ますか|どう思う|どうしよう|どうかな|どうする|いいかな|でしょうか|食飽未|點[呀算]|有冇|[咩㗎]|어때|할까|나요|까요|니)$/iu;
+  // Short, whole turns only. Don't interpret a word in a narrative (or
+  // quoted speech) as a microphone control. An acknowledgement gives the
+  // current reply back only if the character was already speaking.
+  const pauseNow=/^(?:等我講埋先|未講完呀?|等一?陣先|等一下仔|先等一下|等我講完先|請先[別别][搶抢]話|ちょっと待って[、, ]*まだ話してる|ちょい待ち|잠시만요?|아직 안 끝났어(?:요)?|hold on[, ]+let me finish|wait a sec|one second|wait[, ]+i['’]?m not (?:done|finished)|attends? (?:un peu|une seconde)|je n['’]ai pas fini|laisse-moi finir|espera (?:un momento|un segundo)|no he terminado|espere? (?:um pouco|um momento)|warte (?:mal|kurz)|ich bin noch nicht fertig|lass mich ausreden|aspetta(?: un attimo)?|non ho finito|wacht even|tunggu(?: sebentar| dulu)?|(?:chờ|đợi) một chút|รอก่อน|เดี๋ยวก่อน|انتظر(?: لحظة)?|لم أنته|(?:ज़रा )?रुको|подожди(?: минутку)?|(?:bir dakika )?bekle)$/u;
+  const goAhead=/^(?:繼續講落去|換你講矣|可以接[著着][講讲說说]了|可以繼續了|講完喇|続けてもいいよ|話を続けて|계속해 주세요|you can (?:go on|continue)|i['’]m finished|tu peux continuer|reprends|puedes continuar|sigue hablando|pode continuar|du kannst weitersprechen|mach weiter|puoi continuare|ga (?:door|verder)|silakan lanjut|nói tiếp đi|พูดต่อได้เลย|تابع|أكمل|आगे बोलो|продолжай(?:те)?|devam et)$/u;
+  const reflect=/^(?:我諗緊|予我想一下|先讓我想一想|생각 좀 할게요|let me think about it|laisse-moi réfléchir|déjame pensar|deixa eu pensar|lass mich nachdenken|fammi pensare|even denken|biar saya pikir dulu|để tôi nghĩ đã|ขอคิดก่อน|دعني أفكر|मुझे सोचने दो|дай подумать|bir düşüneyim)$/u;
+  const nod=/^(?:係喇|嘿啊|맞아요|je vois|ya veo|entendi|verstehe|capisco|inderdaad|betul|đúng rồi|อืม|صحيح|अच्छा|ага|anladım)$/u;
   function intent(raw,p,ctx={},meta={}) {
     const t=L()?.compactSpeech?.(raw)?.trim()??String(raw||"").trim(),s=norm(t);
     const small=s.length<100, lead=s.replace(/^(?:嗯+|唔+|呃+|あの|えっと|uh+|um+)[,\s…、.]+/iu,"");
@@ -447,23 +454,24 @@
     const body=L()?.addressedBody?.(s,ctx.role?.name||ctx.role?.data?.name,p.wake)??s;
     const addressed=body!==s;
     if (p.address&&!addressed&&(meta.addressed===false||someone.test(s)||self.test(s))) return "other";
-    if(small&&wait.test(body)) return "stop";
-    if(small&&resume.test(body)) return "resume";
+    if(small&&(wait.test(body)||pauseNow.test(body))) return "stop";
+    if(small&&(resume.test(body)||goAhead.test(body))) return "resume";
     if(small&&reject.test(body)) return "cancel";
-    if(ctx.speaking&&body.length<32&&back.test(body)) return "feedback";
+    const ack=body.length<32&&(back.test(body)||nod.test(body));
+    if(ctx.speaking&&ack) return "feedback";
     if (p.wake&&!addressed&&!ctx.engaged) return "other";
     // A short answer can be meaningful when we explicitly yielded the
     // floor, e.g. after a safety check. Keep silence and explicit waits.
-    if (ctx.expectAnswer&&!ctx.paused&&body.length<32&&back.test(body)
+    if (ctx.expectAnswer&&!ctx.paused&&ack
       &&!ctx.speaking&&!meta.continues&&!p.silent&&!(meta.confidence<.32)) return "complete";
     // Very short local chunks can contain only a breath plus a low
     // confidence guess. Never infer a turn from that alone. Stop, cancel,
     // an explicit cue or a requested answer still take priority above.
     if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<800&&
-        meta.wordPeak<.38&&back.test(body)&&!ctx.expectAnswer)return "noise";
+        meta.wordPeak<.38&&ack&&!ctx.expectAnswer)return "noise";
     if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<380&&
         meta.languageConfidence<(meta.voicedMs<300?.94:.82)&&!ctx.expectAnswer&&!question.test(s)) return "noise";
-    if (p.semantic&&small&&(thinking.test(lead)||addressed&&thinking.test(body))) return "thinking";
+    if (p.semantic&&small&&(thinking.test(lead)||reflect.test(body)||addressed&&thinking.test(body))) return "thinking";
     const correcting=p.repair&&repair.test(s);
     if (meta.continues) return "open";
     if (ctx.paused&&!addressed) return "held";

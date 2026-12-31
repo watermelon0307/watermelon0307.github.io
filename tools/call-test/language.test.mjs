@@ -191,3 +191,38 @@ assert.equal(L.locale('__proto__'),'');
 assert.equal(L.locale('constructor'),'');
 assert.equal(L.detect('嗯'.repeat(3000)).uncertain,true);
 console.log('Multilingual routing and language lock, quote and loan suppression, dialect and device fallback ✓');
+
+for(const [request,target,restore,source] of [
+  ["Réponds-moi en japonais, s’il te plaît.","ja-JP","Repasse en mode automatique.","fr-FR"],
+  ["Por favor, respóndeme en inglés.","en-US","Vuelve al modo automático.","es-ES"],
+  ["Responda em francês, por favor.","fr-FR","Volte ao modo automático.","pt-BR"],
+  ["Antworte bitte auf Chinesisch.","zh-TW","Folge meiner Sprache.","de-DE"],
+  ["Parlami in coreano.","ko-KR","Segui la mia lingua.","it-IT"],
+  ["Antwoord in het Engels, alsjeblieft.","en-US","Volg mijn taal.","nl-NL"],
+  ["Tolong jawab dalam bahasa Jepang.","ja-JP","Ikuti bahasa saya.","id-ID"],
+  ["Hãy trả lời bằng tiếng Nhật nhé.","ja-JP","Trở lại chế độ tự động.","vi-VN"],
+  ["ช่วยตอบเป็นภาษาอังกฤษหน่อย","en-US","กลับไปโหมดอัตโนมัติ","th-TH"],
+  ["أجبني باللغة الفرنسية، من فضلك.","fr-FR","عد إلى الوضع التلقائي.","ar-SA"],
+  ["जापानी में जवाब दो।","ja-JP","मेरी भाषा में जवाब दो।","hi-IN"],
+  ["Отвечай на английском.","en-US","Вернись в автоматический режим.","ru-RU"],
+  ["İngilizce cevap ver.","en-US","Otomatik moda dön.","tr-TR"]
+]){
+  const r=new L.Router(role,{mode:"fixed",target:"ko-KR"});
+  assert.equal(r.preview(request).reply,target,request);
+  assert.equal(r.lock,"");
+  const first=r.commit(request);
+  assert.equal(first.primary,source,request);
+  assert.equal(first.command,target,request);
+  assert.equal(r.commit("今日は何をしようか？").reply,target,request);
+  assert.equal(r.commit(restore).reply,source,restore);
+  assert.equal(r.lock,"");
+  assert.equal(r.commit("What would you recommend?").reply,"en-US",restore);
+}
+for(const text of [
+  "«Réponds en anglais»", "¿Qué significa «responde en chino»?", "Él dijo. Habla en francés.",
+  "Er sagte „Sprich auf Deutsch“.","Non rispondere in inglese.","No hables en japonés.",
+  "Hãy nói về tiếng Nhật", "Переведи. Отвечай на английском.", "Tolong jawab dalam bahasa xx.",
+  "Traduisez. Parle en japonais.", "Antworte mit einer englischen Übersetzung.",
+  "Spiegami come si dice parla in cinese.", "A palavra é português.", "การพูดเป็นภาษาอังกฤษ"
+])assert.equal(L.command(text),"",text);
+console.log("✓ Thirteen more local command languages. Whole direct requests only, including restore and session locks.");

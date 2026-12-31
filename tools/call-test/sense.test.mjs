@@ -290,3 +290,40 @@ console.log("✓ Overlap cue on 16, 44.1 and 48 kHz, rejection of tones, broadba
   assert.equal(decide(1,active,{paused:true}).action,"hold");
   console.log("✓ Local completion scores cannot override questions, deliberate holds or resumed speech.");
 }
+
+for(const [stop,go,thought,ack] of [
+  ["等我講埋先","繼續講落去","我諗緊","係喇"],
+  ["等一下仔","換你講矣","予我想一下","嘿啊"],
+  ["等我一下，我還沒有說完。","可以接著講了","先讓我想一想","嗯哼"],
+  ["ちょっと待って、まだ話してる。","続けてもいいよ。","ちょっと考えさせて","そうなんだ"],
+  ["잠시만요","계속해 주세요","생각 좀 할게요","맞아요"],
+  ["Hold on, let me finish!","You can go on.","Let me think about it.","Uh-huh"],
+  ["Attends un peu","Tu peux continuer.","Laisse-moi réfléchir","Je vois."],
+  ["Espera un momento.","Puedes continuar.","Déjame pensar.","Ya veo"],
+  ["Espere um pouco","Pode continuar","Deixa eu pensar","Entendi"],
+  ["Warte mal.","Du kannst weitersprechen.","Lass mich nachdenken","Verstehe."],
+  ["Aspetta un attimo.","Puoi continuare.","Fammi pensare","Capisco"],
+  ["Wacht even","Ga verder","Even denken","Inderdaad"],
+  ["Tunggu sebentar","Silakan lanjut","Biar saya pikir dulu","Betul"],
+  ["Chờ một chút","Nói tiếp đi","Để tôi nghĩ đã","Đúng rồi"],
+  ["รอก่อน","พูดต่อได้เลย","ขอคิดก่อน","อืม"],
+  ["انتظر لحظة","تابع","دعني أفكر","صحيح"],
+  ["ज़रा रुको।","आगे बोलो।","मुझे सोचने दो।","अच्छा"],
+  ["Подожди минутку","Продолжай","Дай подумать","Ага"],
+  ["Bir dakika bekle","Devam et","Bir düşüneyim","Anladım"]
+]){
+  const call=new V.Session({},{simulate:true});
+  assert.equal(call.plan(ack,{},{speaking:true}).kind,"feedback",ack);
+  assert.equal(call.plan(thought,{},{}).kind,"thinking",thought);
+  assert.equal(call.plan(stop,{},{speaking:true}).kind,"stop",stop);
+  assert.equal(call.paused,true);
+  assert.equal(call.plan("Should we try it?",{},{quiet:30000}).action,"hold",stop);
+  assert.equal(call.plan(go,{},{quiet:150}).kind,"resume",go);
+  assert.equal(call.paused,false,go);
+  call.close();
+}
+for(const text of ["«Attends un peu»", "Tu as dit attends un peu.", "Je vais parler de «continue».",
+    "Waiters never say hold on.", "他說等我講埋先。", "podrías decir espera un momento"]){
+  assert.notEqual(V.decide(text,{},{speaking:true}).kind,"stop",text);
+}
+console.log("✓ Pauses survive questions and long gaps. Polite release, thought markers and short listener signals.");
