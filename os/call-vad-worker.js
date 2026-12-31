@@ -1,5 +1,5 @@
 /* WARMTH | in-call voice activity. Dedicated worker, no microphone access.
-   One same-origin model, one active input, no storage or audio uploads.
+   Same-origin models, one active input, no storage or audio uploads.
    Silero VAD 6.3 weights. MIT license in vendor/silero/LICENSE.txt. */
 "use strict";
 let engine,input,fill=0,epoch=0,link;
@@ -17,6 +17,59 @@ async function start() {
   postMessage({ready:true});
 }
 
+// Opt-in experimental cue for a long, ambiguous Mandarin/Cantonese
+// transcript. The detector never waits for this optional model to load.
+// Keep spectra in this worker only. No audio, speaker ID or model logits
+// leave the worker. Mute, a turn boundary or any gap clears the context.
+let hint,source,target,loading=false,unavailable=false,mode=0,turn=0;
+let history=[],elapsed=0,silence=0,busy=0;
+async function prepareHint() {
+  if(loading||unavailable||hint||!engine?.spectrum)return;
+  loading=true;
+  try {
+    const response=await fetch(new URL("call-yue.wasm",self.location.href),{
+      credentials:"omit",mode:"same-origin",redirect:"error"
+    });
+    if(!response.ok)throw Error();
+    const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{env:{log:Math.log}});
+    if(!mode)return;
+    hint=instance.exports;
+    target=new Float32Array(hint.memory.buffer,hint.init(),516);
+    source=new Float32Array(engine.memory.buffer,engine.spectrum(),516);
+  } catch {disableHint();}
+  finally {loading=false;}
+}
+function disableHint() {
+  unavailable=true;hint=source=target=null;
+}
+function clearHint(next=0,id=0) {
+  if(elapsed&&hint)hint.reset();
+  history=[];elapsed=0;silence=0;turn=id;mode=next;
+  if(!mode)hint=source=target=null;
+  else if(!hint)prepareHint();
+}
+function updateHint(score) {
+  if(!hint||mode!==2)return;
+  try{
+    if(score<.14){
+      if(!elapsed||++silence>11)return;
+    } else silence=0;
+    target.set(source);hint.feed();elapsed+=4;
+    if(elapsed!==256&&(elapsed<384||elapsed%96))return;
+    const start=performance.now();
+    const value=hint.predict();
+    // Never compromise input processing for language hints on slow devices.
+    if(!Number.isFinite(value)||(performance.now()-start>38&&++busy>=2)) {
+      disableHint();postMessage({epoch,turn,yue:false});return;
+    }
+    history.push(value);
+    if(history.length>4)history.shift();
+    if(history.length<2)return;
+    const mean=history.reduce((sum,v)=>sum+v,0)/history.length;
+    postMessage({epoch,turn,yue:mean>=2&&history.every(x=>x>=.5)});
+  } catch {disableHint();postMessage({epoch,turn,yue:false});}
+}
+
 function feed(samples) {
   const scale=samples.BYTES_PER_ELEMENT===2?1/32768:1;
   let score=null;
@@ -32,6 +85,7 @@ function feed(samples) {
     if(fill===512) {
       score=engine.score();
       if(!Number.isFinite(score)||score<0||score>1)throw Error();
+      if(mode===2)updateHint(score);
       fill=0;
     }
   }
@@ -48,7 +102,10 @@ function bind(port) {
   let last=0;
   port.onmessage=({data})=>{
     if(port!==link)return;
-    if(data.seq!==last+1){engine.reset();fill=0;}
+    if(data.seq!==last+1){
+      engine.reset();fill=0;
+      if(mode===2){clearHint(mode,turn);postMessage({epoch,turn,yue:false});}
+    }
     last=data.seq;
     port.postMessage({seq:last,score:feed(data.audio)});
   };
@@ -56,10 +113,11 @@ function bind(port) {
 self.onmessage=({data})=>{
   if(!engine)return;
   if(data.reset) {
-    detach();engine.reset();fill=0;epoch=data.epoch;
+    detach();clearHint();engine.reset();fill=0;epoch=data.epoch;
     postMessage({reset:true,epoch});return;
   }
   if(data.epoch!==epoch){data.port?.close();return;}
+  if(Number.isInteger(data.mode)){clearHint(data.mode,data.turn);return;}
   if(data.port){bind(data.port);return;}
   if(link){detach();engine.reset();fill=0;}
   const score=feed(data.audio);

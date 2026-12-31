@@ -97,6 +97,10 @@ EXPORTED("score") float score(void) {
     return sigmoid(logit);
 }
 
+// Optional local dialect hints can reuse the four current STFT frames in
+// this worker. The main thread receives no spectrum or voice identity.
+EXPORTED("spectrum") unsigned spectrum(void) { return (unsigned)&s.spec[1][0]; }
+
 EXPORTED("reset") void reset(void) {
     volatile unsigned char *p = (unsigned char *)&s;
     for (unsigned i=0; i<sizeof(s); i++) p[i]=0;

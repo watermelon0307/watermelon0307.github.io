@@ -135,7 +135,7 @@
       // Suppress very brief ticks, stationary tones and wideband noise.
       // Uncertain frames can extend a vowel but cannot start a new turn.
       const start=zc>=50&&zc<=3900&&crest>1.51&&crest<7.7;
-      const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false,opts.capture);
+      const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false,opts.capture,opts.prefs);
       const confidence=this.quietGate?.score;
       const possible=confidence==null||confidence>=(this.on?.12:.52);
       const voiced=soft||rms>=threshold&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);

@@ -267,6 +267,7 @@
         this.sense.pause();this.restoreFloor(row);this.music?.unduck();this.idle();return;
       }
       row.continues=action==="split";
+      row.acousticYue=meter.quietGate?.yue;
       this.unsynced.push(row);
       if(this.unsynced.length>16||!this.send({type:"input_audio_buffer.commit"}))return this.fail("network");
       this.lastInput=now-quiet;
@@ -794,7 +795,7 @@
         if (row.final) continue;
         const earlier=!!this.inputOrder.length;
         const text=row.text;
-        const meta={endpoint:true,continues:row.continues,voicedMs:row.duration,prosody:row.prosody,language:row.language,confidence:row.confidence};
+        const meta={endpoint:true,continues:row.continues,voicedMs:row.duration,prosody:row.prosody,language:row.language,confidence:row.confidence,acousticYue:row.acousticYue};
         const plan=this.sense.plan(text,meta,{
           mode:R().mode(),speaking:row.overlap||this.retake,expectAnswer:!!this.safety&&!this.fragments.length,
           quiet:row.end==null?0:performance.now()-row.end

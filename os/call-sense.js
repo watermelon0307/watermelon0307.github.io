@@ -33,7 +33,7 @@
   const defaults=Object.freeze({
     semantic:true,prosody:true,patience:true,address:true,expression:false,nonverbal:true,background:true,noise:true,
     learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
-    follow:true,dialect:true,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
+    follow:true,dialect:true,yueAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
     threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original",localCaptions:false
   });
   function sanitize(input) {
@@ -115,6 +115,7 @@
       this.epoch=this.seq=this.ack=0;
       this.score=null;this.stalls=0;this.retryAt=0;this.delay=1000;
       this.sent=new Float64Array(6);
+      this.mode=0;this.turn=0;this.yue=false;
     }
     open() {
       if(!vadURL||!window.Worker||!window.WebAssembly||this.closed)return;
@@ -130,6 +131,10 @@
           }
           if(m.epoch!==this.epoch)return;
           if(m.reset){this.resetUntil=0;return;}
+          if(typeof m.yue==="boolean") {
+            if(this.mode===2&&m.turn===this.turn)this.yue=m.yue;
+            return;
+          }
           if(this.resetUntil||m.seq<=this.ack)return;
           this.ack=m.seq;
           if(m.seq>=50){this.stalls=0;this.delay=1000;}
@@ -141,7 +146,7 @@
         };
       } catch {this.close();}
     }
-    observe(samples,enabled,capture) {
+    observe(samples,enabled,capture,mode=0) {
       if(!enabled){
         if(this.worker)this.close();
         this.closed=false;
@@ -158,6 +163,11 @@
       if(this.resetUntil) {
         if(performance.now()>this.resetUntil)this.cooldown();
         return null;
+      }
+      if(this.mode!==mode) {
+        this.mode=mode;this.yue=false;
+        try{this.worker.postMessage({epoch:this.epoch,turn:++this.turn,mode});}
+        catch{this.close();return null;}
       }
       const direct=capture?.detector?.(this.worker,this.epoch);
       if(direct!==undefined){
@@ -184,6 +194,7 @@
     }
     reset() {
       this.capture?.releaseDetector();this.capture=null;
+      this.yue=false;this.mode=0;
       this.epoch++;
       this.seq=this.ack=0;
       this.score=null;
@@ -202,6 +213,7 @@
     }
     close() {
       this.capture?.releaseDetector();this.capture=null;
+      this.yue=false;this.mode=0;
       this.retryAt=0;this.ready=false;this.closed=true;
       this.score=null;
       if(this.worker) {
@@ -221,8 +233,11 @@
     }
     close(){this.activity.close();this.score=null;}
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
-    push(samples,rate,rms,active,playing=false,useModel=true,capture) {
-      this.score=this.activity.observe(samples,useModel,capture);
+    get yue(){return this.activity.yue===true;}
+    push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs) {
+      const allow=prefs?.yueAudio===true&&prefs.dialect!==false&&prefs.detect!==false&&!prefs.listen;
+      const mode=allow?(active&&!playing?2:1):0;
+      this.score=this.activity.observe(samples,useModel,capture,mode);
       if(playing)return false;
       if(!active){
         this.low=Math.min(this.low,rms);

@@ -45,6 +45,26 @@ for(const [s,id] of cases) {
   assert.equal(d.reply,id,s+' '+JSON.stringify(d));
   assert.equal(r.policy(role).locale,id);
 }
+// The optional acoustic cue is secondary, never a standalone classifier.
+const written='這個小鎮最有名的地方是一座古老的圖書館。';
+const ymeta={language:'zh',languageConfidence:.96,acousticYue:true};
+const local=opts=>new L.Router(role,{yueAudio:true,...opts});
+const hinted=local().commit(written,ymeta);
+assert.equal(hinted.primary,'yue-HK');
+assert.equal(hinted.reply,'yue-HK');
+assert.equal(hinted.evidence,'acoustic');
+assert.equal(hinted.probability,null);
+for(const p of [{detect:false},{dialect:false},{nonverbal:false},{listen:'zh-TW'},{yueAudio:false}]) {
+  assert.equal(local(p).commit(written,ymeta).reply,'zh-TW');
+}
+for(const s of ['謝謝你。','我今天去 convenience store 買了水果。',
+                 '朋友說「明天我們要去參觀圖書館」。','明天我們要去參觀圖書館，今日は何する？']) {
+  assert.notEqual(local().commit(s,ymeta).evidence,'acoustic');
+}
+assert.equal(local().commit(written,{...ymeta,confidence:.15}).reply,'zh-TW');
+assert.equal(local({mode:'fixed',target:'ko-KR'}).commit(written,ymeta).reply,'ko-KR');
+assert.equal(local().commit('接下來都請用英文回答我的問題。',ymeta).reply,'en-US');
+assert.equal(local().commit(written,{language:'zh'}).reply,'zh-TW');
 const split=L.detect('🎧 我今天 meeting 有夠濟，真正足累。');
 assert.equal(split.mixed,true);
 assert.deepEqual(Array.from(split.segments,e=>['🎧 我今天 meeting 有夠濟，真正足累。'.slice(e.start,e.end),e.locale]),

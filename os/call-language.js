@@ -91,7 +91,7 @@
     const s=(clauses.at(-1)||"").replace(/[?？!！。,，.、\s]+$/u,"");
     if (!s || s.length>240 || /^(?:不要|別|别|請勿|请勿|don't |do not |never )/i.test(s)) return "";
     if (/^(?:(?:好[了吧]?|不用了|那|請|请|現在|现在)[ ,，]*){0,4}(?:(?:恢[復复]|改回|回到|切[換换](?:回|到|成)?|解除|開啟|开启)(?:自[動动](?:跟[隨随]|切[換换])?|[語语]言[鎖锁]定)|[跟随隨]我[說说]的[語语]言|(?:switch (?:back )?to |resume |use )?(?:auto(?:matic)?(?: ?follow)?|my language)|自動(?:切替|に戻して)|자동으로 돌아가)$/iu.test(s)) return "auto";
-    const m=s.match(/^(?:(?:接下[來来]|之[後后]|以[後后]|今天|從現在開始|从现在开始|我[們们]|繼續|继续|麻煩你?|請你?|请你?|你|可以|能不能|可不可以|好了|好|改成|[改換换](?=用)|[換换]成|切[換换]到|先)[,，\s]*){0,6}(?:用|[講讲說说]|[跟和]我[說说講讲])\s*([\p{L}（）]{1,15}?)(?:[來来])?(?:(?:跟我|和我|[來来]|繼續|继续)?(?:回答|回[覆复]|[說说]話|[讲講]話|聊天|[說说]|[聊講讲])(?:我|吧|好嗎|好吗|可以嗎|可以吗|就好|呀|啊|啦)?)?(?:吧|好[嗎吗]|可以[嗎吗]|[嗎吗])?$/u)
+    const m=s.match(/^(?:(?:接下[來来]|之[後后]|以[後后]|今天|從現在開始|从现在开始|我[們们]|繼續|继续|麻煩你?|請你?|请你?|你|可以|能不能|可不可以|好了|好|改成|[改換换](?=用)|[換换]成|切[換换]到|都|先)[,，\s]*){0,6}(?:用|[講讲說说]|[跟和]我[說说講讲])\s*([\p{L}（）]{1,15}?)(?:[來来])?(?:(?:跟我|和我|[來来]|繼續|继续)?(?:回答|回[覆复]|[說说]話|[讲講]話|聊天|[說说]|[聊講讲])(?:我(?:的(?:所有)?[問问][題题])?|吧|好嗎|好吗|可以嗎|可以吗|就好|呀|啊|啦)?)?(?:吧|好[嗎吗]|可以[嗎吗]|[嗎吗])?$/u)
       ||s.match(/^(?:(?:from now on|can you|could you|please|let's)[, ]+){0,3}(?:(?:reply|respond|answer|talk|speak|chat)(?: to me)?(?: in)?|switch to|use) ([a-z ]{2,28}?)(?: please| from now on| now)?$/u)
       ||s.match(/^(?:これからは?|今から)?(\S{2,10}?)(?:で(?:答えて|話して|お願い|続けて)(?:くれる|ください)?|にして)$/u)
       ||s.match(/^(\S{2,10}?)(?:으로|로)\s*(?:말해\s*줘|대답해\s*줘|해줘|말해주세요)$/u);
@@ -225,7 +225,7 @@
     // language or a word-confidence score. Never treat a word probability
     // as a measured language probability.
     const from=locale(meta.language);
-    const probability=from&&Number.isFinite(meta.languageConfidence)?clamp(meta.languageConfidence,0,1):null;
+    let probability=from&&Number.isFinite(meta.languageConfidence)?clamp(meta.languageConfidence,0,1):null;
     const recognizer=from && (opts.dialect!==false||standard(from)===from) ? from : "";
     const distinct=[...totals].sort((a,b)=>b[1]-a[1]);
     let candidate=distinct[0]?.[0] || "";
@@ -263,6 +263,17 @@
         score=Math.min(.67,score);
       }
     }
+    // Written Mandarin and Cantonese can look identical. Never use a
+    // two-way acoustic classifier on its own, a short phrase, a quote,
+    // mixed input, an explicit language choice or a non-Chinese transcript.
+    const instruction=command(source);
+    if(opts.yueAudio===true&&opts.dialect!==false&&opts.detect!==false&&opts.nonverbal!==false&&
+       !opts.listen&&meta.acousticYue===true&&!small&&pLen>=8&&root(candidate)==="zh"&&
+       (!from||root(from)==="zh")&&parts.every(p=>root(p.locale)==="zh"&&!p.dialect)&&
+       source===stripQuotes(source)&&!instruction) {
+      candidate="yue-HK";score=Math.min(score,.9);
+      probability=null;evidence="acoustic";
+    }
     if (Number.isFinite(meta.confidence)&&meta.confidence>=0&&meta.confidence<.48) score*=.5;
     const threshold=clamp((Number(opts.threshold)||80)/100,.55,.98);
     const uncertain=small||score<threshold;
@@ -275,7 +286,7 @@
       candidates:distinct.slice(0,4).map(([l,w])=>({locale:l,weight:round(w)})),
       mixed:opts.mixed!==false&&new Set(parts.map(p=>root(p.locale))).size>1,
       segments:opts.mixed===false?[]:parts.map(({start,end,locale})=>({start,end,locale})),
-      command:command(source)
+      command:instruction
     };
   }
 

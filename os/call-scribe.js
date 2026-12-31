@@ -92,12 +92,14 @@
         prefs:this.sense.prefs,kind:this.kind,capture:this.capture,end:this.opts.callEnd(),playing:this.opts.playing?.()
       });
       if(action==="start") {
+        this.yue=false;
         this.voiced+=this.meter.burst;this.last=now;
         if(!this.active)this.open();
       }
       if(action==="voice") {this.last=now;this.voiced+=20;}
       if(this.active)this.sense.sample(block,rate);
       if(["split","commit","drop"].includes(action)) {
+        this.yue=action!=="drop"&&this.meter.quietGate?.yue;
         this.meter.reset();
         if(action!=="split")this.silence();
       }
@@ -129,8 +131,9 @@
       // boundary. Preserve them together, never grant a partial transcript.
       const text=this.parts.join(" ").slice(-12000);
       const meta={endAt:this.last||Date.now(),sttAt:Date.now(),voicedMs:this.voiced,
-        semanticProbability:this.probability,endpoint:true,
+        semanticProbability:this.probability,endpoint:true,acousticYue:this.yue,
         prosody:WarmthVoiceSense.cues(this.sense.samples)};
+      this.yue=false;
       this.parts=[];this.voiced=0;this.kind="";this.last=0;this.probability=null;
       this.final(text,meta);
     }

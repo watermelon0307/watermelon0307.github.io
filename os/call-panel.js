@@ -242,6 +242,9 @@
     h+=title("語言切換")+block(
       check("follow","跟隨主要語言","口頭指定與固定模式優先")+
       check("dialect","方言線索","參考用詞與句尾，不推測身分")+
+      check("yueAudio","粵語聽辨 · 實驗",!p.detect||!p.dialect||!p.nonverbal||p.listen?
+        "暫停使用。需開啟語言、方言與非語言偵測，聆聽設為自動。":
+        "在本機比對華語與粵語長句。只用於 WebRTC、Scribe 和可取得音訊的角色辨識。") +
       check("mixed","辨識句內混語","保留每段的原文與語言")+
       check("short","辨識外語短句")+
       check("loans","略過外來語與引用")+
@@ -718,7 +721,7 @@
       for (const [key,t] of Object.entries(R().defaults)) change(key,t);
     } else {
       const keys=view.tab==="sense"?[...Object.keys(V().controls),"sensitivity","silent","wake"]:
-        ["detect","follow","dialect","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
+        ["detect","follow","dialect","yueAudio","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
       for(const key of keys) change(key,V().defaults[key]);
     }
     draw();

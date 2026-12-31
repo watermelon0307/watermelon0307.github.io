@@ -731,6 +731,7 @@
       if (call&&opts.sense) {
         // A hard clip boundary is never proof of a complete sentence.
         info.continues=why==='cap'||why==='split';
+        if (quietGate?.yue) info.acousticYue=true;
         if (opts.sense.prefs.prosody) info.prosody=opts.sense.tail?.(frames,lastVoice,internalGap)??window.WarmthVoiceSense?.tail(frames,lastVoice,internalGap);
       }
       send(frames, frames.length * FR, vms, endWall,info);
@@ -750,7 +751,7 @@
       }
       var on = Math.max(0.011, nf * 3), off = Math.max(0.007, nf * 2);
       if (pb) on = Math.max(on * 1.7, echo * 2.2, 0.024);
-      var softVoice = quietGate?.push(x, 16000, r, speaking, pb, opts.sense?.prefs?.nonverbal !== false);
+      var softVoice = quietGate?.push(x, 16000, r, speaking, pb, opts.sense?.prefs?.nonverbal !== false, null, opts.sense?.prefs);
       var probable = quietGate?.score == null || quietGate.score >= (speaking ? .12 : .52);
       ring.push(x);
       if (!speaking) {
