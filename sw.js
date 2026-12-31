@@ -760,7 +760,7 @@ const CALL_COPIES = [
   ["os/call-rhythm.js",11917,"4fdaf94c1594ad54c214a5e2f71c24e5103ce150f6440acd936817f92d98de7b"],
   ["os/call-sense.js",40880,"977f2035785621dd030157a75a25a3a57f96f6cf50b9946213020aba8fc6b5c4"],
   ["os/call-language.js",41124,"17a1f595e30f141971ea7dbc5e30476458c6f76eec5bcd99c1bf0c028c35ebed"],
-  ["os/call-stream.js",12895,"f1257e4ec2394c56ae98bea2f6c9958b87b0477d8ce7d9c5878acd3cae3eb00f"],
+  ["os/call-stream.js",14426,"44c806aa40a0936c33bee02cf052dea49ba6ddd7f6f0be580d472248f83428f7"],
   ["os/call-capture.js",2378,"0b6dbc6423256de98eef97cedb5c4ec3cf865b437baf5d891188d266de4ea673"],
   ["os/call-vad-worker.js",8489,"e5b1373c4446f7929bfe78fccac3e492d23488915b8f19a8afc87d9f39d59bd0"],
   ["os/call-vad.wasm",490894,"021f40d72385bfe2e2ad978a992f29413b6108366eec2987f778e3601aa37169"],
@@ -773,7 +773,7 @@ const CALL_COPIES = [
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
   ["os/call-scribe.js",9939,"e58d98e7d0941b731c5c2d7da43403322b3df63266b7e98ca35d180986d7f32b"],
-  ["os/call-webrtc.js",58734,"c3fd418ea998be3c6f9d1dcbe9fec3d4e5e3b9bb8093e86ee06c7bccfdb8fa66"]
+  ["os/call-webrtc.js",59789,"d45d7c2db3164201b8a3266c6cde7cbbeab1d283e4cde8167441e39fc15cfc35"]
 ]; // call copies
 const STARTUP_VERSION = "2026-12-31-v11049-voice";
 const STARTUP_COPIES = [

@@ -96,3 +96,58 @@ gate.score=null;
 for(let i=0;i<25;i++)playing();
 assert.equal(overlap.confirmed,true);
 console.log("✓ Provisional silence, sustained confirmation, reset and acoustic-only fallback");
+
+// Model time advances through a short acknowledgement. The hearing
+// clock must not. Include an old onended that arrives after rescheduling.
+{
+  const nodes=[];
+  const connectable=()=>({connect(x){return x;},disconnect(){this.disconnected=true;}});
+  const ac={
+    currentTime:0,
+    createGain:()=>({...connectable(),gain:{value:0}}),
+    createAnalyser:connectable,
+    createBuffer:(_,n,rate)=>({sampleRate:rate,duration:n/rate,getChannelData:()=>new Float32Array(n)}),
+    createBufferSource(){
+      const obj={...connectable(),start(start,offset){this.startAt=start;this.at=offset;},stop(){this.stopped=true;}};
+      nodes.push(obj);return obj;
+    }
+  };
+  const {Playout}=env.window.WarmthVoiceLink;
+  const done=[],player=new Playout(ac,row=>done.push(row));
+  const packet={item_id:"audio",content_index:1,delta:Buffer.alloc(12000).toString("base64")};
+  const row={};
+  player.enqueue(row,packet,true);
+  player.enqueue(row,packet,true);
+  assert.equal(nodes.length,2);
+  const old=nodes[0].onended;
+  ac.currentTime=nodes[0].startAt+.125;
+  player.hold();player.hold();
+  assert.equal(player.played,.125);
+  assert.ok(nodes.every(n=>n.stopped&&n.disconnected));
+  ac.currentTime+=5;
+  player.enqueue(row,packet,true);
+  assert.equal(nodes.length,2);
+  player.resume();player.resume();
+  assert.equal(nodes.length,5);
+  assert.equal(nodes[2].at,.125);
+  assert.equal(nodes[3].startAt,nodes[2].startAt+.125);
+  assert.equal(nodes[4].at,0);
+  old();
+  assert.equal(player.queue.length,3);
+  ac.currentTime=nodes[3].startAt+.105;
+  player.hold();
+  ac.currentTime+=1;
+  assert.equal(player.stop().audio_end_ms,355);
+  assert.equal(player.queue.length,0);
+  assert.equal(done.length,0);
+  player.enqueue(row,packet,true);
+  player.hold();
+  row.done=true;
+  player.finish(row);
+  assert.equal(done.length,0);
+  player.resume();
+  nodes.at(-1).onended();
+  assert.deepEqual(done,[row]);
+  player.close();
+  console.log("✓ Paused PCM, late blocks, stale callbacks, sample offsets, and heard-time truncation");
+}

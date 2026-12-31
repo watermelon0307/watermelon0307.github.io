@@ -49,7 +49,7 @@ try {
       } else sent.push(e);
     });
     send({type:"session.created",session:{audio:{input:{
-      turn_detection:{type:"semantic_vad",create_response:false},transcription:{model:"gpt-transcribe"}
+      turn_detection:{type:"semantic_vad",create_response:false,interrupt_response:false},transcription:{model:"gpt-transcribe"}
     }}}});
   });
   await page.goto(base+"/voice-test");
@@ -103,7 +103,7 @@ try {
   });
   assert.deepEqual(cfg[0].format,{type:"audio/pcm",rate:24000});
   assert.deepEqual(cfg[0].transcription,{model:"gpt-transcribe",languages:["ja"]});
-  assert.deepEqual(cfg[0].turn_detection,{type:"semantic_vad",eagerness:"auto",create_response:false,interrupt_response:true});
+  assert.deepEqual(cfg[0].turn_detection,{type:"semantic_vad",eagerness:"auto",create_response:false,interrupt_response:false});
   assert.deepEqual(cfg[1],{model:"gpt-live-transcribe",languages:["ja"]});
   assert.deepEqual(cfg[2],[0,0,0]);
   await until(()=>p.client?.connected&&YWCall.state.status==="listening");
@@ -117,7 +117,23 @@ try {
   assert.ok(lastGrant().response.instructions.includes("本輪口語回覆用"));
   speaker("answer","搭火車去嗎？",500);
   await until(()=>p.client.outLevel>.005&&p.line==="搭火車去嗎？"&&YWCall.state.speaking);
+  // Brief feedback doesn't consume the tail of a streaming sentence.
+  // Let a second block and the completion arrive while the clock is held.
+  send({type:"input_audio_buffer.speech_started",item_id:"ack"});
+  await until(()=>p.client.player.heldAt!==null&&p.client.remote.muted);
+  send({type:"input_audio_buffer.speech_stopped",item_id:"ack"});
+  send({type:"input_audio_buffer.committed",item_id:"ack"});
+  send({type:"response.output_audio.delta",response_id:"answer",item_id:"answer-sound",
+    content_index:0,delta:Buffer.alloc(240*48,2).toString("base64")});
   finish("answer","搭火車去嗎？");
+  await until(()=>p.client.player.queue.length===2&&p.client.response?.done);
+  const position=await page.evaluate(()=>p.client.player.played);
+  await page.waitForTimeout(280);
+  assert.deepEqual(await page.evaluate(()=>[p.client.player.played,p.client.player.queue.every(x=>!x.node),p.history.length]),[position,true,1]);
+  send({type:"conversation.item.input_audio_transcription.completed",item_id:"ack",transcript:"嗯嗯"});
+  await until(()=>p.client.player.heldAt===null&&p.client.player.queue.some(x=>x.node));
+  assert.equal(grantCount(),1);
+  assert.ok(!sent.some(m=>["response.cancel","conversation.item.truncate"].includes(m.type)));
   assert.equal(await page.evaluate(()=>p.history.length),1);
   await until(()=>p.history.length===2&&!YWCall.state.speaking);
   assert.deepEqual(await page.evaluate(()=>p.history),[["user","我今天想去…… 看海，好不好？"],["char","搭火車去嗎？"]]);
@@ -135,6 +151,7 @@ try {
   await wait(()=>grantCount()===3);
   const trim=sent.find(m=>m.type==="conversation.item.truncate");
   assert.equal(trim.item_id,"cut-sound");
+  assert.equal(sent.filter(m=>m.type==="response.cancel"&&m.response_id==="cut").length,1);
   assert.ok(trim.audio_end_ms>0&&trim.audio_end_ms<2100);
   assert.equal(sent.some(m=>m.type==="output_audio_buffer.clear"),false);
   assert.ok(lastGrant().response.instructions.includes("本輪口語回覆用日語"));

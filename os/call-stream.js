@@ -249,40 +249,79 @@
       return Math.sqrt(sum/this.wave.length);
     }
     mute(muted) {this.gain.gain.value=muted?0:1;}
-    reset() {this.item=null;this.row=null;this.index=0;this.played=0;this.at=0;}
+    reset() {
+      this.item=this.row=this.heldAt=null;
+      this.index=this.played=this.at=0;
+    }
+    schedule(piece) {
+      const node=this.ac.createBufferSource();
+      node.buffer=piece.buffer;node.connect(this.gain);
+      piece.node=node;
+      piece.start=this.at;this.at+=piece.duration;
+      node.onended=()=>{
+        const i=this.queue.indexOf(piece);
+        // A queued event from the previous node can outlive a hold.
+        if(i<0||piece.node!==node)return;
+        this.queue.splice(i,1);this.played+=piece.duration;
+        node.disconnect();piece.node=null;
+        if(!this.queue.length&&this.row?.done)this.finish(this.row);
+      };
+      node.start(piece.start,piece.offset);
+    }
     enqueue(row,e,adapt) {
       if(this.row&&row!==this.row) return false;
       const ac=this.ac,buffer=decode(ac,e.delta);
-      if(!buffer||!e.item_id||this.at-ac.currentTime>90) return false;
+      const now=this.heldAt??ac.currentTime;
+      if(!buffer||!e.item_id||Math.max(this.at-now,0)+buffer.duration>90)return false;
       if(this.item&&this.item!==e.item_id) return false;
       this.row=row;this.item=e.item_id;this.index=e.content_index||0;
-      const node=ac.createBufferSource();
-      node.buffer=buffer;node.connect(this.gain);
-      const now=ac.currentTime;
+      const piece={buffer,node:null,offset:0,duration:buffer.duration};
+      this.queue.push(piece);
+      if(this.heldAt!==null) {
+        this.at+=piece.duration;return true;
+      }
       if(this.at<now+.004) {
         if(this.at&&adapt) this.lead=Math.min(.115,this.lead+.015);
         this.at=now+(adapt?this.lead:.036);
       } else if (adapt) this.lead=Math.max(.025,this.lead-.0006);
-      const piece={node,start:this.at,duration:buffer.duration};
-      this.queue.push(piece);
-      this.at+=buffer.duration;
-      node.onended=()=>{
-        const i=this.queue.indexOf(piece);
-        if(i<0) return;
-        this.queue.splice(i,1);this.played+=piece.duration;
+      this.schedule(piece);return true;
+    }
+    // A provisional interruption cannot throw away a syllable. Freeze
+    // at the audio clock, stop scheduled nodes and retain just their
+    // unplayed tails. New arrivals remain bounded by the same 90 s cap.
+    hold() {
+      if(this.heldAt!==null||!this.row)return;
+      const now=this.heldAt=this.ac.currentTime;
+      this.at=now;
+      for(const piece of this.queue) {
+        const {node,start,buffer}=piece;
+        const heard=Math.floor(limit(now-start,0,piece.duration)*buffer.sampleRate+1e-6)/buffer.sampleRate;
+        this.played+=heard;
+        piece.offset+=heard;
+        piece.duration=Math.max(0,buffer.duration-piece.offset);
+        this.at+=piece.duration;
+        piece.node=null;node.onended=null;
+        try{node.stop();}catch{}
         node.disconnect();
-        if(!this.queue.length&&this.row===row&&row.done)this.finish(row);
-      };
-      node.start(piece.start);return true;
+      }
+      this.queue=this.queue.filter(p=>p.duration>.5/p.buffer.sampleRate);
+    }
+    resume() {
+      if(this.heldAt===null)return;
+      this.heldAt=null;
+      this.at=this.ac.currentTime+.006;
+      for(const piece of this.queue)this.schedule(piece);
+      if(!this.queue.length&&this.row?.done)this.finish(this.row);
     }
     finish(row) {
-      if(row!==this.row||this.queue.length) return;
+      if(row!==this.row||this.queue.length||this.heldAt!==null) return;
       this.reset();this.ended(row);
     }
     stop() {
       const now=this.ac.currentTime;
       let played=this.played;
       for(const {node,start,duration} of this.queue) {
+        if(!node)continue;
         played+=limit(now-start,0,duration);
         node.onended=null;
         try{node.stop();}catch{}

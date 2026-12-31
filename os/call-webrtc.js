@@ -40,7 +40,9 @@
         input:{
           // gpt-live-transcribe requires manual commits. Committed-turn
           // gpt-transcribe (with language hints) is WebSocket-only.
-          turn_detection:socket?{...turn,create_response:false,interrupt_response:barge()}:null,
+          // Let the client distinguish a backchannel from a true
+          // interruption before cancelling an in-flight response.
+          turn_detection:socket?{...turn,create_response:false,interrupt_response:false}:null,
           ...(socket?{format:{type:"audio/pcm",rate:24000}}:{}),
           noise_reduction:prefs?.noise===false?null:{type:"near_field"},
           transcription:{model:socket?"gpt-transcribe":"gpt-live-transcribe",...(code?.length===2?{languages:[code]}:{}),...(terms.length?{keywords:terms}:{})}
@@ -204,7 +206,8 @@
           // Refuse an unconfigured connection that could reply before our
           // final transcript gate, or consume a different audio format.
           const input=packet.session?.audio?.input;
-          if(input?.turn_detection?.create_response!==false||input.transcription?.model!=="gpt-transcribe")
+          if(input?.turn_detection?.create_response!==false||input.turn_detection.interrupt_response!==false||
+              input.transcription?.model!=="gpt-transcribe")
             return this.fail("config");
           this.scheduleRenewal(packet.session);
           return this.ready();
@@ -323,8 +326,8 @@
     preview(row,text) {
       this.x.mine(text);
       const kind=this.sense.partial(text,{speaking:row.overlap});
-      if(row.local) {
-        this.liveKind=kind;
+      if(row.local||this.socket) {
+        if(row.local)this.liveKind=kind;
         if(["feedback","noise","other","background"].includes(kind))this.restoreFloor(row,true);
         else this.takeFloor(row);
       }
@@ -500,6 +503,12 @@
     syncVolume() {
       this.remote.muted=!!(this.silent || !this.playing || this.recover || this.dip || this.closed);
       this.player?.mute(this.remote.muted);
+      // Only the PCM transport can pause at a sample offset. Do not
+      // restart a cancelled queue just before issuing a truncation.
+      if(this.player&&this.playing&&!this.closed) {
+        if(this.dip)this.player.hold();
+        else this.player.resume();
+      }
     }
     levels() {
       if (this.closed || this.ac?.state!=="running") return;
@@ -513,6 +522,14 @@
         this.measure=false;
       }
       if (input>.018 && (this.userSpeaking||!this.playing)) this.lastInput=now;
+      const row=this.capture;
+      if(this.socket&&this.dip&&row?.ducked&&!row.acknowledging) {
+        // A long active turn lets go of the old answer even if the
+        // provider hasn't transcribed it yet. A short, already stopped
+        // turn can await its transcript without stalling indefinitely.
+        if(this.userSpeaking&&now-row.start>=720)this.takeFloor(row);
+        else if(!this.userSpeaking&&now-this.lastSpeechAt>=1100)this.restoreFloor(row,true);
+      }
       // A provisional cue cannot keep the remote element muted if
       // speech is never confirmed, even in loud continuous noise.
       if(this.dip&&!this.capture?.ducked&&now-this.dippedAt>220){
@@ -1055,20 +1072,21 @@
         capture.overlap=!!(this.playing||this.music?.active());
         this.music?.duck();
         if (this.sense) {
-          if (!e.manual&&this.playing&&barge()&&!this.silent) this.retake=true;
+          if (!this.socket&&!e.manual&&this.playing&&barge()&&!this.silent) this.retake=true;
           this.sense.start();
         }
-        if (e.manual&&barge()&&this.playing) {
+        const localCut=e.manual||this.socket;
+        if (localCut&&barge()&&this.playing) {
           // Duck immediately. A short acknowledgement can release the
           // duck without ending and reenqueuing the current response.
           capture.ducked=true;
           if(!this.dip) {
             this.dip=true;this.dippedAt=performance.now();
-            this.duckMs=this.endpoint.age;this.syncVolume();
+            this.duckMs=this.endpoint?.age??0;this.syncVolume();
           }
-          R().note("barge",this.duckMs);
+          if(this.duckMs>0)R().note("barge",this.duckMs);
           this.invalidate();
-        } else if (barge()) this.interrupt(!e.manual);
+        } else if (barge()) this.interrupt(!localCut);
         else if (this.sense) this.invalidate();
         this.cutBeforeStart=false;this.userSpeaking=true;
         this.capture=capture;
