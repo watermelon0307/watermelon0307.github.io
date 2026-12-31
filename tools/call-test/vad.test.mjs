@@ -108,6 +108,21 @@ assert.equal(gate.score,null);
 assert.equal(worker.queue.filter(m=>m.audio).length,6);
 worker.onmessage({data:{epoch:worker.queue.at(-1).epoch,reset:true}});
 push();assert.equal(worker.queue.filter(m=>m.audio).length,7);
+// A burst can outrun message dispatch even with a healthy worker. The
+// bounded queue must drop the backlog without racing to terminate it.
+for(let n=0;n<6;n++) {
+  for(let i=0;i<7;i++) push();
+  const m=worker.queue.at(-1);
+  assert.ok(m.reset&&!worker.dead);
+  worker.onmessage({data:{epoch:m.epoch,reset:true}});
+}
+push();
+const stamp=worker.queue.at(-1);
+now+=200;
+worker.onmessage({data:{epoch:stamp.epoch,seq:stamp.seq,score:.96}});
+push();assert.equal(gate.score,null,'receipt time cannot refresh a stale result');
+worker.onmessage({data:{epoch:stamp.epoch,seq:stamp.seq+1,score:.86}});
+push();assert.equal(gate.score,.86);
 // A stalled reset is cleared, then a new authorized frame can start a
 // fresh detector after cooldown. No queued audio or timer can revive it.
 gate.reset();now+=550;push();
@@ -117,4 +132,17 @@ now+=1200;push();assert.equal(workers.length,2);
 gate.suspend();assert.ok(workers[1].dead);
 push();assert.equal(workers.length,3);
 gate.close();assert.ok(workers[2].dead);
+// Periodic provider flushes must not throw away a calibrated microphone.
+runInNewContext(read("os/call-webrtc.js").toString(),env);
+let resets=0,cleared=0;
+const client=Object.assign(Object.create(env.WarmthRTC.Call.prototype),{
+  connected:true,early:new Map(),sense:{sample(){},prefs:{}},
+  endpoint:{quietGate:{reset(){resets++;}},push(){return "clear";},reset(){}},
+  send(e){if(e.type==="input_audio_buffer.clear") cleared++;}
+});
+client.audioFrame(input,16000);
+assert.equal(cleared,1);
+assert.equal(resets,0);
+client.resetEndpoint();
+assert.equal(resets,1);
 console.log("✓ Local 32 ms voice detector, input rates, quiet speech, stale frames, bounded worker and release.");

@@ -211,8 +211,10 @@
         this.event(packet);
       };
     }
-    resetEndpoint() {
-      this.endpoint?.reset();this.endpoint?.quietGate?.reset();this.liveKind="";
+    resetEndpoint({keepGate=false}={}) {
+      this.endpoint?.reset();
+      if(!keepGate)this.endpoint?.quietGate?.reset();
+      this.liveKind="";
       for (const key of this.early.keys())this.forget(key);
       this.early.clear();
     }
@@ -235,7 +237,9 @@
         rising:meter.quiet>=120&&WarmthVoiceSense.cues(this.sense.samples).pitch>.14
       });
       if(action==="clear"){
-        this.resetEndpoint();
+        // A periodic flush of idle provider audio is not a microphone
+        // change. Keep the noise estimate and the neural VAD warm.
+        this.resetEndpoint({keepGate:true});
         this.send({type:"input_audio_buffer.clear"});return;
       }
       const now=performance.now();

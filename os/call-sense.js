@@ -114,6 +114,7 @@
     constructor() {
       this.epoch=this.seq=this.ack=0;
       this.score=null;this.stalls=0;this.retryAt=0;this.delay=1000;
+      this.sent=new Float64Array(6);
     }
     open() {
       if(!vadURL||!window.Worker||!window.WebAssembly||this.closed)return;
@@ -133,7 +134,9 @@
           this.ack=m.seq;
           if(m.seq>=50){this.stalls=0;this.delay=1000;}
           if(Number.isFinite(m.score)&&this.seq-m.seq<5) {
-            this.score=m.score;this.at=performance.now();
+            // Message dispatch can be delayed by page work. Freshness
+            // depends on the input frame, not when its result arrived.
+            this.score=m.score;this.at=this.sent[m.seq%6];
           }
         };
       } catch {this.close();}
@@ -160,11 +163,15 @@
       // clock, even on a backgrounded or thermally constrained device.
       if(this.seq-this.ack>=6){
         this.reset();
-        if(++this.stalls>=3)this.cooldown();
+        // A short main-thread stall can deliver a burst of frames while
+        // the worker is healthy. Acknowledgement proves it can still run.
+        // Only an unacknowledged reset above warrants a restart.
+        this.stalls=Math.min(255,this.stalls+1);
         return null;
       }
       try {
-        this.worker.postMessage({audio:samples,epoch:this.epoch,seq:++this.seq});
+        this.sent[++this.seq%6]=performance.now();
+        this.worker.postMessage({audio:samples,epoch:this.epoch,seq:this.seq});
       } catch {this.close();return null;}
       return this.score!==null&&performance.now()-this.at<130?this.score:null;
     }
