@@ -52,8 +52,17 @@ if(dialogue) {
   assert.equal(samples.length,rows.length);
   const speech=rows.filter(r=>r.locale!=="-");
   const grade=a=>({n:a.length,matched:a.filter(r=>r.matched).length,missed:a.filter(r=>!r.matched).map(r=>r.i)});
+  let playback;
+  if(rows.every(r=>r.turn)){
+    const spoken=speech.filter(r=>r.matched&&r.turn.length===1&&r.segments>0);
+    playback=Object.fromEntries(["stt","wait","firstToken","firstSentence","tts","play","total"]
+      .map(k=>[k,times(spoken.map(r=>r.turn[0][k]))]));
+    playback.firstSignal=times(spoken.map(r=>r.soundAt));
+    assert.equal(playback.firstSignal?.n??0,spoken.length,"missing signal");
+    playback.segments=spoken.reduce((n,r)=>n+r.segments,0);
+  }
   console.log(JSON.stringify({
-    n:rows.length,full:rows.length===dialogue.length,sourceMs:rows.reduce((sum,r)=>sum+r.duration,0),
+    playback,n:rows.length,full:rows.length===dialogue.length,sourceMs:rows.reduce((sum,r)=>sum+r.duration,0),
     all:grade(rows),oneReply:grade(speech),keepQuiet:grade(rows.filter(r=>r.locale==="-")),
     mixed:grade(rows.filter(r=>r.mixed)),multiple:rows.filter(r=>r.decisions.length>1).map(r=>r.i),
     lastTranscriptMs:times(speech.map(r=>r.results.at(-1)?.ms)),

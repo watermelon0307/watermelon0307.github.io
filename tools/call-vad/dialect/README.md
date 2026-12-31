@@ -131,6 +131,8 @@ node "$D/report-device.mjs" microphone.log
 
 在 Chromium 同一個測試環境的完整檔案複測中，80 段的語言都相符，字元錯誤率 284 / 4,276（6.64%）。改由通話實際分段的第一輪有 75 / 80 段最後回覆語言相符，72 / 80 段只產生一次相符回覆。修正跨段等待與短暫雜訊後的一輪分別為 79 / 80 和 78 / 80，轉錄字元錯誤率 288 / 4,276（6.74%）。該輪最後一段轉錄延遲 P50 為 2,566 毫秒、P95 為 5,682 毫秒。這是本機 CPU 在公開朗讀片段上的結果，未達低延遲雙向通話目標。
 
+再調整粵語夾外語縮寫、日語短語及當輪停頓後的複測，最終語言 80 / 80 相符，僅回覆一次且相符 79 / 80。出現兩次回覆的是一段含多次停頓的日語朗讀。轉錄字元錯誤率 315 / 4,276（7.37%），最後一段轉錄延遲 P50 為 2,384 毫秒、P95 為 6,103 毫秒。該次背景同時有其他瀏覽器工作。重複跑同一批片段可檢查修正和回歸，不宜用來預測新語料表現。
+
 ### 同一通電話的多輪語音
 
 另有一組 40 段可自行合成的短句與噪音。使用 [Kokoro v1.0](https://huggingface.co/hexgrad/Kokoro-82M)（hexgrad，Apache 2.0）的 [ONNX 匯出版本](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)。請保留來源及授權。在專案外另開 Python 3.12 環境，把該版本的 `onnx/model_quantized.onnx`、`tokenizer.json` 以及 `voices` 中的 `af_heart.bin`、`jf_alpha.bin`、`zf_xiaobei.bin` 放在同一個 `KOKORO` 目錄。測試腳本會查核這五個檔案的 SHA-256，不會從網站下載語音、權重或讀取現有通話。
@@ -146,3 +148,38 @@ node "$D/report-device.mjs" turns.log turns/turns.json
 * `--tempo 1.08` 可換一組語速，`--voice zh` 可固定一個合成音色。混語在不同片段使用同一音色。語料是合成測試訊號，包括人為插入的停頓、鍵盤與風扇聲，無法代表真人連讀、真實多人交談或口音。
 * 每段開始前保留同一位角色和前一輪的語言狀態。只有測試端會讀取 `turns.json` 中的答案。瀏覽器端依序播放音訊，經過同一個已安裝的本機模型、實際人聲偵測、轉錄與接話判斷。每段播放後等待待處理音訊交付。只記錄長度、雜湊、語言、次數、狀態與時間，不輸出逐字稿。
 * `oneReply` 只計恰巧一次、語言正確的回覆。`keepQuiet` 要求沒有任何回覆。`mixed` 是前述項目的混語子集。`missed` 列出錯誤序號，從零起算。`full` 表示已播完整份清單。只要有收音第二次、送出語音或換帳號後仍收音，測試就會失敗。這組回歸樣本用來找出可重現的切換錯誤，並未用真人聲音校準機率。
+
+第一輪一般速度的 40 段合成語料有 27 段通過。修正日文轉錄字間空格、恢復自動跟隨的同音字與多次停頓處理後，一般速度與 1.08 倍語速兩組各 40 / 40。每組 30 段只回覆一次且語言符合，另有 10 段保持安靜。這裡測量語言選擇和是否回覆，分句由測試端提供固定短答。
+
+### 量到播放器的第一個非靜音訊號
+
+`CALL_LOCAL_MODEL` 是可選的**離線測試夾具**，只接受上一節的合成對話。使用 [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775)（Qwen Team，Apache 2.0）及 [eSpeak NG](https://github.com/espeak-ng/espeak-ng)（GPLv3+）。兩者由測試者另行準備，不會打包至餘溫、傳送至瀏覽器或替換角色設定。模型檔、產生的音訊與逐字稿請留在專案外。
+
+在 Python 3.12 虛擬環境中，將上述版本檔案放到 `Qwen` 目錄（config、tokenizer、vocab、merges、model.safetensors），並保留授權。先依平台安裝 CPU 版 torch 2.9.1，再執行以下命令。路徑 `D`、`PACK` 和合成資料 `turns` 同上。
+
+```bash
+python3 -m pip install ctranslate2==4.9.5 'numpy==2.2.6' 'transformers==4.57.6' \
+  tokenizers==0.22.2 espeakng-loader==0.2.4 safetensors==0.8.0
+echo "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe  Qwen/model.safetensors" | sha256sum -c -
+HF_HUB_OFFLINE=1 ct2-transformers-converter --model ./Qwen --output_dir ./quantized \
+  --quantization int8 --copy_files tokenizer.json
+CALL_LOCAL_MODEL="$PWD/quantized" DIALOGUE=1 node "$D/evaluate-device.mjs" "$PACK" turns > voice.log
+node "$D/report-device.mjs" voice.log turns/turns.json
+```
+
+同一個預熱的 Chromium 通話會接收 48 kHz 音訊。裝置多語轉錄、發言權與回覆語言由產品程式決定。文字送到只在本機測試時提供的模型，保留上一輪，以兩條 CPU 執行緒串流產生最多 35 個 token。播放器使用真正合成的分句 WAV。Web Audio 分析器每約 8 毫秒檢查輸出，門檻為振幅絕對值 0.005。分析後增益為零，不從喇叭播出，不會混回測試輸入。收音和送出次數、掛斷後資源釋放、聲音缺失或錯誤降級都有斷言。
+
+`playback.firstSignal` 從最後一段偵測到的發言結尾量到播放器輸出的第一段非靜音訊號。它只統計應作答、確實用指定語言要求模型回覆一次且有合成輸出的樣本，需連同 `oneReply`、`keepQuiet` 的分母、遺漏清單與 `full` 一起看。各階段分位數不可相加。沒有驗證小模型的回答品質、配音自然度或物理揚聲器延遲，也無法預測真機、藍牙或外部 AI 服務的結果。
+
+2026-12-31，Linux x86-64、Chromium、容器 CPU 配額約四核，已安裝五語包，一通電話連續測試。背景另有一組 WebRTC 長通話。40 段全部完成，含 5 段混語。應答 30 / 30 僅要求一次正確的回覆語言，靜默 10 / 10。播放器輸出 56 段合成語音，30 個應答都量到非靜音訊號。此輪未達首聲 P50 800 毫秒、P95 1,500 毫秒的目標。
+
+| 量測範圍 | 筆數 | P50 毫秒 | P95 毫秒 |
+| --- | ---: | ---: | ---: |
+| 偵測發言結尾至收到轉錄 | 30 | 895 | 1,874 |
+| 轉錄至決定回覆 | 30 | 1 | 25 |
+| 送出至第一段文字 | 30 | 442 | 1,064 |
+| 第一段文字至首句 | 30 | 541 | 1,257 |
+| 請求至取得第一段合成音訊 | 30 | 37 | 148 |
+| 取得音訊至播放事件 | 30 | 23 | 55 |
+| 發言結尾至播放事件 | 30 | 2,131 | 3,614 |
+| 發言結尾至第一個非靜音訊號 | 30 | 2,172 | 3,629 |

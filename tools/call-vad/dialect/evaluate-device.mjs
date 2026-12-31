@@ -21,11 +21,13 @@ if(dialogue)assert.ok(Array.isArray(dialogue)&&dialogue.length>=1&&dialogue.leng
 const count=Math.max(1,Math.min(dialogue?.length??80,Number(process.argv[4])||dialogue?.length||5));
 const labels=dialogue?[]:loadLabels(clips,rows,count);
 const errors=[],downloads=[];
-let offline=false;
+let offline=false,bench;
+if(process.env.CALL_LOCAL_MODEL&&!dialogue)throw Error("Use the synthetic DIALOGUE=1 set");
 const mic=!!dialogue||process.env.DEVICE_CALL==="1";
 const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-policy=no-user-gesture-required"],{
   firefoxLoopback:process.env.ASR_FIREFOX==="1",persistentWebKit:true,
   serve(req,res,path,type){
+    if(bench&&path.startsWith("test/"))return bench.serve(req,res,path);
     if(path==="api/stt"&&req.method==="GET"){
       // Loading the traditional-script utility also checks availability
       // of the separate dictation tool. Never contact a service.
@@ -70,6 +72,11 @@ try{
   page.on("pageerror",e=>{errors.push(e.message);console.log("page error",e.message.slice(0,120));});
   page.on('console',m=>{if(m.type()==="error")console.log(m.text().slice(0,120));});
   await page.goto(base+"/probe");
+  if(process.env.CALL_LOCAL_MODEL){
+    const {startBench,measurePlayback}=await import("./measure-voice.mjs");
+    bench=await startBench(process.env.CALL_LOCAL_MODEL,page);
+    await page.evaluate(measurePlayback);
+  }
   const init=mic?await installFromPanel(page,base):await page.evaluate(async()=>{
     const start=performance.now();
     const s=window.local=await import("./os/call-pack.mjs");
@@ -126,4 +133,7 @@ try{
   assert.deepEqual(closed,{reason:"AbortError",missing:"pack-missing",present:false,failed:false});
   assert.deepEqual(errors,[]);
   console.log("PASS install, local inference, abort and removal.",JSON.stringify(stats));
-}finally{await context.close();await browser.close();srv.close();}
+}finally{
+  try{await bench?.close();}
+  finally{await context.close();await browser.close();srv.close();}
+}

@@ -1,4 +1,4 @@
-// Real FLEURS audio through a silent 48 kHz graph, PCM detector and
+// FLEURS or scripted audio through a silent 48 kHz graph, PCM detector and
 // explicitly installed local worker. Test harness only. No saved words.
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
@@ -60,17 +60,22 @@ export async function exercisePCM(page,count,labels=[]) {
     Object.assign(localStorage,{yw_call_hum:"off",yw_call_idle:"off",yw_call_bye:"off"});
     Object.defineProperty(window,"speechSynthesis",{configurable:true,value:{
       getVoices:()=>[],cancel(){},speak(u){
-        if(u.text.trim()){queueMicrotask(()=>{u.onstart?.();u.onend?.();});}
+        if(u.text.trim()){if(window.benchVoice)stats.errors.push('unexpected fallback');queueMicrotask(()=>{u.onstart?.();u.onend?.();});}
       }
     }});
     window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
-    const role={id:"voice",name:"星野",data:{voice:{provider:"browser"}}};
+    const role={id:"voice",name:"星野",data:{voice:{provider:window.benchVoice?"fixture":"browser"}}};
     const request=window.fetch;
     window.fetch=async(path,opts)=>{
       if(path==="/api/characters/voice")return Response.json(role);
+      if(window.benchVoice&&path==="/api/tts"){
+        const {text,voice}=JSON.parse(opts.body);
+        stats.segments++;
+        return window.benchVoice("speak",voice.callLocale,text,opts.signal);
+      }
       if(path==="/api/calls/device/say"){
-        // Only the synthetic model sees a transcript. No text leaves
-        // this page. Read exactly the policy the chat layer consumes.
+        // Read the actual chat policy. Use a fixed in-page answer by
+        // default, or an explicitly selected local CPU test process.
         const text=JSON.parse(opts.body).text;
         if(!text)throw Error("missing text");
         if(stats.score)stats.answered+=text;
@@ -78,6 +83,7 @@ export async function exercisePCM(page,count,labels=[]) {
         stats.decisions.push(reply);
         stats.policyMs.push(stats.endAt?Date.now()-stats.endAt:null);
         if(stats.results.length)stats.results.at(-1).reply=reply;
+        if(window.benchVoice)return window.benchVoice("talk",reply,text,opts.signal);
         return new Response('data: {"d":"好。"}\n\ndata: {"done":1}\n\n',
           {headers:{"content-type":"text/event-stream"}});
       }
@@ -94,6 +100,7 @@ export async function exercisePCM(page,count,labels=[]) {
     t.out=ac.createMediaStreamDestination();
     const s=t.silence=ac.createConstantSource();
     s.offset.value=0;s.connect(t.out);s.start();
+    if(window.benchVoice)window.startMeter(ac,t);
     const listen=YWSTT.auto.bind(YWSTT);
     const proto=WarmthVoiceSense.Session.prototype,commit=proto.commit;
     proto.commit=function(text,...args){
@@ -133,6 +140,7 @@ export async function exercisePCM(page,count,labels=[]) {
     const result=await page.evaluate(async([i,ref])=>{
       const t=window.stats,{ac}=t;
       Object.assign(t,{results:[],partial:0,onsets:0,decisions:[],policyMs:[],endAt:0,routing:[],score:!!ref,recognized:"",answered:""});
+      if(window.benchVoice)Object.assign(t,{soundAt:null,turn:[],segments:0});
       const raw=new Int16Array(await(await fetch("/sample"+i)).arrayBuffer());
       const source=ac.createBufferSource(),buf=ac.createBuffer(1,raw.length,16000);
       buf.getChannelData(0).set(Float32Array.from(raw,x=>x/32768));
@@ -147,9 +155,14 @@ export async function exercisePCM(page,count,labels=[]) {
         await new Promise(r=>setTimeout(r,70));
       // Let the actual merge/hold/correction timers decide this turn.
       await new Promise(r=>setTimeout(r,730));
+      if(window.benchVoice) {
+        const busy=()=>YWCall.state.speaking||YWCall.state.generating||YWCall.state.queue||t.decisions.length>0&&t.soundAt==null;
+        while(busy()&&!t.errors.length&&performance.now()<limit)await new Promise(r=>setTimeout(r,70));
+        if(busy()||t.turn.length!==t.decisions.length||t.decisions.length===0&&t.soundAt!==null)t.errors.push("playback mismatch");
+      }
       const edit=difference(t.recognized,ref),sentEdit=difference(t.answered,ref);
       t.recognized=t.answered="";
-      return {i,duration:raw.length/16,results:t.results,partial:t.partial,onsets:t.onsets,edit,sentEdit,
+      return {i,soundAt:t.soundAt,segments:t.segments,turn:t.turn,duration:raw.length/16,results:t.results,partial:t.partial,onsets:t.onsets,edit,sentEdit,
         waiting:YWCall.state.waiting,decisions:t.decisions,policyMs:t.policyMs,routing:t.routing,
         pending:YWSTT.voice?.pending,status:t.statusChecks,errors:t.errors,calls:t.calls,posts:t.posts};
     },[i,labels[i]]);
@@ -165,9 +178,9 @@ export async function exercisePCM(page,count,labels=[]) {
     document.dispatchEvent(new CustomEvent("yw:owner-leaving"));
     await new Promise(r=>setTimeout(r,100));
     const ended=t.out.stream.getAudioTracks().every(track=>track.readyState==="ended");
-    t.silence.stop();await t.ac.close();
+    clearInterval(t.poll);t.silence.stop();await t.ac.close();
     return {ended,pending:YWSTT.voice!=null,calls:t.calls};
   });
   assert.deepEqual(closed,{ended:true,pending:false,calls:1});
-  console.log("PASS one device microphone, no uploads, owner cleanup.");
+  console.log("PASS one device microphone, no audio uploads, owner cleanup.");
 }
