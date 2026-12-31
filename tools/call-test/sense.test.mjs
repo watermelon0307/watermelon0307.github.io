@@ -15,8 +15,45 @@ const V=c.WarmthVoiceSense;
 const prefs=V.settings();
 assert.equal(Object.keys(V.controls).filter(k=>prefs[k]).length,10);
 assert.equal(prefs.learn,false);
+assert.equal(prefs.previewAudio,false);
+// A tentative acoustic cue may update the UI once. It is not a reply,
+// a language change, a transcript, a measured probability, or a memory.
+{
+  const trial=new V.Session({},{prefs:{...prefs,previewAudio:true}});
+  const first=trial.policy().locale;
+  trial.start();
+  trial.acousticPreview('not-a-locale');
+  assert.equal(trial.state.language_source,'setting');
+  trial.acousticPreview('ja-JP');
+  assert.equal(events.at(-1).type,'language.detecting');
+  assert.equal(trial.state.language_source,'acoustic-preview');
+  assert.equal(trial.state.primary_language,'ja-JP');
+  assert.equal(trial.state.language_confidence,null);
+  assert.equal(trial.state.language_switch,false);
+  assert.equal(trial.policy().locale,first);
+  trial.acousticPreview('ko-KR');
+  assert.equal(trial.state.primary_language,'ja-JP');
+  trial.partial('Where are the keys?');
+  assert.equal(trial.state.primary_language,'en-US');
+  trial.acousticPreview('ja-JP');
+  assert.equal(trial.state.primary_language,'en-US');
+  trial.pause();
+  trial.acousticPreview('ja-JP');
+  assert.equal(trial.policy().locale,first);
+  trial.commit('Where are the keys?');
+  assert.equal(trial.policy().locale,'en-US');
+  for(const change of [{listen:'en-US'},{nonverbal:false},{previewAudio:false},{detect:false},{dialect:false}]) {
+    trial.configure({...prefs,previewAudio:true,...change});
+    trial.start();trial.acousticPreview('yue-HK');
+    assert.notEqual(trial.state.language_source,'acoustic-preview');
+    trial.pause();
+  }
+  trial.close();
+  assert.equal(storage.size,0);
+  events.length=0;
+}
 const tests={
-  stop:['等等，我還沒說完。','等一下，我還沒說完！','請你讓我說完','等等','欸，等等！','ちょっと待って！','我還沒講完呢','等陣','wait!','let me finish','I’m not done','잠깐만요','請先停一下'],
+  stop:['等等，我還沒說完。','等一下，我還沒說完！','請你讓我說完','等等','欸，等等！','ちょっと待って！','我還沒講完呢','等陣','wait!','let me finish','I’m not done','잠깐만요','請先停一下','嗯嗯，不對，等一下','うん、ちょっと待って','Yeah, wait a second.','응, 잠깐만요.'],
   thinking:['嗯……我想一下','我想想','嗯嗯','我想一下','那個…','えっと…','let me think','um…','음…'],
   open:['我今天想去……','然後、然後就是……','然後呢……','我今天本來想說……','我今天想去','就是','他剛剛跟我說……','今天是星期五，但是','我想問一下','啊我有一個','I was going to','I want to…','それで…','그래서…'],
   resume:['繼續說','好，換你說','我說完了','請繼續','go ahead','continue','続けて','계속해 줘'],
@@ -52,6 +89,17 @@ assert.equal(V.decide('我今天去學校了。',{}, {}, {...prefs,silent:true})
 assert.equal(V.decide('你覺得呢？',{}, {}, {...prefs,silent:true}).action,'reply');
 assert.equal(V.decide('我今天好累',{}, {}, {...prefs,wake:'星星'}).action,'ignore');
 assert.equal(V.decide('星星，我今天好累',{}, {}, {...prefs,wake:'星星'}).action,'reply');
+for(const text of ['欸，餘溫，先停一下','余温等等','Hey, WARMTH, please wait a second.',
+    '餘溫，잠깐만 기다려 줘！','ねえ、小川さん、ちょっと待ってください','小川等一下我還沒說完','小川，先別說']) {
+  const v=V.decide(text,{}, {role:{name:'小川'},speaking:true});
+  assert.equal(v.kind,'stop',text);
+}
+assert.equal(V.decide('星星等等',{}, {},{...prefs,wake:'星星'}).kind,'stop');
+assert.equal(V.decide('星星等一下會去散步。',{}, {},{...prefs,wake:'星星'}).kind,'complete');
+assert.equal(V.decide('Hiro, hold on a sec.',{}, {role:{name:'Hiro'}}).kind,'stop');
+assert.equal(V.decide('Hiroko, go ahead.',{}, {},{...prefs,wake:'Hiro'}).action,'ignore');
+assert.equal(V.decide('欸，餘溫，繼續說。',{}, {paused:true}).kind,'resume');
+assert.equal(V.decide('余温我想一下',{}).kind,'thinking');
 const session=new V.Session({name:'小川'});
 session.start();
 assert.equal(session.partial('請改用日語回答我。'),'complete');

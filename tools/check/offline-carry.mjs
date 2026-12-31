@@ -181,7 +181,7 @@ assert.ok(to>=from);
 // New pages, personal data, URLs with queries and arbitrary stored files
 // are out of scope. Review additions against the offline browser trace.
 const callAssets=[
-  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
+  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-lid.wasm', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
 ];
 const startup=[
   'os/char-plus.js', 'os/mcp-chat.js', 'os/shop-chat.js', 'os/snoop-chat.js',

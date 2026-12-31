@@ -33,7 +33,7 @@
   const defaults=Object.freeze({
     semantic:true,prosody:true,patience:true,address:true,expression:false,nonverbal:true,background:true,noise:true,
     learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
-    follow:true,dialect:true,yueAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
+    follow:true,dialect:true,yueAudio:false,previewAudio:false,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
     threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original",localCaptions:false
   });
   function sanitize(input) {
@@ -115,7 +115,7 @@
       this.epoch=this.seq=this.ack=0;
       this.score=null;this.stalls=0;this.retryAt=0;this.delay=1000;
       this.sent=new Float64Array(6);
-      this.mode=0;this.turn=0;this.yue=false;
+      this.mode=0;this.turn=0;this.yue=false;this.preview="";
     }
     open() {
       if(!vadURL||!window.Worker||!window.WebAssembly||this.closed)return;
@@ -131,11 +131,15 @@
           }
           if(m.epoch!==this.epoch)return;
           if(m.reset){this.resetUntil=0;return;}
-          if(typeof m.yue==="boolean") {
-            if(this.mode===2&&m.turn===this.turn)this.yue=m.yue;
+          if(typeof m.preview==="string") {
+            if((this.mode&8)&&m.turn===this.turn)this.preview=m.preview;
             return;
           }
-          if(this.resetUntil||m.seq<=this.ack)return;
+          if(typeof m.yue==="boolean") {
+            if((this.mode&2)&&m.turn===this.turn)this.yue=m.yue;
+            return;
+          }
+          if(this.capture||this.resetUntil||m.seq<=this.ack)return;
           this.ack=m.seq;
           if(m.seq>=50){this.stalls=0;this.delay=1000;}
           if(Number.isFinite(m.score)&&this.seq-m.seq<5) {
@@ -165,7 +169,7 @@
         return null;
       }
       if(this.mode!==mode) {
-        this.mode=mode;this.yue=false;
+        this.mode=mode;this.yue=false;this.preview="";
         try{this.worker.postMessage({epoch:this.epoch,turn:++this.turn,mode});}
         catch{this.close();return null;}
       }
@@ -194,7 +198,7 @@
     }
     reset() {
       this.capture?.releaseDetector();this.capture=null;
-      this.yue=false;this.mode=0;
+      this.yue=false;this.preview="";this.mode=0;
       this.epoch++;
       this.seq=this.ack=0;
       this.score=null;
@@ -213,7 +217,7 @@
     }
     close() {
       this.capture?.releaseDetector();this.capture=null;
-      this.yue=false;this.mode=0;
+      this.yue=false;this.preview="";this.mode=0;
       this.retryAt=0;this.ready=false;this.closed=true;
       this.score=null;
       if(this.worker) {
@@ -234,10 +238,16 @@
     close(){this.activity.close();this.score=null;}
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
     get yue(){return this.activity.yue===true;}
-    push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs) {
-      const allow=prefs?.yueAudio===true&&prefs.dialect!==false&&prefs.detect!==false&&!prefs.listen;
-      const mode=allow?(active&&!playing?2:1):0;
+    push(samples,rate,rms,active,playing=false,useModel=true,capture,prefs,session) {
+      const auto=useModel&&prefs?.detect!==false&&!prefs?.listen;
+      const yue=auto&&prefs?.yueAudio===true&&prefs.dialect!==false;
+      const preview=auto&&prefs?.previewAudio===true;
+      const mode=((yue?1:0)|(preview?4:0))<<(active&&!playing?1:0);
       this.score=this.activity.observe(samples,useModel,capture,mode);
+      if(this.activity.preview) {
+        if(mode&8)session?.acousticPreview?.(this.activity.preview);
+        this.activity.preview="";
+      }
       if(playing)return false;
       if(!active){
         this.low=Math.min(this.low,rms);
@@ -318,7 +328,7 @@
   const norm=t=>String(t||"").normalize("NFKC").trim().toLowerCase().replace(/[。，、，;：:,.!！?？…～~\s]+$/u,"");
   const background=/^(?:[(\[【<*]?\s*(?:背景(?:人聲|人声|[雜杂]音|對話|聊天|音樂)|多人交[談谈]|[電电][視视](?:聲|声|播放|對白)?|影片(?:中的人物正在說話|播放|聲音|對白)?|media(?: playback)?|other speaker|background (?:speech|voices?|sound|music)|people talking|tv|music playing|テレビの音|話し声)\s*[)\]】>*]?)(?:\s*[:：].*)?$/iu;
   const nonverbal=/^(?:[([【<*]?\s*(?:阿嚏|哈啾|打噴嚏|打喷嚏|[噴喷]嚏|咳+[嗽咳]*|清喉嚨|清嗓子|呼吸聲?|呼吸声|[嘆叹]氣(?:聲)?|[嘆叹]气(?:声)?|[笑風雨]聲|[笑风雨]声|打哈欠|哼唱|哼歌|[鍵键]盤聲|键盘声|敲擊聲|音樂|音乐|無法辨識|[雜杂]音|無聲|[靜静]音|cough(?:ing|s)?|sneez(?:e|es|ing)|laugh(?:ter|ing|s)?|sigh(?:s|ing)?|breath(?:e|ing)?|throat clearing|applause|silent|silence|noise|inaudible|hum(?:ming)?|typing|music|blank_audio|no speech|くしゃみ|咳払い|咳き込み|기침)\s*[)\]】>*]?)$/iu;
-  const wait=/^(?:(?:欸+|哎|喂|誒|诶|嗯+|先|請|请|你|麻煩|hey|oh|please)[,，….\s]*){0,3}(?:(?:先|請|请)?(?:等等|等[等下]|等一[等下]|等會[兒儿]?|等我(?:一下|[說说講讲]完)|等陣|等一陣|稍[等候](?:一下)?|停(?:一下|下[來来])?|先停(?:一下)?|暫停|暂停|讓我[說講]完|让我[说讲]完|先[聽听]我[說说]|我?[還还][沒没](?:有)?[說说講讲]完(?:呢)?|我還在[說講]|不要(?:再)?[講讲說说]了?|[別别]插[話话]|先[別别][說说講讲]|安靜(?:一下)?|安静(?:一下)?|咪住|我未講完|ちょっと待って|まだ話してる|待って(?:ください)?|ストップ|止めて|잠깐(?:만|만요)?|기다려(?:요)?|멈춰|please wait|wait(?: a second)?|hold on|one moment|stop(?: talking)?|pause|let me finish|i(?:['’]?m| am) not (?:done|finished)|attends?|arrête|espera|warte)[啊呀哦喔啦吧]?(?:[，,、!\s]+|$)){1,3}$/iu;
+  const wait=/^(?:(?:欸+|哎|喂|誒|诶|嗯+|先|請|请|你|麻煩|うん|はい|응|네|[不唔]對|不对|yeah|okay|hey|oh|please)[,，、….\s]*){0,3}(?:(?:先|請|请)?(?:等等|等[等下]|等一[等下]|等會[兒儿]?|等我(?:一下|[說说講讲]完)|等陣|等一陣|稍[等候](?:一下)?|停(?:一下|下[來来])?|先停(?:一下)?|暫停|暂停|讓我[說講]完|让我[说讲]完|先[聽听]我[說说]|我?[還还][沒没](?:有)?[說说講讲]完(?:呢)?|我還在[說講]|不要(?:再)?[講讲說说]了?|[別别]插[話话]|先[別别][說说講讲]|安靜(?:一下)?|安静(?:一下)?|咪住|我未講完|(?:ちょっと|少し)?待って(?:ください)?|まだ話してる|まだ話し終わってない|ストップ|止めて|잠깐(?:만|만요)?|기다려(?:요| ?줘)?|멈춰|please wait|wait(?: a (?:second|minute|moment))?|hold on(?: a (?:sec(?:ond)?|minute))?|one moment|stop(?: talking)?|pause|let me finish|i(?:['’]?m| am) not (?:done|finished)|attends?|arrête|espera|warte)[啊呀哦喔啦吧]?(?:[，,、!。\s]+|(?=[等我先停還还請请別别])|$)){1,3}$/iu;
   const resume=/^(?:(?:好[啊啦了]?|那|請|请|你|ok(?:ay)?|please)[\s，,.]*){0,4}(?:接[著着][講讲說说]|繼續[說講聊]?|继续[说讲聊]?|你可以[說说講讲](?:了)?|換你[說講]?|换你[说讲]?|[說说講讲]吧|[講讲說说]完了|我[說说講讲]完了|你[說说講讲]|答我|可以回答(?:了)?|講落去|続けて(?:ください)?|続き(?:は)?|どうぞ|계속(?:해|해 ?줘|하세요)?|go (?:on|ahead)|please continue|resume|continue|your turn|i(?:'m| am) done|vas-y|contin[uú]a|weiter)(?:吧|啦|啊|喔)?$/iu;
   const back=/^(?:(?:嗯+|恩+|啊+|喔+|哦+|唔+|是[啊的呀喔嗎]?|好[喔的啊]?|對[啊呀喔的]?|对[啊呀哦的]?|沒錯|原來如此|原來係咁|係呀|按呢喔|嗯哼|哦哦|うん+|はい|ええ|なるほど|そう(?:だね|なんだ|ですね)|へえ|응|네|맞아|그렇구나|아|mm+|mm[- ]?hm+|uh[- ]?huh|yes|yup|yeah|right|i see|ok(?:ay)?|aha|oui|ah bon|ja|claro|ajá)[ ,，、.。…]*){1,4}$/iu;
   const thinking=/^(?:嗯+|唔+|呃+|噢+|那[個个]|[啊咦]+|等我想想|我(?:先)?想(?:想|一下)|我在想|讓我想(?:想|一下)|让我想(?:想|一下)|我想一想|我思考一下|umm*|hmm*|uh+|well|let me think|give me a second|あの[ぉー]*|え[えー]?っと|考え中|ちょっと考えさせて|그게|음+|글쎄|잠시 생각할게|euh+|ähm+|a ver)$/iu;
@@ -328,23 +338,15 @@
   const someone=/^(?:(?:欸|喂|誒|诶|hey|hi|喔)[,，、 ]*)?(?:[爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒]([爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒])?|老師|老师|同學|同学|老闆|老板|阿姨|同事|小朋友|大家|mom|mum|mother|dad|daddy|papa|guys|siri|alexa|google|お母さん|お父さん|先生|엄마|아빠)(?:[，、,!\s]|我[等就馬马]|先|ちょっと)/iu;
   const self=/^(?:奇怪|咦|唉|糟糕|怪了|我的天)[,，\s]*(?:我[的]?.{1,14}(?:放[到在]?[哪那]|放[哪那]|在哪|跑[哪那]|怎麼又|忘了|不見)|怎[麼么]又)|^我(?:的)?(?:手機|手机|鑰匙|钥匙|錢包|钱包).{0,6}(?:放[到在]?哪|跑哪|在哪).*(?:去[了啦]|去的|了呢)$|^where did i (?:put|leave) (?:my|the) |^(?:あれ|おかしい)[、 ]/iu;
   const question=/(?:嗎|吗|怎[樣样]|怎[麼么](?:[樣样辦办用]|做)|[覺觉]得呢|怎[樣样]呢|好[嘛嗎吗]|\bhow about you|にする|ですか|ますか|どう思う|どうしよう|どうかな|どうする|いいかな|でしょうか|食飽未|點[呀算]|有冇|[咩㗎]|어때|할까|나요|까요|니)$/iu;
-  function direct(text,role,p) {
-    const s=text.replace(/^(?:嗨|啊|欸|誒|诶|喂|那|請問|hey|hi|hello|ねえ)[,，、\s]*/iu,"");
-    return [p.wake,role?.name,"餘溫","余温","warmth"].some(w=>{
-      const name=norm(w);
-      return name&&s.startsWith(name)&&(!/^[a-z]+$/i.test(name)||!/^[a-z]/i.test(s.slice(name.length)));
-    });
-  }
-
   function intent(raw,p,ctx={},meta={}) {
     const t=String(raw||"").trim(),s=norm(t);
     const small=s.length<100, lead=s.replace(/^(?:嗯+|唔+|呃+|あの|えっと|uh+|um+)[,\s…、.]+/iu,"");
     if (!s||!/\p{L}|\p{N}/u.test(s)||meta.echo===true) return "noise";
     if (p.nonverbal&&(meta.nonverbal||small&&nonverbal.test(s))) return "noise";
     if (p.background&&(meta.background||meta.media||background.test(s))) return "background";
-    const addressed=direct(s,ctx.role,p);
+    const body=L()?.addressedBody?.(s,ctx.role?.name||ctx.role?.data?.name,p.wake)??s;
+    const addressed=body!==s;
     if (p.address&&!addressed&&(meta.addressed===false||someone.test(s)||self.test(s))) return "other";
-    const body=addressed?s.slice(s.indexOf(",")>=0?s.indexOf(",")+1:0).trim():s;
     if(small&&wait.test(body)) return "stop";
     if(small&&resume.test(body)) return "resume";
     if(small&&reject.test(body)) return "cancel";
@@ -354,7 +356,7 @@
     // floor, e.g. after a safety check. Keep silence and explicit waits.
     if (ctx.expectAnswer&&!ctx.paused&&body.length<32&&back.test(body)
       &&!ctx.speaking&&!meta.continues&&!p.silent&&!(meta.confidence<.32)) return "complete";
-    if (p.semantic&&small&&thinking.test(lead)) return "thinking";
+    if (p.semantic&&small&&(thinking.test(lead)||addressed&&thinking.test(body))) return "thinking";
     const correcting=p.repair&&repair.test(s);
     if (meta.continues) return "open";
     if (ctx.paused&&!addressed) return "held";
@@ -478,7 +480,17 @@
     }
     resetHint() {
       this.modelResult=null;this.lookedUp="";this.sequence++;
-      this.partialAt=-Infinity;
+      this.partialAt=-Infinity;this.previewed=false;
+    }
+    acousticPreview(code) {
+      // A display-only cue. Do not touch conversation history, an
+      // explicit language lock, the current turn's router or reply.
+      const p=this.prefs;
+      if(this.closed||!this.active||this.previewed||this.partialAt!==-Infinity||
+         !p.previewAudio||!p.detect||p.listen||!p.nonverbal||(!p.dialect&&code==="yue-HK")||
+         !["zh-TW","yue-HK","ja-JP","en-US","ko-KR"].includes(code))return;
+      this.previewed=true;
+      this.emit("language.detecting",{primary:code,evidence:"acoustic-preview"});
     }
     updateModel(text) {
       if(!this.prefs.detect||!this.model||text.length<6||this.lookedUp===text) return;
@@ -527,6 +539,7 @@
     partial(text,ctx={}) {
       if (this.closed||!text) return "noise";
       const kind=intent(text,this.prefs,{role:this.role,paused:this.paused,...ctx});
+      this.previewed=true;
       if (["noise","other","background","feedback"].includes(kind)) return kind;
       // Classify interruptions for every chunk, debounce the more expensive
       // language scoring and preview events. Never commit here.
@@ -542,6 +555,7 @@
     }
     plan(text,meta={},ctx={}) {
       if (this.closed) return {kind:"noise",action:"ignore",wait:null};
+      this.previewed=true;
       const d=this.router.preview(text,this.meta(text,meta));
       const info=meta.prosody||!this.samples.length?meta:{...meta,prosody:cues(this.samples)};
       const h=this.prefs.learn&&!this.simulate?history()[d.primary]:null;

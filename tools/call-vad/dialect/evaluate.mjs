@@ -6,11 +6,18 @@ import {resolve} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 const path=resolve(process.argv[2]||'eval');
-const snr=process.argv[3]==null?Infinity:Number(process.argv[3]);
+const snr=process.argv[3]==null||process.argv[3]==="--follow-up"?Infinity:Number(process.argv[3]);
 assert.ok(snr>=0);
 const read=file=>readFileSync(new URL('../../../os/'+file,import.meta.url));
 const clips=readdirSync(path).filter(f=>/^test-(cmn_hans_cn|yue_hant_hk)-\d+\.wav$/.test(f));
-assert.equal(clips.length,230,'Run extract.py with --test before replay');
+const heldOut=process.argv.includes('--follow-up');
+const count=heldOut?185:115;
+for(const cfg of ['cmn_hans_cn','yue_hant_hk']){
+  for(let i=0;i<count;i++){
+    const key='test-'+cfg+'-'+(heldOut?115+i:i)+'.wav';
+    assert.ok(clips.includes(key),'Missing '+key+' (extract.py --test)');
+  }
+}
 const counts={};
 let epoch=0,turn=0,packet,cue=false;
 const times=[];
@@ -30,6 +37,8 @@ send({epoch,mode:1,turn});
 for(let i=0;i<250&&!runInNewContext('!!hint',ctx);i++)await new Promise(done=>setTimeout(done,4));
 assert.ok(runInNewContext('!!hint',ctx));
 for(const name of clips.sort()){
+  const number=Number(name.slice(name.lastIndexOf('-')+1,-4));
+  if(heldOut?number<115||number>=300:number>=115)continue;
   const [lang]=name.split('-').slice(1);
   const row=counts[lang]??={total:0,selected:0,noEvidence:0,ms:0};
   const file=readFileSync(resolve(path,name)),start=file.indexOf('data')+8;
@@ -49,7 +58,7 @@ for(const name of clips.sort()){
     times.push(performance.now()-a);
     assert.equal(packet.seq,1+i/320);
   }
-  assert.ok(!runInNewContext('unavailable',ctx),'Device suspended optional analysis to keep up with audio');
+  assert.ok(!runInNewContext('unavailable||yueBudget.retryAt',ctx),'Device suspended optional analysis to keep up with audio');
   if(runInNewContext('history.length<2',ctx))row.noEvidence++;
   if(cue)row.selected++;
   send({epoch,mode:1,turn:++turn});

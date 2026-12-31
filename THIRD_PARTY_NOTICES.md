@@ -1633,3 +1633,9 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 [Silero VAD v6.3](https://github.com/snakers4/silero-vad/tree/v6.3) 提供 16 kHz 人聲偵測權重。餘溫轉換權重的排列與儲存精度後，將其封裝在 `os/call-vad.wasm`。本機推論、測試和重新建置方式見 [工具說明](tools/call-vad/README.md)。[完整 MIT 授權](vendor/silero/LICENSE.txt) 隨應用程式提供。
 
 Copyright (c) 2020-present Silero Team
+
+## Google FLEURS
+
+[Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) by Google and the FLEURS contributors, [Conneau et al. (2022)](https://arxiv.org/abs/2205.12446), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+WARMTH converted a subset of the public read-speech recordings to log-mel spectra, augmented the training examples, and fitted and quantized the optional language cues in `os/call-yue.wasm` and `os/call-lid.wasm`. Separate recordings were used to evaluate the local speech pipeline. No recordings, speaker data or transcripts from this dataset are included. See [data selection, changes and evaluation](tools/call-vad/dialect/README.md). The authors and Google do not endorse this use.

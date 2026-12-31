@@ -72,6 +72,27 @@ export async function exercise(p,shot) {
     if(i===7) assert.match(text,/really/);
     if(i===9) assert.match(text,/日語/);
   }
+  const enter=async text=>p.locator(pref("sample")).fill(text);
+  const nextTurn=()=>click('[data-action="next-trial"]');
+  const status=p.locator(".wcp-trial");
+  await enter('等等，我還沒說完。');
+  await nextTurn();
+  assert.match(await status.innerText(),/等待指示/);
+  await enter("今天很適合散步。");
+  assert.match(await result.innerText(),/暫不回覆/);
+  await enter('可以回答了');await nextTurn();
+  await enter('接下來用日語回答我。');await nextTurn();
+  assert.match(await status.innerText(),/指定回覆.*日語/);
+  await enter('What kind of movies do you recommend?');
+  assert.match(await result.innerText(),/回覆語言\s*日語/);
+  await nextTurn();
+  await enter('恢復自動跟隨。');await nextTurn();
+  await enter('有冇啲搞笑嘅電影呀？');
+  assert.match(await result.innerText(),/回覆語言\s*粵語/);
+  await shot(p,'follow');
+  await click('[data-action="clear-trial"]');
+  assert.equal(await status.count(),0);
+  assert.equal(await p.locator(pref("sample")).inputValue(),'');
   await p.locator(pref("sample")).fill('<img src=x onerror=alert(1)>');
   assert.equal(await p.locator("dialog.wcp img").count(),0);
   await tab("voice");

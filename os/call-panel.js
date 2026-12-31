@@ -58,6 +58,8 @@
     if (d?.reply_mode==="fixed") return L().name(d.reply_language);
     if (!p.follow || p.mode==="fixed") return L().name(p.target);
     if (p.mode!=="auto") return L().modes[p.mode]?.[0]||"自動跟隨";
+    if(p.previewAudio&&d?.speech_active&&d.language_source==="acoustic-preview")
+      return "初判 "+L().name(d.primary_language).replace(/^繁體中文.*/,"中文");
     return d?.primary_language&&d.language_source!=="setting" && d.language_score>0?
       "跟隨 "+L().name(d.reply_language).replace(/^繁體中文.*/,"中文"):"自動跟隨";
   }
@@ -241,6 +243,9 @@
     h+=title("語言切換")+block(
       check("follow","跟隨主要語言","口頭指定與固定模式優先")+
       check("dialect","方言線索","參考用詞與句尾，不推測身分")+
+      check("previewAudio","語音初判 · 實驗",!p.detect||!p.nonverbal||p.listen?
+        "暫停使用。需開啟語言與非語言偵測，聆聽設為自動。":
+        "在裝置上先聽辨中、日、英、韓及粵語。初判只供顯示，回覆以轉錄為準。") +
       check("yueAudio","粵語聽辨 · 實驗",!p.detect||!p.dialect||!p.nonverbal||p.listen?
         "暫停使用。需開啟語言、方言與非語言偵測，聆聽設為自動。":
         "在本機比對華語與粵語長句。只用於 WebRTC、Scribe 和可取得音訊的角色辨識。") +
@@ -276,27 +281,63 @@
     ["短附和","嗯嗯，對啊"],["對他人說","媽，我等一下就去吃飯。"],["雜音","（咳嗽）"],
     ["混語","我今天 really 好累，もう無理。"],["外來語","我今天要去 convenience store。"],
     ["日語","今日は何を話そうか？"],["粵語","有冇啲搞笑嘅電影呀？"],["台語","你食飽未？"],
-    ["英語","What do you recommend?"],["韓語","한국 영화는 어때?"],["指定語言","接下來用日語回答我。"]
+    ["英語","What do you recommend?"],["韓語","한국 영화는 어때?"],["指定語言","接下來用日語回答我。"],
+    ["自動跟隨","恢復自動跟隨。"],["繼續","可以回答了"],["引用","「ありがとう」是什麼意思？"]
   ];
   function previewPage() {
     const v=view;
     return note("本機文字預覽，不會啟用麥克風。分數是規則估算，聲學與語調採用示意值。")+
-      block(stack('<label for="wcp-sample">模擬發言</label>'+
+      block(stack('<div class="wcp-turn"><label for="wcp-sample">'+(v.trial?"第 "+(v.trial.n+1)+" 句":"模擬發言")+'</label>'+
+        (v.trial?'<button type="button" data-action="clear-trial">重來</button>':'')+
+        '<button type="button" class="wcp-next" data-action="next-trial">下一句</button></div>'+
+        (v.trial?'<small class="wcp-trial">'+esc(v.trial.status)+'</small>':'')+
         '<textarea rows="2" maxlength="600" autocomplete="off" id="wcp-sample" data-pref="sample">'+esc(v.sample)+'</textarea>'+
         '<div class="wcp-flow wcp-cases">'+cases.map(([t],i)=>'<button type="button" class="wcp-chip" aria-pressed="'+(v.sample===cases[i][1])+'" data-case="'+i+'">'+esc(t)+'</button>').join("")+'</div>'))+
       '<div id="wcp-results" aria-live="polite">'+previewResult()+'</div>'+
       block(choose("previous","上一輪語言",L().catalogue,v.previous)+
         seg("activity","目前狀態",{idle:"正在聆聽",talking:"AI 說話中",active:"仍在發言"},v.activity));
   }
-  function previewResult() {
-    const {p,sample:text,previous,activity,speedMode,dna}=view;
-    if (!text.trim()) return note("輸入一句話試試。");
+  // Simulate turn boundaries without mutating the live call, learning
+  // rhythm, saving the samples or passing them to any external provider.
+  function previewTurn() {
+    const {p,sample,previous,activity,speedMode,dna,trial}=view;
     const router=new (L().Router)(role(),p);
     router.primary=previous;
-    const d=router.preview(text);
-    const plan=V().decide(text,{},{
-      active:activity==="active",speaking:activity==="talking",mode:speedMode,role:role(),pause:dna.pause,quiet:0
+    router.lock=trial?.lock||"";
+    router.manualAuto=!!trial?.auto;
+    const d=router.preview(sample);
+    const plan=V().decide(sample,{},{
+      active:activity==="active",speaking:activity==="talking",mode:speedMode,
+      role:role(),pause:dna.pause,quiet:0,paused:!!trial?.paused,fragment:!!trial?.fragment
     },p);
+    return {d,router,plan};
+  }
+  function nextTrial(reset=false) {
+    if(!view||view.tab!=="preview")return;
+    const v=view,prev=v.trial;
+    if(reset) {
+      v.previous=prev?.initial||v.previous;v.trial=null;
+    } else {
+      if(!v.sample.trim())return panel.querySelector("#wcp-sample")?.focus();
+      const {plan,router}=previewTurn();
+      const reply=plan.action==="reply";
+      const paused=plan.kind==="stop"||!!prev?.paused&&!reply&&plan.action!=="cancel";
+      const fragment=plan.kind==="open"||!!prev?.fragment&&!reply&&plan.action!=="cancel";
+      if(reply)router.commit(v.sample);
+      const status=paused?"等待指示":plan.action==="ignore"?"略過上一句":
+        plan.action==="cancel"?"已取消":reply?
+        (router.lock?"指定回覆":"上句回覆")+" · "+L().name(router.reply):"繼續聆聽";
+      v.trial={n:(prev?.n||0)+1,initial:prev?.initial||v.previous,paused,fragment,
+        auto:router.manualAuto,lock:router.lock,status};
+      v.previous=router.primary;
+    }
+    v.sample="";v.activity="idle";draw(true);
+    panel.querySelector("#wcp-sample")?.focus({preventScroll:true});
+  }
+  function previewResult() {
+    const {p,sample:text,previous,activity}=view;
+    if (!text.trim()) return note("輸入一句話試試。");
+    const {d,plan}=previewTurn();
     const kind=({stop:"暫停自動回覆",held:"保留發言權",open:"等待後續",feedback:"簡短附和",other:"可能在與他人說話",
       thinking:"思考中",question:"提問",repair:"更正內容",resume:"恢復對話",background:"背景聲",noise:"非語言聲音",
       unclear:"需要澄清",complete:"可能已說完",cancel:"取消"})[plan.kind]||"等待確認";
@@ -307,8 +348,8 @@
     const names={acoustic:"語音活動",semantic:"語意完整",prosody:"語調尾音",context:"當前語境",rhythm:"說話節奏"};
     return block(stack(pairs(items))+
       (parts?stack('<div class="wcp-flow">'+parts+'</div>'):"")+
-      stack('<div class="wcp-line">語言切換分數<output>'+Math.round(d.score*100)+' / 100</output></div><small>'+
-      (d.command?"指令優先":d.uncertain?"線索不足，保留上一輪語言。":"目前門檻為 "+p.threshold+" / 100。")+'</small>'))+
+      stack('<div class="wcp-line">語言切換分數<output>'+(d.score==null?'—':Math.round(d.score*100)+' / 100')+'</output></div><small>'+
+      (d.command?"指令優先":d.score==null?"沿用聆聽語言設定。":d.uncertain?"線索不足，保留上一輪語言。":"目前門檻為 "+p.threshold+" / 100。")+'</small>'))+
       title("發言結束傾向",plan.score+" / 100")+block(stack('<div class="wcp-bars">'+Object.entries(plan.layers).map(([k,v])=>
         '<div>'+names[k]+'<i><em style="width:'+Math.round(v*100)+'%"></em></i><b>'+Math.round(v*100)+'</b></div>').join("")+'</div>'));
   }
@@ -705,6 +746,7 @@
   }
   function change(key,value) {
     const v=view;
+    if (v.trial&&["role","previous","listen","mode","follow","target","detect"].includes(key))v.trial=null;
     if (key==="role") {
       v.charId=value;
       v.dna=v.voices.get(value)||R().dna(value);
@@ -739,7 +781,7 @@
       for (const [key,t] of Object.entries(R().defaults)) change(key,t);
     } else {
       const keys=view.tab==="sense"?[...Object.keys(V().controls),"sensitivity","silent","wake"]:
-        ["detect","follow","dialect","yueAudio","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
+        ["detect","follow","dialect","yueAudio","previewAudio","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
       for(const key of keys) change(key,V().defaults[key]);
     }
     draw();
@@ -795,6 +837,7 @@
     } else if (d.action==="close") close();
     else if (["apply","sing","mix"].includes(d.action)) storeChanges(d.action);
     else if (d.action==="reset") reset();
+    else if (d.action==="next-trial"||d.action==="clear-trial") nextTrial(d.action==="clear-trial");
     else if (d.action==="forget") {view.eraser=true;say("按完成後清除本機節奏紀錄。");}
     else if (d.switch) {change(d.switch,b.getAttribute("aria-checked")!=="true");draw();}
     else if (d.case!=null) {

@@ -957,8 +957,12 @@
       S.ch = c; S.fresh = c.id; S.voice = null; tune();
       if (window.WarmthVoiceSense && window.WarmthPolyglot) {
         S.sense?.close();
-        S.sense=new window.WarmthVoiceSense.Session(c,{onChange(type){
-          if (type==="reply_language.changed"||type==="language.changed") paint();
+        let previewing=false;
+        S.sense=new window.WarmthVoiceSense.Session(c,{onChange(type,state){
+          const next=state?.language_source==="acoustic-preview";
+          const redraw=next!==previewing;
+          previewing=next;
+          if (redraw||type==="reply_language.changed"||type==="language.changed") paint();
         }});
         S.language=null; S.action=null; S.fallback=""; S.localNotice=false;
       }
@@ -1279,9 +1283,9 @@
     setPhase("idle");
     if (kind==="open" && S.acc.length>=30 && !S.userVoice) hum(S.turnNo);
   }
-  function discardNoise() {
+  function discardNoise(defer=false) {
     S.draft="";
-    if (S.userVoice) return;
+    if (S.userVoice||defer||S.engine==="cloud"&&window.YWSTT?.voice?.pending) return;
     songUnduck();resume(); gateOff();
     if (S.deliberate) return;
     if (S.acc) { clearTimeout(S.mergeT); S.mergeT=setTimeout(flush,180); }
@@ -1290,7 +1294,7 @@
   function onFinal(t, meta) {
     t=String(t||"").trim();
     const R=rhythm();
-    const overlap=S.overlap; S.overlap=false; S.waitResult=false; S.draft="";
+    const overlap=S.overlap; S.overlap=false; S.waitResult=!!meta?.pendingChunks; S.draft="";
     clearTimeout(S.guardVoice);
     if (S.cardSing) return;
     const during=talking()||overlap||G.st==="play";
@@ -1299,7 +1303,7 @@
     });
     const kind=plan?.kind||R?.classify(t)||"complete";
     S.action=plan;
-    if (!t || kind==="noise" || plan?.action==="ignore") { discardNoise(); return; }
+    if (!t || kind==="noise" || plan?.action==="ignore") { discardNoise(meta?.pendingChunks>0); return; }
     if ((G.on||G.take?.paused||G.after)&&plan?.action!=="clarify") {
       // Controls do not pass through the LLM or start a second billable turn.
       const command=music()?.intent(t,{active:true});
@@ -1324,10 +1328,10 @@
     }
 
     if (kind==="stop") { holdFloor(kind,t); return; }
-    if (kind==="thinking" && (talking() || !opt.wait())) { discardNoise(); return; }
+    if (kind==="thinking" && (talking() || !opt.wait())) { discardNoise(meta?.pendingChunks>0); return; }
     if (talking()) {
       if (spoke()) {
-        if (!opt.barge() || isEcho(t)) { discardNoise(); return; }
+        if (!opt.barge() || isEcho(t)) { discardNoise(meta?.pendingChunks>0); return; }
         const h=cut(); if (S.cutHeard==null) S.cutHeard=h;
         S.hangAfter=""; setPhase("idle");
       } else abandon();
@@ -1411,7 +1415,7 @@
       if (S.waitResult) {
         clearTimeout(S.guardVoice);
         S.guardVoice=setTimeout(()=>{
-          if (!S.userVoice && S.waitResult) { S.waitResult=false; discardNoise(); }
+          if (!S.userVoice && S.waitResult && !(engine==="cloud"&&window.YWSTT?.voice?.pending)) { S.waitResult=false; discardNoise(); }
         },engine==="cloud"?9000:3500);
       }
       if (S.prefix && !S.acc && !talking() && !S.waitResult) armGiveUp(S.patient?GIVE_UP:2500);

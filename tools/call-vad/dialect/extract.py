@@ -10,6 +10,12 @@ from pathlib import Path
 import numpy as np
 
 LANGS = ("cmn_hans_cn", "yue_hant_hk")
+PREVIEW = LANGS + ("ja_jp", "en_us", "ko_kr")
+OTHER = ("es_419", "vi_vn", "fr_fr", "th_th", "ru_ru", "de_de", "hi_in", "id_id")
+FOLLOW_UP = {
+    "cmn_hans_cn": "5dedef1014bdc9cbe766f35d6f9a1c34a010011348df28b746844ea13ae9ba7e",
+    "yue_hant_hk": "53677ed901e52d4a8ee9fc341c206e766f430922b9968465d40b4fcb5830bd34",
+}
 SPLITS = {
     ("train", "cmn_hans_cn"): (
         329,
@@ -113,6 +119,36 @@ def unpack(root, cfg, split, count, digest, save_test):
     )
 
 
+def preview_sets(root, include_test):
+    # Build exactly the recorded subset. Eight out-of-scope languages
+    # share a rejection class, never a language output.
+    specs = {}
+    for line in (
+        Path(__file__)
+        .with_name("preview-order.txt")
+        .read_text(encoding="ascii")
+        .splitlines()
+    ):
+        split, cfg, count, digest = line.split()
+        specs[split, cfg] = (int(count), digest)
+    for split in ("train", "dev", "test"):
+        if split == "test" and not include_test:
+            continue
+        files, ends = [], []
+        offset = 0
+        for cfg in PREVIEW + OTHER:
+            count, digest = specs[split, cfg]
+            unpack(root, cfg, split, count, digest, include_test)
+            if cfg in OTHER:
+                with np.load(f"{split}-{cfg}.npz") as data:
+                    files.append(data["spec"])
+                    ends.append(data["ends"] + offset)
+                    offset += len(files[-1])
+        np.savez(
+            f"{split}-other.npz", spec=np.concatenate(files), ends=np.concatenate(ends)
+        )
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -123,7 +159,24 @@ if __name__ == "__main__":
         action="store_true",
         help="Also write the held-out fixtures in the working directory for local evaluation",
     )
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument(
+        "--preview",
+        action="store_true",
+        help="Use the early candidate corpus. Run in a separate working directory.",
+    )
+    group.add_argument(
+        "--follow-up",
+        action="store_true",
+        help="Include the 370 reserved Chinese evaluation clips.",
+    )
     args = ap.parse_args()
-    for (split, cfg), (count, key) in SPLITS.items():
-        if split != "test" or args.test:
-            unpack(args.root, cfg, split, count, key, args.test)
+    if args.preview:
+        preview_sets(args.root, args.test)
+    elif args.follow_up:
+        for cfg, key in FOLLOW_UP.items():
+            unpack(args.root, cfg, "test", 300, key, True)
+    else:
+        for (split, cfg), (count, key) in SPLITS.items():
+            if split != "test" or args.test:
+                unpack(args.root, cfg, split, count, key, args.test)

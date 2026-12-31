@@ -89,7 +89,7 @@
       let sum=0;for(const v of block)sum+=v*v;
       this.level=Math.sqrt(sum/block.length);
       const action=this.meter.push(block,rate,{
-        prefs:this.sense.prefs,kind:this.kind,capture:this.capture,end:this.opts.callEnd(),playing:this.opts.playing?.()
+        prefs:this.sense.prefs,kind:this.kind,capture:this.capture,sense:this.sense,end:this.opts.callEnd(),playing:this.opts.playing?.()
       });
       if(action==="start") {
         this.yue=false;

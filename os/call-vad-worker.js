@@ -17,25 +17,54 @@ async function start() {
   postMessage({ready:true});
 }
 
-// Opt-in experimental cue for a long, ambiguous Mandarin/Cantonese
-// transcript. The detector never waits for this optional model to load.
-// Keep spectra in this worker only. No audio, speaker ID or model logits
-// leave the worker. Mute, a turn boundary or any gap clears the context.
-let hint,source,target,loading=false,unavailable=false,mode=0,turn=0;
-let history=[],elapsed=0,silence=0,busy=0,retryAt=0,backoff=15000;
+// Optional acoustic cues share Silero's FFT. Only fresh frames from this
+// microphone may contribute. No audio, embeddings or logits leave this worker.
+// Each pair of bits is either zero (disabled), armed, or active. Arming
+// downloads model bytes only, never analyses audio.
+const YUE=2, PREVIEW=8;
+let mode=0,turn=0;
+async function loadCue(name) {
+  const response=await fetch(new URL(name,self.location.href),{
+    credentials:"omit",mode:"same-origin",redirect:"error"
+  });
+  if(!response.ok)throw Error();
+  const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{env:{log:Math.log}});
+  const model=instance.exports;
+  const input=new Float32Array(model.memory.buffer,model.init(),516);
+  const fft=new Float32Array(engine.memory.buffer,engine.spectrum(),516);
+  return {model,input,fft};
+}
+
+// Two unrelated scheduling stalls over a long call are not sustained
+// overload. Retry only at a later authorized boundary, never via a timer.
+class Budget {
+  busy=0;retryAt=0;backoff=15000;
+  reset() {
+    if(this.retryAt&&performance.now()>=this.retryAt)this.retryAt=0;
+  }
+  late(start) {
+    if(performance.now()-start<=38) {
+      this.busy=0;this.backoff=15000;return false;
+    }
+    if(++this.busy<2)return false;
+    this.busy=0;
+    this.retryAt=performance.now()+this.backoff;
+    this.backoff=Math.min(120000,this.backoff*2);
+    return true;
+  }
+}
+
+// Transcript corroboration for a long, ambiguous Chinese phrase.
+let hint,source,target,loading=false,unavailable=false;
+let history=[],elapsed=0,silence=0;
+const yueBudget=new Budget();
 async function prepareHint() {
   if(loading||unavailable||hint||!engine?.spectrum)return;
   loading=true;
   try {
-    const response=await fetch(new URL("call-yue.wasm",self.location.href),{
-      credentials:"omit",mode:"same-origin",redirect:"error"
-    });
-    if(!response.ok)throw Error();
-    const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{env:{log:Math.log}});
-    if(!mode)return;
-    hint=instance.exports;
-    target=new Float32Array(hint.memory.buffer,hint.init(),516);
-    source=new Float32Array(engine.memory.buffer,engine.spectrum(),516);
+    const {model,input,fft}=await loadCue("call-yue.wasm");
+    if(!(mode&3))return;
+    hint=model;target=input;source=fft;
   } catch {disableHint();}
   finally {loading=false;}
 }
@@ -45,13 +74,13 @@ function disableHint() {
 function clearHint(next=0,id=0) {
   if(elapsed&&hint)hint.reset();
   history=[];elapsed=0;silence=0;turn=id;mode=next;
-  if(!mode)hint=source=target=null;
+  if(!(mode&3))hint=source=target=null;
   else if(!hint)prepareHint();
-  // Try again only at the boundary of another authorized turn.
-  if(retryAt&&performance.now()>=retryAt)retryAt=0;
+  yueBudget.reset();
+  clearPreview();
 }
 function updateHint(score) {
-  if(!hint||mode!==2||retryAt)return;
+  if(!hint||!(mode&YUE)||yueBudget.retryAt)return;
   try{
     if(score<.14){
       if(!elapsed||++silence>11)return;
@@ -60,23 +89,75 @@ function updateHint(score) {
     if(elapsed!==256&&(elapsed<384||elapsed%96))return;
     const start=performance.now();
     const value=hint.predict();
-    // Never compromise input processing for language hints on slow devices.
     if(!Number.isFinite(value))throw Error();
-    // Two unrelated scheduling stalls over a long call do not amount to
-    // sustained overload. Back off only when consecutive inferences lag.
-    if(performance.now()-start>38) {
-      if(++busy>=2) {
-        busy=0;hint.reset();history=[];elapsed=0;
-        retryAt=performance.now()+backoff;backoff=Math.min(120000,backoff*2);
-        postMessage({epoch,turn,yue:false});return;
-      }
-    } else {busy=0;backoff=15000;}
-    history.push(value);
-    if(history.length>4)history.shift();
+    if(yueBudget.late(start)) {
+      hint.reset();history=[];elapsed=0;
+      postMessage({epoch,turn,yue:false});return;
+    }
+    // Several windows share a speaker but may contain pauses or a
+    // borrowed word. Cap outliers and require agreement at the end.
+    history.push(Math.max(-4,Math.min(4,value)));
+    if(history.length>7)history.shift();
     if(history.length<2)return;
     const mean=history.reduce((sum,v)=>sum+v,0)/history.length;
-    postMessage({epoch,turn,yue:mean>=2&&history.every(x=>x>=.5)});
+    const weak=history.filter(x=>x<.5).length;
+    const recent=history.at(-2)+history.at(-1);
+    postMessage({epoch,turn,yue:mean>=1.8&&weak<=(history.length>=3?1:0)&&recent>.6});
   } catch {disableHint();postMessage({epoch,turn,yue:false});}
+}
+
+// This preview is never used to switch a reply. Prefer abstention, and
+// never expose a ranking as calibrated language probabilities.
+const codes=["zh-TW","yue-HK","ja-JP","en-US","ko-KR",""];
+const previewBudget=new Budget();
+let lid,fetching=false,unsupported=false,steps=0,pause=0,done=false,last=-1;
+async function preparePreview() {
+  if(fetching||unsupported||lid||!engine?.spectrum)return;
+  fetching=true;
+  try{
+    const result=await loadCue("call-lid.wasm");
+    if(mode&12)lid=result;
+  }catch{unsupported=true;}
+  finally{fetching=false;}
+}
+function clearPreview() {
+  if(steps&&lid)lid.model.reset();
+  steps=pause=0;last=-1;done=false;
+  previewBudget.reset();
+  if(!(mode&12))lid=null;
+  else if(!lid)preparePreview();
+}
+function previewCode(values) {
+  const peak=Math.max(...values),best=values.indexOf(peak);
+  if(!codes[best]||!Number.isFinite(peak)){last=-1;return "";}
+  let divisor=0;
+  for(const v of values)divisor+=Math.exp(v-peak);
+  const weight=1/divisor;
+  const repeat=last===best;
+  last=weight>=.94?best:-1;
+  return weight>=.995||repeat&&weight>=.94?codes[best]:"";
+}
+function updatePreview(score) {
+  if(!lid||done||!(mode&PREVIEW)||previewBudget.retryAt)return;
+  if(score<.14){
+    if(!steps||++pause>8)return;
+  } else pause=0;
+  try {
+    const {model,input,fft}=lid;
+    input.set(fft);model.feed();steps+=4;
+    // First 896 ms of speech, then ~416 ms. Offset these probes from
+    // the dialect model and bound work even during lengthy narration.
+    if(steps<112||(steps-112)%52)return;
+    const start=performance.now();
+    const ptr=model.predict();
+    if(!ptr)throw Error();
+    const value=previewCode(new Float32Array(model.memory.buffer,ptr,6));
+    const late=previewBudget.late(start);
+    if(value||late||steps>=424) {
+      done=true;model.reset();
+      if(value&&!late)postMessage({epoch,turn,preview:value});
+    }
+  }catch{lid=null;unsupported=true;}
 }
 
 // Prolonged high input can make recurrent features insensitive to a much
@@ -102,7 +183,8 @@ function feed(samples) {
     if(fill===512) {
       score=engine.score();
       if(!Number.isFinite(score)||score<0||score>1)throw Error();
-      if(mode===2)updateHint(score);
+      if(mode&YUE)updateHint(score);
+      if(mode&PREVIEW)updatePreview(score);
       // Do not repeatedly re-arm on taps or a stationary appliance.
       strongFrames=score>=.70?Math.min(5,strongFrames+1):0;
       if(strongFrames===5||release&&score>=.14)release=16;
@@ -128,7 +210,11 @@ function bind(port) {
     if(port!==link)return;
     if(data.seq!==last+1){
       resetModel();fill=0;
-      if(mode===2){clearHint(mode,turn);postMessage({epoch,turn,yue:false});}
+      if(mode&(YUE|PREVIEW)){
+        clearHint(mode,turn);
+        if(mode&YUE)postMessage({epoch,turn,yue:false});
+        if(mode&PREVIEW)postMessage({epoch,turn,preview:""});
+      }
     }
     last=data.seq;
     port.postMessage({seq:last,score:feed(data.audio)});

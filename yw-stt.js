@@ -273,6 +273,8 @@
         return { title: '雲端聽寫的額度用完了', body: '聽寫服務回報額度不足或用量太密集。可以到服務商的後台看一下用量；這通電話先用打字。' };
       case 'cloud-network':
         return { title:'即時聽寫已停止', body:'請確認網路、金鑰與 Scribe v3 Live 使用權限。可以打字繼續通話。' };
+      case 'cloud-slow':
+        return { title:'聽寫跟不上通話', body:'已停止收音並取消排隊的片段。可以先用打字，網路恢復後再開啟麥克風。' };
       case 'cloud-fail':
         return { title: '雲端聽寫一直連不上', body: '試了幾次都沒有成功，先幫你切到打字。確認網路沒問題後，再按一次麥克風就可以繼續用說的。' };
       default:
@@ -658,6 +660,58 @@
   var END_MS = 620, SPLIT_MS = 12000, SPLIT_GAP = 220, CAP_MS = 20000, TAIL = 12;
   var KEEP_MAX = 4500;                 // 整段錄音最多留 90 秒（按住說話用）
   var MUTE_MS = 10000;                 // 收音被系統暫停這麼久還沒恢復（而且畫面在前景）：重開麥克風
+  // Keep one request ahead of the oldest transcription. Delivery stays in
+  // microphone order even when a short correction finishes before a story.
+  // The app's provider scheduler still enforces the account concurrency cap.
+  function callJobs(signal, fail) {
+    const jobs = [];
+    let running = 0, held = 0, closed = false;
+    function clear() { closed = true; jobs.length = 0; held = 0; }
+    signal.addEventListener('abort', clear, { once: true });
+    function cancel(code, error) {
+      clear();
+      fail(code, error);
+    }
+    function pump() {
+      while (!closed && jobs[0]?.ready) {
+        const job = jobs.shift();
+        held -= job.samples;
+        if (job.failed) job.bad(job.error);
+        else job.ok(job.text);
+      }
+      for (const job of jobs) {
+        if (closed || running >= 2) break;
+        if (job.started) continue;
+        job.started = true;
+        running++;
+        const finish = (failed, value) => {
+          running--;
+          if (closed) return;
+          if (failed && value?.fatal) return cancel(value.fatal, value);
+          if (failed) job.error = value;
+          else job.text = value;
+          job.failed = failed;
+          job.ready = true;
+          pump();
+        };
+        Promise.resolve().then(() => {
+          if (closed) return;
+          const task = job.run;
+          job.run = null;
+          return task();
+        }).then(t => finish(false, t), e => finish(true, e));
+      }
+    }
+    return function schedule(run, samples, ok, bad) {
+      if (closed || signal.aborted) return;
+      // Count results stuck behind an older clip too. Never replay dropped
+      // audio or let a long network stall turn into an unbounded upload queue.
+      if (jobs.length >= 5 || held + samples > 45 * 16000) return cancel('cloud-slow');
+      held += samples;
+      jobs.push({ run, samples, ok, bad });
+      pump();
+    };
+  }
   /* opts：status（狀態回呼，沒給就發 yw-asr-status）、hints（陣列或函式）、pri（排隊優先順序）、
      keep（陣列：把從頭到尾的 16kHz 錄音一格一格放進去，給「整段重新辨識」用；收音被打斷時丟掉的那一段也從這裡移掉）、
      soft（true＝按住說話用：單段失敗仍繼續收音，放開後由 dictate 核對能否重試）。
@@ -679,12 +733,15 @@
     var call = continuous && typeof opts.callEnd === 'function';
     var quietGate = call && opts.sense && window.WarmthVoiceSense?.QuietGate ? new window.WarmthVoiceSense.QuietGate() : null;
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
+    var schedule = call && opts.sense ? callJobs(signal, function (code, error) {
+      fail(code, error ? rawOf(error) : '');
+    }) : null;
     var accepted = false, clipped = false;
     var muted = false, muteT = 0, uKeep = 0;   // uKeep：正在說的這一段在 keep 裡從哪一格開始
 
     function settle() { if (ended) return; ended = true; quietGate?.close(); release(); if (live===me)live=null; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
     function done() { if (!ended && stopped && !pending) { say('ended'); settle(); } }
-    function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); stop(true); }
+    function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); if (schedule) abort(); else stop(true); }
     function hintsNow() { try { return typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { return null; } }
     function send(frames, total, voicedMs, endWall, info) {
       pending++;
@@ -692,7 +749,7 @@
       var run = function () {
         if (signal.aborted) return;
         return transcribe(blob, { signal: signal, hints: hintsNow(), pri: opts.pri, secs: total / 16000, sense:opts.sense, meta:info }).catch(function (e) {
-          var msg = String(e && e.message || '');
+          var msg = (e?.status || '') + ' ' + String(e && e.message || '');
           var code = /\b40[13]\b/.test(msg) ? 'cloud-key' : /\b(402|429)\b|quota|額度|余额|餘額/i.test(msg) ? 'cloud-quota' : '';
           if (code === 'cloud-key') { e.fatal = code; throw e; }
           // 限流由服務端統一處理。連線斷開時上游可能已收到錄音，不能自動重送。
@@ -700,25 +757,28 @@
           throw e;
         });
       };
-      chain = chain.then(run).then(function (t) {
+      var accept = function (t) {
         pending--; if (signal.aborted) { done(); return; } fails = 0;
         // A successful request can have no usable words, including silence
         // and filtered text. It may still have consumed the caller's quota.
         accepted=true;
         t = cleanFinal(t, voicedMs,opts.sense);
         if (t) { try { onFinal(t, { voicedMs: voicedMs, endAt: endWall, sttAt: Date.now(),...info, pendingChunks:pending }); } catch (e) { /* 略過 */ } }
-        else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
+        else if (onInterim && (!schedule || !pending)) try { onInterim(''); } catch (e) { /* 略過 */ }
         done();
-      }, function (e) {
+      };
+      var reject = function (e) {
         pending--; if (signal.aborted) { done(); return; }
         try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
-        if (onInterim) try { onInterim(''); } catch (er) { /* 略過 */ }
+        if (onInterim && (!schedule || !pending)) try { onInterim(''); } catch (er) { /* 略過 */ }
         if (e && e.fatal === 'cloud-key') fail('cloud-key', rawOf(e));
         else if (opts.soft) say('error',e?.fatal || 'network',rawOf(e),true,e?.rejected===true);
         else if (++fails >= 3) fail(e && e.fatal ? e.fatal : 'cloud-fail', rawOf(e));
         else say('error', 'network', rawOf(e), true);   // 暫時性的：不打擾使用者
         done();
-      });
+      };
+      if (schedule) schedule(run, total, accept, reject);
+      else chain = chain.then(run).then(accept, reject);
     }
     function finish(why) {
       var n = Math.min(ring.length, lastVoice - uStart + 1 + TAIL), frames = ring.slice(0, Math.max(0, n)), vms = voiced * FR_MS;
@@ -751,7 +811,7 @@
       }
       var on = Math.max(0.011, nf * 3), off = Math.max(0.007, nf * 2);
       if (pb) on = Math.max(on * 1.7, echo * 2.2, 0.024);
-      var softVoice = quietGate?.push(x, 16000, r, speaking, pb, opts.sense?.prefs?.nonverbal !== false, null, opts.sense?.prefs);
+      var softVoice = quietGate?.push(x, 16000, r, speaking, pb, opts.sense?.prefs?.nonverbal !== false, null, opts.sense?.prefs, opts.sense);
       var probable = quietGate?.score == null || quietGate.score >= (speaking ? .12 : .52);
       ring.push(x);
       if (!speaking) {
@@ -884,7 +944,7 @@
       wd = setTimeout(function () { watch(true); }, 1400);
      }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); settle(); } });
     }
-    var me = live = { get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
+    var me = live = { get pending() { return schedule ? pending : 0; }, get on() { return speaking; }, get ms() { return speaking ? voiced * FR_MS : 0; }, get quiet() { return speaking ? Math.max(0, uLen - 1 - lastVoice) * FR_MS : 0; } };
     say('listening');
     start();
     var api = function () { stop(false); };
@@ -1390,7 +1450,7 @@
     get supported() { return HAS_REC; },
     get ios() { return IOS; },
     level: rms,
-    get voice() { return live ? { on: live.on, ms: live.ms, quiet: live.quiet } : null; },
+    get voice() { return live ? { on: live.on, ms: live.ms, quiet: live.quiet, pending: live.pending } : null; },
     auto: auto,
     listen: listen,
     listenBrowser: listenBrowser,

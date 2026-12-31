@@ -1,4 +1,4 @@
-"""Fold and quantize a local two-way transcript hint into freestanding WebAssembly."""
+"""Fold and quantize a private language cue into freestanding WebAssembly."""
 
 import argparse
 import subprocess
@@ -11,12 +11,13 @@ import torch
 
 HERE = Path(__file__).resolve().parent
 NAMES = ["cmn_hans_cn", "yue_hant_hk"]
+PREVIEW = NAMES + ["ja_jp", "en_us", "ko_kr", "other"]
 
 
-def parameters(checkpoint, destination):
+def parameters(checkpoint, destination, preview):
     state = torch.load(checkpoint, weights_only=True, map_location="cpu")
-    if state["langs"] != NAMES:
-        raise ValueError("The output order needs to be Mandarin and Cantonese")
+    if state["langs"] != (PREVIEW if preview else NAMES):
+        raise ValueError("Incompatible model or language order")
     data = {
         key: val.numpy().astype(np.float64) for key, val in state["weights"].items()
     }
@@ -54,22 +55,37 @@ def parameters(checkpoint, destination):
     head = data["head.1.weight"]
     fold(6, head * gain, "head.2", head @ shift)
     weights, bias = data["head.5.weight"], data["head.5.bias"]
-    delta = weights[1] - weights[0]
-    scale = np.max(np.abs(delta)) / 127.0
     declarations.append(f"#define FINAL {len(packed)}")
-    declarations.append(
-        f"static const float last_bias={bias[1] - bias[0]:.9e}f, last_gain={scale:.9e}f;"
-    )
-    packed.extend(np.rint(delta / scale).astype(int))
+    if preview:
+        declarations.append(f"#define PREVIEW {len(PREVIEW)}")
+        scale = np.maximum(1e-9, np.max(np.abs(weights), axis=1)) / 127.0
+        array("last_gain", scale)
+        array("last_bias", bias)
+        packed.extend(np.rint(weights / scale[:, None]).astype(int).flatten())
+    else:
+        delta = weights[1] - weights[0]
+        scale = np.max(np.abs(delta)) / 127.0
+        declarations.append(
+            f"static const float last_bias={bias[1] - bias[0]:.9e}f, last_gain={scale:.9e}f;"
+        )
+        packed.extend(np.rint(delta / scale).astype(int))
     declarations.append(f"#define SIZE {len(packed)}")
     array("packed", packed, "signed char")
 
     # Sparse triangular filter bank. Share the voice activity FFT.
-    mel = np.log(1 + np.array([90.0, 7300.0]) / 700.0)
-    edges = 700 * (np.exp(np.linspace(*mel, 34)) - 1)
-    bins = np.arange(129)[:, None] * 62.5
-    a, b, c = edges[:-2], edges[1:-1], edges[2:]
-    values = np.minimum((bins - a) / (b - a), (c - bins) / (c - b))
+    if preview:
+        # Use the same asymmetric filters as in training.
+        from extract import W
+
+        values = W
+    else:
+        # Keep the validated two-language inference response. Its
+        # symmetric high-side taper gave slightly better dev recall.
+        mel = np.log(1 + np.array([90.0, 7300.0]) / 700.0)
+        edges = 700 * (np.exp(np.linspace(*mel, 34)) - 1)
+        bins = np.arange(129)[:, None] * 62.5
+        a, b, c = edges[:-2], edges[1:-1], edges[2:]
+        values = np.minimum((bins - a) / (b - a), (c - bins) / (c - b))
     ia, ib = np.where(values > 0)
     array("bins", ia, "unsigned char")
     array("mels", ib, "unsigned char")
@@ -82,10 +98,19 @@ def parameters(checkpoint, destination):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("checkpoint", type=Path)
-    p.add_argument("--output", type=Path, default=HERE.parents[2] / "os/call-yue.wasm")
+    p.add_argument(
+        "--preview", action="store_true", help="Build the optional early cue"
+    )
+    p.add_argument("--output", type=Path)
     opts = p.parse_args()
+    if opts.output is None:
+        opts.output = (
+            HERE.parents[2]
+            / "os"
+            / ("call-lid.wasm" if opts.preview else "call-yue.wasm")
+        )
     with tempfile.TemporaryDirectory() as tmp:
-        parameters(opts.checkpoint, Path(tmp) / "filters.h")
+        parameters(opts.checkpoint, Path(tmp) / "filters.h", opts.preview)
         subprocess.run(
             [
                 sys.executable,

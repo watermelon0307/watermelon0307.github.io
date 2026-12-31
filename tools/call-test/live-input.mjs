@@ -54,9 +54,11 @@ export async function liveInput(page,until) {
   await page.evaluate(()=>{p.ack("local-three");p.final("local-three","嗯嗯");});
   await until(()=>p.sent.some(m=>m.type==='conversation.item.delete'&&m.item_id==='local-three'));
   assert.deepEqual(await page.evaluate(()=>[p.client.remote.muted,p.grants()-p.baseline,p.client.response?.id]),[false,1,'onspeech']);
-  await page.evaluate(()=>p.burst(.48));
+  await page.evaluate(()=>p.burst(.72));
   await until(()=>p.client.userSpeaking&&p.client.remote.muted);
-  await page.evaluate(()=>p.partial("local-four","ちょっと待って"));
+  await page.evaluate(()=>p.partial("local-four","うん"));
+  await until(()=>p.client.userSpeaking&&!p.client.remote.muted&&p.client.response?.id==="onspeech");
+  await page.evaluate(()=>p.partial("local-four","、ちょっと待って"));
   await until(()=>p.sent.some(m=>m.type==='response.cancel'&&m.response_id==='onspeech'));
   await until(()=>p.ending()===p.n+4);
   await page.evaluate(()=>{p.ack("local-four");p.final("local-four","等一下，我還沒說完。");});

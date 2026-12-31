@@ -82,6 +82,11 @@ dialog.wcp .wcp-chip,.wcp-flow span{font-size:13px;color:var(--primary);backgrou
 dialog.wcp .wcp-chip{min-height:44px}
 .wcp-body .wcp-cases{flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .wcp-cases .wcp-chip{flex:none}
+.wcp-turn{display:flex;align-items:center;gap:4px;width:100%;margin-block:-5px}
+.wcp-turn label{flex:1;min-width:0;font-weight:550}
+dialog.wcp .wcp-turn button{padding:0 11px;min-height:40px;font-size:14px;color:var(--primary);border-radius:11px}
+dialog.wcp .wcp-turn .wcp-next{background:var(--select)}
+.wcp-body .wcp-trial{color:var(--primary);overflow-wrap:anywhere}
 .wcp-cases [aria-pressed=true]{color:var(--card);background:var(--primary)}
 .wcp-body.wcp-updating>section{animation:none}
 .wcp-body .wcp-bars{display:grid;gap:9px}

@@ -1,4 +1,4 @@
-"""Small two-way language cue, trained only on public reading clips."""
+"""Small optional language cues trained on public reading clips only."""
 
 import argparse
 import time
@@ -6,7 +6,7 @@ import time
 import numpy as np
 import torch
 import torch.nn.functional as F
-from extract import LANGS
+from extract import LANGS, PREVIEW
 from torch import nn
 
 torch.set_num_threads(1)
@@ -26,6 +26,15 @@ class Samples:
                 self.data.append(values)
                 ends = raw["ends"]
             starts = np.r_[0, ends[:-1]]
+            if len(names) > 2 and split == "train":
+                # Keep natural breath and mid-phrase pauses but do not let
+                # microphones' leading/trailing silence predict the language.
+                for j, (a, b) in enumerate(zip(starts.copy(), ends.copy())):
+                    volume = values[a:b].max(axis=1)
+                    voiced = np.where(volume > volume.max() - 3150)[0]
+                    if len(voiced) > 120:
+                        starts[j] = max(a, a + voiced[0] - 10)
+                        ends[j] = min(b, a + voiced[-1] + 11)
             self.table.append(
                 np.column_stack([starts + offset, ends - starts, starts * 0 + i])
             )
@@ -36,6 +45,18 @@ class Samples:
             np.arange(len(self.table)),
             np.maximum(1, np.round(self.table[:, 1] / 256).astype(int)),
         )
+        if len(names) > 2 and split == "train":
+            # Compensate for imbalanced durations of usable speech.
+            counts = np.bincount(self.table[self.active, 2])
+            self.active = np.concatenate(
+                [
+                    rng.choice(
+                        self.active[self.table[self.active, 2] == i],
+                        int(max(counts) * boost),
+                    )
+                    for i, boost in enumerate([1, 1, 1.3, 1, 1, 1.1])
+                ]
+            )
         print(split, self.table.shape, self.data.shape)
 
     def take(self, rows, width, offset=None):
@@ -58,7 +79,7 @@ class Samples:
             yield self.take(self.table[s : s + 64], width, offset)
 
 
-def prep(x, aug=False):
+def prep(x, aug=False, extended=False):
     n, b, t = x.shape
     x = x - x.amax((1, 2), keepdim=True)
     if aug:
@@ -75,6 +96,23 @@ def prep(x, aug=False):
             align_corners=True,
             padding_mode="reflection",
         )[:, 0]
+        if extended:
+            # Domain randomization for bandwidth, microphone colour,
+            # frequency-dependent compression and recording level.
+            tilt = torch.linspace(-1, 1, b).view(1, b, 1)
+            cutoff = 0.47 + 0.9 * torch.rand(n, 1, 1)
+            change = (torch.rand(n, 1, 1) - 0.5) * 17 * tilt
+            lowpass = (tilt - cutoff).clamp(min=0) * torch.rand(n, 1, 1) * 88
+            colour = F.interpolate(
+                torch.randn(n, 1, 6), b, mode="linear", align_corners=True
+            ).transpose(1, 2)
+            x = (
+                x * (0.83 + torch.rand(n, 1, 1) * 0.35)
+                + change
+                - lowpass
+                + colour * 2.1
+            )
+            x = x - x.amax((1, 2), keepdim=True)
         floor = -30 - torch.rand(n, 1, 1) * 26 + torch.randn(n, b, 1) * 1.5
         x = x.maximum(floor)
         x = x + torch.randn_like(x) * (torch.rand(n, 1, 1) * 1.8 + 0.15)
@@ -192,8 +230,15 @@ def train(data, dev, args):
     start = time.perf_counter()
     for it in range(args.steps):
         model.train()
-        x, y = data.batch(args.batch, rng.choice([160, 200, 248, 304, 368]))
-        logits = model(prep(x, True))
+        x, y = data.batch(
+            args.batch,
+            rng.choice(
+                [112, 160, 208, 256, 320, 384, 384]
+                if n == 6
+                else [160, 200, 248, 304, 368]
+            ),
+        )
+        logits = model(prep(x, True, n > 2))
         loss = F.cross_entropy(logits, y, label_smoothing=0.025)
         opt.zero_grad(set_to_none=True)
         loss.backward()
@@ -212,6 +257,10 @@ def train(data, dev, args):
             tracked = []
             stats, _out, _labels = evaluate(model, dev, 384)
             metric = stats["accuracy"] - 0.15 * stats["loss"]
+            if n > 2:
+                cm = np.array(stats["matrix"])
+                recall = cm.diagonal() / cm.sum(axis=1)
+                metric += 0.12 * recall.mean() + 0.08 * recall.min()
             if metric > last or it == 0:
                 last = metric
                 torch.save(
@@ -228,8 +277,16 @@ def train(data, dev, args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dest", default="reading.th")
+    ap.add_argument(
+        "--preview", action="store_true", help="Fit the early candidate model"
+    )
     args = ap.parse_args()
-    args.names = list(LANGS)
-    args.batch = 36
-    args.steps = 2900
+    if args.preview:
+        args.names = list(PREVIEW) + ["other"]
+        args.batch = 40
+        args.steps = 10400
+    else:
+        args.names = list(LANGS)
+        args.batch = 36
+        args.steps = 2900
     train(Samples("train", args.names), Samples("dev", args.names), args)

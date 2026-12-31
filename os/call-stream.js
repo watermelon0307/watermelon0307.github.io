@@ -31,6 +31,7 @@
               s.confirmed=true;
               s.score=data.score;
               if(data.stalled)this.fallback();
+              else if(s.frames<50&&Number.isFinite(s.score)&&++s.frames===50)this.delay=0;
             } else if(s.confirmed||performance.now()-s.start>700) this.fallback();
           }
           this.receive(data.audio,ac.sampleRate);
@@ -59,16 +60,22 @@
     detector(worker,epoch) {
       const port=this.node?.port;
       if(!port||!this.on||this.unsupported||typeof MessageChannel!=="function")return;
+      // A scheduling stall should not condemn the rest of a long call
+      // to page-routed samples. Retry only from an active mic callback.
+      if(this.retryAt){
+        if(performance.now()<this.retryAt)return;
+        this.retryAt=0;
+      }
       if(!this.sensor||worker!==this.sensor.worker||epoch!==this.sensor.epoch) {
         this.releaseDetector();
         const {port1,port2}=new MessageChannel();
         const ticket=this.ticket=(this.ticket||0)+1;
         try {
-          this.sensor={ticket,worker,epoch,start:performance.now(),score:null};
+          this.sensor={ticket,worker,epoch,start:performance.now(),score:null,frames:0};
           worker.postMessage({epoch,port:port1},[port1]);
           port.postMessage({epoch:this.epoch,ticket,port:port2},[port2]);
         } catch {
-          port1.close();port2.close();this.fallback();return;
+          port1.close();port2.close();this.fallback(true);return;
         }
       }
       return this.sensor.score;
@@ -78,8 +85,11 @@
       try {this.node?.port?.postMessage({epoch:this.epoch,port:null});} catch {}
       this.sensor=null;
     }
-    fallback() {
-      this.releaseDetector();this.unsupported=true;
+    fallback(permanent=false) {
+      this.releaseDetector();
+      if(permanent){this.unsupported=true;return;}
+      this.delay=Math.min(30000,(this.delay||1000)*2);
+      this.retryAt=performance.now()+this.delay;
     }
     attach(stream) {
       if(this.closed) return;
@@ -135,7 +145,7 @@
       // Suppress very brief ticks, stationary tones and wideband noise.
       // Uncertain frames can extend a vowel but cannot start a new turn.
       const start=zc>=50&&zc<=3900&&crest>1.51&&crest<7.7;
-      const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false,opts.capture,opts.prefs);
+      const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false,opts.capture,opts.prefs,opts.sense);
       const confidence=this.quietGate?.score;
       const possible=confidence==null||confidence>=(this.on?.12:.52);
       const voiced=soft||rms>=threshold&&(start||this.on&&zc>=55&&zc<4200&&crest>1.48&&crest<9);

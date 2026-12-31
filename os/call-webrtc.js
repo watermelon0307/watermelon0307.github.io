@@ -232,7 +232,7 @@
       if (this.userSpeaking&&!this.capture?.local)return;
       const meter=this.endpoint;
       const action=meter.push(block,rate,{
-        end:this.gap||300,prefs:this.sense.prefs,kind:this.liveKind,capture:this.tap,
+        end:this.gap||300,prefs:this.sense.prefs,kind:this.liveKind,capture:this.tap,sense:this.sense,
         playing:this.playing||this.music?.active(),
         rising:meter.quiet>=120&&WarmthVoiceSense.cues(this.sense.samples).pitch>.14
       });
@@ -264,7 +264,9 @@
       if(action==="drop") {
         this.finish(row,"");this.capture=null;this.userSpeaking=false;
         this.resetEndpoint();this.send({type:"input_audio_buffer.clear"});
-        this.sense.pause();this.restoreFloor(row);this.music?.unduck();this.idle();return;
+        this.sense.pause();this.restoreFloor(row);this.music?.unduck();
+        if(!this.restoreQuestion())this.idle();
+        return;
       }
       row.continues=action==="split";
       row.acousticYue=meter.quietGate?.yue;
@@ -275,13 +277,16 @@
     }
     takeFloor(row) {
       if(!row?.ducked)return;
-      row.ducked=false;
+      row.ducked=false;row.acknowledging=false;
       if(this.playing&&!this.silent)this.retake=true;
       this.interrupt();this.state("hearing");
     }
-    restoreFloor(row) {
+    restoreFloor(row,interim=false) {
       if(!row?.ducked)return;
-      row.ducked=false;this.dip=false;this.frames=0;this.syncVolume();
+      // An interim "mm-hm" can still become "mm-hm, wait". Restore
+      // playback now, but keep that same onset armed until the final.
+      row.ducked=interim;row.acknowledging=interim;
+      this.dip=false;this.frames=0;this.syncVolume();
     }
     // Live deltas can arrive before input_audio_buffer.committed. Keep
     // provisional text out of the context and associate completions by
@@ -306,7 +311,7 @@
       const kind=this.sense.partial(text,{speaking:row.overlap});
       if(row.local) {
         this.liveKind=kind;
-        if(["feedback","noise","other","background"].includes(kind))this.restoreFloor(row);
+        if(["feedback","noise","other","background"].includes(kind))this.restoreFloor(row,true);
         else this.takeFloor(row);
       }
     }
@@ -496,7 +501,7 @@
       if (input>.018 && (this.userSpeaking||!this.playing)) this.lastInput=now;
       // Reversible local ducking while semantic VAD confirms interruption.
       // No local transcript or context mutation for a short background sound.
-      if (!this.playing || !barge() || this.muted) { this.frames=0;return; }
+      if (!this.playing || !barge() || this.muted || this.capture?.acknowledging) { this.frames=0;return; }
       if (input>Math.max(.043,out*.42)) {
         if (!this.frames) this.highAt=now;
         if (++this.frames>=5 && !this.dip) {
@@ -800,6 +805,9 @@
           mode:R().mode(),speaking:row.overlap||this.retake,expectAnswer:!!this.safety&&!this.fragments.length,
           quiet:row.end==null?0:performance.now()-row.end
         });
+        const previous=this.fragments.at(-1);
+        const transient=plan.action==="ignore"&&["feedback","noise"].includes(plan.kind)&&!!text;
+        if(previous&&!transient)delete previous.release;
         if (plan.action==="ignore") this.restoreFloor(row);
         else if (!earlier&&!this.userSpeaking) this.takeFloor(row);
         if(!earlier&&!this.userSpeaking&&!this.muted&&!this.recover&&
@@ -817,7 +825,9 @@
         } else {
           // Preserve the original audio items at the provider, but store a
           // single merged user turn locally after the last clause arrives.
-          this.fragments.push({id:row.id,text});
+          const part={id:row.id,text};
+          if(plan.action==="reply")part.release={meta,at:performance.now(),wait:plan.wait};
+          this.fragments.push(part);
           if (this.fragments.length>24) this.fragments.shift();
         }
         if (plan.action==="ignore") {
@@ -826,7 +836,7 @@
           if (!this.userSpeaking&&!earlier) {
             if (this.retake&&plan.kind==="feedback"&&!this.sense.paused&&!this.sense.prefs.silent)
               this.grant(true);
-            else this.idle();
+            else if(!transient||!this.restoreQuestion())this.idle();
             this.retake=false;
           }
           continue;
@@ -850,34 +860,52 @@
           continue;
         }
         if (this.muted||this.recover||this.closed) {this.finish(row,"");continue;}
-        const full=this.fragments.map(x=>x.text).join(" ").slice(-12000)||text;
-        const id=this.serial;
-        this.pendingGate=()=>{
-          if (this.closed||this.muted||this.userSpeaking||this.recover||this.inputOrder.length||id!==this.serial) return;
-          this.pendingGate=null;this.heldRow=null;
-          if (plan.action==="reply"&&this.music?.input(full,true,row.confidence)) {
-            for (const part of this.fragments) this.remove(part.id);
-            this.fragments=[];this.finish(row,"");this.sense.clear();
-            this.cutBeforeStart=false;this.idle();return;
-          }
-          this.fragments=[];
-          if (plan.action!=="clarify") {
-            this.x.mine(full);
-            this.sense.commit(full,meta);
-            if (discard) {
-              const joined=this.slot("user","joined-"+(++this.typedN));
-              this.finish(joined,full);
-            } else this.finish(row,full);
-          }
-          this.grant(false,plan.action==="clarify");
-        };
-        if (!discard) {
-          // A second onset during the debounce consumes the pending gate.
-          // Do not leave a pending row at the front of the history queue.
-          this.heldRow=row;
-        }
-        this.releaseGate=setTimeout(this.pendingGate,plan.wait||0);
+        this.scheduleReply(row,plan,meta,discard);
       }
+    }
+    // A short false onset during the reply delay disarms the timer. Only
+    // restore a previously complete, still-current turn. Never resume an
+    // open clause, lost transcript, explicit hold, or cancelled request.
+    restoreQuestion() {
+      const last=this.fragments.at(-1);
+      const saved=last?.release;
+      if(!saved||this.muted||this.closed||this.recover||this.sense?.paused||
+         this.userSpeaking||this.playing||this.inputOrder.length||this.waitingForReply)return false;
+      const elapsed=performance.now()-saved.at;
+      if(elapsed>3000)return false;
+      this.invalidate();
+      this.state("thinking");
+      this.scheduleReply(null,{action:"reply",wait:Math.max(0,saved.wait-elapsed)},saved.meta,true);
+      return true;
+    }
+    scheduleReply(row,plan,meta,discard) {
+      const full=this.fragments.map(x=>x.text).join(" ").slice(-12000)||row?.text||"";
+      const id=this.serial;
+      this.pendingGate=()=>{
+        if (this.closed||this.muted||this.userSpeaking||this.recover||this.inputOrder.length||id!==this.serial) return;
+        this.pendingGate=null;this.heldRow=null;
+        if (plan.action==="reply"&&this.music?.input(full,true,meta.confidence)) {
+          for (const part of this.fragments) this.remove(part.id);
+          this.fragments=[];this.finish(row,"");this.sense.clear();
+          this.cutBeforeStart=false;this.idle();return;
+        }
+        this.fragments=[];
+        if (plan.action!=="clarify") {
+          this.x.mine(full);
+          this.sense.commit(full,meta);
+          if (discard) {
+            const joined=this.slot("user","joined-"+(++this.typedN));
+            this.finish(joined,full);
+          } else this.finish(row,full);
+        }
+        this.grant(false,plan.action==="clarify");
+      };
+      if (!discard) {
+        // A second onset during the debounce consumes the pending gate.
+        // Do not leave a pending row at the front of the history queue.
+        this.heldRow=row;
+      }
+      this.releaseGate=setTimeout(this.pendingGate,plan.wait||0);
     }
     async tool(packet) {
       const key=packet.call_id;

@@ -1,4 +1,4 @@
-// Acoustic corroboration for ambiguous Chinese transcripts, opt-in only.
+// Optional preliminary language cue, or corroboration for ambiguous Chinese.
 // A separate instance in the private voice worker. No mic, WASI, heap or I/O.
 #include "filters.h"
 #define EXPORT(x) __attribute__((export_name(x)))
@@ -6,6 +6,9 @@ extern double ext_log(double) __attribute__((import_module("env"), import_name("
 
 #define WIDTH 384
 static float weights[SIZE];
+#ifdef PREVIEW
+static float predictions[PREVIEW];
+#endif
 static struct {
     float spectrum[4][129];
     float mel[WIDTH][32];
@@ -16,6 +19,9 @@ static struct {
 static float max(float x,float y) {return x>y?x:y;}
 
 EXPORT("reset") void reset(void) {
+#ifdef PREVIEW
+    for(int i=0;i<PREVIEW;i++)predictions[i]=0;
+#endif
     volatile unsigned char *p=(unsigned char*)&state;
     for (unsigned i=0;i<sizeof(state);i++)p[i]=0;
 }
@@ -78,12 +84,20 @@ static inline int layer(const float *x,float *out,int steps,int channels,int siz
     return len;
 }
 
-// Called every ~0.8 s of active speech, never in the audio worklet.
-// The caller must reject short, stale and non-Chinese results.
+// Called on active speech, never in the audio worklet.
+// The caller rejects short, stale, uncertain and unsupported results.
+#ifdef PREVIEW
+EXPORT("predict") unsigned predict(void) {
+#else
 EXPORT("predict") float predict(void) {
+#endif
     float *a=state.a,*b=state.b;
     int n=state.count<WIDTH?state.count:WIDTH;
+#ifdef PREVIEW
+    if(n<112)return 0;
+#else
     if(n<256)return 0.f;
+#endif
     float peak=-1000.f;
     for(int i=0;i<n;i++) {
         const float *x=state.mel[(state.count-n+i)%WIDTH];
@@ -124,5 +138,12 @@ EXPORT("predict") float predict(void) {
         state.pool[j+96]=__builtin_sqrtf(var/n);
     }
     layer(state.pool,state.hidden,1,192,96,1,1,1,F6);
+#ifdef PREVIEW
+    for(int i=0;i<PREVIEW;i++) {
+        predictions[i]=last_bias[i]+last_gain[i]*dot(state.hidden,weights+FINAL+96*i,96);
+    }
+    return (unsigned)predictions;
+#else
     return last_bias+last_gain*dot(state.hidden,weights+FINAL,96);
+#endif
 }

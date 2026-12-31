@@ -80,11 +80,11 @@ runInNewContext(`
   }
   advance(45);advance(4);advance(57);
 `,env);
-assert.equal(runInNewContext('retryAt',env),0);
+assert.equal(runInNewContext('yueBudget.retryAt',env),0);
 assert.equal(replies.at(-1).yue,true);
 runInNewContext('advance(46);',env);
 assert.equal(replies.at(-1).yue,false);
-assert.ok(runInNewContext('retryAt>clock&&!history.length',env));
+assert.ok(runInNewContext('yueBudget.retryAt>clock&&!history.length',env));
 set(1);set(2);
 runInNewContext('clock+=16000;for(let i=0;i<100;i++)updateHint(.95);',env);
 assert.equal(runInNewContext('elapsed',env),0);

@@ -376,30 +376,58 @@ try {
         return result;
       };
     });
-    let i=0,last=0,inBytes=0,outBytes=0,priorLink=2,observed=0,coverage;
+    // Keep one language for the first hour. Then exercise the full
+    // switch, quote and loan-word policy without a new call.
+    const topics=[
+      ['zh','你覺得今天要做什麼？','可以看看電影。'],
+      ['ja','明日は何をする予定ですか？','ゆっくり休もうか。'],
+      ['en','What kind of movies do you recommend?','A short comedy.'],
+      ['yue','有冇啲搞笑嘅電影呀？','有呀，鍾意邊類喜劇？'],
+      ['ko','한국 영화는 어때?','좋지! 어떤 장르를 좋아해?'],
+      ['zh','我今天想去 convenience store。','想買什麼？'],
+      ['zh','「ありがとう」是什麼意思？','意思是謝謝。']
+    ];
+    const followAt=minutes>=61?3600000:0;
+    let i=0,last=0,inBytes=0,outBytes=0,priorLink=2,observed=0,coverage,switched=0;
     do {
       i++;
+      if(process.env.RTC_STALL_RECOVERY==="1"&&i===3) {
+        const state=await page.evaluate(()=>{
+          const tap=p.client.tap;
+          const wasDirect=!!tap.sensor?.confirmed;
+          tap.fallback();
+          return [wasDirect,!!tap.sensor,tap.delay];
+        });
+        assert.deepEqual(state,[true,false,2000]);
+      }
+      if(process.env.RTC_STALL_RECOVERY==="1"&&i===5) {
+        await until(()=>p.client.tap.sensor?.confirmed);
+        console.log("✓ Bounded main-thread fallback recovered the direct audio channel without redial.");
+      }
+      const [lang,question,answer]=performance.now()-start<followAt?
+        ['zh','問題 '+i+'？','回答 '+i]:topics[(++switched)%topics.length];
       await until(()=>p.client.connected&&p.dc.readyState==="open"&&p.client.inLevel>0&&p.pc.connectionState==="connected");
-      const result=await page.evaluate(async i=>{
-        const item_id='soak-in-'+i,id='soak-out-'+i;
+      const result=await page.evaluate(async({i,question,answer})=>{
+        p.soakAnswer=answer;
+        const item_id='soak-in-'+i;
         p.packet({type:'input_audio_buffer.speech_started',item_id});
         p.packet({type:'input_audio_buffer.speech_stopped',item_id});
         p.packet({type:'input_audio_buffer.committed',item_id});
         p.prior=p.sent.filter(m=>m.type==='response.create').length;
-        p.packet({type:'conversation.item.input_audio_transcription.completed',item_id,transcript:'問題 '+i+'？'});
+        p.packet({type:'conversation.item.input_audio_transcription.completed',item_id,transcript:question});
         return p.history.length;
-      },i);
+      },{i,question,answer});
       await until(()=>p.sent.filter(m=>m.type==='response.create').length>p.prior);
       await page.evaluate(i=>{
         const id='soak-out-'+i;
         p.packet({type:'response.created',response:{id,metadata:p.lastGrant().response.metadata}});
         p.packet({type:'output_audio_buffer.started',response_id:id});
-        p.packet({type:'response.output_audio_transcript.delta',response_id:id,delta:'回答 '+i});
+        p.packet({type:'response.output_audio_transcript.delta',response_id:id,delta:p.soakAnswer});
       },i);
-      await until(()=>p.line.startsWith('回答') && YWCall.state.speaking && __ywCallMonitor.level>0);
+      await until(()=>p.line.includes(p.soakAnswer) && YWCall.state.speaking && __ywCallMonitor.level>0);
       await page.evaluate(async i=>{
         const id='soak-out-'+i;
-        p.packet({type:'response.output_audio_transcript.done',response_id:id,transcript:'回答 '+i});
+        p.packet({type:'response.output_audio_transcript.done',response_id:id,transcript:p.soakAnswer});
         p.packet({type:'response.done',response:{id,status:'completed'}});
         if(i%4===0) YWCall.interrupt();
         p.packet({type:'output_audio_buffer.stopped',response_id:id});
@@ -411,7 +439,7 @@ try {
         const samples=new Float32Array(1024);p.analyser.getFloatTimeDomainData(samples);
         return {
           newest,rows:p.history.length,energy:samples.reduce((n,x)=>n+x*x,0),
-          coverage:p.cover,
+          coverage:p.cover,reply:p.client.sense.router.reply,
           detector:p.client.endpoint?.quietGate?.activity.ready&&Number.isFinite(p.client.endpoint.quietGate.score),
           detectorState:((m)=>[m.ready===true,m.closed===true,m.epoch,m.seq-m.ack,m.stalls,!!m.retryAt])(
             p.client.endpoint.quietGate.activity
@@ -420,7 +448,8 @@ try {
           status:p.pc.connectionState,mic:p.device.getTracks()[0].readyState,requests:p.requests,access:p.access,renew:p.client.sense.router===p.beforeRenew.router
         };
       });
-      assert.equal(stats.rows,result+(i%4?2:1));assert.equal(stats.newest,i%4?'回答 '+i:'問題 '+i+'？');
+      assert.equal(stats.rows,result+(i%4?2:1));assert.equal(stats.newest,i%4?answer:question);
+      assert.equal(stats.reply.split('-')[0],lang,'turn '+i+' reply language');
       assert.equal(stats.mic,'live');assert.equal(stats.access,baseMic);assert.equal(stats.renew,true);assert.equal(stats.status,'connected');
       assert.ok(stats.energy>0);
       coverage=stats.coverage;
@@ -431,7 +460,7 @@ try {
       inBytes=stats.received;outBytes=stats.sent;
       const ms=Math.round(performance.now()-start);
       if(i===1 || ms-last>290000 || ms>=duration) {
-        console.log(JSON.stringify({ms,rounds:i,interrupts:Math.floor(i/4),inBytes,outBytes,lost:stats.lost,renewals:stats.requests-2,errors:errors.length,vadSamples:observed,...coverage}));
+        console.log(JSON.stringify({ms,rounds:i,followTurns:switched,interrupts:Math.floor(i/4),inBytes,outBytes,lost:stats.lost,renewals:stats.requests-2,errors:errors.length,vadSamples:observed,...coverage}));
         last=ms;
       }
       if(ms>=duration)break;

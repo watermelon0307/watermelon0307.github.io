@@ -6,7 +6,7 @@ import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto,createHash} from 'node:crypto';
 
-const callModels=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm"];
+const callModels=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm"];
 const callView=["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
@@ -792,7 +792,7 @@ for(const visited of [false,true]){
   assert.ok(!t.network.some(path=>photos.includes(path)));
   console.log('✓ optional demo portraits',visited?'visited':'unused');
 }
-for(const used of [[],callModels.slice(0,2),callModels]){
+for(const used of [[],callModels.slice(0,2),callModels.slice(0,3),callModels.filter(p=>!p.includes("yue")),callModels]){
   const t=fixture('ok',webcrypto), prev=t.stores.get(ordinary);
   for(const path of used)prev.set(scope+path,resource(path,bytesOf(path)));
   const {CALL_COPIES,WARM_LIST,REOPEN}=t.required;
