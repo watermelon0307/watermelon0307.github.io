@@ -24,7 +24,8 @@ export async function exercise(p,shot) {
     return true;
   });
   assert.equal(begin.p.learn,false);
-  for (const [width,height] of [[320,568],[375,667],[414,896],[844,390],[390,844]]) {
+  const sizes=[[320,568],[375,667],[414,896],[568,320],[844,390],[820,1080],[1440,900],[390,844]];
+  for (const [width,height] of sizes) {
     await p.setViewportSize({width,height});
     await p.waitForTimeout(275);
     const layout=await p.evaluate(()=>{
@@ -38,14 +39,51 @@ export async function exercise(p,shot) {
             !b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
         }).map(b=>b.innerText||b.getAttribute("aria-label")),
         spill:el.scrollWidth-root.width,
+        inset:[root.x,root.y,innerWidth-root.right,innerHeight-root.bottom],
+        portrait:el.querySelector(".top .avatar")?.getBoundingClientRect().height,
+        ctrl:el.querySelector(".ctrls").getBoundingClientRect().left,
+        name:el.querySelector(".top h2").getBoundingClientRect().right,
         head:getComputedStyle(document.querySelector(".app"),"::after").display
       };
     });
     assert.deepEqual(layout.outside,[],JSON.stringify({width,height,layout}));
     assert.ok(layout.spill<2);
     assert.equal(layout.head,"none");
-    if(width===320||width===844) await shot(p,"call-"+width);
+    if(width>480)assert.ok(layout.inset.every(n=>Math.abs(n)<=1),JSON.stringify(layout));
+    if(width===844||width===568){
+      assert.ok(layout.portrait>50&&layout.ctrl>layout.name,JSON.stringify(layout));
+    }
+    if(width===320||width===844||width===1440)await shot(p,"call-"+width);
   }
+  // A tall role name and the composer used to leave only 4px for captions.
+  const composer=p.getByRole("button",{name:"打字",exact:true}).first();
+  await composer.click();
+  await p.waitForSelector(".call .typebox");
+  await p.evaluate(()=>{
+    const append=(selector,before,text)=>{
+      const part=document.createElement("span");
+      part.className="qa-size";part.textContent=text;
+      document.querySelector(selector)[before?"prepend":"append"](part);
+    };
+    append(".call .top h2",true,"長名字和 AI 標記應能同時顯示");
+    append(".call>.subs",false,"日文と中文。複數行即時字幕。Longer multilingual captions. ".repeat(4));
+  });
+  for(const [width,height] of [[568,320],[320,568],[380,768],[402,926],[390,844]]){
+    await p.setViewportSize({width,height});
+    await p.waitForTimeout(120);
+    const layout=await p.evaluate(()=>{
+      const sub=document.querySelector(".call>.subs"),tag=document.querySelector(".call .top h2");
+      const controls=document.querySelector(".call>.ctrls").getBoundingClientRect();
+      const cap=sub.getBoundingClientRect();
+      return {height:cap.height,gap:controls.top-cap.bottom,spill:controls.bottom-innerHeight,
+        ai:getComputedStyle(tag,"::after").position,margin:parseFloat(getComputedStyle(tag).paddingInlineEnd)};
+    });
+    assert.ok(layout.height>=48&&layout.gap>=-1&&layout.spill<=1,JSON.stringify({width,height,layout}));
+    assert.ok(layout.ai==="absolute"&&layout.margin>=31);
+  }
+  await p.evaluate(()=>document.querySelectorAll(".qa-size").forEach(el=>el.remove()));
+  await composer.click();
+  await p.waitForSelector(".call .typebox",{state:"hidden"});
   await click("[data-wcp=sense]");
   assert.equal(await p.locator(".wcp [role=switch][aria-checked=true]").count(),10);
   await shot(p,"voice-sense");
@@ -160,5 +198,5 @@ export async function exercise(p,shot) {
       return window.qaPanelCapture;
     }),0);
   }
-  console.log("✓ 5 viewport sizes, 20 language modes, "+demos+" local previews, cancel/confirm/reset, speaker and captions without capture");
+  console.log("✓ "+sizes.length+" viewport sizes, long captions, 20 language modes, "+demos+" local previews, cancel/confirm/reset, speaker and captions without capture");
 }

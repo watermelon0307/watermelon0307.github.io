@@ -61,16 +61,16 @@ export async function exercise(p,shot) {
   }));
   console.log("本機合成準備時間",result.prep,"ms");
   assert.equal(result.bpm,72);assert.equal(result.harmony,42);
-  for(const [w,h] of [[390,844],[320,568],[667,375],[844,390],[375,667],[430,932]]) {
+  for(const [w,h] of [[390,844],[320,568],[568,320],[667,375],[844,390],[375,667],[430,932]]) {
     await p.setViewportSize({width:w,height:h});
     await p.waitForTimeout(190);
     const rects=await p.evaluate(()=>{
       const box=s=>document.querySelector(s).getBoundingClientRect();
       const a=box(".call .top"),b=box(".yc-song.in"),c=box(".call .ctrls"),d=box(".yc-song-b");
-      return {a:a.bottom,b:b.top,B:b.bottom,c:c.top,C:c.bottom,hit:d.height,
+      return {a:a.bottom,b:b.top,left:a.right,right:b.left,B:b.bottom,c:c.top,C:c.bottom,hit:d.height,
         clipped:document.querySelector(".yc-song").scrollWidth>Math.ceil(b.width)+1};
     });
-    assert.ok(rects.b>=rects.a-1&&rects.c>=rects.B-1&&rects.C<=h+1&&rects.hit>=43&&!rects.clipped,
+    assert.ok((rects.b>=rects.a-1||rects.right>=rects.left-1)&&rects.c>=rects.B-1&&rects.C<=h+1&&rects.hit>=43&&!rects.clipped,
       w+"x"+h+" "+JSON.stringify(rects));
   }
   await p.evaluate(()=>document.documentElement.classList.add("wk-night"));
