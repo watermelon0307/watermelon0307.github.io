@@ -138,8 +138,9 @@
     language:["語言與聲音","LANGUAGE"],voice:["角色聲音","VOICE DNA"],
     music:["原創演唱","SINGING"],preview:["聆聽預覽","VOICE SENSE"]
   };
-  const engines={hybrid:"角色語音",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"};
+  const engines={hybrid:"角色語音",device:"本機辨識",webrtc:"OpenAI · WebRTC",socket:"OpenAI · WebSocket",scribe:"Scribe · 角色音色",smart:"自動選擇",moss:"MOSS · Live"};
   const engineInfo={
+    device:"只用瀏覽器已安裝的語言包辨識。一次聆聽一種語言，請在「語言與聲音」指定。沒有語言包時保留打字。對話文字與語音合成仍使用角色原本的服務。",
     scribe:"收音時連續傳送到 ElevenLabs Scribe v3 Live，依語意斷句，沿用角色的對話模型與音色。需個人金鑰，按用量計費。錄音保留依服務商設定。",
     hybrid:"沿用角色的辨識、對話與音色服務。實際收音與回覆速度視供應商而定。",
     webrtc:"開啟麥克風後，音訊和角色設定透過 WebRTC 送至 OpenAI。需自備官方 API 金鑰，按用量計費。使用 Realtime 內建音色。",
@@ -228,14 +229,15 @@
   }
   function languagePage() {
     const p=view.p,l=L(),list=l.catalogue;
-    let h=block(choose("listen","聆聽語言",{"":"自動偵測",...list},p.listen)+
+    let h=block(choose("listen","聆聽語言",{"":view.engine==="device"?"沿用上一輪":"自動偵測",...list},p.listen,view.engine==="device"?"本機辨識每次啟動聆聽一種語言":null)+
       choose("mode","回覆模式",l.modes,p.mode,p.mode==="auto"?"自動跟隨":null)+
       choose("target",l.needsTarget(p.mode)||!p.follow?"回覆語言":"備援語言",list,p.target)+
       (["bilingual","tri"].includes(p.mode)?choose("second","第二語言",list,p.second):"")+
       (p.mode==="tri"?choose("third","第三語言",list,p.third):"")+
       stack('<small>'+esc(l.modes[p.mode][1])+'</small>'));
     h+=title("即時字幕")+block(seg("captions","顯示方式",{original:"原文",translated:"翻譯",both:"雙語"},p.captions)+
-      (p.captions!=="original"?choose("subtitle","翻譯語言",list,p.subtitle,"翻譯會使用模型額度"):""));
+      (p.captions!=="original"?choose("subtitle","翻譯語言",list,p.subtitle,p.localCaptions?"使用已安裝的語言包":"翻譯會使用模型額度")+
+        check("localCaptions","只在裝置翻譯字幕","僅限角色通話字幕。缺少語言包時顯示原文。"):""));
     h+=button("study","通話複習卡","book");
     h+=title("語言切換")+block(
       check("follow","跟隨主要語言","口頭指定與固定模式優先")+
@@ -716,7 +718,7 @@
       for (const [key,t] of Object.entries(R().defaults)) change(key,t);
     } else {
       const keys=view.tab==="sense"?[...Object.keys(V().controls),"sensitivity","silent","wake"]:
-        ["detect","follow","dialect","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions"];
+        ["detect","follow","dialect","mixed","short","loans","preserve","natural","coach","threshold","listen","mode","target","second","third","subtitle","captions","localCaptions"];
       for(const key of keys) change(key,V().defaults[key]);
     }
     draw();

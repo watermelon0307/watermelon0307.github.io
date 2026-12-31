@@ -801,7 +801,22 @@
     const parts = q.map((o) => o.text);
     const done = (z) => { q.forEach((o, k) => { if (o.sub != null) return; if(z){o.sub=k===0?z:"";if(o.phrase)o.phrase.sub=o.sub;}else o.nl=false; }); if (q.some((o) => (S.sit || []).indexOf(o) >= 0)) capLine(); };
     if (!S.id) { done(""); return; }
+    S.subController?.abort();
     const signal = (S.subController = new AbortController()).signal;
+    if (S.language?.localCaptions||S.sense?.prefs.localCaptions||window.ywNL?.deviceCaptions?.()) {
+      const L=window.WarmthPolyglot,policy=S.language||S.sense?.policy();
+      if (!L?.deviceSubtitle||!policy?.caption) {done("");return;}
+      const text=parts.join(" "),spoken=L.detect(text,policy.locale,S.sense?.prefs);
+      L.deviceSubtitle(text,spoken.primary,policy.caption,signal).then(sub=>{
+        if(signal.aborted)return;
+        done(clean(sub));
+        if(!sub && !S.localNotice) {
+          S.localNotice=true;
+          S.x?.toast?.({title:"已保留原文",body:"目前無法在這台裝置翻譯這組語言。"});
+        }
+      });
+      return;
+    }
     if (S.language) {
       const translate=window.WarmthCallContext?.translate;
       if (!translate||!S.language.caption) {done("");return;}
@@ -945,7 +960,7 @@
         S.sense=new window.WarmthVoiceSense.Session(c,{onChange(type){
           if (type==="reply_language.changed"||type==="language.changed") paint();
         }});
-        S.language=null; S.action=null; S.fallback="";
+        S.language=null; S.action=null; S.fallback=""; S.localNotice=false;
       }
       if (window.WarmthRTC && ["webrtc","socket"].includes(rhythm()?.route(S.id,c)) && window.WarmthCallContext?.ready?.(S.id,c.id))
         window.WarmthRTC.warm();
@@ -1562,11 +1577,11 @@
   }
   function startHybridInput(x) {
     const Y = window.YWSTT;
-    const scribe=rhythm()?.engine()==="scribe";
-    if (scribe?(!window.WarmthScribe||!window.WarmthVoiceLink):(!Y||!Y.auto||!Y.canListen)) {
-      x.toast(hint("unsupported")); x.typing(true); return;
+    const selected=rhythm()?.engine(),scribe=selected==="scribe",localOnly=selected==="device";
+    if (scribe?(!window.WarmthScribe||!window.WarmthVoiceLink):(!Y||!Y.auto||(!localOnly&&!Y.canListen))) {
+      x.toast(hint(localOnly?"local-unavailable":"unsupported")); x.typing(true); return;
     }
-    S.micOn = true; S.engine = scribe?"scribe":Y.engine||""; x.mic(true);
+    S.micOn = true; S.engine = scribe?"scribe":localOnly?"browser":Y.engine||""; x.mic(true);
     const token = S.micToken = {};
     const live = fn => (...args) => { if (token === S.micToken && S.micOn) return fn(...args); };
     const onError = live(code => {
@@ -1581,14 +1596,14 @@
     try {
       const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
       const off = listen(live(onFinal), live(onInterim), true, {
-        id:S.id,cid:S.ch.id,hints, onState: live(onState), onError, sense:S.sense,
+        id:S.id,cid:S.ch.id,hints, localOnly, onState: live(onState), onError, sense:S.sense,
         playing:()=>!!(cur||G.on||F.playing),
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
       });
       if (token !== S.micToken) { if (off?.abort) off.abort(); else if (off) off(); return; }
       S.stopListen = off;
     } catch { onError("unsupported"); return; }
-    if(!scribe)startMeter(); paint(); ensureLoop();
+    if(!scribe&&!localOnly)startMeter(); paint(); ensureLoop();
     if (!talking()) armIdle();
   }
   function stop(id) {
@@ -1890,7 +1905,7 @@
   }
   /** 只說原文的角色：作詞模型沒附中文的歌名、歌詞，用補翻譯補上（不寫進通話紀錄），補到就放進歌詞那一塊 */
   function songZh(song) {
-    if (!song || song.zhAsked || !nat() || !S.id) return;
+    if (!song || song.zhAsked || !nat() || !S.id || S.sense?.prefs.localCaptions || window.ywNL?.deviceCaptions?.()) return;
     song.zhAsked = true;
     const ask = (text, put) => fetch("/api/calls/" + encodeURIComponent(S.id) + "/subtitle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, keep: false }) })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { const z = j && j.sub ? clean(unq(j.sub)) : ""; if (z) put(z); });
@@ -2494,6 +2509,7 @@
   function configure() {
     if (!S.id) return;
     S.sense?.configure();
+    if (S.sense?.prefs.localCaptions) S.subController?.abort();
     if (!talking()) tune();
     S.live?.configure();
     paint();

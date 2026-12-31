@@ -368,7 +368,7 @@
       if (this.result?.dialect&&p.dialect!==false) extra.push("有"+name(this.result.dialect)+"用詞線索，勿推測說話者身份或籍貫。");
       return {
         locale:first,language:browser(first),locales,mode,caption:bilingual?locale(p.subtitle)||"zh-TW":"",
-        captions,preserve:p.preserve!==false,rate:mode==="beginner"?.86:1,
+        captions,localCaptions:p.localCaptions===true,preserve:p.preserve!==false,rate:mode==="beginner"?.86:1,
         prompt:"本輪口語回覆用"+locales.map(name).join("、")+"。"+modes[mode][1]+
           "延續角色語氣、關係和話題，不宣布偵測結果。"+extra.join("")
       };
@@ -418,6 +418,35 @@
       live:voiceState==="none"?"可用文字":"需實際通話驗證"
     };
   }
-  window.WarmthPolyglot=Object.freeze({catalogue,root,locale,browser,standard,name,command,segments:chunks,detect,Router,
+  // A missing model, timeout, provider error or stale turn shows the original.
+  // Do not call create() for a downloadable model or reroute to another API.
+  async function deviceSubtitle(text,source,target,parent) {
+    const T=window.Translator;
+    const lang=id=>id==="zh-TW"?"zh-Hant":id==="zh-CN"?"zh-Hans":root(locale(id));
+    const pair={sourceLanguage:lang(source),targetLanguage:lang(target)};
+    if (!T?.availability || !T.create || !text || parent?.aborted || !pair.sourceLanguage ||
+        !pair.targetLanguage || pair.sourceLanguage===pair.targetLanguage) return "";
+    const task=new AbortController(),signal=task.signal;
+    let finish,model;
+    const cancelled=new Promise(resolve=>{finish=resolve;});
+    const release=()=>{const old=model;model=null;try { old?.destroy(); } catch {}};
+    const close=()=>{task.abort();release();finish("");};
+    const timer=setTimeout(close,4800);
+    parent?.addEventListener("abort",close,{once:true});
+    const translate=async()=>{
+      try {
+        const state=await T.availability(pair);
+        if (state!=="available" || signal.aborted) return "";
+        model=await T.create({...pair,signal});
+        if (signal.aborted) return "";
+        const translated=await model.translate(text.slice(0,3000),{signal});
+        return !signal.aborted&&typeof translated==="string"?translated.trim().slice(0,1600):"";
+      } catch { return ""; }
+      finally { release(); }
+    };
+    try { return await Promise.race([translate(),cancelled]); }
+    finally { clearTimeout(timer);parent?.removeEventListener("abort",close); }
+  }
+  window.WarmthPolyglot=Object.freeze({catalogue,deviceSubtitle,root,locale,browser,standard,name,command,segments:chunks,detect,Router,
     voiceLocale,deviceVoice,compatibility,ability,modes,needsTarget:m=>targetModes.has(m)||m==="native"});
 })();

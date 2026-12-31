@@ -792,10 +792,15 @@
     return false;
   }
   /** POST /api/calls/:id/subtitle { text, parts, keep }：通話畫面這一輪有句子沒有字幕 → 回 { sub }，並寫回通話紀錄（keep:false 不寫，例如歌詞） */
+  function deviceCaptions() {
+    try { return JSON.parse(root.localStorage.getItem('warmth.local.call.sense') || '{}')?.localCaptions===true; }
+    catch (_) { return false; }
+  }
   function callSub(e, id, b, ou, ru) {
+    if (deviceCaptions()) return Promise.resolve({ sub: '' });
     var c0 = null; try { c0 = ou(e, id); } catch (er) { c0 = null; }
     var text = String(b && b.text || '').trim().slice(0, 1500);
-    if (!c0 || !text) return Promise.resolve({ sub: '' });
+    if (!c0 || c0.deviceCaptions || !text) return Promise.resolve({ sub: '' });
     var ch = rowChar(e, c0.characterId), n = of(ch);
     if (!n || !n.subs) return Promise.resolve({ sub: '' });
     return tr1(e, ch, n, text).then(function (z) {
@@ -811,7 +816,7 @@
   /** 掛斷後存好的通話紀錄：TA 說的話還有沒字幕的（模型沒附、通話中還沒補到就掛了），補翻譯寫回 meta.transcript */
   var cfill = {};
   function callFill(e, m, pa) {
-    if (!m || m.kind !== 'call' || cfill[m.id] || !pa) return;
+    if (!m || m.kind !== 'call' || cfill[m.id] || !pa || deviceCaptions() || metaOf(m).deviceCaptions) return;
     var t = metaOf(m).transcript;
     if (!Array.isArray(t)) return;
     var cv = null; try { cv = e.db.get('SELECT members FROM conversations WHERE id = ?', m.conversationId); } catch (er) { cv = null; }
@@ -850,7 +855,7 @@
     et0: et0, pa0: pa0, more: more, orphan: orphan, need: need, et1: et1, flush: flush, retry: retry, bind: bind,
     inline: inline, show: show, alt: alt, regret: regret, wdemo: wdemo, gk: gk, gl: gl, tailSub: tailSub, zhLike: zhLike,
     wants: wants, demo: demo, topic: topic, mig: mig, open: open, _DEMO: DEMO,
-    paren: paren, parenOpen: parenOpen, callSub: callSub, callFill: callFill, song: song,
+    paren: paren, parenOpen: parenOpen, callSub: callSub, callFill: callFill, deviceCaptions: deviceCaptions, song: song,
     /** 字幕翻譯的系統提示（yw-sing.js 補歌詞的中文用同一套語氣規則）；說中文的角色回 '' */
     subSys: function (ch) { var n = of(ch); return n ? sys(ch, n) : ''; }
   };

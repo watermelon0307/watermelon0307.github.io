@@ -19321,6 +19321,7 @@ function ou(e, A) {
   return t ? st(t.data, null) : null;
 }
 function ru(e, A) {
+  if (globalThis.ywNL?.deviceCaptions?.()) A.deviceCaptions=true;
   e.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES('call', ?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET data = excluded.data", A.id, JSON.stringify(A), A.createdAt);
 }
 const YJ = (e) => `call-private:${e.characterId}:${e.id}`;
@@ -19469,9 +19470,9 @@ async function yAA(e, A, t, signal) {
 function ywCallRules(e, i, o10, C) {
   const lang=globalThis.YWCall?.policy?.(C?.id);
   const translated=lang ? lang.locale!==lang.caption && !!lang.caption : !!ywNL.code(i);
-  const inline=translated&&lang?.caption==="zh-TW";
+  const inline=translated&&lang?.caption==="zh-TW"&&!lang.localCaptions&&!ywNL.deviceCaptions?.();
   const Y = globalThis.YWTurn, k = ywCrOn(e, C), mn = C && C.ywMinor ? (delete C.ywMinor, ywMinorNote(1)) : "";
-  return (Y ? "\n\n" + Y.callRules({ zh: lang?inline:translated, voice: k ? null : i.data.voice, ...k ? { sing: false } : {}, night: typeof o10?.night == "boolean" ? o10.night : Y.isNight(e.now()) }) : "") + (k ? "\n\n" + ywCrCall(k) : globalThis.WarmthRhythm ? "\n\n"+WarmthRhythm.profile(i.id,C?.transcript?.at(-1)?.text).prompt : "") +
+  return (Y ? "\n\n" + Y.callRules({ zh: lang?inline:translated&&!ywNL.deviceCaptions?.(), voice: k ? null : i.data.voice, ...k ? { sing: false } : {}, night: typeof o10?.night == "boolean" ? o10.night : Y.isNight(e.now()) }) : "") + (k ? "\n\n" + ywCrCall(k) : globalThis.WarmthRhythm ? "\n\n"+WarmthRhythm.profile(i.id,C?.transcript?.at(-1)?.text).prompt : "") +
     (lang ? "\n\n"+lang.prompt+(inline?" 每一行原文後另加 [[zh 繁體中文字幕]]，只讀原文。":" 不輸出字幕標記。"):"") + (C && !k && ywSnapMay(e, C) ? YW_SNAP_RULE : "") + mn;
 }
 function ywCallClean(x) {
@@ -19952,7 +19953,7 @@ async function DAA(e, A) {
   t.status = "ended", t.endedAt = e.now().getTime(), ru(e, t), TJ(e, t);
   ywCallTurns.get(e.db)?.get(A)?.cancel();
   const i = Math.max(1, Math.round((t.endedAt - (t.startedAt ?? t.endedAt)) / 1e3)), n = Rt(e, t.characterId);
-  Et(e, { conversationId: n.id, sender: t.kind === "user" ? "user" : t.characterId, kind: "call", content: `通話 ${cv(i)}`, meta: { durationSec: i, transcript: t.transcript, callId: t.id, ...t.video ? { video: true } : {} } }), Wi(e, t.characterId, "call", `和你通了 ${cv(i)} 的${t.video ? "視訊" : "電話"}`);
+  Et(e, { conversationId: n.id, sender: t.kind === "user" ? "user" : t.characterId, kind: "call", content: `通話 ${cv(i)}`, meta: { durationSec: i, transcript: t.transcript, callId: t.id, ...t.deviceCaptions ? { deviceCaptions:true } : {}, ...t.video ? { video: true } : {} } }), Wi(e, t.characterId, "call", `和你通了 ${cv(i)} 的${t.video ? "視訊" : "電話"}`);
   const s = t.transcript.filter((a) => a.who === "user" && !/^（拍了一張照片）$/.test(a.text)).map((a) => a.text);
   ywAutoCallNote(e,t,n,s,i);
   // 通話裡你明說「記住這件事」：掛斷後在聊天室出一張確認卡，按了才寫進記憶檔案

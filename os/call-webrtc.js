@@ -895,6 +895,7 @@
       if (!sub) return;
       this.sub=null;
       clearTimeout(sub.timer);
+      sub.task?.abort();
       if(sub.id) {
         if(cancel&&!sub.done) this.send({type:"response.cancel",response_id:sub.id});
         this.forget(sub.id);
@@ -910,6 +911,25 @@
       row.translated=true;
       const key=String(++this.subSeq);
       const sub=this.sub={key,text:"",original:row.text,row,both:policy.captions==="both"};
+      if(policy.localCaptions) {
+        sub.task=new AbortController();
+        L.deviceSubtitle(row.text,spoken.primary,policy.caption,sub.task.signal).then(text=>{
+          if(this.closed || this.sub!==sub)return;
+          if(text) {
+            row.sub=text.slice(0,800);
+            if(row.phrase) row.phrase.sub=row.sub;
+            this.caption(sub.both?sub.original:"",text);
+          } else {
+            this.caption("",sub.original);
+            if(!this.localNotice) {
+              this.localNotice=true;
+              this.x?.toast?.({title:"已保留原文",body:"目前無法在這台裝置翻譯這組語言。"});
+            }
+          }
+          this.clearCaption(false);
+        });
+        return;
+      }
       const eventId="yw_caption_"+key;
       const sent=this.send({type:"response.create",event_id:eventId,response:{
         conversation:"none",output_modalities:["text"],tools:[],tool_choice:"none",max_output_tokens:500,

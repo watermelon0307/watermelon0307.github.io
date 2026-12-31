@@ -34,7 +34,7 @@
     semantic:true,prosody:true,patience:true,address:true,expression:false,nonverbal:true,background:true,noise:true,
     learn:false,detect:true,repair:true,adapt:true,sensitivity:"natural",silent:false,wake:"",
     follow:true,dialect:true,mixed:true,short:true,loans:true,preserve:true,natural:true,coach:false,
-    threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original"
+    threshold:80,listen:"",mode:"auto",target:"zh-TW",second:"en-US",third:"ja-JP",subtitle:"zh-TW",captions:"original",localCaptions:false
   });
   function sanitize(input) {
     const p={...defaults},m=input&&typeof input==="object"?input:{};

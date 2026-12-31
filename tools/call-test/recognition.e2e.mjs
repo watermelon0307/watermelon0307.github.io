@@ -112,6 +112,48 @@ try {
   await clear();
   ok('開機狀態與同時查詢共用一次請求，舊帳號延遲回覆無效');
 
+  const device=await step(async()=>{
+    const s=YWSTT,p=probe,mics=p.mics.length,posts=p.posts.length;
+    const results=[],checks=[],errors=[],original=window.SpeechRecognition;
+    let state='downloadable',resolve;
+    const voice=()=>s.auto(t=>results.push(t),null,true,{
+      localOnly:true,onError:c=>errors.push(c),sense:{listening:()=>'ja-JP'}
+    });
+    localStorage.setItem('yw_asr_mode','cloud');
+    const prior=s.engine;
+    // The classic browser recognizer without processLocally is forbidden.
+    voice();await p.tick();
+    window.SpeechRecognition=class extends original {
+      processLocally=false;
+      static available(opts){
+        checks.push(opts);
+        return state==='pending'?new Promise(ok=>{resolve=ok;}):Promise.resolve(state);
+      }
+      static install(){throw Error('Do not install a model');}
+    };
+    voice();await p.tick();
+    state='pending';
+    const late=voice();
+    late.abort();resolve('available');await p.tick();
+    voice();p.advance(4500);resolve('available');await p.tick();
+    const before=p.recognizers.length;
+    state='available';
+    const off=voice();await p.tick();
+    const r=p.recognizers.at(-1);
+    const result=[{transcript:'今日はいい天気。',confidence:.88}];
+    result.isFinal=true;
+    const cb=r.onresult;
+    cb({resultIndex:0,results:[result]});
+    off.abort();cb({resultIndex:0,results:[result]});
+    window.SpeechRecognition=original;localStorage.removeItem('yw_asr_mode');
+    return [prior,errors,before,checks.length,checks.every(c=>c.processLocally&&c.quality==='dictation'&&
+      c.langs.length===1&&c.langs[0]==='ja-JP'),r.processLocally,r.aborted,r.lang,results,
+      p.mics.length-mics,p.posts.length-posts,p.recognizers.length-before];
+  });
+  assert.deepEqual(device,['cloud',Array(3).fill('local-unavailable'),0,4,true,true,true,'ja-JP',['今日はいい天気。'],0,0,1]);
+  await clear();
+  ok('指定裝置時只接受已安裝語言包，取消、逾時與舊回呼皆不開麥或轉送音訊');
+
   const retry=await step(async()=>{
     const p=probe;
     p.plan=['reject','ok'];
@@ -340,7 +382,7 @@ try {
   ok('帳號切換時才取得舊麥克風授權，舊音軌會停止，新音軌不受影響');
 
   assert.deepEqual(await step(async()=>{
-    const p=probe,s=YWSTT,results=[];
+    const p=probe,s=YWSTT,results=[],before=p.recognizers.length;
     s.setMode('browser');
     const off=s.auto(t=>results.push(t),null,true);
     const first=p.recognizers.at(-1);
@@ -359,7 +401,7 @@ try {
     c();
     last.onresult({resultIndex:0,results:[{isFinal:true,0:{transcript:'正常結束聽寫'}}]});
     last.onend();
-    return [first.aborted,second.aborted,results,p.recognizers.length];
+    return [first.aborted,second.aborted,results,p.recognizers.length-before];
   }),[true,true,['正常結束聽寫'],3]);
   await clear();
   ok('瀏覽器辨識可正常收尾，取消和切換帳號後不接受舊事件');

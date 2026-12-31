@@ -263,6 +263,8 @@
         return { title: '聽寫連不上', body: '瀏覽器內建的聽寫需要網路（Chrome 會送到 Google）。請檢查網路，或到「我的 → 通知與聲音 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。' };
       case 'language-not-supported':
         return { title: '不支援這個聽寫語言', body: '請到「我的 → 通知與聲音 → 聲音與通話 → 麥克風與聽寫」換一個語言。' };
+      case 'local-unavailable':
+        return { title: '這個語言暫時無法在本機辨識', body: '請確認瀏覽器支援本機辨識，並已安裝所選的聆聽語言。可以先打字，麥克風不會切到雲端辨識。' };
       case 'unsupported':
         return { title: '這個瀏覽器不能用說的', body: '這個瀏覽器沒有內建聽寫，先幫你切到打字。想用說的，到「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」連上 ElevenLabs 或 OpenAI，就會改用雲端聽寫。' };
       case 'cloud-key':
@@ -966,7 +968,8 @@
     opts = opts || {};
     var say = opts.status || status;
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { say('error', 'unsupported'); return function () {}; }
+    var localOnly=opts.localOnly===true;
+    if (!SR) { say('error', localOnly?'local-unavailable':'unsupported'); return function () {}; }
     var rec=null, stopped=false, closed=false, tries=0, wd=0, retry=0, endAt=0;
     var FATAL=['not-allowed','service-not-allowed','audio-capture','language-not-supported'];
     var release=lease(abort);
@@ -986,7 +989,7 @@
     function abort() { end('',true); }
     function start() {
       if (stopped)return;
-      try { rec=new SR(); }catch (_) { end('unsupported');return; }
+      try { rec=new SR(); }catch (_) { end(localOnly?'local-unavailable':'unsupported');return; }
       var r=rec;
       r.lang=opts.sense?.listening(true)||lang();r.interimResults=true;r.continuous=!!continuous;
       try { r.maxAlternatives=1; }catch (_) {}
@@ -1013,7 +1016,7 @@
         if (stopped || r!==rec)return;
         var code=g?.error||'unknown';
         if (code==='no-speech' || code==='aborted')return;
-        if (FATAL.includes(code)) { end(code,true);return; }
+        if (FATAL.includes(code)) { end(localOnly && code==='language-not-supported'?'local-unavailable':code,true);return; }
         if (++tries>=3)end('network-repeat',true);
         else say('error',code,'',true);
       };
@@ -1023,8 +1026,26 @@
         if (stopped || !continuous) { end();return; }
         retry=setTimeout(start,tries?Math.min(2000,400*Math.pow(2,tries-1)):60);
       };
-      wd=setTimeout(function () { if (rec===r && !stopped)end('no-start',true); },4500);
-      try { sessionForMic();r.start(); }catch (_) { end('no-start',true); }
+      function begin() {
+        if (stopped || rec!==r)return;
+        if (localOnly && r.processLocally!==true) {end('local-unavailable');return;}
+        clearTimeout(wd);
+        wd=setTimeout(function () { if (rec===r && !stopped)end('no-start',true); },4500);
+        try { sessionForMic();r.start(); }catch (_) { end('no-start',true); }
+      }
+      if (!localOnly) { begin(); return; }
+      // Never let a missing pack cause a network recognizer to start.
+      // Checking the prototype before assigning avoids a silent expando.
+      function unavailable() { if (!stopped && rec===r) end('local-unavailable'); }
+      try {
+        if (!('processLocally' in r) || typeof SR.available!=='function') { unavailable();return; }
+        r.processLocally=true;
+        if (r.processLocally!==true) { unavailable();return; }
+        if ('quality' in r) r.quality='dictation';
+        wd=setTimeout(unavailable,4500);
+        Promise.resolve(SR.available({langs:[r.lang],processLocally:true,quality:'dictation'}))
+          .then(function (s) { if (s==='available')begin();else unavailable(); }).catch(unavailable);
+      } catch (_) { unavailable(); }
     }
     function finish() {
       if (stopped)return;
@@ -1045,8 +1066,9 @@
   function auto(onFinal, onInterim, continuous, opts) {
     opts = opts || {};
     var stamp=session,retry=0;
-    var cloudOk = (HAS_REC || HAS_PCM) && configured() && mode() !== 'browser', brOk = HAS_SR && mode() !== 'cloud';
-    var order = use() ? ['cloud', 'browser'] : ['browser', 'cloud'];
+    var localOnly = opts.localOnly===true;
+    var cloudOk = !localOnly && (HAS_REC || HAS_PCM) && configured() && mode() !== 'browser', brOk = HAS_SR && (localOnly || mode() !== 'cloud');
+    var order = localOnly ? ['browser'] : use() ? ['cloud', 'browser'] : ['browser', 'cloud'];
     order = order.filter(function (k) { return k === 'cloud' ? cloudOk : brOk; });
     if (opts.sense) order=order.slice(0,1); // no mid-call provider hand-off
     var idx = 0, stopFn = null, stopped = false, reported = false;
@@ -1065,9 +1087,9 @@
         try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: state, engine: kind } })); } catch (e) { /* 略過 */ }
         if (opts.onState) try { opts.onState(state, kind); } catch (e) { /* 略過 */ }
       };
-      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, sense:opts.sense });
+      stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, sense:opts.sense, localOnly:localOnly });
     }
-    if (!order.length)retry=setTimeout(function () { report('unsupported'); },0);
+    if (!order.length)retry=setTimeout(function () { report(localOnly?'local-unavailable':'unsupported'); },0);
     else run();
     var off=function () {
       if (stopped)return;

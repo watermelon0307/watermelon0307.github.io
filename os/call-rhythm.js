@@ -31,11 +31,11 @@
   }
   function engine() {
     const direct=read("warmth.local.call.engine");
-    if (["webrtc","socket","hybrid","smart","moss","scribe"].includes(direct)) return direct;
+    if (["webrtc","socket","hybrid","smart","moss","scribe","device"].includes(direct)) return direct;
     return read("yw_call_engine")==="moss"?"moss":"hybrid";
   }
   function setEngine(value) {
-    if (!["webrtc","socket","hybrid","smart","moss","scribe"].includes(value)) return false;
+    if (!["webrtc","socket","hybrid","smart","moss","scribe","device"].includes(value)) return false;
     return write("warmth.local.call.engine",value);
   }
   function route(id,ch) {

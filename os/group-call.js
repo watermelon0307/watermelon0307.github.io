@@ -209,11 +209,12 @@
       const h = Y?.hint?.(code) || { title: '這個瀏覽器不能語音輸入', body: '' };
       micOff(); C.typing = true; C.wantMic = false; C.micWhy = `${h.title}，先用打字，通話不會斷。${h.body || ''}`; paint(); pump();
     };
-    if (!Y?.auto || !Y.canListen) return fail('unsupported');
+    const localOnly=window.WarmthRhythm?.engine?.()==='device';
+    if (!Y?.auto || (!localOnly && !Y.canListen)) return fail(localOnly?'local-unavailable':'unsupported');
     C.mic = token;
     const live = fn => (...a) => { if (C && C.mic === token && C.phase === 'live') fn(...a); };
     try {
-      const stop = Y.auto(live(heard), live(hearing), true, { sense:C.sense, onState: live(micState), onError: live(fail),
+      const stop = Y.auto(live(heard), live(hearing), true, { sense:C.sense, localOnly, onState: live(micState), onError: live(fail),
         hints: () => [...G.members.map(nameOf), me.name].filter(Boolean).slice(0, 30) });
       if (C?.mic !== token) { stop?.abort ? stop.abort() : stop?.(); return; }
       C.stopMic = stop; C.micWhy = '';
