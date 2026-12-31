@@ -88,7 +88,7 @@ export async function exercise(page,until) {
     // Local copy of ESC-10 by K. Piczak, CC BY. Never auto-download.
     const [file,cat]=line.split(" ");
     assert.match(file,/^[\dA-Z-]+\.wav$/);
-    assert.match(cat,/^(dog|rain|clock_tick|sneezing)$/);
+    assert.match(cat,/^(dog|rain|clock_tick|sneezing|chainsaw|crackling_fire|helicopter|crying_baby|rooster|sea_waves)$/);
     noiseFiles.set("env/"+cat+"/"+i,resolve(ambient,file));
   }
   const noises=["key","sine","fan","hiss",...noiseFiles.keys()];

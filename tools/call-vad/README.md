@@ -22,3 +22,40 @@ node tools/call-test/vad.test.mjs
 - 音訊擷取不等待模型。模型載入失敗、回傳過慢或裝置無法使用 WebAssembly 時，會回到本機聲學判斷。最多送出六個尚未回報的區塊。重設後須等回覆才能再送新區塊。靜音、換裝置與結束通話會清除偵測狀態。
 - 這一步只判斷片段內有沒有人聲，無法確定誰在說話、說了哪種語言、發言對象或語意是否完整。後續交由語音轉錄與智慧聆聽處理。使用雲端辨識或即時通話時，所選服務仍會接收處理通話所需的音訊。
 - 需要校對推論時，將同一段 16 kHz 單聲道浮點訊號按 512 個樣本切分，主動清空新錄音的隱藏狀態，與上游同版 `silero_vad_16k_op15.onnx` 的 64 樣本上下文逐幀比較。分別檢查數值偏差、越過門檻的次數及最終送出結果。
+
+## 插話、附和與誤中斷
+
+在 WebRTC 角色通話中，先以短暫音量、過零率、波峰因數、週期性與最近的人聲訊號做可恢復的靜音。音訊區塊長 20 ms，模型每 32 ms 更新一次，兩個時鐘會逐漸錯開。保留最近十格的音量，讓晚到的模型訊號能對應到很短的字音。這段資料不含音檔。連續的人聲證據或明確插話才可取消回覆。附和之後可以繼續說「等一下」，同一段輸入仍能轉成插話。
+
+WebSocket 路徑的語意斷句交由服務處理。自動回覆與自動中斷都關閉，由用戶端掌握回覆權。短暫停播會保留 PCM 佇列和各段已播的取樣位置，確認附和後續播，真正取消時排除停播時間。WebRTC 由供應商控制播放進度，靜音後恢復時可能略過中間的音節。
+
+在專案根目錄使用現有 Node.js 和 Playwright 環境。第一項會把專案內同一段 160 ms 合成語音每次平移 2 ms，覆蓋兩個時鐘對齊前的 80 種相位，不需要外部服務。
+
+```bash
+node tools/call-test/overlap.test.mjs
+node tools/call-test/stream.test.mjs
+node tools/call-test/socket.e2e.mjs
+RTC_FIREFOX=1 RTC_IMPAIR=1 node tools/call-test/webrtc.e2e.mjs
+```
+
+弱網測試僅在指定的 Firefox 測試環境開啟。暫時的瀏覽器設定檔讓本機測試頁直接取得兩個測試端點的 ICE 位址，測試結束就刪除。兩端必須同在這台機器的私有 IPv4 或本機回環位址。測試暫時在該位址開啟一個 UDP 連接埠，只接收及轉交這兩個測試端點之間的封包，不記錄位址、內容或金鑰。在通話中途雙向加入 36～74 ms 延遲與 7.4% 的隨機丟棄機率，使用真實 Opus 和資料通道，檢查弱網提示、五輪跨語言回覆和復原。轉錄和回覆事件由本機測試資料產生。不要在一般瀏覽器、公開介面或正式服務上執行這個測試工具。
+
+### 另備測試語料
+
+朗讀檔依[說明](dialect/README.md)準備各語言的 FLEURS 測試集，設定 FLEURS_AUDIO 指向 eval 目錄。合成短句則使用同頁的 dialogue.py，設定 DIALOGUE_AUDIO 指向該輸出目錄。這些檔案都不會收進網站。
+
+```bash
+RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$FLEURS_AUDIO" node tools/call-test/webrtc.e2e.mjs
+RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$FLEURS_AUDIO" RTC_BARGE_OFFSET=16 node tools/call-test/webrtc.e2e.mjs
+RTC_FIREFOX=1 RTC_BARGE_SAMPLES="$DIALOGUE_AUDIO" RTC_BARGE_DIALOGUE=1 RTC_BARGE_COUNT=40 node tools/call-test/webrtc.e2e.mjs
+```
+
+每個測試以同一音訊時鐘排程麥克風訊號並量測播放元素第一次靜音。按 10 ms 計 RMS，找到第一個超過第 99 百分位值 9% 且在連續九格中有至少六格超過門檻的位置，再取前 80 ms 到後 800 ms。第 99 百分位值縮放為 0.09。開頭若有底噪、低頻爆音或空白，這個能量參考點就可能早於實際人聲。單獨回報早於參考點、沒量到以及 150 ms 內三種情況。分位數只計非負有效樣本，不代表實體揚聲器、耳機、藍牙或服務端取消延遲。
+
+另可在本機準備 [Karol J. Piczak 的 ESC-10](https://github.com/karolpiczak/ESC-50#license) 環境音和 list.txt，每行為原始 WAV 檔名、空格、類別。僅採用該資料集 CC BY 子集，依[原作者標示](https://github.com/karolpiczak/ESC-50/blob/master/LICENSE)取得測試用素材。調整用的 64 段包括全部 sneezing 以及第一折的 dog、rain 和 clock_tick。另取第五折其餘九種聲音做獨立檢查。每輪額外有四段程式產生的非語音測試訊號。
+
+```bash
+RTC_FIREFOX=1 RTC_BARGE_COUNT=0 RTC_BARGE_SAMPLES="$ESC10" RTC_BARGE_NOISE="$ESC10" node tools/call-test/webrtc.e2e.mjs
+```
+
+環境音分開統計暫時靜音、送出分段及文字辨識前取消播放。測試結束後送入固定清理事件，沒有請雲端辨識音訊。錄音環境、高噪音下的判定和真實對話誤搶話率還需個別驗證。

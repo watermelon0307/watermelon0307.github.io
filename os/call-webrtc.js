@@ -265,11 +265,11 @@
       const row=this.capture;
       if(!row?.local||row.stopped||row.final)return;
       if(row.ducked&&!["feedback","noise","other","background"].includes(this.liveKind)) {
-        if(meter.voiced>=240&&meter.confirmed)this.takeFloor(row);
+        if(meter.voiced>=420&&meter.confirmed)this.takeFloor(row);
         // If the first few scores rise while we wait for confirmation,
         // avoid unmuting a sliver of the answer in the middle of a word.
-        else if(this.dip&&!meter.confirmed&&(action==="commit"||
-          meter.age>=300&&(meter.quiet>=100||(meter.quietGate?.score??.5)<.32)||meter.age>=620))
+        else if(this.dip&&(action==="commit"||
+          meter.age>=300&&(meter.quiet>=100||(meter.quietGate?.score??.5)<.32)||meter.age>=1000))
           this.restoreFloor(row,true);
       }
       if(!["drop","commit","split"].includes(action))return;

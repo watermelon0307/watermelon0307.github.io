@@ -86,14 +86,16 @@ assert.equal(playing(),"start");
 for(let i=0;i<4;i++)playing();
 assert.equal(overlap.confirmed,false);
 gate.score=.995;
-for(let i=0;i<5;i++)playing();
+for(let i=0;i<11;i++)playing();
 assert.equal(overlap.confirmed,false);
 playing();
 assert.equal(overlap.confirmed,true);
 overlap.reset();
 assert.equal(overlap.confirmed,false);
 gate.score=null;
-for(let i=0;i<25;i++)playing();
+for(let i=0;i<41;i++)playing();
+assert.equal(overlap.confirmed,false);
+for(let i=0;i<3;i++)playing();
 assert.equal(overlap.confirmed,true);
 console.log("✓ Provisional silence, sustained confirmation, reset and acoustic-only fallback");
 

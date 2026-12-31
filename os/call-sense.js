@@ -251,7 +251,7 @@
       this.periodic=((this.periodic<<1)|Number(pitched))&15;
       // Reject steady tones, very short clicks and broadband noise.
       if(!voiced||![7,11,13,15].includes(this.shape))return 0;
-      if(probability!=null&&probability<.68)return 0;
+      if(probability!=null&&probability<.42)return 0;
       const p=this.periodic;
       if(!p||!(p&(p-1))&&probability==null)return 0;
       const ms=this.shape&8?80:60;

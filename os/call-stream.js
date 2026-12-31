@@ -125,19 +125,20 @@
     constructor() {
       const Detector=window.WarmthVoiceSense?.QuietGate;
       this.quietGate=Detector&&new Detector();
-      this.floor=.0024;this.reset();
+      this.floor=.0024;this.preRoll=new Float32Array(10);this.reset();
     }
     reset() {
       this.on=false;this.burst=this.age=this.quiet=this.voiced=this.since=0;
       this.spread=0;this.peak=0;
       this.scored=this.strong=this.likely=this.sustained=0;
+      this.preRoll.fill(0);this.next=0;
     }
     // Silero can assign even a sneeze a high score for one or two
     // frames. Before a transcript, require sustained evidence to *cancel*
     // an answer. An acoustic duck can still happen on the first burst.
     get confirmed(){
-      return this.strong>=6||this.likely>=18||this.sustained>=30||
-        !this.scored&&this.voiced>=480;
+      return this.strong>=12||this.likely>=22||this.sustained>=32||
+        !this.scored&&this.voiced>=860;
     }
     support(confidence) {
       if(confidence==null)return;
@@ -145,6 +146,30 @@
       if(confidence>=.985)this.strong++;
       if(confidence>=.90)this.likely++;
       if(confidence>=.56)this.sustained++;
+    }
+    // A 32 ms score arrives on a different clock from 20 ms PCM.
+    // Keep 200 ms of levels, not audio. A brief gap inside a short
+    // syllable must not erase its onset before a positive score arrives.
+    shortStart(rms,playing,confidence) {
+      const levels=this.preRoll;
+      levels[this.next]=playing?rms:0;
+      this.next=(this.next+1)%levels.length;
+      if(!playing||confidence==null||confidence<.72)return false;
+      let peak=0,low=1,count=0,age=0,quiet=0,gap=0;
+      for(let i=1;i<=levels.length;i++) {
+        const v=levels[(this.next+levels.length-i)%levels.length];
+        if(!v) {
+          if(!count)quiet+=20;
+          if(++gap>2)break;
+          continue;
+        }
+        gap=0;count++;peak=Math.max(peak,v);low=Math.min(low,v);age=i*20;
+      }
+      if(count<5||low>.84*peak)return false;
+      this.age=age;this.quiet=quiet;this.peak=peak;
+      this.spread=1-low/peak;
+      this.voiced=Math.min(age-quiet,count*20+40);
+      return true;
     }
     push(audio,rate,opts) {
       let sum=0,peak=0,cross=0;
@@ -163,7 +188,7 @@
       const soft=this.quietGate?.push(audio,rate,rms,this.on,opts.playing,opts.prefs?.nonverbal!==false,opts.capture,opts.prefs,opts.sense);
       const confidence=this.quietGate?.score;
       const provisional=confidence==null&&!this.on&&opts.playing;
-      const startScore=opts.playing?.94:.52;
+      const startScore=opts.playing?.9:.52;
       const possible=confidence!=null?confidence>=(this.on?.12:startScore):
         !provisional||(!this.quietGate?.pending&&zc<3000);
       const quietStart=opts.playing&&confidence>=.94&&rms>=Math.max(.0018,this.floor*1.8);
@@ -175,13 +200,13 @@
       if (!this.on) {
         this.burst=voiced?Math.min(100,this.burst+20):Math.max(0,this.burst-40);
         const needed=opts.playing&&confidence>=.95?40:60;
-        if (this.burst<needed||!possible) {
+        const short=this.shortStart(voiced?rms:0,opts.playing,confidence);
+        if (!short&&(this.burst<needed||!possible)) {
           if((!this.burst||!possible)&&this.since>6000) {this.reset();return "clear";}
           return "";
         }
-        this.on=true;this.age=this.voiced=this.burst;
-        this.support(confidence);
-        this.peak=rms;
+        this.on=true;this.support(confidence);
+        if(!short){this.peak=rms;this.age=this.voiced=this.burst;}
         return "start";
       }
       this.age+=20;
@@ -189,7 +214,12 @@
         this.voiced+=20;this.quiet=0;this.support(confidence);
         this.spread=Math.max(this.spread,Math.abs(this.peak-rms)/Math.max(.0001,this.peak,rms));
         this.peak=Math.max(this.peak,rms);
-      } else this.quiet+=20;
+      } else {
+        this.quiet+=20;
+        // A pair of brief noises within the same pending transcript
+        // should not accumulate into one confident interruption.
+        if(this.quiet===140)this.strong=this.likely=this.sustained=0;
+      }
       // Long narration is split for ASR. The continuation flag reserves
       // the floor and the clauses are merged into a single user turn.
       if(this.age>=24000) return "split";
