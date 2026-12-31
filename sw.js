@@ -756,7 +756,7 @@ const CALL_COPIES = [
   ["os/call-turn-worker.mjs",4221,"6b3d6320ad5380afa6771d61ea47358e761f6ffb9de61ce1f91fbdf1a9f87a5e"],
   ["os/call-panel.js",73327,"4ca112aa4e91ba6ec3ce145a5ca175b8cd7d17e18cc09107eea1e12446e30c54"],
   ["os/call-singing.js",24551,"c261d2970da1fc65e2ee8dcc9d77ef9fca652e000f83998c9f50a24f5a0f3929"],
-  ["os/call-score.js",19367,"ef146fbb462a8811a3583c4f63c6d09a41071e76d3a7a5879693598ae3b18269"],
+  ["os/call-score.js",19594,"bf11dedc58575beb43df425f4c83054232337f002725cc9d172432ca943b254e"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],

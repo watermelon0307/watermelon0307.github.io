@@ -135,7 +135,7 @@ export async function exercise(p,shot) {
   assert.equal(await apply.isDisabled(),true);
   const method=sheet.locator("#wd-lang");
   await method.selectOption("yue");
-  await field.fill("星光 音樂 唔 ngo5");
+  await field.fill("月光下聽音樂");
   await until(()=>document.querySelectorAll(".wd-parts label").length===6);
   assert.ok((await sheet.innerText()).includes("gwong1"));
   assert.equal(await sheet.locator('[aria-label*="樂的讀音"]').inputValue(),"ngok6");
@@ -147,6 +147,7 @@ export async function exercise(p,shot) {
   await field.fill("lí hó · Tâi-uân");
   await until(()=>document.querySelectorAll(".wd-parts label").length===4);
   await rights.check();
+  await shot(p,"song-nan");
   await method.selectOption("zh");
   assert.ok(await apply.isDisabled());
   await field.fill("星光 音樂 そら 밤 ai");

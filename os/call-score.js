@@ -6,7 +6,7 @@
 (() => {
   const rate=24000, tau=2*Math.PI, limit=(x,min,max)=>Math.max(min,Math.min(x,max));
   const frequency=n=>440*Math.pow(2,(n-69)/12);
-  const fade=t=>Math.sin(limit(t,0,1)*Math.PI*.5)**2;
+  const fade=t=>t<=0?0:t>=1?1:Math.sin(t*Math.PI*.5)**2;
   function random(seed) {
     let state=(seed>>>0)||721;
     return ()=>{
@@ -185,6 +185,19 @@
     const peak=core.length===3?1:core[0]==="i"||core[0]==="u"?core.length-1:0;
     return {onset,vowel:core[peak],lead:glide||core.slice(0,peak),end:core.slice(peak+1),tail};
   }
+  function partials(s,c,tract,open,entry,exit,fromLead,toEnd){
+    let prev=0,current=s,harmonic=0;
+    // sin(k*t) = 2*cos(t)*sin((k-1)*t) - sin((k-2)*t)
+    for(let h=2;h<=tract.count;h++) {
+      const next=c*current-prev;
+      let change=tract.change[h];
+      if(fromLead)change+=fromLead*(entry.change[h]-change);
+      if(toEnd)change+=toEnd*(exit.change[h]-change);
+      harmonic+=next*(tract.closed[h]+open*change);
+      prev=current;current=next;
+    }
+    return harmonic;
+  }
   function voice(mix,part,channel,p,seed) {
     let phase=0,lastPitch=0,noise=0,airLow=0,lastEnd=-1;
     const rand=random(seed^((channel+2)*91));
@@ -218,7 +231,8 @@
       const attack=(fricative||plosive) ? .005 : legato?.016:.037;
       const gain=(pad?.21:channel?.31:.47)*n.vel/100;
       const motion=rand()*tau;
-      for(let i=a;i<b;i++) {
+      // Give both hot loops a chance to tier up even for a single short phrase.
+      const atSample=i=> {
         const t=(i-a)/rate,x=t/n.dur;
         const envelope=fade(t/(pad?.009:attack))*fade((b-i)/rate/(pad?.045:.029));
         let f=target,body;
@@ -235,16 +249,7 @@
             fade(t/(legato?.052:.105))*fade((1-x)*5);
           const fromLead=entry?1-fade((t-edge)/Math.min(.11,n.dur*.32)):0;
           const toEnd=exit?fade((x-.57)*3.6):0;
-          let prev=0,current=s,harmonic=0;
-          // sin(k*t) = 2*cos(t)*sin((k-1)*t) - sin((k-2)*t)
-          for(let h=2;h<=tract.count;h++) {
-            const next=c*current-prev;
-            let change=tract.change[h];
-            if(fromLead)change+=fromLead*(entry.change[h]-change);
-            if(toEnd)change+=toEnd*(exit.change[h]-change);
-            harmonic+=next*(tract.closed[h]+open*change);
-            prev=current;current=next;
-          }
+          const harmonic=partials(s,c,tract,open,entry,exit,fromLead,toEnd);
           const white=2*rand()-1;
           noise+=.39*(white-noise);
           airLow+=.18*(noise-airLow);
@@ -271,7 +276,8 @@
           }
         }
         mix[i]+=envelope*gain*body;
-      }
+      };
+      for(let i=a;i<b;i++)atSample(i);
       lastPitch=target;
     }
   }

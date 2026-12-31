@@ -130,4 +130,23 @@ RTC_FIREFOX=1 RTC_STALL_RECOVERY=1 RTC_SOAK_MINUTES=120 node tools/call-test/web
 
 長測用兩個本機 WebRTC 端點傳送 Opus 音訊。輸入為合成訊號，轉錄與回覆採用固定事件，會測插話、換線、晚到的權限和通話清理。五語公開朗讀與實際裝置辨識另見[語料、重現步驟及限制](../tools/call-vad/dialect/README.md)。測試結果不代表雲端延遲、實際串流字幕速度、所有口音準確度或真人通話容量。
 
+### 測量本機演唱的等待時間
+
+[合成測試](../tools/call-vad/measure-song.mjs)會建立新的 Worker，從啟動算到收到四小節的結果，包含編曲、濾波與音檔編碼，不含播放、網路和角色說話時間。可選擇一份可信的舊版 `os/call-score.js` 互相比較。每輪交替順序，同一瀏覽器內的所有輸出 WAV 必須通過 SHA-256 比對。
+
+```bash
+node tools/call-vad/measure-song.mjs
+# 比較可信的本機舊檔
+CHECK_FIREFOX=1 node tools/call-vad/measure-song.mjs /path/to/previous-score.js
+CHECK_WEBKIT=1 node tools/call-vad/measure-song.mjs /path/to/previous-score.js
+```
+
+以下是 2026-12-31 在同一台 Linux 開發機上的實驗。固定種子與音符，每個版本、每個情境跑 11 次，取中位數。機器同時跑其他測試，所以只適合比較各列內前後的變化。
+
+| 瀏覽器 | 單人哼唱（毫秒） | 逐音配詞、和聲、伴奏與混音（毫秒） |
+| --- | ---: | ---: |
+| Chromium 156 | 272 → 203 | 946 → 588 |
+| Firefox 153 | 318 → 194 | 569 → 476 |
+| WebKit 26.5 | 439 → 295 | 1,231 → 708 |
+
 官方介面參考：[OpenAI Realtime 對話](https://developers.openai.com/api/docs/guides/realtime-conversations/) · [即時轉錄](https://developers.openai.com/api/docs/guides/realtime-transcription/) · [ElevenLabs Scribe](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) · [音色及模型來源](../THIRD_PARTY_NOTICES.md)。
