@@ -25,11 +25,18 @@
           if (this.closed||!this.on||this.epoch!==data.epoch) return;
           // Don't flush seconds of old speech after a suspended tab wakes up.
           if(ac.currentTime-data.end>.38) return;
+          if(data.confidence!=null) {
+            const s=this.sensor;
+            if(s&&s.ticket===data.ticket&&Number.isSafeInteger(data.seq)&&s.seq===data.seq&&s.end===data.end&&
+              ac.currentTime-data.end<.06&&Number.isFinite(data.confidence))
+              this.onConfidence?.(data.confidence);
+            return;
+          }
           if(this.sensor) {
             const s=this.sensor;
             if(data.ticket===s.ticket) {
               s.confirmed=true;
-              s.score=data.score;
+              s.score=data.score;s.seq=data.seq;s.end=data.end;
               if(data.stalled)this.fallback();
               else if(s.frames<50&&Number.isFinite(s.score)&&++s.frames===50)this.delay=0;
             } else if(s.confirmed||performance.now()-s.start>700) this.fallback();
@@ -73,7 +80,7 @@
         try {
           this.sensor={ticket,worker,epoch,start:performance.now(),score:null,frames:0};
           worker.postMessage({epoch,port:port1},[port1]);
-          port.postMessage({epoch:this.epoch,ticket,port:port2},[port2]);
+          port.postMessage({epoch:this.epoch,ticket,port:port2,early:!!this.onConfidence},[port2]);
         } catch {
           port1.close();port2.close();this.fallback(true);return;
         }

@@ -226,12 +226,12 @@
       }
     }
   }
-  // Reversible overlap detection. Keep two short bit masks, never
+  // Reversible overlap detection. Keep short scalar bit masks, never
   // a microphone frame. This may lower playback while the worker catches
   // up. It cannot commit audio, change the turn or cancel a response.
   class Overlap {
     constructor(){this.reset();}
-    reset(){this.shape=this.periodic=this.lock=0;}
+    reset(){this.shape=this.periodic=this.broad=this.lock=0;}
     push(samples,rate,probability=null,minimum=.004) {
       if(this.lock>0){this.lock--;return 0;}
       const n=samples.length,scale=samples.BYTES_PER_ELEMENT===2?1/32768:1;
@@ -249,12 +249,22 @@
       this.shape=((this.shape<<1)|Number(voiced))&15;
       const pitched=voiced&&frame(samples,rate).voice;
       this.periodic=((this.periodic<<1)|Number(pitched))&15;
-      // Reject steady tones, very short clicks and broadband noise.
-      if(!voiced||![7,11,13,15].includes(this.shape))return 0;
-      if(probability!=null&&probability<.42)return 0;
-      const p=this.periodic;
-      if(!p||!(p&(p-1))&&probability==null)return 0;
-      const ms=this.shape&8?80:60;
+      // Leading consonants can be unpitched and have much more high
+      // frequency energy. Require a full 80 ms and a neural speech cue.
+      const possible=rms>=minimum*.5&&hz>=50&&hz<7100&&crest>1.55&&crest<6.2;
+      this.broad=((this.broad<<1)|Number(possible))&15;
+      return this.offer(probability);
+    }
+    // A score may arrive before the next microphone frame. Reconsider
+    // only the most recent shape, without advancing the speech clock.
+    offer(probability) {
+      if(this.lock||probability!=null&&probability<.42)return 0;
+      const p=this.periodic, two=p&(p-1);
+      const leading=probability>=.68&&this.broad===15;
+      const vowels=probability!=null&&(p&1)&&two;
+      const burst=p&&[7,11,13,15].includes(this.shape)&&(probability!=null||two);
+      if(!leading&&!vowels&&!burst)return 0;
+      const ms=leading||this.shape&8?80:vowels&&(p&3)===3?40:60;
       this.reset();
       // At most one temporary duck in 800 ms of ambiguous sound.
       this.lock=40;
@@ -291,6 +301,7 @@
       this.cue=0;
       if(playing){
         if(!active)this.cue=this.overlap.push(samples,rate,this.pending?0:this.score,Math.max(.004,this.floor*2));
+        else this.overlap.reset();
         return false;
       }
       this.overlap.reset();

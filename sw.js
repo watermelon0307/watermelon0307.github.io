@@ -758,10 +758,10 @@ const CALL_COPIES = [
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",21350,"4ce666039f43311ac7f3c78c35f2d2f70deeb0fbd5579ba7b48958bb7f4b5532"],
   ["os/call-rhythm.js",11917,"4fdaf94c1594ad54c214a5e2f71c24e5103ce150f6440acd936817f92d98de7b"],
-  ["os/call-sense.js",40880,"c8c1c8d0a208c44e937dc88e675bfe60c02cccbf942629f88bf58100f4eabcae"],
+  ["os/call-sense.js",41517,"1dc1bdd24562f381e7214c978b80f32ad66c23a86034e04fd42067bb7ef4da0c"],
   ["os/call-language.js",41124,"17a1f595e30f141971ea7dbc5e30476458c6f76eec5bcd99c1bf0c028c35ebed"],
-  ["os/call-stream.js",15795,"c3e63ae7ba21f7a846c8a5bc741bd02ab31f0a45295c28977b6f5fbb1b52b8af"],
-  ["os/call-capture.js",5454,"9dd502c2a306a8bfde4955c8f6673e2048d77d69111e18628a0610af3ebb90e7"],
+  ["os/call-stream.js",16194,"da24bd614c5efacdb3e592c18f39e79ac56a9b42f3351c3f510defaaf82aee09"],
+  ["os/call-capture.js",5921,"7396df87fa7e1b467dc022ff2e3dab898bbfc7c2bee56a740eaf4193ce630661"],
   ["os/call-vad-worker.js",8607,"fa00eacfe5d38e8cf65f1224bc58ffbf5146c15cd48852f7e5d9075eba445b69"],
   ["os/call-vad.wasm",490894,"021f40d72385bfe2e2ad978a992f29413b6108366eec2987f778e3601aa37169"],
   ["os/call-yue.wasm",129010,"d70ed8ccd770c0ae4016264d10da64023d0efaa4f1f26f835ff42ae9adf4a557"],
@@ -772,8 +772,8 @@ const CALL_COPIES = [
   ["vendor/ort/ort-wasm-simd-threaded.mjs",24738,"30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"],
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
-  ["os/call-scribe.js",9939,"e58d98e7d0941b731c5c2d7da43403322b3df63266b7e98ca35d180986d7f32b"],
-  ["os/call-webrtc.js",64783,"0500687db478a6b957c080f35864f08a2d145e433ed2ef3d5984e1c495902781"]
+  ["os/call-scribe.js",10184,"85f824d5d75e3cb902d34e25d0f3de66d14ee5857d929367f5ced40b2191c201"],
+  ["os/call-webrtc.js",65095,"230161b4dd74684bd7025af75eab7db9bb9994c6c39bc07def7ce50e8622a259"]
 ]; // call copies
 const STARTUP_VERSION = "2026-12-31-v11052-voice";
 const STARTUP_COPIES = [

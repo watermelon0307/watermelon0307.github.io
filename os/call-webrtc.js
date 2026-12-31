@@ -233,6 +233,11 @@
     }
     async setupCapture(stream) {
       this.tap=new WarmthVoiceLink.Capture(this.ac,(block,rate)=>this.audioFrame(block,rate),code=>this.fail(code));
+      if(!this.socket)this.tap.onConfidence=score=>{
+        if(this.closed||!this.connected||this.muted||this.recover||this.switching||
+           this.userSpeaking||this.endpoint.on||!(this.playing||this.music?.active()))return;
+        this.anticipate(this.endpoint.quietGate?.overlap.offer(score));
+      };
       await this.tap.prepare();
       if(!this.closed)this.tap.attach(stream);
     }

@@ -240,6 +240,16 @@ for(const rate of [16000,44100,48000]){
   for(let i=0;i<40;i++)assert.equal(cue.push(harmonic,rate),0);
   cue.reset();
   assert.equal(cue.push(harmonic,rate),0);
+  assert.equal(cue.offer(.99),0,"one isolated spike");
+  assert.equal(cue.push(harmonic,rate,.05),0);
+  assert.equal(cue.offer(.52),40,"a rising score can use the last two pitched frames");
+  assert.equal(cue.offer(.8),0,"a score cannot advance the lock");
+  cue.reset();
+  const hz=Math.min(5100,rate/2-1000);
+  const hiss=make(t=>.02*Math.sin(hz*t)+.02*Math.sin((hz-650)*t));
+  for(let i=0;i<5;i++)assert.equal(cue.push(hiss,rate,.03),0);
+  assert.equal(cue.offer(.42),0);
+  assert.equal(cue.offer(.78),80,"unvoiced leads need a stronger speech score");
   const gate=new V.QuietGate();
   for(let i=0;i<6;i++){
     gate.push(harmonic,rate,.06,i>2,true,false);

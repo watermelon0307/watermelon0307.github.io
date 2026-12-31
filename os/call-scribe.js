@@ -54,6 +54,11 @@
         mic.onended=mic.onmute=()=>this.fail("audio-capture");
         this.timer=setTimeout(()=>this.fail("cloud-network"),12000);
         this.capture=new WarmthVoiceLink.Capture(this.ac,(frame,rate)=>this.frame(frame,rate),()=>this.fail("audio-capture"));
+        this.capture.onConfidence=score=>{
+          if(!this.ready||this.closed||this.meter.on||!this.opts.playing?.())return;
+          const ms=this.meter.quietGate?.overlap.offer(score);
+          if(ms)this.opts.onOverlap?.(ms);
+        };
         await this.capture.prepare();
         if(this.closed)return;
         this.capture.attach(stream);

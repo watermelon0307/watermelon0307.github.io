@@ -9,7 +9,7 @@ class WarmthCapture extends AudioWorkletProcessor {
       if(typeof data==="object") {
         if(!this.block || data.epoch!==this.epoch) {data.port?.close();return;}
         this.drop();
-        if(data.port) this.bind(data.port,data.ticket);
+        if(data.port) this.bind(data.port,data.ticket,data.early);
         return;
       }
       this.drop();
@@ -22,14 +22,22 @@ class WarmthCapture extends AudioWorkletProcessor {
     if(this.link){this.link.onmessage=null;this.link.close();}
     this.link=null;this.score=null;
   }
-  bind(port,ticket) {
+  bind(port,ticket,early) {
     this.link=port;this.ticket=ticket;
     this.seq=this.at=this.outstanding=this.last=0;
     port.onmessage=({data})=>{
       if(this.link!==port)return;
       this.outstanding--;
       this.last=data.seq;
-      if(Number.isFinite(data.score)){this.score=data.score;this.at=data.seq;}
+      if(Number.isFinite(data.score)){
+        const score=data.score,prior=this.score??0;
+        this.score=score;this.at=data.seq;
+        // A rising score belongs to the last PCM block, never a new
+        // one. The page can lower playback before the next 20 ms tick.
+        if(early&&this.seq===data.seq&&
+           ((prior<.42&&score>=.42)||(prior<.68&&score>=.68)))
+          this.port.postMessage({confidence:score,epoch:this.epoch,ticket,seq:this.seq,end:this.end});
+      }
     };
   }
   // Do not run inference on the rendering thread or wait for an answer.
@@ -41,6 +49,7 @@ class WarmthCapture extends AudioWorkletProcessor {
       catch {this.drop();return;}
     }
     packet.ticket=this.ticket;
+    packet.seq=seq;this.end=packet.end;
     packet.score=seq-this.at<=6?this.score:null;
     packet.stalled=seq-this.last>25;
   }
