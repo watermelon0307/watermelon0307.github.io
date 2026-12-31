@@ -42,6 +42,15 @@ try {
       const call={stream:!!stream,aborted:false,canceled:false,ended:false,at:performance.now()}
       calls.push(call)
       init.signal.addEventListener('abort',()=>{call.aborted=true},{once:true})
+      if(window.slowPreview){
+        const body=new ReadableStream({
+          start(ctl){call.ctl=ctl;ctl.enqueue(silence(3))},
+          pull(){call.draining=true},
+          cancel(){call.canceled=true}
+        },{highWaterMark:0})
+        const res=new Response(body,{headers:{'content-type':'audio/mpeg'}})
+        return window.slowPreview==='late'?new Promise(r=>call.release=()=>r(res)):Promise.resolve(res)
+      }
       if(!stream){
         call.ended=true
         return Promise.resolve(new Response(silence(40),{headers:{'content-type':'audio/mpeg'}}))
@@ -140,6 +149,30 @@ try {
   assert.equal((await history()).at(-1).stream,false)
   await f.evaluate(()=>YWVoicePick.stop())
   console.log('✓ full file supported without MediaSource')
+  // Simulate the local API delivering a complete-file Response whose
+  // stream remains live after the request signal has been cancelled.
+  const cancelled=[]
+  for(const mode of ['draining','late'])for(const picker of [true,false]){
+    await page.evaluate(mode=>{window.slowPreview=mode},mode)
+    const initial=await f.evaluate(()=>audios.length)
+    const tries=(await history()).length
+    if(picker)await f.evaluate(()=>YWVoicePick.say('pending','換一段',{provider:'fish',voiceId:'local-fixture'},{keys:{fish:true}}))
+    else await listen.click()
+    await page.waitForFunction(({mode,tries})=>{
+      const call=calls.at(-1)
+      return calls.length===tries+1 && !!(mode==='late'?call.release:call.draining)
+    },{mode,tries},{timeout:3500})
+    if(picker)await f.evaluate(()=>YWVoicePick.stop())
+    else {await listen.click();await idle()}
+    if(mode==='late')await page.evaluate(()=>calls.at(-1).release())
+    await page.waitForTimeout(100)
+    const calls=await history(), last=calls.at(-1)
+    cancelled.push({drained:last.canceled,signal:last.aborted,requests:calls.length-tries,players:(await f.evaluate(()=>audios.length))-initial})
+    await page.evaluate(()=>{const x=window.calls.at(-1);if(!x.canceled)x.ctl.close()})
+  }
+  console.log('Cancelled library and picker previews',cancelled)
+  assert.deepEqual(cancelled,Array(4).fill({drained:true,signal:true,requests:1,players:0}))
+  await page.evaluate(()=>{window.slowPreview=false})
   // A reset while a media decoder is still opening can deadlock WebKit.
   // Exercise both event orders without relying on media hardware timing.
   const decisions=await f.evaluate(async()=>{

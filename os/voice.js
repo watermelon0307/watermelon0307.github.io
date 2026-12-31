@@ -745,9 +745,12 @@
       return playBlob(me,blob);
     }
     TOP.fetch('/api/tts', { method: 'POST', signal: me.controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (res) {
-      if (playing !== me) return null;
+      if (playing !== me) {
+        res?.body?.cancel?.().catch(() => {});
+        return null;
+      }
       if (res.status === 200) {
-        if (!body.stream) return res.blob();
+        if (!body.stream) return stream?.readClip ? stream.readClip(res,me.controller.signal) : res.blob();
         return stream.preview(me,res,{
           current:()=>playing===me, started:paintPlay, fallback:playFile, stop:stopPlay, error:toast
         });

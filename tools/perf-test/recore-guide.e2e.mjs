@@ -36,9 +36,9 @@ try {
   assert.equal(ids.length,24)
   assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
   assert.deepEqual(await checked(),['folders','tasks'])
-  assert.equal(await el('.sheet').count(),32)
+  assert.equal(await el('.sheet').count(),33)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:32},(_,i)=>String(i+1).padStart(2,'0')+' / 32'))
+    Array.from({length:33},(_,i)=>String(i+1).padStart(2,'0')+' / 33'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -386,7 +386,9 @@ try {
     }
   }
 
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices'])
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak'])
+  assert.match(await el('#speak').innerText(),/自動播放語音[\s\S]+取消排隊[\s\S]+停止生成[\s\S]+雲端語音/)
+  assert.equal(await el('#speak .guide li').count(),3)
   assert.match(await el('#timeline').innerText(),/僅自己[\s\S]+另存[\s\S]+已取消[\s\S]+本機儲存空間/)
   assert.equal(await el('#timeline .guide li').count(),3)
   const room=await el('#chat-cost .bar b').allTextContents()

@@ -123,8 +123,15 @@
       var cnt = st.count();
       cnt.onsuccess = function () {
         var extra = cnt.result - MAX_CLIPS; if (extra <= 0) return;
-        var cur = st.index('at').openCursor();
-        cur.onsuccess = function () { var c = cur.result; if (!c || extra-- <= 0) return; c.delete(); c.continue(); };
+        // A value cursor would transfer up to 4 MiB per clip just to
+        // discard it. Stay in this transaction and read only the keys.
+        var cur = st.index('at').openKeyCursor();
+        cur.onsuccess = function () {
+          var c = cur.result;
+          if (!c) return;
+          st.delete(c.primaryKey);
+          if (--extra > 0) c.continue();
+        };
       };
     } catch (_) { /* 儲存失敗不會中斷播放 */ }
     finally { if (writing.get(rec.k) === rec) writing.delete(rec.k); }
@@ -147,8 +154,19 @@
   }
   /** 長度也記一份在 localStorage（畫面上顯示秒數用，不用每次開資料庫） */
   var DUR_KEY = 'warmth.voice.dur';
-  var durs = (function () { try { return JSON.parse(localStorage.getItem(DUR_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+  var durs = (function () {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DUR_KEY) || '{}');
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+        for (const key of Object.keys(saved))
+          if (!Number.isSafeInteger(saved[key]) || saved[key] < 1) delete saved[key];
+        return saved;
+      }
+    } catch (_) { /* Durations can be measured again. */ }
+    return {};
+  })();
   function saveDur(k, s) {
+    if (durs[k] === s) return;
     durs[k] = s;
     var ks = Object.keys(durs); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach(function (x) { delete durs[x]; });
     try { localStorage.setItem(DUR_KEY, JSON.stringify(durs)); } catch (e) { /* 略過 */ }
@@ -170,7 +188,19 @@
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else if (W.toast) W.toast(t); }
     function thread(who) { return (inst.state.threads && inst.state.threads[who]) || []; }
     function chOf(who) { var L = inst.__live; return L && L.charOf ? L.charOf[who] || null : null; }
-    function plain(m) { return !!m && m.from === 'npc' && !m.type && !m.card && !m.pic && !m.voice && !!String(m.text || '').trim(); }
+    function inProgress(m) {
+      // A local typewriter reveal already has the full message. A model
+      // stream only has an initial checkpoint and a changing preview.
+      var live = m?.sid && inst.__textStreams?.get(m.sid);
+      return !!live && !live.reveal;
+    }
+    function plain(m) {
+      // mapMsg marks hidden, rejected, error and visit records. Recheck
+      // on every playback boundary, including an in-place moderation update.
+      return !!m && m.from === 'npc' && !m.branchBlocked && !m.rejected && !m.streamSpeech?.blocked &&
+        !m.hidden && !m.error && !m.recalled && !m.type && !m.card &&
+        !m.pic && !m.voice && !inProgress(m) && !!String(m.text || '').trim();
+    }
     function voiceCfg(ch) { return (ch && ch.data && ch.data.voice) || { provider: 'browser' }; }
     function voiceKey(ch, config) { return String(ch && ch.id) + '|' + hash(config) + '|'; }
     // Never pin history or put speech text in storage. Invalidate if the app
@@ -200,7 +230,11 @@
       if (old && old.ctl) old.ctl.abort();
       if (aud) {
         aud.onloadedmetadata = aud.onended = aud.onerror = aud.onplaying = null;
-        aud.pause(); aud = null;
+        try {
+          if (url && aud.hasAttribute && window.YWVoiceStream?.release) window.YWVoiceStream.release(aud);
+          else aud.pause();
+        } catch (_) { /* An already detached decoder has no source. */ }
+        aud = null;
       }
       if (url) { URL.revokeObjectURL(url); url = ''; }
     }
@@ -335,7 +369,10 @@
             if (!active()) { cancelBody(r); return; }
             if (!r || r.status !== 200) { cancelBody(r); return fallback(null); }
             if (/\bno-store\b/i.test(r.headers.get('cache-control') || '')) clip = '';
-            if (!stream || !window.YWVoiceStream.streamed(r)) return r.blob().then(fallback);
+            if (!stream || !window.YWVoiceStream.streamed(r)) {
+              const api = window.YWVoiceStream;
+              return (api?.readClip ? api.readClip(r,ctl?.signal) : r.blob()).then(fallback);
+            }
             var complete;
             aud = new Audio();
             window.YWVoiceStream.play(aud, r, {
@@ -392,9 +429,17 @@
     }
     function schedule(m) {
       var id = String(m.id), p = pend.get(id), text = String(m.text || '');
-      if (p && p.text === text && p.stored === m.srv) return;
+      if (inProgress(m)) {
+        if (p && !p.waiting) clearTimeout(p.timer);
+        // Keep just a marker for a *new* live bubble. It is reconsidered
+        // on commit, or removed along with the queue on input / navigation.
+        if (!p?.waiting) pend.set(id,{waiting:inst.__textStreams.get(m.sid).speech || {}});
+        return;
+      }
+      if (p && !p.waiting && p.text === text && p.stored === m.srv) return;
       if (p) clearTimeout(p.timer);
-      if (!plain(m) || recent.has(hash(text))) { pend.delete(id); return; }
+      var speech = p?.waiting || m.streamSpeech;
+      if ((speech && !speech.confirmed) || !plain(m) || recent.has(hash(text))) { pend.delete(id); return; }
       p = { text: text, stored: m.srv };
       pend.set(id, p);
       p.timer = setTimeout(function () {
@@ -495,14 +540,28 @@
       var t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('textarea,input[type="text"],[contenteditable="true"],.xp-mic,[data-mic]')) {
-        if (!cur || cur.auto) stopAll();
+        if (cur && !cur.auto) clearQueue();
+        else stopAll();
       }
     }
     root.addEventListener('input', userBusy, true);
     root.addEventListener('pointerdown', userBusy, true);
     // 換角色、離開聊天室：停
+    // The settings pane may be another document. Do not wait for a chat
+    // render to cancel playback. A newly enabled preference starts at the
+    // current edge, never by speaking messages received while it was off.
+    function onPreference(e) {
+      if (retired || (e.key !== null && e.key !== AUTO_KEY)) return;
+      if (!autoOn()) { pauseQueue(false); return; }
+      if (e.key === AUTO_KEY && visible && inst.state.view === 'chat') {
+        ready = false;
+        watchNew(inst.state.who, thread(inst.state.who));
+      }
+    }
+    window.addEventListener('storage', onPreference);
     W.onOwnerChange?.(function () {
       retired = true;
+      window.removeEventListener('storage', onPreference);
       writing.clear();
       recent.clear();
       marks = new WeakMap();

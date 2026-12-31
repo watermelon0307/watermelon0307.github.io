@@ -9442,7 +9442,10 @@ class LdA {
       } finally {
         try {
           if (i.purpose==="chat") {
-            if (i.signal?.aborted || ywStoppedAttempts.has(r)) result="cancelled";
+            if (i.signal?.aborted || ywStoppedAttempts.has(r)) {
+              result="cancelled";
+              s?.onStopped?.();
+            }
             globalThis.WarmthFluid?.modelCall?.(telemetry,performance.now()-started,first,a,result);
           }
         } catch {}
@@ -31192,8 +31195,13 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       WHERE tr.id=? AND tr.conversation_id=?`,
       ywPrompt?.id ?? null, state.msg?.id ?? null, i.id, I, t.id);
     if (!row || Number(row.active_variant) !== C) return discard();
-    if (ywPrompt && (row.promptContent == null || row.promptContent !== ywPrompt.content ||
-        st(row.promptMeta,{}).recalled)) return discard();
+    // An update from another window can suppress a message without
+    // changing its text. Reuse exactly the visibility check used for prompts.
+    if (ywPrompt) {
+      const source=ywPromptMeta(row.promptMeta);
+      if (!source || source.recalled || row.promptContent == null ||
+          row.promptContent !== ywPrompt.content) return discard();
+    }
     const generation = final || A.ywVisit ? undefined : ywGeneration;
     if (!state.msg) {
       state.msg = Et(e, {conversationId:t.id,sender:i.id,content:text,turnId:I,
@@ -31201,14 +31209,14 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       if (state.msg.deletedAt != null) return discard();
     } else {
       if (row.content == null || row.content !== state.msg.content) return discard();
-      const meta = st(row.meta,{});
-      if (meta.edited || meta.recalled) return discard();
+      const meta = ywPromptMeta(row.meta);
+      if (!meta || meta.edited || meta.recalled) return discard();
       if (checking) return true; // no new text, only validate the saved turn
       state.msg = pa(e,state.msg.id,text,os ? {...meta,os} : undefined,generation);
     }
     return true;
   }
-  let ywMA = null, ywTailOf = null, ywProse = null, ywCut = false, ywPart = false, ywUse = null;
+  let ywMA = null, ywTailOf = null, ywProse = null, ywCut = false, ywPart = false, ywUse = null, completedProse;
   // 這一輪的用量（長按 TA 的回覆看「上下文用量」「快取命中率」）：上下文看最後一次請求，輸出加總
   const ywOnUse = (u) => {
     u && (ywUse = { in: (+u.input || 0) + (+u.cacheRead || 0) + (+u.cacheWrite || 0), out: (ywUse?.out || 0) + (+u.output || 0), cr: +u.cacheRead || 0, cw: +u.cacheWrite || 0, ck: !!u.ck || !!ywUse?.ck });
@@ -31380,7 +31388,8 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
         }
       }, globalThis.WarmthFluid?.policy.lowQuality ? 50 : 40);
       const ywOnAcc = hA.write;
-      let ywFin = null;
+      let ywFin = null, stoppedReading = false;
+      IA.onStopped = () => { stoppedReading = true; ywFin = null; };
       IA.onFinish = (cA) => {
         ywFin = cA;
       };
@@ -31391,7 +31400,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
         console.warn(`[chat] 回覆沒寫完（長度上限），接著寫完（第 ${ywK + 1} 次）`);
         ywFin = null;
         const ywF = ywContFeed(rA, !/\n\s*$/.test(rA), ywOnAcc);
-        await transport.stream({ system: E, context: x, messages: [...m, { role: "assistant", content: rA }, { role: "user", content: ywContNote(ywContTail(rA)) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywF.push, { onFinish: (cA) => {
+        await transport.stream({ system: E, context: x, messages: [...m, { role: "assistant", content: rA }, { role: "user", content: ywContNote(ywContTail(rA)) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywF.push, { onStopped: IA.onStopped, onFinish: (cA) => {
           ywFin = cA;
         } });
         ywF.end(), rA += ywF.text();
@@ -31401,6 +31410,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       if (permit && !permit.current()) return nA;
       const V = proseText(rA,true), EA = t.type === "direct" && Y.innerVoice ? q3(rA) : null;
       if (hA.discarded || (V && !writeProse(hA,V,true,EA))) return nA;
+      if (V && !ywCut && !stoppedReading) completedProse = hA.msg?.id;
       if (proseBase && !V) {
         // A continuation consisting only of the repeated tail needs a fresh
         // retry action. Skip old actions and memory extraction in this case.
@@ -31459,7 +31469,10 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
   } finally {
     reader?.close();
     ywHud?.update(ywHudFailed || gate && !gate.live() ? "error" : "completed");
-    A.ywVisit || e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, generation: ywGeneration, on: false });
+    // A stopped, stale or failed turn can also have a saved checkpoint.
+    // Only authorize automatic playback of a confirmed final message.
+    A.ywVisit || e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, generation: ywGeneration, on: false,
+      completedProse: ywHudFailed ? undefined : completedProse, discarded: !!ywProse?.discarded });
   }
   if (gate && !gate.owns()) return nA;
   ywUse && !A.ywVisit && ywUseSave(e, nA, i.id, ywUse, f);

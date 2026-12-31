@@ -137,7 +137,11 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
     function paintIdn() { rowText(sc.querySelector('[data-wos="identity"] .rs'), idnSub()); }
     paintIdn();
     try { var Yw = idnApi(); if (Yw && Yw.on) W.bindHost(()=>Yw.on(paintIdn)); } catch (er) { /* 略過 */ }
-    window.addEventListener('storage', function (e) { if (e.key === 'yw.idn') paintIdn(); });
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'yw.idn') paintIdn();
+      if (e.key === null || e.key === 'warmth.voice.autoplay')
+        rowText(sc.querySelector('[data-wos="vautoplay"] .rs'), vautoSub());
+    });
     function refreshSettingsRows() {
       paintIdn();
       for (const [name, sub] of [['vautoplay', vautoSub], ['trans', transSub], ['sticky', stickySub], ['screenlock', lockSub]]) {
@@ -175,8 +179,17 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
       if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'sticky') { if (window.WarmthSticky) window.WarmthSticky.choose(function () { var sEl = b.querySelector('.rs'); if (sEl) sEl.textContent = stickySub(); }); return; }
       if (id === 'vautoplay') {   // 聊天室自動播放語音（os/chat-voice.js 讀 warmth.voice.autoplay）
-        var von = !vautoOn();
-        try { if (von) localStorage.setItem('warmth.voice.autoplay', '1'); else localStorage.removeItem('warmth.voice.autoplay'); } catch (er) { /* 存不了就不換 */ }
+        var von, saved = false;
+        try {
+          var key = 'warmth.voice.autoplay';
+          von = localStorage.getItem(key) !== '1';
+          if (von) localStorage.setItem(key, '1'); else localStorage.removeItem(key);
+          saved = (localStorage.getItem(key) === '1') === von;
+        } catch (er) { /* Keep the last known label if storage is unavailable. */ }
+        if (!saved) {
+          W.toast(T('looks.lookStorage', '本機儲存失敗，請檢查可用空間及權限。'));
+          return;
+        }
         try { var U = window.top.YWAudioUnlock; if (U) U(); } catch (er) { /* 略過 */ }
         var vEl = b.querySelector('.rs'); if (vEl) vEl.textContent = vautoSub();
         W.toast(von ? T('set.vauto.toast.on', '已開啟自動播放語音') : T('set.vauto.toast.off', '已關閉自動播放語音'));

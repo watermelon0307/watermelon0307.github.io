@@ -32,6 +32,41 @@
     audio.addEventListener('emptied', clear);
     timer = setTimeout(reset, 1500);
   }
+  // A local API response can already be in this document while its body
+  // is still being produced in the parent. Abort the reader explicitly.
+  // An idle deadline measures time since the last non-empty packet, not
+  // the total length of an utterance. No second synthesis is requested.
+  async function readClip(response, signal) {
+    if (!response.body?.getReader || !signal) return response.blob();
+    const reader = response.body.getReader(), chunks = [];
+    let timer, expired = false, deadline = performance.now() + 30000;
+    const cancel = () => { reader.cancel().catch(() => {}); };
+    function check() {
+      const left = deadline - performance.now();
+      if (left > 0) timer = setTimeout(check,left);
+      else { expired = true; cancel(); }
+    }
+    signal.addEventListener('abort',cancel,{once:true});
+    try {
+      if (signal.aborted) { cancel(); return null; }
+      timer = setTimeout(check,30000);
+      for (;;) {
+        const {done,value} = await reader.read();
+        if (signal.aborted) return null;
+        if (expired) throw new Error('Audio download stalled');
+        if (done) return new Blob(chunks,{type:response.headers.get('content-type') || ''});
+        if (value?.byteLength) {
+          chunks.push(value);
+          deadline = performance.now() + 30000;
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort',cancel);
+      reader.releaseLock();
+    }
+  }
+
   function sourceType() {
     for (const C of [window.MediaSource, window.ManagedMediaSource]) {
       try { if (C?.isTypeSupported?.(mime)) return C; } catch { /* try the next decoder */ }
@@ -237,7 +272,7 @@
   // transport, initial decoder fallback and interruption policy with chat.
   // This function consumes one response, never issues a second request.
   function preview(owner, response, events) {
-    if (!streamed(response)) return response.blob();
+    if (!streamed(response)) return readClip(response,owner.controller.signal);
     clearTimeout(owner.timeout);
     const active=()=>events.current() && !owner.controller.signal.aborted;
     const audio=owner.audio=new Audio();
@@ -263,5 +298,5 @@
     });
     return null;
   }
-  window.YWVoiceStream = { supported, streamed, play, preview, release };
+  window.YWVoiceStream = { supported, streamed, play, preview, release, readClip };
 })();

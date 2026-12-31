@@ -276,11 +276,19 @@ async function verify(mode) {
       assert.equal(values.localCopies,local?1:0);
       return values;
     }
-    if(mode==='branchUI')await page.evaluate(()=>{
+    if(mode==='branchUI')await page.evaluate(guardVoice=>{
+      const db=YWVecMemApp.db;
+      const speaker=db.get("SELECT sender FROM messages WHERE conversation_id='room_1' AND sender NOT IN ('user','system') LIMIT 1").sender;
+      if(guardVoice){
+        db.run("UPDATE messages SET sender=?,kind='voice',content=?,meta='{}' WHERE id='read_1_143'",speaker,'還在準備的語音');
+        db.run("UPDATE characters SET data=json_set(data,'$.voice',json(?)) WHERE id=?",JSON.stringify({provider:'fixture',voiceId:'source'}),speaker);
+      }
+      for (const [n,meta] of [[145,{}],[146,{hidden:true}],[147,{rejected:true}],[148,{error:true}]])
+        db.run("UPDATE messages SET sender=?,meta=? WHERE id=?",speaker,JSON.stringify(meta),'read_1_'+n);
       YWVecMemApp.db.run(`INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,meta)
         SELECT 'm_rejected','room_1','user','text','這一則被拒收',created_at,? FROM messages WHERE id='read_1_149'`,
         JSON.stringify({rejected:true}));
-    });
+    },process.env.CHECK_VOICE_OWNER==='1');
     if(mode==='editFocus'||mode==='branchUI')await page.evaluate(()=>{
       YWVecMemApp.db.run("UPDATE messages SET id='m_read_1_149',sender='user' WHERE id='read_1_149'");
     });

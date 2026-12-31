@@ -4,6 +4,113 @@ import assert from 'node:assert/strict';
 
 export async function checkBranchActions(page,frame,baseline) {
   await frame.waitForFunction(()=>!!window.YWQuickChat && !!WOS.instance().__xmRun);
+  await frame.waitForFunction(()=>WOS.instance().__ywcv && document.querySelector('[data-yvp]'));
+  const voice=await frame.evaluate(()=>{
+    const i=WOS.instance(),list=i.state.threads[i.state.who];
+    const buttons=new Set([...document.querySelectorAll('[data-yvp]')].map(b=>b.dataset.yvp));
+    return [145,146,147,148].map(n=>{
+      const m=list.find(item=>item.sid==='read_1_'+n);
+      return m ? [m.from,!!m.branchBlocked,buttons.has(String(m.id))] : null;
+    });
+  });
+  console.log('Voice buttons in the chat adapter',voice);
+  assert.deepEqual(voice[0],['npc',false,true]);
+  for(const row of voice.slice(1))if(row)assert.deepEqual(row,['npc',true,false]);
+  if (process.env.CHECK_VOICE_OWNER==='1') {
+    const result=await frame.evaluate(async()=>{
+      const i=WOS.instance(),who=i.state.who,p=i.__xpVoice;
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,80));
+      const requests=[];
+      let held;
+      i.__ttsFake=(_,text)=>{requests.push(text);return new Promise(resolve=>held=resolve)};
+      const {db,bus}=top.YWVecMemApp,sid='read_1_143';
+      const current=()=>i.state.threads[who].find(m=>m.sid===sid);
+      const msg=current();
+      if(!msg?.voice)throw Error('voice not loaded');
+      const mark=(patch)=>{
+        const row=db.get('SELECT * FROM messages WHERE id=?',sid);
+        const meta=patch.branchBlocked?{hidden:true}:{};
+        const content=patch.voice?.tx||row.content;
+        db.run('UPDATE messages SET meta=?,content=? WHERE id=?',JSON.stringify(meta),content,sid);
+        bus.publish({type:'message_update',message:{conversationId:row.conversation_id,id:sid,sender:row.sender,
+          kind:'voice',content,meta,turnId:row.turn_id,createdAt:row.created_at}});
+      };
+      p.restart(msg,who);
+      await wait();
+      const started=p.state().id===msg.id;
+      mark({branchBlocked:true});
+      await wait();
+      const dropped=!p.state().id;
+      p.stop();held?.(null);
+      p.restart(msg,who);await wait();p.stop();held?.(null);
+      p.restart(current(),who);await wait();p.stop();held?.(null);
+      const saving=p.blob(msg,who);
+      await wait();held?.(null);await saving;
+      const before=requests.length;
+      mark({branchBlocked:false});
+      await wait();
+      const next=current();
+      p.restart(next,who);await wait();
+      const loading=p.state().id===msg.id;
+      mark({voice:{...next.voice,tx:'這段已經改寫'}});
+      await wait();
+      const edited=!p.state().id;
+      p.stop();held?.(null);
+      p.restart(current(),who);await wait();
+      i.__live.charOf[who].data.voice={provider:'fixture',voiceId:'revised'};
+      i.setState({});
+      await wait();
+      const switched=!p.state().id;
+      p.stop();held?.(null);
+      // On-demand downloads use the same API, but need a full file. Revoke
+      // one after delivery of the response headers and another while playing.
+      const provider=i.__ttsFake, fetch=top.fetch, aborted=[];
+      i.__ttsFake=null;
+      const jobs=[];
+      top.fetch=function(url,init){
+        if(url!=='/api/tts')return fetch.apply(this,arguments);
+        const job={headers:false,cancel:false,signal:init.signal,stream:JSON.parse(init.body).stream};
+        jobs.push(job);
+        return Promise.resolve(new Response(new ReadableStream({
+          start(c){job.ctl=c;c.enqueue(Uint8Array.of(1))},
+          pull(){job.headers=true},cancel(){job.cancel=true}
+        },{highWaterMark:0}),{headers:{'content-type':'audio/mpeg'}}));
+      };
+      try{
+        for(const save of [true,false]){
+          const item=current();
+          const task=save?p.blob(item,who).then(b=>b?.size||0,e=>e.name):p.restart(item,who);
+          const limit=performance.now()+3500;
+          while(!jobs.at(-1)?.headers && performance.now()<limit)await wait();
+          const job=jobs.at(-1);
+          if(!job?.headers)throw Error('file delivery did not start');
+          mark({branchBlocked:true});
+          await wait();
+          aborted.push([job.signal?.aborted,job.cancel,!p.state().id,!!job.stream]);
+          if(!job.cancel)job.ctl.close();
+          if(save && await task!=='AbortError')throw Error('stale voice file returned');
+          mark({branchBlocked:false});await wait();
+        }
+      }finally{top.fetch=fetch;i.__ttsFake=provider}
+      if(jobs.length!==2)throw Error('unexpected synthesis retry');
+      const reqBefore=requests.length;
+      const item=current();
+      p.restart(item,who);await wait();
+      const playing=p.state().id===msg.id;
+      db.run('UPDATE messages SET deleted_at=? WHERE id=?',Date.now(),sid);
+      bus.publish({type:'messages_removed',conversationId:'room_1',ids:[sid]});
+      await wait();
+      const removed=!p.state().id;
+      p.stop();held?.(null);
+      return {started,dropped,before,loading,edited,switched,playing,removed,last:requests.length-reqBefore,aborted};
+    });
+    console.log('Voice message stopped on underlying changes',result);
+    const {aborted,...flags}=result;
+    assert.deepEqual(flags,{started:true,dropped:true,before:1,loading:true,edited:true,switched:true,playing:true,removed:true,last:1});
+    assert.deepEqual(aborted[0],[true,true,true,false]);
+    assert.deepEqual(aborted[1].slice(0,3),[true,true,true]);
+    return;
+  }
   const rows=()=>page.evaluate(()=>YWVecMemApp.db.all(`SELECT id,title FROM conversations
     WHERE json_extract(settings,'$.branchOf')='room_1' ORDER BY rowid`));
   const draft=frame.locator('#draft');

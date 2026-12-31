@@ -117,6 +117,31 @@ export async function verifySettings(page, chat, baseline) {
     assert.equal(returned.theme,'mint-diary');
     assert.equal(returned.notify,false);
     assert.match(returned.autoplay,/开|開/);
+    // A quota failure must not claim that a preference changed. Use the
+    // real Settings button, then change the value in a different document.
+    const failed=await again.evaluate(()=>{
+      const b=document.querySelector('[data-wos="vautoplay"]');
+      const key='warmth.voice.autoplay', original=Storage.prototype.removeItem;
+      const before=b.querySelector('.rs').textContent;
+      let attempted=0;
+      try {
+        Storage.prototype.removeItem=function(name){
+          if (name===key) { attempted++;throw new DOMException('full','QuotaExceededError'); }
+          return original.apply(this,arguments);
+        };
+        b.click();
+        const label=b.querySelector('.rs').textContent;
+        const error=WarmthI18n.t('looks.lookStorage','本機儲存失敗，請檢查可用空間及權限。');
+        return {attempted,kept:before===label && localStorage.getItem(key)==='1',
+          reported:[...document.querySelectorAll('.wos-toast')].some(el=>el.textContent.includes(error))};
+      } finally { Storage.prototype.removeItem=original; }
+    });
+    console.log('Failed autoplay preference change',failed);
+    assert.deepEqual(failed,{attempted:1,kept:true,reported:true});
+    await page.evaluate(()=>localStorage.removeItem('warmth.voice.autoplay'));
+    await again.waitForFunction(()=>/关|關/.test(document.querySelector('[data-wos="vautoplay"] .rs').textContent.slice(0,4)));
+    await page.evaluate(()=>localStorage.setItem('warmth.voice.autoplay','1'));
+    await again.waitForFunction(()=>/开|開/.test(document.querySelector('[data-wos="vautoplay"] .rs').textContent.slice(0,4)));
     const gap=await again.evaluate(()=>{
       const sc=document.querySelector('#sthub');
       sc.scrollTop=135;

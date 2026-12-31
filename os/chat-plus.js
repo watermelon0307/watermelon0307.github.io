@@ -323,7 +323,7 @@
           xPicAria: (mine ? '我傳的照片' : nameOf(who) + ' 傳的照片') + (cap ? '：' + cap : '') + '，點開看大圖', isImg: false, bub: !!txt });
       }
       // 語音
-      if (m.voice) {
+      if (playable(m)) {
         var dur = Math.max(1, Math.min(m.voice.audio ? 600 : 60, Math.round(+m.voice.dur || 1))), on = vstate.id === m.id, opn = transcriptOpen(m), own = mine && !m.voice.audio;   // own：自己傳的、沒有留原聲
         Object.assign(o, { xVoice: true, bub: false, vkOn: false, vkBars: [], xVoiceW: Math.round(Math.min(212, 82 + dur * 5)), xVoiceDur: dur, xVoiceCls: (mine ? 'xp-me' : 'xp-npc') + (on ? (vstate.st === 'load' ? ' xp-load' : vstate.st === 'pause' ? ' xp-pause' : ' xp-play') : '') + (vfail[m.id] ? ' xp-fail' : ''),
           xVoiceNew: !mine && !heard[keyOf(m)] && !on, xVoiceTx: m.voice.tx || (m.voice.noText ? '這段語音沒有轉成文字，TA 只知道你傳了語音' : '（沒有文字）'), xVoiceTxOn: opn, xVoiceTtT: opn ? '收起' : '轉文字', xVoiceTtA: opn ? '收起文字' : '把語音轉成文字',
@@ -487,7 +487,7 @@
         const room = !!(W.live && s.view === 'chat' && !s.side && !s.prof);
         const nextLayer = chatLayer(s);
         if (layer !== nextLayer) { layer = nextLayer; queueMicrotask(syncDetail); }
-        if (controlsWho !== who || controlsView !== s.view || controlsTyping !== s.typing || !stopBtn?.hidden) {
+        if (vstate.id || clipDownloads.size || controlsWho !== who || controlsView !== s.view || controlsTyping !== s.typing || !stopBtn?.hidden) {
           controlsWho = who; controlsView = s.view; controlsTyping = s.typing;
           queueControls();
         }
@@ -793,7 +793,10 @@
       if (old.url) {
         if (aud && aud.src===old.url) {
           aud.onended=aud.onerror=aud.onplaying=null;
-          try { aud.pause(); aud.removeAttribute('src'); aud.load(); } catch (_) {}
+          try {
+            if (window.YWVoiceStream?.release) window.YWVoiceStream.release(aud);
+            else { aud.pause(); aud.removeAttribute('src'); aud.load(); }
+          } catch (_) {}
         }
         URL.revokeObjectURL(old.url);
       }
@@ -807,15 +810,22 @@
     inst.__chatAudioBusy = function () { return !!(vstate.id || song.id); };
     inst.__stopChatAudio = function () { stopVoice(); stopSong(); };
     function stopSong() { if (!song.id) return; song = { id: null }; stopAudio(); refresh(); }
-    function ttsServer(ch, text, ctl) {
+    function ttsServer(ch, text, ctl, file) {
       var vo = ch && ch.data && ch.data.voice;
       if (typeof inst.__ttsFake === 'function') return Promise.resolve(inst.__ttsFake(ch, text));   // 測試用：不連雲端，直接給一段音檔（或 null）
       if (!ch || !host || !host.fetch || (vo && vo.provider === 'browser')) return Promise.resolve(null);
-      var stream = !!(ctl && window.YWVoiceStream && window.YWVoiceStream.supported());
+      var stream = !!(!file && ctl && window.YWVoiceStream && window.YWVoiceStream.supported());
       return host.fetch('/api/tts', { signal: ctl ? ctl.signal : undefined, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, characterId: ch.id, stream: stream }) })
         .then(function (r) {
-          if (ctl && ctl.signal.aborted) return null;
-          if (r && r.status === 200) return stream && window.YWVoiceStream.streamed(r) ? r : r.blob();
+          if (ctl?.signal.aborted) {
+            r?.body?.cancel?.().catch(() => {});
+            return null;
+          }
+          if (r && r.status === 200) {
+            const api = window.YWVoiceStream;
+            if (stream && api.streamed(r)) return r;
+            return api?.readClip ? api.readClip(r,ctl?.signal) : r.blob();
+          }
           // 雲端語音失敗（金鑰錯、額度用完）：照樣改用瀏覽器朗讀，但這次開啟後只提醒一次，不要默默換掉
           if (r && r.status >= 500 && !ttsWarned) { ttsWarned = true; r.json().then(function (j) { flash('雲端語音沒有成功，先用瀏覽器朗讀' + (j && j.error ? '（' + String(j.error).slice(0, 60) + '）' : '')); }, function () { flash('雲端語音沒有成功，先用瀏覽器朗讀'); }); }
           return null;
@@ -837,7 +847,62 @@
       u.onerror = function (ev) { var er = ev && ev.error; if (er && !/cancel|interrupt/.test(er) && vstate.id) { vfail[vstate.id] = true; flash('這則語音沒播成，點一下再試'); } onEnd(); };   // 念不出來：語音條標成「沒播成」，點一下再試
       try { S.cancel(); S.speak(u); } catch (e) { onEnd(); }
     }
+    // Messages are replaced on recall, edit or sync. Never pass a stale
+    // menu snapshot or a queued next item to the speech provider.
+    function playable(m) {
+      return !!m?.voice && !m.recalled && !m.hidden && !m.error &&
+        (!(m.branchBlocked || m.rejected) || m.from==='me' && m.rejected && !!m.voice.audio);
+    }
+    function bindVoice(m, who) {
+      if (!playable(m)) return null;
+      const scope = W.live ? voiceScope(who) : null, id = m.id, sid = m.sid, from = m.from;
+      const source = m.voice.audio, text = m.voice.raw || m.voice.tx;
+      const config = source ? null : JSON.stringify(chOf(who)?.data?.voice || {});
+      const saved = !sid && /^fav-/.test(String(id));
+      function valid(full=true) {
+        if (!voiceVisible || inst.state.view!=='chat' || inst.state.who!==who) return false;
+        if (W.live && (full ? !voiceFront(scope) : !scope || scope.epoch!==voiceEpoch ||
+            convOf(who)?.id!==scope.room || chOf(who)?.id!==scope.role)) return false;
+        if (!source && JSON.stringify(chOf(who)?.data?.voice || {})!==config) return false;
+        // Voice favourites are independent snapshots with no thread row.
+        if (saved) return true;
+        const live = msgOf(id);
+        return playable(live) && live.from===from && (!sid || sid===live.sid) &&
+          live.voice.audio===source && (!!source || (live.voice.raw || live.voice.tx)===text);
+      }
+      return valid() ? valid : null;
+    }
+    function voiceStillCurrent(tok) {
+      if (vstate.tok !== tok) return false;
+      if (vstate.valid()) return true;
+      stopVoice();
+      return false;
+    }
+    const clipDownloads = new Map();
+    function checkDownloads(cancelAll) {
+      for (const [ctrl,valid] of clipDownloads) if (cancelAll || !valid(false)) {
+        clipDownloads.delete(ctrl);
+        ctrl.abort();
+      }
+    }
+    async function voiceFile(m,who) {
+      const valid=bindVoice(m,who);
+      if (!valid) return null;
+      const ctrl=new AbortController();
+      clipDownloads.set(ctrl,valid);
+      try {
+        const text=voiceText(m.voice.raw || m.voice.tx);
+        const data=await (m.voice.audio ? ownBlob(m) : text ? ttsServer(chOf(who),text,ctrl,true) : null);
+        if (ctrl.signal.aborted || !valid()) throw new DOMException('Voice message changed','AbortError');
+        return data;
+      } finally { clipDownloads.delete(ctrl); }
+    }
     function playVoice(m, who, again) {
+      const valid=bindVoice(m,who);
+      if (!valid) {
+        if (vstate.id && m?.id===vstate.id) stopVoice();
+        return;
+      }
       if (vstate.id === m.id && !again) {
         // 雲端聲音（有音檔）：點一下暫停、再點一下接著播；裝置朗讀不能可靠地暫停，點一下就是停
         if (vstate.mode === 'audio' && aud && vstate.st === 'play') { try { aud.pause(); } catch (e) { /* 略過 */ } vstate.st = 'pause'; refresh(); return; }
@@ -848,14 +913,14 @@
       rememberChat();
       if (inst.__stopReadAloud) inst.__stopReadAloud();
       delete vfail[m.id]; rateNow = vrate;
-      if (m.voice && m.voice.audio) { playOwn(m); return; }
+      if (m.voice && m.voice.audio) { playOwn(m,valid); return; }
       var text = voiceText(m.voice && (m.voice.raw || m.voice.tx));
       if (!text) { setTranscript(m, true); return; }
       var a = unlock(), tok = {}, ch = chOf(who), vo = ch && ch.data && ch.data.voice;
-      vstate = { id: m.id, st: 'load', tok: tok };
+      vstate = { id: m.id, st: 'load', tok: tok, valid: valid };
       mark(heard, HEARD, keyOf(m));
       refresh();
-      var started = function () { if (vstate.tok !== tok || vstate.st === 'play') return; vstate.st = 'play'; refresh(); };
+      var started = function () { if (!voiceStillCurrent(tok) || vstate.st === 'play') return; vstate.st = 'play'; refresh(); };
       var done = function () { if (vstate.tok !== tok) return; releaseVoice(); refresh(); if (!vfail[m.id]) playNext(m, who); };
       // 聲音效果〔輕笑〕：雲端聲音交給後端換成聽得懂的標籤；瀏覽器朗讀把標記拿掉，不唸出來
       var VF = VFX(), spoken = VF ? VF.plain(text) : text, bch = VF ? VF.moodCh(ch, text) : ch;   // bch：裝置朗讀用語速與音高帶情緒
@@ -870,7 +935,7 @@
         try { if (inst.__vkBlob) inst.__vkBlob(m, blob); } catch (e) { /* 保留估算聲波 */ }
       }
       function fallback(blob) {
-        if (vstate.tok !== tok) return;
+        if (!voiceStillCurrent(tok)) return;
         if (!blob || !blob.size) { browserSpeak(bch, spoken, started, done); return; }
         peaks(blob);
         vstate.mode = 'audio';
@@ -880,11 +945,14 @@
         try { a.defaultPlaybackRate = a.playbackRate = vrate; } catch (e) { /* 略過 */ }
         var p = a.play();
         if (p && p.catch) p.catch(function () {
-          if (vstate.tok === tok) browserSpeak(bch, spoken, started, done);
+          if (voiceStillCurrent(tok)) browserSpeak(bch, spoken, started, done);
         });
       }
       ttsServer(ch, text, ctl).then(function (result) {
-        if (vstate.tok !== tok) return;
+        if (!voiceStillCurrent(tok)) {
+          result?.body?.cancel?.().catch(() => {});
+          return;
+        }
         if (!result || !result.body) { fallback(result); return; }
         vstate.mode = 'audio';
         window.YWVoiceStream.play(a, result, {
@@ -944,6 +1012,7 @@
     }
     function clearVoice() {
       voiceEpoch++;
+      checkDownloads(true);
       if (ses) micEnd('cancel');
       for (var job of voiceJobs)job.abort();
       voiceJobs.clear();
@@ -1012,14 +1081,14 @@
       })();
       return item.read;
     }
-    function playOwn(m) {
+    function playOwn(m,valid) {
       var a = unlock(), tok = {};
-      vstate = { id: m.id, st: 'load', tok: tok, mode: 'audio' };
+      vstate = { id: m.id, st: 'load', tok: tok, mode: 'audio', valid: valid };
       refresh();
       var done = function () { if (vstate.tok !== tok) return; releaseVoice(); refresh(); };
       var bad = function (t) { if (vstate.tok !== tok) return; vfail[m.id] = true; done(); flash(t); };
       ownBlob(m).then(function (b) {
-        if (vstate.tok !== tok) return;
+        if (!voiceStillCurrent(tok)) return;
         try { if (inst.__vkBlob) inst.__vkBlob(m, b); } catch (e) { /* 聲波照估算的畫 */ }
         a.onplaying = function () { if (vstate.tok === tok && vstate.st !== 'play') { vstate.st = 'play'; refresh(); } };
         a.onended = done;
@@ -1073,13 +1142,18 @@
       // 給長按選單用：從頭播、停、打開文字、拿音檔（裝置朗讀沒有音檔 → null）、倍速
       restart: function (m, who) { playVoice(m, who, true); }, stop: stopVoice,
       tx: setTranscript,
-      blob: function (m, who) { if (m.voice && m.voice.audio) return ownBlob(m); var t = voiceText(m.voice && (m.voice.raw || m.voice.tx)); return t ? ttsServer(chOf(who), t) : Promise.resolve(null); },
+      blob: voiceFile, playable: playable,
       heard: function (m) { return !!heard[keyOf(m)]; }, failed: function (m) { return !!vfail[m.id]; },
       rate: function (v) { if (v != null) { vrate = Math.max(0.75, Math.min(2, +v || 1)); try { window.localStorage.setItem('warmth.voice.rate', String(vrate)); } catch (e) { /* 略過 */ } if (vstate.id) { rateNow = vrate; if (aud && vstate.mode === 'audio') { try { aud.playbackRate = vrate; } catch (e) { /* 略過 */ } } } } return vrate; } };
     function playNext(m, who) {
       if (inst.state.view !== 'chat' || inst.state.who !== who) return;
       var list = inst.state.threads[who] || [], i = list.findIndex(function (x) { return x.id === m.id; }), nx = i >= 0 ? list[i + 1] : null;
-      if (nx && nx.from === 'npc' && nx.voice && !heard[keyOf(nx)]) nextVoiceTimer = setTimeout(function () { if (!document.hidden && !vstate.id && !song.id && inst.state.view === 'chat' && inst.state.who === who && !inst.__readingText) playVoice(nx, who); }, 280);
+      if (playable(nx) && nx.from === 'npc' && !heard[keyOf(nx)]) nextVoiceTimer = setTimeout(function () {
+        if (document.hidden || vstate.id || song.id || inst.state.view !== 'chat' ||
+            inst.state.who !== who || inst.__readingText || heard[keyOf(nx)]) return;
+        const rows = inst.state.threads[who] || [], pos = rows.findIndex(row => row.id===m.id);
+        if (pos>=0 && rows[pos+1]?.id===nx.id) playVoice(nx, who);
+      }, 280);
     }
     function playSong(m) {
       if (song.id === m.id) { stopSong(); return; }
@@ -1096,7 +1170,7 @@
       refresh();
     }
     // App 被收起來（外殼先留著，再打開接著用）：停掉語音、試聽和錄音
-    window.addEventListener('pagehide', stopVoice);
+    window.addEventListener('pagehide', function () { checkDownloads(true); stopVoice(); });
     document.addEventListener('wos:hidden', function () { stopVoice(); stopSong(); if (ses) micEnd('cancel'); });
     // Room changes are committed by renderVals. A microtask sees the final
     // state after a batched render without keeping a playback poll alive.
@@ -1107,6 +1181,8 @@
       queueMicrotask(function () {
         controlsQueued = false;
         var s = inst.state || {};
+        if (clipDownloads.size) checkDownloads(false);
+        if (vstate.id && vstate.valid && !vstate.valid(false)) stopVoice();
         if ((vstate.id || song.id) && (s.view !== playingView || s.who !== playingWho)) {
           stopVoice(); stopSong();
         }
@@ -1211,7 +1287,7 @@
     syncDetail();
     W.onVisibility(function (on) {
       voiceVisible=on;
-      if (!on)trimClips();
+      if (!on) { checkDownloads(true); stopVoice(); trimClips(); }
       syncStop();
       syncDetail();
     });

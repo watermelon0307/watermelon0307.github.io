@@ -90,6 +90,79 @@ export async function verifyStream({p,mf,cid,api,errs}) {
     return {rows,renders:__observed.renders-before};
   });
   assert.deepEqual(composer,{rows:Array(6).fill(true),renders:0});
+  if (process.env.STREAM_VOICE==='1') {
+    // Route real assistant events through the room and its automatic reader.
+    // Only the speech device is replaced. No external service or speaker.
+    await mf.waitForFunction(()=>WOS.instance()?.__ywcv);
+    await mf.evaluate(()=>{
+      const i=WOS.instance(),ch=i.__live.charOf[i.state.who];
+      ch.data.voice={provider:'browser'};
+      window.spoken=[];
+      Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class {constructor(text){this.text=text}}});
+      Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+        getVoices(){return []},cancel(){},speak(s){
+          spoken.push(s.text);s.onstart?.();queueMicrotask(()=>s.onend?.());
+        }
+      }});
+      localStorage.setItem('warmth.voice.autoplay','1');
+      i.renderVals();
+    });
+    const heard=()=>mf.evaluate(()=>[...spoken]);
+    await start(1);
+    await p.waitForTimeout(780);
+    const early=await heard();
+    const first=await mf.evaluate(()=>{
+      const i=WOS.instance(),m=i.state.threads[i.state.who].at(-1);
+      return {live:i.__textStreams.has(m.sid),button:[...document.querySelectorAll('[data-yvp]')].some(el=>el.dataset.yvp===String(m.id))};
+    });
+    await p.evaluate(()=>{__chunks[0].data('，海鳥飛來。');__chunks[0].end()});
+    await done();
+    await waitText('海鳥飛來');
+    await p.waitForTimeout(680);
+    const final=await heard();
+    console.log('Speech before and after final text',early,first,final);
+    assert.equal(first.live,true);
+    assert.deepEqual(early,[]);
+    assert.equal(first.button,false);
+    assert.equal(final.length,1);
+    assert.match(final[0],/^風來了[一1]，海鳥飛來。?$/);
+    await start(2);
+    await mf.fill('#draft','我先打字');
+    await p.evaluate(()=>{__chunks[1].data('，無須朗讀。');__chunks[1].end()});
+    await done();
+    await p.waitForTimeout(650);
+    assert.deepEqual(await heard(),final);
+    assert.equal(await mf.inputValue('#draft'),'我先打字');
+    await mf.fill('#draft','');
+    const results=[];
+    for (const n of [3,4,5,6]) {
+      await start(n);
+      await mf.waitForFunction(()=>WOS.instance().__textStreams.size>0);
+      if(n===3) await mf.locator('[aria-label="停止 TA 這次的回覆"]').click({timeout:5000});
+      else {
+        const sid=await mf.evaluate(()=>[...WOS.instance().__textStreams.keys()][0]);
+        await p.evaluate(({n,sid,cid})=>{
+          const {db}=YWVecMemApp;
+          if(n===4){
+            const row=db.get("SELECT id,meta FROM messages WHERE conversation_id=? AND sender='user' AND content=?",cid,'測試海風 '+n);
+            db.run('UPDATE messages SET meta=? WHERE id=?',JSON.stringify({...JSON.parse(row.meta),hidden:true}),row.id);
+          }
+          if(n===5)db.run("UPDATE messages SET meta='[]' WHERE id=?",sid);
+          __chunks[n-1].data('，留到明天。');__chunks[n-1].end();
+        },{n,sid,cid});
+      }
+      await done();
+      await p.waitForTimeout(550);
+      results.push(await heard());
+    }
+    console.log('Autoplay after stop, obsolete source, invalid reply and recovery',results);
+    assert.deepEqual(results.slice(0,3),[final,final,final]);
+    assert.equal(results[3].length,2);
+    assert.match(results[3][1],/^風來了[六6]，留到明天。?$/);
+    assert.deepEqual(errs,[]);
+    console.log('✓ Read the completed reply once. Typing cancelled the next pending reply.');
+    return;
+  }
   await start(1);
   await mf.fill('#draft','未送出');
   // Cross an actual SQL checkpoint before the next group of chunks.
@@ -160,7 +233,8 @@ export async function verifyStream({p,mf,cid,api,errs}) {
   // Interleave a change after the first SQLite checkpoint, before the last
   // chunk. The pending writer must never undo a newer edit or a withdrawal.
   let n=4;
-  for(const kind of ['source-edit','source-recall','source-delete','reply-edit','reply-recall','variant']){
+  for(const kind of ['source-edit','source-recall','source-delete','reply-edit','reply-recall','variant',
+    'source-hidden','reply-hidden','source-rejected','reply-rejected','source-error','reply-error','source-invalid','reply-invalid']){
     await start(++n);
     const mid=await mf.evaluate(()=>[...WOS.instance().__textStreams.keys()][0]);
     assert.ok(mid,kind);
@@ -174,8 +248,10 @@ export async function verifyStream({p,mf,cid,api,errs}) {
       else if(kind==='source-edit')db.run('UPDATE messages SET content=? WHERE id=?','修改後的原文',source.id);
       else{
         const row=kind.startsWith('source')?source:reply;
-        const field=kind==='reply-edit'?'edited':'recalled';
-        db.run('UPDATE messages SET meta=? WHERE id=?',JSON.stringify({...JSON.parse(row.meta),[field]:true}),row.id);
+        const key=kind.split('-')[1];
+        const field=key==='edit'?'edited':key==='recall'?'recalled':key;
+        db.run('UPDATE messages SET meta=? WHERE id=?',
+          field==='invalid'?'[]':JSON.stringify({...JSON.parse(row.meta),[field]:true}),row.id);
       }
       __chunks[n-1].data('已過時的尾段');
       __chunks[n-1].end();

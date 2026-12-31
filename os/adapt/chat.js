@@ -20,7 +20,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     var from = m.sender === 'user' ? 'me' : (m.sender === 'system' ? 'sys' : 'npc');
     var meta = m.meta || {}, text = String(m.content || ''), act = meta.action || null, out = null;
     var base = function (o) {
-      if (meta.hidden || meta.error || meta.rejected || meta.visit!=null) o.branchBlocked=true;
+      if (typeof meta !== 'object' || Array.isArray(meta) || meta.hidden || meta.error || meta.rejected || meta.visit!=null) o.branchBlocked=true;
       // A recall can arrive before the POST acknowledgement. Keep its link
       // to the optimistic row without retaining any of the recalled text.
       if (from === 'me' && (m.kind === 'text' || m.kind === 'voice') && typeof meta.operationId === 'string') o.operationId = meta.operationId;
@@ -754,6 +754,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       };
       streams.set(m.id, store);
+      store.speech = { confirmed:false };
+      return store.speech;
     }
     // 逐字出現：整句已經到了，畫面上一個字一個字擺出來（chat-reveal.js）。只換那一顆泡泡裡的字，不重畫整串。
     // 語音、只說外文的角色（泡泡裡有中文那一行）、別的聊天室、設定選「整句」的一次出現；同一間同時只有一顆在跑。
@@ -1707,7 +1709,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
             return;
           }
         }
-        beginText(m, ev.generation);
+        const speech = beginText(m, ev.generation);
+        if (speech) mm.streamSpeech = speech;
         inst.__finishReveal(key);
         revealText(key, m, mm);
         if (mm.from === 'npc') stopTyping(m.conversationId,ev.generation);
@@ -1724,25 +1727,28 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         const readers = key2 && historyReads.get(convOf[key2]);
         if (readers) for (const edits of readers) edits.set(ev.message.id, ev.message);
         const stream = streams.get(ev.message.id);
+        const update = ev.message.meta;
+        const blocked = !!update && (typeof update !== 'object' || Array.isArray(update) ||
+          update.hidden || update.error || update.rejected || update.visit!=null);
         if (stream) {
           // A persisted intermediate chunk is followed by a scoped preview.
           // Keep the live textarea and thread mounted through that checkpoint.
           if (ev.generation && ev.generation === stream.generation && stream.id === ev.message.conversationId &&
               stream.turn === ev.message.turnId && stream.sender === ev.message.sender && ev.message.kind === 'text' &&
-              !ev.message.meta?.recalled && !ev.message.meta?.edited && inst.state.view === 'chat' && inst.state.who === key2) return;
+              !blocked && !update?.recalled && !update?.edited && inst.state.view === 'chat' && inst.state.who === key2) return;
           if (stream.reveal) {
             // 還在逐字露出時補了表情、內心獨白：字沒變就讓它露完；字變了、撤回了就直接換成新的
             const now = ev.message.kind === 'text' && !ev.message.meta?.recalled && !ev.message.meta?.sub && mapMsg(ev.message);
-            if (!now || now.text !== stream.text) stream.finish();
+            if (!now || blocked || now.text !== stream.text) stream.finish();
           }
-          else if (ev.message.meta?.recalled || ev.message.meta?.edited || ev.message.kind !== 'text') streams.delete(ev.message.id);
+          else if (blocked || update?.recalled || update?.edited || ev.message.kind !== 'text') streams.delete(ev.message.id);
           else stream.reset();
         }
         var mm2 = key2 && mapMsg(ev.message);
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'op', 'refs', 'choice', 'mf', 'clip', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'op', 'refs', 'choice', 'mf', 'clip', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved', 'branchBlocked'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.grp && p.grp) p.grp = old.grp;   // 剛傳的那一批還用這台裝置的編號，別拆開
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
@@ -1755,6 +1761,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
             generating.delete(ev.generation);
             let clear = false;
             for (const [id, store] of streams) if (store.generation === ev.generation) {
+              if (store.speech) {
+                store.speech.confirmed = id === ev.completedProse;
+                store.speech.blocked = !!ev.discarded;
+              }
               streams.delete(id);
               clear = true;
             }

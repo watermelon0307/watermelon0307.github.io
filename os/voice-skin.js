@@ -544,7 +544,7 @@
     inst.__voiceInfo = openInfo; inst.__voiceAlbum = openAlbum;
 
     // 長按語音訊息的選單多幾格，排在最前面（chat-menu.js 的 inst.__xmExt；top＝放前面）
-    function isV(c) { return !!(c.m && c.m.voice); }
+    function isV(c) { return !!(c.m && c.m.voice && inst.__xpVoice?.playable?.(c.m)!==false); }
     function shut() { var x = X(); if (x) x.closeSheet(); }
     inst.__xmExt = (inst.__xmExt || []).concat([
       { key: 'vplay', top: 1, icon: 'M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.4-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z', label: function (c) { return isV(c) && (!c.mine || c.m.voice.audio) ? '從頭播放' : ''; }, run: function (c) { shut(); var P = inst.__xpVoice; if (P && P.restart) P.restart(c.m, c.who); } },

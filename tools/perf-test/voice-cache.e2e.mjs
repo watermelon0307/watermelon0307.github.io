@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {chromium,webkit} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const types = {".webp":"image/webp",'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
 const srv = createServer(async (req, res) => {
@@ -16,7 +16,7 @@ const srv = createServer(async (req, res) => {
     res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
+const browser = process.env.CHECK_WEBKIT==='1' ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -46,6 +46,7 @@ try {
     }}};
   });
   if(process.env.BASELINE_VOICE) await page.route(base+'/os/chat-voice.js',r=>r.fulfill({path:process.env.BASELINE_VOICE,contentType:'text/javascript'}));
+  if(!process.env.BASELINE_VOICE) await page.addScriptTag({url:base+'/os/voice-stream.js'});
   await page.addScriptTag({url:base+'/os/chat-voice.js'});
   const results=await page.evaluate(async baseline=>{
     const {voice,ch,msg,inst}=fixture;
@@ -85,9 +86,48 @@ try {
     snapshots.push({...stats});
     return snapshots;
   },!!process.env.BASELINE_VOICE);
-  console.log(results);
+  console.log(browser.browserType().name(),results);
   if(!process.env.BASELINE_VOICE) assert.deepEqual(results,[
     {requests:1,writes:1,plays:5},{requests:5,writes:5,plays:9},
     {requests:7,writes:5,plays:11},{requests:8,writes:5,plays:11},{requests:12,writes:5,plays:15}
   ]);
+  if (!process.env.BASELINE_VOICE) {
+    // A newly downloaded clip should evict the oldest by its key. Loading
+    // the index values here would also deserialize the old audio buffers.
+    const lru = await page.evaluate(async()=>{
+      const db = await new Promise((resolve,reject)=>{
+        const rq = indexedDB.open('warmth-voice-cache',1);
+        rq.onsuccess=()=>resolve(rq.result);
+        rq.onerror=()=>reject(rq.error);
+      });
+      const completed=tx=>new Promise((resolve,reject)=>{
+        tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+      });
+      const tx=db.transaction('clips','readwrite'), st=tx.objectStore('clips');
+      st.clear();
+      const bytes=new ArrayBuffer(16384);
+      for(let i=0;i<302;i++)st.add({k:'seed'+i,at:i,bytes,mime:'audio/mpeg'});
+      await completed(tx);
+      let values=0;
+      const open=IDBIndex.prototype.openCursor;
+      IDBIndex.prototype.openCursor=function(...args){
+        if(this.name==='at')values++;
+        return open.apply(this,args);
+      };
+      localStorage.setItem('yowen_session',JSON.stringify({id:'third'}));
+      const before={...stats};
+      fixture.msg.text='剛到的一則';
+      document.querySelector('button').click();
+      for(let i=0;i<600 && (before.writes===stats.writes||fixture.inst.__readingText);i++)
+        await new Promise(resolve=>setTimeout(resolve,5));
+      const read=db.transaction('clips'),keys=read.objectStore('clips').getAllKeys();
+      await completed(read);
+      db.close();
+      IDBIndex.prototype.openCursor=open;
+      return {count:keys.result.length,first:[0,1,2,3].map(i=>keys.result.includes('seed'+i)),
+        fresh:keys.result.filter(k=>k.startsWith('v2:')).length,values};
+    });
+    console.log('voice cache eviction',lru);
+    assert.deepEqual(lru,{count:300,first:[false,false,false,true],fresh:1,values:0});
+  }
 }finally{await browser.close();srv.close()}

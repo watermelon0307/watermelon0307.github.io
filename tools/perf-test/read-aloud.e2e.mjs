@@ -15,6 +15,8 @@ page.on('pageerror',e=>errors.push(e.message));
 try {
   await page.goto(base+'/read-aloud-test');
   await page.evaluate(()=>{
+    // Valid JSON can still have the wrong shape after an interrupted restore.
+    localStorage.setItem('warmth.voice.dur',JSON.stringify('damaged'));
     const voice={provider:'test',voiceId:'v1',rate:1.1};
     const ch={id:'reader',data:{voice}},msg={id:'msg',from:'npc',text:'午安'};
     const state={view:'chat',who:'a',threads:{a:[msg]}};
@@ -41,6 +43,8 @@ try {
         if(f.denied)return Promise.reject(new DOMException('no gesture','NotAllowedError'));
         queueMicrotask(()=>{
           if(f.broken){this.error={code:3};this.onerror?.();return}
+          this.duration=2.3;
+          try{this.onloadedmetadata?.()}catch(e){f.durationError=e.name}
           this.onplaying?.();
           if(!f.keep)this.onended?.();
         });
@@ -55,12 +59,13 @@ try {
         if(f.hold)await new Promise(r=>{f.finish=r;f.signal=init.signal;});
         return new Response(new ReadableStream({
           start(c){c.enqueue(new TextEncoder().encode('body-'+turn));},
-          pull(c){if(!f.holdBody)c.close();},
-          cancel(){f.cancelled=true;}
+          pull(c){if(!f.holdBody)c.close();else {f.reading=true;f.pendingAudio=c;} },
+          cancel(){f.cancelled=true;f.pendingAudio=null;}
         }),{headers:{'content-type':'audio/wav','cache-control':f.noStore?'no-store':'private'}});
       }
     }};
   });
+  await page.addScriptTag({url:base+'/os/voice-stream.js'});
   await page.addScriptTag({url:base+'/os/chat-voice.js'});
   const bench=await page.evaluate(()=>{
     const {inst,msg,state}=f;
@@ -107,6 +112,11 @@ try {
   await tap();
   const cached=await read();
   assert.deepEqual([cached.requests,cached.plays,cached.writes],[2,2,1]);
+  const timings=await page.evaluate(()=>({
+    error:f.durationError||'',
+    seconds:Object.values(JSON.parse(localStorage.getItem('warmth.voice.dur')))
+  }));
+  assert.deepEqual(timings,{error:'',seconds:[2]});
   await page.evaluate(()=>{f.denied=true;});await tap();
   await page.evaluate(()=>{f.denied=false;});await tap();
   assert.equal((await read()).requests,2,'autoplay denial must not discard usable audio');
@@ -169,6 +179,118 @@ try {
   await page.waitForFunction(n=>probe.plays===n,prior.plays+2,{timeout:3000});
   assert.equal(await page.evaluate(()=>f.last),'尚在更新的文字');
   await settled();
+  // An in-process Response may be delivered before its body. Its stream
+  // is not wired to the original request's AbortSignal by the browser.
+  const beforeStop=await read();
+  await page.evaluate(()=>{
+    localStorage.setItem('warmth.voice.autoplay','0');
+    f.state.threads.a=[f.msg];f.inst.renderVals();
+    f.msg.text='傳送到一半的錄音';f.noStore=true;
+    f.holdBody=true;f.cancelled=f.reading=false;
+    f.play();
+  });
+  await page.waitForFunction(()=>f.reading,null,{timeout:4000});
+  await page.evaluate(()=>f.play());
+  await settled();
+  await page.waitForTimeout(100);
+  const interrupted=await page.evaluate(()=>{
+    const cancelled=f.cancelled;f.holdBody=false;
+    f.pendingAudio?.close();f.pendingAudio=null;
+    return cancelled;
+  });
+  await page.waitForTimeout(80);
+  assert.equal((await read()).plays,beforeStop.plays);
+  assert.equal((await read()).writes,beforeStop.writes);
+
+  // Change the preference through a second same-origin document, exactly
+  // like Settings. Do not render the chat between the switch and the check.
+  await page.evaluate(async()=>{
+    const frame=document.createElement('iframe');
+    frame.hidden=true;
+    frame.name='preferences';
+    const loaded=new Promise(resolve=>frame.onload=resolve);
+    frame.src='/read-aloud-test';
+    document.body.appendChild(frame);
+    await loaded;
+    window.addEventListener('storage',e=>{
+      if(e.key==='warmth.voice.autoplay')f.echo=e.newValue==='1'?'on':'off';
+    });
+  });
+  async function toggle(enabled) {
+    await page.evaluate(()=>{f.echo='';});
+    await page.frame({name:'preferences'}).evaluate(v=>{
+      if(v)localStorage.setItem('warmth.voice.autoplay','1');
+      else localStorage.removeItem('warmth.voice.autoplay');
+    },enabled);
+    await page.waitForFunction(x=>f.echo===x,enabled?'on':'off');
+  }
+  await toggle(true);
+  await page.evaluate(()=>{
+    f.keep=true;f.inst.renderVals();f.add('pref','把自動朗讀關掉');
+  });
+  await page.waitForFunction(n=>probe.plays===n,beforeStop.plays+1,{timeout:4000});
+  await toggle(false);
+  const muted=await page.evaluate(()=>!f.inst.__readingText);
+  await page.evaluate(()=>f.inst.__stopReadAloud());
+
+  // Hidden records are represented by the adapter's branchBlocked flag.
+  // A stale button, a fresh arrival and an in-place update must all honor it.
+  const blockedStart=await read();
+  const offered=await page.evaluate(()=>{
+    f.msg.branchBlocked=true;
+    const values=f.inst.renderVals().msgs;
+    f.play();
+    delete f.msg.branchBlocked;
+    return values[0].yvOn;
+  });
+  await page.evaluate(()=>{
+    f.keep=false;
+    f.state.threads.a.push({id:'suppressed',from:'npc',text:'不可朗讀',srv:true,branchBlocked:true});
+    f.inst.renderVals();
+  });
+  await page.waitForTimeout(400);
+  const submitted=(await read()).requests-blockedStart.requests;
+  console.log('Blocked voice option / synthesis requests',offered,submitted);
+  assert.ok(!offered && submitted===0);
+  await page.evaluate(()=>{
+    f.hold=true;f.finish=null;f.msg.text='準備後取消';f.play();
+  });
+  await page.waitForFunction(()=>f.finish);
+  await page.evaluate(()=>{
+    f.msg.branchBlocked=true;f.inst.renderVals();f.finish();f.finish=null;f.hold=false;
+  });
+  await settled();
+  assert.ok(await page.evaluate(()=>f.signal.aborted));
+  assert.equal((await read()).plays,blockedStart.plays);
+  await page.evaluate(()=>{delete f.msg.branchBlocked;f.keep=true;});
+  // Manual playback may finish normally. Automatic lines queued behind
+  // it must be dropped when the user starts typing.
+  await toggle(true);
+  await page.evaluate(()=>{
+    f.msg.text='手動播放的這一則';f.inst.renderVals();f.play();
+  });
+  await page.waitForFunction(n=>probe.plays===n,beforeStop.plays+2,{timeout:4000});
+  const expected=await read();
+  await page.evaluate(()=>f.add('behind','使用者正在打字'));
+  await page.waitForTimeout(350);
+  await page.evaluate(()=>{
+    const editor=document.createElement('textarea');
+    document.body.appendChild(editor);
+    editor.dispatchEvent(new Event('input',{bubbles:true}));
+    if (!f.inst.__readingText)throw Error('manual playback interrupted');
+    f.keep=false;f.player.onended?.();
+  });
+  await page.waitForTimeout(600);
+  const mutedQueue=(await read()).requests===expected.requests;
+  // A switch back to manual mode must not stop an explicit tap.
+  await page.evaluate(()=>{f.keep=true;f.play()});
+  await page.waitForFunction(()=>f.inst.__readingText && f.player?.onended);
+  await toggle(false);
+  assert.ok(await page.evaluate(()=>f.inst.__readingText));
+  await page.evaluate(()=>{f.inst.__stopReadAloud();f.keep=f.noStore=false;});
+  const observed={interrupted,muted,mutedQueue};
+  console.log('Mid-body stop, external opt-out, manual playback queue',observed);
+  assert.deepEqual(observed,{interrupted:true,muted:true,mutedQueue:true});
   await page.evaluate(()=>{localStorage.setItem('warmth.voice.autoplay','0');});
   await page.evaluate(()=>{f.state.threads.a=[f.msg];f.inst.renderVals();});
   const played=(await read()).plays;

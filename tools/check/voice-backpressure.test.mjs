@@ -7,6 +7,58 @@ import {readFile} from 'node:fs/promises'
 import {setImmediate as settle} from 'node:timers/promises'
 const code=await readFile(new URL('../../os/voice-stream.js',import.meta.url),'utf8')
 
+test('complete files use an idle deadline, honour cancellation and release their readers',async()=>{
+  for(const mode of ['normal','stalled','cancel','superseded','error']){
+    const signal=new AbortController()
+    let clock=0, seq=0, sent, cancelled=0
+    const timers=new Map(),window={}
+    runInNewContext(code,{
+      window,Blob,performance:{now:()=>clock},clearTimeout:id=>timers.delete(id),
+      setTimeout(fn,ms){timers.set(++seq,{fn,at:clock+ms});return seq}
+    })
+    function advance(ms){
+      clock+=ms
+      for(const [id,t] of [...timers])if(t.at<=clock&&timers.delete(id))t.fn()
+    }
+    const response=new Response(new ReadableStream({
+      start(c){sent=c},cancel(){cancelled++}
+    }),{headers:{'content-type':'audio/mpeg'}})
+    if(mode==='superseded')signal.abort()
+    const bytes=window.YWVoiceStream.readClip(response,signal.signal)
+    if(mode==='superseded'){
+      assert.equal(await bytes,null)
+    }else{
+      sent.enqueue(Uint8Array.of(1,2))
+      await settle()
+      advance(23000)
+      sent.enqueue(Uint8Array.of(3))
+      await settle()
+      advance(19000)
+      assert.equal(cancelled,0,'earlier bytes must extend the deadline')
+      if(mode==='normal'){
+        sent.close()
+        const value=await bytes
+        assert.equal(value.type,'audio/mpeg')
+        assert.deepEqual([...new Uint8Array(await value.arrayBuffer())],[1,2,3])
+      }else if(mode==='stalled'){
+        sent.enqueue(Uint8Array.of())
+        await settle()
+        advance(11000)
+        await assert.rejects(bytes,/download stalled/)
+      }else if(mode==='error'){
+        sent.error(new Error('broken stream'))
+        await assert.rejects(bytes,/broken stream/)
+      }else{
+        signal.abort()
+        assert.equal(await bytes,null)
+      }
+    }
+    assert.equal(response.body.locked,false)
+    assert.equal(timers.size,0)
+    assert.equal(cancelled,['stalled','cancel','superseded'].includes(mode)?1:0)
+  }
+})
+
 async function paused(count=32,maxCompleteBytes,options={}){
   const log=[], controller=new AbortController()
   const state={reads:0,cancelled:0,log,controller}
