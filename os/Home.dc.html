@@ -102,6 +102,61 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 #fdwell[data-fd-swipe] .fd-grid{transition:none}
 #fdwell [data-fd-pick]{opacity:.32}
 #fdwell[data-pair] .fd-grid{grid-template-columns:repeat(2, minmax(0,1fr));width:204px;margin-inline:auto}
+
+/* The design canvas shrinks to fit the Dock. Size editing controls in
+   viewport pixels, including the hit box and the gap between controls. */
+#hmroot .hm-edit{
+  --bar-unit:clamp(1px,calc(1px / var(--wos-s,1)),2.8px);
+  --bar-hit:calc(44.25 * var(--bar-unit));
+  height:var(--bar-hit)!important;
+  gap:clamp(5px,calc(33px - 16 * var(--bar-unit)),9px)!important;
+}
+#hmroot .hm-edit .ebb{
+  min-width:var(--bar-hit);
+  box-sizing:border-box;
+  height:var(--bar-hit)!important;
+  border-radius:calc(var(--bar-hit)/2)!important;
+  padding-inline:clamp(6px,calc(22px - 8 * var(--bar-unit)),19px)!important;
+  font-size:calc(14 * var(--bar-unit) * var(--wk-text-scale,1))!important;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#hmroot .hm-edit .ebb:not(#hmwall):has(svg){padding:0!important;flex:none}
+#hmroot .hm-edit .ebb::after{content:none}
+#hmroot .hm-edit .ebb svg{width:calc(20 * var(--bar-unit));height:calc(20 * var(--bar-unit))}
+#hmroot[data-edit] .dl{visibility:hidden}
+#hmroot .hm-edit[popover]{
+  --bar-unit:1px;
+  position:fixed!important;
+  inset:0 max(8px,calc(var(--wos-x,0px)/2 - 60px)) 0 auto!important;
+  width:min(120px,calc(var(--wos-x) - 16px));height:fit-content!important;
+  max-height:calc(100dvh - 16px);
+  margin:auto 0;padding:2px;border:none;
+  flex-direction:column;gap:8px!important;
+  overflow:auto;
+  background:transparent;color:inherit;
+  transform:none!important;
+}
+#hmroot .hm-edit[popover]:not(:popover-open){display:none!important}
+#hmroot .hm-edit[popover] .ebb{width:100%!important;min-height:var(--bar-hit);margin:0!important}
+#hmroot[data-edit]:has(.hm-edit[popover]) .dl{visibility:visible}
+@media (max-height:518px){
+  #hmroot .hm-edit:not([popover]){left:4px!important;right:4px!important;overflow-x:auto;touch-action:pan-x}
+  #hmroot .hm-edit:not([popover]) .ebb{flex-shrink:0}
+}
+
+#hmroot #hmwall svg{display:none}
+#hmroot #hmwall span{white-space:nowrap}
+@media(max-height:769px),(max-width:359px){
+  #hmroot .hm-edit:not([popover]) #hmwall[data-long]{display:grid;place-items:center;width:var(--bar-hit);padding:0!important;flex:none}
+  #hmroot .hm-edit:not([popover]) #hmwall[data-long] span{display:none}
+  #hmroot .hm-edit:not([popover]) #hmwall[data-long] svg{display:block}
+}
+@media(max-height:769px) and (min-height:520px){
+  #hmroot .hm-edit:not([popover]) .ebd{flex-shrink:0}
+}
+
 #hmroot .ebb:focus-visible{outline:2px solid var(--hink);outline-offset:2px}
 #hmroot [data-app] .app>span:last-child{max-width:calc(100% - 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hm-first{position:absolute;left:50%;bottom:174px;z-index:80;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:312px;box-sizing:border-box;text-align:center;padding:9px 15px;border-radius:22px;color:var(--wk-ink);background:var(--wk-surface-solid,var(--wk-bg));box-shadow:var(--wk-edge),var(--wk-shadow);font:500 13px/1.55 var(--wk-sans)}
@@ -668,7 +723,8 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
 
     <div data-nog="1" class="hm-edit" inert="{{eb.inert}}" sc-camel-on-touch-start="{{editTouch}}" sc-camel-on-touch-move="{{editTouch}}" sc-camel-on-touch-end="{{editTouch}}" sc-camel-on-touch-cancel="{{editTouch}}" style="position: absolute; left: 16px; right: 16px; top: 8px; height: 44px; display: flex; align-items: center; gap: 9px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity var(--wm-page,.24s), transform var(--wm-folder,.36s) cubic-bezier(.2,.9,.2,1), visibility var(--wm-folder,.36s)">
       <button type="button" sc-camel-on-click="{{openLib}}" aria-label="{{addText}}" class="gls ebb" style="height: 40px; width: 44px; border-radius: 20px; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
-      <button type="button" sc-camel-on-click="{{openWp}}" class="gls ebb" aria-haspopup="dialog" id="hmwall" style="height: 40px; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650">{{wallText}}</button>
+      <button type="button" sc-camel-on-click="{{openWp}}" class="gls ebb" aria-haspopup="dialog" id="hmwall" aria-label="{{wallText}}" title="{{wallText}}" data-long="{{wallLong}}" style="height: 40px; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"></rect><circle cx="9" cy="8.5" r="1.5"></circle><path d="M3 16l4-4 4 4 5-6 5 6"></path></svg><span>{{wallText}}</span></button>
+      <button type="button" id="hm-pages" class="gls ebb" aria-label="{{pagesText}}" title="{{pagesText}}" aria-haspopup="dialog" sc-camel-on-click="{{openPages}}" style="width:44px;height:40px;border-radius:20px;display:grid;place-items:center;flex:none"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6.5" y="3.5" width="11" height="17" rx="3"></rect><path d="M4 6H2v12h2M20 6h2v12h-2"></path></svg></button>
       <button type="button" sc-camel-on-click="{{doneEdit}}" class="pbtn ebb ebd" style="height: 40px; margin-left: auto; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650">{{doneText}}</button>
     </div>
   </div>
@@ -2316,7 +2372,7 @@ class Component extends DCLogic {
       // resizing a split window invalidates those coordinates.
       if (event?.type === 'resize' && this.g) this.cancelHomePointer();
       clearTimeout(this._sideT);
-      this._sideT = setTimeout(() => this.sideWall(), 60);
+      this._sideT = setTimeout(() => { this.sideWall(); this.syncEditBar(); }, 60);
     };
     window.addEventListener('resize', this._side); document.addEventListener('wos:mounted', this._side); this._side();
     // Coalesce hidden widget updates. CSS tones still follow the system
@@ -2383,6 +2439,7 @@ class Component extends DCLogic {
   syncHomePulse() {
     if (!this._homeMounted || this._homeRetired) return;
     this._homeCovered=!this.homeVisible();
+    if (this._barSide) this.syncEditBar();
     const s=this.state;
     let run=!this._homeCovered || !!s.call || !!(s.csAu?.nz && s.csAu.nzEnd);
     if (!run) {
@@ -2531,7 +2588,41 @@ class Component extends DCLogic {
     this.phoneList?.destroy();
     this.phoneList=null;
   }
+  syncEditBar() {
+    const s=this.state
+    if (!s.edit && !this._barSide) return
+    const de=document.documentElement.style
+    const side=s.edit && parseFloat(de.getPropertyValue('--wos-s'))<.64 &&
+      parseFloat(de.getPropertyValue('--wos-x'))>=85
+    if (!side && !this._barSide) return
+    const bar=this._barSide || document.querySelector('#hmroot .hm-edit')
+    if (!bar?.showPopover) return
+    // On short screens there is room next to the canvas for a vertical
+    // toolbar. Promote the existing controls without cloning the buttons or
+    // stealing focus from the next sheet. Older WebViews keep the strip.
+    try {
+      if (!side) {
+        if (bar.matches(':popover-open')) bar.hidePopover()
+        bar.removeAttribute('popover')
+        this._barSide=null
+        return
+      }
+      if (!this._barSide) {
+        bar.setAttribute('popover','manual')
+        this._barSide=bar
+      }
+      const visible=this.homeVisible() && !(s.libOn || s.wpOn || s.fo || s.wed || s.call || s.phone)
+      if (visible!==bar.matches(':popover-open')) {
+        if (visible) bar.showPopover()
+        else bar.hidePopover()
+      }
+    } catch {
+      bar.removeAttribute('popover')
+      this._barSide=null
+    }
+  }
   componentDidUpdate() {
+    this.syncEditBar();
     this.widgetTypefaces();
     if (!this._homeRetired && this.state.wl!==this._sourceList) {
       this._sourceList=this.state.wl;
@@ -2580,6 +2671,7 @@ class Component extends DCLogic {
     this.phoneList?.sync(show);
   }
   componentWillUnmount() {
+    this._barSide=null;
     this._overlays?.clear();
     this.flushWidgets();
     this.retireHomePhone();
@@ -2884,7 +2976,7 @@ class Component extends DCLogic {
   };
   hpd = (e) => {
     if (e.button>0 || e.isPrimary===false) {
-      if (e.isPrimary===false) this.cancelHomePointer();
+      if (e.isPrimary===false && !this.beginOverview?.(this.g,e)) this.cancelHomePointer();
       return;
     }
     if (this._csOwn && Date.now() - this._csOwn < 600) { this._csOwn = 0; return; }
@@ -2902,7 +2994,7 @@ class Component extends DCLogic {
     }
     const p = this.loc(e);
     this.cancelHomePointer();
-    this.g = { node:el||wg, pid: e.pointerId, x0: e.clientX, y0: e.clientY, scale: p.scale || 1, wide: p.wide, id: el ? el.getAttribute('data-app') : null, wid: wg ? wg.getAttribute('data-wg') : null, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: Date.now(), input:window.WarmthMotion?.pointer(e), mode: 'press' };
+    this.g = { node:el||wg, touch:e.pointerType==='touch', pid: e.pointerId, x0: e.clientX, y0: e.clientY, scale: p.scale || 1, wide: p.wide, id: el ? el.getAttribute('data-app') : null, wid: wg ? wg.getAttribute('data-wg') : null, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: Date.now(), input:window.WarmthMotion?.pointer(e), mode: 'press' };
     clearTimeout(this.lpT);
     if (this.state.page < this.state.L.pages.length) this.lpT = setTimeout(() => this.longPress(), 400);
   };
@@ -2978,6 +3070,7 @@ class Component extends DCLogic {
   }
   hpm = (e) => {
     const g = this.g;
+    if (g?.mode==='pinch') { g.pinchSample(e); return; }
     if (!g || e.pointerId !== g.pid) {
       if (this._csg || (!g && this.csHomeBoard())) this.csLiveMove(e);
       return;
@@ -3023,11 +3116,17 @@ class Component extends DCLogic {
   };
   hlost = e => {
     const g=this.g;
-    if (g && e.pointerId===g.pid && e.target===e.currentTarget) this.cancelHomePointer();
+    if (g && (e.pointerId===g.pid || e.pointerId===g.second) && e.target===e.currentTarget) this.cancelHomePointer();
   };
   hpu = (e) => {
     this.csLiveUp?.(e);
     const g = this.g;
+    if (g?.mode==='pinch' && (e.pointerId===g.pid || e.pointerId===g.second)) {
+      const open=e.type==='pointerup' && g.pinchSample(e);
+      this.finishPointer(g);
+      if (open) this.openDesk?.('pages');
+      return;
+    }
     if (!g || e.pointerId !== g.pid) return;
     if (e.type!=='pointerup') { this.cancelHomePointer(); return; }
     clearTimeout(this.lpT);
@@ -3777,6 +3876,8 @@ class Component extends DCLogic {
         const id=e.target.closest('[data-app]')?.dataset.app;
         if(id && this.A[id] && (this.g || e.nativeEvent?.pointerType==='touch')) e.preventDefault();
       },
+      wallLong:deskText('桌布').length>3?'':null,
+      pagesText:deskText('桌面分頁'), openPages:()=>this.openDesk?.('pages'),
       openLib: () => { if (this.openDesk) this.openDesk('sc'); }, plus, doneEdit: () => this.setState({ edit: false, libOn: false, wed: null }),
       missed: s.missed, missT: s.missed > 0 ? 'scale(1)' : 'scale(0)',
       openPhone: () => this.setState({ phone: true, missed: 0 }),

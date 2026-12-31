@@ -131,6 +131,9 @@ class HistoryPages {
             '{"imported":true,"source":"import"}','{"imported":true,"source":"deepseek"}') THEN 'T'||m.content
           WHEN m.meta IS NOT NULL AND NOT json_valid(m.meta) THEN 'D'
           WHEN COALESCE(json_extract(m.meta,'$.recalled'),0) NOT IN (0,'') THEN 'D'
+          -- Delivery receipts, model usage, quotes etc. don't change the
+          -- searchable text. Avoid JSON-encoding the entire reply again.
+          WHEN json_extract(m.meta,'$.sub') IS NULL AND json_extract(m.meta,'$.caption') IS NULL THEN 'T'||m.content
           ELSE json_array(m.content,
             CAST(COALESCE(json_extract(m.meta,'$.sub'),'') AS TEXT),
             CAST(COALESCE(json_extract(m.meta,'$.caption'),'') AS TEXT))

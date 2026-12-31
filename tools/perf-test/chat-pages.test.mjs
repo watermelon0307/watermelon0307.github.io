@@ -7,9 +7,9 @@ import {runInNewContext} from 'node:vm';
 const source=file=>readFileSync(new URL('../../os/'+file,import.meta.url),'utf8');
 const ui=source('chat-search.js'), script=source('chat-search-worker.js');
 const {fold,blocks}=runInNewContext(ui+'\nself.WarmthSearch',{self:{},Uint32Array,Uint8Array});
-function worker(memory=4) {
+function worker(memory=4,decoding=TextDecoder) {
   let ret,id=0;
-  const context={TextDecoder,Uint8Array,Uint32Array,onmessage:null,navigator:{deviceMemory:memory},postMessage:data=>ret=data};
+  const context={TextDecoder:decoding,Uint8Array,Uint32Array,onmessage:null,navigator:{deviceMemory:memory},postMessage:data=>ret=data};
   context.self=context;
   context.importScripts=path=>{
     assert.equal(path,'./chat-search.js');
@@ -409,4 +409,70 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   assert.equal(failed({finishBlocks:true}),null);
   assert.equal(failed(query),null);
   console.log('✓ A worker preparing a large picker never returns partial text, rowids or a failed directory');
+}
+
+// The streaming directory can skip decoding a plain, non-matching page.
+// Check its negative answers against the reference Unicode normalizer.
+{
+  let decoded=0;
+  class StatsDecoder extends TextDecoder {
+    decode(...args){ decoded++; return super.decode(...args); }
+  }
+  const scan=worker(4,StatsDecoder);
+  const probe={needle:'不可能整句出現在此頁的內容',includeCaption:false,scanOnly:true};
+  const lo=-9007198;
+  const encode=(rows,slot)=>compact(rows,rows.map((_,i)=>lo+slot*blocks.BLOCK+i));
+  const units=[[0,29],[31,127],[0x3000,0x3002],[0x3008,0x3011],[0x3041,0x3096],[0x30a1,0x30f6],[0x30fd,0x30fe],[0x3400,0x9fff],[0xff01,0xff5e]];
+  const alphabet=units.map(([a,b])=>Array.from({length:b-a+1},(_,i)=>String.fromCharCode(a+i)).join('')).join('');
+  const pages=[[''],['',' ','  ',' ＡＢＣ  ','漢字。','A...Z'],['詞','與','字'.repeat(5000)]];
+  for(let i=0;i<alphabet.length;i+=4096) {
+    const words=alphabet.slice(i,i+4096);
+    pages.push(words.match(/[\s\S]{1,13}/g));
+  }
+  const range={lo,hi:lo+blocks.BLOCK*(pages.length+2)-1};
+  scan({...encode(['T起始'],0),bounded:true,range,probe});
+  decoded=0;
+  for(const [i,texts] of pages.entries()) {
+    const reply=scan({...encode(texts.map(t=>'T'+t),i+1),bounded:true,probe});
+    assert.equal(reply.limited,true);
+    assert.equal(reply.visible,texts.length);
+  }
+  assert.equal(decoded,0,'negative blocks should not allocate decoded text pages');
+  const hit=pages.length+1;
+  const complex=['T'+probe.needle,'TＡＺ濁点は\u3099','Tﬃ','T𠮷野家','TＡ\u0301','Tx\u001eT','D',
+    JSON.stringify(['本文','語音稿','相片說明'])];
+  const reply=scan({...encode(complex,hit),bounded:true,probe});
+  assert.equal(reply.visible,complex.length-1);
+  assert.ok(decoded>0);
+  const {ids,directory}=scan({...probe,takeDirectory:true});
+  assert.deepEqual(Array.from(ids),[lo+hit*blocks.BLOCK]);
+  for(const [i,texts] of pages.entries()) {
+    const reference=new Uint32Array(blocks.WORDS);
+    blocks.addText(reference,0,texts.map(t=>fold(t)+'  ').join(''));
+    const mask=directory.bits.subarray((i+1)*blocks.WORDS,(i+2)*blocks.WORDS);
+    for(let j=0;j<mask.length;j++) assert.equal(reference[j] & ~mask[j],0,'lost an n-gram');
+  }
+  for(const body of ['Å','á','ＡＺ','𠮷野家','ffi','語音稿','相片說明','x\u001eT','は\u3099']) {
+    const term=fold(body);
+    if(term.length>1) assert.equal(blocks.exclusions(directory,term)[hit],0);
+  }
+  for(const includeCaption of [true,false]) {
+    const run=worker();
+    const texts=['早安','ABC','冰的！','サクラ','あいう','ＡｂＣ','冰的!','さくラ'];
+    const ask={...probe,needle:includeCaption?'さくら':'abc',includeCaption};
+    run({...encode(['T起始'],0),bounded:true,range,probe:ask});
+    run({...encode(texts.map(t=>'T'+t),1),bounded:true,probe:ask});
+    const found=run({...ask,takeDirectory:true});
+    assert.deepEqual([...found.ids],texts.flatMap((text,i)=>fold(text).includes(ask.needle)?[lo+blocks.BLOCK+i]:[]));
+    for(const term of texts)
+      assert.equal(blocks.exclusions(found.directory,fold(term))[1],0);
+  }
+  for(const bytes of [[84,0xe3,0x80],[84,0xe5,65,0x80],[84,0xc1,0x80],[84,255,84,84],[84,255]]) {
+    const run=worker();
+    run({...encode(['T先讀一頁'],0),bounded:true,range,probe});
+    const x=run({buffers:[Uint8Array.from(bytes)],keys:[JSON.stringify([lo+512])],bounded:true,probe});
+    assert.equal(x,false);
+    assert.equal(run({...probe,takeDirectory:true}),null);
+  }
+  console.log('✓ Direct UTF-8 exclusions keep all canonical pairs, triples and complex fallback matches');
 }

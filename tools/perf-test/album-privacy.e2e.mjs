@@ -102,6 +102,66 @@ try{
   }
   await tab.click();
   await frame.locator('.alist button').first().waitFor();
+  if (process.env.ALBUM_NAV==='1') {
+    const desk=frame.locator('.pg[data-key="sys:private"]');
+    const gone=async()=>{
+      await desk.waitFor({state:'detached'});
+      assert.equal(await unlocked(),false);
+      assert.equal(await modal.count(),0,'a late PIN read cannot open a sheet on the previous page');
+    };
+    // Delay the result of the real IndexedDB read. Back must also win
+    // before a sheet has been attached, not only after a PIN was typed.
+    await frame.evaluate(()=>{
+      const read=WarmthAlbum.hasLock;
+      let release;
+      const pending=new Promise(resolve=>{release=resolve});
+      window.readGate={release,calls:0,read};
+      WarmthAlbum.hasLock=async()=>{
+        const value=await read();
+        readGate.calls++;
+        await pending;
+        return value;
+      };
+    });
+    await priv.click();
+    await frame.waitForFunction(()=>readGate.calls===1);
+    await page.keyboard.press('Escape');
+    await frame.evaluate(()=>{
+      WarmthAlbum.hasLock=readGate.read;
+      readGate.release();
+    });
+    await gone();
+    console.log('✓ Back retired the pending lock read without showing a PIN on Albums');
+    // Retire an entry before its two animation frames have fired.
+    const retired=await priv.evaluate(async button=>{
+      button.click();
+      button.click();
+      if (!button.closest('[inert]') ||
+          document.querySelectorAll('.pg[data-key="sys:private"]').length!==1) return false;
+      const prior=document.querySelector('.pg[data-key="sys:private"]');
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      return !button.closest('[inert]') && (!prior.isConnected || (!prior.matches('.on') && prior.inert));
+    });
+    assert.ok(retired,'an interrupted transition must not reactivate the outgoing page');
+    await gone();
+    // A normal metadata refresh must not reopen a PIN we just cancelled.
+    await priv.click();
+    await modal.locator('[data-k=x]').click();
+    await frame.locator('.sheet .keys').waitFor({state:'detached'});
+    await frame.evaluate(async()=>{
+      const albums=await WarmthAlbum.albums();
+      albums.find(a=>a.cover==='locked').n='取消後更新';
+      await WarmthAlbum.saveAlbums(albums);
+    });
+    await frame.waitForFunction(()=>AL.S.A.some(a=>a.n==='取消後更新'));
+    await frame.waitForTimeout(190);
+    assert.equal(await modal.count(),0,'refresh must not reopen a dismissed PIN');
+    assert.equal(await unlocked(),false);
+    await pop();
+    await gone();
+    console.log('✓ Cancelled transition and refresh respect the original cancellation');
+  }
   const cover=await frame.locator('.alist [data-bg="locked"]').count();
   await frame.locator('.al-tab.on [data-go="sys:trash"]').click();
   await frame.locator('.pg.on .th[data-id="public2"]').waitFor();

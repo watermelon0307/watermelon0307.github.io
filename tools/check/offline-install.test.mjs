@@ -667,7 +667,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       }
     }
     for(const entry of [phone,nocturne,read,routine,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
-    for (const path of ['os/home-library.js','os/desk/folders.mjs','os/finder/catalog.mjs','os/finder/panel.mjs']){
+    for (const path of ['os/home-library.js','os/desk/folders.mjs','os/desk/pages.mjs','os/finder/catalog.mjs','os/finder/panel.mjs']){
       assert.ok(REOPEN.includes(scope+path),path);
       assert.ok(WARM_LIST.includes(scope+path),path);
     }

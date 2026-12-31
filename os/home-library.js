@@ -14,6 +14,8 @@
     "載入失敗":["加载失败","読込失敗","로딩 실패","Unable to load"],
     "連線恢復或回桌面時重試":["联网或返回桌面时重试","再接続時やホームに戻る時に再試行","재연결 또는 홈 복귀 시 다시 시도","Retries on reconnect or return to Home"],
     "便利貼暫時只保留在這個畫面，請檢查儲存空間":["便签仅保留在当前画面，请检查存储空间","メモはこの画面でのみ保持されます。空き容量をご確認ください","메모는 이 화면에서만 유지됩니다. 저장 공간을 확인하세요","This note is only available on this screen. Check storage space."],
+    "桌面分頁":["桌面分页","ホームのページ","홈 화면 페이지","Home pages"],
+    "分頁載入失敗，請重試":["分页加载失败，请重试","ページを開けません。もう一度お試しください","페이지를 열지 못했어요. 다시 시도하세요","Couldn’t open pages. Try again."],
     "正在載入桌面工具…":["正在加载桌面工具…","デスクトップを読込中…","홈 도구 불러오는 중…","Loading Home tools…"],
     "桌面工具載入失敗，請點「＋」重試":["桌面工具加载失败，请点「＋」重试","読み込めません。「＋」を押して再試行","불러오지 못했습니다. +로 다시 시도하세요","Home tools couldn’t load. Tap + to retry."],
     "已移除圖示。可從「＋」加回。":["已移除图标。可用「＋」加回。","削除しました。「＋」で再追加できます。","아이콘을 삭제했습니다. +로 다시 추가할 수 있습니다.","Icon removed. Use + to add it back."],
@@ -188,6 +190,7 @@
     const requests=new Map(), attempts=new Map();
     const modules={
       panel:n=>n?import('./desk/panel.mjs#retry-'+n):import('./desk/panel.mjs'),
+      pages:n=>n?import('./desk/pages.mjs#retry-'+n):import('./desk/pages.mjs'),
       picker:n=>n?import('./desk/picker.mjs#retry-'+n):import('./desk/picker.mjs'),
       folders:n=>n?import('./desk/folders.mjs#retry-'+n):import('./desk/folders.mjs')
     };
@@ -243,6 +246,57 @@
       const flags=document.documentElement.classList;
       return !document.hidden && flags.contains('wos-covered') && !flags.contains('wos-home-obscured');
     }
+    // A pinch is only eligible while the first finger is still a stationary
+    // press. Never steal a widget edit, folder, horizontal swipe or app drag.
+    let bounce;
+    inst.beginOverview = function(g,e) {
+      const s=inst.state, surface=document.getElementById('hmroot');
+      if (!surface || !g?.touch || g.mode!=='press' || e.pointerType!=='touch' ||
+          g.pid===e.pointerId || g.wid || !inst.deskCurrent() || !deskActive || openingDesk ||
+          s.page>=s.L.pages.length || s.dr || s.wdr || s.fo || s.wed || s.wpOn || s.libOn ||
+          root.hasAttribute('data-wos-home-library') ||
+          e.target.closest?.('[data-nog],[data-wg],[data-x],input,textarea,select,[contenteditable]')) return false;
+      const a={x:g.x0,y:g.y0}, b={x:e.clientX,y:e.clientY};
+      const span=()=>Math.hypot(b.x-a.x,b.y-a.y);
+      const start=span();
+      if (start<80*g.scale) return false;
+      const still=()=>window.WarmthMotion?.still?.() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const move=!still();
+      bounce?.cancel();
+      clearTimeout(inst.lpT);
+      g.mode='pinch';
+      g.second=e.pointerId;
+      inst.capture(g.pid);
+      inst.capture(g.second);
+      let scale=1, frame, cancelled=false;
+      g.pinchSample=ev=>{
+        const point=ev.pointerId===g.pid ? a : ev.pointerId===g.second ? b : null;
+        if (!point || cancelled) return false;
+        point.x=ev.clientX;
+        point.y=ev.clientY;
+        const d=span();
+        // Spreading two fingers or translating both as a pair isn't a pinch.
+        if (d>start*1.14) cancelled=true;
+        scale=1-Math.min(.14,Math.max(0,(1-d/start)*.36));
+        if (move && frame==null) frame=requestAnimationFrame(()=>{
+          frame=null;
+          if (g===inst.g) surface.style.scale=String(scale);
+        });
+        return !cancelled && start-d>=Math.max(42*g.scale,start*.24);
+      };
+      g.untie=()=>{
+        if (frame!=null) cancelAnimationFrame(frame);
+        const from=surface.style.scale;
+        surface.style.removeProperty('scale');
+        if (from && from!=='1' && !still() && surface.animate && !document.hidden) {
+          try {
+            bounce=surface.animate([{scale:from},{scale:'1'}],{duration:180,easing:'cubic-bezier(.2,.85,.28,1)'});
+          } catch {}
+        }
+        try { if (surface.hasPointerCapture(g.second)) surface.releasePointerCapture(g.second); } catch {}
+      };
+      return true;
+    };
     inst.openDesk=function(tab) {
       if(openingDesk){openingDesk.tab=tab;return openingDesk.task;}
       const owner=W.draftOwner?.(), epoch=deskVisit;
@@ -264,11 +318,17 @@
       });
       ticket.task=ready.then(async shown=>{
         if(!shown || openingDesk!==ticket || !deskReady(owner,epoch))return;
-        const [panel,ui]=await Promise.all([part('panel'),chooser()]);
-        if(openingDesk!==ticket || !deskReady(owner,epoch))return;
+        let panel,ui,kind;
+        // Resolve the latest tap only. Loading a slow chunk must not
+        // resurrect the first surface after a different request.
+        do {
+          kind=ticket.tab==='pages' && !inst._deskProblem?'pages':'panel';
+          [panel,ui]=await Promise.all([part(kind),chooser()]);
+          if(openingDesk!==ticket || !deskReady(owner,epoch))return;
+        } while (kind!==(ticket.tab==='pages' && !inst._deskProblem?'pages':'panel'));
         panel.open(inst,W,ticket.tab,ui);
       }).catch(()=>{
-        if(openingDesk===ticket && deskReady(owner,epoch))W.toast(text('桌面工具載入失敗，請點「＋」重試'));
+        if(openingDesk===ticket && deskReady(owner,epoch))W.toast(text(ticket.tab==='pages'?'分頁載入失敗，請重試':'桌面工具載入失敗，請點「＋」重試'));
       }).finally(()=>clearOpening(ticket));
       return ticket.task;
     };

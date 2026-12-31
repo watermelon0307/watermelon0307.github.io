@@ -218,10 +218,71 @@ function appendPlain(packed,keys) {
   pages.push({ids,offsets,text});
   return {visible:n};
 }
+// Oversize histories are consumed one batch at a time. Once no text
+// pages will be retained, build the same directory without constructing
+// JS strings for every ordinary non-matching page. Fall back for hits,
+// unrecognized bytes, captions, and anything requiring Unicode folding.
+const simpleBits=new Uint32Array(WORDS||0);
+const {pair,triple,missesPage}=self.WarmthSearch.blocks||{};
+function skipPlainPage(bytes,ids) {
+  if (!directory || bytes[0]!==84 ||
+      !pair || !triple || !missesPage) return false;
+  // A single letter cannot exclude a block. Let the ordinary scan
+  // handle very common terms rather than hashing each hit twice.
+  if (!blocksOnly && (!partial || partial.needle.length<2 || partial.ids.length>=64)) return false;
+  const {lo,hi,bits}=directory, slot=Math.floor((ids[0]-lo)/BLOCK);
+  for (const pos of ids) {
+    if (!Number.isSafeInteger(pos) || pos<lo || pos>hi ||
+        Math.floor((pos-lo)/BLOCK)!==slot) return false;
+  }
+  const mask=simpleBits;
+  mask.fill(0);
+  // Two leading spaces can add candidates at the start of a block,
+  // but never remove a match. The final SQL still checks the actual rows.
+  let b=32, ab=pair(32,32), rows=1;
+  for (let i=1;i<=bytes.length;i++) {
+    let c=i===bytes.length?255:bytes[i];
+    if (c===255) {
+      // Each T row has no caption or subtitle. Index both boundary
+      // spaces (one for each empty field), just as appendPlain does.
+      if (i<bytes.length && (++rows>ids.length || bytes[++i]!==84)) return false;
+      const p=ab>>>17,t=triple(ab,32);
+      mask[p>>>5]|=1<<(p&31);
+      mask[t>>>5]|=1<<(t&31);
+      ab=pair(b,32);
+      b=c=32;
+    } else if (c>=128) {
+      // A small closed subset of UTF-8. This also excludes combining
+      // marks and compatibility ideographs. Never decode a short tail.
+      if (c<227 || (c>233 && c!==239) || i+2>=bytes.length) return false;
+      const d=bytes[++i], e=bytes[++i];
+      if ((d&192)!==128 || (e&192)!==128) return false;
+      c=((c&15)<<12)|((d&63)<<6)|(e&63);
+      if (c>=0xff01 && c<=0xff5e) c-=0xfee0;
+      else if (c===0x3000) c=32;
+      else if ((c>=0x30a1 && c<=0x30f6) || (c>=0x30fd && c<=0x30fe)) c-=96;
+      else if (!(c>=0x3400 && c<=0x9fff) && !(c>=0x3001 && c<=0x3002) &&
+               !(c>=0x3008 && c<=0x3011) && !(c>=0x3041 && c<=0x3096)) return false;
+    } else if (c===30) return false;
+    if (c>=65 && c<=90) c+=32;
+    const p=ab>>>17, t=triple(ab,c);
+    mask[p>>>5]|=1<<(p&31);
+    mask[t>>>5]|=1<<(t&31);
+    ab=pair(b,c);
+    b=c;
+  }
+  if (rows!==ids.length) return false;
+  const last=ab>>>17;
+  mask[last>>>5]|=1<<(last&31);
+  if (!blocksOnly && !missesPage(mask,partial.needle)) return false;
+  for (let j=0,at=slot*WORDS;j<WORDS;j++) bits[at+j]|=mask[j];
+  return true;
+}
 function appendCompact(bytes,keys) {
   if (typeof keys!=='string' || keys.length>12288 || bytes.byteLength>limit) return false;
   const ids=JSON.parse(keys);
   if (!Array.isArray(ids) || !ids.length || ids.length>512) return false;
+  if (skipPlainPage(bytes,ids)) return {visible:ids.length};
   let entries;
   if (bytes.includes(30)) {
     entries=[];

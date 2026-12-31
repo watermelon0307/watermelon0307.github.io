@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 export async function verifyLargeSearch(page,cid,baseline,frame) {
   const variant=process.env.SEARCH_VARIANT || 'dense';
   assert.ok(['dense','sparse','small','blocked','delivery','offline','picker','handoff','previews','focus','stall'].includes(variant));
-  await page.evaluate(async ({cid,variant})=>{
+  const mixed=process.env.SEARCH_RECORDS==='mixed';
+  await page.evaluate(async ({cid,variant,mixed})=>{
     if (variant==='small') {
       if (!WarmthFluid.save({...WarmthFluid.config,lowMemory:true}) || WarmthFluid.policy.preload)
         throw Error('low memory policy not applied');
@@ -20,8 +21,14 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
       const projected=variant==='handoff';
       db.run(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
         INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,variant,meta)
-        SELECT 'large_'||i,?, 'user','text','第'||i||'則 '||CASE WHEN i<=? THEN ? ELSE '' END||i,?+i,0,'{}' FROM seq`,
-        ['stall','blocked','delivery','offline'].includes(variant)?6000:100000,cid,projected?8192:100000,'午後散步去看海。'.repeat(16),stamp);
+        SELECT 'large_'||i,?, 'user','text','第'||i||'則 '||CASE WHEN i<=? THEN ? ELSE '' END||i,?+i,0,? FROM seq`,
+        ['stall','blocked','delivery','offline'].includes(variant)?6000:100000,cid,projected?8192:100000,
+        mixed?'本週，寫作課。第１次 Meeting 開始了！サクラ '.repeat(6):'午後散步去看海。'.repeat(16),stamp,
+        mixed?JSON.stringify({model:'fixture',usage:{input:8},status:'sent'}):'{}');
+      if(mixed) {
+        db.run("UPDATE messages SET content='Ｃａｆｅ'||content||'カタカナ' WHERE id='large_31555'");
+        db.run("UPDATE messages SET meta=? WHERE id='large_31556'",'{"\\u0073ub":"異體讀音","caption":"照片文字"}');
+      }
       db.run("UPDATE messages SET meta=? WHERE id='large_51001'",JSON.stringify({caption:'靜謐的海',sub:'ＡＢＣＤ'}));
       db.run("UPDATE messages SET meta=? WHERE id='large_27008'",JSON.stringify({recalled:true}));
       db.run("UPDATE messages SET deleted_at=? WHERE id='large_77009'",stamp);
@@ -33,14 +40,14 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
         db.run("UPDATE messages SET rowid=rowid+190000 WHERE id='large_99999'");
     });
     await __yuwenLocal.flush();
-  },{cid,variant});
+  },{cid,variant,mixed});
   if (['blocked','delivery','offline'].includes(variant)) return verifyFailure(page,cid,variant,baseline);
   if (variant==='stall') return verifyStall(page,cid,baseline);
   if (variant==='focus') return (await import('./search-inbox-prepare.mjs')).verifySearchFocus(page,frame,cid,baseline);
   if (variant==='previews') return (await import('./search-previews.mjs')).verifyPreviews(page,cid,baseline);
   if (variant==='handoff') return verifyPickerHandoff(page,cid);
   if (variant==='picker') return verifyWarmPicker(page,frame,cid,baseline);
-  const result=await page.evaluate(async ({cid,baseline,variant})=>{
+  const result=await page.evaluate(async ({cid,baseline,variant,mixed})=>{
     const db=YWVecMemApp.db, raw=db.raw;
     const saved=db.all;
     const post=Worker.prototype.postMessage;
@@ -59,7 +66,8 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
       const {findPositions}=await import('/os/chat-search-index.mjs');
       // A common prefix sends this one through the real bounded worker,
       // rather than returning a short rowid range immediately.
-      const needle='午後散步去看海。'.repeat(9)+'取消本次查詢';
+      const prefix=mixed ? WarmthSearch.fold('本週，寫作課。第１次 Meeting 開始了！サクラ '.repeat(4)) : '午後散步去看海。'.repeat(9);
+      const needle=prefix+'取消本次查詢';
       const pending=findPositions(db,cid,{needle,includeCaption:false,
         indexed:true,limit:20,signal:controller.signal,
         where:['m.conversation_id=?','instr(m.content,?)>0'],bindings:[cid,needle]});
@@ -81,6 +89,12 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
     }
     try {
       await find('第1則');
+      if(mixed) {
+        await find('ＣＡＦＥ');
+        await find('かたかな');
+        await find('異體讀音');
+        await find('照片文字',{kind:'text'});
+      }
       if(!baseline)await cancelLargeSearch();
       await find('abcd');
       await find('遠方');
@@ -138,9 +152,10 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
       raw.chatIndex?.close();
       raw.searchBlocks?.release();
     }
-  },{cid,baseline,variant});
+  },{cid,baseline,variant,mixed});
   console.log('Oversize',JSON.stringify(result));
   const expected=[['large_1'],['large_51001'],['large_95000','large_25000'],[],[],[],['large_96005']];
+  if(mixed) expected.splice(1,0,['large_31555'],['large_31555'],['large_31556'],['large_31556']);
   if (!baseline) expected.push(['large_51001'],[],[],['large_98000','large_65655','large_44004','large_12098'],
     ['spill_new'],[],[],['spill_new'],['spill_new'],['large_22010']);
   assert.deepEqual(result.map(r=>r.ids),expected);

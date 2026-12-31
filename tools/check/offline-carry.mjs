@@ -441,7 +441,7 @@ const smallShell=[
   'os/chat-search.js', 'os/chat-styles-art.css', 'os/chat-taisho.css',
   'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/chat-tools.js',
   'os/daybook.css', 'os/daybook.js', 'os/desk.js', 'os/desk/desk.css', 'os/desk/folders.mjs',
-  'os/desk/panel.mjs', 'os/desk/picker.mjs', 'os/device-page.js', 'os/device.css',
+  'os/desk/pages.mjs', 'os/desk/panel.mjs', 'os/desk/picker.mjs', 'os/device-page.js', 'os/device.css',
   'os/dream-store.js', 'os/finder/catalog.mjs', 'os/finder/panel.mjs', 'os/finder/pinyin.mjs',
   'os/finder/shortcuts.mjs', 'os/fluid-panel.css', 'os/fluid-panel.js', 'os/fluid.js',
   'os/group-turns.mjs', 'os/home-chat.js', 'os/home-library.js', 'os/home-sticky.js', 'os/icons.js',
@@ -471,8 +471,8 @@ const smallShell=[
   'yw-shadow.js', 'yw-stage.js', 'yw-taphone.js', 'yw-todo.js', 'yw-tone.js', 'yw-tutorial.js',
   'yw-widgets.js', 'yw-share.js', 'yw-tutorial.css', 'os/music-shelf.js', 'os/music-ta.js', 'os/ws-tools.js'
 ];
-// Classic view CSS and the entry palette share the original byte budget.
-assert.ok(largeShell.length<=25 && smallShell.length<=193,'Patch count exceeded');
+// Pin the on-demand desktop overview separately, keeping both byte budgets.
+assert.ok(largeShell.length<=25 && smallShell.length<=194,'Patch count exceeded');
 const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];

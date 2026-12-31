@@ -181,7 +181,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     await frame.locator('.hm-first').waitFor();
     assert.ok((await frame.locator('.hm-first').textContent()).includes('合併'));
     assert.equal(await frame.locator('dialog.warmth-context[open]').count(),0);
-    assert.deepEqual(await frame.locator('.hm-edit button').evaluateAll(buttons=>buttons.map(b=>b.textContent.trim()||b.ariaLabel)),['新增','桌布','完成']);
+    assert.deepEqual(await frame.locator('.hm-edit button').evaluateAll(buttons=>buttons.map(b=>b.textContent.trim()||b.ariaLabel)),['新增','桌布','桌面分頁','完成']);
     assert.equal(await frame.locator('#ync:visible, .hmood, .hl-btn:visible').count(),0);
     await move(a,b,15);
     await wait(()=>WOS.instance().state.dr?.tg?.merge==='closet');

@@ -433,19 +433,42 @@
     var pg = { key: key, el: el, opts: opts || {} };
     stack.push(pg);
     renderPage(pg);
-    if (stack.length > 1) stack[stack.length - 2].el.classList.add('under');
-    requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('on'); }); });
+    if (stack.at(-1)!==pg) return pg;
+    if (stack.length>1) {
+      const previous=stack[stack.length-2].el;
+      previous.classList.add('under');
+      previous.inert=true;
+    }
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      if (el.isConnected && stack.includes(pg)) el.classList.add('on');
+    }); });
+    // Prompt once for this visit. Repainting a page after a store update
+    // must never bring back a PIN which was explicitly dismissed.
+    if (key==='sys:private' && !DB.isUnlocked()) {
+      const epoch=pinEpoch;
+      setTimeout(()=>{
+        if (stack.at(-1)===pg && epoch===pinEpoch && !privacyGate && !DB.isUnlocked()) pinPad();
+      },50);
+    }
     nav();
     return pg;
   }
   function pop() {
     var pg = stack.pop();
     if (!pg) return false;
+    ++pinEpoch;
+    if (activePin) activePin.close();
     if (S.sel) endSel();
+    pg.el.inert=true;
     pg.el.classList.remove('on');
     detachGrids(pg.el);
     setTimeout(function () { pg.el.remove(); }, 520);
-    if (stack.length) { stack[stack.length - 1].el.classList.remove('under'); renderPage(stack[stack.length - 1]); }
+    if (stack.length) {
+      const previous=stack.at(-1);
+      previous.el.inert=false;
+      previous.el.classList.remove('under');
+      renderPage(previous);
+    }
     nav();
     return true;
   }
@@ -927,9 +950,6 @@
   // ---------- 私密相冊 ----------
   function privPage() {
     if (!DB.isUnlocked()) {
-      setTimeout(function () {
-        if (stack[stack.length - 1]?.key === 'sys:private' && !privacyGate && !DB.isUnlocked()) pinPad();
-      }, 50);
       return pageTop() + head('私密相冊', '需要密碼或 Face ID／指紋才能看') + '<div class="empty gl"><b>' + ic('lock').replace('class="ic"', 'class="ic" style="width:34px;height:34px;margin:0 auto 10px;stroke:var(--ice)"') + '已上鎖</b><p>輸入密碼後才會顯示。私密照片不會出現在其他相冊、回憶與搜尋裡。</p><button class="pill pri" data-a="unlock">解鎖</button></div>';
     }
     var l = S.P.filter(function (p) { return p.priv && !p.del; }).sort(function (a, b) { return b.at - a.at; });
@@ -971,10 +991,12 @@
     }, function (e) { if (pinReady(s) && !(e && e.name === 'NotAllowedError')) toast((e && e.message) || '生物辨識沒有成功，請輸入密碼'); return false; });
   }
   function pinPad(mode, afterSet) {
-    if (!albumVisible || activePin) return;
-    var attempt = ++pinEpoch;
+    if (!albumVisible || activePin || !albumCurrent()) return;
+    const attempt=++pinEpoch, page=stack.at(-1), gate=privacyGate;
+    const current=()=>albumVisible && !activePin && attempt===pinEpoch &&
+      stack.at(-1)===page && privacyGate===gate && albumCurrent();
     Promise.all([DB.hasLock(), DB.bioOn()]).then(function (rs) {
-      if (!albumVisible || attempt !== pinEpoch || activePin) return;
+      if (!current()) return;
       var has = rs[0], bio = rs[1] && (mode || 'unlock') === 'unlock' && has;
       mode = mode || (has ? 'unlock' : 'set');
       var code = '', first = '', checking = false;
@@ -1038,7 +1060,7 @@
         }, 160);
       });
     }, function () {
-      if (attempt !== pinEpoch || !albumVisible) return;
+      if (!current()) return;
       var text = '無法讀取密碼設定，請確認裝置允許儲存後重試。';
       if (privacyGate) $('p', privacyGate).textContent = text;
       else toast(text);
@@ -2777,6 +2799,12 @@
     syncEffects();
     var n = $('#al-nav'), i = TABS.findIndex(function (t) { return t[0] === S.tab; });
     if (!n.children.length) n.innerHTML = '<span class="ind" aria-hidden="true"></span>' + TABS.map(function (t) { return '<button data-a="tab" data-t="' + t[0] + '">' + ic(t[2]) + '<span>' + t[1] + '</span></button>'; }).join('');
+    // Before the slide-in covers the previous screen, a second press
+    // can otherwise reopen the same page or activate a control below it.
+    if (!privacyGate) {
+      n.inert=!!stack.length;
+      tabsRoot.inert=!!stack.length;
+    }
     n.className = 'al-nav gl' + (stack.length || S.sel || V ? ' away' : '');
     $('.ind', n).style.transform = 'translateX(' + (i * 100) + '%)';
     $$('button', n).forEach(function (b) { if (b.getAttribute('data-t') === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -2899,7 +2927,7 @@
   document.addEventListener('click', function (e) {
     if (privacyGate || e.target.closest('.vw,.sheet,.play-v,.ed,.bk')) return;
     var b = e.target.closest('[data-a]');
-    if (!b || !$('#al').contains(b)) return;
+    if (!b || !$('#al').contains(b) || b.closest('[inert]')) return;
     var f = ACT[b.getAttribute('data-a')];
     if (f) { e.preventDefault(); f(b, e); }
   });
@@ -2978,7 +3006,8 @@
   if (W) {
     var oBack = W.handleBack;
     W.handleBack = function () {
-      if (privacyGate) { if (activePin) { activePin.close(); return true; } return false; }
+      if (activePin) { activePin.close(); return true; }
+      if (privacyGate) return false;
       var top = $('.ed.on,.bk.on'); if (top && window.AL && AL.closeTop && AL.closeTop()) return true;
       var sh = $$('.sheet.on'); if (sh.length) { var sc = $$('.scrim.on'); if (sc.length) sc[sc.length - 1].click(); return true; }
       if (V) { closeViewer(); return true; }
@@ -3012,6 +3041,7 @@
   function showPublicAlbum() {
     if (privacyGate && $('#al-layer .ed,#al-layer .sheet.on') &&
         !window.confirm('回到一般相簿會關閉目前畫面，未儲存的編輯會遺失。確定繼續？')) return;
+    ++pinEpoch;
     if (activePin) activePin.close();
     if (V) closeViewer();
     if (S.sel) endSel();

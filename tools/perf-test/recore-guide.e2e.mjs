@@ -36,9 +36,9 @@ try {
   assert.equal(ids.length,24)
   assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
   assert.deepEqual(await checked(),['folders','tasks'])
-  assert.equal(await el('.sheet').count(),24)
+  assert.equal(await el('.sheet').count(),26)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:24},(_,i)=>String(i+1).padStart(2,'0')+' / 24'))
+    Array.from({length:26},(_,i)=>String(i+1).padStart(2,'0')+' / 26'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -212,6 +212,7 @@ try {
     ['previews',[['previews',200]]],
     ['library',[['library',240],['idle',48]]],
     ['chatprep',[['prepare',1792],['previewwork',32]]],
+    ['longchat',[['longchat',984]]],
     ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
   ]) {
     const method=el('#lab-'+key)
@@ -221,7 +222,7 @@ try {
     await page.evaluate(()=>document.documentElement.style.fontSize='')
     for(const [group,n] of sets) {
       const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
-      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
       const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
       assert.equal(data.length,n)
       assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
@@ -234,7 +235,22 @@ try {
     return (values[k]+values[Math.floor((values.length-1)/2)])/2
   }
   const labs=['Chromium','WebKit']
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery'])
+  assert.match(await el('#page-order').innerText(),/兩指[\s\S]*套用排列[\s\S]*排列檔案/)
+  const ranges=await el('#search-range .bar b').allTextContents()
+  for(const [i,lab] of labs.entries()) {
+    const body=await el('#lab-longchat table').nth(i).locator('tbody tr').evaluateAll(rows=>
+      rows.map(tr=>[...tr.querySelectorAll('td')].map(el=>Number(el.textContent))))
+    const steps=['plain','mixed','picker'].flatMap(t=>(t==='picker'?['first','prepared','typed']:['initial','query','final']).map(key=>[t,key]))
+    for(const [j,[category,phase]] of steps.entries()) for(const [v,version] of ['A','B'].entries()) {
+      const values=series.longchat.filter(r=>r[0]===lab && r[1]===version && r[2]===category && r[4]===phase).map(r=>Number(r[5]))
+      assert.equal(values.length,phase==='query'?category==='mixed'?108:84:6)
+      assert.equal(body[2*j][v],halves(values))
+      assert.equal(body[2*j+1][v],values[Math.ceil(.75*values.length)-1])
+      if (category==='mixed' && phase==='final') assert.equal(Number(ranges[2*i+v]),halves(values))
+    }
+  }
+
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range'])
   const room=await el('#chat-cost .bar b').allTextContents()
   const scope=el('#lab-worldscope')
   await scope.locator('summary').tap()

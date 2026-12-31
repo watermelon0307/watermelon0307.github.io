@@ -1,3 +1,51 @@
+
+/* Miniatures contain geometry only. Keep scrolling native away from the grip. */
+.dk-pages .dk-sheet{height:auto;max-height:min(88%,698px)}
+.dk-pages .dk-sbody,.dk-pages .dk-page-list{flex:0 1 auto}
+.dk-pages .dk-head{margin-bottom:4px}
+.dk-page-hint{margin:4px 0 12px;line-height:1.5;font-size:13px;color:var(--wk-ink-2);overflow-wrap:anywhere}
+.dk-page-list{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:10px;align-content:start;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 3px 14px}
+.dk-pg{position:relative;display:flex;flex-direction:column;align-items:stretch;min-width:0;border-radius:22px;background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line)}
+.dk-pg[data-selected]{box-shadow:inset 0 0 0 2px var(--wk-acc-fill)}
+.dk-pg[data-target]{outline:2px dashed var(--wk-acc);outline-offset:1px}
+.dk-pg button{display:grid;place-items:center;font:inherit;color:inherit;padding:0;border-radius:16px;background:none;border:none}
+.dk-pg button:focus-visible{outline:2px solid var(--wk-acc);outline-offset:1px}
+.dk-pg button:disabled{opacity:.3}
+.dk-pg [data-choose]{gap:5px;padding:13px 5px 2px}
+.dk-pg [data-choose][aria-pressed=true]{color:var(--wk-acc)}
+.dk-pg strong{font-size:15px;font-weight:600}
+.dk-pg small{font-size:12px;line-height:1.35;overflow-wrap:anywhere;color:var(--wk-ink-2)}
+.dk-pg-mini{position:relative;width:68px;aspect-ratio:390 / 738;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--wk-ink) 7%,transparent);color:var(--wk-ink-2)}
+.dk-pg[data-selected] .dk-pg-mini{background:color-mix(in srgb,var(--wk-acc) 14%,transparent);color:var(--wk-acc)}
+.dk-pg-mini i{position:absolute;border-radius:3px;background:currentColor;opacity:.7}
+.dk-pg-mini .dk-pg-group{background:radial-gradient(circle,currentColor 47%,transparent 49%) 0 0 / 50% 50%}
+.dk-pg-mini .dk-pg-widget{border-radius:6px;opacity:.38}
+.dk-pg-mini .dk-pg-clock{opacity:.35;border-radius:3px}
+.dk-pg-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;margin:0 0 2px;min-height:44px}
+.dk-pg-bar button{width:100%;min-height:44px}
+.dk-pg-grip{display:grid;place-items:center;color:var(--wk-ink-2);height:44px;touch-action:none;-webkit-touch-callout:none;user-select:none;cursor:grab}
+.dk-pg-grip svg{pointer-events:none}
+.dk-pg[data-moving]{z-index:2;will-change:transform;pointer-events:none;box-shadow:0 8px 24px rgba(20,24,32,.22);opacity:.92}
+.dk-pages .dk-foot{flex-wrap:wrap;justify-content:flex-end}
+.dk-pages .dk-foot button{height:auto;min-height:44px;padding:8px 12px;font-size:14px;white-space:normal}
+.dk-pages .dk-foot button[hidden]{display:none}
+@media(max-height:480px){
+ .dk-pages .dk-sheet{max-height:98%}
+ .dk-pages .dk-sbody{padding-top:6px}
+ .dk-pages .dk-head{margin:0}
+ .dk-pages .dk-page-hint{margin:0 0 4px;font-size:12px}
+ .dk-pages .dk-foot{padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom))}
+ .dk-pg [data-choose]{padding-top:6px}
+ .dk-pg-mini{width:40px;border-radius:9px}
+}
+
+.dk-pages .dk-head .dk-link{margin:0 8px 0 auto;padding:6px 8px;min-height:44px;text-align:end;font-size:14px}
+.dk-pages .dk-head h3{overflow-wrap:anywhere}
+.dk-pages .dk-layout{flex:0 1 auto;overflow:auto;min-height:0;overscroll-behavior:contain;padding:0 0 max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;flex-direction:column;gap:14px}
+.dk-pages .dk-layout .dk-tip{max-width:32em;line-height:1.6;margin:0 0 4px;font-size:14px}
+.dk-pages .dk-layout button{flex-shrink:0;max-width:100%;height:auto;min-height:44px;white-space:normal;padding:8px 12px;margin:0}
+.dk-pages .dk-layout [role=status]:empty,.dk-pages [hidden]{display:none!important}
+
 /* 桌面捷徑：主畫面「＋」面板（.dk）與挑選格（.dk-q、.dk-chips、.dk-grid）。顏色只用 kit.css 的變數。 */
 .dk{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:flex-end;justify-content:center;font-family:var(--wk-sans);color:var(--wk-ink)}
 .dk[hidden],.dk-pane[hidden],.dk-foot[hidden],.dk-chips[hidden],.dk-none[hidden]{display:none}
