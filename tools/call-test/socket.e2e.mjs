@@ -145,6 +145,29 @@ try {
   assert.equal(audio,stopped);
   await page.evaluate(()=>YWCall.toggleMic(p.x));
   await wait(()=>audio>stopped+2);
+  // Replace a still image with a marker. The question stays in the call
+  // after the short-lived image has left the conversation.
+  const image=async()=>{
+    const last=sent.length;
+    assert.equal(await page.evaluate(()=>p.client.typed("請說明圖表",{data:"demo-no-pixels"})),true);
+    await wait(()=>sent.slice(last).some(m=>m.type==="response.create"));
+    const frame=sent.slice(last).find(m=>m.item?.content?.[0]?.type==="input_image");
+    assert.ok(frame?.item?.id);
+    assert.equal(frame.item.content[0].image_url,"data:image/jpeg;base64,demo-no-pixels");
+    assert.ok(sent.slice(last).some(m=>m.item?.content?.[0]?.text==="請說明圖表"));
+    return frame.item.id;
+  };
+  const removed=id=>sent.filter(m=>m.type==="conversation.item.delete"&&m.item_id===id).length;
+  const first=await image();
+  assert.equal(removed(first),0);
+  speaker("display","這是一張表格。");finish("display","這是一張表格。");
+  await wait(()=>removed(first)===1);
+  await until(()=>p.history.at(-1)?.[1]==="這是一張表格。");
+  const next=await image();
+  assert.notEqual(next,first);
+  await page.evaluate(()=>p.client.interrupt());
+  await wait(()=>removed(next)===1);
+  assert.ok(!JSON.stringify(await page.evaluate(()=>[p.history,p.client.recent])).includes('demo-no-pixels'));
   const end=await page.evaluate(async()=>{
     YWCall.stop(p.x.id);
     await new Promise(ok=>setTimeout(ok,35));

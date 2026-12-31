@@ -987,6 +987,49 @@
     if (!Q.items.length && !Q.busy) { if (x) x.line(clean(line)); idle(); }
   }
   /** 打字送出（通話畫面呼叫）。打出來的話就是說完了，不用再讓模型判斷 */
+  function screenTarget() {
+    if(!S.x||!S.id||!S.ch||viewHidden||document.hidden||!callView?.isConnected||
+        window.YWIdn?.isCurrent?.()===false||!navigator.mediaDevices?.getDisplayMedia)return;
+    if(S.live) {
+      const link=S.live;
+      if(S.engine==="moss"||!link.connected||link.recover||link.closed)return;
+      return {label:"OpenAI Realtime",single:true,
+        valid:()=>S.live===link&&link.connected&&!link.closed&&!link.recover};
+    }
+    const target=window.WarmthCallContext?.display?.(S.id,S.ch.id);
+    if(target)return {label:target.label,single:false,valid:()=>!S.live&&target.valid()};
+  }
+  function stopScreen() {
+    const handle=S.screen;
+    if(!handle)return;
+    S.screen=null;
+    handle.stop();paint();
+  }
+  function screenFrame(id,turn) {
+    const handle=S.screen;
+    if(!handle||!id||id!==S.id||S.turnNo!==turn||handle.turn!==turn||S.live)return;
+    handle.turn=null;
+    let frame;
+    try {frame=handle.take();} catch {}
+    if(!frame||!handle.repeat)stopScreen();
+    return frame;
+  }
+  function shareScreen(handle,text) {
+    if(!S.x||S.screen||handle.id!==S.id||viewHidden||document.hidden||
+        S.userVoice||S.waitResult||S.leaving||G.on||!handle.valid())return false;
+    unlock();heard();
+    if(S.live) {
+      if(handle.repeat||!S.live.connected||S.live.userSpeaking||S.live.inputOrder?.length)return false;
+      const size=S.live.pc?.sctp?.maxMessageSize||262144;
+      const image=handle.take(Math.max(0,Math.min(450000,size-8192)));
+      return !!image&&S.live.typed(text,image);
+    }
+    S.screen=handle;
+    handle.onstop=()=>{if(S.screen===handle){S.screen=null;paint();}};
+    clearTimeout(S.mergeT);S.acc="";
+    ask(text,{screen:true});paint();
+    return true;
+  }
   function send(x, text) {
     text = String(text || "").trim();
     if (!text) return;
@@ -1003,7 +1046,7 @@
       return;
     }
     clearTimeout(S.mergeT); S.acc = "";
-    return ask(text, { byVoice: false });
+    return ask(text, { byVoice: false, typed:true });
   }
   /** 問 TA 一輪。o.byVoice：用說的（這一截可能還沒說完）；o.again：把還沒被回答的那句再問一次；o.idle：安靜了幾分鐘，請 TA 自己說；o.bye：道別的原因 */
   async function ask(text, o) {
@@ -1023,7 +1066,7 @@
     if (!idleMin) { text = join(S.prefix, String(text || "").trim()); if (S.gift) { text = S.gift + text; S.gift = ""; } if (!text) return; S.prefix = ""; }
     // Only explicit user requests can launch a performance. The model
     // has no authority to start Music or to spend the caller's credits.
-    if (!idleMin && !o.again && !o.system && songInput(text,!!o.byVoice,S.sense?.lastInfo?.confidence)) return;
+    if (!idleMin && !o.again && !o.system && !o.screen && songInput(text,!!o.byVoice,S.sense?.lastInfo?.confidence)) return;
     songAfterOff();
     const may = !idleMin && !!o.byVoice && !S.patient && opt.wait();     // 讓模型也能保留發言權
     if (!idleMin) { S.patient = false; clearTimeout(S.patientT); if (T) S.waitMode = T.askedToWait(text); }
@@ -1039,6 +1082,9 @@
     setPhase("think");
     if (!idleMin) armHum(my, may ? HUM_MAY_MS : HUM_MS);                    // 可能還沒說完（讓模型判斷）時多等一下：模型多半在 2 秒內就說「等」，你在想，TA 就安靜地等
     const body = { stream: true, playback: my, night: opt.night() };
+    if(S.screen&&!idleMin&&!o.again&&!o.system&&(o.screen||S.screen.repeat&&(o.byVoice||o.typed))) {
+      S.screen.turn=my;body.display=true;
+    }
     if (idleMin) { body.idle = idleMin; if (bye) body.bye = bye; } else { body.text = text; if (may) body.mayContinue = true; if (rejoin) body.join = true; }
     if (heardTxt != null) body.heard = heardTxt;
     // 剛才在 TA 會動的形象上摸過（通話畫面上或別處）：這一輪帶著，TA 會提到（yw-call-l2d.js；可能只說了半句時先不清）
@@ -1415,6 +1461,7 @@
     setPhase("idle");
   }
   function startNative(x,engine="webrtc") {
+    stopScreen();
     const moss=engine==="moss";
     const api=moss?window.YWMossLive:window.WarmthRTC,context=window.WarmthCallContext;
     const fallback=why=>{
@@ -1525,7 +1572,7 @@
     if (id && S.id && id !== S.id) return;
     clearTimeout(S.mergeT); S.acc = ""; S.cutHeard = null; S.pend = null;
     G.lyr = null; songStop(); songAfterOff(true); G.take=G.options=null; G.song=G.perf=null;G.duck=false;
-    stopNative(); stopMic(true); cut(); resetCall(); clearHum();
+    stopScreen();stopNative(); stopMic(true); cut(); resetCall(); clearHum();
     window.WarmthCallPanel?.close();
     S.sense?.close(); S.sense=S.language=S.action=null; S.fallback="";
     S.callController?.abort(); S.callController = S.appearance = null;
@@ -2338,7 +2385,7 @@
     measure = false;
     if (hidden === viewHidden) return;
     viewHidden = hidden;
-    if (hidden) { cancelAnimationFrame(raf); raf = 0; }
+    if (hidden) { stopScreen();cancelAnimationFrame(raf); raf = 0; }
     else ensureLoop();
     document.dispatchEvent(new Event("yw:call-visibility"));
   }
@@ -2464,6 +2511,7 @@
   }
   window.YWCall = {
     toggleSpeaker,toggleCaptions,configure,deviceInfo,changeDevice,
+    shareScreen,screenFrame,stopScreen,screenTarget,
     get inputLevel() { return S.micOn ? micLevel() : 0; },
     continueListening() {
       if (!S.x || S.userVoice) return false;
@@ -2493,7 +2541,7 @@
     get state() {
       return {
         id: S.id, charId: S.ch ? S.ch.id : "", phase: S.phase, micOn: S.micOn, engine: S.engine, held: S.held, queue: Q.items.length, speaking: !!(cur||S.live?.playing), generating: !S.genDone || !!(S.live?.response && !S.live.response.done),
-        fallback:S.fallback, action:S.action?.kind||"", paused:!!S.sense?.paused,
+        sharing:!!S.screen,fallback:S.fallback, action:S.action?.kind||"", paused:!!S.sense?.paused,
         output: !S.mutedOutput && !S.live?.blocked, captions:S.captions, status:callStatus(), mode:S.tone?.m || "", said: S.said.slice(), unlocked,
         waiting: !!(S.prefix||S.deliberate), patient: S.patient, prefix: S.prefix, gate: S.gate, stay: S.stay, waitMode: S.waitMode, leaving: S.leaving, hangAfter: S.hangAfter,
         idleStage: S.idleStage, still: S.still, quietMs: S.quietSince ? Date.now() - S.quietSince : 0, hums: F.items.length, humming: F.playing, tagStyle: style(),

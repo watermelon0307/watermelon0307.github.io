@@ -6,6 +6,7 @@
   const get=()=>window.YWCall;
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const paths={
+    display:'<rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8m-4-4v4m0-8V7m-3 3 3-3 3 3"/>',
     sound:'<path d="M11 4 5 9H2v6h3l6 5V4zM15 8a5.5 5.5 0 0 1 0 8M18 5a9.8 9.8 0 0 1 0 14"/>',
     mute:'<path d="M11 4 5 9H2v6h3l6 5V4zM16 9l6 6m0-6-6 6"/>',
     text:'<rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 10a2.5 2.5 0 1 0 0 4m7-4a2.5 2.5 0 1 0 0 4"/>',
@@ -47,7 +48,8 @@
     if (!b || !ev.currentTarget.contains(b)) return;
     const api=get(), action=b.dataset.wcp;
     if (!api) return;
-    if (action==="speaker") api.toggleSpeaker();
+    if (action==="end-display")api.stopScreen();
+    else if (action==="speaker") api.toggleSpeaker();
     else if (action==="captions") api.toggleCaptions();
     else if (action==="resume") api.continueListening();
     else open(action,api.state.charId,true);
@@ -71,9 +73,12 @@
       v={};controls.set(call,v);
     }
     if (!v.header?.isConnected) {
-      v.header=add(call,"wp-head",'<button type="button" aria-label="通話設定" data-wcp="call">'+icon("sliders")+'</button><div>'+crest+'<span>WARMTH</span></div>');
+      v.header=add(call,"wp-head",'<button type="button" aria-label="通話設定" data-wcp="call">'+icon("sliders")+'</button><div>'+crest+'<span>WARMTH</span></div>'+
+        '<button type="button" data-wcp="end-display" hidden aria-label="停止分享螢幕">'+icon("display",16)+'停止分享</button>');
     }
     v.header.firstElementChild.hidden=!active;
+    v.header.children[1].hidden=!!s.sharing;
+    v.header.lastElementChild.hidden=!active||!s.sharing;
     if (!top.querySelector(".wp-orbit")) top.insertAdjacentHTML("beforeend",orbit);
     const h=top.querySelector("h2");
     if(h && !h.hasAttribute("data-wp-role")) h.dataset.wpRole="AI";
@@ -120,7 +125,7 @@
     if (!panel) return;
     const node=panel;
     clearInterval(view?.meter);
-    view?.study?.();
+    view?.study?.();view?.picker?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
     node.close?.();node.remove();
@@ -302,7 +307,33 @@
       title("發言結束傾向",plan.score+" / 100")+block(stack('<div class="wcp-bars">'+Object.entries(plan.layers).map(([k,v])=>
         '<div>'+names[k]+'<i><em style="width:'+Math.round(v*100)+'%"></em></i><b>'+Math.round(v*100)+'</b></div>').join("")+'</div>'));
   }
-  function callExtras() { return ""; }
+  function callExtras() {
+    const api=get();
+    if(!view.inCall||!navigator.mediaDevices?.getDisplayMedia)return "";
+    if(api.state.sharing)return block(button("end-display","停止分享畫面","display"));
+    const target=api.screenTarget?.();
+    return title("分享畫面")+block(stack(target?
+      button("display","預覽分頁或視窗","display")+'<small>畫面需先確認，裝置聲音不會分享。</small>':
+      '<small>目前沒有可接收畫面的模型。可選擇支援圖片的角色模型，或接通 OpenAI 即時語音。</small>'));
+  }
+  async function share() {
+    const v=view;
+    if(!v.inCall||v.picking)return;
+    v.picking=true;
+    try {
+      const {displayPicker}=await import("./call-screen.mjs");
+      if(v!==view||!current())return;
+      const api=get(),target=api.screenTarget?.();
+      if(!target)return say("這通電話目前無法分享畫面。");
+      v.picker?.();
+      v.picker=displayPicker({api,target,night:panel.classList.contains("night"),done(ok){
+        if(view!==v)return;
+        if(ok)close();
+        else say("尚未分享。請在通話空檔重新預覽。");
+      }});
+    } catch {if(view===v)say("無法開啟畫面預覽。");}
+    finally {v.picking=false;}
+  }
   function devices() {
     const v=view;
     if (!v.inCall) return "";
@@ -664,6 +695,8 @@
     const d=b.dataset;
     say("");
     if(d.action==="study") return study();
+    if(d.action==="display")return share();
+    if(d.action==="end-display"){get()?.stopScreen();draw();return;}
     if(d.recall!=null||d.remove!=null) return libraryClick(d.recall??d.remove,d.remove!=null);
     if (d.note!=null) {
       view.note=+d.note;syncSong(true);

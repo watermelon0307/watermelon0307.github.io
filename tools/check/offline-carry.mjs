@@ -187,7 +187,7 @@ const startup=[
   'os/chat-sing.css', 'os/chat-sing.js', 'os/sing-client.js', 'yw-audio.css',
   'yw-audio.js', 'yw-call-avatar.js', 'yw-call-l2d.css', 'yw-call-l2d.js',
   'yw-call-monitor.css', 'yw-call-monitor.js', 'yw-call-turn.js', 'yw-say.js',
-  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-scribe.js', 'os/call-webrtc.js',
+  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-screen.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
   'yw-call-extras.css', 'yw-call-extras.js',
   'yw-sing.css', 'yw-sing.js', 'yw-singlab-api.js', 'yw-stt.js',
   'yw-voice-api.js', 'yw-voice-out.js',

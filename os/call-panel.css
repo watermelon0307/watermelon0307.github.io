@@ -132,3 +132,13 @@ dialog.wcp .wcp-notes button{width:44px;height:44px;border-radius:16px;color:var
 .wcp-works :is(b,small){white-space:nowrap;display:block;text-overflow:ellipsis;overflow:hidden}
 .wcp-works [data-remove]{font-size:13px;color:var(--primary)}
 .wcp-works [data-remove]:not([data-remove=""]){color:color-mix(in srgb,#e95a6b,var(--ink) 40%)}
+dialog.wcp-screen{height:auto;max-height:94dvh;z-index:2}
+dialog.wcp-screen .wcp-title [data-share=cancel]{font:400 26px/1 var(--wp-sans)}
+.wcp-screen .wcp-surface{display:grid;place-items:center;overflow:hidden;min-height:102px;background:var(--select);border-radius:15px;color:var(--mute);margin-bottom:10px}
+.wcp-screen .wcp-surface canvas{width:100%;max-height:30dvh;object-fit:contain}
+.wcp-screen .wcp-consent{padding-top:12px}
+.wcp-screen [data-share=repeat]{appearance:auto;accent-color:var(--primary);inline-size:21px;block-size:21px}
+dialog.wcp-screen [data-share=question]{width:100%;background:var(--select);padding:11px;border-radius:12px;font-size:16px}
+.wcp-screen .wcp-note:empty{display:none}
+:root .call.yc-on .wp-head button[data-wcp=end-display]{position:relative;left:0;width:auto;max-width:calc(100% - 190px);padding:0 10px;border-color:#de6268;background:#fff4f4;color:#a62734;font-size:13px;font-weight:600}
+@media(max-width:359px){.wp-head [data-wcp=end-display] svg{display:none}}

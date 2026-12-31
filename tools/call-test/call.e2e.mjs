@@ -214,7 +214,7 @@ const sheet = (mf) => mf.evaluate(() => { const c = document.querySelector('.xm-
 const closeSheet = async (mf) => { if (await mf.$('.xm-sheet.in .xm-card [data-xm="close"]')) { await mf.click('.xm-sheet.in .xm-card [data-xm="close"]'); await sleep(450); } };
 async function dial(p, mf) { await mf.evaluate(() => WOS.instance().callOut(false)); return waitFor(async () => { const s = await onCall(p); return /^#\/call\//.test(s.hash) && s.ui ? s : null; }, 100); }
 async function sayInCall(p, text) {
-  await p.evaluate(() => { const b = [...document.querySelectorAll('#root .call button')].find((x) => /打字/.test(x.textContent || '')); b && b.click(); }); await sleep(400);
+  if(!await p.isVisible('#root .call input[placeholder^="打字"]')) await p.evaluate(() => { const b = [...document.querySelectorAll('#root .call button')].find((x) => /打字/.test(x.textContent || '')); b && b.click(); }); await sleep(400);
   await p.fill('#root .call input[placeholder^="打字"]', text);
   await p.press('#root .call input[placeholder^="打字"]', 'Enter');
 }
@@ -222,7 +222,7 @@ async function sayInCall(p, text) {
 async function run() {
   console.log('\n電話：通話浮窗、通話卡片、通話記錄');
   const { ctx, p, errs } = await open(390, 844);
-  const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'call-dummy', model: 'call-model', makeDefault: true } });
+  const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'call-dummy', model: 'call-model', ...(process.env.CALL_SCREEN==='1'?{vision:true}:{}), makeDefault: true } });
   ok(prov.status === 200, '（準備）接上測試用的假模型', prov.status);
   await api(p, '/api/user', { method: 'PUT', body: { onboarded: true } });   // 通話畫面是 App 本體的：要先走完它的開場
   await boot(p);
@@ -245,6 +245,12 @@ async function run() {
   ok(pl && pl.name === '小雪' && pl.status === 'active', '浮窗知道現在跟誰通話', pl);
   ok(!(await pillSt(p) || {}).shown, '人在通話畫面時，浮窗不出現');
   await sleep(1200); await shot(p, 'call-screen');
+  if(process.env.CALL_SCREEN==="1") {
+    await (await import("./screen-panel.mjs")).exercise(p,shot,sayInCall,LLM,calls);
+    ok(!errs.length,"螢幕預覽與分享期間無前端錯誤",errs);
+    await ctx.close();
+    return;
+  }
   if(process.env.CALL_STUDY==="1") {
     LLM.replies.push(["確認學院","私は学生です。"]);
     await (await import("./study-panel.mjs")).exercise(p,shot,sayInCall);
