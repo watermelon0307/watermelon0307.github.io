@@ -121,6 +121,32 @@ try {
       const segs=[],s=C.splitter(t=>segs.push(t));
       for(const t of ['測試時間是 3:', '30，今天共有 1,','280 人，','謝謝你。','[[wait]]'])s.feed(t);
       s.end();r.segs=segs.join('');
+      // A *transport* boundary may end on a complete sentence followed by
+      // room noise. The clip number changed but the caller did not ask us
+      // to wait. Ignore the noise, preserving the original reply language.
+      const fragment=(text,pendingChunks=1)=>{
+        p.talk();p.listen();p.finish(text,{continues:true,pendingChunks,voicedMs:5200,
+          localModel:true,language:'ja',languageConfidence:.996,endAt:Date.now()-810});
+      };
+      const origin=p.model.length;
+      fragment('少し歩こうと思います。');
+      await wait(385);
+      r.reserved=p.model.length===origin;
+      p.finish('咳嗽',{pendingChunks:0});
+      await wait(420);
+      r.tail=p.model.length===origin+1&&p.model.at(-1).text==='少し歩こうと思います。'&&C.policy(p.id).locale==='ja-JP';
+      C.interrupt();
+      fragment('次は何をしましょう？',0);
+      await wait(485);
+      r.noTail=p.model.length===origin+2&&p.model.at(-1).text==='次は何をしましょう？';
+      C.interrupt();
+      fragment('我今天想去……');
+      p.partial('');
+      await wait(390);
+      r.incomplete=C.state.waiting&&p.model.length===origin+2;
+      p.say('圖書館。');await p.until(()=>p.live);
+      r.reason=p.model.at(-1).text;
+      C.interrupt();
       const languages=[];
       for(const t of ['我今天去學校了。','うん、今日ずっと忙しかった。','OK','What kind of movies do you recommend?',
                       '有冇啲搞笑嘅電影呀？','한국 영화는 어때?','「ありがとう」是什麼意思？','用英文回答我','你覺得呢？','不用了，恢復自動跟隨。']) {
@@ -144,6 +170,7 @@ try {
     });
     assert.deepEqual(result,{
       languages:'zh-TW/zh-TW ja-JP/ja-JP ja-JP/ja-JP en-US/en-US yue-HK/zh-HK ko-KR/ko-KR zh-TW/zh-TW en-US/en-US en-US/en-US zh-TW/zh-TW',
+      reserved:true,tail:true,noTail:true,incomplete:true,reason:'我今天想去……圖書館。',
       feedback:true,skipped:true,foreignStop:true,heldUntilResponse:true,
       deliberate:true, joined:'我今天本來想說……我想學日語。',held:true,cut:true,heard:'這是第',
       remaining:'這是第一個句子。',muted:true,late:true,preplay:'',

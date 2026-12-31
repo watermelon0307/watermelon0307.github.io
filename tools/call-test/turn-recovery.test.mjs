@@ -118,4 +118,20 @@ for(const step of ["end","continue","mute","close","open","pause","slow"]) {
   }
   f.close();
 }
+// The next onset crossed the size cap but contributed no words. The
+// transport guard released it, the semantic guard must make the decision.
+for(const text of [question,"我今天想去……","我還沒說完","我在想"]) {
+  for(const reversed of [false,true]) {
+    const f=fixture();
+    f.begin("cut");f.c.inputs.get("cut").boundaryAt=now+420;f.end("cut");
+    if(!reversed)f.final("cut",text);
+    f.begin("b");tick(680);assert.equal(f.grants(),0);
+    f.end("b");f.final("b","[cough]");
+    if(reversed)f.final("cut",text);
+    tick(1100);
+    assert.equal(f.grants(),Number(text===question),text);
+    if(text===question)assert.deepEqual(f.lines,[["user",question]]);
+    f.close();
+  }
+}
 console.log("✓ Recover exactly one interrupted question after brief noise. Respect opt-out, stale and reordered turns.");

@@ -806,16 +806,16 @@
             this.boundaryTimer=setTimeout(()=>this.drain(),Math.ceil(remaining));
             return;
           }
-          // Only confirmed follow-on speech forces a continuation. In
-          // silence the usual semantic, prosodic and hold rules still apply.
-          head.continues=this.userSpeaking||this.inputOrder.length>1;
         }
         const row=this.inputOrder.shift();
         clearTimeout(row.deadline);
         if (row.final) continue;
-        const earlier=!!this.inputOrder.length;
+        // Reserve the floor in the queue, not in semantic intent. If a
+        // size cut is followed by a cough, restoreQuestion can release
+        // the complete sentence, but never an unfinished or held one.
+        const reserved=!!this.inputOrder.length||this.userSpeaking;
         const text=row.text;
-        const meta={endpoint:true,continues:row.continues,voicedMs:row.duration,prosody:row.prosody,language:row.language,confidence:row.confidence,acousticYue:row.acousticYue};
+        const meta={endpoint:true,voicedMs:row.duration,prosody:row.prosody,language:row.language,confidence:row.confidence,acousticYue:row.acousticYue};
         const plan=this.sense.plan(text,meta,{
           mode:R().mode(),speaking:row.overlap||this.retake,expectAnswer:!!this.safety&&!this.fragments.length,
           quiet:row.end==null?0:performance.now()-row.end
@@ -824,8 +824,8 @@
         const transient=plan.action==="ignore"&&["feedback","noise"].includes(plan.kind)&&!!text;
         if(previous&&!transient)delete previous.release;
         if (plan.action==="ignore") this.restoreFloor(row);
-        else if (!earlier&&!this.userSpeaking) this.takeFloor(row);
-        if(!earlier&&!this.userSpeaking&&!this.muted&&!this.recover&&
+        else if (!reserved) this.takeFloor(row);
+        if(!reserved&&!this.muted&&!this.recover&&
             ["hold","cancel"].includes(plan.action)&&!["open","thinking"].includes(plan.kind)&&
             !(row.confidence<.32)&&this.music?.control(text)) {
           this.remove(row.id);this.finish(row,"");
@@ -846,9 +846,9 @@
           if (this.fragments.length>24) this.fragments.shift();
         }
         if (plan.action==="ignore") {
-          if(!this.userSpeaking&&!earlier) this.music?.unduck();
+          if(!reserved) this.music?.unduck();
           this.x.mine(this.fragments.map(x=>x.text).join(" "));
-          if (!this.userSpeaking&&!earlier) {
+          if (!reserved) {
             if (this.retake&&plan.kind==="feedback"&&!this.sense.paused&&!this.sense.prefs.silent)
               this.grant(true);
             else if(!transient||!this.restoreQuestion())this.idle();
@@ -859,7 +859,7 @@
         this.retake=false;
         // Before endpointing, the only music operations permitted are
         // stopping and releasing the floor (never generating or spending).
-        if (this.music?.active()&&!earlier&&!this.userSpeaking&&plan.action!=="reply") {
+        if (this.music?.active()&&!reserved&&plan.action!=="reply") {
           if (plan.action==="clarify") this.music.unduck();
           else this.music.yield(text,plan.kind);
         }
@@ -867,11 +867,11 @@
           for (const x of this.fragments) this.remove(x.id);
           this.fragments=[];this.sense.clear();
         }
-        if (plan.action==="cancel"||plan.action==="hold"||earlier) {
+        if (plan.action==="cancel"||plan.action==="hold"||reserved) {
           if (!discard) this.finish(row,"");
           this.cutBeforeStart=true;
           this.x.mine(this.fragments.map(x=>x.text).join(" ")||text);
-          if (!this.userSpeaking&&!earlier) this.state("waiting");
+          if (!reserved) this.state("waiting");
           continue;
         }
         if (this.muted||this.recover||this.closed) {this.finish(row,"");continue;}

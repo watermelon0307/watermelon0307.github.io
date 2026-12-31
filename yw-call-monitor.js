@@ -1304,7 +1304,13 @@
     clearTimeout(S.guardVoice);
     if (S.cardSing) return;
     const during=talking()||overlap||G.st==="play";
-    const plan=S.sense?.plan(t,meta||{},{
+    // The PCM queue already reserves the floor while the caller is
+    // speaking or a later recording is unresolved. A new onset during
+    // a forced split is not *semantic* evidence of an incomplete clause:
+    // if the next clip only contains noise, let discardNoise() release a
+    // complete sentence. Explicit holds and dangling clauses still win.
+    const observed=meta?.continues&&Number.isInteger(meta.pendingChunks)?{...meta,continues:false}:meta;
+    const plan=S.sense?.plan(t,observed||{},{
       speaking:during,patient:S.patient,mode:R?.resolve(R.mode(),t),pause:S.tone?.p.pause
     });
     const kind=plan?.kind||R?.classify(t)||"complete";
