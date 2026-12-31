@@ -68,6 +68,14 @@ const x=run(voice,24000);
 assert.ok(x.some(v=>v>.8));
 assert.ok(run(Float32Array.from(voice,v=>v/32768*.03),24000).some(v=>v>.7));
 assert.deepEqual(run(voice,24000),x);
+// A long, normally voiced sentence followed by a much softer speaker used
+// to lower the next onset below threshold even after an 800 ms gap.
+const next=24000*5,quiet=next+24000*.8;
+const exchange=new Float32Array(quiet+voice.length);
+for(let i=0;i<next;i++)exchange[i]=file.readInt16LE(offset+i*2)/32768;
+for(let i=0;i<voice.length;i++)exchange[quiet+i]=voice[i]/32768*.003;
+const last=run(exchange,24000).slice(Math.ceil(quiet/768));
+assert.ok(last.filter(v=>v>.52).length>=10);
 for(const rate of [16000,44100,48000]) {
   const silence=new Float32Array(rate);
   assert.ok(run(silence,rate).every(v=>v<.12));

@@ -70,6 +70,14 @@ function updateHint(score) {
   } catch {disableHint();postMessage({epoch,turn,yue:false});}
 }
 
+// Prolonged high input can make recurrent features insensitive to a much
+// softer next turn. Release that state once, after 512 ms without speech.
+// Keep the loaded model, message port, input sample clock and adaptive
+// noise floor. A short pause never flushes a pending conversational turn.
+let release=0,strongFrames=0;
+function resetModel() {
+  release=strongFrames=0;engine.reset();
+}
 function feed(samples) {
   const scale=samples.BYTES_PER_ELEMENT===2?1/32768:1;
   let score=null;
@@ -86,6 +94,13 @@ function feed(samples) {
       score=engine.score();
       if(!Number.isFinite(score)||score<0||score>1)throw Error();
       if(mode===2)updateHint(score);
+      // Do not repeatedly re-arm on taps or a stationary appliance.
+      strongFrames=score>=.70?Math.min(5,strongFrames+1):0;
+      if(strongFrames===5||release&&score>=.14)release=16;
+      else if (release) {
+        release--;
+        if (!release) resetModel();
+      }
       fill=0;
     }
   }
@@ -103,7 +118,7 @@ function bind(port) {
   port.onmessage=({data})=>{
     if(port!==link)return;
     if(data.seq!==last+1){
-      engine.reset();fill=0;
+      resetModel();fill=0;
       if(mode===2){clearHint(mode,turn);postMessage({epoch,turn,yue:false});}
     }
     last=data.seq;
@@ -113,13 +128,13 @@ function bind(port) {
 self.onmessage=({data})=>{
   if(!engine)return;
   if(data.reset) {
-    detach();clearHint();engine.reset();fill=0;epoch=data.epoch;
+    detach();clearHint();resetModel();fill=0;epoch=data.epoch;
     postMessage({reset:true,epoch});return;
   }
   if(data.epoch!==epoch){data.port?.close();return;}
   if(Number.isInteger(data.mode)){clearHint(data.mode,data.turn);return;}
   if(data.port){bind(data.port);return;}
-  if(link){detach();engine.reset();fill=0;}
+  if(link){detach();resetModel();fill=0;}
   const score=feed(data.audio);
   postMessage({epoch,seq:data.seq,score});
 };
