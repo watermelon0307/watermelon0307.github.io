@@ -345,7 +345,14 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
     assert.equal(blocks.exclusions({...copy,...fault},'設計圖'),null);
   for(const broken of [null,{},new Uint8Array(blocks.WORDS),new Uint32Array(1),copy.bits])
     assert.equal(blocks.missesPage(broken,'設計圖'),false);
-  const first=copy.bits.subarray(0,blocks.WORDS);
+  assert.equal(copy.format,2);
+  const first=new Uint32Array(blocks.WORDS);
+  blocks.addText(first,0,'散歩 かたかな 點一下');
+  const compatible={format:1,bits:first,lo,hi:lo+511};
+  assert.deepEqual([...blocks.exclusions(compatible,'散歩')],[0]);
+  assert.deepEqual([...blocks.exclusions(compatible,'設計圖')],[1]);
+  assert.equal(blocks.exclusions(compatible,'散歩',true),null);
+  assert.equal(blocks.missesSlices(copy.bits.subarray(0,blocks.WORDS),'設計圖'),true);
   assert.equal(blocks.missesPage(first,''),false);
   assert.equal(blocks.missesPage(first,'圖'),false);
   assert.equal(blocks.missesPage(first,'設計圖'),true);
@@ -356,11 +363,15 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
     if (line==='D'||line==='L') continue;
     const [body,sub='',caption='']=line.startsWith('T')?[line.slice(1)]:JSON.parse(line);
     for (const text of [fold(body+' '+sub),fold(body+' '+caption+' '+sub)]) {
+      const preview=new Uint32Array(blocks.WORDS);
+      blocks.addText(preview,0,text);
       for (let at=0;at<text.length-1;at++) {
         for (const len of [2,3,70,200]) {
           const term=text.slice(at,at+len);
           assert.equal(rule(term)[i],0,JSON.stringify(term));
-          assert.equal(blocks.missesPage(copy.bits.subarray(i*blocks.WORDS,(i+1)*blocks.WORDS),term),false);
+          assert.equal(blocks.missesPage(preview,term),false);
+          assert.equal(blocks.exclusions(copy,term,true)[4*i],0);
+          assert.equal(blocks.missesSlices(copy.bits.subarray(i*blocks.WORDS,(i+1)*blocks.WORDS),term),false);
           checks++;
         }
       }
@@ -371,6 +382,44 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   broken({...compact(['T分開','T設計圖'],[lo,lo+512]),bounded:true,probe,range});
   assert.deepEqual(broken({...probe,takeDirectory:true}),[lo+512]);
   console.log('✓ Dense page exclusions never hide matches, including captions and Unicode:',checks);
+}
+
+// Hand the actual worker discontiguous rowids, control bytes, expanding
+// Unicode, captions, hidden records and one SQL-only outlier. A hit close
+// to either edge of each slice must remain in that particular slice.
+{
+  for (const lo of [-503,Number.MAX_SAFE_INTEGER-1600]) {
+    const make=worker();
+    const range={lo,hi:lo+1424};
+    const probe={needle:'全欄位檢查',includeCaption:true,scanOnly:true};
+    const pages=[
+      [[0,'T雪人'],[127,'T雪峰'],[128,'T海港'],[255,'T白鳥'],[256,'T山雀'],[383,'T灰鯨'],[384,'T黑雨'],[511,'T赤松']],
+      [[0,'T半角１２３'],[126,'D'],[129,'TＡカタカナ'],[255,'T萬象'],[256,'T文字'],[382,'T乙丁'],[511,'T末端']],
+      [[127,'T𠮷野\\0家'],[128,JSON.stringify(['白貓','大橋','🌻相片'])],[255,'Tﬃle'],[256,'L'],[384,'Tエ\\u3099\\x1e終點']]
+    ];
+    for(const [i,rows]of pages.entries()){
+      const input=compact(rows.map(([,r])=>r),rows.map(([n])=>lo+512*i+n));
+      const out=make({...input,range:i===0?range:undefined,bounded:true,probe});
+      assert.ok(out.limited);
+    }
+    const {directory}=make({...probe,takeDirectory:true});
+    assert.equal(directory.bits.byteLength,3*4096);
+    const parts=term=>[...blocks.exclusions(directory,term,true)];
+    assert.deepEqual(parts(probe.needle),[1,1,1,1,1,1,1,1,1,1,0,1]);
+    for(const [i,rows]of pages.entries())for(const [n,record]of rows){
+      if(record==='D'||record==='L')continue;
+      const [text,sub='',caption='']=record.startsWith('T')?[record.slice(1)]:JSON.parse(record);
+      const index=i*4+Math.floor(n/128);
+      for(const raw of [text+' '+sub,text+' '+caption+' '+sub]){
+        const folded=fold(raw);
+        for(let k=0;k+1<folded.length;k++)for(const width of [2,3,16]){
+          const term=folded.slice(k,k+width);
+          assert.equal(parts(term)[index],0,'false exclusion '+index+' '+JSON.stringify(term));
+        }
+      }
+    }
+  }
+  console.log('✓ Each 128-row slice protects its own matches at the original memory budget');
 }
 
 // A large dense import can reach the memory limit before the user types.
@@ -448,7 +497,13 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   assert.deepEqual(Array.from(ids),[lo+hit*blocks.BLOCK]);
   for(const [i,texts] of pages.entries()) {
     const reference=new Uint32Array(blocks.WORDS);
-    blocks.addText(reference,0,texts.map(t=>fold(t)+'  ').join(''));
+    // Each independent mask must include every pair and triple from
+    // every folded row, including the last pair in a 128-row slice.
+    for(let j=0;j<texts.length;j+=128) {
+      const full=new Uint32Array(blocks.WORDS);
+      blocks.addText(full,0,texts.slice(j,j+128).map(t=>fold(t)+'  ').join(''));
+      for(let k=0;k<full.length;k++) reference[j*2+(k%256)]|=full[k];
+    }
     const mask=directory.bits.subarray((i+1)*blocks.WORDS,(i+2)*blocks.WORDS);
     for(let j=0;j<mask.length;j++) assert.equal(reference[j] & ~mask[j],0,'lost an n-gram');
   }

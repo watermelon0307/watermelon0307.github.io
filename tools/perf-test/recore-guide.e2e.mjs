@@ -36,9 +36,9 @@ try {
   assert.equal(ids.length,24)
   assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
   assert.deepEqual(await checked(),['folders','tasks'])
-  assert.equal(await el('.sheet').count(),30)
+  assert.equal(await el('.sheet').count(),32)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:30},(_,i)=>String(i+1).padStart(2,'0')+' / 30'))
+    Array.from({length:32},(_,i)=>String(i+1).padStart(2,'0')+' / 32'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -216,6 +216,8 @@ try {
     ['branches',[['branches',64]]],
     ['edits',[['edits',768]]],
     ['refresh',[['refresh',840]]],
+    ['growth',[['growth',64]]],
+    ['slices',[['slices',768],['stalls',18]]],
     ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
   ]) {
     const method=el('#lab-'+key)
@@ -225,7 +227,7 @@ try {
     await page.evaluate(()=>document.documentElement.style.fontSize='')
     for(const [group,n] of sets) {
       const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
-      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(['growth','slices','stalls'].includes(group)?'-20261231-v11058.csv':group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
       const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
       assert.equal(data.length,n)
       assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
@@ -238,6 +240,65 @@ try {
     return (values[k]+values[Math.floor((values.length-1)/2)])/2
   }
   const labs=['Chromium','WebKit']
+
+
+  const growthRounds=8
+  const matrix=async (key,j)=>el('#lab-'+key+' table').nth(j).locator('tbody tr').evaluateAll(items=>
+    items.map(tr=>[...tr.querySelectorAll('td')].map(td=>Number(td.textContent))))
+  const verifyMetric=(rows,pos,v,samples,convert=x=>x)=>{
+    assert.equal(samples.length,growthRounds)
+    assert.equal(rows[pos*2][v],convert(halves(samples)))
+    assert.equal(rows[pos*2+1][v],convert(samples[Math.ceil(.75*samples.length)-1]))
+  }
+  const deltaBars=(await el('#edit-growth .bar b').allTextContents()).map(Number)
+  const retryBars=(await el('#verify-slices .bar b').allTextContents()).map(Number)
+  const scenarios='cold four before activated arrivals also-four sub recall edited wider race recovered'.split(' ')
+  for(const [i,engine] of labs.entries()){
+    const r=await matrix('slices',4+i)
+    for(const [v,label] of ['A','B'].entries()){
+      const pick=row=>row[0]===engine && row[1]===label
+      const cases=series.stalls.filter(pick)
+      assert.equal(cases.length,v?5:4)
+      for (const [j,stage] of ['timeout','after-turn','few'].entries()){
+        const test=cases.find(rec=>rec[5]===stage)
+        assert.equal(r[j][v],+test[6])
+        if(v){
+          assert.ok(+test[7]===0 && +test[10]===0 && +test[11]<2)
+          assert.equal(+test[9],j===2?512:2304)
+        }
+      }
+    }
+    for(const j of [0,1]){
+      const grid=await matrix('growth',i*2+j)
+      const timings=await matrix('slices',i*2+j)
+      for(const [v,label] of ['A','B'].entries()){
+        const pick=row=>row[0]===engine && row[1]===label
+        const log=series.growth.filter(row=>pick(row) && row[2]===(j?'long':'short'))
+        const ledger=series.slices.filter(row=>pick(row) && row[4]===(j?'deltamix':'deltaex'))
+        assert.equal(ledger.length,scenarios.length*growthRounds)
+        for(const row of log){
+          assert.equal(+row[5],j?20000:100000)
+          assert.equal(+row[9],+row[5]-7)
+          assert.equal(+row[12],593)
+          assert.equal(+row[19],+row[17]-row[16])
+          assert.ok(+row[15]>0)
+        }
+        for(const [y,k] of [7,8,19].entries())
+          verifyMetric(grid,y,v,log.map(row=>+row[k]),x=>k===19?Math.round(x*10/1024)/10:x)
+        for(const [y,k] of scenarios.entries()){
+          const history=ledger.filter(row=>row[5]===k)
+          verifyMetric(timings,y,v,history.map(r=>+r[6]))
+          if(k==='arrivals')assert.ok(history.every(r=>v ?
+            +r[7]===0 && +r[9]===1280 && +r[10]===0 : +r[7]===10))
+          if(k==='race' && v)assert.ok(history.every(r=>+r[7]>=1 && +r[8]>=20 && +r[10]===0 && +r[11]===1))
+        }
+        if(j) {
+          assert.equal(grid[4][v],deltaBars[2*i+v])
+          assert.equal(timings[2*scenarios.indexOf('arrivals')][v],retryBars[2*i+v])
+        }
+      }
+    }
+  }
 
   const followup=6
   const measures=[['editable','new'],['editable','stale'],['editmixed','new'],['editmixed','stale'],
@@ -325,7 +386,7 @@ try {
     }
   }
 
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline'])
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices'])
   assert.match(await el('#timeline').innerText(),/僅自己[\s\S]+另存[\s\S]+已取消[\s\S]+本機儲存空間/)
   assert.equal(await el('#timeline .guide li').count(),3)
   const room=await el('#chat-cost .bar b').allTextContents()

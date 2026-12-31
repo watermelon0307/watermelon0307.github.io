@@ -49,5 +49,50 @@ assert.deepEqual(read('hidden'),[])
 assert.deepEqual(read('rejected'),[])
 for(let i=0;i<4;i++)assert.deepEqual(read('invalid_'+i),[])
 assert.equal(changes(),before)
+// Compare two real cursors with a divergence just before a 64-bit tie.
+// A rounded rowid at line ten would count that last preview line twice.
+const cmp=source.indexOf('function ywCompareBranches(')
+assert.ok(cmp>start)
+const compare=runInNewContext(source.slice(guard,source.indexOf('\n}',guard)+2)+'\n'+
+  source.slice(start,source.indexOf('\n}',start)+2)+'\n('+
+  source.slice(cmp,source.indexOf('\n}',cmp)+2)+')')
+let open=0,reads=0
+const adapter={
+  get:(sql,...args)=>db.prepare(sql).get(...args),
+  raw:{prepare:sql=>({stmt(args){
+    const iter=db.prepare(sql).iterate(...args)
+    let row
+    open++
+    return {
+      step(){reads++;row=iter.next();return !row.done},
+      get(){return Object.values(row.value)},
+      free(){iter.return();open--}
+    }
+  }})}
+}
+const room=id=>({id,settings:{sealAt:50},members:['role']})
+const insert=db.prepare("INSERT INTO messages(rowid,id,conversation_id,sender,content,kind,created_at,meta) VALUES(?,?,?,'user',?,'text',51,?)")
+for (const [n,key] of ['a','b'].entries()) {
+  for (let j=0;j<2200;j++) {
+    insert.run(9007199254742000n+BigInt(5000*n+j),key+j,key,(j===4?key:'line')+j,
+      j===175?'{"hidden":true}':j===182?'{"rejected":true}':j===300?'{':'{}')
+  }
+}
+const written=changes()
+const paired=compare(adapter,room('a'),room('b'))
+assert.equal(paired.common,4)
+for(const [key,prefix] of [['left','a'],['right','b']]) {
+  const item=paired[key]
+  assert.equal(item.total,2197)
+  assert.deepEqual(Array.from(item.lines,x=>x.text),Array.from({length:10},(_,i)=>i?'line'+(4+i):prefix+'4'))
+}
+assert.equal(open,0)
+assert.equal(reads,28)
+const same=compare(adapter,room('a'),room('a'))
+assert.equal(same.common,2197)
+assert.equal(same.left.lines.length+same.right.lines.length,0)
+assert.equal(open,0)
+assert.equal(reads,28)
+assert.equal(changes(),written)
 db.close()
 console.log('Branch visibility, tie order, pivot and read-only query passed')

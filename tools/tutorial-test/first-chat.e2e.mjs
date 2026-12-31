@@ -123,16 +123,28 @@ async function turn(f,ui,i,slow=false){
   await at(f,ui,i)
   // Start looking before dispatch. A real touch can take longer to return
   // from the driver than the 300ms typing phase in a busy mobile renderer.
-  await f.evaluate(()=>{
+  await f.evaluate(skip=>{
     window.sawFirstTyping=false
+    window.earlyReveal=false
     const detector=new MutationObserver(()=>{
       const node=document.querySelector('.cr-typing')
       if(!node||!node.getClientRects().length||getComputedStyle(node).visibility==='hidden')return
       window.sawFirstTyping=true
       detector.disconnect()
+      // The control disappears at the end of a normal answer. Check the
+      // painted hit area in the frame that draws it, before the automation
+      // client has to read the user bubble in a separate round trip.
+      if(skip)requestAnimationFrame(()=>{
+        const button=document.querySelector('.fc-reveal')
+        if(!button)return
+        const r=button.getBoundingClientRect()
+        if(!button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return
+        window.earlyReveal=true
+        button.click()
+      })
     })
     detector.observe(document.getElementById('msglist'),{childList:true,subtree:true})
-  })
+  },!slow)
   if(process.env.FIRST_TOUCH==='1'){
     // On small screens scroll-to-control, keyboard focus and the next
     // physical tap must all agree on where the send button is.
@@ -179,7 +191,7 @@ async function turn(f,ui,i,slow=false){
     },ui.lines[i][1])
     await f.locator('.cr-their .xp-bub').last().click()
   }else{
-    await f.locator('.fc-reveal').click()
+    await f.waitForFunction(()=>window.earlyReveal,null,{timeout:5000})
   }
   await f.waitForFunction(label=>[...document.querySelectorAll('.cr-their .xs-orig')].at(-1)?.textContent===label,ui.lines[i][1])
   assert.equal(await f.locator('.cr-typing').count(),0)

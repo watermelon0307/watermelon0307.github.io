@@ -26,32 +26,43 @@
   }
   // One versioned definition serves both the lazy search module and its
   // classic worker. This object never owns rows, lookups or user state.
+  // Keep the original single-page codec for previews and older workers.
+  // Only a returned directory with format 2 uses four masks per page.
   const BLOCK=512, WORDS=1024;
   function pair(a,b) { return Math.imul((a<<16)|b,0x9e3779b1); }
   function triple(ab,c) { return (ab+Math.imul(c,0x85ebca77))>>>17; }
-  function addText(bits,at,text) {
+  function addText(bits,at,text,mask=WORDS-1) {
     // Carry the pair forward. Read each UTF-16 unit once, without a
     // lookahead branch on every position in a multi-megabyte archive.
     if (text.length<2) return;
     let b=text.charCodeAt(1), ab=pair(text.charCodeAt(0),b);
     for (let i=2;i<text.length;i++) {
       const c=text.charCodeAt(i), p=ab>>>17, t=triple(ab,c);
-      bits[at+(p>>>5)]|=1<<(p&31);
-      bits[at+(t>>>5)]|=1<<(t&31);
+      bits[at+((p>>>5)&mask)]|=1<<(p&31);
+      bits[at+((t>>>5)&mask)]|=1<<(t&31);
       ab=pair(b,c);
       b=c;
     }
     const last=ab>>>17;
-    bits[at+(last>>>5)]|=1<<(last&31);
+    bits[at+((last>>>5)&mask)]|=1<<(last&31);
   }
   // Return only confirmed misses. A stale or unsupported worker returns null
   // so the caller falls back to the ordinary bounded scan.
-  function exclusions({format,lo,hi,bits},needle) {
+  function exclusions({format,lo,hi,bits},needle,slices=false) {
     const length=Math.ceil((hi-lo+1)/BLOCK);
-    if (format!==1 || !Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) ||
+    if ((format!==1 && format!==2) || !Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) ||
         !(bits instanceof Uint32Array) || length<1 || length>300 || bits.length!==length*WORDS ||
         typeof needle!=='string' || needle.length<2) return null;
-    return filterBlocks(bits,needle,length);
+    if (format===1) return slices ? null : filterBlocks(bits,needle,length);
+    // One 4 KiB page still covers 512 rowids. Independent 1 KiB masks
+    // line up with the 128-row SQL reads. A worker can only omit a whole
+    // page if *all four* slices prove that the term is absent.
+    const parts=filterBlocks(bits,needle,length*4,WORDS/4);
+    if (slices) return parts;
+    const skip=new Uint8Array(length);
+    for(let j=0,i=0;j<length;j++,i+=4)
+      skip[j]=parts[i]&parts[i+1]&parts[i+2]&parts[i+3];
+    return skip;
   }
   // Preview pages use an ordered SQL cursor, not a worker rowid range.
   // An incomplete hint is never enough to bypass the authoritative scan.
@@ -59,20 +70,25 @@
     return bits instanceof Uint32Array && bits.length===WORDS &&
       typeof needle==='string' && needle.length>=2 && filterBlocks(bits,needle,1)[0]===1;
   }
-  function filterBlocks(bits,needle,length) {
+  function missesSlices(bits,needle) {
+    return bits instanceof Uint32Array && bits.length===WORDS &&
+      typeof needle==='string' && needle.length>=2 && filterBlocks(bits,needle,4,WORDS/4).every(Boolean);
+  }
+  function filterBlocks(bits,needle,length,words=WORDS) {
     const skip=new Uint8Array(length);
     // A prefix is sufficient to prove absence, not presence.
     for (let i=1;i<Math.min(needle.length,65);i++) {
       const ab=pair(needle.charCodeAt(i-1),needle.charCodeAt(i));
       const p=ab>>>17;
       const t=i+1<needle.length ? triple(ab,needle.charCodeAt(i+1)) : p;
-      for (let j=0,at=0;j<length;j++,at+=WORDS)
-        if (!(bits[at+(p>>>5)]&(1<<(p&31))) || !(bits[at+(t>>>5)]&(1<<(t&31)))) skip[j]=1;
+      const pi=(p>>>5)&(words-1), ti=(t>>>5)&(words-1);
+      for (let j=0,at=0;j<length;j++,at+=words)
+        if (!(bits[at+pi]&(1<<(p&31))) || !(bits[at+ti]&(1<<(t&31)))) skip[j]=1;
       if (length===1 && skip[0]) break;
     }
     return skip;
   }
-  const blocks=Object.freeze({format:1, BLOCK, WORDS, pair, triple, exclusions, addText, missesPage});
+  const blocks=Object.freeze({format:1, BLOCK, WORDS, pair, triple, exclusions, addText, missesPage, missesSlices});
   let segmenter;
   function fold(value) {
     const text=String(value ?? '');

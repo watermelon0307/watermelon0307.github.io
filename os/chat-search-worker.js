@@ -24,32 +24,41 @@ function discard() {
 // Hash collisions, joins across rows and captions can only add work. Every
 // hit still needs a full scan of that range and the owner's final SQL check.
 // Work in UTF-16 code units like String.indexOf, including split surrogates.
-const {BLOCK, WORDS, addText}=self.WarmthSearch.blocks || {};
+const {BLOCK, WORDS, addText, missesSlices}=self.WarmthSearch.blocks || {};
+const PART=WORDS/4;
+// Word offset within one page, from the rowid (never the index of
+// a visible row). Gaps and hidden rows must not shift slice boundaries.
+function sliceOf(pos,lo) { return Math.floor(((pos-lo)%BLOCK)/128)*PART; }
 let directory, range, preparing=false, blocksOnly=false;
 function startDirectory({lo,hi}) {
-  if (self.WarmthSearch.blocks?.format!==1 || !addText) return;
+  if (self.WarmthSearch.blocks?.format!==1 || !addText || !missesSlices || BLOCK!==512 || PART!==256) return;
   const length=Math.ceil((hi-lo+1)/BLOCK);
   if (Number.isSafeInteger(lo) && Number.isSafeInteger(hi) && length>0 && length<=300)
-    directory={format:1,lo,hi,bits:new Uint32Array(length*WORDS)};
+    directory={format:2,lo,hi,bits:new Uint32Array(length*WORDS)};
 }
 function summarize() {
   const {lo,hi,bits}=directory;
   for (const pos of outliers) {
     // No searchable text was transferred for an outlier. Always read it.
     if (pos<lo || pos>hi) { directory=null; return; }
-    const at=Math.floor((pos-lo)/BLOCK)*WORDS;
-    bits.fill(0xffffffff,at,at+WORDS);
+    const at=Math.floor((pos-lo)/BLOCK)*WORDS+sliceOf(pos,lo);
+    bits.fill(0xffffffff,at,at+PART);
   }
-  for (const {ids,text} of pages) {
+  for (const {ids,text,offsets} of pages) {
     const slot=Math.floor((ids[0]-lo)/BLOCK);
-    for (const pos of ids) {
-      if (pos<lo || pos>hi || Math.floor((pos-lo)/BLOCK)!==slot) {
-        directory=null;
-        return;
-      }
+    const stride=offsets.length===ids.length+1 ? 1 : 3;
+    for (let i=0;i<ids.length;) {
+      const start=offsets[stride*i], at=sliceOf(ids[i],lo);
+      do {
+        const pos=ids[i++];
+        if (pos<lo || pos>hi || Math.floor((pos-lo)/BLOCK)!==slot) {
+          directory=null;
+          return;
+        }
+      } while (i<ids.length && sliceOf(ids[i],lo)===at);
+      // Include both normalized strings, even when folding changed length.
+      addText(bits,slot*WORDS+at,text.slice(start,offsets[stride*i]),PART-1);
     }
-    const at=slot*WORDS;
-    addText(bits,at,text);
   }
 }
 function collect() {
@@ -223,10 +232,10 @@ function appendPlain(packed,keys) {
 // JS strings for every ordinary non-matching page. Fall back for hits,
 // unrecognized bytes, captions, and anything requiring Unicode folding.
 const simpleBits=new Uint32Array(WORDS||0);
-const {pair,triple,missesPage}=self.WarmthSearch.blocks||{};
+const {pair,triple}=self.WarmthSearch.blocks||{};
 function skipPlainPage(bytes,ids) {
   if (!directory || bytes[0]!==84 ||
-      !pair || !triple || !missesPage) return false;
+      !pair || !triple || !missesSlices) return false;
   // A single letter cannot exclude a block. Let the ordinary scan
   // handle very common terms rather than hashing each hit twice.
   if (!blocksOnly && (!partial || partial.needle.length<2 || partial.ids.length>=64)) return false;
@@ -240,6 +249,7 @@ function skipPlainPage(bytes,ids) {
   // Two leading spaces can add candidates at the start of a block,
   // but never remove a match. The final SQL still checks the actual rows.
   let b=32, ab=pair(32,32), rows=1;
+  let at=sliceOf(ids[0],lo), next=at;
   for (let i=1;i<=bytes.length;i++) {
     let c=i===bytes.length?255:bytes[i];
     if (c===255) {
@@ -247,8 +257,9 @@ function skipPlainPage(bytes,ids) {
       // spaces (one for each empty field), just as appendPlain does.
       if (i<bytes.length && (++rows>ids.length || bytes[++i]!==84)) return false;
       const p=ab>>>17,t=triple(ab,32);
-      mask[p>>>5]|=1<<(p&31);
-      mask[t>>>5]|=1<<(t&31);
+      mask[at+((p>>>5)&255)]|=1<<(p&31);
+      mask[at+((t>>>5)&255)]|=1<<(t&31);
+      next=sliceOf(ids[rows-1],lo);
       ab=pair(b,32);
       b=c=32;
     } else if (c>=128) {
@@ -266,15 +277,20 @@ function skipPlainPage(bytes,ids) {
     } else if (c===30) return false;
     if (c>=65 && c<=90) c+=32;
     const p=ab>>>17, t=triple(ab,c);
-    mask[p>>>5]|=1<<(p&31);
-    mask[t>>>5]|=1<<(t&31);
+    mask[at+((p>>>5)&255)]|=1<<(p&31);
+    mask[at+((t>>>5)&255)]|=1<<(t&31);
     ab=pair(b,c);
     b=c;
+    if (at!==next) {
+      const last=ab>>>17;
+      mask[at+((last>>>5)&255)]|=1<<(last&31);
+      at=next;
+    }
   }
   if (rows!==ids.length) return false;
   const last=ab>>>17;
-  mask[last>>>5]|=1<<(last&31);
-  if (!blocksOnly && !missesPage(mask,partial.needle)) return false;
+  mask[at+((last>>>5)&255)]|=1<<(last&31);
+  if (!blocksOnly && !missesSlices(mask,partial.needle)) return false;
   for (let j=0,at=slot*WORDS;j<WORDS;j++) bits[at+j]|=mask[j];
   return true;
 }

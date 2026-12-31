@@ -1576,7 +1576,12 @@ function yIA() {
           }
           qA = bA + sA;
           var re = N.Na ? N.Na.length : 0;
-          if (re >= qA || (qA = Math.max(qA, re * (1048576 > re ? 2 : 1.125) >>> 0), re != 0 && (qA = Math.max(qA, 256)), re = N.Na, N.Na = new Uint8Array(qA), 0 < N.Ra && N.Na.set(re.subarray(0, N.Ra), 0)), N.Na.subarray && j.subarray) N.Na.set(j.subarray(K, K + sA), bA);
+          if (re < qA) {
+            qA = Math.max(qA, re * (1048576 > re ? 2 : 1.125) >>> 0);
+            if (re) qA = Math.max(qA, 256);
+            warmthGrowSqliteFile(N,qA);
+          }
+          if (N.Na.subarray && j.subarray) N.Na.set(j.subarray(K, K + sA), bA);
           else for (qA = 0; qA < sA; qA++) N.Na[bA + qA] = j[K + qA];
           return N.Ra = Math.max(N.Ra, bA + sA), sA;
         }, Va(N, j, K) {
@@ -1900,6 +1905,41 @@ function yIA() {
           if (!qA) bA = N.position;
           else if (!N.seekable) throw new NA(70);
           return j = N.Ma.write(N, j, K, sA, bA, void 0), qA || (N.position += j), j;
+        }
+        const warmthSqlBuffers = new WeakSet(), warmthFixedFiles = new WeakSet();
+        function warmthGrowSqliteFile(node, capacity) {
+          // Grow private, large database files without allocating a complete
+          // replacement every time a batch of pages extends the same file.
+          // This is a local extension to sql.js MEMFS. No external buffer
+          // (including an import or an exported snapshot) is resized or detached.
+          // The cap is a virtual address reservation, not a database size limit.
+          // Ra remains the only logical length, including after rollback/truncate.
+          const bytes=node.Na, used=node.Ra;
+          const max=256*1024*1024;
+          if (capacity>=4*1024*1024 && capacity<=max && !warmthFixedFiles.has(node) &&
+              typeof ArrayBuffer.prototype.resize==='function' &&
+              /^dbfile_\d+$/.test(node.name)) {
+            try {
+              if (warmthSqlBuffers.has(bytes) && bytes.buffer.resizable &&
+                  capacity<=bytes.buffer.maxByteLength) {
+                bytes.buffer.resize(capacity);
+                if (bytes.length===capacity) return;
+              }
+              const storage=new ArrayBuffer(capacity,{maxByteLength:max});
+              const target=new Uint8Array(storage);
+              if (used) target.set(bytes.subarray(0,used));
+              if (storage.resizable) warmthSqlBuffers.add(target);
+              else warmthFixedFiles.add(node);
+              node.Na=target;
+              return;
+            } catch {
+              // Do not repeat a failed address-space reservation on every write.
+              warmthFixedFiles.add(node);
+            }
+          }
+          const ordinary=new Uint8Array(capacity);
+          if (used) ordinary.set(bytes.subarray(0,used));
+          node.Na=ordinary;
         }
         function me(N) {
           var j, K = KA(N, K || 0);
@@ -12152,17 +12192,27 @@ function YhA(e, A) {
 function ywBranchRows(db,source,messageId,mode) {
   // One shared filter for previews, new branches and backups before editing.
   // A full backup checks for an eligible successor but does not stop at the pivot.
+  const seal=Number(source.settings?.sealAt)||0, actor=source.members[0];
+  const visible=`LEFT JOIN turns t ON t.id=m.turn_id AND t.conversation_id=m.conversation_id
+      WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
+      AND m.created_at>? AND (m.turn_id IS NULL OR m.variant=t.active_variant)
+      AND m.sender IN ('user',?) AND ${ywWorldVisibleSql()}`;
+  const order=" ORDER BY m.created_at,m.rowid";
+  if (mode==='compare') return db.raw.prepare(
+    "SELECT m.sender,m.content,CAST(m.rowid AS TEXT) FROM messages m "+visible+order
+  ).stmt([source.id,seal,actor]);
+  if (mode==='count') {
+    // Advance with the precise (timestamp,rowid) tuple, even if an import
+    // contains equal timestamps or rowids larger than Number.MAX_SAFE_INTEGER.
+    const after=messageId==null ? "" : ` AND (m.created_at,m.rowid)>
+      (SELECT created_at,rowid FROM messages WHERE rowid=CAST(? AS INTEGER))`;
+    return db.get("SELECT count(*) AS n FROM messages m "+visible+after,
+      source.id,seal,actor,...(after?[messageId]:[])).n;
+  }
   const from=`FROM messages m
       LEFT JOIN messages pivot ON pivot.id=? AND pivot.conversation_id=m.conversation_id
-      LEFT JOIN turns t ON t.id=m.turn_id AND t.conversation_id=m.conversation_id
-      WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
-      AND m.created_at>? AND (? IS NULL OR (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid))
-      AND (m.turn_id IS NULL OR m.variant=t.active_variant)
-      AND m.sender IN ('user',?) AND ${ywWorldVisibleSql()}`;
-  const params=[messageId,source.id,Number(source.settings?.sealAt)||0,
-    mode==='undo'?null:messageId,source.members[0]];
-  const order=" ORDER BY m.created_at,m.rowid";
-  if (mode==='compare') return db.raw.prepare("SELECT m.sender,m.content "+from+order).stmt(params);
+      ${visible} AND (? IS NULL OR (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid))`;
+  const params=[messageId,source.id,seal,actor,mode==='undo'?null:messageId];
   // Preserve the order of equal timestamps. Keep 64-bit rowids as strings
   // throughout. The synchronous transaction copies just these rows before
   // yielding to the next edit. No message body leaves SQLite for this plan.
@@ -12208,11 +12258,15 @@ function ywSaveBranch(A,source,rows,messageId,name) {
 // allocating messages. Close both statements even if the second fails.
 function ywCompareBranches(db,left,right) {
   const sides=[], result={common:0};
+  if (left.id===right.id) {
+    const total=ywBranchRows(db,left,null,'count');
+    return {common:total,left:{total,lines:[]},right:{total,lines:[]}};
+  }
   try {
     for (const [name,room] of [['left',left],['right',right]]) {
       const rows=ywBranchRows(db,room,null,'compare');
       const preview=result[name]={total:0,lines:[]};
-      sides.push({rows,preview});
+      sides.push({rows,preview,room});
     }
     let aligned=true;
     while(true) {
@@ -12221,8 +12275,8 @@ function ywCompareBranches(db,left,right) {
         if (s.done || !s.rows.step()) { s.done=true;continue; }
         active=true;
         ++s.preview.total;
-        if (!aligned && s.preview.lines.length===10) continue;
-        const [sender,text]=s.rows.get();
+        const [sender,text,pos]=s.rows.get();
+        s.pos=pos;
         if (i===0) first={sender,text};
         else second={sender,text};
       }
@@ -12234,6 +12288,12 @@ function ywCompareBranches(db,left,right) {
       aligned=false;
       if (first) result.left.lines.push({mine:first.sender==='user',text:first.text});
       if (second) result.right.lines.push({mine:second.sender==='user',text:second.text});
+      for (const s of sides) {
+        if (s.done || s.preview.lines.length<10) continue;
+        // Count the remainder in SQLite without decoding more message bodies.
+        s.preview.total+=ywBranchRows(db,s.room,s.pos,'count');
+        s.done=true;
+      }
     }
     return result;
   } finally {
@@ -40391,6 +40451,9 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
         // folding the whole archive. A replaced directory cannot be used.
         if (revision===owner.messageRevision || owner.inTx || !needle || day || channel ||
             !plan.indexed || !hint || hint!==owner.searchBlocks || !hint.current?.(conversation)) break;
+        // The scan lost a race with an edit. Allow a bounded SQL recheck of
+        // the current hints before starting a second disposable worker.
+        plan.recheck=true;
       }
     } catch { /* Missing, older or unsupported module. SQL remains authoritative. */ }
     if (expired()) return [];

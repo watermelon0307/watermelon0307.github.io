@@ -189,7 +189,7 @@ function large(owner,conversation) {
 }
 
 // A bound edit of one row does not reorder the archive. Erase all
-// information for its original 512-row block and make it a candidate
+// information for its original slice and make it a candidate
 // for every term until the directory expires. Actual text, including
 // captions and visibility flags, is always evaluated by the final SQL.
 // Text indexes and in-flight builds still retire on any historical edit.
@@ -210,9 +210,11 @@ function invalidateBlock(owner,conversation,directory,sql,values) {
     if (!stmt.step()) return true;
     const [pos]=stmt.get();
     if (!Number.isSafeInteger(pos) || pos<directory.lo || pos>directory.hi) return false;
-    const at=Math.floor((pos-directory.lo)/blocks.BLOCK)*blocks.WORDS;
-    if (at+blocks.WORDS>directory.bits.length) return false;
-    directory.bits.fill(0xffffffff,at,at+blocks.WORDS);
+    if (directory.format!==1 && directory.format!==2) return false;
+    const parts=directory.format===2 ? 4 : 1, width=blocks.WORDS/parts;
+    const at=Math.floor((pos-directory.lo)/(blocks.BLOCK/parts))*width;
+    if (at+width>directory.bits.length) return false;
+    directory.bits.fill(0xffffffff,at,at+width);
     return true;
   } finally {
     stmt.free();
@@ -262,13 +264,14 @@ function rememberBlocks(owner,conversation,directory,range,signal) {
   };
 }
 
-function excludedPages(directory,needle) {
+function excludedPages(directory,needle,slices=false) {
   const blocks=globalThis.WarmthSearch?.blocks;
-  if (blocks?.format!==1 || blocks.BLOCK!==512) return null;
-  return blocks.exclusions(directory,needle);
+  if (blocks?.format!==1 || blocks.BLOCK!==512 ||
+      (slices && !blocks.missesSlices)) return null;
+  return blocks.exclusions(directory,needle,slices);
 }
 
-// Three or four disjoint ranges can cost more to hand to a new worker
+// A few disjoint ranges can cost more to hand to a new worker
 // than to verify in short SQLite slices. Never hold a prepared statement
 // across a yield: exporting an idle snapshot can reopen the database.
 async function checkNearby(db,conversation,plan,hint,ranges,expired) {
@@ -297,24 +300,32 @@ async function checkNearby(db,conversation,plan,hint,ranges,expired) {
 
 // Neither the directory nor the ranges can grant visibility: these hints
 // go through the exact SQL below, even for appended rows.
-function nearby(db,conversation,plan,expired) {
+function nearby(db,conversation,plan,expired,maxBlocks=plan.recheck ? 24 : 12) {
   const {needle}=plan;
   const owner=db.raw;
   if (!large(owner,conversation)) return null;
   const directory=largeThreads.get(owner).directory;
   if (!directory) return null;
   owner.searchBlocks?.claim?.();
-  const skip=excludedPages(directory,needle);
+  const sliced=directory.format===2, width=sliced?128:512;
+  const skip=excludedPages(directory,needle,sliced);
   if (!skip) return null;
   const ranges=[];
+  let blocks=0,previous=-1;
   for (let i=0;i<skip.length;i++) {
     if (skip[i]) continue;
-    if (ranges.length>=4) return null;
-    const lo=directory.lo+i*512;
-    ranges.push({lo,hi:Math.min(lo+511,directory.hi)});
+    const page=sliced?i>>>2:i;
+    if (page!==previous && ++blocks>maxBlocks) return null;
+    previous=page;
+    const lo=directory.lo+i*width;
+    ranges.push({lo,hi:Math.min(lo+width-1,directory.hi)});
   }
+  // An interrupted lookup can cover more scattered changes, but never
+  // decode more than 24 short slices on the retry. A dense query still
+  // belongs on the worker. Its result is revalidated by the same final SQL.
+  if (plan.recheck && blocks>12 && ranges.length>24) return null;
   const hint=largeThreads.get(owner);
-  if (ranges.length>2) return checkNearby(db,conversation,plan,hint,ranges,expired);
+  if (blocks>2) return checkNearby(db,conversation,plan,hint,ranges,expired);
   const positions=[];
   for (const {lo,hi} of ranges) for (let pos=lo;pos<=hi;pos++) positions.push(pos);
   return hint.tail.withTail(db,positions);
@@ -729,9 +740,21 @@ export async function findPositions(db, conversation, plan) {
     globalThis.YWIdn?.isCurrent?.()===false;
   if (expired()) return [];
   const revision = owner.messageRevision;
-  const mayIndex = indexed && needle && !day && globalThis.Worker &&
-    typeof globalThis.WarmthSearch?.fold==='function' &&
-    !paused(owner) && owner.chatIndexTooLarge !== conversation && !signal.aborted;
+  const canReuse = indexed && needle && !day && !signal.aborted &&
+    typeof globalThis.WarmthSearch?.fold==='function' && owner.chatIndexTooLarge!==conversation;
+  const mayIndex = canReuse && globalThis.Worker && !paused(owner);
+  // A failed worker only suspends work that actually needs one. A compact
+  // directory from a completed scan is still valid for this profile and
+  // revision. Reuse it for narrow queries, never for an arbitrary full scan.
+  const recover = () => {
+    if (!canReuse || owner.chatIndex || signal.aborted || expired() ||
+        revision!==owner.messageRevision || owner.inTx) return null;
+    return nearby(db,conversation,plan,expired,24);
+  };
+  if (canReuse && !mayIndex) {
+    const positions=recover();
+    if (positions) return positions;
+  }
   let buildAfterPage = false;
   let index = null;
   if (mayIndex) {
@@ -807,7 +830,10 @@ export async function findPositions(db, conversation, plan) {
       try {
         index = owner.chatIndex = new ThreadIndex(db, conversation);
         index.watchQuery(needle,includeCaption,signal);
-      } catch { /* A missing Worker must not prevent a search. */ }
+      } catch {
+        const positions=recover();
+        if (positions) return positions;
+      }
     }
     while (index) {
       const ready = await waitForWorker(index,index.ready,signal);
@@ -840,6 +866,10 @@ export async function findPositions(db, conversation, plan) {
           }
           finally { if (index.limited) index.close(); }
         }
+      }
+      if (paused(owner)) {
+        const positions=recover();
+        if (positions) return positions;
       }
       index = null;
     }

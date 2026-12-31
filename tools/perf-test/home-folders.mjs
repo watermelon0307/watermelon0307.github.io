@@ -38,7 +38,12 @@ export async function verifyFolders(ctx) {
   };
   const all=s=>s.L.pages.flat().concat(s.L.dock).flatMap(k=>s.F[k]?.apps||[k]).sort();
   const initial=all(await snapshot());
-  await wait(()=>window.YWHomeChat?.shown());
+  // Setting up the folder opens Home once. On a slow runner that visit
+  // legitimately uses the one-time hint before the test reloads the app.
+  // Request the same explicit replay as the guide on this second visit.
+  await wait(()=>typeof window.YWHomeChat?.reset==='function');
+  await home().evaluate(()=>YWHomeChat.reset());
+  await wait(()=>window.YWHomeChat.shown());
   assert.deepEqual((await snapshot()).F[fid].apps,apps);
   await deck();
   // In wide mode the fitted desktop leaves clickable wallpaper outside the dialog.
