@@ -35,6 +35,9 @@
       {type:"semantic_vad",eagerness:eager};
     return {
       type:"realtime",model:"gpt-realtime-2.1",instructions,tools:[clockTool],tool_choice:"auto",
+      // Realtime 2.1 exposes the latency/effort tradeoff independently
+      // of output length. Keep the provider default outside Flash.
+      reasoning:{effort:m==="flash"?"minimal":"low"},
       output_modalities:["audio"],max_output_tokens:m==="studio"?1536:m==="flash"?384:768,
       audio:{
         input:{
@@ -888,7 +891,10 @@
       const opts=config(this.ch,this.safety,this.sense.prefs,this.engine);
       // Input and instructions may change mid-call. A Realtime output
       // voice is immutable once it has already spoken.
-      this.send({type:"session.update",session:{type:"realtime",audio:{input:opts.audio.input},instructions:opts.instructions}});
+      this.send({type:"session.update",session:{
+        type:"realtime",audio:{input:opts.audio.input},instructions:opts.instructions,
+        reasoning:opts.reasoning,max_output_tokens:opts.max_output_tokens
+      }});
     }
     invalidate() {
       ++this.serial;

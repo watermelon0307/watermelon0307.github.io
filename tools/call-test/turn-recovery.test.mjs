@@ -45,7 +45,30 @@ function fixture(engine="socket") {
   const say=(id,text)=>{begin(id);end(id);final(id,text)};
   const grants=()=>packets.filter(p=>p.type==="response.create").length;
   const close=()=>{c.close();tick(20000);assert.equal(timers.size,0)};
-  return {c,begin,end,final,say,grants,lines,close};
+  return {c,begin,end,final,say,grants,lines,packets,close};
+}
+
+// Explicit speed changes take effect in the same call. The role and
+// existing audio output must not be reconfigured after speech starts.
+for (const engine of ["webrtc","socket"]){
+  const {c,packets,grants,close}=fixture(engine);
+  const original=scope.localStorage.getItem;
+  for (const [mode,effort,cap] of [["natural","low",768],["flash","minimal",384],["studio","low",1536],["natural","low",768]]){
+    scope.localStorage.getItem=k=>k==="warmth.local.call.mode"?mode:null;
+    const settings=scope.WarmthRTC.config(c.ch,"",c.sense.prefs,engine);
+    assert.equal(settings.reasoning.effort,effort);
+    assert.equal(settings.max_output_tokens,cap);
+    c.configure();
+    const {type,session}=packets.at(-1);
+    assert.equal(type,"session.update");
+    assert.equal(session.reasoning.effort,effort);
+    assert.equal(session.max_output_tokens,cap);
+    assert.equal(session.audio.output,undefined);
+    assert.equal(!!session.audio.input.turn_detection,engine==="socket");
+    assert.equal(grants(),0);
+  }
+  scope.localStorage.getItem=original;
+  close();
 }
 
 // Text can arrive exactly as a local onset or server VAD starts.

@@ -779,7 +779,7 @@ const CALL_COPIES = [
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
   ["os/call-scribe.js",10351,"969e454a9a8ff068c614bfd22492079ba5e45582785ad303b7cd07f34744536a"],
-  ["os/call-webrtc.js",67096,"138953fa4304a46e2e0373e429d779496c18c3c4af9986e009c1b2da2043773b"]
+  ["os/call-webrtc.js",67381,"c004324d9516c5e6f36c9a70ec2264e72f79a564f8d994c9abad53545cae903a"]
 ]; // call copies
 const STARTUP_VERSION = "2026-12-31-v11056-voice";
 const STARTUP_COPIES = [
