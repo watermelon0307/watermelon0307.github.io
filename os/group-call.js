@@ -227,17 +227,27 @@
     C.engine = engine || C.engine;
     C.preparing=st==='preparing';
     if (st === 'speaking') {
+      practice?.interrupt();
       C.sense.start();C.voice = true; clearTimeout(C.idleT);
       if (C.acc) clearTimeout(C.mergeT);
       if (C.cur && engine !== 'browser' && barge()) hold();
-    } else { C.sense.pause();C.voice = false; if (C.held) resumeSoon(); else if (!C.acc) pump(); }
+    } else {
+      C.sense.pause(); C.voice = false;
+      if (C.held) resumeSoon(); else if (!C.acc) pump();
+      if (st === 'listening' && !C.live) practice?.restore(900);
+    }
     paintState();
   }
   function hearing(t) {
     if (t === '…') return;
-    if (!t) { C.live = ''; C.voice = false; resume(); if (C.acc) merge(260); else pump(); return paintState(); }
-    const kind=C.sense.partial(t,{speaking:!!C.cur});
+    if (!t) { C.live = ''; C.voice = false; practice?.restore(); resume(); if (C.acc) merge(260); else pump(); return paintState(); }
+    const kind=C.sense.partial(t,{speaking:!!C.cur||!!practice?.active});
     if(kind==="feedback"||kind==="noise"||kind==="other"||kind==="background") return resume();
+    if (practice) {
+      practice.interrupt();
+      C.live = t;
+      return paintState();
+    }
     if(kind==="stop") {if(C.cur||C.gen||C.queue.length) cutIn();C.pending='stop';C.autoLeft=0;}
     if (C.cur) { if (!barge() || isEcho(t)) return; if (core(t).length < 2) return; hold(); }
     else if (isEcho(t)) return;
@@ -247,6 +257,7 @@
   function ignored(meta) {
     if(!C.voice&&!meta.pendingChunks&&!TOP.YWSTT?.voice?.pending){
       resume();
+      practice?.restore();
       if(C.acc&&!C.pending)merge(180);
     }
     paintState();
@@ -254,8 +265,14 @@
   function heard(t, meta={}) {
     t = String(t||'').trim(); C.live='';
     if (!t||isEcho(t)) return ignored(meta);
-    const plan=C.sense.plan(t,meta,{speaking:!!(C.cur||C.gen),expectAnswer:!!C.crisis&&!C.pending&&!C.acc,mode:WarmthRhythm.mode()});
+    if (practice) C.voice=C.engine!=='browser'&&!!TOP.YWSTT?.voice?.on;
+    const plan=C.sense.plan(t,meta,{speaking:!!(C.cur||C.gen||practice?.active),expectAnswer:!!C.crisis&&!C.pending&&!C.acc,mode:WarmthRhythm.mode()});
     if (plan.action==='ignore'||C.cur&&!barge()&&plan.kind!=='stop') return ignored(meta);
+    if (!meta.pendingChunks && plan.action !== 'clarify' && practice?.command(t)) {
+      C.sense.clear();
+      return paintState();
+    }
+    if (sheetOn === 'choir') closeSheet();
     clearTimeout(C.idleT);clearTimeout(C.mergeT);
     C.voice=C.engine!=='browser'&&!!TOP.YWSTT?.voice?.on;
     if (C.cur||C.queue.length||C.gen) cutIn();
@@ -368,6 +385,10 @@
   }
   async function pump() {
     if (!C || C.phase !== 'live' || C.cur || C.voice || C.acc || C.pending || C.cutting || C.preparing || C.mic&&C.engine!=='browser'&&TOP.YWSTT?.voice?.pending) return;
+    if (sheetOn === 'choir') {
+      if (!C.queue.length) return;
+      closeSheet();
+    }
     const m = C.queue.shift();
     if (!m) { if (!C.gen && !C.sending) rest(); return; }
     clearTimeout(C.idleT);
@@ -685,6 +706,7 @@
   }
   /** 停掉所有會用到裝置與用量的東西 */
   function quiet() {
+    closeChoir();
     const cur = C.cur; if (cur) { stopLine(); C.queue.unshift(cur.m); }
     for (const t of ['idleT', 'mergeT', 'holdT', 'settleT']) clearTimeout(C[t]);
     micOff(); camOff(); dropWarm(); clearInterval(C.tick);
@@ -819,6 +841,9 @@
   /** 只換會動的地方，不重畫格子（鏡頭預覽、輸入中的字不受影響） */
   function paintState() {
     if (STATE !== 'call' || !C || C.phase !== 'live') return;
+    if (sheetOn === 'choir' && (C.crisis || C.cur || C.gen || C.queue.length || !C.sound)) closeSheet();
+    const micLabel = $('[data-mic]', $('#gc-sheet-b'));
+    if (micLabel) micLabel.textContent = C.mic ? '通話收音中' : '麥克風關閉';
     for (const el of $$('.gc-tile[data-id]')) {
       const id = el.dataset.id, st = stateOf(id), cls = [...el.classList].find(c => c.startsWith('s-')) || '';
       if (cls === (st ? 's-' + st : '')) continue;
@@ -860,14 +885,59 @@
 
   // ---------- 抽屜：導演、逐字稿 ----------
   let sheetOn = '', sheetFrom = null;
+  let practice = null, choirVersion = 0;
+  function closeChoir() {
+    choirVersion++;
+    practice?.close();
+    practice = null;
+  }
+  function choirPeople() {
+    const muted = C.dir.hold;
+    const ids = speakers().filter(id => !muted.includes(id));
+    return C.dir.manual ? [...new Set([...C.dir.order.filter(id => ids.includes(id)), ...ids])] : ids;
+  }
+  async function choir() {
+    if (sheetOn !== 'dir' || !C || C.phase !== 'live') return;
+    const call = C;
+    const ids = choirPeople();
+    const available = () => C === call && call.sound && !call.voice && !call.live && !call.pending &&
+      !(call.mic && TOP.YWSTT?.voice?.pending) &&
+      !call.acc && !call.gen && !call.sending && !call.cutting && !call.cur && !call.queue.length && !call.crisis;
+    if (ids.length < 2) return toast('至少需要兩位可以發言的 AI 角色。');
+    if (!C.sound) return toast('請先打開通話聲音。');
+    if (!available()) return toast('等這輪對話結束後再開始。');
+    clearTimeout(C.idleT);
+    C.autoLeft = 0;
+    openSheet('choir', '角色合唱', '<p class="gc-note">正在準備本機音色…</p>');
+    const version = ++choirVersion;
+    const valid = () => version === choirVersion && sheetOn === 'choir' && C === call && call.phase === 'live' &&
+      !retired && visible && W.isCurrentProfile();
+    try {
+      const mod = await import('./group-choir.mjs');
+      if (!valid()) return;
+      if (!available() || ids.some(id => !choirPeople().includes(id))) return closeSheet();
+      practice = mod.choirSheet({
+        body: $('#gc-sheet-b'), back: dirSheet, valid, available, esc,
+        people: ids.map(id => ({id, name: nameOf(id), face: face(id, 's')})),
+        mic: () => !!call.mic, playback: on => TOP.YWSTT?.playback?.(on),
+        book: typeof TOP.YWSing?.rehearsal === 'function' ? key => TOP.YWSing.rehearsal(key) : null
+      });
+    } catch {
+      if (valid()) {dirSheet(); toast('這台裝置暫時無法開啟合唱。');}
+    }
+  }
   function openSheet(kind, title, html) {
+    if (sheetOn === 'choir') closeChoir();
     if (!sheetOn) sheetFrom = document.activeElement;
     sheetOn = kind; $('#gc-sheet-t').textContent = title; $('#gc-sheet-b').innerHTML = html;
+    $('#gc-sheet-b').scrollTop = 0;
     $('#gc-scrim').hidden = false; const s = $('#gc-sheet'); s.hidden = false; void s.offsetWidth; s.classList.add('in'); $('#gc-scrim').classList.add('in');
     view.inert = true; $('[data-c="sheet-x"]', s).focus({ preventScroll: true });
   }
   function closeSheet() {
-    if (!sheetOn) return; sheetOn = ''; view.inert = false;
+    if (!sheetOn) return;
+    if (sheetOn === 'choir') closeChoir();
+    sheetOn = ''; view.inert = false;
     const s = $('#gc-sheet'), d = $('#gc-scrim'); s.classList.remove('in'); d.classList.remove('in');
     setTimeout(() => { if (!sheetOn) { s.hidden = true; d.hidden = true; } }, 260);
     try { sheetFrom?.isConnected && sheetFrom.focus({ preventScroll: true }); } catch { /* 略過 */ }
@@ -887,6 +957,7 @@
       ${seg('manual', [[false, '點名與安靜'], [true, '排順序']], D.manual, '導演方式')}
       <p class="gc-note" id="gc-dir-h">${D.manual ? '照這個順序往下輪，一輪最多 ' + Math.min(pref.max, speakers().length) + ' 位，先別說的跳過。切回去就照群組原本的方式。' : '「請 TA 說」會等現在這句說完。'}</p>
       <ol class="gc-dir">${dirRows()}</ol>
+      ${speakers().length >= 2 ? '<button type="button" class="gc-choir-open" data-c="choir"><b>角色合唱</b><span>輪唱 · 和聲</span></button>' : ''}
       <label class="gc-scene"><span>場面指示</span><textarea id="gc-scene" rows="2" maxlength="160" placeholder="例如：忽然停電了，大家只剩手機的光">${esc(D.scene)}</textarea></label>
       <p class="gc-note">從下一輪開始生效，到你清掉為止。這段會交給模型當情境，不會當成你說的話，也不會出現在群聊。</p>
       <div class="gc-field"><span>一輪最多幾位說話</span>${seg('max', maxList(), Math.min(pref.max, Math.max(1, speakers().length)), '一輪最多幾位說話')}</div>
@@ -921,7 +992,7 @@
   }
   const DO = {
     ready(){if(!C.pending||C.voice)return;C.sense.clear();C.pending='';if(C.acc)merge(0);else paintState();},
-    reload: load, start, back, hang, dir: dirSheet, lines: linesSheet, 'sheet-x': closeSheet,
+    reload: load, start, back, hang, choir, dir: dirSheet, lines: linesSheet, 'sheet-x': closeSheet,
     leave() { if (C?.phase === 'live') pause(); W.back(); },
     ai(b) { W.go('AI.html', b); },
     set(b) { set(b.dataset.k, b.dataset.v); },
@@ -964,7 +1035,7 @@
     if (e.key === 'Escape' && sheetOn) { e.preventDefault(); closeSheet(); return; }
     if (e.key === 'Enter' && e.target.id === 'gc-text' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); submit(); }
     if (e.key === 'Tab' && sheetOn) {
-      const f = $$('button:not(:disabled),textarea,a[href]', $('#gc-sheet')); if (!f.length) return;
+      const f = $$('button:not(:disabled),textarea,select:enabled,input:enabled,a[href]', $('#gc-sheet')).filter(el => el.getClientRects().length); if (!f.length) return;
       if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && document.activeElement === f.at(-1)) { e.preventDefault(); f[0].focus(); }
     }
   });

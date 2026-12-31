@@ -95,6 +95,44 @@
     }
     return {voices,timeline:{lines,events,total:32*tick+.2,sync:"beat"}};
   }
+  // A group performance assigns the existing melody and lower part by
+  // bar. Each singer has an independent oscillator and breath envelope,
+  // but shares the beat clock. The export contains only numbered parts.
+  function ensemble({mode,cast},arrangement) {
+    if(!["relay","duet","choir"].includes(mode)||!Array.isArray(cast)||cast.length<2||cast.length>4)
+      throw Error("ensemble");
+    const count=cast.length;
+    for(const patch of cast) {
+      if(!patch||!["nasal","round","open"].includes(patch.humColor)||
+         !["natural","soft","bright","ballad","bold"].includes(patch.singStyle)||
+         ![patch.feeling,patch.breath,patch.vibrato].every(v=>Number.isInteger(v)&&v>=0&&v<=100))
+        throw Error("patch");
+    }
+    const {voices:[lead,lower,backing],timeline}=arrangement;
+    const voices=cast.map(()=>[]);
+    const width=mode==="relay"?1:mode==="duet"?2:count;
+    for(let bar=0;bar<4;bar++) {
+      const line=timeline.lines[bar];
+      line.parts=[];
+      for(let lane=0;lane<width;lane++) {
+        const singer=(bar+lane)%count,part=voices[singer];
+        const keys=lane%2?lower:lead;
+        const shift=lane===2?-12:lane===3?12:0;
+        const volume=[1,.72,.53,.34][lane];
+        const delay=lane<2?0:.009*(lane-1);
+        const start=part.length;
+        for(const note of keys) {
+          if(Math.floor(note.tick/8)!==bar)continue;
+          const key=note.key+shift;
+          part.push({...note,key,f:frequency(key),vel:Math.max(1,Math.round(note.vel*volume)),
+            start:note.start+delay,dur:note.dur-delay});
+        }
+        if(part.length>start)line.parts.push(singer);
+      }
+    }
+    voices.push(backing);
+    return {voices,timeline};
+  }
   // Additive source/filter hum. Interpolate from a closed nasal onset
   // into a vowel's resonances. No sample, pitch trace, voiceprint or
   // singer is loaded. Limit the upper partial for glide and vibrato.
@@ -265,7 +303,7 @@
     }
     return {wav,env};
   }
-  function midi(voices,bpm) {
+  function midi(voices,bpm,group=false) {
     const out=[],text=t=>Array.from(t,s=>s.charCodeAt(0));
     const long=v=>[v>>>24,(v>>>16)&255,(v>>>8)&255,v&255];
     function time(v) {
@@ -280,8 +318,9 @@
     out.push(...text("MThd"),...long(6),0,1,0,voices.length+1,1,224);
     write([0,255,81,3,...long(Math.round(6e7/bpm)).slice(1),0,255,88,4,4,2,24,8]);
     voices.forEach((part,c)=>{
-      const name=text(["Lead","Harmony","Backing"][c]);
-      const bytes=[0,255,3,name.length,...name,0,192+c,[53,52,0][c]];
+      const backing=c===voices.length-1;
+      const name=text(backing?"Backing":group?"Vocal "+(c+1):["Lead","Harmony"][c]);
+      const bytes=[0,255,3,name.length,...name,0,192+c,backing?0:53-c%2];
       let prev=0;
       for(const note of part) {
         const start=note.tick*240,duration=Math.max(1,Math.round(note.dur*bpm*8));
@@ -294,20 +333,24 @@
     });
     return Uint8Array.from(out).buffer;
   }
-  self.onmessage=({data:{seed,score,prefs,compare=false}})=>{
+  self.onmessage=({data:{seed,score,prefs,compare=false,choir}})=>{
     if (!(prefs.bpm>=55&&prefs.bpm<=175&&Number.isInteger(prefs.shift)&&Math.abs(prefs.shift)<=12)) throw Error("range");
     score=score||compose(seed,prefs);
     validate(score);
-    const {voices,timeline}=arrange(score,prefs);
+    const arrangement=arrange(score,prefs);
+    const {voices,timeline}=choir?ensemble(choir,arrangement):arrangement;
     if(!voices.some(v=>v.length))throw Error("all muted");
     const mix=new Float32Array(Math.ceil(rate*timeline.total));
-    for(let i=0;i<voices.length;i++) voice(mix,voices[i],i,prefs,score.seed);
+    for(let i=0;i<voices.length;i++) {
+      if(choir&&i<choir.cast.length)voice(mix,voices[i],0,choir.cast[i],score.seed^(i*7919));
+      else voice(mix,voices[i],choir?2:i,prefs,score.seed);
+    }
     // Both comparison tracks use the exact same synthesized samples.
     // No extra synthesis, microphone or second clock is involved.
     const dry=compare===true?encode(mix,0).wav:null;
     master(mix,prefs);
     const {wav,env}=encode(mix,prefs.room);
-    const notes=midi(voices,prefs.bpm);
+    const notes=midi(voices,prefs.bpm,!!choir);
     self.postMessage({score,prefs,timeline,wav,midi:notes,env,...dry&&{dry}},dry?[notes,wav,dry]:[notes,wav]);
   };
 })();

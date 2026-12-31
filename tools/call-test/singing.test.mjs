@@ -221,3 +221,32 @@ const live=render(polished,normal.score);
 assert.equal(live.dry,undefined);
 assert.deepEqual(live.wav,pair.wav);
 console.log("✓ Three measured EQ curves, compressor attack/recovery and sample-aligned dry/WAV preview.");
+
+// A four-bar relay, rotating pairs or all singers on one clock. The
+// backing track and part metadata are independent of character identity.
+const chPatches=['nasal','open','round','nasal'].map((humColor,i)=>
+  ({...S.defaults,humColor,vibrato:40+i*7}));
+const partTest=(mode,cast=chPatches,other={})=>{
+  worker.self.onmessage({data:{score:normal.score,prefs:{...S.defaults,lead:81,harmony:56,backing:38,shift:3,...other},choir:{mode,cast}}});
+  return out;
+};
+const relay=partTest("relay");
+assert.deepEqual(Array.from(relay.timeline.lines,line=>Array.from(line.parts)),[[0],[1],[2],[3]]);
+const duos=partTest("duet",chPatches.slice(0,3));
+assert.deepEqual(Array.from(duos.timeline.lines,line=>Array.from(line.parts)),[[0,1],[1,2],[2,0],[0,1]]);
+const all=partTest("choir");
+assert.equal(new DataView(all.midi).getUint16(10,false),6);
+assert.equal(all.timeline.total,relay.timeline.total);
+assert.equal(all.wav.byteLength,duos.wav.byteLength);
+assert.notDeepEqual(all.wav,relay.wav);
+assert.deepEqual(all.wav,partTest("choir").wav);
+assert.deepEqual(Array.from(all.timeline.lines,line=>Array.from(line.parts)),[[0,1,2,3],[1,2,3,0],[2,3,0,1],[3,0,1,2]]);
+const tracks=Buffer.from(all.midi);
+for(let i=1;i<=4;i++)assert.ok(tracks.includes(Buffer.from("Vocal "+i)));
+assert.ok(tracks.includes(Buffer.from("Backing")));
+assert.notDeepEqual(all.wav,partTest("choir",chPatches.map((p,i)=>i===2?{...p,humColor:"open"}:p)).wav);
+assert.throws(()=>partTest("choir",chPatches.slice(1,2)),/ensemble/);
+assert.throws(()=>partTest("choir",[...chPatches,...chPatches]),/ensemble/);
+assert.throws(()=>partTest("choir",[{...chPatches[0],breath:101},chPatches[1]]),/patch/);
+assert.throws(()=>partTest("invalid"),/ensemble/);
+console.log("✓ Four-bar ensemble, active singer changes, individual timbres and numbered MIDI parts.");

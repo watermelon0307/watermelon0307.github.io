@@ -286,7 +286,7 @@ const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js","os/memory-layout.mjs"];
 const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/group-call-card.js","os/group-look.css","os/group-look.js","os/finder/group.mjs","os/skin/Group.css"];
 // 群通話：第一次從群聊右上角打開才下載，不放進啟動清單
-const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/call-language.js","os/call-rhythm.js","os/call-sense.js","os/group-call.css","os/group-call.js","os/group-call.mjs"];
+const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/call-language.js","os/call-rhythm.js","os/call-sense.js","os/group-call.css","os/group-call.js","os/group-call.mjs","os/group-choir.mjs","os/call-singing.js","os/call-score.js"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
@@ -751,8 +751,8 @@ const CALL_COPIES = [
   ["os/call-take.mjs",18377,"879652fd72287df21e5108ffdc79788a3b7774e19cc4bccc33c5c2001c2a58d0"],
   ["os/call-practice.mjs",3916,"c811aa1da738def87b8c3edabb79a5c98f168fb5be427a0a79fe6af1370a2263"],
   ["os/call-panel.js",70484,"5d8bb203e922eb9b1941b42f4d06f9b0d101a69610f1ea37403ab172185ff36b"],
-  ["os/call-singing.js",22183,"35c4ff7b9a67ca10b2bf17a262fd4a599cf2bb1d581db1d395f96e713e18b980"],
-  ["os/call-score.js",14818,"24eb8c4e7dfcd49686c7554aab9bb525045dd69fe7eb20e0df51bb5f2e71a936"],
+  ["os/call-singing.js",22896,"f29beda10af71c858b0335b041684c7f4e5549d3ae1be0d3c8bdf4fc1b50dad7"],
+  ["os/call-score.js",16816,"de8af196870e22817ef48e1275bac941ddeda932af6d7f69d95b1567900ff842"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],

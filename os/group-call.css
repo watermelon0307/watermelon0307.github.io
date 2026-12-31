@@ -195,3 +195,45 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 @media (min-width: 700px) and (orientation: portrait) { .gc-stage[data-n="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gc-stage[data-n="3"] > :last-child { grid-column: 1 / -1; } }
 @media (max-height: 520px) { .gc-stage { grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); grid-template-columns: none !important; grid-auto-rows: 1fr; overflow: auto hidden; } .gc-stage > :nth-child(n) { grid-column: auto !important; } .gc-cap { min-height: 64px; } .gc-ctl small { display: none; } .gc-face.l { width: 48px; height: 48px; font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .gc-bars i { animation: none; transform: scaleY(.7); } .gc-sheet, .gc-scrim, .gc-toast, .gc-tile { transition: none; } }
+/* The choir uses the group director's sheet, spacing and theme. */
+#gc .gc-choir-open,.gch-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0 }
+#gc .gc-choir-open { min-height:50px; padding:0 16px; border-radius:16px; color:var(--wk-sel-ink); background:var(--wk-acc-soft) }
+.gc-choir-open span { font-size:13px }
+.gc-choir { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); font-size:14px }
+#gc .gc-choir button { min-height:44px; font-weight:550; font-size:14px }
+#gc .gc-choir :is(select,input):focus-visible { outline:2px solid var(--wk-acc); outline-offset:2px }
+.gch-meta { font-size:13px; color:var(--wk-ink-2); font-variant-numeric:tabular-nums }
+.gch-meta b { font-size:15px; color:var(--wk-ink); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.gch-meta span { flex:none }
+.gch-score { display:grid; gap:13px; padding:16px; border-radius:20px; background:var(--wk-surface-2); border:1px solid var(--wk-line) }
+.gch-score [data-title] { font:600 18px/1.45 var(--wk-serif); letter-spacing:.04em }
+.gch-score [data-hint] { font-size:13px; color:var(--wk-sel-ink) }
+.gch-score [data-hint]:empty { display:none }
+.gch-actions,.gch-bars { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px }
+.gch-score .gch-actions { grid-template-columns:1.4fr 1fr 1fr }
+#gc .gc-choir :is(.gch-actions button,[data-choir="band"],[data-choir="book"],[data-choir="back"],[data-list] button) { background:var(--wk-acc-soft); color:var(--wk-sel-ink); border-radius:13px }
+#gc .gc-choir .gch-actions :is(.gch-main,[aria-pressed=true]),#gc .gc-choir [data-choir="band"][aria-pressed=true] { color:var(--wk-btn-ink); background:var(--wk-btn) }
+#gc .gc-choir [data-choir="band"] { min-width:72px }
+#gc .gch-bars button { display:grid; gap:5px; padding:10px 4px 6px; border-radius:13px; text-align:center; color:var(--wk-ink-2); background:var(--wk-bg1); overflow:hidden }
+#gc .gch-bars button[aria-current="step"] { color:var(--wk-sel-ink); box-shadow:inset 0 0 0 1.5px currentColor }
+.gch-bars small { font-size:12px; font-variant-numeric:tabular-nums; letter-spacing:.07em }
+.gch-bars span { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.gch-bars i { background:var(--wk-acc); height:3px; border-radius:4px; transform-origin:left }
+.gch-cast { margin-top:-7px!important }
+.gch-cast li { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--wk-line) }
+#gc .gch-cast button { display:flex; align-items:center; gap:10px; min-width:0; flex:1; border-radius:12px; text-align:start }
+.gch-cast button>span:nth-child(2) { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.gch-cast i { width:20px; height:20px; display:grid; place-items:center; flex:none; margin-inline-end:4px; border-radius:50%; border:1px solid var(--wk-ink-2); font-style:normal }
+.gch-cast [aria-pressed=true] i { background:var(--wk-acc-soft); color:var(--wk-sel-ink); border-color:currentColor }
+.gch-cast [aria-pressed=true] i::after { content:"✓"; line-height:1 }
+.gch-cast .is-singing .gc-face { box-shadow:0 0 0 4px var(--wk-acc-soft),0 0 0 5px var(--wk-acc) }
+.gch-cast .is-singing { color:var(--wk-sel-ink)!important }
+.gch-cast select { width:min(36%,116px); min-height:44px; font:inherit; padding:0 6px; color:var(--wk-ink); border-radius:12px; background:var(--wk-surface-2); border:1px solid var(--wk-line) }
+.gc-choir input[type=range] { width:100%; height:30px; margin:-10px 0 0; accent-color:var(--wk-acc); touch-action:pan-y }
+.gc-choir output { color:var(--wk-sel-ink); margin-inline-start:4px; font-size:14px }
+.gc-choir [data-list] { display:grid; gap:4px; max-height:172px; overflow:auto; overflow-wrap:anywhere }
+@media(max-width:350px) {
+  .gch-score { padding:12px }
+  .gch-bars { gap:4px }
+  #gc .gc-choir button,.gch-cast select { font-size:13px }
+}

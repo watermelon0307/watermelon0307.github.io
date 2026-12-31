@@ -85,6 +85,8 @@ try{
   await ev(()=>{T.lines={'林霽':'外面雨停了，月亮剛從雲後面出來。','朝倉湊':'我把望遠鏡搬到陽台了，你們要不要過來看？','天宮岬':'那我帶熱可可。','沈硯':'別踩到我的三腳架。'};});
   await f.locator('[data-c="start"]').click(); await f.locator('.gc-stage').waitFor(); await until(()=>ev(()=>!!T.mic),'麥克風');
   assert.ok((await ev(()=>T.mic.hints)).includes('林霽')); await shot('03-connected-phone-day');
+  await (await import('./choir.mjs')).exercise({f,page,ev,until,shot,speakUp,sizeCall,night});
+  step('多人合唱、即時插話、聲部、分軌下載、停止和離線音色');
   await speakUp('等等，我還沒說完');
   await until(()=>f.locator('[data-c="ready"]').count(),'保留發言權');
   await page.waitForTimeout(550); assert.equal(await ev(()=>T.calls.length),0,'明確要求等待');

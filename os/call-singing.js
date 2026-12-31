@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   if (window.WarmthSinging) return;
-  const worker=new URL("call-score.js",document.currentScript?.src||new URL("./os/call-singing.js",location.href));
+  const worker=new URL("call-score.js",document.currentScript?.src||new URL(/\/os\/[^/]+[.]html$/i.test(location.pathname)?"./call-singing.js":"./os/call-singing.js",location.href));
   const L=()=>window.WarmthPolyglot;
   const Y=()=>window.YWSing||window.parent?.YWSing;
   const current=()=>window.YWIdn?.isCurrent?.()!==false&&window.ywLock?.writable?.()!==false;
@@ -46,9 +46,9 @@
     d.handsFree=x.handsFree===true;
     return d;
   }
-  function settings(id) {
-    try { return validate(JSON.parse(localStorage.getItem(key(id)))||{}); }
-    catch {return validate();}
+  function settings(id,fallback={}) {
+    try { return validate(JSON.parse(localStorage.getItem(key(id)))||fallback); }
+    catch {return validate(fallback);}
   }
   function save(id,x) {
     try {
@@ -212,7 +212,19 @@
             rights:{origin:"local-score",share:"private",vocal:"synth",generatedAt:Date.now()},
             res:{env:o.env,timeline:o.timeline,mode:"hum",singer:"合成哼唱",fmt:"wav",score:o.score,prefs:o.prefs,midi:o.midi}});
         };
-        task.postMessage({seed,prefs:validate(opts.prefs),score:opts.score||null,compare:opts.compare===true});
+        // No names, chat details, character IDs or voice samples ever go
+        // to the synthesizer. Each role contributes five synth settings.
+        const group=opts.choir;
+        let choir;
+        if(group) {
+          if(!Array.isArray(group.cast)||group.cast.length<2||group.cast.length>4||
+             !["relay","duet","choir"].includes(group.mode))throw Error("ensemble");
+          choir={mode:group.mode,cast:group.cast.map(raw=>{
+            const {humColor,singStyle,feeling,breath,vibrato}=validate(raw);
+            return {humColor,singStyle,feeling,breath,vibrato};
+          })};
+        }
+        task.postMessage({seed,prefs:validate(opts.prefs),score:opts.score||null,compare:opts.compare===true,choir});
       } catch { no(); }
     });
     return {promise,cancel(){ if(!task)return;close();reject(Object.assign(new Error("cancelled"),{code:"cancelled"})); }};
