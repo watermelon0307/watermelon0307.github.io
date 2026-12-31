@@ -3,7 +3,15 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {decode,features,vectors,dictionary,checked} from "../../os/call-pack-worker.mjs";
-import {parts,total,language} from "../../os/call-pack.mjs";
+import {parts,total,language,previewAfter} from "../../os/call-pack.mjs";
+
+// Schedule an early partial only if there is adequate decoder headroom.
+assert.equal(previewAfter(),2600);
+assert.equal(previewAfter(.12),940);
+assert.ok(previewAfter(.26)<previewAfter(.46));
+assert.ok(previewAfter(.82)>previewAfter(.46));
+assert.equal(previewAfter(1.1),Infinity);
+assert.equal(previewAfter(NaN),2600);
 
 assert.equal(total,254398587);
 for(const p of parts) {

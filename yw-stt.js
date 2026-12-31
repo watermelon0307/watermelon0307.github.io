@@ -908,7 +908,7 @@
         if (probable && (fast || (c >= need && cv >= needV))) {
           var back = (hist.length - first) + PRE;                  // 從第一個有聲的格子再往前留預錄
           if (ring.length > back) ring = ring.slice(ring.length - back);
-          utterance++; previewAfter=1640;probeAfter=440;probe=null;
+          utterance++; previewAfter=device?.previewAt??2600;probeAfter=440;probe=null;
           speaking = true; internalGap=0; uStart = 0; uLen = ring.length; lastVoice = uLen - 1; voiced = c;
           if (keep) uKeep = Math.max(0, keep.length - ring.length);
           say('speaking');

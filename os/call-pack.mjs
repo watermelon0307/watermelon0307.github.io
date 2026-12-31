@@ -144,6 +144,20 @@ export async function limited(){
   return entry?.headers.get("X-Voice-Pace")==="slow";
 }
 
+// A speculative caption shares the same single-threaded decoder as
+// the final. An expensive partial begun just before a short utterance
+// ends makes the caller wait for *both* jobs. Keep a coarse estimate
+// per worker only, based on elapsed work / input duration. Do not
+// persist device timing or use it to infer a personal speaking style.
+export function previewAfter(rate) {
+  if(!Number.isFinite(rate)||rate<0)return 2600;
+  if(rate<.18)return 940;
+  if(rate<.3)return 1600;
+  if(rate<.58)return 2600;
+  if(rate<.94)return 3400;
+  return Infinity;
+}
+
 // An independent worker per open microphone. Kill it on mute, a revoked
 // grant or a user switch, including during a synchronous WASM inference.
 export async function open(signal,failed){
@@ -161,7 +175,7 @@ export async function open(signal,failed){
   const warm=takeIdle();
   const worker=warm?.worker||new Worker(new URL("./call-pack-worker.mjs",import.meta.url),{type:"module"});
   const calls=new Map();
-  let closedNow=false,counter=0,ready=false;
+  let closedNow=false,counter=0,ready=false,workRate;
   let resolveWarm,rejectWarm;
   const warmed=new Promise((resolve,reject)=>{resolveWarm=resolve;rejectWarm=reject;});
   const timer=setTimeout(()=>stop(Error("pack-timeout")),60000);
@@ -190,6 +204,8 @@ export async function open(signal,failed){
     if(!task)return;
     calls.delete(m.id);
     clearTimeout(task.timer);
+    const rate=Math.min(2,(performance.now()-task.at)/Math.max(500,task.ms));
+    workRate=workRate==null?rate:.55*workRate+.45*rate;
     task.resolve(m.result);
   };
   if(!warm)worker.postMessage({open:true});
@@ -197,6 +213,7 @@ export async function open(signal,failed){
   await warmed;
   return {
     close:cancel,slow,
+    get previewAt(){return slow?Infinity:previewAfter(workRate);},
     get busy(){return calls.size>0;},
     decode(samples,locale){
       if(closedNow||signal.aborted)return Promise.reject(closed());
@@ -206,7 +223,7 @@ export async function open(signal,failed){
       const id=++counter;
       return new Promise((resolve,reject)=>{
         const deadline=setTimeout(()=>stop(Error("pack-timeout")),30000);
-        calls.set(id,{resolve,reject,timer:deadline});
+        calls.set(id,{resolve,reject,timer:deadline,at:performance.now(),ms:samples.length/16});
         try {worker.postMessage({id,samples,lang},[samples.buffer]);}
         catch{stop(Error("pack-support"));}
       });

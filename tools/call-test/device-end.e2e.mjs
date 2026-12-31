@@ -90,6 +90,13 @@ try{
   await page.evaluate(()=>fixture.sequence([[0,5.86]]));
   const slow=await end(2);
   assert.deepEqual(slow.final,[["片段1",false,true],["片段2",false,false]]);
+  // On an uncalibrated worker the last fraction of a common two-second
+  // turn must not queue behind an extra, thrown-away partial decode.
+  await ready(false,650);
+  await page.evaluate(()=>fixture.sequence([[0,2.06]]));
+  const brief=await end(1);
+  assert.equal(brief.ticks,1);
+  assert.deepEqual(brief.final,[["片段1",true,false]]);
   await ready(false,600);
   await page.evaluate(()=>fixture.sequence([[0,.65]]));
   await page.waitForFunction(()=>fixture.work.length>0);
