@@ -213,6 +213,51 @@ export async function verifyUpdates(page,cid,baseline) {
           'large_47769','large_65200','large_73855','large_79997'];
         for(const id of extra)change(id,'夾頁練習',{});
         await interleave([...newer.slice(0,-1),earlier,'large_1696',excluded,...extra],'large_3000','wide-');
+        // The successful scan can rebuild the erased masks as it goes.
+        // It must not replace the directory with only the pages it read.
+        await find('repaired-untouched','靜謐的海',['large_51001']);
+        await find('repaired-fresh','暫存',['large_1695',...Array.from({length:59},(_,i)=>'large_'+(1694-i))]);
+        await find('repaired-original','第12098則',[]);
+        await find('repaired-caption','四處都在',['large_98000','large_65655']);
+        // Check both a control character and a prefix in bound archive IDs.
+        const counted='pasted\u0000part';
+        add('pasted',cid,0,'近似識別碼');
+        add(counted,cid,0,'異體識別碼');
+        await find('repaired-counted','異體識別碼',[counted]);
+        await find('repaired-prefix','近似識別碼',['pasted']);
+        change('large_16328','補上一句',{sub:'核對讀音'});
+        await find('repaired-new-edit','核對讀音',['large_16328']);
+
+        // Cancel or edit after the last batch, just before a complete
+        // worker answer could be installed. A subsequently requested
+        // query must not be allowed to use any of the abandoned masks.
+        for(let i=0;i<26;i++) change('large_'+(850+3700*i),'更正這段',{});
+        const last='large_45678';
+        async function abandon(kind) {
+          const controller=new AbortController(), saved=Worker.prototype.postMessage;
+          let calls=0;
+          Worker.prototype.postMessage=function(data,...args) {
+            const result=saved.call(this,data,...args);
+            if (data?.takeDirectory) {
+              calls++;
+              if (kind==='abort') controller.abort();
+              else change(last,'交接時更正',{});
+            }
+            return result;
+          };
+          let positions;
+          try {
+            positions=await findPositions(db,cid,{signal:controller.signal,needle:'交接時更正',
+              indexed:true,limit:60,includeCaption:false,
+              where:['m.conversation_id=?','instr(m.content,?)>0'],bindings:[cid,'交接時更正']});
+          } finally { Worker.prototype.postMessage=saved; }
+          check(calls===1 && !raw.chatIndex && raw.searchBlocks===hint,'no interrupted repair '+kind);
+          check(kind==='abort' ? positions?.length===0 : positions===null,'stale late result '+kind);
+        }
+        await abandon('abort');
+        await abandon('edit');
+        await find('repair-again','交接時更正',[last]);
+        await find('repaired-again','交接時更正',[last]);
       }
       check(raw.searchBlocks===hint,'unexpected directory replacement');
       // More than the shared allowance of IDs must drop the hint.
@@ -236,7 +281,12 @@ export async function verifyUpdates(page,cid,baseline) {
       assert.ok(r.cursorPages<2 && r.slices>=(small?4:18) && r.reading<=(small?1024:4096),r.stage+' used the wrong fallback');
       continue;
     }
-    if (['four','also-four','edited'].includes(r.stage)) {
+    if (r.stage==='repair-again') {
+      assert.ok(r.pages>=25 && r.pages<=30 && r.cursorPages===1,r.stage+' '+r.pages);
+    } else if (r.stage.startsWith('repaired-')) {
+      assert.equal(r.pages+r.cursorPages,0,r.stage+' repeated scan');
+      assert.ok(r.reading<=1024,r.stage+' excessive reread');
+    } else if (['four','also-four','edited'].includes(r.stage)) {
       assert.equal(r.pages,0,r.stage);
       assert.ok(r.slices>=4 && r.reading<=1024,r.stage);
     } else if (['before','activated','arrivals','sub','recall'].includes(r.stage)) {

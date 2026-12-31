@@ -143,16 +143,23 @@ class HistoryPages {
             CAST(COALESCE(json_extract(m.meta,'$.caption'),'') AS TEXT))
           END`;
     if (this.span) {
+      const width=this.sliced ? 128 : size;
       if (this.skip) {
-        while (this.span.lo<=this.span.hi && this.skip[(this.span.lo-this.start)/size]===1)
-          this.span.lo+=size;
+        while (this.span.lo<=this.span.hi && this.skip[(this.span.lo-this.start)/width]===1)
+          this.span.lo+=width;
         if (this.span.lo>this.span.hi) {
           this.more=false;
           return {n:0};
         }
       }
       const {lo,hi}=this.span;
-      const end=Math.min(lo+size-1,hi);
+      let end=Math.min(lo+width-1,hi);
+      if (this.sliced) {
+        // A query that needs the worker can still omit 128-row runs.
+        // Combine adjacent matches without crossing a 512-row boundary.
+        while (end<hi && (end+1-this.start)%size && !this.skip[(end+1-this.start)/width])
+          end=Math.min(end+width,hi);
+      }
       const page=this.read(`SELECT count(*) AS n,json_group_array(m.rowid) AS ids,
         CAST(group_concat(${record},x'ff') AS BLOB) AS packed
         FROM messages m NOT INDEXED
@@ -215,6 +222,7 @@ function invalidateBlock(owner,conversation,directory,sql,values,scans) {
     const at=Math.floor((pos-directory.lo)/(blocks.BLOCK/parts))*width;
     if (at+width>directory.bits.length) return false;
     directory.bits.fill(0xffffffff,at,at+width);
+    (directory.dirty??=new Set()).add(at);
     // During a bounded lookup only, remember which rows can have
     // changed in a slice that was already checked or excluded.
     for (const changed of scans) if (changed.size<=96) changed.add(pos);
@@ -268,6 +276,22 @@ function rememberBlocks(owner,conversation,directory,range,signal) {
       hint.revision=owner.messageRevision;
     }
   };
+}
+
+// Only a final, successful reply can repair a mask. An edit, cancellation,
+// expired directory or a worker from an older shell leaves all dirty slices
+// searchable. A sparse result must never replace the complete directory.
+function refreshMasks(owner,conversation,{prior,skip},updated) {
+  if (owner.inTx || !large(owner,conversation) || largeThreads.get(owner).directory!==prior ||
+      globalThis.document?.hidden || globalThis.WarmthFluid?.policy?.preload===false ||
+      updated.format!==2 || updated.lo!==prior.lo || updated.hi!==prior.hi ||
+      !(updated.bits instanceof Uint32Array) || updated.bits.length!==prior.bits.length ||
+      skip.length*256!==prior.bits.length) return;
+  for (const at of prior.dirty) {
+    if (skip[at/256]!==0) continue;
+    prior.bits.set(updated.bits.subarray(at,at+256),at);
+    prior.dirty.delete(at);
+  }
 }
 
 function excludedPages(directory,needle,slices=false) {
@@ -468,6 +492,7 @@ class ThreadIndex extends SearchTail {
     this.unwatch?.();
     clearTimeout(this.timer);
     this.worker.terminate();
+    this.repair=null;
     this.added.clear();
     this.turns.clear();
     for (const finish of this.pending.values()) finish(null);
@@ -500,7 +525,8 @@ class ThreadIndex extends SearchTail {
     const enabled=!small && !globalThis.document?.hidden;
     const hint=enabled && large(this.owner,this.conversation) && largeThreads.get(this.owner);
     const prior=hint?.directory;
-    const skip=prior && this.probe?.scanOnly && excludedPages(prior,this.probe.needle);
+    const sliced=prior?.format===2;
+    const skip=prior && this.probe?.scanOnly && excludedPages(prior,this.probe.needle,sliced);
     const pages=new HistoryPages(db,this.conversation,skip && prior);
     let range;
     if (skip) {
@@ -511,6 +537,14 @@ class ThreadIndex extends SearchTail {
       this.turns=new Set(hint.tail.turns);
       pages.start=prior.lo;
       pages.skip=skip;
+      pages.sliced=sliced;
+      // Refresh invalidated masks during a necessary scan, never in a
+      // second pass or with another request. Keep the old tail, owner,
+      // expiry and every unscanned slice. This is not a complete index.
+      if (sliced && prior.dirty?.size && !small && !this.retiring) {
+        this.repair={prior,skip};
+        range={lo:prior.lo,hi:prior.hi};
+      }
       this.limited=true;
     } else if (!prior && enabled && pages.span) this.range=range={...pages.span};
     const speculative=!!(this.prepareSignal && range);
@@ -883,8 +917,10 @@ export async function findPositions(db, conversation, plan) {
           // the worker instead of keeping that query or its candidates.
           try {
             if (answer?.directory && Array.isArray(answer.ids)) {
-              if (revision===owner.messageRevision && index.limited && !index.retiring)
-                rememberBlocks(owner,conversation,answer.directory,index.range);
+              if (revision===owner.messageRevision && index.limited && !index.retiring) {
+                if (index.repair) refreshMasks(owner,conversation,index.repair,answer.directory);
+                else rememberBlocks(owner,conversation,answer.directory,index.range);
+              }
               return index.withTail(db,answer.ids);
             }
             if (Array.isArray(answer)) return index.withTail(db,answer);
