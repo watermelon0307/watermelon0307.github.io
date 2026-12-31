@@ -1,7 +1,8 @@
 // Optional, not a CI download. A real module worker, ONNX Runtime Web,
-// validated public pack bytes and FLEURS fixtures. Only loopback is used.
+// validated public pack bytes and FLEURS or scripted dialogue fixtures. Only loopback is used.
 import assert from "node:assert/strict";
 import {readFileSync,createReadStream,statSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {resolve,basename} from "node:path";
 import {localBrowser} from "../../check/browser-fixture.mjs";
 import {exercisePCM,installFromPanel} from "./device-call.mjs";
@@ -13,11 +14,15 @@ const rows=["cmn_hans_cn","ja_jp","en_us","yue_hant_hk","ko_kr"];
 const expect=["zh","ja","en","yue","ko"];
 const files=parts.map(p=>resolve(folder,basename(p.source)));
 for(const [i,f] of files.entries())assert.equal(statSync(f).size,parts[i].size);
-const count=Math.max(1,Math.min(80,Number(process.argv[4])||5));
-const labels=loadLabels(clips,rows,count);
+// The dialogue oracle stays out of the browser. Only recorded wave bytes
+// enter the microphone; keep reference checks and all grading in Node.
+const dialogue=process.env.DIALOGUE==="1"?JSON.parse(readFileSync(resolve(clips,"turns.json"),"utf8")):null;
+if(dialogue)assert.ok(Array.isArray(dialogue)&&dialogue.length>=1&&dialogue.length<=40);
+const count=Math.max(1,Math.min(dialogue?.length??80,Number(process.argv[4])||dialogue?.length||5));
+const labels=dialogue?[]:loadLabels(clips,rows,count);
 const errors=[],downloads=[];
 let offline=false;
-const mic=process.env.DEVICE_CALL==="1";
+const mic=!!dialogue||process.env.DEVICE_CALL==="1";
 const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-policy=no-user-gesture-required"],{
   firefoxLoopback:process.env.ASR_FIREFOX==="1",persistentWebKit:true,
   serve(req,res,path,type){
@@ -45,8 +50,14 @@ const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-
     }
     if(/^sample[0-9]+$/.test(path)){
       const i=Number(path.slice(6));
-      const f=resolve(clips,"test-"+rows[i%5]+"-"+Math.floor(i/5)+".wav");
+      assert.ok(i>=0&&i<count);
+      const f=resolve(clips,dialogue?i+".wav":"test-"+rows[i%5]+"-"+Math.floor(i/5)+".wav");
       const b=readFileSync(f),p=b.indexOf("data")+8;
+      if(dialogue) {
+        assert.equal(dialogue[i].i,i);
+        assert.equal(createHash("sha256").update(b).digest("hex"),dialogue[i].sha256);
+        console.log("fixture",i,dialogue[i].sha256);
+      }
       const pcm=Int16Array.from(new Float32Array(b.buffer.slice(b.byteOffset+p,b.byteOffset+p+b.readUInt32LE(p-4))),
         v=>Math.max(-32768,Math.min(32767,Math.round(32768*v))));
       res.writeHead(200,{"content-type":"application/octet-stream"}).end(new Uint8Array(pcm.buffer));

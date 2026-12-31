@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 const locale=["zh","ja","en","yue","ko"];
 const lines=readFileSync(process.argv[2],"utf8").split("\n");
 const live=lines.some(s=>s.startsWith("mic {"));
+const samples=lines.filter(s=>s.startsWith("fixture ")).map(s=>s.split(" "));
+const dialogue=samples.length?JSON.parse(readFileSync(process.argv[3],"utf8")):null;
+assert.ok(!dialogue||(live&&Array.isArray(dialogue)&&dialogue.length<=40),"Missing dialogue manifest");
 assert.ok(lines.some(s=>s.startsWith("PASS install, local inference")),"Incomplete evaluation");
 if(live)assert.ok(lines.some(s=>s.startsWith("PASS one device microphone")));
 const rows=lines.filter(s=>s.startsWith(live?"mic {":'{"i":')).map((s,i)=>{
@@ -13,6 +16,17 @@ const rows=lines.filter(s=>s.startsWith(live?"mic {":'{"i":')).map((s,i)=>{
   assert.equal(i,r.i,"Do not concatenate logs");
   if(live) {
     assert.equal(r.calls,1);assert.equal(r.posts,0);assert.equal(r.errors.length,0);
+  }
+  if(dialogue) {
+    const sample=dialogue[i];
+    assert.equal(sample.i,i);
+    assert.equal(sample.ms,r.duration);
+    assert.ok(["en","ja","zh","-"].includes(sample.expect));
+    assert.deepEqual(samples[i],["fixture",String(i),sample.sha256]);
+    r.locale=sample.expect;
+    r.mixed=sample.mixed;
+    r.matched=r.locale==="-"?!r.decisions.length:r.decisions.length===1&&r.decisions[0].split("-")[0]===r.locale;
+    return r;
   }
   r.locale=locale[i%locale.length];
   r.matched=live?r.decisions.at(-1)?.split("-")[0]===r.locale:
@@ -34,7 +48,19 @@ function errors(group,k) {
   const chars=group.reduce((n,r)=>n+r[k][1],0);
   return {edits,chars,cer:+(edits/chars).toFixed(5)};
 }
-for(const lang of [...locale,"all"]) {
+if(dialogue) {
+  assert.equal(samples.length,rows.length);
+  const speech=rows.filter(r=>r.locale!=="-");
+  const grade=a=>({n:a.length,matched:a.filter(r=>r.matched).length,missed:a.filter(r=>!r.matched).map(r=>r.i)});
+  console.log(JSON.stringify({
+    n:rows.length,full:rows.length===dialogue.length,sourceMs:rows.reduce((sum,r)=>sum+r.duration,0),
+    all:grade(rows),oneReply:grade(speech),keepQuiet:grade(rows.filter(r=>r.locale==="-")),
+    mixed:grade(rows.filter(r=>r.mixed)),multiple:rows.filter(r=>r.decisions.length>1).map(r=>r.i),
+    lastTranscriptMs:times(speech.map(r=>r.results.at(-1)?.ms)),
+    lastPolicyMs:times(speech.map(r=>r.policyMs.at(-1)))
+  }));
+}
+else for(const lang of [...locale,"all"]) {
   const a=rows.filter(r=>lang==="all"||r.locale===lang);
   if(!a.length)continue;
   const report={lang,n:a.length,sourceMs:a.reduce((n,r)=>n+r.duration,0),

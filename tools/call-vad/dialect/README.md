@@ -111,3 +111,38 @@ node "$D/offline-device.mjs" "$PACK" eval
 第一個指令將完整朗讀直接送進專用 Worker。一段超過 20 秒的檔案分成兩份，兩份都要正確。第二個指令從通話設定安裝，經過 48 kHz 靜音音訊圖、收音處理、人聲偵測、即時分段辨識與回覆語言路由，也檢查換帳號及移除。最後一個指令使用實際的 Service Worker，停用所有網路後從不同分頁啟動語音模型，驗證粵語轉錄。若要使用 Firefox 或 WebKit，可為前兩項加上 `ASR_FIREFOX=1` 或 `CHECK_WEBKIT=1`。
 
 在這台測試機上，第一個指令的 80 份錄音都有轉錄且主要語言全部相符。每份錄音的辨識中位時間為 3,376 毫秒，P95 為 6,737 毫秒。這裡處理的是整份檔案，不包含麥克風、角色模型或合成延遲。這些數字不能用來推論字幕逐字正確率、自由對話的方言涵蓋率或真人感。
+
+### 轉錄與回覆分開核對
+
+在建立上述 `eval` 的目錄準備各語言相同版本的 `test.tsv` 和 `audio/test.tar.gz`，以 SHA-256 對到公開朗讀文字。設定 `FLEURS_LABELS` 才會啟用文字比對。參考文字只在輸出後計分，辨識器和路由器都看不到。日誌只記錄長度、編輯距離、語言、時間與發言狀態。
+
+```bash
+python3 "$D/labels.py" "$FLEURS"
+export FLEURS_LABELS="$PWD/eval/labels.json"
+node "$D/evaluate-device.mjs" "$PACK" eval 80 > recordings.log
+DEVICE_CALL=1 node "$D/evaluate-device.mjs" "$PACK" eval 80 > microphone.log
+node "$D/report-device.mjs" recordings.log
+node "$D/report-device.mjs" microphone.log
+```
+
+* `matched` 在完整檔案模式核對轉錄語言，在通話模式核對最後一次的回覆語言。`matchedExactlyOne` 更要求每一段只發出一次正確回覆。保留沒有回覆、重複回覆、判斷錯誤的樣本，分開列出。每段播放後會等裝置完成轉錄，再接續下一段。這是一通輪流播放朗讀的電話。
+* `normalized` 比對全段或每次實際分段取得的轉錄。`toRole` 只比對最終送至頁面內測試角色的文字。參考與實際文字都套用 NFKC 及小寫化，華語和粵語另用網站的繁簡對照表，只保留字母、組合符號和數字。字元錯誤率為總編輯距離除以所有參考字元數，沒有逐筆平均。
+* `lastTranscriptMs` 從最後一段偵測到的發言結尾量到轉錄回來。`lastPolicyMs` 量到頁面內測試角色收到當輪回覆語言。不含真實回答、合成和聽到聲音的時間。分位數以有時間資料的筆數計，附分母。比對延遲前需固定裝置、引擎、模型預熱情況及背景負載。
+
+在 Chromium 同一個測試環境的完整檔案複測中，80 段的語言都相符，字元錯誤率 284 / 4,276（6.64%）。改由通話實際分段的第一輪有 75 / 80 段最後回覆語言相符，72 / 80 段只產生一次相符回覆。修正跨段等待與短暫雜訊後的一輪分別為 79 / 80 和 78 / 80，轉錄字元錯誤率 288 / 4,276（6.74%）。該輪最後一段轉錄延遲 P50 為 2,566 毫秒、P95 為 5,682 毫秒。這是本機 CPU 在公開朗讀片段上的結果，未達低延遲雙向通話目標。
+
+### 同一通電話的多輪語音
+
+另有一組 40 段可自行合成的短句與噪音。使用 [Kokoro v1.0](https://huggingface.co/hexgrad/Kokoro-82M)（hexgrad，Apache 2.0）的 [ONNX 匯出版本](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)。請保留來源及授權。在專案外另開 Python 3.12 環境，把該版本的 `onnx/model_quantized.onnx`、`tokenizer.json` 以及 `voices` 中的 `af_heart.bin`、`jf_alpha.bin`、`zf_xiaobei.bin` 放在同一個 `KOKORO` 目錄。測試腳本會查核這五個檔案的 SHA-256，不會從網站下載語音、權重或讀取現有通話。
+
+```bash
+python3 -m pip install numpy==2.2.6 onnxruntime==1.23.2 scipy==1.16.3 \
+  'misaki[zh]==0.9.4' fugashi==1.5.2 jaconv==0.5.0 mojimoji==0.0.13 unidic-lite==1.0.8
+python3 "$D/dialogue.py" --assets "$KOKORO" --output turns
+DIALOGUE=1 node "$D/evaluate-device.mjs" "$PACK" turns > turns.log
+node "$D/report-device.mjs" turns.log turns/turns.json
+```
+
+* `--tempo 1.08` 可換一組語速，`--voice zh` 可固定一個合成音色。混語在不同片段使用同一音色。語料是合成測試訊號，包括人為插入的停頓、鍵盤與風扇聲，無法代表真人連讀、真實多人交談或口音。
+* 每段開始前保留同一位角色和前一輪的語言狀態。只有測試端會讀取 `turns.json` 中的答案。瀏覽器端依序播放音訊，經過同一個已安裝的本機模型、實際人聲偵測、轉錄與接話判斷。每段播放後等待待處理音訊交付。只記錄長度、雜湊、語言、次數、狀態與時間，不輸出逐字稿。
+* `oneReply` 只計恰巧一次、語言正確的回覆。`keepQuiet` 要求沒有任何回覆。`mixed` 是前述項目的混語子集。`missed` 列出錯誤序號，從零起算。`full` 表示已播完整份清單。只要有收音第二次、送出語音或換帳號後仍收音，測試就會失敗。這組回歸樣本用來找出可重現的切換錯誤，並未用真人聲音校準機率。

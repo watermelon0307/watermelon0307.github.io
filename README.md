@@ -9,11 +9,15 @@
 
 在聊天首頁點 [ANGEL.NET](https://watermelon0307.github.io/?social=roles) 看角色動態、發文、留言或參與社團。從「＋ → 發動態」可直接續寫草稿。貼文上的「聊天」會開啟對應的角色對話。旁邊的[興趣星球](https://watermelon0307.github.io/?social=angel)收錄興趣標籤、星之來信、適齡匿名配對和小型語音房。未登入可試用[星球本機示範](https://watermelon0307.github.io/os/Social.html#angel)。真人交流適用的年齡與隱私限制請見[功能說明](docs/warmth-angel-social.md)。
 
+## [餘溫語音通話與原創演唱](docs/voice-os.md)
+
+在聊天中開啟 AI 角色的電話，從通話設定切換聆聽節奏、回覆語言、字幕和演唱方式。也能從「我的 → 通知與聲音 → 聲音與通話 → 聆聽預覽」先用文字試一輪。裝置多語辨識包需另行下載，原創哼唱可以在本機合成。
+
 ## [WARMTH SOCIAL · 好友中心](https://watermelon0307.github.io/?social=friends)
 
 從「聊天 → 通訊錄」或「聊天 → 發現」打開。未登入可試用[本機示範](https://watermelon0307.github.io/os/Social.html)。聯機服務與本機資料的範圍請見[功能與測試說明](docs/warmth-social.md)。
 
-登入後從「好友 → 匿名交流」進入 [WARMTH ECHO](docs/warmth-echo.md)，或在雙向好友名片開啟「加密私聊」。匿名配對須經獨立核驗，語音另須雙方均具備權限並同意接聽。
+登入後從「好友 → 匿名交流」進入 [WARMTH ECHO](docs/warmth-echo.md)，或在雙向好友名片開啟「加密私聊」。無需加入核驗群組。匿名配對仍檢查年齡分區和雙方的交流權限，語音另須雙方均具備權限並同意接聽。
 
 ## [VOX PARTY · 聲音遊樂場](https://watermelon0307.github.io/vox-party/)
 
