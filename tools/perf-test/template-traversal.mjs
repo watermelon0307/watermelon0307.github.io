@@ -29,6 +29,29 @@ try {
   await add(read('os/lib/react-dom.production.min.js'));
   if(base)await add(instrument(base,'before'));
   await add(instrument('.','current'));
+  // The fast scan must not treat markup inside quoted values, raw-text
+  // nodes, comments, or ordinary attribute values as attributes.
+  await page.evaluate(()=>{
+    const cases=[
+      ['<svg viewBox="0 0 2 2"><path strokeWidth = "1"/></svg>',
+       '<svg sc-camel-view-box="0 0 2 2"><path sc-camel-stroke-width = "1"/></svg>'],
+      ['<TABLE><tBody><TR><th>A</th><td>字</td></TR></tBody></TABLE>',
+       '<sc-raw-table><sc-raw-tbody><sc-raw-tr><sc-raw-th>A</sc-raw-th><sc-raw-td>字</sc-raw-td></sc-raw-tr></sc-raw-tbody></sc-raw-table>'],
+      ['<Select ariaLabel="選擇"><option>one</option></Select>',
+       '<sc-raw-select sc-camel-aria-label="選擇"><option>one</option></sc-raw-select>'],
+      ['<helMet><title>X</title></helMet><x-import name="A"/>',
+       '<sc-helmet><title>X</title></sc-helmet><x-import name="A"></x-import>']
+    ];
+    for(const value of ['<i title=" keyOne=字" data-tag=ok> aB=1</i>',
+      "<q title=' ariaLabel=中文'>文字</q>",'<textarea>note aB=2</textarea>',
+      '<!-- <i aB="x"> -->','<script>const aB=1</script>','<tableau>字</tableau>']){
+      cases.push([value,value]);
+    }
+    for(const [src,want] of cases){
+      if(current.normalize(src)!==want || (window.before && before.normalize(src)!==want))
+        throw Error('normalization changed for '+src);
+    }
+  });
   const files=readdirSync('os').filter(f=>f.endsWith('.dc.html'));
   const totals={count:0,numbered:0,keys:0};
   for(const path of [...files,'sample']){
@@ -48,7 +71,9 @@ try {
       const src=current.parse(html);
       const oldSrc=defer?src.replace(/ data-dc-defer(?:="")?/,""):src;
       const t=document.createElement('template');
-      t.innerHTML=current.normalize(src);
+      const normalized=current.normalize(src);
+      if(window.before && before.normalize(src)!==normalized)throw Error(path+' source changed');
+      t.innerHTML=normalized;
       let numbered=0,keys=0;
       function oldKey(el){
         const detached=el.cloneNode(true);

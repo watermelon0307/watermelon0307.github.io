@@ -1,29 +1,10 @@
 // 相簿素材快捷選單
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = fileURLToPath(new URL('../../', import.meta.url));
-const types = {".webp":"image/webp",'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
-const srv = createServer(async (req, res) => {
-  const path = resolve(root, '.' + new URL(req.url,'http://localhost').pathname);
-  if (!path.startsWith(root)) return res.writeHead(403).end();
-  try {
-    const data = await readFile(path);
-    res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
-  } catch { res.writeHead(404).end(); }
-});
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
-await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
+import {readFile} from 'node:fs/promises';
+import {localBrowser} from '../check/browser-fixture.mjs';
+const {browser,context,page,base,srv}=await localBrowser({width:390,height:844},
+  ['--autoplay-policy=no-user-gesture-required'],{desktopWebKit:true});
 try {
-  const base = 'http://127.0.0.1:' + srv.address().port;
-  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-  await context.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
-  const page=await context.newPage()
-  page.setDefaultTimeout(5500)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(base+'/os/Album.html')
@@ -68,6 +49,7 @@ try {
   },wide)
   await landscape(true)
   const replace=async()=>{
+    await page.bringToFront()
     await open()
     const chooser=page.waitForEvent('filechooser')
     await menu.getByText('替換').click()
@@ -93,6 +75,7 @@ try {
   await page.evaluate(id=>WarmthAlbum.restore([id]),id)
   await landscape(false)
   await archive.close()
+  await page.bringToFront()
   console.log('✓ archive reference, album filter, replacement, private, trash and restore')
   await page.reload()
   await tile.waitFor()
@@ -105,9 +88,8 @@ try {
     return [a.cover===id,p.albums.includes(a.id),w,rejected]
   },id),[true,true,42,true])
   await open()
-  const download=page.waitForEvent('download')
-  await menu.getByText('匯出').click()
-  assert.deepEqual(await readFile(await (await download).path()),Buffer.from(bytes))
+  const [download]=await Promise.all([page.waitForEvent('download'),menu.getByText('匯出').click()])
+  assert.deepEqual(await readFile(await download.path()),Buffer.from(bytes))
   await open()
   await menu.getByText('預覽').click()
   await page.locator('.vw').waitFor()

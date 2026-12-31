@@ -16,11 +16,19 @@ window.inspectBlocks = (html, lazy) => {
   const opt = {draft:false,omelette:false,helmet:()=>()=>null,pseudoClass:()=>''}
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const src=Fe(doc).template
-  const render=Zt(lazy?src:src.replace('data-dc-defer','data-dc-eager'),opt)
+  const old=Element.prototype.setAttribute
+  let writes=0, render
+  Element.prototype.setAttribute=function(name,value){
+    if(name==='data-dc-tpl')writes++
+    return old.call(this,name,value)
+  }
+  try { render=Zt(lazy?src:src.replace('data-dc-defer','data-dc-eager'),opt) }
+  finally { Element.prototype.setAttribute=old }
   const host = document.createElement('div')
   const root=ReactDOM.createRoot(host)
   return {
     compiled:()=>calls.n,
+    writes,
     annotated:render.__annotated.replace('data-dc-eager','data-dc-defer'),
     paint(values) {
       tracked=calls
@@ -77,11 +85,13 @@ try {
         }
       }
       comps.forEach(r=>r.dispose())
-      return {before,after,opened}
+      return {before,after,opened,numbered:a.writes,assigned:b.writes,head:target.querySelectorAll("helmet,helmet *,sc-helmet,sc-helmet *").length}
     },read(name))
     console.log(name,stats)
     assert.equal(stats.opened,stats.before,name)
     assert.ok(stats.after<stats.before,name)
+    assert.ok(stats.numbered>=stats.before,name)
+    assert.equal(stats.assigned,stats.head,name+' eagerly numbered the inert tree')
   }
   const sample=`<x-dc><div data-dc-defer><p>{{label}}</p>
     <sc-if value="{{open}}"><sc-for list="{{items}}" as="it">
@@ -95,6 +105,27 @@ try {
       if (a.annotated!==b.annotated)throw Error('template changed')
       return [a,b]
     }
+    // Open siblings in reverse order, with nested inert template content
+    // and namespaces. Missing blocks must never shift a later element ID.
+    const check=(html,fast)=>{
+      const [early,late]=pair(html)
+      if((late.writes===0)!==fast)throw Error('unsafe identifier shortcut')
+      for(const [a,b] of [[false,false],[false,true],[true,true],[false,true],[true,false],[true,true]]){
+        const state={a,b,rows:b?[{title:'展覽'},{title:'未讀'}]:[]}
+        const ref=early.paint(state).replace('data-dc-eager','data-dc-defer')
+        if(late.paint(state)!==ref)throw Error('IDs changed as a hidden branch opened')
+      }
+      early.dispose();late.dispose()
+    }
+    const order='<x-dc><div data-dc-defer><b>0</b><!-- inert -->'+
+      '<sc-if value="{{a}}"><svg><g><path d="M0 0"/></g></svg>'+
+      '<template><i>inert</i></template><u>A</u></sc-if>'+
+      '<sc-if value="{{b}}"><sc-for list="{{rows}}" as="row"><p>{{row.title}}</p></sc-for>'+
+      '<sc-if value="{{a}}"><b>AB</b></sc-if><span>B</span></sc-if>'+
+      '<footer>done</footer></div></x-dc>'
+    check(order,true)
+    check(order.replace('<b>0','<b data-dc-tpl="fake">0'),false)
+    check(order.replace('<b>0','<sc-helmet><title>fixture</title></sc-helmet><b>0'),false)
     const h=pair(home)
     summary.home=h.map(r=>r.compiled())
     h.forEach(r=>r.dispose())

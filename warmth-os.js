@@ -53,7 +53,7 @@
     for (const path of [
       "../yw-idn.js", "bridge.css", "lib/react.production.min.js", "lib/react-dom.production.min.js",
       "bridge.js", "icons.js", "desk.js", "adapters.js", "home-chat.js", "home-library.js",
-      "statusbar.js", "lib/dc-runtime.js?v=881189532e782dcdcf6c", "skin/kit.css", "skin/Home.css"
+      "statusbar.js", "lib/dc-runtime.js?v=0f8982c068f40568f213", "skin/kit.css", "skin/Home.css"
     ]) {
       const file = document.createElement("link");
       file.rel = "prefetch";
@@ -6005,6 +6005,12 @@
     get visible() { return visible; },
     get current() { return topW()?.page || homeName(); },
     // Includes a visible split pane, never a parked tab or a preview.
+    studioVisible(frame) {
+      if(!visible || document.hidden || screenLock.locked) return false;
+      const w=windowForFrame(frame);
+      return !!w && wins.includes(w) && w.page==="Studio" && w.ready && !w.cov &&
+        !w.el.inert && w.el.matches(".top:not(.hid,.pre,.warm),.wos-tiled:not(.hid,.pre,.warm)");
+    },
     get chatPreviewsOpen() {
       return !!visible && wins.some(w=>w.page==="Main" && w.ready && !w.unloaded && !w.cov &&
         !w.el.inert && w.el.matches(".top:not(.hid,.pre,.warm),.wos-tiled:not(.hid,.pre,.warm)"));

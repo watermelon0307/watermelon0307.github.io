@@ -8,7 +8,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Mood"></script>
-<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
+<script src="adapters.js"></script>
 <script src="mood-store.js"></script><script src="state-engine.js"></script><!-- 你的心情存檔（warmth.mood.v1）；TA 的模擬心情讀狀態快照 -->
 <script src="lib/dc-runtime.js" data-dc-static></script>
 </head>
@@ -247,12 +247,12 @@ class Component extends DCLogic {
       try { const off = W.on((ev) => { if (ev && ev.type === 'refresh' && (ev.scope === 'all' || /^characters?($|:)/.test(String(ev.scope || '')))) this.loadTa(); }); if (typeof off === 'function') this.offs.push(off); } catch (e) { /* 略過 */ }
     }
   }
-  componentWillUnmount() { this.timers.forEach(clearTimeout); this.offs.forEach((f) => { try { f(); } catch (e) { /* 略過 */ } }); this.gone = true; }
+  componentWillUnmount() { this.taRead?.abort(); this.timers.forEach(clearTimeout); this.offs.forEach((f) => { try { f(); } catch (e) { /* 略過 */ } }); this.gone = true; }
   store() { return window.YWMoodStore || null; }
   key(y, m, d) { return y + '-' + (m + 1) + '-' + d; }
   todayParts() { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; }
   cmp(y, m, d) { const t = this.todayParts(); return (y - t.y) * 400 + (m - t.m) * 32 + (d - t.d); }
-  hn() { return this.state.ta.name || this.HN || 'TA'; }
+  hn() { return this.state.ta.name || 'TA'; }
   // ── 你的紀錄：只讀存檔，沒有紀錄的日子就是空的 ──
   loadMine(first) {
     const S = this.store(), s = this.state;
@@ -267,18 +267,24 @@ class Component extends DCLogic {
     const S = this.store();
     return S ? S.get(y, m, d) : null;
   }
-  // ── TA：主卡固定的那位（沒固定就第一位，跟 demo-chars.js 選的一樣）；只在角色設定「顯示心情」時畫 ──
+  // ── TA：主卡固定的那位（沒固定就第一位）；只在角色設定「顯示心情」時畫 ──
   loadTa() {
     const W = window.WOS, seq = (this.taSeq = (this.taSeq || 0) + 1);
-    const done = (ta) => { if (this.gone || seq !== this.taSeq) return; this.setState({ ta }); this.loadSim(true); };   // 回到這一頁時快照可能多了（聊天後才存）
+    const done = (ta) => { if (this.gone || seq !== this.taSeq || W?.isCurrentProfile?.()===false) return; this.setState({ta},()=>{if(!this.gone && seq===this.taSeq)this.loadSim(true)}); };   // 回到這一頁時快照可能多了（聊天後才存）
     if (!W || !W.live || typeof W.api !== 'function') { done({ st: 'demo', id: '', name: '', label: '' }); return; }
-    W.api('/api/characters').then((list) => {
-      const rows = (Array.isArray(list) ? list : []).filter((c) => c && c.id && c.name && c.kind !== 'npc');
-      let pin = ''; try { const cfg = JSON.parse(localStorage.getItem('warmth.home.duo.cfg') || 'null'); pin = (cfg && (cfg.cid || cfg.id || cfg.charId)) || ''; } catch (e) { pin = ''; }
-      const ch = rows.filter((c) => c.id === pin)[0] || rows[0];
+    this.taRead?.abort();
+    const read=this.taRead=new AbortController();
+    if(this.state.ta.st!=='loading')this.setState({ta:{st:'loading',id:'',name:'',label:''}});
+    let pin = '';
+    try { const cfg = JSON.parse(localStorage.getItem('warmth.home.duo.cfg') || 'null'); pin = (cfg && (cfg.cid || cfg.id || cfg.charId)) || ''; } catch {}
+    W.api('/api/characters?view=mood-contact'+(pin ? '&who='+encodeURIComponent(pin) : ''),{signal:read.signal}).then((contact) => {
+      if(this.gone || seq!==this.taSeq || read.signal.aborted || W.isCurrentProfile?.()===false)return;
+      // A previous shell may still be serving the original list.
+      const rows=Array.isArray(contact) ? contact.filter(c=>c?.id && c.name && c.kind!=='npc') : null;
+      const ch=rows ? rows.find(c=>c.id===pin) || rows[0] : contact;
       if (!ch) { done({ st: 'none', id: '', name: '', label: '' }); return null; }
       if (this.state.ta.id !== ch.id && !this.gone && seq === this.taSeq) this.setState({ ta: { st: 'loading', id: ch.id, name: ch.name, label: '' } });
-      return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/state').then((v) => {
+      return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/state',{signal:read.signal}).then((v) => {
         if (!v || typeof v !== 'object' || v.error) throw new Error('格式不正確');
         const base = { id: ch.id, name: ch.name, label: '' };
         // 後端只在角色的「顯示心情」打開時給表情（聊天頁頁首、主畫面小工具同一個判斷）；情緒引擎關掉時 enabled 是 false

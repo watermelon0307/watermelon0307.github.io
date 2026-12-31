@@ -110,6 +110,32 @@ try {
     cancelled:['/test-feed/batch','/test-feed/http','/test-feed/late']});
   console.log('✓ Close during dispatch, split Unicode, CRLF, HTTP, EOF and pre-response cancellation');
   await page.evaluate(()=>feedProbe.off());
+  // Direct readers don't use WARMTH OS's shared subscription. A stalled
+  // raw response must release its bus listener when this profile retires,
+  // including when a client never gets as far as reading the greeting.
+  const retired=await page.evaluate(async()=>{
+    const p=feedProbe,bus=YWVecMemApp.bus;
+    const one=await fetch('/api/events'),two=await fetch('/api/events');
+    const reader=one.body.getReader();
+    await reader.read();
+    const before=bus.connected;
+    const pending=reader.read();
+    document.dispatchEvent(new Event('yw:owner-leaving'));
+    p.send(9000);
+    const result=await Promise.race([pending,new Promise(resolve=>setTimeout(()=>resolve({done:false}),3000))]);
+    await p.turn();
+    const released=before-bus.connected;
+    const next=await fetch('/api/events');
+    const status=next.status;
+    await next.body?.cancel();
+    await reader.cancel().catch(()=>{});
+    await two.body.cancel().catch(()=>{});
+    return {released,ended:result.done,status};
+  });
+  console.log('Retired local subscriptions',retired);
+  assert.ok(retired.released>=2);
+  assert.ok(retired.ended);
+  assert.equal(retired.status,409);
   assert.deepEqual(errors,[]);
 } finally {
   await context.close();

@@ -3327,12 +3327,15 @@ function AS(e, A, force, device, deviceOnly=false) {
 // Reading the file and decoding a model response can outlive an account,
 // a restore, a writer handoff or even a newer avatar request.
 let ywFileEpoch=0;
-const ywMediaWrites=new Set(), ywReaderStops=new Set();
+const ywMediaWrites=new Set(), ywReaderStops=new Set(), ywEventReaders=new Set();
 function ywStopMediaWrites() {
   ++ywFileEpoch;
   ywDropTerms();
   ywSpeechCache.cool();
   ywStopServiceWork();
+  // Direct HTTP event readers may outlive an individual OS subscriber,
+  // even while stalled before the first read. Stop the local producer too.
+  for (const feed of [...ywEventReaders]) feed.abort();
   for (const ctrl of [...ywReaderStops]) ctrl.abort();
   for (const cancel of ywMediaWrites) cancel();
 }
@@ -39638,13 +39641,86 @@ async function ywToolHistory(e,c) {
   const needle=q&&ywSearchFold(q);
   return c.json({rows:rows.map(ywExcerptText).filter(row=>row.text&&(!needle||ywSearchFold(row.text).includes(needle)))});
 }
-function ywPreviewAccess(ctx,signal) {
+// Only the SMS composer needs the selected person's speech and background.
+// A contact list must never carry biographies, wallet or image data.
+function ywSmsLabels(db) {
+  const rows=db.all(`SELECT id,name,
+    CASE WHEN json_valid(data) THEN json_extract(data,'$.occupation') END AS job,
+    CASE WHEN json_valid(data) THEN json_extract(data,'$.relation') END AS relation,
+    CASE WHEN json_valid(data) THEN json_type(data,'$.familyLock') END AS family
+    FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official', created_at`);
+  return rows.map(({id,name,job,relation,family})=>{
+    const locked=family==="true" || ywKinIds.has(String(id));
+    const rel=locked && !ywKinRelOk(relation)?"家人":relation;
+    const label=String(job||rel||"好友").replace(/\s+/g," ").trim();
+    return {id,name,label:label.length>18?label.slice(0,18)+"…":label};
+  });
+}
+// Prefer the most recent non-branch direct room. Match the inbox tie-break
+// without building its previews or fetching group settings and members.
+function ywStudioRooms(db,actor) {
+  const sql=`SELECT id,last_message_at,json_extract(members,'$[0]') AS actor
+    FROM conversations WHERE type='direct'
+    AND CASE WHEN json_valid(members) THEN json_array_length(members)=1
+      AND json_type(members,'$[0]')='text' ELSE 0 END
+    AND CASE WHEN json_valid(COALESCE(settings,'{}')) THEN
+      json_type(COALESCE(settings,'{}'))='object'
+      AND COALESCE(json_extract(settings,'$.branchOf'),'') IN ('',0) ELSE 0 END
+    ${actor==null?"":"AND json_extract(members,'$[0]')=?"}
+    ORDER BY last_message_at DESC,${ywSideOf('settings')},pinned DESC`;
+  return actor==null ? db.all(sql) : db.get(sql+" LIMIT 1",actor);
+}
+function ywStudioContacts(db) {
+  const list=db.all("SELECT id,name FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at");
+  if (!list.length) return [];
+  const rank=new Map();
+  let position=0,previous=null;
+  for(const row of ywStudioRooms(db)) {
+    if(rank.has(row.actor))continue;
+    if(row.last_message_at!==previous){previous=row.last_message_at;position++}
+    rank.set(row.actor,row.last_message_at>0?position:0);
+  }
+  for(const item of list)if(rank.has(item.id))item.rank=rank.get(item.id);
+  return list;
+}
+// A one-use reader for the visible Studio button. This is a local bridge,
+// never a URL: no message is added to a theme, log, cache or export.
+const ywStudioClicks=new WeakSet();
+function ywStudioExcerpt(event,actor,signal,clear) {
+  const ctx=globalThis.YWVecMemApp, target=event?.target, frame=target?.ownerDocument?.defaultView;
+  const button=target?.closest?.("button[data-studio-excerpt]");
+  if(!ctx?.db || !frame || !button?.isConnected || button.dataset.studioExcerpt!==actor ||
+     !actor || typeof actor!=="string" || !(event instanceof frame.MouseEvent) ||
+     !event.isTrusted || event.type!=="click" || !event.composedPath().includes(button) ||
+     ywStudioClicks.has(event) || !signal || typeof clear!=="function") return null;
+  const {db,current}=ywPreviewAccess(ctx,signal,frame);
+  if(!current())return null;
+  ywStudioClicks.add(event);
+  const room=ywStudioRooms(db,actor);
+  if(!room || !db.get("SELECT id FROM characters WHERE id=? AND kind<>'npc'",actor))return null;
+  const reader=ywPrivateReader(ctx,room.id,actor);
+  if(!reader)return null;
+  const out=[];
+  for (const row of ywRecentForReader(ctx,reader,40,true)) {
+    if(row.kind!=="text")continue;
+    const line=ywExcerptText(row).text.replace(/\[\[[^\]]*\]\]/g,"").split(/\n+/)[0].replace(/\s+/g," ").trim();
+    if(line) {
+      const chars=Array.from(line);
+      out.push({mine:row.sender==="user",text:chars.length>26?chars.slice(0,26).join("")+"…":line});
+    }
+  }
+  if(!current())return null;
+  if(out.length)ywObserveInbox(db,signal,clear);
+  return out.slice(-5);
+}
+function ywPreviewAccess(ctx,signal,studio) {
   const db=ctx.db,owner=db.raw;
   const scope=ywEditScope(ctx),epoch=owner.chatSearchEpoch;
   const revision=owner.listRevision,messages=owner.messageRevision;
   const current=()=>!signal.aborted && scope && db===ctx.db && owner===db.raw &&
     !owner.inTx && !owner.searchClosed && !gF && !ywRestoreTransaction &&
-    window.WarmthOS?.chatPreviewsOpen && !window.YWPhoneAgent?.locked && epoch===owner.chatSearchEpoch &&
+    (studio ? window.WarmthOS?.studioVisible?.(studio) && !window.YWDevice?.privacy?.paused :
+      window.WarmthOS?.chatPreviewsOpen) && !window.YWPhoneAgent?.locked && epoch===owner.chatSearchEpoch &&
     revision===owner.listRevision && messages===owner.messageRevision &&
     scope===ywEditScope(ctx) && ywBurstCurrent(ctx);
   return {db,revision,current};
@@ -39656,6 +39732,9 @@ function ywWatchInbox(signal,changed) {
   if (!ctx?.db || !signal || signal.aborted || typeof changed!=="function") return;
   const {db,current}=ywPreviewAccess(ctx,signal);
   if (!current()) return;
+  ywObserveInbox(db,signal,changed);
+}
+function ywObserveInbox(db,signal,changed) {
   const observers=db.raw.inboxObservers??=new Set();
   observers.add(changed);
   signal.addEventListener("abort",()=>observers.delete(changed),{once:true});
@@ -43942,7 +44021,10 @@ function zUA(e) {
   const ywChRoute=c=>globalThis.YWChapters?globalThis.YWChapters.handle(e.ctx,c,ywChDeps):c.json({error:"章節功能沒有載入，重新打開餘溫再試"},503);
   const ywClipRoute=c=>globalThis.YWClip?globalThis.YWClip.handle(e.ctx,c,ywClipDeps):c.json({error:"拍影片的功能沒有載入，重新打開餘溫再試"},503);
   const ywMfRoute=c=>globalThis.YWMemFile?globalThis.YWMemFile.handle(e.ctx,c,ywMfDeps):c.json({error:"記憶檔案沒有載入，重新打開餘溫再試"},503);
-  const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
+  // This table mixes literal and parameterized paths. SmartRouter
+  // abandons the RegExpRouter candidate and replays them into TrieRouter
+  // on the first request. Register directly in the same final router.
+  const { ctx: A, tts: t } = e, i = new wU({ router: new ycA() }), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
@@ -44009,6 +44091,7 @@ function zUA(e) {
     if(Object.hasOwn(E,"aiChats"))ywContactsChanged(A);
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
+    c.header("Cache-Control","private, no-store");
     const view=c.req.query("view");
     if (view==="friend-cards") {
       c.header("Cache-Control","private, no-store");
@@ -44172,6 +44255,14 @@ function zUA(e) {
       const lang=ch.data?.nativeLang, code=typeof lang==="string" ? lang : lang?.code;
       return c.json({id:ch.id,name:ch.name,avatar:ch.avatar,subtitles:!!code && code!=="zh" && lang?.subs!==false});
     }
+    if (view==="mood-contact") {
+      const who=c.req.query("who");
+      const first="SELECT id,name FROM characters WHERE kind<>'npc' AND id<>'' AND name<>''";
+      const pin=who && who.length<=512 && A.db.get(first+" AND id=?",who);
+      return c.json(pin || A.db.get(first+" ORDER BY pinned DESC,kind='official',created_at LIMIT 1") || null);
+    }
+    if (view==="sms-list") return c.json(ywSmsLabels(A.db));
+    if (view==="studio") return c.json(ywStudioContacts(A.db));
     if (view==="contacts" || view==="duo" || view==="phone") {
       let fields="id,name";
       if (view==="duo") fields+=",avatar";
@@ -44257,6 +44348,15 @@ function zUA(e) {
     A.bus.publish({ type: "refresh", scope: "characters", createdId });
     return created;
   }), i.get("/api/characters/:id", (c) => {
+    if (c.req.query("view")==="sms-persona") {
+      c.header("Cache-Control","private, no-store");
+      if(!ywRoleRequest(A,c.req.raw)())return c.json({error:"已切換存檔"},409);
+      const ch=zA(A.db,c.req.param("id"),"data");
+      if(!ch || ch.kind==="npc")return c.json({error:"找不到這位聯絡人"},404);
+      const {occupation,age,relation,persona,personality,background,speech}=ch.data;
+      return c.json({id:ch.id,name:ch.name,data:{occupation,age,relation,persona,personality,background,
+        speech:{notes:speech?.notes,catchphrases:speech?.catchphrases}}});
+    }
     if (c.req.query("view")==="home-note") {
       c.header("Cache-Control","private, no-store");
       const id=c.req.param("id");
@@ -47220,7 +47320,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     });
     // The browser uses a local Fetch response. Aborting the Request and
     // cancelling its response reader are independent operations.
+    ywEventReaders.add(E);
     const unsubscribe=()=>{
+      if (!ywEventReaders.delete(E)) return;
       detach();
       wake?.();
       queue=[];
@@ -49212,7 +49314,14 @@ if (ywAvatarRoot.pathname !== "/avatars/") {
 }
 // Only collapse simultaneous reads of local JSON. Never retain a completed
 // response, include credentials, tee a live stream, or share an abort signal.
-function ywLocalReads(app, raw) {
+function ywLocalReads(app, raw, generation) {
+  // A read may finish after a user switch, a restore or writer hand-off.
+  // Never share the previous generation's response with a later reader.
+  // An ordinary write merely invalidates joins. Earlier readers still
+  // own their original snapshot, even when its revision has changed.
+  const changed=()=>new Response(JSON.stringify({code:"READ_STALE",error:"已切換帳號或存檔，請重新開啟。"}),{
+    status:409,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store"}
+  });
   const pending = new Map();
   const invalidate = () => pending.clear();
   function count(metrics,hit) {
@@ -49247,15 +49356,30 @@ function ywLocalReads(app, raw) {
     const share=group && !init?.signal && !init?.body &&
       (!init || Object.keys(init).every(key=>key==="method" || key==="headers")) &&
       (!init?.headers || (Object.keys(init.headers).length===1 && init.headers["Content-Type"]==="application/json"));
+    const epoch=!write && generation ? generation() : undefined;
+    if (epoch===null) { invalidate(); return Promise.resolve(changed()); }
     const revision=share && raw?.readRevision;
     let entry=share && pending.get(path);
-    if (entry && revision!==entry.revision) {
+    if (entry && (revision!==entry.revision || epoch!==entry.epoch)) {
       pending.delete(path);
       entry=null;
     }
     // Promise handlers run in registration order. Give each earlier reader
     // a clone and the last reader the original body.
-    const take=response=>--entry.readers ? response.clone() : response;
+    let expired=false;
+    const deliver=(response,remaining=0)=>{
+      if (epoch===undefined || epoch===generation()) return remaining?response.clone():response;
+      expired=true;
+      if (!remaining) {
+        try { response.body?.cancel().catch(()=>{}); } catch {}
+      }
+      // In-flight message searches already promise an empty result on
+      // cancellation. Never let a pending result repopulate the old view.
+      if (method==="GET" && /^\/api\/conversations\/[^/?]+\/search(?:\?|$)/.test(path))
+        return new Response("[]",{headers:{"Content-Type":"application/json","Cache-Control":"private, no-store"}});
+      return changed();
+    };
+    const take=response=>deliver(response,--entry.readers);
     if (entry && entry.readers<8) {
       entry.readers++;
       count(metrics,true);
@@ -49266,7 +49390,7 @@ function ywLocalReads(app, raw) {
       if (!metrics) return;
       try {
         const elapsed=performance.now()-start;
-        const cancelled=response ? response.status===499 :
+        const cancelled=response ? expired || response.status===499 :
           init?.signal?.aborted || error?.name==="AbortError";
         const state=cancelled ? "cancelled" : response?.ok ? "ok" : "failed";
         const bucket=group || operation(method,path);
@@ -49286,21 +49410,38 @@ function ywLocalReads(app, raw) {
     // An overlapping read can start before commit and finish *after* it.
     // Retain its original readers, but don't join it after either outcome.
     if (write) result.then(invalidate,invalidate);
+    let answer;
+    if (!share || entry || pending.size>=32) {
+      answer=epoch===undefined ? result : result.then(deliver);
+    } else {
+      entry={promise:result,readers:1,revision,epoch};
+      pending.set(path,entry);
+      const release=()=>{if (pending.get(path)===entry) pending.delete(path);};
+      result.then(release,release);
+      answer=result.then(take);
+    }
     if (metrics) {
       if (share) count(metrics,false);
-      result.then(response=>record(response),error=>record(null,error));
+      answer.then(response=>record(response),error=>record(null,error));
     }
-    if (!share || entry || pending.size>=32) return result;
-    entry={promise:result,readers:1,revision};
-    pending.set(path,entry);
-    const release=()=>{if (pending.get(path)===entry) pending.delete(path);};
-    result.then(release,release);
-    return result.then(take);
+    return answer;
   };
 }
 function lKA(e, A, raw) {
-  const t = window.fetch.bind(window), request = ywLocalReads(e,raw);
+  const t = window.fetch.bind(window), identity=globalThis.YWIdn, scope=identity?.scope;
+  // The current identity already checks the session. It also handles a
+  // cold start before the local copy of an authenticated account is ready.
+  const owner=identity?.isCurrent ? null : ywSessionOwner();
   let retired=false;
+  const request=ywLocalReads(e,raw,()=>{
+    try {
+      if (retired || gF || ywRestoreTransaction || globalThis.ywLock?.writable?.()===false ||
+          (globalThis.YWVecMemApp?.db?.raw && globalThis.YWVecMemApp.db.raw!==raw) ||
+          (owner===null ? identity!==globalThis.YWIdn || scope!==identity.scope || !identity.isCurrent()
+            : !ywBootOwnerMatches(owner))) return null;
+      return ywFileEpoch;
+    } catch { return null; }
+  });
   const canReadUpload=()=>!retired && !gF && !ywRestoreTransaction && globalThis.YWIdn?.isCurrent?.()!==false;
   window.fetch = (I, C) => {
     const B = typeof I === "string" ? I : I?.url || I?.href;
@@ -50148,7 +50289,7 @@ async function ywPrepareUpdate(current) {
   return null;
 }
 function uKA() {
-  window.__yuwenLocal = { prepareUpdate: ywPrepareUpdate, prepareInbox:ywPrepareInbox, watchInbox:ywWatchInbox, chatPreviews:1, inboxPreviews:1, noticeRooms:1, groupCallLobby:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { prepareUpdate: ywPrepareUpdate, prepareInbox:ywPrepareInbox, watchInbox:ywWatchInbox, studioExcerpt:ywStudioExcerpt, chatPreviews:1, inboxPreviews:1, noticeRooms:1, groupCallLobby:1, events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     // Restoring files stops the old writer before its IndexedDB commit.
     // visibilitychange during reload must not push this retired session.
     return ywLoadOk && !ywDisconnected && !gF && !ywRestoreTransaction;
@@ -50233,7 +50374,7 @@ function ywRecoverBootAssets(lockOnly=false) {
 function BKA(officials,prepared) {
   document.addEventListener("yw:writer-paused",ywStopMediaWrites);
   document.addEventListener("yw:owner-leaving",ywStopMediaWrites);
-  const e = oGA(IF, {officials,prepared}), A = new wU();
+  const e = oGA(IF, {officials,prepared});
   if(!ywCoreRosters.has(officials))ywPreferPublicPack(ywHasExternalCards(e.ctx.db.raw.db,officials.filter(r=>!r.fan||!r.library)));
   window.WarmthFavorites?.watchMessages(e.ctx, ZoA);
   globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable,
@@ -50253,7 +50394,10 @@ function BKA(officials,prepared) {
   globalThis.YWDreamDB.revokeMemory = id=>{
     if (ywBurstCurrent(e.ctx)) ywMemoryChanged(e.ctx,id);
   };
-  A.route("/", zUA(e)), lKA(A, IF.dataDir, e.ctx.db.raw), uKA(), e.scheduler.start(5e3), moA(), ywDeskBridge();
+  // The local API already owns the root path, middleware and error
+  // handler. Remounting it at "/" registers the entire table twice.
+  const A = zUA(e);
+  lKA(A, IF.dataDir, e.ctx.db.raw), uKA(), e.scheduler.start(5e3), moA(), ywDeskBridge();
 }
 // Record only the startup stage. A later loading hint must never replace
 // a terminal failure or expose a database key, profile or provider message.

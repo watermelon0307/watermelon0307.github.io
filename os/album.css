@@ -104,6 +104,20 @@ html.wos-flex #al.wos-fit{ max-width:600px !important; }
 .seg{ display:inline-flex; padding:3px; border-radius:16px; background:rgba(255,255,255,.05); box-shadow:inset 0 0 0 1px var(--line); }
 .seg button{ height:28px; padding:0 12px; border-radius:13px; font-size:12.5px; font-weight:600; color:var(--mut); }
 .seg button[aria-pressed="true"]{ background:rgba(174,200,245,.22); color:#fff; }
+/* A fixed line for group titles keeps the virtual range aligned across
+   day, month and year views. The hidden probe follows text scaling. */
+.al-window{ position:relative; width:100%; overflow-anchor:none; }
+.al-band{ position:absolute; left:0; right:0; }
+.al-window .grp, .al-window .al-measure{ box-sizing:border-box; font-size:15px; height:calc(24px + 1.4em); }
+.al-window .al-measure{ position:absolute; width:1px; visibility:hidden; pointer-events:none; }
+.al-window .grp{ gap:10px; line-height:1.4; }
+.al-window .grp b{ flex:none; }
+.al-window .grp small{ text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.al-band:not(.first) .grid{ border-top-left-radius:0; border-top-right-radius:0; }
+.al-band:not(.last) .grid{ border-bottom-left-radius:0; border-bottom-right-radius:0; }
+.al-band .grid{ grid-auto-rows:var(--al-tile); }
+.al-band .th{ width:100%; height:100%; }
+.al-band .th:focus-visible{ outline:3px solid var(--ice); outline-offset:-4px; }
 .grp{ display:flex; align-items:baseline; justify-content:space-between; padding:16px 4px 8px; }
 .grp b{ font-family:var(--zh); font-size:15px; letter-spacing:.06em; }
 .grp small{ font-size:12px; color:var(--mut); }
@@ -296,8 +310,13 @@ textarea.inp{ height:auto; min-height:76px; padding:12px 14px; resize:none; line
 .vw .fx{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .vw .ui{ transition:opacity .3s; }
 .vw.hide .ui{ opacity:0; pointer-events:none; }
-.vw .vt{ position:absolute; left:0; right:0; top:0; padding:calc(var(--st) + 12px) 14px 34px; display:flex; align-items:center; gap:10px; background:linear-gradient(180deg, rgba(3,5,13,.78), rgba(3,5,13,0)); }
-.vw .vt .c{ flex:1; text-align:center; min-width:0; }
+.vw .vt{ position:absolute; left:0; right:0; top:0; padding:calc(var(--st) + 12px) 14px 34px; display:flex; align-items:center; gap:clamp(2px,1.4vw,10px); background:linear-gradient(180deg, rgba(3,5,13,.78), rgba(3,5,13,0)); }
+.vw .vt .turn{ background:none; box-shadow:none; }
+.vw .vt .turn:disabled{ opacity:.32; }
+.vw .vt .turn[hidden]{ display:none; }
+.vw .vt [data-v="next"] svg{ transform:scaleX(-1); }
+.vw .vt .c{ flex:1; text-align:center; min-width:0; overflow-wrap:anywhere; }
+.vw .vt .c small{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vw .vt .c b{ display:block; font-size:15px; letter-spacing:.06em; }
 .vw .vt .c small{ display:block; margin-top:2px; font-size:12px; color:var(--mut); }
 .vw .vb{ position:absolute; left:0; right:0; bottom:0; padding:40px 14px calc(var(--sb) + 14px); background:linear-gradient(0deg, rgba(3,5,13,.92) 40%, rgba(3,5,13,0)); }
@@ -316,6 +335,27 @@ textarea.inp{ height:auto; min-height:76px; padding:12px 14px; resize:none; line
 .vw .tools svg{ width:23px; height:23px; fill:none; stroke:var(--ink); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .vw .tools .fav svg{ stroke:#FF9AB4; } .vw .tools .fav.on svg{ fill:#FF9AB4; }
 .vw .tools .del svg{ stroke:#FF9AAE; }
+/* Keep the middle of the frame available to swipe and zoom, including
+   when a portrait with long notes/tags is opened on a short screen. */
+.vw .note p{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+.vw .note .tg{ overflow:hidden; flex-wrap:nowrap; white-space:nowrap; }
+@media (max-height:480px) and (min-width:440px){
+  .vw .vt{ padding:calc(var(--st) + 4px) 10px 8px; }
+  .vw .aitag{ top:calc(var(--st) + 50px); }
+  .vw .vb{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 10px;
+    padding:8px 12px calc(var(--sb) + 4px); align-items:center; }
+  .vw .stars{ margin:0; }
+  .vw .stars button{ width:34px; height:36px; }
+  .vw .note{ display:flex; align-items:center; gap:8px; margin:0; padding:6px 12px;
+    width:100%; min-width:0; min-height:36px; border-radius:12px; }
+  .vw .note small{ flex:none; }
+  .vw .note p{ display:block; min-width:0; margin:0; font-size:14px; white-space:nowrap; text-overflow:ellipsis; }
+  .vw .note .tg{ display:none; }
+  .vw .tools, .vw .vb>.muted, .vw .fxbar{ grid-column:1/-1; }
+  .vw .tools button{ flex-direction:row; justify-content:center; width:auto; min-width:64px; min-height:40px; }
+  .vw .tools svg{ width:19px; height:19px; }
+  .vw .fxbar{ margin:0; }
+}
 .vw .heart{ position:absolute; left:50%; top:50%; width:110px; height:110px; margin:-55px; pointer-events:none; fill:#fff; filter:drop-shadow(0 6px 18px rgba(255,120,170,.7)); animation:heart .9s ease forwards; }
 @keyframes heart{ 0%{ transform:scale(.4); opacity:0 } 30%{ transform:scale(1.25); opacity:1 } 60%{ transform:scale(.95) } 100%{ transform:scale(1.1); opacity:0 } }
 .vw .aitag{ position:absolute; left:50%; top:calc(var(--st) + 68px); transform:translateX(-50%); padding:4px 12px; border-radius:12px; font-size:11.5px; letter-spacing:.08em; background:rgba(9,14,25,.7); color:var(--ice); box-shadow:inset 0 0 0 1px rgba(174,200,245,.4); white-space:nowrap; }

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-31-v11044-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-31-v11047-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -742,7 +742,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-31-v11044-recore";
+const STARTUP_VERSION = "2026-12-31-v11047-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -863,7 +863,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102970,"c83f62590c4e4870e1c852991bfbadb7eae3a1b163409aa2ba1cbaefaf98b19d"];
+const ENTRY_DOCUMENT = ["index.html",102970,"e2792404a0e20ef7ce48b16747b59a202c0d4b1e548922ee229606e073d7a3c8"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -944,13 +944,13 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3597070,"6170cd83f7e5b60b9152474f9b5055a380f48b92932811b78387d3cacbaaee0f"],
+  ["index.app.js",3605058,"4d5ff25703b0b3b694c991165d344131f68d3d68ac8291f96dd5b3ef4a599e37"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
-  ["os/Home.dc.html",398341,"5527e5902b0b78c1eb23e595efd7712a0c7bd1c20ff8bc9458c4790d6e1fb019"],
-  ["os/Main.dc.html",483250,"aada6c24ac894a0520aa0a2782054d47c9e86f428a70c972323476c63cfaf493"],
+  ["os/Home.dc.html",398341,"4c09e43d9c8c7781fa95a74ec9e5f44065bab4798b38cc483fc759b2513e684e"],
+  ["os/Main.dc.html",483250,"5a33ee0a5f72b7517271b45d2211233cdcd916dcca152532f63321686af2ecf0"],
   ["index.app.css",122475,"a88cb8e80de2e120589641058a14421fa91993b062f26e84e67fb90d79722a9d"],
   ["index.classic.css",261497,"1e6d78f0482be7751249c4320ce11487901d2297b00960a692b6c271d392c048"],
-  ["warmth-os.js",387443,"bea4e5f70e41141acb5ce4e8c9e858722fee2532dc2774b002d01614f8707d7a"],
+  ["warmth-os.js",387767,"8ae203894329e635a72105f475b70d91abdd7fc5c7f5f5e7bc16276113781f9c"],
   ["os/i18n.js",256803,"f2ffeefaf561e4af05aa2a0c7c011efa35f707e46b47647f5962fc925c56638c"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185748,"53a07366127ce246c7b964c6fa143db54312e2478d1864b833e551ad5ec74359"],
@@ -1053,7 +1053,7 @@ const PATCH_FILES = [
   ["os/island.css",28836,"ba0ced076d3d2dc3923144d649702c46b9e2b10ffd97edb3ad3498c0f0734aff"],
   ["os/island.js",77740,"5e0ff8ac2f5cd4aa750d3c58614aa9a87ec14d8fcc0077f9251f798eb5c71fe9"],
   ["os/language-prefs.js",1264,"a049fe3342572fe7018d59af71fb9fd002a4d0765fc4fc9c664b8c34073d4653"],
-  ["os/lib/dc-runtime.js",72139,"881189532e782dcdcf6c9f8415afc1b43d114620a3d8b656f9da30b6d5667162"],
+  ["os/lib/dc-runtime.js",73607,"0f8982c068f40568f21309d9d97d63ca9a8c025d30587b9684f4e12208e7c939"],
   ["os/lib/react.production.min.js",10751,"d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd"],
   ["os/link-api.js",33354,"8b6c8410781f0bcb4c27aff512b4badcaffeed39ae0f5230fb5dc1d7a1632979"],
   ["os/link-guests.js",74189,"f8f3dae9771503385243a245e93f29cb51207bc79395dc73a00b8af3f12ceac1"],

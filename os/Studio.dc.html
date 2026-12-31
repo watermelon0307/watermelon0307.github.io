@@ -11,7 +11,7 @@
 <script src="i18n.js"></script>
 <script src="look-kit.js"></script>
 <script src="studio-draft.js"></script>
-<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 預覽對話＝最近聊過天的角色 -->
+<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 先看示例，按下暫時預覽後才讀取最近的文字 -->
 <script src="lib/dc-runtime.js" data-dc-static></script>
 </head>
 <body>
@@ -27,6 +27,15 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .35s,color .35s,box-shadow .35s}
 input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placeholder{color:inherit;opacity:.45}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
+.st-people,.st-excerpt{display:flex;align-items:center;gap:6px;margin:6px 0 10px}
+.st-people input{flex:1;min-width:0;max-width:100%;font:inherit;font-size:16px;box-sizing:border-box;height:38px;border:0;border-radius:12px;padding:0 10px;color:var(--wk-ink);background:var(--wk-surface-2)}
+.st-people button,.st-excerpt button{flex:none;min-width:38px;height:38px;border-radius:12px;font-size:22px;line-height:1}
+.st-people button[aria-disabled=true]{opacity:.46}
+.st-people span,.st-excerpt span{font-size:12px;line-height:1.5;color:var(--wk-ink-2);overflow-wrap:anywhere}
+.st-people span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-excerpt{justify-content:space-between;gap:10px}
+.st-excerpt button{font-size:13px;font-weight:600;padding:0 12px}
+.st-excerpt button[aria-pressed=true]{background:var(--wk-acc-soft);color:var(--wk-acc)}
 .gls{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);backdrop-filter:var(--wk-blur);-webkit-backdrop-filter:var(--wk-blur);color:var(--wk-ink)}
 .gc{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
 .gbtn{background:var(--wk-surface);box-shadow:inset 0 0 0 1px var(--wk-line-2);color:var(--wk-ink)}
@@ -86,12 +95,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <sc-if value="{{cv.own}}" hint-placeholder-val="{{false}}"><div class="tr6" style="height: 28px; padding: 0 11px; border-radius: 14px; background: {{cv.acSoft}}; color: {{cv.ac}}; font-size: .72em; font-weight: 600; display: flex; align-items: center">專屬</div></sc-if>
   </div>
   <div data-msgs="1" style="position: absolute; left: 14px; right: 14px; top: 104px; display: flex; flex-direction: column; gap: 12px">
-    <div class="tr6" style="align-self: center; font-size: .72em; color: {{cv.muted}}; padding: 4px 12px; border-radius: 11px; background: {{cv.surf}}; backdrop-filter: {{cv.bf}}; -webkit-backdrop-filter: {{cv.bf}}">今天 20:31</div>
-    <div style="display: flex; align-items: flex-end; gap: 8px"><div class="tr6" data-go="frame" data-fr="ta" style="position: relative; width: 36px; height: 36px; flex: none; border-radius: 18px; background: {{cv.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 14px; font-weight: 700">{{cv.ini}}</div><div class="tr6 pv-bub" data-go="bubble" style="position: relative; max-width: 70%; padding: {{cv.bPad}}px {{cv.bPadX}}px; border-radius: {{cv.thR}}; background: {{cv.thBg}}; color: {{cv.thInk}}; box-shadow: {{cv.thSh}}; outline: {{cv.thOl}}; outline-offset: -4px; backdrop-filter: {{cv.bBf}}; -webkit-backdrop-filter: {{cv.bBf}}; line-height: 1.55">{{cv.m1}}<span aria-hidden="true" class="tr6" style="position: absolute; display: {{cv.tShow}}; left: {{cv.tOff}}px; bottom: {{cv.tB}}px; width: {{cv.tW}}px; height: {{cv.tH}}px; border-radius: {{cv.tRad}}; background: {{cv.thTail}}; clip-path: {{cv.tClipT}}"></span></div></div>
-    <div style="display: flex; align-items: flex-end; gap: 8px"><div style="width: 36px; flex: none"></div><div class="tr6 pv-bub" data-go="bubble" style="position: relative; max-width: 70%; padding: {{cv.bPad}}px {{cv.bPadX}}px; border-radius: {{cv.thR}}; background: {{cv.thBg}}; color: {{cv.thInk}}; box-shadow: {{cv.thSh}}; outline: {{cv.thOl}}; outline-offset: -4px; backdrop-filter: {{cv.bBf}}; -webkit-backdrop-filter: {{cv.bBf}}; line-height: 1.55">{{cv.m2}}<span aria-hidden="true" class="tr6" style="position: absolute; display: {{cv.tShow}}; left: {{cv.tOff}}px; bottom: {{cv.tB}}px; width: {{cv.tW}}px; height: {{cv.tH}}px; border-radius: {{cv.tRad}}; background: {{cv.thTail}}; clip-path: {{cv.tClipT}}"></span></div></div>
-    <div style="display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px"><div class="tr6 pv-bub" data-go="bubble" style="position: relative; max-width: 70%; padding: {{cv.bPad}}px {{cv.bPadX}}px; border-radius: {{cv.miR}}; background: {{cv.miBg}}; color: {{cv.miInk}}; box-shadow: {{cv.miSh}}; outline: {{cv.miOl}}; outline-offset: -4px; backdrop-filter: {{cv.bBf}}; -webkit-backdrop-filter: {{cv.bBf}}; line-height: 1.55">{{cv.m3}}<span aria-hidden="true" class="tr6" style="position: absolute; display: {{cv.tShow}}; right: {{cv.tOff}}px; bottom: {{cv.tB}}px; width: {{cv.tW}}px; height: {{cv.tH}}px; border-radius: {{cv.tRad}}; background: {{cv.miTail}}; clip-path: {{cv.tClipM}}"></span></div><div data-go="frame" data-fr="me" style="position: relative; width: 36px; height: 36px; flex: none; isolation: isolate"><div class="tr6" style="position: absolute; inset: 0; border-radius: 50%; padding: {{cv.fr.pad}}px; box-sizing: border-box; background: {{cv.fr.ring}}; box-shadow: {{cv.fr.glow}}"><div style="width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(140deg, #C9A7A0, #8C86B8); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">你</div></div><sc-for list="{{cv.fr.parts}}" as="p" hint-placeholder-count="1"><span style="position: absolute; left: {{p.l}}px; top: {{p.t}}px; width: {{p.w}}px; height: {{p.h}}px; z-index: {{p.z}}; border-radius: {{p.r}}; background: {{p.bg}}; border: {{p.bd}}; box-shadow: {{p.sh}}; transform: {{p.tf}}; clip-path: {{p.clip}}; color: {{p.c}}; font-size: {{p.fs}}px; line-height: {{p.h}}px; font-weight: 600; text-align: center; white-space: nowrap; box-sizing: border-box">{{p.txt}}</span></sc-for></div></div>
-    <div style="display: flex; align-items: flex-end; gap: 8px"><div class="tr6" data-go="frame" data-fr="ta" style="position: relative; width: 36px; height: 36px; flex: none; border-radius: 18px; background: {{cv.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 14px; font-weight: 700">{{cv.ini}}</div><div class="tr6 pv-bub" data-go="bubble" style="position: relative; max-width: 70%; padding: {{cv.bPad}}px {{cv.bPadX}}px; border-radius: {{cv.thR}}; background: {{cv.thBg}}; color: {{cv.thInk}}; box-shadow: {{cv.thSh}}; outline: {{cv.thOl}}; outline-offset: -4px; backdrop-filter: {{cv.bBf}}; -webkit-backdrop-filter: {{cv.bBf}}; line-height: 1.55">{{cv.m4}}<span aria-hidden="true" class="tr6" style="position: absolute; display: {{cv.tShow}}; left: {{cv.tOff}}px; bottom: {{cv.tB}}px; width: {{cv.tW}}px; height: {{cv.tH}}px; border-radius: {{cv.tRad}}; background: {{cv.thTail}}; clip-path: {{cv.tClipT}}"></span></div></div>
-    <div style="display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px"><div class="tr6 pv-bub" data-go="bubble" style="position: relative; max-width: 70%; padding: {{cv.bPad}}px {{cv.bPadX}}px; border-radius: {{cv.miR}}; background: {{cv.miBg}}; color: {{cv.miInk}}; box-shadow: {{cv.miSh}}; outline: {{cv.miOl}}; outline-offset: -4px; backdrop-filter: {{cv.bBf}}; -webkit-backdrop-filter: {{cv.bBf}}; line-height: 1.55">{{cv.m5}}<span aria-hidden="true" class="tr6" style="position: absolute; display: {{cv.tShow}}; right: {{cv.tOff}}px; bottom: {{cv.tB}}px; width: {{cv.tW}}px; height: {{cv.tH}}px; border-radius: {{cv.tRad}}; background: {{cv.miTail}}; clip-path: {{cv.tClipM}}"></span></div><div data-go="frame" data-fr="me" style="position: relative; width: 36px; height: 36px; flex: none; isolation: isolate"><div class="tr6" style="position: absolute; inset: 0; border-radius: 50%; padding: {{cv.fr.pad}}px; box-sizing: border-box; background: {{cv.fr.ring}}; box-shadow: {{cv.fr.glow}}"><div style="width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(140deg, #C9A7A0, #8C86B8); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">你</div></div><sc-for list="{{cv.fr.parts}}" as="p" hint-placeholder-count="1"><span style="position: absolute; left: {{p.l}}px; top: {{p.t}}px; width: {{p.w}}px; height: {{p.h}}px; z-index: {{p.z}}; border-radius: {{p.r}}; background: {{p.bg}}; border: {{p.bd}}; box-shadow: {{p.sh}}; transform: {{p.tf}}; clip-path: {{p.clip}}; color: {{p.c}}; font-size: {{p.fs}}px; line-height: {{p.h}}px; font-weight: 600; text-align: center; white-space: nowrap; box-sizing: border-box">{{p.txt}}</span></sc-for></div></div>
+    <div class="tr6" style="align-self: center; font-size: .72em; color: {{cv.muted}}; padding: 4px 12px; border-radius: 11px; background: {{cv.surf}}; backdrop-filter: {{cv.bf}}; -webkit-backdrop-filter: {{cv.bf}}">{{cv.messageLabel}}</div>
+    <sc-for list="{{cv.lines}}" as="line" hint-placeholder-count="5">
+      <sc-if value="{{line.them}}" hint-placeholder-val="{{true}}"><div style="display: flex; align-items: flex-end; gap: 8px"><div class="tr6" data-go="frame" data-fr="ta" style="position: relative; width: 36px; height: 36px; flex: none; border-radius: 18px; background: {{cv.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 14px; font-weight: 700">{{cv.ini}}</div><div class="tr6 pv-bub" data-go="bubble" style="position: relative; max-width: 70%; padding: {{cv.bPad}}px {{cv.bPadX}}px; border-radius: {{cv.thR}}; background: {{cv.thBg}}; color: {{cv.thInk}}; box-shadow: {{cv.thSh}}; outline: {{cv.thOl}}; outline-offset: -4px; backdrop-filter: {{cv.bBf}}; -webkit-backdrop-filter: {{cv.bBf}}; line-height: 1.55"><span data-studio-row="{{line.row}}"></span>{{line.text}}<span aria-hidden="true" class="tr6" style="position: absolute; display: {{cv.tShow}}; left: {{cv.tOff}}px; bottom: {{cv.tB}}px; width: {{cv.tW}}px; height: {{cv.tH}}px; border-radius: {{cv.tRad}}; background: {{cv.thTail}}; clip-path: {{cv.tClipT}}"></span></div></div></sc-if>
+      <sc-if value="{{line.mine}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px"><div class="tr6 pv-bub" data-go="bubble" style="position: relative; max-width: 70%; padding: {{cv.bPad}}px {{cv.bPadX}}px; border-radius: {{cv.miR}}; background: {{cv.miBg}}; color: {{cv.miInk}}; box-shadow: {{cv.miSh}}; outline: {{cv.miOl}}; outline-offset: -4px; backdrop-filter: {{cv.bBf}}; -webkit-backdrop-filter: {{cv.bBf}}; line-height: 1.55"><span data-studio-row="{{line.row}}"></span>{{line.text}}<span aria-hidden="true" class="tr6" style="position: absolute; display: {{cv.tShow}}; right: {{cv.tOff}}px; bottom: {{cv.tB}}px; width: {{cv.tW}}px; height: {{cv.tH}}px; border-radius: {{cv.tRad}}; background: {{cv.miTail}}; clip-path: {{cv.tClipM}}"></span></div><div data-go="frame" data-fr="me" style="position: relative; width: 36px; height: 36px; flex: none; isolation: isolate"><div class="tr6" style="position: absolute; inset: 0; border-radius: 50%; padding: {{cv.fr.pad}}px; box-sizing: border-box; background: {{cv.fr.ring}}; box-shadow: {{cv.fr.glow}}"><div style="width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(140deg, #C9A7A0, #8C86B8); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">你</div></div><sc-for list="{{cv.fr.parts}}" as="p" hint-placeholder-count="1"><span style="position: absolute; left: {{p.l}}px; top: {{p.t}}px; width: {{p.w}}px; height: {{p.h}}px; z-index: {{p.z}}; border-radius: {{p.r}}; background: {{p.bg}}; border: {{p.bd}}; box-shadow: {{p.sh}}; transform: {{p.tf}}; clip-path: {{p.clip}}; color: {{p.c}}; font-size: {{p.fs}}px; line-height: {{p.h}}px; font-weight: 600; text-align: center; white-space: nowrap; box-sizing: border-box">{{p.txt}}</span></sc-for></div></div></sc-if>
+    </sc-for>
   </div>
   <div class="tr6" data-go="cstyle" style="position: absolute; left: 14px; right: 14px; bottom: 26px; height: 62px; padding: 0 8px; box-sizing: border-box; border-radius: 31px; background: {{cv.surf}}; box-shadow: {{cv.surfSh}}; backdrop-filter: {{cv.bf}}; -webkit-backdrop-filter: {{cv.bf}}; display: flex; align-items: center; gap: 10px">
     <div class="tr6" style="width: 46px; height: 46px; border-radius: 23px; background: {{cv.chip}}; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 300">+</div>
@@ -365,7 +373,22 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <sc-if value="{{isl.on}}" hint-placeholder-val="{{false}}"><div class="more" style="margin-top: 14px"><button type="button" class="more-r" data-more="island" sc-camel-on-click="{{isl.go}}"><span class="more-i" aria-hidden="true"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{isl.icon}}"></path></svg></span><span class="more-t"><b>靈動島</b><small>{{isl.d}}</small></span><span class="more-v">{{isl.v}}</span><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button></div></sc-if>
   <div class="fine"><button type="button" class="fine-h" sc-camel-on-click="{{fn.room.go}}" aria-expanded="{{fn.room.on}}"><b>「餘溫」的房間色調</b><small>{{roomV}}</small><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
   <sc-if value="{{fn.room.op}}" hint-placeholder-val="{{false}}"><div class="fine-b in">
-  <div class="sh-h s"><b>{{bindT}}</b></div><div class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <div class="sh-h s"><b>{{bindT}}</b></div>
+  <sc-if value="{{roster.large}}" hint-placeholder-val="{{false}}">
+    <div class="st-people">
+      <input type="search" value="{{roster.query}}" sc-camel-on-change="{{roster.search}}" placeholder="搜尋角色" aria-label="搜尋角色" maxlength="80" autocomplete="off">
+      <button type="button" class="gbtn" aria-label="上一頁角色" aria-disabled="{{roster.first}}" sc-camel-on-click="{{roster.back}}">‹</button>
+      <span role="status">{{roster.page}}</span>
+      <button type="button" class="gbtn" aria-label="下一頁角色" aria-disabled="{{roster.last}}" sc-camel-on-click="{{roster.next}}">›</button>
+    </div>
+  </sc-if>
+  <div data-studio-rail="1" class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <sc-if value="{{roster.offer}}" hint-placeholder-val="{{false}}">
+    <div class="st-excerpt">
+      <span>{{roster.scope}}</span>
+      <button type="button" class="gbtn" data-studio-excerpt="{{roster.actor}}" aria-pressed="{{roster.shared}}" sc-camel-on-click="{{roster.toggle}}">{{roster.action}}</button>
+    </div>
+  </sc-if>
   <p class="note">{{chatNote}}</p>
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
     <sc-for list="{{cstyles}}" as="s" hint-placeholder-count="6">
@@ -385,7 +408,22 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </div></sc-if>
 
 <sc-if value="{{pn.bubble}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div class="sh-h s"><b>{{bindT}}</b></div><div class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <div class="sh-h s"><b>{{bindT}}</b></div>
+  <sc-if value="{{roster.large}}" hint-placeholder-val="{{false}}">
+    <div class="st-people">
+      <input type="search" value="{{roster.query}}" sc-camel-on-change="{{roster.search}}" placeholder="搜尋角色" aria-label="搜尋角色" maxlength="80" autocomplete="off">
+      <button type="button" class="gbtn" aria-label="上一頁角色" aria-disabled="{{roster.first}}" sc-camel-on-click="{{roster.back}}">‹</button>
+      <span role="status">{{roster.page}}</span>
+      <button type="button" class="gbtn" aria-label="下一頁角色" aria-disabled="{{roster.last}}" sc-camel-on-click="{{roster.next}}">›</button>
+    </div>
+  </sc-if>
+  <div data-studio-rail="1" class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <sc-if value="{{roster.offer}}" hint-placeholder-val="{{false}}">
+    <div class="st-excerpt">
+      <span>{{roster.scope}}</span>
+      <button type="button" class="gbtn" data-studio-excerpt="{{roster.actor}}" aria-pressed="{{roster.shared}}" sc-camel-on-click="{{roster.toggle}}">{{roster.action}}</button>
+    </div>
+  </sc-if>
   <p class="note">{{chatNote}}</p>
   <div class="sh-h"><b>一整套</b><small>配色和形狀一起換</small></div>
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
@@ -431,7 +469,22 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </div></sc-if>
 
 <sc-if value="{{pn.frame}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div class="sh-h s"><b>{{bindT}}</b></div><div class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <div class="sh-h s"><b>{{bindT}}</b></div>
+  <sc-if value="{{roster.large}}" hint-placeholder-val="{{false}}">
+    <div class="st-people">
+      <input type="search" value="{{roster.query}}" sc-camel-on-change="{{roster.search}}" placeholder="搜尋角色" aria-label="搜尋角色" maxlength="80" autocomplete="off">
+      <button type="button" class="gbtn" aria-label="上一頁角色" aria-disabled="{{roster.first}}" sc-camel-on-click="{{roster.back}}">‹</button>
+      <span role="status">{{roster.page}}</span>
+      <button type="button" class="gbtn" aria-label="下一頁角色" aria-disabled="{{roster.last}}" sc-camel-on-click="{{roster.next}}">›</button>
+    </div>
+  </sc-if>
+  <div data-studio-rail="1" class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <sc-if value="{{roster.offer}}" hint-placeholder-val="{{false}}">
+    <div class="st-excerpt">
+      <span>{{roster.scope}}</span>
+      <button type="button" class="gbtn" data-studio-excerpt="{{roster.actor}}" aria-pressed="{{roster.shared}}" sc-camel-on-click="{{roster.toggle}}">{{roster.action}}</button>
+    </div>
+  </sc-if>
   <div class="sh-h"><b>聊天室戴的頭像框</b><i class="sh-live">點了就換</i><small>和聊天室「外觀」同一個設定，貓耳、花冠也在那邊挑</small></div>
   <div id="sd-frames"></div>
   <div class="fine"><button type="button" class="fine-h" sc-camel-on-click="{{fn.frame.go}}" aria-expanded="{{fn.frame.on}}"><b>細調</b><small>跟著主題一起存、一起匯出的頭像框</small><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
@@ -456,7 +509,22 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </div></sc-if>
 
 <sc-if value="{{pn.cbg}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div class="sh-h s"><b>{{bindT}}</b></div><div class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <div class="sh-h s"><b>{{bindT}}</b></div>
+  <sc-if value="{{roster.large}}" hint-placeholder-val="{{false}}">
+    <div class="st-people">
+      <input type="search" value="{{roster.query}}" sc-camel-on-change="{{roster.search}}" placeholder="搜尋角色" aria-label="搜尋角色" maxlength="80" autocomplete="off">
+      <button type="button" class="gbtn" aria-label="上一頁角色" aria-disabled="{{roster.first}}" sc-camel-on-click="{{roster.back}}">‹</button>
+      <span role="status">{{roster.page}}</span>
+      <button type="button" class="gbtn" aria-label="下一頁角色" aria-disabled="{{roster.last}}" sc-camel-on-click="{{roster.next}}">›</button>
+    </div>
+  </sc-if>
+  <div data-studio-rail="1" class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
+  <sc-if value="{{roster.offer}}" hint-placeholder-val="{{false}}">
+    <div class="st-excerpt">
+      <span>{{roster.scope}}</span>
+      <button type="button" class="gbtn" data-studio-excerpt="{{roster.actor}}" aria-pressed="{{roster.shared}}" sc-camel-on-click="{{roster.toggle}}">{{roster.action}}</button>
+    </div>
+  </sc-if>
   <p class="note">{{chatNote}}</p>
   <div class="sh-h"><b>聊天背景</b></div>
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
@@ -576,6 +644,14 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   </div>
   <button sc-camel-on-click="{{openSave}}" class="pbtn" style="width: 100%; height: 44px; margin-top: 12px; border-radius: 12px; font-size: 13.5px; font-weight: 600">另存目前設定</button>
   <div class="sh-h"><b>每一間聊天室</b><small>每個聊天室可以有自己的風格</small></div>
+  <sc-if value="{{roster.large}}" hint-placeholder-val="{{false}}">
+    <div class="st-people">
+      <input type="search" value="{{roster.query}}" sc-camel-on-change="{{roster.search}}" placeholder="搜尋角色" aria-label="搜尋角色" maxlength="80" autocomplete="off">
+      <button type="button" class="gbtn" aria-label="上一頁角色" aria-disabled="{{roster.first}}" sc-camel-on-click="{{roster.back}}">‹</button>
+      <span role="status">{{roster.page}}</span>
+      <button type="button" class="gbtn" aria-label="下一頁角色" aria-disabled="{{roster.last}}" sc-camel-on-click="{{roster.next}}">›</button>
+    </div>
+  </sc-if>
   <div class="gc" style="border-radius: 14px; overflow: hidden">
     <sc-for list="{{chatBinds}}" as="c" hint-placeholder-count="3">
       <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; box-shadow: inset 0 -1px 0 var(--wk-line)">
@@ -964,7 +1040,76 @@ class Component extends DCLogic {
   };
 
   // ---------- lifecycle ----------
+  // 敏感內容只存在本次預覽中。從未放進主題、草稿、匯出的物件或網址。
+  sampleFor(who) {
+    const s=this.state, x=this._excerpt;
+    return x && x.key===who && this.CHARS[who]?.reader===x.actor && x.bind===s.bindWho &&
+      this.mainOf(s.pane)==='chat' && !s.sheet && s.slide===0 ? x.rows : null;
+  }
+  clearExcerpt(update=true) {
+    const x=this._excerpt;
+    if(!x)return;
+    this._excerpt=null;
+    x.ctrl.abort();
+    // The shell can freeze the iframe before React commits another frame.
+    // Only these empty, locally filled spans ever hold private text.
+    document.querySelectorAll('#sdpv [data-studio-row]').forEach(span=>{span.textContent=''});
+    document.querySelector('#sdpv [data-msgs] > .bshbig')?.remove();
+    // The magnified view is a clone. Discard it even if already hidden.
+    document.getElementById('sdzoom')?.replaceChildren();
+    this._excerptVersion=(this._excerptVersion||0)+1;
+    if(update)this.setState({zoom:-1});
+  }
+  showExcerpt(event,key,actor) {
+    if(this._excerpt){this.clearExcerpt();return}
+    if(!(event.nativeEvent||event).isTrusted)return;
+    if(!actor || actor!==this.CHARS[key]?.reader || window.WOS?.isCurrentProfile?.()===false)return;
+    const ctrl=new AbortController();
+    const revoke=()=>{ if(this._excerpt?.ctrl===ctrl)this.clearExcerpt() };
+    let rows;
+    try {rows=window.top.__yuwenLocal?.studioExcerpt?.(event.nativeEvent||event,actor,ctrl.signal,revoke)}
+    catch {rows=null}
+    if(!rows?.length){
+      ctrl.abort();
+      this.toastMsg(rows?'這段對話暫時沒有可預覽的文字':'目前無法預覽，請回到工作室再試');
+      return;
+    }
+    this._excerpt={key,actor,bind:this.state.bindWho,rows,ctrl};
+    this._excerptVersion=(this._excerptVersion||0)+1;
+    this.goSlide(0);
+    this.setState({zoom:-1});
+  }
+  people(pane,main,t,who) {
+    const s=this.state, order=main==='chat'||pane==='scheme'?this.bindOrder(t):[];
+    const large=order.length>12, query=large?(s.personQuery||''):'';
+    const norm=v=>v.normalize('NFKC').toLowerCase().trim();
+    const word=norm(query), matched=word?order.filter(k=>norm(this.CHARS[k].n).includes(word)):order;
+    const pages=Math.ceil(matched.length/12);
+    const page=Math.max(0,Math.min(s.personPage||0,pages-1));
+    const move=(to,q=query)=>{
+      this.clearExcerpt();
+      this.setState({personPage:to,personQuery:q});
+      const rail=document.querySelector('[data-studio-rail]');
+      if(rail)rail.scrollLeft=0;
+    };
+    const actor=this.CHARS[who]?.reader||'', shared=!!this.sampleFor(who);
+    const offer=!!(actor && main==='chat' && window.top.__yuwenLocal?.studioExcerpt);
+    return { keys:matched.slice(page*12,page*12+12),large,query,
+      search:e=>move(0,e.target.value.slice(0,80)), page:pages?(page+1)+' / '+pages:'找不到',
+      first:String(page===0), last:String(page+1>=pages),
+      back:()=>{if(page>0)move(page-1)}, next:()=>{if(page+1<pages)move(page+1)},
+      offer,shared:String(shared),actor,
+      scope:offer?'與「'+this.CHARS[who].n+'」的最近 5 則文字，離開預覽即隱藏。':'',
+      toggle:event=>this.showExcerpt(event,who,actor),
+      action:shared?'隱藏對話':'暫時預覽'};
+  }
   componentDidMount() {
+    this._clearSample=()=>this.clearExcerpt();
+    window.addEventListener('pagehide',this._clearSample);
+    window.addEventListener('wos:closing',this._clearSample);
+    this._stopSample=window.WOS?.onVisibility?.(show=>{ if(!show)this.clearExcerpt() });
+    this._stopOwner=window.WOS?.onOwnerChange?.(this._clearSample);
+    this._stopLock=window.WOS?.listenHost?.('wos:lock',e=>{ if(e.detail?.locked!==false)this.clearExcerpt() });
     this._studio = window.WarmthStudioDraft?.('warmth.studio.draft',
       d => d?.v === 1 && d.tok && typeof d.tok === 'object' && !!d.tok.tpl, t => this.toastMsg(t));
     const dirty = () => JSON.stringify(this.state.holdTok || this.state.tok) !== (this.state.applied || this._base);
@@ -1046,6 +1191,14 @@ class Component extends DCLogic {
     this.later(() => this.viewIn(), 260);
   }
   componentDidUpdate() {
+    if(this._excerpt){
+      const rows=this.sampleFor(this._excerpt.key);
+      if(!rows)this.clearExcerpt();
+      else document.querySelectorAll('#sdpv [data-studio-row]').forEach(span=>{
+        const i=span.dataset.studioRow,text=i===''?'':rows[i]?.text||'';
+        if(span.textContent!==text)span.textContent=text;
+      });
+    }
     this.paint();
     if (this.state.holdTok) return;   // 按住看原本：畫面是暫時的，不記草稿
     // 草稿：主題一有變動（停手 0.6 秒）就記下來；跟套用中的一樣（剛套用、復原到底、捨棄）就清掉
@@ -1142,6 +1295,10 @@ class Component extends DCLogic {
     this.setState({ tok, applied: j, hist: [], dnOn: false, sf: null }); this.showTone(this.curTone()); this.fontLoad(tok.font); if (tok.chatFont) this.fontLoad(tok.chatFont);
   }
   componentWillUnmount() {
+    this.clearExcerpt(false);
+    this._stopSample?.();this._stopOwner?.();this._stopLock?.();
+    window.removeEventListener('pagehide',this._clearSample);
+    window.removeEventListener('wos:closing',this._clearSample);
     if (window.__wosKeep === this._keepTool) delete window.__wosKeep;
     this.cancelToneFrame();
     this._flushDraft();
@@ -1734,11 +1891,28 @@ class Component extends DCLogic {
       x.innerHTML = B && B.shape ? X.sample(B.shape, Object.assign(this.bubbleCss(B, base), { r: B.r, pad: B.pad }), { tail: B.tail, text: ['晚安', '好夢'] }) : '';
     });
     const box = document.querySelector('#sdpv [data-msgs]'); if (!box) return;
-    const who = this.state.bindWho === 'all' ? Object.keys(this.CHARS)[0] : this.state.bindWho, cf = this.cfg(who), sh = cf.bubble.shape || '', c = this.bubbleCss(cf.bubble, this.chatBase(cf, T)), key = sh && sh !== 'round' ? sh + JSON.stringify(c) + (cf.bubble.tail || '') : '';
+    const who = this.state.bindWho === 'all' ? Object.keys(this.CHARS)[0] : this.state.bindWho, cf = this.cfg(who), sh = cf.bubble.shape || '', c = this.bubbleCss(cf.bubble, this.chatBase(cf, T)), key = sh && sh !== 'round' ? sh + (this._excerptVersion||0) + ':' + who + JSON.stringify(c) + (cf.bubble.tail || '') : '';
     let big = box.querySelector(':scope > .bshbig'); box.classList.toggle('has-shape', !!key);
     if (!key) { if (big) big.remove(); return; }
     if (!big) { big = document.createElement('div'); big.className = 'bshbig'; big.dataset.go = 'bubble'; box.appendChild(big); }
-    if (big.dataset.k !== key) { const m = this.CHARS[who].m; big.dataset.k = key; big.innerHTML = [[m[0], m[2]], [m[3], m[4]]].map((x) => X.sample(sh, Object.assign({}, c, { r: cf.bubble.r, pad: cf.bubble.pad }), { tail: cf.bubble.tail, text: x })).join(''); }
+    if (big.dataset.k !== key) {
+      big.dataset.k = key;
+      const lines=this.sampleFor(who);
+      const shape=(text)=>X.sample(sh,Object.assign({},c,{r:cf.bubble.r,pad:cf.bubble.pad}),{tail:cf.bubble.tail,text});
+      if(lines) {
+        big.replaceChildren();
+        for(const line of lines) {
+          const tmp=document.createElement('template');
+          tmp.innerHTML=shape(['','']);
+          tmp.content.querySelector(line.mine?'.them':'.me')?.remove();
+          tmp.content.querySelector('.bsh-b')?.append(document.createTextNode(line.text));
+          big.append(tmp.content);
+        }
+      } else {
+        const m=this.CHARS[who].m;
+        big.innerHTML=[[m[0],m[2]],[m[3],m[4]]].map(shape).join('');
+      }
+    }
   }
   // ---------- 聊天主題（os/chat-styles.js 的 window.WCS）：跟聊天 App 的選擇器同一個設定，點了就換 ----------
   csNow() { try { const v = window.WCS ? window.WCS.get() : window.localStorage.getItem('warmth.chat.look.style'); return v || 'warmth'; } catch (e) { return 'warmth'; } }
@@ -1911,6 +2085,9 @@ class Component extends DCLogic {
     // 預覽對話：連上 App 時是最近聊過天的那位（os/demo-chars.js 把 CHARS 照最近聊天排好），原型模式是沈硯
     const who = s.bindWho === 'all' ? (Object.keys(this.CHARS)[0] || 'yan') : s.bindWho;
     const C = this.CHARS[who];
+    const personal=this.sampleFor(who);
+    const lines=personal || C.m.map((text,i)=>({text,mine:i===2 || i===4}));
+    const roster=this.people(pane,main,t,who);
     const E = this.ecfg();
     const cfgW = this.cfg(who);
     const base = this.chatBase(cfgW, T);
@@ -1920,7 +2097,7 @@ class Component extends DCLogic {
       ac: base.ac, acSoft: this.rgba(base.ac, 0.16), chip: this.rgba(base.tx, 0.08),
       send: 'linear-gradient(135deg, ' + base.ac + ', ' + this.mix(base.ac, '#FFFFFF', 0.2) + ')', sendInk: this.inkOn(base.ac),
       who: C.n, ini: C.i, av: C.av, st: C.st, own: s.bindWho !== 'all' && cfgW.own,
-      m1: C.m[0], m2: C.m[1], m3: C.m[2], m4: C.m[3], m5: C.m[4], fr: this.frameOf(cfgW.chat.frame)
+      lines:lines.map((line,i)=>({mine:line.mine,them:!line.mine,row:personal?String(i):'',text:personal?'':line.text})), messageLabel:personal?'暫時預覽':'示例對話', fr:this.frameOf(cfgW.chat.frame)
     }, bc);
 
     // ----- player preview -----
@@ -2012,7 +2189,7 @@ class Component extends DCLogic {
     const icShape = this.cards('ich', [['squircle', '圓角方'], ['circle', '圓形'], ['square', '方形'], ['drop', '水滴']], t.icon.shape, (v) => this.edit((x) => { x.icon.shape = v; }));
 
     // ----- quick: chat -----
-    const bindChips = [pane === 'frame' ? ['all', '我的頭像', '你', 'linear-gradient(140deg, #C9A7A0, #8C86B8)'] : ['all', '所有聊天室', '全', 'linear-gradient(140deg, #8FB8FF, #C7A8FF)']].concat(this.bindOrder(t).map((k) => [k, this.CHARS[k].n, this.CHARS[k].i, this.CHARS[k].av])).map((b) => {
+    const bindChips = [pane === 'frame' ? ['all', '我的頭像', '你', 'linear-gradient(140deg, #C9A7A0, #8C86B8)'] : ['all', '所有聊天室', '全', 'linear-gradient(140deg, #8FB8FF, #C7A8FF)']].concat(roster.keys.map((k) => [k, this.CHARS[k].n, this.CHARS[k].i, this.CHARS[k].av])).map((b) => {
       const on = s.bindWho === b[0];
       return { go: () => { this.setState({ bindWho: b[0] }); this.goSlide(0); }, on: String(on), n: b[1], i: b[2], av: b[3], bg: on ? this.CHIPON : 'var(--wk-surface-2)', c: on ? 'var(--wk-acc)' : 'var(--wk-ink-2)', ring: 'rgba(0,0,0,0)', own: b[0] !== 'all' && !!t.binds[b[0]] };
     });
@@ -2124,7 +2301,7 @@ class Component extends DCLogic {
       { k: '局部覆寫', n: owners.length ? owners.length + ' 個聊天室有專屬設定' : '沒有專屬設定', v: owners.length ? owners.map((k) => this.CHARS[k].n).join('、') + ' 的聊天室會蓋過上面的設定' : '所有聊天室都跟著上面的設定', dot: owners.length ? '#FFC98A' : '#5C6890' }
     ].map((r, i, arr) => ({ k: r.k, n: r.n, v: r.v, dot: r.dot, kc: 'var(--wk-ink-2)', halo: this.rgba(r.dot, 0.2), line: i === arr.length - 1 ? 'rgba(0,0,0,0)' : 'var(--wk-line-2)' }));
     const bName = (B) => B.preset === 'follow' ? '氣泡跟著風格' : B.preset === 'custom' ? '自訂氣泡' : B.preset === 'saved' ? '我的氣泡' : (this.BUBBLES.find((x) => x.id === B.preset) || { n: '自訂' }).n + '氣泡';
-    const chatBinds = this.bindOrder(t).map((k) => {
+    const chatBinds = (pane==='scheme'?roster.keys:[]).map((k) => {
       const c = this.cfg(k), own = !!t.binds[k];
       const stn = (this.CHATSTYLES.find((x) => x.id === c.chat.style) || this.CHATSTYLES[0]).n;
       return { n: this.CHARS[k].n, i: this.CHARS[k].i, av: this.CHARS[k].av, tag: own ? '專屬' : '跟著全域', tagBg: own ? 'var(--wk-acc-soft)' : 'var(--wk-surface-2)', tagC: own ? 'var(--wk-acc)' : 'var(--wk-ink-2)', v: stn + ' · ' + bName(c.bubble) + ' · ' + this.FRAMES.find((f) => f.id === c.chat.frame).n, edit: () => { this.setState({ bindWho: k }); this.go('bubble'); } };
@@ -2229,7 +2406,7 @@ class Component extends DCLogic {
       pn: { [pane]: true }, isl,
       tn, dn: { on: !!s.dnOn && pend, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pk: this.pickVals(), sf: this.surfVals(), pickWall: () => this.pickFromWall(), ac2Sw, modeCards, ctd,
       walls, wallSl, fontTargets, clockFonts, fontCard, fl, fontSl, icStyle, icShape,
-      bindChips, subs, chatNote,
+      roster, bindChips, subs, chatNote,
       cstyles, cbubbles, frames, cbgs, 
       bindOwn: s.bindWho !== 'all' && !!(t.binds || {})[s.bindWho], bindName, clearBind: () => { const w = this.state.bindWho; this.edit((x) => { delete x.binds[w]; }); this.toastMsg(this.CHARS[w].n + '的聊天室改回跟著全域'); },
       sideChips, bubSw, fillChips, bubSl, tailChips, bubSwt,

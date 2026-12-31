@@ -37,6 +37,11 @@ async function pin(page,frame,k) {
   await frame.evaluate(id=>{ localStorage.setItem('warmth.home.duo.cfg',JSON.stringify({cid:id})); WOS.instance().loadTa(); },IDS[k]);
   await frame.waitForFunction(id=>WOS.instance().state.ta.id===id && WOS.instance().state.ta.st!=='loading',IDS[k],{timeout:15000});
   await settle(frame);
+  // A role change can reach the component before WebKit presents the new line.
+  await frame.waitForFunction(()=>{
+    const line=document.querySelector('[data-ta-line]'), app=WOS.instance();
+    return line?.dataset.taLine===app.state.ta.st && line.innerText.includes(app.taLine());
+  });
 }
 async function pickMood(frame,name,note) {
   await frame.locator('button[aria-label="'+name+'"]').click();

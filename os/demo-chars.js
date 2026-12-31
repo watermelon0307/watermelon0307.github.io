@@ -28,19 +28,78 @@
     return '#' + f(0) + f(8) + f(4);
   }
   function colorsOf(ch) { var h = hashHue(ch.name + ch.id); return { bg: hex(h, 34, 62), ink: hex(h, 40, 14), tint: 'hsla(' + h + ',40%,62%,.45)' }; }
-  var cache = null;
-  function chars() {
-    if (!cache) cache = W.api('/api/characters').then(function (l) {
-      var seen = {};
-      return (Array.isArray(l) ? l : []).filter(function (c) {
-        if (!c || !c.id || !c.name || c.kind === 'npc') return false;
-        var k = keyOf(c); if (seen[k]) return false; seen[k] = 1; return true;
-      });
-    }).catch(function () { cache = null; return null; });   // 拿不到就不動（不要誤刪）
-    return cache;
+  const owner=W.draftOwner?.(), lists=new Map();
+  let retired=false;
+  function current() {
+    return !retired && W.draftOwner?.()===owner && W.isCurrentProfile?.()!==false;
+  }
+  function invalidate() {
+    for(const query of lists.values())query.ctrl.abort();
+    lists.clear();
+  }
+  function chars(view='contacts') {
+    if(!current())return Promise.resolve(null);
+    if(lists.has(view))return lists.get(view).ready;
+    const ctrl=new AbortController(), query={ctrl};
+    lists.set(view,query);
+    const path='/api/characters'+(view?'?view='+view:'');
+    query.ready=W.api(path,{signal:ctrl.signal}).then(rows=>{
+      // A failed or partial list is not an empty address book. In particular
+      // it must not prune conversations, notes or settings as a side effect.
+      if(!current() || ctrl.signal.aborted || lists.get(view)!==query)return null;
+      if(!Array.isArray(rows) || rows.some(c=>!c || typeof c.id!=='string' || !c.id || typeof c.name!=='string' || !c.name))
+        throw new Error('角色名單未完整載入');
+      const seen=new Set(), out=[];
+      for(const c of rows) {
+        if(c.kind==='npc')continue;
+        const k=keyOf(c);
+        if(seen.has(k))continue;
+        seen.add(k);
+        out.push(c);
+      }
+      return out;
+    }).catch(()=>{
+      if(lists.get(view)===query)lists.delete(view);
+      return null;
+    });
+    return query.ready;
   }
   function refreshOn(fn) {
-    W.on(function (ev) { if (ev && ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters')) { cache = null; setTimeout(fn, 300); } });
+    let timer=0,visible=true,pending=false;
+    function refresh() {
+      invalidate();
+      clearTimeout(timer);
+      pending=true;
+      if(visible && current())timer=setTimeout(()=>{
+        if(!visible || !current())return;
+        pending=false;
+        fn();
+      },300);
+    }
+    const off=W.on(ev=>{
+      if(ev?.type==='refresh' && (ev.scope==='all' || ev.scope==='characters'))refresh();
+    });
+    const hide=W.onVisibility?.(show=>{
+      visible=show;
+      if(show && pending)refresh();
+    });
+    const stop=W.onOwnerChange?.(()=>{
+      retired=true;
+      clearTimeout(timer);
+      invalidate();
+    });
+    function leave() {
+      pending=true;
+      clearTimeout(timer);
+      invalidate();
+    }
+    window.addEventListener('pagehide',leave);
+    return ()=>{
+      window.removeEventListener('pagehide',leave);
+      clearTimeout(timer);
+      if(typeof off==='function')off();
+      hide?.();stop?.();
+    };
   }
   function demoSafe(base, ghost) { return W.demoSafe ? W.demoSafe(base, ghost) : base; }
   function clip(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
@@ -54,8 +113,8 @@
     if (Array.isArray(sp.catchphrases) && sp.catchphrases.length) out.push('口頭禪：' + sp.catchphrases.slice(0, 4).join('、'));
     return out.join('\n');
   }
-  function ask(system, prompt, max) {
-    return W.api('/api/ai/design', { body: { system: String(system).slice(0, 7000), prompt: String(prompt).slice(0, 3000), maxTokens: max || 300 } }).then(function (r) {
+  function ask(system, prompt, max, signal) {
+    return W.api('/api/ai/design', { signal, body: { system: String(system).slice(0, 7000), prompt: String(prompt).slice(0, 3000), maxTokens: max || 300 } }).then(function (r) {
       var t = String((r && r.text) || '').replace(/\[\[[^\]]*\]\]/g, '').trim().replace(/^["「『]+|["」』]+$/g, '').trim();
       if (!t) throw new Error('AI 沒有回話');
       return t;
@@ -202,15 +261,16 @@
     TPL3.forEach(function (k) { if (inst.CT[k]) T[k] = inst.CT[k].slice(); });
     function isDemo(k) { var c = inst.CT[k]; return c && c[7] === 'npc'; }
     function apply() {
-      chars().then(function (list) {
+      chars('sms-list').then(function (list) {
         if (!list) return;
         var keys = {};
         custom = {}; byKey = {};
         list.forEach(function (ch) {
           var k = keyOf(ch), c = colorsOf(ch), d = ch.data || {}; keys[k] = 1; byKey[k] = ch;
           if (T[k]) inst.CT[k] = [ch.name].concat(T[k].slice(1));
-          else { custom[k] = 1; inst.CT[k] = [ch.name, lastChar(ch.name), c.bg, c.ink, '', clip(d.occupation || d.relation || '好友', 18), 'friend', 'npc']; }
+          else { custom[k] = 1; inst.CT[k] = [ch.name, lastChar(ch.name), c.bg, c.ink, '', ch.label || clip(d.occupation || d.relation || '好友', 18), 'friend', 'npc']; }
         });
+        for(const job of active.values())if(byKey[job.id]?.id!==job.actor)cancel(job);
         Object.keys(inst.CT).forEach(function (k) { if (isDemo(k) && !keys[k]) delete inst.CT[k]; });
         var data = inst.state.data;
         if (!data || !data.convs) return;
@@ -224,22 +284,64 @@
       });
     }
     // 自己建立的角色沒有設計稿寫好的回覆：用你的 AI 照 TA 的人設回一則簡訊
+    const active=new Map(),submitted=new Set();
+    const typing=new Map();
+    function end(job) {
+      clearTimeout(job.timer);
+      if(active.get(job.mid)===job)active.delete(job.mid);
+      if(typing.get(job.id)!==job)return;
+      typing.delete(job.id);
+      if(current())inst.setState(s=>s.typing===job.id?{typing:''}:null);
+    }
+    function cancel(job) {job.read.abort();end(job)}
+    function cancelAll() {for(const job of active.values())cancel(job)}
+    window.addEventListener('pagehide',cancelAll);
+    W.onOwnerChange?.(cancelAll);
     var origReply = inst.replyTo;
-    inst.replyTo = function (id, mid, extra) {
+    inst.replyTo = async function (id, mid, extra) {
       if (!custom[id]) return origReply.apply(inst, arguments);
-      var ch = byKey[id], d = inst.state.data, cv = d && d.convs && d.convs[id];
-      if (!ch || !cv) return;
-      var hist = cv.msgs.slice(-10).map(function (m) { var t = m.text || (m.card ? '[' + (m.card.n || m.card.k || '卡片') + ']' : (m.t === 'voice' ? '[語音]' : '')); return t ? (m.from === 'me' ? '對方：' : ch.name + '：') + clip(t, 80) : ''; }).filter(Boolean).join('\n');
-      var sys = ['你是「' + ch.name + '」，玩家在「餘溫」App 裡的虛構角色。現在你們用手機簡訊（SMS）聯絡。', '', profile(ch), '',
-        '規則：繁體中文；像真的在傳簡訊，一到兩句、不超過 40 字；照你的個性和說話方式；不寫旁白和動作；不提到你是 AI；不寫露骨或性的內容。'].join('\n');
-      setTimeout(function () { if (d.cfg && d.cfg.receipts) inst.patchMsg(id, mid, { st: 'read' }); if (inst.state.data.cfg.typing) inst.setState({ typing: id }); }, 900);
-      ask(sys, '最近的簡訊：\n' + hist + '\n\n用「' + ch.name + '」的身分回下一則簡訊（只寫內容）。', 160).then(function (t) {
-        inst.setState(function (s) { return { typing: s.typing === id ? '' : s.typing }; });
+      const ch=byKey[id];
+      const identity=JSON.stringify([id,mid]);
+      if(!ch || !current() || active.has(mid) || submitted.has(identity))return;
+      const read=new AbortController(),job={id,mid,read,actor:ch.id};
+      active.set(mid,job);
+      function valid(){
+        const cv=inst.state.data?.convs[id];
+        return current() && !read.signal.aborted && active.get(mid)===job &&
+          byKey[id]?.id===ch.id && cv && !cv.block && cv.msgs.some(m=>m.id===mid && !m.gone && m.from==='me');
+      }
+      function receipt(){
+        const d=inst.state.data;
+        if(d.cfg?.receipts)inst.patchMsg(id,mid,{st:'read'});
+      }
+      try {
+        if(!valid())return;
+        job.timer=setTimeout(()=>{
+          if(!valid())return;
+          receipt();
+          job.seen=true;
+          if(inst.state.data.cfg.typing){typing.set(id,job);inst.setState({typing:id})}
+        },900);
+        const detail=await W.api('/api/characters/'+encodeURIComponent(ch.id)+'?view=sms-persona',{signal:read.signal});
+        if(!valid())return;
+        if(!detail?.data || detail.id!==ch.id || detail.name!==ch.name)
+          throw new Error('聯絡人已變更，請重新開啟簡訊');
+        const cv=inst.state.data.convs[id];
+        var hist = cv.msgs.filter(m=>!m.gone).slice(-10).map(function (m) { var t = m.text || (m.card ? '[' + (m.card.n || m.card.k || '卡片') + ']' : (m.t === 'voice' ? '[語音]' : '')); return t ? (m.from === 'me' ? '對方：' : ch.name + '：') + clip(t, 80) : ''; }).filter(Boolean).join('\n');
+        var sys = ['你是「' + ch.name + '」，玩家在「餘溫」App 裡的虛構角色。現在你們用手機簡訊（SMS）聯絡。', '', profile(detail), '',
+          '規則：繁體中文；像真的在傳簡訊，一到兩句、不超過 40 字；照你的個性和說話方式；不寫旁白和動作；不提到你是 AI；不寫露骨或性的內容。'].join('\n');
+        // A delayed delivery callback can arrive even after a quick error.
+        // An ambiguous network result is not permission for another paid call.
+        submitted.add(identity);
+        if(submitted.size>512)submitted.delete(submitted.values().next().value);
+        const t=await ask(sys, '最近的簡訊：\n' + hist + '\n\n用「' + ch.name + '」的身分回下一則簡訊（只寫內容）。', 160,read.signal);
+        if(!valid())return;
+        if(!job.seen)receipt();
         inst.npcMsg(id, clip(t.replace(new RegExp('^' + ch.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[：:]\\s*'), ''), 120), true);
-      }, function (e) {
-        inst.setState(function (s) { return { typing: s.typing === id ? '' : s.typing }; });
+      } catch(e) {
+        if(!valid())return;
         inst.toastMsg(/設定|provider|模型/.test(String(e && e.message)) ? '要先到「我的 → 連線與服務 → AI 設定」選好模型，' + ch.name + ' 才會回簡訊' : ch.name + ' 現在沒辦法回簡訊：' + (e && e.message || '連線失敗'));
-      });
+      } finally { end(job) }
     };
     apply(); refreshOn(apply);
   });
@@ -249,11 +351,11 @@
   // ============================================================
   // 名單讀不到回 null（跟「一位都沒有」分開）；block 是真的拉黑／解除，聊天紀錄保留
   window.WarmthChars = {
-    list: chars, key: keyOf, mark: lastChar, on: refreshOn,
+    list: function () { return chars(''); }, key: keyOf, mark: lastChar, on: refreshOn,
     color: function (ch) { var c = colorsOf(ch); return { yan: ['#6E6A8A', '#F4F1FA'], bai: ['#F0A868', '#3A2410'], zhou: ['#7FA59B', '#0E2420'] }[keyOf(ch)] || [c.bg, c.ink]; },
     block: function (ch, on) {
       return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/block', { body: { on: !!on, keepHistory: true, mode: 'restore' } })
-        .then(function (r) { cache = null; return r; }, function (e) { cache = null; throw e; });
+        .then(function (r) { invalidate(); return r; }, function (e) { invalidate(); throw e; });
     }
   };
 
@@ -359,22 +461,7 @@
   });
 
   // ============================================================
-  // 心情日曆：一起記心情的那位＝主卡固定的角色（沒固定就第一位）；一位都沒有就寫「TA」
-  // ============================================================
-  W.adapt('Mood', function (inst) {
-    if (!W.live || !inst || inst.__demoChars) return;
-    inst.__demoChars = true;
-    function apply() {
-      chars().then(function (list) {
-        if (!list) return;
-        var pin = ''; try { var cfg = JSON.parse(localStorage.getItem('warmth.home.duo.cfg') || 'null'); pin = cfg && (cfg.cid || cfg.id || cfg.charId) || ''; } catch (e) { pin = ''; }
-        var ch = list.filter(function (c) { return c.id === pin; })[0] || list[0];
-        inst.HN = ch ? ch.name : 'TA';
-        inst.setState({});
-      });
-    }
-    apply(); refreshOn(apply);
-  });
+  // 心情日曆自行取得主卡指定的一人，毋須再讀一次名單。
 
   // ============================================================
   // 衣櫥：幫誰換裝＝App 裡的角色（借設計稿三位的紙娃娃樣板，換上自己的名字和顏色）；送禮紀錄裡已經不在的角色拿掉
@@ -420,47 +507,28 @@
   });
 
   // ============================================================
-  // 介面工作室：預覽對話＝最近聊過天的角色（用你們真的最近幾句）；「指定聊天室」的角色照最近聊天排前三位
+  // 介面工作室只拿排序與姓名。實際文字要在前景明確選擇才讀。
   // ============================================================
   W.adapt('Studio', function (inst) {
     if (!W.live || !inst || !inst.CHARS || !inst.state || inst.__demoChars) return;
-    inst.__demoChars = true;
-    var base = inst.CHARS, T = {};
-    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k], { m: base[k].m.slice() }); });
-    var FILL = ['在嗎？', '剛剛想到你。', '我在呀', '那等一下聊？', '好'];
-    inst.CHARS = demoSafe(base, { n: 'TA', i: 'T', av: 'linear-gradient(140deg, #8FB8FF, #C7A8FF)', st: '在線', m: FILL.slice() });
-    function textOf(m) {
-      var k = m.kind || 'text';
-      if (k !== 'text' || m.sender === 'system') return '';
-      return clip(String(m.content || '').replace(/\[\[[^\]]*\]\]/g, '').split(/\n+/)[0], 26);
-    }
+    inst.__demoChars=true;
+    const base=inst.CHARS,T={},fill=['在嗎？','剛剛想到你。','我在呀','那等一下聊？','好'];
+    for(const k of TPL3)if(base[k])T[k]={...base[k],m:base[k].m.slice()};
+    inst.CHARS=demoSafe(base,{n:'TA',i:'T',av:'linear-gradient(140deg, #8FB8FF, #C7A8FF)',st:'在線',m:fill});
     function apply() {
-      Promise.all([chars(), W.api('/api/conversations').catch(function () { return []; })]).then(function (r) {
-        var list = r[0], convs = Array.isArray(r[1]) ? r[1] : [];
-        if (!list) return;
-        var at = {}, cid = {};
-        convs.forEach(function (c) { if (c && c.type === 'direct' && c.members && c.members.length === 1 && !(c.settings && c.settings.branchOf)) { var id = c.members[0]; if (!(at[id] >= (c.lastMessageAt || 0))) { at[id] = c.lastMessageAt || 0; cid[id] = c.id; } } });
-        var sorted = list.slice().sort(function (a, b) { return (at[b.id] || 0) - (at[a.id] || 0); });
-        Object.keys(base).forEach(function (k) { delete base[k]; });
-        sorted.forEach(function (ch) {
-          var k = keyOf(ch), c = colorsOf(ch), t = T[k];
-          base[k] = { n: ch.name, i: lastChar(ch.name), av: t ? t.av : 'linear-gradient(140deg, ' + c.bg + ', ' + c.ink + ')', st: t ? t.st : '在線', m: t ? t.m.slice() : FILL.slice() };
-        });
-        if (inst.state.bindWho && inst.state.bindWho !== 'all' && !base[inst.state.bindWho]) inst.setState({ bindWho: 'all' });
-        else inst.setState({});
-        // 最近聊過天的那位：預覽換成你們真的最近幾句（TA、TA、你、TA、你）
-        var top = sorted[0];
-        if (!top || !cid[top.id]) return;
-        W.api('/api/conversations/' + encodeURIComponent(cid[top.id]) + '/messages?limit=40').then(function (ms) {
-          ms = Array.isArray(ms) ? ms : (ms && ms.messages) || [];
-          var npc = [], me = [];
-          ms.forEach(function (m) { var t = textOf(m); if (!t) return; (m.sender === 'user' ? me : npc).push(t); });
-          var w = base[keyOf(top)]; if (!w) return;
-          var n3 = npc.slice(-3), m2 = me.slice(-2);
-          if (n3.length < 3 || m2.length < 2) return;   // 聊得還不夠多：用不帶人設的句子
-          w.m = [n3[0], n3[1], m2[0], n3[2], m2[1]];
-          inst.setState({});
-        }).catch(function () {});
+      chars('studio').then(list=>{
+        if(!list || !current())return;
+        inst.clearExcerpt?.(false);
+        const rank=c=>c.rank>0?c.rank:Infinity;
+        const ordered=list.slice().sort((a,b)=>rank(a)-rank(b));
+        for(const k of Object.keys(base))delete base[k];
+        for(const ch of ordered){
+          const k=keyOf(ch), c=colorsOf(ch), t=T[k];
+          base[k]={n:ch.name,i:lastChar(ch.name),av:t?t.av:'linear-gradient(140deg, '+c.bg+', '+c.ink+')',
+            st:t?t.st:'在線',m:t?t.m.slice():fill.slice(),reader:ch.rank==null?'':ch.id};
+        }
+        const bind=inst.state.bindWho;
+        inst.setState(bind && bind!=='all' && !base[bind] ? {bindWho:'all'} : {});
       });
     }
     apply(); refreshOn(apply);

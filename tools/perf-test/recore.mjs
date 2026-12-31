@@ -35,7 +35,7 @@ assert.ok(!intro||!rate,'RECORE_MBPS applies only to the app bundle')
 assert.ok(!networkMbps||(!useWebKit&&!rate),'Select Chromium and one throttle at a time')
 assert.ok(Number.isInteger(runs)&&runs>0&&runs<=50)
 assert.ok(!rate||Number.isFinite(rate)&&rate>=1&&rate<=1000)
-const types={'.bin':'application/octet-stream','.html':'text/html','.js':'text/javascript','.css':'text/css','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.woff2':'font/woff2','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.ico':'image/x-icon','.gif':'image/gif'}
+const types={'.webmanifest':'application/manifest+json','.bin':'application/octet-stream','.html':'text/html','.js':'text/javascript','.css':'text/css','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.woff2':'font/woff2','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.ico':'image/x-icon','.gif':'image/gif'}
 const policy="default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' data: blob:; form-action 'none'"
 async function serve(folder) {
   const root=await realpath(folder)
@@ -62,7 +62,7 @@ async function serve(folder) {
   const pack=manifest.match(/\bdata-yw-roster="\.\/(roles\/packs\/[0-9a-f]{64}\.bin)"/)?.[1]
   const roleBytes=pack?(await fetchFile('/'+pack)).bytes.length:0
   const totals={bodyBytes:0,requests:0,fontBytes:0,fonts:0}
-  const hits=[];let packDownloads=0,engineDownloads=0
+  const hits=[];let packDownloads=0,engineDownloads=0,missing=0
   const srv=createServer(async(req,res)=>{
     try{
       if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end()
@@ -94,10 +94,10 @@ async function serve(folder) {
         },Math.max(0,due-performance.now()))
       }
       push()
-    }catch{res.writeHead(404).end()}
+    }catch{missing++;res.writeHead(404).end()}
   })
   await new Promise((ok,no)=>srv.once('error',no).listen(0,'127.0.0.1',ok))
-  return {srv,hits,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{starter:manifest.includes('take.includesRoster=full'),source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
+  return {srv,hits,missing:()=>missing,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{starter:manifest.includes('take.includesRoster=full'),source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
 }
 async function measuredPage(ctx) {
   const p=await ctx.newPage()
@@ -147,6 +147,9 @@ async function sample(browser,site,warmup) {
     progress.observe(document,{subtree:true,attributes:true,attributeFilter:['data-startup-stage']})
     window.addEventListener('warmth:startup-ready',()=>{
       stamp('backend')
+      // If the local app beat the desktop script there was no overlap
+      // window. hintHome deliberately leaves these reads to the frame.
+      if(!window.WarmthOS && window.__yuwenLocal)window.__recoreMarks.directHome=true
       progress.disconnect()
     },{once:true})
     document.addEventListener('wos:home-ready',()=>{
@@ -222,13 +225,21 @@ async function sample(browser,site,warmup) {
       // GET response bodies only. Do not save URLs, query strings or account data.
       row.bytes=hits.reduce((n,[,l])=>n+l,0)
       row.downloads=hits.length
+      // A repeat navigation alone is not evidence of a cache hit. WebKit
+      // and no-store responses can transfer the entire application again.
+      row.entryDownloads=hits.filter(([path])=>path==='/index.app.js').length
+      row.cacheOnly=kind==='repeat' && row.jsRequests>0 && !hits.length
+      const points=[0,row.boot_lock,row.boot_save,row.boot_engine,row.boot_app,row.backend,row.home]
+      if(points.every((v,i)=>Number.isFinite(v)&&v>=0&&(!i||v>=points[i-1])))
+        for(const [i,name] of ['scripts','lock','read','dependencies','initialize','desktop'].entries())
+          row['phase_'+name]=points[i+1]-points[i]
       row.hints=hits.filter(([,,hint])=>hint).length
       row.hintRepeats=hits.filter(([path,,hint])=>hint&&hits.some(([name,,other])=>name===path&&!other)).length
       row.duplicates=hits.length-new Set(hits.map(([path])=>path)).size
       if(hintCheck && site===sites.next){
-        const allowed=hintCheck==='fast' && kind!=='repeat' && !useWebKit
+        const allowed=hintCheck==='fast' && kind!=='repeat' && !useWebKit && !row.directHome
         if(allowed)assert.ok(row.hints>0,'eligible browser never started a Home hint')
-        else assert.equal(row.hints,0,'unexpected hint on cache hit or constrained profile')
+        else assert.equal(row.hints,0,'unexpected hint after local startup, cache hit or constrained profile')
         if(!guest && kind==='cold'){
           const icon=hits.filter(([path])=>path==='/os/art/bluu-192.webp')
           assert.ok(icon.length===1 && icon[0][1]>0 && icon[0][1]<10000,'expected one small desktop image')
@@ -244,7 +255,6 @@ async function sample(browser,site,warmup) {
       if(site.bundle.roleBytes)assert.ok(row.engineRequests<=1,'duplicate database engine request')
       if(kind==='repeat')assert.ok(row.roleRequests<=1,'duplicate role pack request')
       else assert.equal(row.roleRequests,site.bundle.roleBytes&&!(site.bundle.starter&&row.canStartSmall)?1:0,'unexpected public catalog request')
-      assert.deepEqual(errors,[])
       if (process.env.RECORE_ENTRY_SOURCES==='1' && !warmup && site===sites.next) {
         // Enrol after the cold measurement. Reopen a new page in the
         // same cache, with no routing or worker to intercept the module.
@@ -253,7 +263,7 @@ async function sample(browser,site,warmup) {
         } else {
           await p.waitForFunction(()=>window.WarmthFluid?.vitals().status==='active')
           const via=await p.evaluate(()=>WarmthFluid.vitals().versions[0].boot.via)
-          const gets=hits.filter(([path])=>path==='/index.app.js').length
+          const gets=row.entryDownloads
           console.error('Reopen', {gets,via})
           assert.equal(Object.values(via).reduce((sum,series)=>sum+series.n,0),1)
           assert.equal(via.worker.n,0)
@@ -265,6 +275,7 @@ async function sample(browser,site,warmup) {
       }
       rows.push({kind,...row})
       await p.close()
+      assert.deepEqual(errors,[])
     }
   }finally{await ctx.close()}
   return rows
@@ -364,21 +375,24 @@ try{
   for(const id of ids){
     report.measurements[id]={bundle:sites[id].bundle,rows:[]}
     await measure(browser,sites[id],true)
+    assert.equal(sites[id].missing(),0,id+' warm-up missing local assets')
   }
   for(let run=0;run<runs;run++) {
     for(const id of run%2?[...ids].reverse():ids){
       const rows=await measure(browser,sites[id],false)
+      assert.equal(sites[id].missing(),0,id+' run missing local assets')
       console.log(id,run,JSON.stringify(rows))
       report.measurements[id].rows.push(...rows)
     }
   }
   for(const [name,{rows,bundle}] of Object.entries(report.measurements)){
     const summary=report.summary[name]={bundle}
-    for(const kind of ['cold','repeat']){
-      const ofKind=rows.filter(x=>x.kind===kind)
+    for(const kind of ['cold','repeat','cacheOnly']){
+      const ofKind=rows.filter(x=>kind==='cacheOnly'?x.cacheOnly:x.kind===kind)
+      if(!ofKind.length)continue
       const result=summary[kind]={}
       for(const k of ['before','rootRequests','rootBody','desktopRequests','mounted','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
-        'homeMounted','homeCommon','homeJs','bytes','downloads','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
+        'homeMounted','homeCommon','homeJs','bytes','downloads','entryDownloads','phase_scripts','phase_lock','phase_read','phase_dependencies','phase_initialize','phase_desktop','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
         const p=n=>a[Math.ceil(a.length*n)-1]

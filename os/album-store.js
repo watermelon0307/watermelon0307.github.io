@@ -285,8 +285,8 @@
 
   // Even a cached object URL must be re-authorized. It must match the
   // currently displayed revision before it is returned to a caller.
-  async function authorizedMedia(id,keys,which,expected=version(byId(id))) {
-    const key=which&&which+':'+id;
+  async function authorizedMedia(id,keys,which,expected=version(byId(id)),transient=false) {
+    const key=!transient&&which&&which+':'+id;
     const data=await guarded(['photos','blobs','kv'],'readonly',['lock'],(_t,get,meta,done)=>{
       get('photos',id,p=>{
         if(!readable(p,meta.lock)||(expected&&expected!==stamp(p))||p.del&&(!which||!expected))return;
@@ -304,6 +304,10 @@
     if(!data||!readable(data.p,data.record)){
       forget(id);
       return which?'':null;
+    }
+    if(transient) {
+      const visible=byId(id);
+      return visible && expected===version(visible) && readable(visible,data.record) ? data.value : null;
     }
     if(!which)return data.value;
     if(!data.value)return '';
@@ -355,8 +359,17 @@
     if(!/^[ote]:.+/.test(key))return Promise.resolve(null);
     return authorizedMedia(key.slice(2),[key[0]]);
   }
+  function mediaKeys(which) {
+    return which==='t'?['t','e','o']:which==='f'?['e','o']:['o'];
+  }
   function url(id,which='t') {
-    return authorizedMedia(id,which==='t'?['t','e','o']:which==='f'?['e','o']:['o'],which);
+    return authorizedMedia(id,mediaKeys(which),which);
+  }
+  // Scoped previews use the same locked, revision-checked read. The
+  // view owns and revokes its temporary URL when the tile leaves the DOM.
+  function previewBlob(id,which='t') {
+    if(!byId(id) || !['t','f','o'].includes(which))return Promise.resolve(null);
+    return authorizedMedia(id,mediaKeys(which),which,version(byId(id)),true);
   }
   function fullBlob(id) { return authorizedMedia(id,['e','o']); }
   function forget(id) {
@@ -406,7 +419,12 @@
       });
     }
     let next;
-    if(preferBuffer)next=await write(await encodeMedia(parts));
+    // Reverting an edit updates only the small thumbnail. WebKit private
+    // stores can leave the transaction pending on a Blob write after a
+    // reload. Use the existing byte format here. The original remains
+    // untouched and large media need no additional in-memory copy.
+    if(preferBuffer || parts.t && !parts.o && !parts.e)
+      next=await write(await encodeMedia(parts));
     else{
       try{next=await write(parts);}
       catch(e){
@@ -966,9 +984,9 @@
   }
 
   window.WarmthAlbum = {
-    permission,travelLinks,prepareVisibleCopy, cloud:{historyAccess,snapshot:cloudSnapshot,validate:cloudValidate,source:cloudSource,stage:stageCloud,
+    recheck:afterChange,permission,travelLinks,prepareVisibleCopy, cloud:{historyAccess,snapshot:cloudSnapshot,validate:cloudValidate,source:cloudSource,stage:stageCloud,
       discard:discardStaged,clean:cleanStaged,apply:applyCloud,stamp}, stillPage: stillPage, stillSource: stillSource,
-    archiveThumb: archiveThumb, all: all, byId: byId, markViewed: markViewed, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
+    archiveThumb: archiveThumb, all: all, byId: byId, markViewed: markViewed, add: add, put: put, patch: patch, url: url, previewBlob: previewBlob, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,
     hasLock: hasLock, setLock: setLock, unlock: unlock, cancelUnlock: cancelUnlock, lock: lock, isUnlocked: function () { return unlocked; },
     addRemote: addRemote, kv: kv, bioAvailable: bioAvailable, bioOn: bioOn, bioEnroll: bioEnroll, bioOff: bioOff, bioUnlock: bioUnlock,

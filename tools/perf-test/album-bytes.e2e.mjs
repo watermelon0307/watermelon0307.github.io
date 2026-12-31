@@ -64,6 +64,10 @@ await withAngel(async page=>{
       try{await db.replaceImage(id,one,mt);}catch{}
       ok(await digest(await db.fullBlob(id))===b,'stale edit refused');
       await db.revert(id);
+      const tiny=await stored('t:'+id);
+      ok(tiny?.format==='warmth.album/bytes-1' && tiny.size===tiny.bytes.byteLength &&
+        await digest(await db.blob('o:'+id))===a && await digest(await db.archiveThumb(id))===thumb,
+        'revert refreshes the thumbnail without a native blob write');
       ok(await digest(await db.fullBlob(id))===a&&!await db.blob('e:'+id),'revert');
       await db.saveEdit(id,two,false);
       ok(await digest(await db.fullBlob(id))===b,'save edit');
@@ -95,7 +99,7 @@ await withAngel(async page=>{
       return {native,checks};
     }finally{raw.close();}
   });
-  assert.equal(result.checks.length,20);
+  assert.equal(result.checks.length,21);
   await f.goto(f.url(),{waitUntil:'domcontentloaded'});
   await f.locator('[data-op=new]').waitFor();
   const f2=await f.evaluate(async()=>{

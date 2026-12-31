@@ -13,7 +13,9 @@ const before=process.env.TEMPLATE_BASE, count=Number(process.env.TEMPLATE_PAIRS|
 assert.ok(Number.isInteger(count)&&count>=1&&count<=60);
 const pages=['Main','Settings','Moments','Notes','Studio'];
 const pick=new Set(['os/lib/dc-runtime.js',...pages.map(p=>'os/'+p+'.dc.html')]);
-const old=before?new Map(Array.from(pick,p=>[p,readFileSync(join(before,p))])):null;
+// Neither side should pay for a disk read while its navigation is timed.
+const copies=root=>new Map(Array.from(pick,p=>[p,readFileSync(join(root,p))]));
+const old=before?copies(before):null, current=before?copies('.'):null;
 let control=false, requests;
 assert.ok(!process.env.CHECK_WEBKIT,'template-windows requires Chromium CDP');
 const {browser,base,srv}=await localBrowser(undefined,[],{
@@ -21,8 +23,8 @@ const {browser,base,srv}=await localBrowser(undefined,[],{
     const name=path.replace(/^\//,'');
     if(!pick.has(name))return false;
     requests.add(name);
-    if(!control)return false;
-    res.writeHead(200,{'content-type':type}).end(old.get(name));
+    if(!old)return false;
+    res.writeHead(200,{'content-type':type}).end((control?old:current).get(name));
     return true;
   }
 });
