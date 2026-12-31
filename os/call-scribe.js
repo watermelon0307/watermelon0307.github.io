@@ -107,7 +107,7 @@
       if(this.active)this.sense.sample(block,rate);
       if(["split","commit","drop"].includes(action)) {
         this.yue=action!=="drop"&&this.meter.quietGate?.yue;
-        this.turnHint=this.meter.quietGate?.turn?.finish(action==="commit");
+        this.turnHint=this.meter.quietGate?.finishTurn?.(action==="commit");
         this.meter.reset();
         if(action!=="split")this.silence();
       }

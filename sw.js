@@ -363,7 +363,7 @@ const CHAT_EXTRAS = ["os/stk-plus.js", "os/pinch-view.js", "os/douyin-together.j
 // use the album helper independently without enabling a whole call bundle.
 const CALL_VIEW = ["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 // Only restore optional acoustic models that were actually loaded.
-const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
+const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
 const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs",...CALL_VIEW,...CALL_MODELS];
 // Older installations cached the entire studio under the launcher URL.
 // Verify and refresh that URL independently of the optional editor.
@@ -761,22 +761,23 @@ const CALL_COPIES = [
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",23031,"2bbacc409eda34e861374f60bce7330f5d609536645601c404c1ea0a47b884a4"],
   ["os/call-rhythm.js",11917,"4fdaf94c1594ad54c214a5e2f71c24e5103ce150f6440acd936817f92d98de7b"],
-  ["os/call-sense.js",42863,"398f80fc8616d76f892ae757f83ddc3b6aaaac38b605412432af1dca314996b8"],
+  ["os/call-sense.js",44472,"15ed4b1d2108e32e5a6d2c8a8881abbfad9ac36c7e476d4a05f7af853fe02ae9"],
   ["os/call-language.js",41124,"17a1f595e30f141971ea7dbc5e30476458c6f76eec5bcd99c1bf0c028c35ebed"],
-  ["os/call-stream.js",16255,"e1cf12ba01fd6475389e52708cfd516121919930ec122b488e1a4b9676d9c6d0"],
+  ["os/call-stream.js",16255,"1679255ffaa6301ba7e311078c18d4ba5dacdfa04901733e6388b53c6a19332e"],
   ["os/call-capture.js",5921,"7396df87fa7e1b467dc022ff2e3dab898bbfc7c2bee56a740eaf4193ce630661"],
-  ["os/call-vad-worker.js",8607,"fa00eacfe5d38e8cf65f1224bc58ffbf5146c15cd48852f7e5d9075eba445b69"],
+  ["os/call-vad-worker.js",9883,"429a0d4e65fb5fb1238c542ed474f89fbeec51533144c47a7cc2779df8f1b476"],
   ["os/call-vad.wasm",490894,"021f40d72385bfe2e2ad978a992f29413b6108366eec2987f778e3601aa37169"],
   ["os/call-yue.wasm",129010,"d70ed8ccd770c0ae4016264d10da64023d0efaa4f1f26f835ff42ae9adf4a557"],
   ["os/call-lid.wasm",129626,"30ac4d74d24775f8fe14c916bce2282f903a6d39e7616205a5269b7178b59007"],
+  ["os/call-end.wasm",21042,"332fd53b05f03ca622c3aec66d4ffee1db73e0b2bc175802707cd2f286e22281"],
   ["os/call-pack.mjs",13461,"35ce907f6f3bd409fd06cd32695fc1f40b4acfb7e00aa36cbe095c1f039ebdf3"],
   ["os/call-pack-worker.mjs",10730,"7072e04661b290db71408082908fdb60975a16cd044c983d82cafb2ddd5a1b34"],
   ["vendor/ort/ort.wasm.min.mjs",53725,"c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234"],
   ["vendor/ort/ort-wasm-simd-threaded.mjs",24738,"30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"],
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
-  ["os/call-scribe.js",10351,"876f04dfbe862ba7b7f3fb67ee28537a9e15245944b18a95882bfa846549182a"],
-  ["os/call-webrtc.js",65259,"747354a23d2a8e177f2ad68964a4d5e6933ed22c40bcf4af4b159f913db3efc2"]
+  ["os/call-scribe.js",10351,"969e454a9a8ff068c614bfd22492079ba5e45582785ad303b7cd07f34744536a"],
+  ["os/call-webrtc.js",65259,"046f210dab87aeeb5b29885ee13d072ffa58f166fae4e6351592da5b05dbbf0a"]
 ]; // call copies
 const STARTUP_VERSION = "2026-12-31-v11054-voice";
 const STARTUP_COPIES = [
@@ -805,7 +806,7 @@ const STARTUP_COPIES = [
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",102991,"14aa5db3d5daf358e36d380a14faf27c4df9790c648f003c1a4e1cdf90582edc"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
-  ["yw-stt.js",94264,"0e605be787471c7a6cf9b0851ff1f015ab844928112f29f14bb96069d9e93ab6"],
+  ["yw-stt.js",94264,"c979eda6c15b5bc99caab5bc90f398511b38d3f31439dd29cb306483ba6c0e30"],
   ["yw-voice-api.js",32897,"053972c1a1f249c13eb7d08e5c0156e3e7621575fae3a0f20365ede6aa75710c"],
   ["yw-voice-out.js",61710,"5b8172d566070321f37e9b447cd2579e1992f54fe201e045784f7828001e85d6"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],

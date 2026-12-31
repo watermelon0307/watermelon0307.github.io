@@ -357,7 +357,7 @@
       }
       if(!["drop","commit","split"].includes(action))return;
       const duration=meter.voiced,quiet=meter.quiet;
-      const turnHint=meter.quietGate?.turn?.finish(action==="commit");
+      const turnHint=meter.quietGate?.finishTurn?.(action==="commit");
       meter.reset();this.liveKind="";
       if(action==="drop") {
         this.finish(row,"");this.capture=null;this.userSpeaking=false;

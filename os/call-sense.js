@@ -19,7 +19,7 @@
   const controls=Object.freeze({
     semantic:["語意斷句","辨識未完成的句子和轉折"],
     prosody:["語調與尾音","參考語速、音量與音高走向"],
-    patience:["智慧防搶話","補充內容接回同一輪"],
+    patience:["智慧防搶話","本機判斷話尾，將補充內容接回同一輪"],
     address:["發言對象","略過明顯在叫別人或自言自語的片段"],
     expression:["聲音表現線索","僅參考輕重與快慢，不推斷心情"],
     nonverbal:["非語言聲音","支援時在本機偵測人聲，略過噪音與咳嗽標記"],
@@ -115,7 +115,7 @@
       this.epoch=this.seq=this.ack=0;
       this.score=null;this.stalls=0;this.retryAt=0;this.delay=1000;
       this.sent=new Float64Array(6);
-      this.mode=0;this.turn=0;this.yue=false;this.preview="";
+      this.mode=0;this.turn=0;this.pause=0;this.yue=false;this.preview="";
     }
     open() {
       if(!vadURL||!window.Worker||!window.WebAssembly||this.closed)return;
@@ -131,6 +131,11 @@
           }
           if(m.epoch!==this.epoch)return;
           if(m.reset){this.resetUntil=0;return;}
+          if(typeof m.continuing==="boolean"){
+            if(m.turn===this.turn&&(this.mode&32)&&(!m.continuing||m.pause===this.pause))
+              this.continuing=m.continuing;
+            return;
+          }
           if(typeof m.preview==="string") {
             if((this.mode&8)&&m.turn===this.turn)this.preview=m.preview;
             return;
@@ -149,6 +154,18 @@
           }
         };
       } catch {this.close();}
+    }
+    dropEdge(){
+      this.checking=this.continuing=false;
+      this.pause++;
+    }
+    edge(quiet,voiced){
+      if(!(this.mode&32)||!this.ready)return;
+      if(!quiet){if(this.checking)this.dropEdge();return;}
+      if(this.checking||quiet<80||quiet>160||voiced<420)return;
+      this.checking=true;
+      try{this.worker.postMessage({epoch:this.epoch,turn:this.turn,pause:this.pause});}
+      catch{this.dropEdge();}
     }
     observe(samples,enabled,capture,mode=0) {
       if(!enabled){
@@ -169,7 +186,7 @@
         return null;
       }
       if(this.mode!==mode) {
-        this.mode=mode;this.yue=false;this.preview="";
+        this.dropEdge();this.mode=mode;this.yue=false;this.preview="";
         try{this.worker.postMessage({epoch:this.epoch,turn:++this.turn,mode});}
         catch{this.close();return null;}
       }
@@ -198,7 +215,7 @@
     }
     reset() {
       this.capture?.releaseDetector();this.capture=null;
-      this.yue=false;this.preview="";this.mode=0;
+      this.dropEdge();this.yue=false;this.preview="";this.mode=0;
       this.epoch++;
       this.seq=this.ack=0;
       this.score=null;
@@ -217,7 +234,7 @@
     }
     close() {
       this.capture?.releaseDetector();this.capture=null;
-      this.yue=false;this.preview="";this.mode=0;
+      this.dropEdge();this.yue=false;this.preview="";this.mode=0;
       this.retryAt=0;this.ready=false;this.closed=true;
       this.score=null;
       if(this.worker) {
@@ -281,6 +298,16 @@
       this.floor=.0024;this.low=this.previous=1;this.count=0;
       this.score=null;this.activity.reset();this.overlap.reset();this.cue=0;this.missing=7;
     }
+    observeTurn(quiet,voiced){
+      this.turn?.observe(quiet,voiced);
+      this.activity.edge(quiet,voiced);
+    }
+    finishTurn(valid){
+      const hint=this.turn?.finish(valid);
+      const more=valid&&this.activity.continuing;
+      this.activity.dropEdge();
+      return hint||(more?{continuing:true}:null);
+    }
     releaseTurn(){
       this.turnOwner?.abort();
       this.turnOwner=this.turn=null;
@@ -306,7 +333,9 @@
       const auto=useModel&&prefs?.detect!==false&&!prefs?.listen;
       const yue=auto&&prefs?.yueAudio===true&&prefs.dialect!==false;
       const preview=auto&&prefs?.previewAudio===true;
-      const mode=((yue?1:0)|(preview?4:0))<<(active&&!playing?1:0);
+      const edge=useModel&&prefs?.semantic&&prefs.prosody&&prefs.patience&&
+        (!this.turn||this.turn.closed);
+      const mode=((yue?1:0)|(preview?4:0)|(edge?16:0))<<(active&&!playing?1:0);
       this.score=this.activity.observe(samples,useModel,capture,mode);
       this.missing=this.score!=null?0:useModel?Math.min(7,this.missing+1):7;
       if(this.activity.preview) {
@@ -404,7 +433,7 @@
   const back=/^(?:(?:嗯+|恩+|啊+|喔+|哦+|唔+|是[啊的呀喔嗎]?|好[喔的啊]?|對[啊呀喔的]?|对[啊呀哦的]?|沒錯|原來如此|原來係咁|係呀|按呢喔|嗯哼|哦哦|うん+|はい|ええ|なるほど|そう(?:だね|なんだ|ですね)|へえ|응|네|맞아|그렇구나|아|mm+|mm[- ]?hm+|uh[- ]?huh|yes|yup|yeah|right|i see|ok(?:ay)?|aha|oui|ah bon|ja|claro|ajá)[ ,，、.。…]*){1,4}$/iu;
   const thinking=/^(?:嗯+|唔+|呃+|噢+|那[個个]|[啊咦]+|等我想想|我(?:先)?想(?:想|一下)|我在想|讓我想(?:想|一下)|让我想(?:想|一下)|我想一想|我思考一下|umm*|hmm*|uh+|well|let me think|give me a second|あの[ぉー]*|え[えー]?っと|考え中|(?:もう少し|ちょっと|少し)?考え(?:させて|たい)|그게|음+|글쎄|잠시 생각할게|euh+|ähm+|a ver)$/iu;
   const fragment=/(?:然[後后](?:呢|就(?:是)?)?|就是|我是[想說说]|我[本原][來来]想[說说講讲]?|我今天想|我想[問问說说講讲]|有一[個个]|如果|那[個个]|因[為为]|所以|比如[說说]?|比如|不過|不过|可是|但是|還有|还有|要是|[想打要準准計计]去|想要|想吃|想[買买]|[打預预]算|準備|准备|應該要|应该要|[關关][於于]|關鍵是|问题是|問題是|[還还]是那[個个]|他[說说]|[對对跟和]我[說说]|我[覺觉]得|提到|另一[個个]|剛剛[講說]|刚刚[讲说]|我諗住|仲有|我欲去|それで|だから|っていうか|けれど(?:も)?|それから|えっと|があるんだけど|と言うのは|というのは|그러니까|그리고|그래서|그런데|(?:^|\s)(?:and|so|or|but|because|if|when i|i was going to|i want to|i['’]?m trying to|i think that|the thing is|for example|what i mean is|et puis|parce que|mais|weil|aber|porque|pero|entonces))$/iu;
-  const reject=/^(?:算了[,， ]*)?(?:不用了|[別别]做了|取消(?:吧|[剛刚]才的(?:操作|指令)?)?|不要了|不用回答了|不用回[覆复]了|先不要|やめて|やっぱりいい|취소해|never mind|nevermind|cancel(?: that)?|forget it|don't do that)$/iu;
+  const reject=/^(?:算了[,， ]*)?(?:先不用(?:了|回答了?|回[覆复]了?)?|不用了|唔使[喇啦]|[別别]做了|取消(?:吧|[剛刚]才的(?:操作|指令)?)?|不要了|不用回答了|不用回[覆复]了|先不要|やめて|やっぱりいい|취소해|never mind|nevermind|cancel(?: that)?|forget it|don't do that)$/iu;
   const repair=/(?:[啊欸哎哦]?不[對对]|不是[，,、 ]|不是.{1,16}[，, ]是|更正|我(?:[剛刚]剛?|刚刚|方才|剛才)?[講讲說说][錯错]|[錯错]了[,， ]|[其應]實是|係唔係|いや[、,]|じゃなくて|違う|訂正|아니[ ,]|아니라|i meant|i mean[, ]|no,|actually,|sorry,? i meant)/iu;
   const someone=/^(?:(?:欸|喂|誒|诶|hey|hi|喔)[,，、 ]*)?(?:[爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒]([爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒])?|老師|老师|同學|同学|老闆|老板|阿姨|同事|小朋友|大家|mom|mum|mother|dad|daddy|papa|guys|siri|alexa|google|お母さん|お父さん|先生|엄마|아빠)(?:[，、,!\s]|我[等就馬马]|先|ちょっと)/iu;
   const self=/^(?:奇怪|咦|唉|糟糕|怪了|我的天)[,，\s]*(?:我[的]?.{1,14}(?:放[到在]?[哪那]|放[哪那]|在哪|跑[哪那]|怎麼又|忘[了哪那]|不見)|怎[麼么]又)|^我(?:的)?(?:手機|手机|鑰匙|钥匙|錢包|钱包).{0,6}(?:放[到在]?哪|跑哪|在哪).*(?:去[了啦]|去的|了呢)$|^where did i (?:put|leave) (?:my|the) |^(?:あれ|おかしい)[、 ]/iu;
@@ -513,7 +542,12 @@
     // a pause, shortens a personalized gap, or waits for its own result.
     const uncertain=p.patience&&kind==="complete"&&acousticEnd!=null&&acousticEnd<.2
       ?Math.min(1250,(910-1600*acousticEnd)*a):0;
-    const goal=Math.round(Math.max(uncertain,topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
+    // On the lightweight path a high-confidence unfinished ending can
+    // reserve one short beat. This is a total budget measured from the
+    // acoustic edge, not additional delay after transcription.
+    const beat=kind==="complete"&&!meta.continues&&p.semantic&&p.patience&&p.prosody&&p.nonverbal&&
+      meta.turnHint?.continuing===true?Math.min(740,480*a):0;
+    const goal=Math.round(Math.max(beat,uncertain,topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
     // A definitive endpoint or a recognizer's own final is useful evidence
     // but a previous chunk arriving mid-speech is never a hand-off.
     const wait=Math.round(clamp(goal-age,0,2200));

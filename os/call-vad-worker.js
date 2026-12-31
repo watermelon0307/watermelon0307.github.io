@@ -21,7 +21,7 @@ async function start() {
 // microphone may contribute. No audio, embeddings or logits leave this worker.
 // Each pair of bits is either zero (disabled), armed, or active. Arming
 // downloads model bytes only, never analyses audio.
-const YUE=2, PREVIEW=8;
+const YUE=2, PREVIEW=8, EDGE=32;
 let mode=0,turn=0;
 async function loadCue(name) {
   const response=await fetch(new URL(name,self.location.href),{
@@ -54,6 +54,41 @@ class Budget {
   }
 }
 
+// 21 kB ending cue. Shares the VAD spectrum and runs once at a
+// tentative pause. The worker can only suggest waiting, never speaking.
+// Training data and calibration: tools/call-vad/edge/README.md.
+let edge,opening=false,failed=false;
+async function prepareEdge(){
+  if(opening||failed||edge||!engine?.spectrum)return;
+  opening=true;
+  try{
+    const result=await loadCue("call-end.wasm");
+    if(mode&48)edge=result;
+  }catch{failed=true;}
+  finally{opening=false;}
+}
+function clearEdge(){
+  try{edge?.model.reset();}catch{failed=true;edge=null;}
+  if(!(mode&48))edge=null;
+  else prepareEdge();
+}
+function feedEdge(){
+  if(!edge)return;
+  try{
+    edge.input.set(edge.fft);
+    edge.model.feed();
+  }catch{failed=true;edge=null;}
+}
+function checkEdge(pause){
+  if(!edge||!(mode&EDGE))return;
+  try{
+    const logit=edge.model.predict();
+    // p(complete) <= 0.05. Abstain on intermediate values or failure.
+    if(Number.isFinite(logit)&&logit<=-2.944439)
+      postMessage({epoch,turn,pause,continuing:true});
+  }catch{failed=true;edge=null;}
+}
+
 // Transcript corroboration for a long, ambiguous Chinese phrase.
 let hint,source,target,loading=false,unavailable=false;
 let history=[],elapsed=0,silence=0;
@@ -77,7 +112,7 @@ function clearHint(next=0,id=0) {
   if(!(mode&3))hint=source=target=null;
   else if(!hint)prepareHint();
   yueBudget.reset();
-  clearPreview();
+  clearPreview();clearEdge();
 }
 function updateHint(score) {
   if(!hint||!(mode&YUE)||yueBudget.retryAt)return;
@@ -183,6 +218,7 @@ function feed(samples) {
     if(fill===512) {
       score=engine.score();
       if(!Number.isFinite(score)||score<0||score>1)throw Error();
+      if(mode&EDGE)feedEdge();
       if(mode&YUE)updateHint(score);
       if(mode&PREVIEW)updatePreview(score);
       // Three 32 ms windows can fit inside a short acknowledgement.
@@ -212,8 +248,9 @@ function bind(port) {
     if(port!==link)return;
     if(data.seq!==last+1){
       resetModel();fill=0;
-      if(mode&(YUE|PREVIEW)){
+      if(mode&(YUE|PREVIEW|EDGE)){
         clearHint(mode,turn);
+        if(mode&EDGE)postMessage({epoch,turn,continuing:false});
         if(mode&YUE)postMessage({epoch,turn,yue:false});
         if(mode&PREVIEW)postMessage({epoch,turn,preview:""});
       }
@@ -230,6 +267,10 @@ self.onmessage=({data})=>{
   }
   if(data.epoch!==epoch){data.port?.close();return;}
   if(Number.isInteger(data.mode)){clearHint(data.mode,data.turn);return;}
+  if(Number.isInteger(data.pause)){
+    if(data.turn===turn)checkEdge(data.pause);
+    return;
+  }
   if(data.port){bind(data.port);return;}
   if(link){detach();resetModel();fill=0;}
   const score=feed(data.audio);
