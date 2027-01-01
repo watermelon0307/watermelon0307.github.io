@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11077-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11078-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -789,7 +789,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68257,"31c8627913a22f7645f369f20e0cc4ae59db83ab17472de8a8b322773fefded2"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11077-recore";
+const STARTUP_VERSION = "2027-01-01-v11078-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -912,7 +912,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103583,"f392ad42dd1e5fd67a829519614ec7098a67feb2de06b6e60824070ed029e65f"];
+const ENTRY_DOCUMENT = ["index.html",103583,"b2852c45bec08e3715d42d17eac27ccb5857f027f41ea62786acac3f7cf20eda"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1173,7 +1173,7 @@ const PATCH_FILES = [
   ["yw-cores.js",33105,"ea6d00e35c0364d08970bba16b9e7b27366db880834c9cd7eb9dc989fa771f31"],
   ["yw-device-android.js",32029,"967d695dd69c9e5783ff24abe3069e3d3921eb8b229f09420e1d64263bf24d11"],
   ["yw-device-ios.js",29922,"afbb6bb543a7f5aa387635c1748836b6ce9b8f9b349c045c9b3ac4dfe42bf091"],
-  ["yw-device-iphone.js",42333,"40febc6d08988253aa0c0b1eaab172192e87b58da56cde0b7a0193008d5cec7e"],
+  ["yw-device-iphone.js",42586,"c9767c8386040b208a792d0097d32e631efac7f650cc1c2ff0d187e6f66bcb82"],
   ["yw-device-web.js",38741,"41c1753906d60cda1963ea0a466abd77df57cc02c126b46dea0c4347c6b5425b"],
   ["yw-device.js",65905,"c8bd8c6ad909cc341a2bb8fb41a9ba8321858f56115cf1b4ee8aa60f461da88c"],
   ["yw-events.js",16145,"db4c68f8560687fb9f2b276fc0078a3637ddcc13446e1d4c137121ba45754dfa"],

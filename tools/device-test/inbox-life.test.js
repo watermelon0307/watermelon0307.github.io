@@ -148,6 +148,27 @@ module.exports=async function(t) {
     t.ok(!(await read(two.signal)).ok,'外部參數不能取得內部通道');
     t.eq(f.count('/items'),2,'只有兩次有效讀取');
   }
+  t.section('觀察者可離開，共用的手動讀取照常完成');
+  for (const keep of [false,true]) {
+    const f=fixture({items:[item],stop:'/items'});
+    f.box.watching(true);
+    f.box.watching(true);
+    await f.held.promise;
+    const job=f.requested.find(r=>r.path==='/items');
+    f.box.watching(false);
+    t.ok(!job.signal.aborted,'第一人離開不影響仍開著的視窗');
+    const pending=keep && f.box.pull();
+    f.box.watching(false);
+    await flush();
+    t.eq(job.signal.aborted,!keep,'最後一人離開時只中斷背景讀取');
+    f.gate.resolve();await pending;await flush();
+    // Native share delivery has its own one-off boot read at four seconds.
+    // Allow that read and a full polling interval to elapse.
+    await f.advance(20000);
+    t.eq(f.pending,1,'裝置分享仍完成一次開場檢查');
+    t.eq([f.count('/items'),f.count('/items/ack'),f.count('/api/conversations/r/messages'),f.timers.size],
+      [1,+keep,+keep,0],'共用一次讀取，只有手動收件能繼續');
+  }
   t.section('伺服器狀態逾時後可復原');
   {
     const f=fixture({stop:''});

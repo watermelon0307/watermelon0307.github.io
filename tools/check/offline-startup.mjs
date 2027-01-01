@@ -20,6 +20,7 @@ const sound=['yw-voice-api.js','yw-stt.js','yw-audio.js'];
 const inbox=['os/wx.js','os/wx.css','os/wx-manage.js','os/friends.js'];
 const panel=['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'];
 const identitySheet='yowen-id.css';
+const identityClient='yowen-supabase.js';
 const outdated='os/fx.css';
 const stale=mode==='stale';
 const changed=stale?[outdated,panel[0]]:[];
@@ -144,10 +145,14 @@ export async function prepare(page,open,old,files){
       }
     }
     return out;
-  },{old,paths:[identitySheet,playback,...sound,...inbox,...city,pet,...viewers]});
-  for(const path of [playback,...sound,...inbox])assert.match(previous[path],/^[0-9a-f]{64}$/);
+  },{old,paths:[identitySheet,identityClient,playback,...sound,...inbox,...city,pet,...viewers]});
+  for(const path of [identityClient,playback,...sound,...inbox])assert.match(previous[path],/^[0-9a-f]{64}$/);
   const replaceIdentity=previous[identitySheet]!==files.hashes[identitySheet];
   if(stale)assert.ok(replaceIdentity);
+  // Compare with the bytes the old login screen actually cached.
+  // Identity CSS and the connection adapter can change independently.
+  assert.match(files.hashes[identityClient],/^[0-9a-f]{64}$/);
+  const replaceClient=previous[identityClient]!==files.hashes[identityClient];
   const replacePlayback=previous[playback]!==files.hashes[playback];
   const replaceInbox=inbox.filter(path=>previous[path]!==files.hashes[path]);
   // Reading from both of the old caches makes the expected list independent
@@ -164,7 +169,7 @@ export async function prepare(page,open,old,files){
     assert.ok(replaceSound.includes('yw-audio.js'));
   }
   if(mode==='inbox')assert.equal(replaceInbox.filter(path=>path.endsWith('.js')).length,3);
-  return {mode,cached,files:known.length,replaceIdentity,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
+  return {mode,cached,files:known.length,replaceIdentity,replaceClient,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
 }
 export function requests(log,files,before){
   // If the full topic library was used, yw-hans.js is a required request
@@ -176,6 +181,7 @@ export function requests(log,files,before){
   const wanted=panel.filter(path=>!before.cached.includes(path)||path===unavailable);
   if(topics)wanted.push('yw-hans.js');
   if(before.replaceIdentity)wanted.push(identitySheet);
+  if(before.replaceClient)wanted.push(identityClient);
   if(before.replacePet) wanted.push(pet);
   wanted.push(...before.replaceViewers);
   wanted.push(...before.replaceInbox,...before.replaceSound,...before.replaceCity);
@@ -192,7 +198,7 @@ export function requests(log,files,before){
       assert.match(files.hashes[hit.name],/^[a-f0-9]{64}$/,hit.name);
       assert.equal(hit.revalidated,'"'+files.hashes[hit.name]+'"',hit.name);
     }
-    else if(hit.name===identitySheet || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200,hit.name);
+    else if(hit.name===identitySheet || hit.name===identityClient || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200,hit.name);
     else assert.ok([200,304].includes(hit.status));
   }
   return hits;
@@ -239,6 +245,7 @@ export async function verify(chat,files,audit,online=false){
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceAPI?.builtinMap),'function');
   assert.equal(await chat.evaluate(()=>typeof window.top.YWSTT?.dictate),'function');
   const report=await audit(files.paths.map(path=>'/'+path));
+  assert.equal(report.hashes['/'+identityClient],files.hashes[identityClient]);
   assert.deepEqual(report.skipped,[]);
   assert.deepEqual(report.absent.slice().sort(),[...changed,...files.added].map(path=>'/'+path).sort());
   assert.equal(Object.keys(report.hashes).length,files.paths.length-changed.length-files.added.length);

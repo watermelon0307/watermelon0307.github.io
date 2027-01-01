@@ -402,20 +402,24 @@
     clearLater(S.timer);
     S.timer=0;
     if (!mayRead() || S.pulling) return;
+    var watchOnly=ms==null && !S.more;
     if (ms==null) {
       if (S.more) ms=1500;
       else if (S.watching) ms=15000;
       else return;
     }
-    S.timer=later(function () { S.timer=0; pullNow(); },ms);
+    S.timer=later(function () { S.timer=0; pullNow(watchOnly); },ms);
   }
-  function pullNow() {
+  function pullNow(watchOnly) {
     if (!mayRead()) return Promise.resolve(null);
-    if (S.pulling) return S.pulling;
+    if (S.pulling) {
+      if (S.read && !watchOnly) S.read.watchOnly=false;
+      return S.pulling;
+    }
     clearLater(S.timer);
     S.timer=0;
     var D=dev(), allowed=D.privacy.guard("inbox"), recipient=S.recipient, destination=lsGet(LS_TO,"");
-    var read=S.read={ctrl:W.AbortController ? new W.AbortController() : null};
+    var read=S.read={watchOnly:watchOnly, ctrl:W.AbortController ? new W.AbortController() : null};
     function current() { return !S.left && recipient===S.recipient && allowed() && destination===lsGet(LS_TO,""); }
     S.lastPull=now();
     S.more=false;
@@ -462,14 +466,17 @@
 
   W.YWInbox = Object.freeze({
     /** 現在拉一次（開機、回到前景、一起看頁每 15 秒） */
-    pull: pullNow,
+    pull: function () { return pullNow(false); },
     /** 一起看頁開著時接手：fn(items) → 回傳它處理掉的 id（剩下的照常用聊天交給 TA） */
     claim: function (fn) { S.claim = typeof fn === "function" ? fn : null; return function () { if (S.claim === fn) S.claim = null; }; },
     /** 多個觀察者共用一個排程。 */
     watching: function (on) {
       S.watching = Math.max(0, S.watching + (on ? 1 : -1));
-      if (on && S.watching===1) pullNow();
-      else if (!S.watching) schedule();
+      if (on && S.watching===1) pullNow(true);
+      else if (!S.watching) {
+        if (S.read && S.read.watchOnly) stopRead();
+        schedule();
+      }
     },
     /** 用聊天交給 TA（一起看頁不處理的東西也可以丟回來） */
     handoff: handoff,

@@ -65,7 +65,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.schedule.char` | [os/Home.dc.html#L2067](../os/Home.dc.html#L2067)、[os/char-plus.js#L166](../os/char-plus.js#L166) |
 | 儲存寫入 | `sessionStorage setItem warmth.shadow.char` | [os/char-plus.js#L155](../os/char-plus.js#L155)、[os/shadow.js#L34](../os/shadow.js#L34) |
 | 儲存寫入 | `sessionStorage setItem warmth.taphone.char` | [os/snoop-chat.js#L28](../os/snoop-chat.js#L28)、[os/ta-phone.js#L184](../os/ta-phone.js#L184) |
-| 儲存寫入 | `sessionStorage setItem warmth.watch.char` | [os/chat-plus.js#L422](../os/chat-plus.js#L422)、[os/watch.js#L1718](../os/watch.js#L1718) |
+| 儲存寫入 | `sessionStorage setItem warmth.watch.char` | [os/chat-plus.js#L422](../os/chat-plus.js#L422)、[os/watch.js#L1806](../os/watch.js#L1806) |
 | 儲存寫入 | `sessionStorage setItem yw.idn.rl` | [index.html#L396](../index.html#L396)、[yw-idn.js#L386](../yw-idn.js#L386) |
 
 ## 選單與手勢

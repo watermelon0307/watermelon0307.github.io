@@ -538,7 +538,7 @@
       '<div class="wt-feedwrap"><div class="wt-feed" id="wtfeed" aria-live="polite"></div>' +
       '<button type="button" class="wt-new" data-w="tobottom" id="wtnew" hidden>' + svg(IC.down) + esc(S.ch.name) + ' 說了新的一句</button></div>' +
       '<div class="wt-input">' + (src.kind === 'file' ? '<button type="button" class="wt-mini" data-w="shot" aria-label="截一張給 ' + esc(S.ch.name) + ' 看">' + svg(IC.cam) + '</button>' : '') +
-      (canMic() ? '<button type="button" class="wt-mini" data-w="mic" id="wtmic" aria-label="用說的">' + svg(IC.mic) + '</button>' : '') +
+      (canMic() ? '<button type="button" class="wt-mini" data-w="mic" id="wtmic" aria-pressed="false" aria-label="用說的">' + svg(IC.mic) + '</button>' : '') +
       '<input id="wtin" maxlength="300" placeholder="邊看邊聊…" autocomplete="off" enterkeyhint="send"><button type="button" class="wt-send" data-w="send" aria-label="送出">' + svg(IC.send) + '</button></div>';
     view.innerHTML = h;
     head();
@@ -553,7 +553,7 @@
     paintQ();
     saveHist({ url: src.url || '', title: R.title, auto: R.autoTitle ? 1 : 0, thumb: src.thumb || '', who: S.ch.name, at: now });
     action('watch_start', ctx({ note: R.note, demo: S.mock ? demoLine('start') : undefined }));
-    R.loop = setInterval(tick, 1000);
+    syncClock();
     paint();
   }
   function head() {
@@ -718,7 +718,7 @@
   // ---------- 進度與狀態 ----------
   function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
   function paint() {
-    var R = S.room; if (!R) return;
+    var R = S.room; if (!R || !watchVisible) return;
     var now = Date.now(), hint = R.hint && now < R.hint.until && R.playing ? R.hint.text : '';
     var st = R.ended ? (R.manual ? '看完了' : '播完了') : !R.everPlayed ? '還沒開始' : R.playing ? (hint || S.ch.name + ' 在看') : '暫停中';
     setText(document.getElementById('wtclock'), mmss(R.t));
@@ -799,13 +799,40 @@
     touch();
     paint();
   }
-  document.addEventListener('visibilitychange', function () {
-    var R = S.room; if (!R) return;
-    if (document.hidden) { R.hiddenAt = Date.now(); R.tHidden = R.t; }
-    else if (R.hiddenAt) { var g = Date.now() - R.hiddenAt, th = R.tHidden; R.hiddenAt = 0; R.tHidden = null; woke(g, th); }
-  });
+  // The system can cover this page without hiding the document. Let
+  // the clock advance from elapsed time, not a live one-second repaint.
+  var watchVisible=false, watchInbox=false;
+  function syncClock() {
+    var R=S.room;
+    if (!R) return;
+    if (!watchVisible) {
+      clearInterval(R.loop);
+      R.loop=0;
+      if (!R.hiddenAt) { R.hiddenAt=Date.now(); R.tHidden=R.t; }
+      return;
+    }
+    if (R.hiddenAt) {
+      var now=Date.now(), gone=now-R.hiddenAt, at=R.tHidden;
+      R.hiddenAt=0; R.tHidden=null;
+      if (R.manual && R.playing && R.extClock) {
+        R.t+=Math.max(0,now-R.extClock)/1000;
+        R.extClock=now;
+      }
+      R.prevT=-1;
+      R.lastTick=now;
+      woke(gone,at);
+      paint();
+    }
+    if (!R.loop) R.loop=setInterval(tick,1000);
+  }
+  function foreground(show) {
+    watchVisible=!!show;
+    if (!watchVisible) cancelMic();
+    syncClock();
+    syncInbox();
+  }
   function tick() {
-    var R = S.room; if (!R) return;
+    var R = S.room; if (!R || !watchVisible) return;
     var now = Date.now(), dt = now - (R.lastTick || now);
     R.lastTick = now;
     if (dt > 5000 && !document.hidden) woke(dt, null);         // 沒收到 visibilitychange（計時器被凍住）也接得住
@@ -861,7 +888,7 @@
   function userBusy() {
     var R = S.room; if (!R) return false;
     var now = Date.now(), inp = document.getElementById('wtin');
-    if (rec || sttStop) return true;                          // 正在用說的
+    if (dictating) return true;                          // 正在用說的
     if (R.composing || now - R.typedAt < 5000) return true;   // 正在打字
     if (inp && document.activeElement === inp && inp.value.trim() && now - R.typedAt < 30000) return true;   // 打到一半還沒送
     return false;
@@ -1169,6 +1196,7 @@
   }
   function sendFail(R) { return function (e) { if (S.room !== R) return; R.pending = false; showTyping(false); toast(e && e.message ? e.message : '沒有送出'); }; }
   function sendText() {
+    cancelMic();
     var R = S.room, inp = document.getElementById('wtin'); if (!R || !inp) return;
     var t = inp.value.trim(); if (!t) return;
     inp.value = ''; R.typedAt = 0;
@@ -1447,30 +1475,93 @@
     } catch (e) { toast('這部影片不允許截圖'); }
   }
   // 用說的
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, sttStop = null;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, dictating = null;
   function cloudStt() { try { var Y = TOP.YWSTT; return Y && Y.use && Y.use() ? Y : null; } catch (e) { return null; } }
   function canMic() { return !!SR || !!cloudStt(); }
-  function micOff() { var b = document.getElementById('wtmic'); if (b) b.classList.remove('rec'); rec = null; sttStop = null; if (S.room) S.room.typedAt = Date.now() - 3000; }
+  // Only the input, room and recording that started recognition own its
+  // result. An obsolete onend must never clear a later recording.
+  function releaseMic(job,abort) {
+    if (!job || job!==dictating) return;
+    dictating=null;
+    clearTimeout(job.timer);
+    job.input.removeEventListener('input',cancelMic);
+    job.input.removeEventListener('compositionstart',cancelMic);
+    job.input.placeholder=job.placeholder;
+    job.button.classList.remove('rec');
+    job.button.setAttribute('aria-pressed','false');
+    if (S.room===job.room) job.room.typedAt=Date.now()-3000;
+    if (!abort) return;
+    try {
+      if (job.browser) job.browser.abort();
+      if (job.cloud) {
+        if (job.cloud.abort) job.cloud.abort();
+        else job.cloud();
+      }
+    } catch (e) { /* late callbacks no longer own the input */ }
+  }
+  function cancelMic() { releaseMic(dictating,true); }
   function mic() {
-    var b = document.getElementById('wtmic'), inp = document.getElementById('wtin'); if (!b || !inp) return;
-    if (rec) { try { rec.stop(); } catch (e) { /* 略過 */ } return; }
-    if (sttStop) { try { sttStop(); } catch (e) { /* 略過 */ } micOff(); return; }
-    var Y = cloudStt();
-    if (Y) {
-      b.classList.add('rec');
-      try { sttStop = Y.listen(function (t) { micOff(); if (t && document.getElementById('wtin')) { document.getElementById('wtin').value = t; sendText(); } }, function () {}, false); }
-      catch (e) { micOff(); toast('這台裝置不能用語音輸入'); }
-      setTimeout(function () { if (sttStop) { try { sttStop(); } catch (e) { /* 略過 */ } micOff(); } }, 32000);
+    var button=document.getElementById('wtmic'), input=document.getElementById('wtin');
+    if (!button || !input || !watchVisible || !S.room || S.room.composing) return;
+    if (dictating) {
+      if (dictating.finishing) return;
+      dictating.finishing=true;
+      try {
+        if (dictating.browser) dictating.browser.stop();
+        else dictating.cloud();
+      } catch (e) { cancelMic(); }
       return;
     }
-    if (!SR) { toast('這台裝置不能用語音輸入'); return; }
+    var Y=cloudStt();
+    if (!Y && !SR) { toast('這台裝置不能用語音輸入'); return; }
+    var job=dictating={button:button,input:input,room:S.room,conv:S.conv,
+      draft:input.value,placeholder:input.placeholder};
+    function valid() {
+      return job===dictating && watchVisible && !document.hidden && job.room===S.room &&
+        job.conv===S.conv && W.isCurrentProfile?.()!==false &&
+        input===document.getElementById('wtin') && input.value===job.draft;
+    }
+    function finish(text) {
+      var current=valid();
+      releaseMic(job,false);
+      if (!current || !String(text||'').trim()) return;
+      // A nonempty draft belongs to its author. Append as editable text,
+      // without sending existing text along with a new transcription.
+      input.value=job.draft+(job.draft && !/\s$/.test(job.draft)?' ':'')+text;
+      if (!job.draft) sendText();
+      else job.room.typedAt=Date.now();
+    }
+    function end() { releaseMic(job,false); }
+    button.classList.add('rec');
+    button.setAttribute('aria-pressed','true');
+    input.addEventListener('input',cancelMic);
+    input.addEventListener('compositionstart',cancelMic);
+    job.timer=setTimeout(function () { releaseMic(job,true); },32000);
     try {
-      rec = new SR(); rec.lang = lsGet('yw_asr_lang', 'zh-TW'); rec.interimResults = true;
-      rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; var x = document.getElementById('wtin'); if (!x) return; x.value = t; if (e.results[e.results.length - 1].isFinal) sendText(); };
-      rec.onend = micOff;
-      rec.onerror = function (e) { if (e && (e.error === 'no-speech' || e.error === 'aborted')) return; toast(e && (e.error === 'not-allowed' || e.error === 'service-not-allowed') ? '麥克風沒有開放權限' : '沒有聽清楚，再試一次'); };
-      b.classList.add('rec'); rec.start();
-    } catch (e) { micOff(); toast('這台裝置不能用語音輸入'); }
+      if (Y) {
+        job.cloud=Y.listen(finish,function () {},false);
+        if (job.cloud?.idle) job.cloud.idle().then(end,end);
+        return;
+      }
+      var rec=job.browser=new SR();
+      rec.lang=lsGet('yw_asr_lang','zh-TW');
+      rec.interimResults=true;
+      rec.onresult=function (e) {
+        if (!valid() || !e.results?.length) return;
+        var text='';
+        for (var i=0;i<e.results.length;i++) text+=e.results[i][0].transcript;
+        if (e.results[e.results.length-1].isFinal) finish(text);
+        else if (!job.draft) input.placeholder=text||job.placeholder;
+      };
+      rec.onend=end;
+      rec.onerror=function (e) {
+        if (!valid()) return;
+        end();
+        if (e && (e.error==='no-speech' || e.error==='aborted')) return;
+        toast(e && (e.error==='not-allowed'||e.error==='service-not-allowed')?'麥克風沒有開放權限':'沒有聽清楚，再試一次');
+      };
+      rec.start();
+    } catch (e) { releaseMic(job,true); toast('這台裝置不能用語音輸入'); }
   }
 
   // ---------- 看完 ----------
@@ -1506,10 +1597,7 @@
     if (R.typoHold) clearTimeout(R.typoHold.tm);
     S.room = null;
     root.classList.remove('tall');
-    voStop();
-    if (rec) try { rec.abort(); } catch (e) { /* 略過 */ }
-    if (sttStop) try { sttStop(); } catch (e) { /* 略過 */ }
-    rec = null; sttStop = null;
+    stopVoice();
     if (R.src.blobUrl) try { URL.revokeObjectURL(R.src.blobUrl); } catch (e) { /* 略過 */ }
     (R.q || []).forEach(function (x) { if (x.blobUrl) try { URL.revokeObjectURL(x.blobUrl); } catch (e) { /* 略過 */ } });
     if (R.vttUrl) try { URL.revokeObjectURL(R.vttUrl); } catch (e) { /* 略過 */ }
@@ -1795,11 +1883,30 @@
     if (DEV.platform !== 'android-native' || !(R.extLive || document.visibilityState === 'hidden')) return;
     try { DEV.overlay.show({ text: String(t).slice(0, 140), name: S.ch.name, avatar: av(S.ch), ttlSec: 12 }); } catch (e) { /* 略過 */ }
   }
+  function syncInbox() {
+    var next=watchVisible && !extOffDone;
+    if (!IBX || next===watchInbox) return;
+    watchInbox=next;
+    // The shell owns consent, network recovery and the single shared
+    // polling deadline. Older cached shells only have pull().
+    if (IBX.watching) IBX.watching(next);
+    else {
+      clearInterval(extTimer);
+      if (next) {
+        IBX.pull();
+        extTimer=setInterval(function () { if (watchVisible) IBX.pull(); },15000);
+      }
+    }
+  }
   function extOn() {
+    if (!extOffDone) return;
+    extOffDone=false;
     nwCheck();
-    if (DEV && DEV.on) extUn.push(DEV.on('watch', onWatch));
-    // 一起看開著（例如 iPad 分割畫面）：每 15 秒收一次收件匣；計時器跟著這一頁，頁面不在了就自己停
-    if (IBX) { extUn.push(IBX.claim(extTake)); IBX.pull(); extTimer = setInterval(function () { if (document.visibilityState !== 'hidden') IBX.pull(); }, 15000); }
+    if (DEV && DEV.on) extUn.push(DEV.on('watch',onWatch));
+    // A link explicitly shared to this room should still go to the same
+    // room. Pausing scheduled reads must not redirect it to a recent chat.
+    if (IBX) extUn.push(IBX.claim(extTake));
+    syncInbox();
   }
   // App 版（Android 螢幕錄製、iPhone 螢幕廣播）：陪看時讓 TA 隔一陣子看一眼畫面。網頁版沒有這個按鈕（做不到）
   function nwCheck() {
@@ -1817,7 +1924,7 @@
       if (r && r.code === 'off') setTimeout(function () { try { W.go('Device.html'); } catch (e) { /* 略過 */ } }, 1600);
     });
   }
-  var extOffDone = false;
+  var extOffDone = true;
   function extOff() { if (extOffDone) return; extOffDone = true; clearInterval(extTimer); extUn.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); extUn = []; }
 
   // ---------- 啟動 ----------
@@ -1831,7 +1938,39 @@
     if (!c) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">還沒有角色。先到「角色搜尋」認識一位吧。</p></div>'; return; }
     setChar(c);
   });
-  window.addEventListener('pagehide', function () { if (S.room && S.room.extLive && DEV) { try { DEV.screen.watch.stop(); } catch (e) { /* 略過 */ } } unmark(S.room); stopRoom(); extOff(); });
+  function stopVoice() {
+    voStop();
+    cancelMic();
+  }
+  function fallbackVisibility() { foreground(!document.hidden && onTop()); }
+  if (W.onVisibility) W.onVisibility(foreground);
+  else {
+    document.addEventListener('visibilitychange',fallbackVisibility);
+    fallbackVisibility();
+  }
+  function leaveWatch(event) {
+    foreground(false);
+    if (S.room && S.room.extLive && DEV) {
+      try { DEV.screen.watch.stop(); } catch (e) { /* 略過 */ }
+      S.room.extLive=false;
+    }
+    unmark(S.room);
+    extOff();
+    if (event.persisted) {
+      // Keep the room and draft. Capture is never restarted on return.
+      stopVoice();
+      var player=document.getElementById('wtvid');
+      if (player && !player.paused) player.pause();
+    } else stopRoom();
+  }
+  window.addEventListener('pagehide',leaveWatch);
+  window.addEventListener('wos:discard',leaveWatch);
+  if (W.onOwnerChange) W.onOwnerChange(function () { leaveWatch({}); });
+  window.addEventListener('pageshow',function (event) {
+    if (!event.persisted || W.isCurrentProfile?.()===false) return;
+    if (!W.onVisibility) fallbackVisibility();
+    extOn();
+  });
   extOn();
   // 一起看的時候，TA 的回覆就在畫面上，不用再跳通知
   window.__wosViewingConv = function () { return S.room && S.conv ? S.conv.id : null; };
