@@ -278,7 +278,7 @@ await withLocalEdge(async lab=>{
     let sent=0;
     const turns=long?[[peer,question,/晨[霧雾]/u]]:[
       [owner,'阿澄，今天的紙我帶來啦。你平時怎麼叫我？',/文姐/],
-      [host,'阿澄，今天的社團活動要做什麼？',/[紙纸船摺折]/u],
+      [host,'阿澄，今天的社團活動要做什麼？',/[紙纸船]/u],
       [peer,'阿澄，這裡有兩個小文。你怎麼叫我？',/阿文/],
     ];
     for(const [i,[who,text,pattern]] of turns.entries()){
@@ -301,6 +301,8 @@ await withLocalEdge(async lab=>{
       if(response){
         ++sent;
         assert.notEqual(response.body,text);
+        assert.doesNotMatch(response.body,/[（(](?:群主|帶你來的人|其他成員|你自己|AI 角色|(?:成員|角色)\d+)[）)]/u);
+        assert.doesNotMatch(response.body,/[你妳您](?:平[時时常]|一直|通常)?(?:就|會|会|都)?(?:叫|喊|稱呼|称呼)我[「“"]?(?:阿文|文姐)/u);
         assert.doesNotMatch(response.body,/^(文姐|阿文)[，,]\s*(我)?叫你\1[。！!]/u);
         let from=0;
         for(const clause of response.body.split(/[，,！!。？?\n]/u).filter(Boolean)) {

@@ -69,7 +69,7 @@
     var acts = ORDER.filter(function (k) { return info.acts.indexOf(k) >= 0 && ok(k); });
     var pri = info.acts.filter(ok)[0] || '';
     var id = esc(o.id || '');
-    return '<div class="xe-card xe-' + esc(info.kind) + (o.busy ? ' xe-busy' : '') + '" data-mid="' + id + '" role="group" aria-label="' + esc('沒送出：' + info.title + (info.hint ? '。' + info.hint : '')) + '">' +
+    return '<div class="xe-card xe-' + esc(info.kind) + (o.busy ? ' xe-busy' : '') + '" data-mid="' + id + '" role="group" aria-label="' + esc((o.replyPending ? '角色未回覆：' : '沒送出：') + info.title + (info.hint ? '。' + info.hint : '')) + '">' +
       '<div class="xe-hd"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icon(info.kind) + '"/></svg><b>' + esc(info.title) + '</b></div>' +
       (info.hint ? '<p class="xe-hint">' + esc(info.hint) + '</p>' : '') +
       (info.detail ? '<button type="button" class="xe-more" data-xe="more" data-xid="' + id + '" aria-expanded="' + (o.open ? 'true' : 'false') + '"><span>' + (o.open ? billingText('less','收起') : billingText('more','詳細')) + '</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>' +

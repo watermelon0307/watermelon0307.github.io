@@ -1947,6 +1947,16 @@
   }
   // 頁內後端在組系統提示時呼叫：note(app, 角色, 對話, 最近的訊息)
   // 回傳要接在系統提示後面的一段文字（沒有就回空字串）。整段最多 2.8 秒，超過就算了，不拖慢回覆。
+  // The local SQL store is authoritative. Before opening a cold vector
+  // index, prove that neither allowed source type can have a match. Use
+  // the same strict time boundary as eligible(), without narrowing by
+  // soft deletes, seals or visibility here. Never cache a negative hit.
+  function emptyRecall(cid,conversation,oldest) {
+    if (CACHE[cid] || !conversation || !Number.isSafeInteger(oldest) || oldest<=0 || !stableDatabase()) return false;
+    return q1(`SELECT NOT EXISTS(SELECT 1 FROM memories WHERE character_id=?)
+      AND NOT EXISTS(SELECT 1 FROM messages WHERE conversation_id=? AND created_at<?)
+      AS empty_recall`,cid,conversation,oldest)?.empty_recall===1;
+  }
   function note(app, ch, conv, hist, opt) {
     opt = opt || {};
     try {
@@ -1985,6 +1995,9 @@
       var timer, expired = false;
       var work = kwP.then(function () {
         if (!sameAccount(app) || expired || revision(cid)!==rev) return [];
+        // Continue through the normal receipt, validation and selection
+        // path so a previous answer's evidence never survives a blank turn.
+        if (emptyRecall(cid,conv.id,oldest)) return [];
         return find(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, after:seal, conversation:conv.id, signal:controller?.signal, timeout: 2200, strict: true },known,canRead);
       }).then(function (hits) {
         // 已經在最近對話裡出現過的就不再塞

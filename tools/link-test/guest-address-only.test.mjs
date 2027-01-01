@@ -62,13 +62,37 @@ console.log('✓ Verified nickname, literal questions only, consented persona an
     const {sys,pr,address}=turn({...base,away,message})
     assert.equal(sys.split(target).length,2)
     assert.ok(!pr.includes(target))
-    assert.equal(pr.includes('現在輪到阿青說話'),away)
+    assert.ok(pr.includes('現在輪到阿青說話'))
+    assert.ok(pr.includes('不加人名標記或冒號'))
+    assert.ok(!pr.endsWith('阿青：'))
+    assert.equal(pr.split('阿文').length,2)
     for(const word of [message,base.nickname,base.book,base.persona,base.voices,'新同學','在場有未成年人'])
       assert.ok((sys+pr).includes(word),word)
     const verify=t=>clean(t,'阿青',new Set(['阿青','小文',target]),false,[],{...address,otherNames:['禾老師']})
     assert.equal(verify(target+'：阿文'),'')
     assert.equal(verify('阿青：阿文。'),'阿文。')
     assert.equal(verify('禾老師。'),'')
+    assert.equal(verify('阿青：小文，叫「阿文」。'),'')
+    assert.equal(verify('阿文。'),'阿文。')
   }
   assert.ok(turn({...base,focus:'新同學'}).pr.includes(target))
+
+  // Same question in the same room, now from the person who invited
+  // the character. A quoted reversal is still not an answer.
+  const inviter='小文（帶你來的人）'
+  const name='文姐'
+  const message='阿青，你平常怎麼叫我？'
+  const {sys,pr,address}=turn({...base,message,away:false,target:inviter,nickname:name,
+    focus:'這次的對象是「'+inviter+'」，邀請人。關係與稱呼"帶你入社的搭檔，叫「文姐」"。'})
+  assert.ok(sys.includes(inviter) && sys.includes('搭檔'))
+  assert.equal(pr.split(message).length,2)
+  assert.equal(pr.split(name).length,2)
+  assert.match(pr,/對方問的是自己的稱呼。只答這個稱呼一次/)
+  assert.match(pr,/不重複問題/)
+  assert.doesNotMatch(sys+pr,/阿文|新同學/)
+  assert.ok(!pr.endsWith('阿青：'))
+  const check=t=>clean(t,'阿青',new Set(['阿青','小文',inviter]),false,[],{...address,otherNames:['阿文']})
+  assert.equal(check('阿青：「文姐，你平常怎麼叫我？」'),'')
+  assert.equal(check('阿文。'),'')
+  assert.equal(check('文姐！'),'文姐！')
 }

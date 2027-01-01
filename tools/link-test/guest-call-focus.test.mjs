@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {runInNewContext} from 'node:vm'
 import {sharedDialogue} from './shared.mjs'
 
-const js=await readFile(new URL('../../index.app.js',import.meta.url),'utf8')
+const js=await readFile(new URL('../../os/link-dialogue.mjs',import.meta.url),'utf8')
 const start=js.indexOf('function ywGuestScene('),end=js.indexOf('// BEGIN shared room dialogue',start)
 assert(start>0&&end>start)
 const {ywGuestScene:scene,ywLinkHistory:pick}=runInNewContext(

@@ -354,9 +354,50 @@
     recover.style.cssText="display:block;width:100%;margin-top:10px";
     box.appendChild(recover);
   }
+  // Read only fixed stage identifiers. A previous exception may be
+  // unrelated to this startup and must not be displayed on the cover.
+  let delayedStage=null, startupObserver=null;
+  const startupReason=Object.freeze({
+    styles:"正在載入介面樣式", scripts:"正在載入主程式", lock:"正在等候本機存檔鎖",
+    save:"正在讀取本機存檔", engine:"正在啟動本機資料庫引擎", library:"正在讀取角色庫",
+    app:"正在啟動主程式", recall:"正在檢查記憶元件", account:"正在確認登入狀態",
+    desktop:"主畫面還在載入"
+  });
+  function startupStatus(){
+    const boot=document.getElementById("boot");
+    const failed=!!missingAuth||boot?.dataset.startupFailed==="yes";
+    let stage=boot?.dataset.startupStage;
+    if(missingAuth)stage="account";
+    else if(!failed && wins[0]?.ready)stage="ready";
+    else if(!failed && window.wosStylesReady)stage="styles";
+    else if(!failed && (booted || !boot && window.__yuwenLocal?.ok))stage="desktop";
+    else if(!failed && document.querySelector(".yid-gate"))stage="account";
+    else if(!Object.prototype.hasOwnProperty.call(startupReason,stage))stage="scripts";
+    return {stage,delayed:delayedStage,failed};
+  }
+  function stopStartupWatch(){
+    startupObserver?.disconnect();
+    startupObserver=null;
+  }
+  function updateStartupHint(){
+    const hint=document.querySelector("#wos-stuck .s");
+    const state=startupStatus();
+    if(!hint || state.failed || state.stage==="ready"){stopStartupWatch();return;}
+    const seconds=Math.max(0,Math.round((Date.now()-BOOT_T0)/1000));
+    hint.textContent=startupReason[state.stage]+"（已等候 "+seconds+" 秒）。若一直沒有進展，可以重新整理。";
+  }
+  function watchStartup(){
+    const el=document.getElementById("boot");
+    if(el&&window.MutationObserver){
+      startupObserver=new MutationObserver(updateStartupHint);
+      startupObserver.observe(el,{attributes:true,attributeFilter:["data-startup-stage"]});
+    }
+    window.wosStylesReady?.then?.(updateStartupHint,stopStartupWatch);
+  }
   function showStartupIssue(){
     const text=startupIssue();
     if(!text)return;
+    stopStartupWatch();
     clearTimeout(stuckT);
     const current=document.getElementById("wos-stuck");
     if(!current){stuck();return;}
@@ -373,24 +414,18 @@
     const homeLate = booted && !!wins[0];   // 遮罩的保險（9 秒）已經拿掉了，但主畫面其實沒畫出來
     if (!html.classList.contains("wos-boot") && !splash && !homeLate) return;
     if (document.getElementById("wos-stuck") || document.getElementById("ywlock") || !document.body) return;   // ywlock：另一個分頁開著（yw-lock.js 自己會說明）
-    let why = "還在準備畫面";
-    try {
-      const stage=document.getElementById("boot")?.dataset.startupStage;
-      if (!booted) why = stage==="engine"?"正在啟動本機資料庫引擎":stage==="save"?"正在讀取本機存檔":
-        stage==="app"||window.YWVecMemApp||document.getElementById("root")?.children.length?"餘溫的主程式還在啟動":"餘溫的主程式還沒開始執行";
-      else if (!(wins[0] && wins[0].ready)) why = "主畫面還在載入";
-    } catch { /* 略過 */ }
-    let err = "";
-    try { const l = JSON.parse(sessionStorage.getItem("warmth.diag.errors") || "[]"); const e = l[l.length - 1]; if (e && e.m) err = String(e.m).slice(0, 140); } catch { /* 略過 */ }
+    const state=startupStatus();
+    if (!state.failed && !document.hidden && !delayedStage) delayedStage=state.stage;
     const box = document.createElement("div");
     box.id = "wos-stuck";
     box.setAttribute("role", "alert");
     const p1 = document.createElement("p"); p1.className = "t"; p1.textContent = "載入得比平常久";
-    const p2 = document.createElement("p"); p2.className = "s"; p2.textContent = why + "（已經 " + Math.round((Date.now() - BOOT_T0) / 1000) + " 秒）。網路慢時會這樣；一直沒好的話，試試下面兩個按鈕。";
+    const p2 = document.createElement("p"); p2.className = "s";
+    p2.setAttribute("aria-live","polite");
     const issue=startupIssue();
     if(issue){p1.textContent="餘溫未能啟動";p2.textContent=issue;}
     box.append(p1, p2);
-    if (err&&!issue) { const p3 = document.createElement("p"); p3.className = "e"; p3.textContent = "最近的錯誤：" + err; box.appendChild(p3); }
+
     const row = document.createElement("div"); row.className = "r";
     const b1 = document.createElement("button"); b1.type = "button"; b1.className = "go"; b1.textContent = "重新整理";
     b1.addEventListener("click", () => location.reload());
@@ -398,8 +433,9 @@
     b2.addEventListener("click", () => { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } location.reload(); });
     row.append(b2, b1);
     box.appendChild(row);
-    if (issue) attachStartupRecovery(box);
     document.body.appendChild(box);
+    if (issue) attachStartupRecovery(box);
+    else { updateStartupHint(); watchStartup(); }
   }
 
   // ---------- 第一次用：登入、把 AI 的 API 設好之後，回到主畫面時跳出「角色創建」入口 ----------
@@ -1998,6 +2034,7 @@
     checkCrumb(w);
     if (w === wins[0]) {
       clearTimeout(stuckT); stuckT = 0;
+      stopStartupWatch();
       const st = document.getElementById("wos-stuck");
       if (st) st.remove();
       // An expired load timer is not a usable desktop. Only start the
@@ -5175,6 +5212,7 @@
     if (intro) { try { intro.click(); } catch { /* 略過 */ } }
     if (!appReady()) { waitForApp(250); return; }
     booted = true;
+    if (startupObserver) updateStartupHint();
     build();
     IDN.boot();   // 多重身分：對一次身分清單；新身分第一次打開時把身分資料帶進「關於你」
     if (!(await onboarded())) {
@@ -6264,6 +6302,7 @@
     get liveWallActive() { return html.classList.contains("wos-livewall"); },
     /** 主畫面載好了沒（公告等它好了才跳） */
     get homeReady() { return !!(wins[0] && wins[0].ready); },
+    get startupStatus() { return startupStatus(); },
     get automaticLaunch() { return autoTransition(); },
     get needsLaunchRect() { return topW()===wins[0] && (autoTransition() || transMode()==="classic") && !reduced() && !lightMotion(); },
     setLiveWall(on) {

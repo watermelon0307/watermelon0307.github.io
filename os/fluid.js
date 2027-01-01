@@ -394,6 +394,9 @@
     if (visit.enabled) out.vitals=visit;
     const phases=startup(samples.get('home')?.[0]);
     if (phases) out.startup=phases;
+    const delay=window.WarmthOS?.startupStatus?.delayed;
+    if (['scripts','styles','lock','save','engine','library','app','recall','account','desktop'].includes(delay))
+      out.startupDelay=delay;
     const values=new Map(samples);
     if (interactions.length) values.set('interaction',interactions.map(row=>row.value));
     out.recent=recent.map(row=>({...row})).reverse();

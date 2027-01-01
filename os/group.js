@@ -153,7 +153,7 @@
       api(indexPath,opts),
       full && api('/api/characters?view=group',opts),
       full && api('/api/providers',opts).catch(()=>null),
-      labelsReady
+      readTurns(signal)
     ]);
     if (!Array.isArray(groups) || full && !Array.isArray(profiles)) throw Error('群組資料不完整');
     return {groups,profiles,provider};
@@ -437,7 +437,24 @@
   let mentionRoster;
   // Start in parallel with the room data. Do not paint a cold thread with
   // two identical names while WebKit is still importing the label logic.
-  const labelsReady=import('./group-turns.mjs').then(({roster})=>{mentionRoster=roster;}).catch(()=>{});
+  let turnsAttempt=0,localTurns;
+  // A previous desktop may still host this window during a PWA update.
+  function legacyTurns() {
+    return localTurns ||= import('./group-turns.mjs'+(turnsAttempt++?'#retry-'+turnsAttempt:''))
+      .then(tools=>{
+        if(['roster','sharedHistory'].some(key=>typeof tools?.[key]!=='function'))throw Error('群組元件未載入');
+        return tools;
+      }).catch(error=>{localTurns=null;throw error;});
+  }
+  async function readTurns(signal) {
+    let shared;
+    try { shared=window.top.WarmthGroupCode; } catch {}
+    const tools=shared?.turns ? await shared.turns(signal) :
+      await legacyTurns();
+    if(signal?.aborted||typeof tools?.roster!=='function')throw Error('群組成員稱呼未載入');
+    mentionRoster=tools.roster;
+    return tools;
+  }
   const labelCache=new WeakMap();
   function memberLabels(g){
     if(!mentionRoster||!g)return;
@@ -780,7 +797,7 @@
     if (m.kind === 'system' || m.sender === 'system') {
       // AI 回覆沒送出：錯誤卡（chat-err.js）—— 原因、怎麼辦、詳細、重試／去設定
       var xe = window.YWChatErr ? YWChatErr.of(m) : null;
-      if (xe) return head + '<div class="g-errw">' + YWChatErr.html(xe, { id: m.id, retry: errCanRetry(m), busy: !!ERR.busy[m.id], open: !!ERR.open[m.id] }) + '</div>';
+      if (xe) return head + '<div class="g-errw">' + YWChatErr.html(xe, { id: m.id, replyPending: m.meta?.groupRetry?.needsCode, retry: errCanRetry(m), busy: !!ERR.busy[m.id], open: !!ERR.open[m.id] }) + '</div>';
       if (meta.groupCall && window.YWGroupCall) return head + YWGroupCall.card(m, g.id);   // 群通話結束的卡（group-call-card.js）
       return head + '<div class="' + sys + '"><span>' + esc(m.content) + '</span></div>';
     }
@@ -1016,12 +1033,12 @@
     if (errCanRetry(m)) a('retry', '重試', 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7');
     if (x.acts.indexOf('settings') >= 0 || x.acts.indexOf('chat') >= 0) a('settings', '去 AI 設定', 'M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4');
     if (real) a('del', '刪除', 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13', 'bad');
-    var html = '<div class="g-peek"><b>沒送出</b><p>' + esc(x.title) + (x.hint ? '<br><small>' + esc(x.hint) + '</small>' : '') + '</p></div><div class="g-acts">' + acts.join('') + '</div>';
+    var html = '<div class="g-peek"><b>' + (m.meta?.groupRetry?.needsCode ? '角色未回覆' : '沒送出') + '</b><p>' + esc(x.title) + (x.hint ? '<br><small>' + esc(x.hint) + '</small>' : '') + '</p></div><div class="g-acts">' + acts.join('') + '</div>';
     sheet(html, '錯誤訊息選單', function (k) {
       if (k === 'copy') { closeSheet(); copy(YWChatErr.plain(x)); return; }
       if (k === 'retry' || k === 'settings') { closeSheet(); errAct(k, m); return; }
       if (k === 'del') {
-        sheet(sheetHead('刪除這則提示？', '只會刪掉這一則沒送出的提示') + '<div class="g-sbody"><div class="g-row2"><button type="button" class="g-btn" data-sx="close" data-first>取消</button><button type="button" class="g-btn bad" data-sx="ok">刪除</button></div></div>', '刪除', function (kk) {
+        sheet(sheetHead('刪除這則提示？', '只會刪掉這一則提示，保留原本的訊息') + '<div class="g-sbody"><div class="g-row2"><button type="button" class="g-btn" data-sx="close" data-first>取消</button><button type="button" class="g-btn bad" data-sx="ok">刪除</button></div></div>', '刪除', function (kk) {
           if (kk !== 'ok') return; closeSheet();
           api('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }).then(function () { S.msgs = S.msgs.filter(function (y) { return y.id !== m.id; }); repaintMsgs(); toast('已刪除'); }, function (e) { toast(e.message); });
         });
@@ -2112,7 +2129,7 @@
     $: $, $$: $$, esc: esc, api: api, toast: toast, ico: ico, av: av, gIcon: gIcon, st: st, theme: ownTheme, tint: theme, lookPick: lookPick, owns: g => !follows(g), typeOf: typeOf, groupNo: groupNo,
     nameOf: nameOf, realName: realName, render: render, bar: bar, backBtn: backBtn, sw: sw, sheet: sheet, closeSheet: closeSheet, sheetHead: sheetHead,
     onSheetDismiss:cleanup=>{ dismissLookup=cleanup; },
-    groupTurns:()=>import('./group-turns.mjs'), editTies:()=>editTies(false), saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, findRow: findRow, repaintMsgs: repaintMsgs,
+    groupTurns:()=>readTurns(), editTies:()=>editTies(false), saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, findRow: findRow, repaintMsgs: repaintMsgs,
     docHost: docHost, sendFiles: sendFiles, uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, editDraft: editDraft, refreshDraft: function () { autosize($('#gdraft')); }, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
   });
 
@@ -2230,8 +2247,8 @@
     closeSheet();
     $('#gview').textContent=startLabel('owner');
   });
-  loadAll().then(function () {
-    if(S.view==='retired')return;
+  function enterGroups() {
+    if(S.view==='retired'||!W.isCurrentProfile())return;
     var want = null; try { want = sessionStorage.getItem('warmth.group.open'); sessionStorage.removeItem('warmth.group.open'); } catch (e) { want = null; }
     var pre = null; try { pre = sessionStorage.getItem('warmth.group.new'); sessionStorage.removeItem('warmth.group.new'); } catch (e) { pre = null; }
     const token=W.findIntent?.take();
@@ -2244,5 +2261,18 @@
     else if (want && S.groups.some(function (g) { return g.id === want; })) openGroup(want);
     else if (pre && S.byId[pre]?.available) { cd = newDraft(); cd.members = [pre]; S.view = 'create'; render(); }
     else render();
-  }, function () { $('#gview').innerHTML = '<p class="g-empty" style="margin-top:120px">讀不到群組資料</p>'; });
+  }
+  function groupLoadFailed() {
+    if (S.view==='retired'||!W.isCurrentProfile()) return;
+    const host=$('#gview');
+    host.innerHTML='<div class="g-card g-empty" role="alert"><p>讀不到群組資料，請確認連線後再試。</p><button type="button" class="g-btn p" data-room-reload>重新載入</button></div>';
+    const retry=host.querySelector('[data-room-reload]');
+    retry.onclick=function () {
+      if(retry.disabled||S.view==='retired'||!W.isCurrentProfile())return;
+      retry.disabled=true;
+      retry.textContent='載入中…';
+      loadAll().then(enterGroups,groupLoadFailed);
+    };
+  }
+  loadAll().then(enterGroups,groupLoadFailed);
 })();

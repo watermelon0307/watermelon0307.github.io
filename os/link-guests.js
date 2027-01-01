@@ -512,7 +512,9 @@
       P.t = setTimeout(function () { ready(R, P); },Math.max(pace,R.at+(P.stamp?6000:BOT_GAP)-now,0));
     }, function (e) {
       if (R.job !== job || R.reader !== reader) return;
-      if (active(R) && e && /找不到這個角色|拉黑/.test(e.message || '')) note(R, 'err', g.name + ' 沒辦法回話：' + e.message);
+      if (active(R) && e?.code==='guest_dialogue') note(R,'err','群聊角色元件暫時無法載入，請檢查連線後重試。');
+      else if (active(R) && e?.code==='guest_book') note(R,'err','讀不到這份群世界書，請重新載入並核對內容。');
+      else if (active(R) && e && /找不到這個角色|拉黑/.test(e.message || '')) note(R, 'err', g.name + ' 沒辦法回話：' + e.message);
       finish(R, job);
     });
   }
@@ -771,7 +773,11 @@
     return window.fetch(path, { method: 'POST', signal: signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (res) {
       return res.text().then(function (s) {
         var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
-        if (!res.ok) throw new Error((j && j.error) || ('HTTP ' + res.status));
+        if (!res.ok) {
+          const error=new Error((j && j.error) || ('HTTP ' + res.status));
+          if ((res.status===503 && j?.code==='guest_dialogue') || (res.status===409 && j?.code==='guest_book')) error.code=j.code;
+          throw error;
+        }
         return j;
       });
     });

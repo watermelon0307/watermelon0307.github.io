@@ -864,6 +864,8 @@ async function checkChat(expected) {
         }
         const mod=await import(new URL(file,location.href).href);
         if(file==='os/douyin-player.mjs')return typeof mod.createPlayer==='function';
+        if(file==='os/link-dialogue.mjs')return ['ywGuestScene','ywLinkNickname','ywLinkHistory','ywLinkTurn','ywLinkText']
+          .every(key=>typeof mod[key]==='function');
         if(file==='os/models/anthropic.mjs')return typeof mod.Anthropic==='function';
         return typeof mod.create==='function' && typeof mod.inputs==='string';
       })),classicFiles);
@@ -1880,6 +1882,16 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('社群操作程式未下載完成，保留原本聊天與可用版本');
+  }
+  if(classicFiles.includes('os/link-dialogue.mjs') &&
+      !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/link-dialogue.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='os/link-dialogue.mjs';
+    assert.equal(await update(),'redundant','missing group reply helpers must keep the prior build');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('群聊角色元件未下載完成，保留原本聊天與可用版本');
   }
   if(classicFiles.includes('yw-angel-activity.mjs') &&
       !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-angel-activity.mjs"')){

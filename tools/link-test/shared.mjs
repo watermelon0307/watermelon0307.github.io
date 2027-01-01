@@ -6,7 +6,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const source = new URL('../../supabase/functions/llm/index.ts', import.meta.url);
-const shell = new URL('../../index.app.js', import.meta.url);
+const shell = new URL('../../os/link-dialogue.mjs', import.meta.url);
 const region = /\/\/ BEGIN shared room dialogue\n[\s\S]*?\/\/ END shared room dialogue/g;
 function extract(text) {
   const blocks = text.match(region);

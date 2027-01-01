@@ -20,6 +20,12 @@ window.WarmthI18n.extend({
     'fluid.note': {'zh-Hant': '實際幀率取決於螢幕與場景上限。變更即時儲存。', 'zh-Hans': '实际帧率受屏幕与场景限制。更改自动保存。', 'ja': 'フレームレートは画面とシーンに依存します。変更は自動保存されます。', 'ko': '화면과 장면에 따라 실제 속도가 다릅니다. 자동 저장됩니다.', 'en': 'Display and scene limits apply. Changes save automatically.'},
     'fluid.failed': {'zh-Hant': '無法儲存，請檢查可用空間或瀏覽器權限', 'zh-Hans': '无法保存，请检查可用空间或浏览器权限', 'ja': '空き容量とブラウザの権限を確認してください', 'ko': '저장 공간과 브라우저 권한을 확인하세요', 'en': 'Could not save. Check storage and browser permissions.'},
     'fluid.close': {'zh-Hant': '關閉', 'zh-Hans': '关闭', 'ja': '閉じる', 'ko': '닫기', 'en': 'Close'},
+    'fluid.start.delay': {"zh-Hant":"首次延遲時的階段","zh-Hans":"首次延迟时的阶段","ja":"最初に遅れた段階","ko":"처음 지연된 단계","en":"Stage at first delay"},
+    'fluid.start.styles': {"zh-Hant":"介面樣式","zh-Hans":"界面样式","ja":"画面のスタイル","ko":"화면 스타일","en":"Interface styles"},
+    'fluid.start.engine': {"zh-Hant":"資料庫引擎","zh-Hans":"数据库引擎","ja":"データベースエンジン","ko":"데이터베이스 엔진","en":"Database engine"},
+    'fluid.start.library': {"zh-Hant":"角色庫","zh-Hans":"角色库","ja":"キャラクターライブラリ","ko":"캐릭터 라이브러리","en":"Character library"},
+    'fluid.start.recall': {"zh-Hant":"記憶元件檢查","zh-Hans":"记忆组件检查","ja":"メモリー機能の確認","ko":"메모리 기능 확인","en":"Memory component check"},
+    'fluid.start.account': {"zh-Hant":"登入確認","zh-Hans":"登录确认","ja":"ログイン確認","ko":"로그인 확인","en":"Sign-in check"},
     'fluid.start.startTimes': {'zh-Hant':"本次啟動耗時",'zh-Hans':"本次启动耗时",'ja':"今回の起動時間",'ko':"이번 시작 시간",'en':"This startup"},
     'fluid.start.startHelp': {'zh-Hant':"從開啟頁面到首頁就緒。引擎和角色庫會與存檔並行載入，只列出讀檔後仍需等待的時間。",'zh-Hans':"从打开页面到首页就绪。引擎和角色库会与存档并行加载，只列出读档后仍需等待的时间。",'ja':"ページを開いてからホームの準備が整うまで。エンジンとキャラの読込は並行するため、セーブ読込後に残った待ち時間だけを示します。",'ko':"페이지를 열고 홈이 준비되기까지 걸린 시간입니다. 엔진과 캐릭터는 저장 데이터와 동시에 불러오므로 데이터가 준비된 뒤 남은 대기 시간만 표시합니다.",'en':"From navigation to Home ready. The engine and roles load in parallel with the save. Only the wait remaining after the save is counted."},
     'fluid.start.scripts': {'zh-Hant':"頁面載入至程式啟動",'zh-Hans':"页面加载至程序启动",'ja':"ページ読込〜アプリ起動",'ko':"페이지 로드 후 앱 시작까지",'en':"Page load to app start"},
@@ -398,10 +404,14 @@ export function openPanel() {
         ${data['reply-recall-read'] ? `<p>${t('reply-recall-help')}</p>` : ''}
         <table><thead><tr><th scope="col">ms</th><th scope="col">n</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table>`;
-      if (data.startup) {
+      if (data.startup || data.startupDelay) {
         const node=section(t('start.startTimes'),t('start.startHelp'));
         node.classList.add('wf-start');
-        for (const stage of ['scripts','lock','read','dependencies','initialize','desktop'])
+        if (data.startupDelay) {
+          const key=data.startupDelay==='save'?'read':data.startupDelay==='app'?'initialize':data.startupDelay;
+          pair(node,t('start.delay'),t('start.'+key));
+        }
+        if (data.startup) for (const stage of ['scripts','lock','read','dependencies','initialize','desktop'])
           pair(node,t('start.'+stage),ms(data.startup[stage]));
       }
       showVitals(data.vitals);

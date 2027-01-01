@@ -3,19 +3,18 @@
 import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 const vaporSize=statSync('os/opening/vapor.mjs').size;
-import {localBrowser} from '../check/browser-fixture.mjs';
-const requests=[],errors=[],outbound=[];
+import {localBrowser,waitForPageState} from '../check/browser-fixture.mjs';
+const requests=[],errors=[],outbound=[],faces=new Set();
 let blocked=false,stale=false;
 // WebKit's automation offline switch fails before FetchEvent dispatch,
-// including for an in-memory service worker. Close the socket instead.
+// including for an in-memory service worker. Stop the origin until reconnect.
 const failure=process.env.ENTRY_OUTAGE||(process.env.CHECK_WEBKIT==='1'?'disconnect':'offline');
 assert.ok(['offline','disconnect','503'].includes(failure));
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{
   serviceWorkers:'allow',persistentWebKit:true,
   serve(req,res,path){
     if(blocked){
-      if(failure==='disconnect')req.socket.destroy();
-      else {res.writeHead(503);res.end();}
+      res.writeHead(503);res.end();
       return true;
     }
     if(path==='entry-fixture.html'){
@@ -23,6 +22,7 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{
       res.end('<!doctype html><title>Opening cache fixture</title>');return true;
     }
     if(path.startsWith('os/opening/'))requests.push(path);
+    if(path.startsWith('os/fonts/') && path.endsWith('.woff2'))faces.add(path);
     if(stale && path==='os/opening/vapor.mjs'){
       if(stale==='incomplete'){
         // Headers were received, but the rest of the body never arrives.
@@ -61,13 +61,15 @@ async function inspect(theme,fallback){
   assert.deepEqual(r,{theme:fallback?'abyss':theme,alternative:fallback?theme:'',stored:theme,gate:'gate',online:!blocked||failure!=='offline'});
 }
 async function load(theme,fallback=false){
-  await page.evaluate(t=>{
+  const persisted=await page.evaluate(t=>{
     sessionStorage.removeItem('warmth.intro.session');
     localStorage.setItem('warmth.intro.v3','1');
     localStorage.setItem('warmth.intro.settings',JSON.stringify({
       v:3,theme:t,intro:'full',quality:'low',sound:false,reduce:false
     }));
+    return JSON.parse(localStorage.getItem('warmth.intro.settings')).theme;
   },theme);
+  assert.equal(persisted,theme);
   const response=await page.goto(base+'/os/Abyss.html',{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200);
   assert.ok(response.fromServiceWorker());
@@ -98,7 +100,7 @@ try{
     assert.equal(await page.evaluate(async k=>!!(await caches.match(k)),key),false);
     stale=false;
     await load('vapor');
-    await page.waitForFunction(async k=>(await caches.match(k))?.ok,key);
+    await waitForPageState(page,async k=>(await caches.match(k))?.ok,key);
     stale=true;
     const kept=await page.evaluate(async k=>{
       const old=await caches.match(k);
@@ -111,10 +113,33 @@ try{
     console.log('version mismatch rejected, recovered online and retained the matching cached module');
   }
   await load('gothic');
-  await page.waitForFunction(async files=>(await Promise.all(files.map(path=>caches.match('/'+path)))).every(r=>r?.ok),
-    [scene,tools,'os/Abyss.html','os/abyss-bridge.js','os/abyss-scene.js']);
+  // The opening is interactive before its CSS faces finish loading. A
+  // warm-cache outage must follow the first paint and the corresponding
+  // cache commits, without preloading fonts the visitor never used.
+  await page.evaluate(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    await document.fonts.ready;
+  });
+  assert.ok(faces.size,'opening fonts were requested');
+  // A Promise can satisfy waitForFunction before CacheStorage has
+  // committed the new scene. Wait for the actual response bodies.
+  await waitForPageState(page,async files=>(await Promise.all(files.map(async path=>{
+    const copy=await caches.match('/'+path);
+    return copy?.ok && (await copy.arrayBuffer()).byteLength>0;
+  }))).every(Boolean),
+    [scene,tools,'os/Abyss.html','os/abyss-bridge.js','os/abyss-scene.js',...faces]);
   assert.deepEqual([...new Set(requests)].sort(),[scene,tools]);
+  // Use the same outage as the other WebKit cold-open checks. Repeated
+  // mid-request socket resets can also reset WebKit's storage session,
+  // invalidating the very preference and cache we want to observe.
+  const port=srv.address().port;
   blocked=true;
+  if(failure==='disconnect'){
+    await new Promise(resolve=>{
+      srv.close(resolve);
+      srv.closeAllConnections();
+    });
+  }
   if(failure==='offline'){
     await context.setOffline(true);
     await page.waitForFunction(()=>!navigator.onLine);
@@ -135,6 +160,15 @@ try{
     return {theme,intro,sound};
   }),{theme:'christmas',intro:'short',sound:false});
   blocked=false;
+  if(failure==='disconnect'){
+    await new Promise((resolve,reject)=>{
+      srv.once('error',reject);
+      srv.listen(port,'127.0.0.1',()=>{
+        srv.off('error',reject);
+        resolve();
+      });
+    });
+  }
   if(failure==='offline'){
     await context.setOffline(false);
     await page.waitForFunction(()=>navigator.onLine);

@@ -28,7 +28,7 @@ for(const display of [false,true])for(const change of display?displayChanges:cam
     },
     localStorage:{getItem:()=>{if(!share && change==='storage')throw Error('storage unavailable');return share?null:'off';}},
     Cc:()=>new Promise(resolve=>{resume=resolve;}),AJ:Error,
-    zA:()=>character,ot:()=>({}),Zl:none,mr:()=>[],dc:none,ywCallFeedback:none,ywTone:{add:none},
+    zA:()=>character,ywTurnUser:()=>({}),Zl:none,mr:()=>[],dc:none,ywCallFeedback:none,ywTone:{add:none},
     GtA:none,ywToneOk:none,oi:none,Lg:none,fAA:none,st:()=>({}),ywMainRow:none,ywRecallRows:()=>[],
     ywResident:()=>({ids:new Set()}),SJ:[],y$:none,Gm:none,ywMP:()=>({}),ywRecallTop:0,
     QJ:none,CiA:none,ywChCall:none,ywCallRules:none,ywNL:{code:none,alt:none},ywCallClean:x=>x

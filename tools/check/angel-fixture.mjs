@@ -16,7 +16,19 @@ export async function withAngel(run,viewport,prepare,browserOptions) {
         'warmth.create.auto':'off','warmth.ost':'{"on":false}',yowen_session:JSON.stringify({id:'u_angel',login:'local',nick:'測試'})})) localStorage.setItem(k,v);
     });
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>window.__yuwenLocal && window.YWAngel && window.WarmthOS?.homeReady,null,{timeout:45000});
+    try {
+      await page.waitForFunction(()=>window.__yuwenLocal && window.YWAngel && window.WarmthOS?.homeReady,null,{timeout:45000});
+    } catch(error) {
+      // Never log page text, request paths, account IDs or the last exception.
+      const progress=await page.evaluate(()=>{
+        const state=window.WarmthOS?.startupStatus
+        return {styles:!window.wosStylesReady,local:!!window.__yuwenLocal,social:!!window.YWAngel,
+          shell:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,
+          phase:state?.stage,failed:!!state?.failed,delayed:state?.delayed}
+      }).catch(()=>null)
+      console.error('Startup checkpoints',progress)
+      throw error
+    }
     await prepareAngel(page);
     await run(page,base);
     assert.deepEqual(errors,[]);

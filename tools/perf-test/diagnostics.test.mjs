@@ -118,6 +118,7 @@ const chunks=[];
 const stream=provider(async (req,onChunk,callbacks)=>{
   now+=33;
   onChunk('');
+  onChunk(' \n　');
   now+=50;
   onChunk('甲');
   callbacks.onUsage({input:27,output:2,cacheRead:4});
@@ -127,7 +128,7 @@ const stream=provider(async (req,onChunk,callbacks)=>{
   return '甲乙';
 });
 for(let k=0;k<2;k++)assert.equal(await stream.stream(config,s=>chunks.push(s),hooks),'甲乙');
-assert.deepEqual(chunks,['','甲','乙','','甲','乙']);
+assert.deepEqual(chunks,['',' \n　','甲','乙','',' \n　','甲','乙']);
 assert.equal(received.length,4);
 assert.equal(usage.length,2);
 assert.deepEqual({...usage[0].reported},{input:30,output:3,cacheRead:4,cacheWrite:0});
@@ -162,6 +163,34 @@ assert.equal(m.adapters[1].ok,2);
 assert.equal(m.adapters[2].first,null);
 assert.doesNotMatch(JSON.stringify(snapshot()),/never-record|example.invalid|甲乙/);
 console.log('✓ Real metering callbacks unchanged, single TTFT, failed usage, partial cancel, anonymous ranking');
+
+// Whitespace-only replies, and a provider callback after cancellation,
+// cannot supply the first text of a turn. Neither changes the callbacks,
+// adapter-local usage accounting, or a partial answer delivered earlier.
+const firstCount=snapshot().models.first.n;
+const gap=provider(async(_request,next)=>{
+  now+=3;
+  next(' \t');
+  now+=4;
+  next('\n');
+  return ' \t\n';
+});
+const kept=[];
+assert.equal(await gap.stream(config,p=>kept.push(p)),' \t\n');
+assert.deepEqual(kept,[' \t','\n']);
+const afterStop=new AbortController();
+const late=provider(async(_request,next)=>{
+  afterStop.abort();
+  now+=8;
+  next('遲到');
+  return '遲到';
+});
+await late.stream({...config,signal:afterStop.signal},p=>kept.push(p));
+assert.equal(kept.at(-1),'遲到');
+assert.equal(snapshot().models.first.n,firstCount);
+assert.equal(snapshot().models.cancelled,m.cancelled+1);
+assert.doesNotMatch(JSON.stringify(snapshot()),/遲到/);
+console.log('✓ Leading whitespace and post-cancel chunks are not first text');
 
 const r={name:hidden};
 for (let j=0;j<300;j++){

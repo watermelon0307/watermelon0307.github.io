@@ -8,7 +8,7 @@ const app=read("index.app.js"),a=app.indexOf("async function OJ("),b=app.indexOf
 assert.ok(a>0&&b>a);
 const none=()=>"",scope={
   navigator:{hardwareConcurrency:4},document:new EventTarget(),localStorage:{getItem:none},
-  AJ:Error,zA:()=>({id:"role",data:{speech:{}}}),ot:()=>({}),Zl:none,mr:()=>[],dc:none,
+  AJ:Error,zA:()=>({id:"role",data:{speech:{}}}),ywTurnUser:()=>({}),Zl:none,mr:()=>[],dc:none,
   ywCallFeedback:none,ywTone:{add:none},GtA:none,ywToneOk:none,oi:none,Lg:none,
   fAA:none,st:()=>({noRecall}),ywMainRow:none,ywRecallRows:()=>[],ywMP:()=>({}),ywRecallTop:0,
   ywResident:()=>({ids:new Set()}),SJ:[],y$:none,Gm:none,Cc:none,QJ:none,CiA:none,

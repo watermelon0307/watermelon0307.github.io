@@ -84,6 +84,23 @@
     }
     return {room,people,art};
   }
+  // A live window can load against an older desktop after an update.
+  // Only a failed dependency needs a new module URL on manual retry.
+  let callAttempt=0,turnsAttempt=0;
+  async function localCall() {
+    try {
+      const code=await import('./group-call.mjs'+(callAttempt?'#retry-'+callAttempt:''));
+      if(typeof code?.cost!=='function')throw Error('群組通話元件未載入');
+      return code;
+    } catch (error) {callAttempt++;throw error;}
+  }
+  async function localTurns() {
+    try {
+      const code=await import('./group-turns.mjs'+(turnsAttempt?'#retry-'+turnsAttempt:''));
+      if(typeof code?.strategy!=='function')throw Error('群組成員元件未載入');
+      return code;
+    } catch (error) {turnsAttempt++;throw error;}
+  }
   async function load() {
     if (!visible || retired || C || !W.isCurrentProfile()) return;
     cancelStart();
@@ -95,13 +112,17 @@
     G=null; chars={}; art={};
     view.innerHTML='<p class="gc-empty" role="status">正在接上群組…</p>';
     try {
+      let shared;
+      try { shared=window.top.WarmthGroupCode; } catch {}
       const [result,prov,user,r,t]=await Promise.all([
         roster(want,signal), W.api('/api/providers',{signal}).catch(()=>null),
         W.api('/api/home/summary?view=avatar',{signal}).catch(()=>null),
-        import('./group-call.mjs'), import('./group-turns.mjs')
+        shared?.call?shared.call(signal):localCall(),
+        shared?.turns?shared.turns(signal):localTurns()
       ]);
       if (!current()) return;
       if (target()!==want) return load();
+      if (!r || !t) throw Error('群組通話元件未載入，請確認連線後重試。');
       if (result?.room?.type!=='group' || result.room.id!==want || !Array.isArray(result.people))
         throw Error('找不到這個群組，它可能已經刪除。');
       rules=r; turns=t;

@@ -8,7 +8,9 @@ await withPromptFixture(async(page,baseline)=>{
     const e=YWVecMemApp,{db}=e,f=promptTest,{id,at}=f
     db.run("UPDATE jobs SET status='cancelled' WHERE status='pending'")
     const avatar='data:image/png;base64,'+'A'.repeat(900000)
-    const prefs=db.getSetting('user',{})
+    const detail={name:'紙張研究室',gender:'未標記',birthday:'2000-01-03',occupation:'書籍設計師',
+      personality:'細心謹慎',about:'愛逛書店',meetStory:'在夏天書展偶遇'}
+    const prefs={...db.getSetting('user',{}),...detail,homeBackground:'data:image/jpeg;base64,'+'B'.repeat(250000)}
     const set=(nickname,speechStyle)=>db.setSetting('user',{...prefs,avatar,nickname,speechStyle})
     const text={follow:'跟隨測試甲',neutral:'中性測試乙',taiwan:'用詞測試丙'}
     e.data.tuning.speech={default:'neutral',styles:text}
@@ -27,13 +29,17 @@ await withPromptFixture(async(page,baseline)=>{
     db.get=function(sql,...args){
       const result=get.call(this,sql,...args)
       if(reading){
-        if(args[0]==='user'&&result?.value?.length>=avatar.length)reading.reads++
+        if(args[0]==='user'){
+          reading.queries++
+          if(result?.value?.length>=avatar.length)reading.reads++
+          reading.units+=Object.values(result??{}).reduce((n,v)=>n+(typeof v==='string'?v.length:0),0)
+        }
         if(sql.startsWith('SELECT title,members,settings FROM conversations WHERE'))reading.rooms++
       }
       return result
     }
     const run=async(kind,who,style,task,mutate)=>{
-      const row={kind,reads:0,rooms:0,calls:0}
+      const row={kind,queries:0,units:0,reads:0,rooms:0,calls:0}
       e.llm.get=()=>({name:'offline',model:'local',stream:async(body,push)=>{
         if(!['chat','call'].includes(body.purpose))return ''
         if(reading){
@@ -43,6 +49,7 @@ await withPromptFixture(async(page,baseline)=>{
         row.calls++
         const system=String(body.system)
         row.persona=system.includes('曉嵐')&&system.includes(who)
+        if(kind==='call'||kind==='direct') row.fields=Object.values(detail).map(s=>system.includes(s))
         row.tone=system.includes(text[style])
         row.private=!system.includes('data:image/png')&&(kind!=='alias'||!system.includes(nick))
         mutate?.()
@@ -113,11 +120,14 @@ await withPromptFixture(async(page,baseline)=>{
   console.log('profile at transport',JSON.stringify(report))
   for(const item of report){
     assert.equal(item.calls,1,item.kind)
+    if(item.fields)assert.ok(item.fields.every(Boolean),item.kind+' missing profile fields '+item.fields.join(','))
     assert.equal(item.persona&&item.tone&&item.private,true,item.kind)
     assert.equal(item.delivered,!['rename','source','removed'].includes(item.kind),item.kind)
     if(!baseline){
       const group=!['direct','call'].includes(item.kind)
-      assert.ok(item.reads>0&&item.reads<=(group?2:4),item.kind+' repeated large profile read')
+      assert.equal(item.reads,0,item.kind+' returned the entire profile before dispatch')
+      assert.ok(item.queries>0&&item.queries<=(group?2:4),item.kind+' repeated user lookup')
+      assert.ok(item.units<4096,item.kind+' crossed the SQLite boundary with artwork')
       if(group)assert.ok(item.rooms<=3,'room checked more than once per stage')
     }
   }

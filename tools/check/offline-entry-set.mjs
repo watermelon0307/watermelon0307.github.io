@@ -28,6 +28,7 @@ export const entryFiles = Object.freeze([
   'yw-angel-activity.mjs',
   'os/douyin-player.mjs',
   'os/models/anthropic.mjs',
+  'os/link-dialogue.mjs',
   'yw-phone-routes.mjs',
   'yw-classic-routes.mjs',
   'yw-role-routes.mjs',

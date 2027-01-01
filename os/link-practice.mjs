@@ -1,6 +1,5 @@
 // An owner can rehearse one hypothetical line. This adapter has no
 // transcript, posting capability, away card writer or persistent store.
-import { selectBook } from './link-book.mjs'
 import { privateModel } from './shared/private-model.mjs'
 const fail = (code, status = 409) => {
   throw Object.assign(Error(code), { status })
@@ -192,8 +191,14 @@ export function open(host) {
     )
     check(local(d, signal) === source.local, 'role_changed')
     verifyPair(d)
-    const { roster, owner, scope } = await room(d, signal, source.local)
+    // A failed book request in another room must not prevent practice,
+    // name checks or discarding a draft. Fetch only for an opted-in review.
+    const [{ roster, owner, scope }, bookModule] = await Promise.all([
+      room(d, signal, source.local),
+      d.includeBook ? (host.bookModule ? host.bookModule(signal) : import('./link-book.mjs')) : null,
+    ])
     check(local(d, signal) === source.local, 'role_changed')
+    if (d.includeBook && !bookModule) fail('unavailable', 503)
     const target = roster.find((p) => p.key === d.targetKey)
     check(
       owner &&
@@ -225,7 +230,7 @@ export function open(host) {
     const role = d.brief ? { ...original, persona: d.brief.trim() } : original
     const style = d.style.trim()
     const line = d.message.replace(/[\t\r\n]+/gu, ' ').trim()
-    const selection = d.includeBook ? selectBook(scope, line) : null
+    const selection = d.includeBook ? bookModule.selectBook(scope, line) : null
     const book = selection?.text || ''
     // A visible seat's name may be unique in this pair but repeated
     // elsewhere in the room. Do not expose the rest of the roster.

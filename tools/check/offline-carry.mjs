@@ -489,6 +489,13 @@ const sdk=await readFile(new URL(clientPath,root));
 assert.ok(sdk.length>0 && sdk.length<=512*1024,clientPath);
 assert.ok(sdk.toString('utf8').includes('export { BdA as Anthropic };'),clientPath);
 uiFiles.push([clientPath,sdk.length,createHash('sha256').update(sdk).digest('hex')]);
+const dialogue='os/link-dialogue.mjs';
+assert.ok(script.includes('import("./'+dialogue+'"+suffix)'),dialogue);
+assert.ok(!script.includes('function ywGuestScene(') && !document.includes('src="./'+dialogue+'"'));
+const helpers=await readFile(new URL(dialogue,root));
+assert.ok(helpers.length>0 && helpers.length<=144*1024,dialogue);
+assert.ok(helpers.toString('utf8').includes('export { ywGuestScene, ywLinkNickname, ywLinkHistory, ywLinkTurn, ywLinkText };'),dialogue);
+uiFiles.push([dialogue,helpers.length,createHash('sha256').update(helpers).digest('hex')]);
 // These services share the host's owner, permission checks and storage.
 // Validate each complete binding and action list before pinning it.
 for(const [path,group,count] of [

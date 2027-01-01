@@ -78,4 +78,30 @@ for(const away of [false,true]){
     assert(!pr.includes(question)&&!pr.includes(topic),message);
   }
 }
+// Today's activity may already be settled. Answer from context first.
+// Keep the persona, but a catchphrase alone says nothing about the activity.
+for(const away of [true,false]){
+  const persona=sample.persona+'口頭禪是「摺起來！」。'
+  const history=['小夏（群主）：今天已經決定一起畫明信片了。']
+  const base={...sample,away,persona,history}
+  for(const message of ['阿澄，今天的社團活動要做什麼？','今天社團活動要做什麼？','＠阿澄：明天的活动要做什么呢？','這週社團要做什麼？']){
+    const {pr,sys,address}=turn({...base,message})
+    assert.equal(pr.split(message).length,2)
+    assert.ok(pr.includes(history[0])&&pr.includes(sample.target))
+    assert.match(pr,/沒有確定的安排就提個具體建議/)
+    assert.ok(sys.includes(persona)&&sys.includes(sample.book)&&sys.includes(sample.voices))
+    const reply=s=>clean(s,sample.self,new Set([sample.self,sample.mine,'小夏']),false,
+        [{text:message,ours:false}],{...address,otherNames:[]})
+    for(const only of ['摺起來！','阿澄：摺起來。','「摺起來！」','摺起來!!','摺起來'])assert.equal(reply(only),'',only)
+    for(const real of ['一起畫明信片。','畫明信片吧！摺起來！','我們要把卡紙摺起來！'])assert.equal(reply(real),real)
+  }
+  for(const message of ['那天的活動要做什麼？','老師問活動要做什麼？','「今天的活動要做什麼」幫我翻譯',
+    '剛剛活動有什麼？','明天幾點集合？','活動要做什麼？我是誰？','今天的活動要做什麼？你怎麼叫我？',
+    '今天的活動說好要做什麼？','你今天想做什麼？','下次一起做什麼？']){
+    assert.doesNotMatch(turn({...base,message}).pr,/沒有確定的安排/,message)
+  }
+  for(const extra of [{crisis:'先關心安全。'},{quote:'引用同學的問題'},{reask:true},{after:'另一位回答了。'}]){
+    assert.doesNotMatch(turn({...base,message:'今天的社團活動要做什麼？',...extra}).pr,/沒有確定的安排/)
+  }
+}
 console.log('✓ Group ideas preserve the speaker, tone, constraints, age boundary, consent context and reply filters');

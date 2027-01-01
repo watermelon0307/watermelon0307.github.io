@@ -44,4 +44,36 @@ for (const away of [false,true]) {
   assert.equal(out(normal,'阿文仔。'),'阿文仔。')
   assert.equal(clean('阿文仔。',base.self,people,false,null,{...draft.address,otherNames:others}),'阿文仔。')
 }
+
+// With a casual preface the full room context must survive. The verified
+// form of address still belongs to the sender, never to the guest.
+for (const away of [true,false]) for(const owner of [true,false]){
+  const nickname=owner?'文姐':'阿文'
+  const target=owner?'小文（帶你來的人）':base.target
+  const message=owner?'阿澄，今天的紙我帶來啦。你平時怎麼叫我？':'阿澄，這裡有兩個小文。你怎麼叫我？'
+  const older='小夏（群主）：社團活動做紙船。'
+  const draft=turn({...base,nameOnly:false,away,nickname,target,message,history:[older],
+    focus:'這次的對象是「'+target+'」，叫「'+nickname+'」。'})
+  const reply=answer=>clean(answer,base.self,people,owner,[],{...draft.address,otherNames:others})
+  assert.equal(draft.address.asked,true)
+  assert.equal(draft.address.mixed,false)
+  assert.ok(draft.pr.includes(older) && draft.sys.includes(base.book))
+  assert.equal(draft.pr.split(message).length,2)
+  assert.ok(draft.sys.includes(target) && !draft.pr.includes(target))
+  assert.ok(!draft.pr.endsWith('阿澄：'))
+  assert.ok(draft.pr.includes('只答這個稱呼一次：「'+nickname+'」'))
+  for(const wrong of ['小文（帶你來的人），今天你平時叫我「%」。','小文(其他成員)，我叫你%。',
+    '小文（成員2），我叫你%。','小文（成員２）（其他成員），%。','今天你平時叫我「%」。',
+    '你通常都喊我%。','妳一直稱呼我「%」。','我叫你%。你平时就叫我%。','阿澄：小文 (群主)，%。',
+    '小文\u200b（成員2），%。','You usually call me %.']){
+    const sentence=wrong.replaceAll('%',nickname)
+    assert.equal(reply(sentence),'',sentence)
+  }
+  for(const raw of ['我平時都叫你「%」。','（笑）我叫你%。','我叫你%。她平時叫我阿澄。',
+    '我叫你%。你叫我阿澄。','我叫你%。他說你叫我%。','我叫你%。這個職位（群主）是誰的？',
+    'I usually call you %.','我叫你%。成員2是誰？']){
+    const sentence=raw.replaceAll('%',nickname)
+    assert.equal(reply(sentence),sentence)
+  }
+}
 console.log('✓ Similar names, explicit denials, name reversals, same-named people and real follow-up topics')
