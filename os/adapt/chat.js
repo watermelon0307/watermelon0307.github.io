@@ -911,6 +911,14 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       return true;
     };
 
+    // Mount the real composer on the first chat frame. The optional voice
+    // extension upgrades this formatter in place. Adding the React wrapper
+    // later would replace a focused textarea (including an active IME).
+    inst.__composerState = function (draft) {
+      const has=!!String(draft || '').trim();
+      return {draft,sendOp:has?1:.4,sendT:has?'scale(1)':'scale(.88)',
+        xmic:{on:false,sendD:''}};
+    };
     inst.__editDraft = function (value) {
       var state = inst.state, conv = convOf[state.who];
       var draft = value.slice(0, 4000);

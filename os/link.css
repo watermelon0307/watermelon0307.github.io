@@ -283,7 +283,9 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-st.bad { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 4px; color: var(--bad); font-size: 12px; }
 .lk-retry { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--acc); text-align: center; }
 .lk-msg:is(.pending, .failed) :is(.lk-bub, .lk-img, .lk-pk, .lk-stk) { opacity: .6; }
-.lk-pill { position: absolute; z-index: 3; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--btn-ink); background: var(--btn); box-shadow: var(--float); }
+.lk-pill, .lk-retry-older { position: absolute; z-index: 3; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--btn-ink); background: var(--btn); box-shadow: var(--float); }
+.lk-older.lk-retry-older { margin: 0; pointer-events: none; }
+.lk-retry-older { top: 10px; bottom: auto; max-width: calc(100% - 20px); white-space: normal; }
 #lkroot .lk-pill svg { width: 16px; height: 16px; }
 
 /* 輸入列 */

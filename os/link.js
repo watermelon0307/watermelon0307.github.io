@@ -266,6 +266,13 @@
   function render(fwd) {
     stopLookup();
     var t = top();
+    const chat=S.chat;
+    if (chat?.dom?.list.isConnected) {
+      const b=chat.dom.list;
+      chat.position=following(chat)?null:readingPosition(b);
+      chat.resize?.disconnect();
+      chat.resize=null;
+    }
     clear(main); main.className = 'lk-main v-' + t.v + (fwd ? ' in' : '');
     ({ home: vHome, chat: vChat, info: vInfo, reqs: vReqs, search: vSearch })[t.v](t);
     try { main.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
@@ -514,6 +521,7 @@
     stopLookup();
     var C = S.chat; if (!C) return;
     cancelChanges(C);
+    C.resize?.disconnect();
     if (C.watcher) C.watcher.stop();
     C.stopIndicators?.();
     stopIndicators(C);
@@ -551,10 +559,10 @@
       // These two reads run in parallel. An edit can commit between them.
       // Start with the earlier version so the next poll repairs either side.
       const rev=r[0].rev && r[1].rev ? Math.min(r[0].rev,r[1].rev) : r[0].rev||r[1].rev;
-      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev, first: 1500, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:rev=>{
+      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev, first: 1500, onMessages: function (list) { if (S.chat===C) onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:rev=>{
         C.revision=Math.max(C.revision||0,Number(rev)||0);
         syncChanges(C).catch(fail);
-      }, cleared:r[1].cleared, onClear:upto=>clearThrough(C,upto), onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
+      }, cleared:r[1].cleared, onClear:upto=>clearThrough(C,upto), onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; if (C.info?.kind==='direct') paintList(); }, onGone: function (e) { if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
     }, function (e) { if (S.chat !== C) return; fail(e); leaveToHome(); });
   }
   function clearThrough(C,upto) {
@@ -564,7 +572,7 @@
     cancelChanges(C);
     C.cleared=upto;
     C.msgs=C.msgs.filter(m=>m.id>upto);
-    C.nodes={};C.more=false;
+    C.nodes={};C.more=false;C.retryOlder=false;C.position=null;
     closeViewer();closeSheet();paintReply(C);paintList();
     syncChanges(C).catch(fail);
   }
@@ -609,6 +617,7 @@
     var C = S.chat; if (!C) { S.nav = [{ v: 'home' }]; return render(); }
     var head = el('div', { id: 'lk-chead' }), list = el('div.lk-msgs', { id: 'lk-msgs', role: 'log', 'aria-label': '聊天訊息', tabindex: '0' }), pill = el('button.lk-pill', { 'data-a': 'tobottom', hidden: true }), bg = el('div.lk-bg', { 'aria-hidden': 'true' });
     var inp = el('textarea.lk-in', { id: 'lk-in', rows: 1, maxlength: 2000, placeholder: '說點什麼…', 'aria-label': '訊息', enterkeyhint: 'send' });
+    const retryOlder=el('button.lk-retry-older',{'data-a':'retry-older',hidden:true,text:'重新載入更早的訊息'});
     inp.value = C.draft || '';
     var parts = [
       el('button.lk-cb', { 'data-a': 'panel', 'data-p': 'plus', 'aria-label': '更多功能', 'aria-expanded': 'false' }, svg('plus')), inp,
@@ -623,10 +632,23 @@
     const direct=el('button.lk-direct',{'data-a':'cancel-direct',hidden:true});
     const reply=el('button.lk-notice',{'data-a':'cancel-reply','aria-label':'取消引用'});
     var panel = mark(el('div.lk-panel', { id: 'lk-panel', hidden: true }), 'cr-sheet');
-    add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, direct, mentions.box, comp, panel]);
-    C.dom = { mentions, direct, reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
+    add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill, retryOlder]), reply, direct, mentions.box, comp, panel]);
+    C.dom = { mentions, direct, reply, retryOlder, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
     C.nodes = {}; C.panel = '';
-    paintHead(); paintBg(); bubble(C); paintReply(C); paintList(true); grow(); paintPlanCounts(C);
+    const resume=C.position;
+    C.position=null;
+    paintHead(); paintBg(); bubble(C); paintReply(C); grow();
+    paintList(!resume,resume); paintPlanCounts(C);
+    if (typeof ResizeObserver==='function') {
+      // The keyboard or a multiline composer changes the viewport, not the
+      // reader's intent. Follow it only if the view was still pinned.
+      C.resize=new ResizeObserver(()=>{
+        if (S.chat!==C || C.dom?.list!==list || !list.isConnected || L.hidden()) return;
+        if (following(C) && list.clientHeight) pinBottom(C);
+      });
+      C.resize.observe(list);
+    }
+    if (!resume && C.msgs.length) queueMicrotask(()=>{if (S.chat===C && C.dom?.list===list) markRead();});
     list.addEventListener('scroll', onScroll, { passive: true });
     inp.addEventListener('input', function () { draft(C,inp.value); grow(); status(C, C.draft ? 'typing' : 'stop'); if (C.watcher) C.watcher.poke(); });
     inp.addEventListener('keydown', function (e) {
@@ -707,12 +729,70 @@
     }
     if (added) box.appendChild(added);
   }
-  function paintList(toBottom) {
+  // Allow only the rounding error between integer heights and fractional
+  // scrollTop. A small upward movement is still an intentional pan.
+  function latest(box) {
+    return box.clientHeight>0 && box.scrollHeight-box.clientHeight-Math.max(0,box.scrollTop)<=1;
+  }
+  function pinBottom(C) {
+    const b=C.dom.list;
+    b.scrollTop=b.scrollHeight;
+    C.atBottom=true;
+    C.lastHeight=b.clientHeight;
+    C.lastWidth=b.clientWidth;
+    C.lastEnd=b.scrollTop;
+  }
+  function following(C) {
+    const box=C.dom?.list;
+    if (!C.atBottom || !box?.isConnected) return false;
+    // A socket response may run before the scroll event for a pan. An
+    // unchanged scrollTop after a viewport shrink is not a pan.
+    const resized=(box.clientHeight!==C.lastHeight || box.clientWidth!==C.lastWidth) && box.scrollTop>=C.lastEnd-1;
+    if (box.clientHeight && !resized && !latest(box)) C.atBottom=false;
+    return C.atBottom;
+  }
+  // Remember only local row keys and distances. A message above the
+  // viewport can be edited, retracted, or prepended during a room refresh.
+  function readingPosition(box) {
+    const rows=box.getElementsByClassName('lk-msg');
+    // The desktop shell may scale the iframe's contents. DOMRect values
+    // include that transform, whereas scrollTop is in local CSS pixels.
+    const bounds=box.getBoundingClientRect(), edge=bounds.top;
+    const scale=box.offsetHeight ? bounds.height/box.offsetHeight || 1 : 1;
+    let lo=0,hi=rows.length;
+    while(lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if(rows[mid].getBoundingClientRect().bottom<=edge) lo=mid+1;
+      else hi=mid;
+    }
+    const anchors=[];
+    for(let i=lo;i<rows.length && i<lo+3;i++){
+      const row=rows[i];
+      anchors.push([row.dataset.key,(row.getBoundingClientRect().top-edge)/scale]);
+    }
+    return {top:box.scrollTop,anchors};
+  }
+  function restorePosition(C,position,delta) {
+    const box=C.dom.list;
+    for(const [key,offset] of position.anchors) {
+      const row=C.nodes[key]?.node;
+      if(!row || !box.contains(row))continue;
+      const bounds=box.getBoundingClientRect();
+      const scale=box.offsetHeight ? bounds.height/box.offsetHeight || 1 : 1;
+      const change=(row.getBoundingClientRect().top-bounds.top)/scale-offset;
+      if(Math.abs(change)>.5)box.scrollTop=Math.round(box.scrollTop+change);
+      return;
+    }
+    box.scrollTop=position.top+delta;
+  }
+  function paintList(toBottom,resume) {
     var C = S.chat, box = C && C.dom && C.dom.list; if (!box || !box.isConnected) return;
-    var stick = toBottom || C.atBottom, prevH = box.scrollHeight, prevTop = box.scrollTop, lastAt = 0, lastDay = '', readId = 0, n = 0;
+    const stick=toBottom || (!resume && following(C));
+    const position=stick?null:resume||readingPosition(box);
+    const prevH=!stick && C.keepFromTop ? box.scrollHeight : 0;
+    let lastAt=0, lastDay='', readId=0, n=0;
     const rows=[],cache={};
     if (C.loading) rows.push(el('p.lk-loading', { role: 'status', text: '讀取訊息…' }));
-    if (C.older) rows.push(el('div.lk-older', { role: 'status', text: '載入更早的訊息…' }));
     if (C.info && C.info.kind === 'direct') for (var k = C.msgs.length - 1; k >= 0; k--) { var x = C.msgs[k]; if (isMine(x) && !x.recalled && x.kind !== 'system') { readId = x.id; break; } }
     const sources=new Map(), shown=[];
     const pairs=directedPairs(C.id,C.msgs,sources);
@@ -753,25 +833,60 @@
     if (!C.loading && !n) rows.push(el('div.lk-empty.small', null, [el('h2', { text: '還沒有訊息' }), el('p', { text: '說聲嗨吧。' })]));
     reconcileRows(box,rows);
     C.nodes=cache;
-    if (stick) { box.scrollTop = box.scrollHeight; C.atBottom = true; } else box.scrollTop = C.keepFromTop ? box.scrollHeight - prevH + prevTop : prevTop;
+    if (stick) {
+      pinBottom(C);
+      if (toBottom) C.fresh=0;
+    } else {
+      C.atBottom=false;
+      restorePosition(C,position,prevH?box.scrollHeight-prevH:0);
+    }
     C.keepFromTop = false;
+    paintOlder(C);
     paintPill();
+  }
+  // Neither the loading indicator nor a failed read should rebuild the
+  // room, move the first message or change the native scroll height.
+  function paintOlder(C) {
+    const d=C.dom;
+    if (!d?.list.isConnected) return;
+    const away=d.list.scrollTop>=90;
+    if (C.older && !d.loadingRow) {
+      d.loadingRow=el('div.lk-older.lk-retry-older',{role:'status',text:'載入更早的訊息…'});
+      d.retryOlder.before(d.loadingRow);
+    }
+    if (!C.older && d.loadingRow) {
+      d.loadingRow.remove();
+      d.loadingRow=null;
+    }
+    if (d.loadingRow && d.loadingRow.hidden!==away) d.loadingRow.hidden=away;
+    const hidden=!C.retryOlder || away;
+    if (d.retryOlder.hidden!==hidden) d.retryOlder.hidden=hidden;
   }
   function paintPill() {
     var C = S.chat; if (!C || !C.dom) return; var p = C.dom.pill;
     if (C.fresh > 0 && !C.atBottom) { clear(p); add(p, [svg('down'), C.fresh + ' 則新訊息']); p.hidden = false; } else p.hidden = true;
   }
-  function onScroll() {
-    var C = S.chat; if (!C || !C.dom) return; var b = C.dom.list;
-    C.atBottom = b.scrollHeight - b.scrollTop - b.clientHeight < 72;
-    if (C.atBottom && C.fresh) { C.fresh = 0; paintPill(); markRead(); }
-    if (b.scrollTop < 90 && C.more && !C.older && !C.loading) loadOlder();
+  function onScroll(e) {
+    const C=S.chat,b=C?.dom?.list;
+    if (!b?.isConnected || b!==e.currentTarget || !b.clientHeight || top().v!=='chat') return;
+    const was=C.atBottom;
+    // A native scroll event can arrive before ResizeObserver.
+    if (latest(b)) {
+      C.atBottom=true; C.lastEnd=b.scrollTop;
+      C.lastHeight=b.clientHeight; C.lastWidth=b.clientWidth;
+    } else if (following(C)) pinBottom(C);
+    if (C.atBottom && (!was || C.fresh)) { C.fresh=0; paintPill(); markRead(); }
+    if (C.retryOlder || C.older) paintOlder(C);
+    else if (b.scrollTop < 90 && C.more && !C.loading) loadOlder();
     if (C.watcher) C.watcher.poke();
   }
   function loadOlder() {
     var C = S.chat; if (!C || !C.msgs.length) return;
     const cleared=C.cleared;
-    C.older = true; C.keepFromTop = true; paintList();
+    if (!C.more || C.older || C.loading)return;
+    C.retryOlder=false;
+    C.older=true;
+    paintOlder(C);
     const opts={before:C.msgs[0].id,limit:40};
     async function earlier() {
       // A page can predate both an edit and the room read it triggered.
@@ -788,13 +903,19 @@
       if (S.chat !== C) return;
       C.older=false;
       // A page issued before a clear belongs to the old history window.
-      if (C.cleared!==cleared) {paintList();return;}
+      if (C.cleared!==cleared) {paintOlder(C);return;}
       C.more = !!r.more; C.msgs = (r.messages || []).concat(C.msgs); C.keepFromTop = true;
       paintReply(C);paintList();
-    }, function (e) { if (S.chat !== C) return; C.older = false; paintList(); fail(e); });
+    }, function (e) {
+      if (S.chat!==C) return;
+      C.older=false;
+      C.retryOlder=C.cleared===cleared && C.more;
+      paintOlder(C);
+      if (C.retryOlder) fail(e);
+    });
   }
   function markRead() {
-    var C = S.chat; if (!C || L.hidden() || top().v!=='chat' || !C.atBottom || !C.msgs.length) return; var last = C.msgs[C.msgs.length - 1].id;
+    var C = S.chat; if (!C || L.hidden() || top().v!=='chat' || !C.msgs.length || !C.dom?.list.clientHeight || !following(C)) return; var last = C.msgs[C.msgs.length - 1].id;
     if (last <= C.readUp) return; C.readUp = last;
     L.read(C.id, last).catch(function () { if (C.readUp === last) C.readUp = 0; });
   }
@@ -831,8 +952,9 @@
     C.msgs.sort(function (a, b) { return a.id - b.id; });
     C.questions?.accept(C.msgs);
     var visible = top().v === 'chat' && C.dom && C.dom.list.isConnected;
-    if (visible && C.atBottom) { paintList(true); markRead(); }
+    if (visible && following(C)) { paintList(true); markRead(); }
     else { C.fresh += other; if (visible) paintList(); }
+    return true;
   }
 
   // 一則訊息的畫面（同一則沒變就用上次做好的，不重建圖片）
@@ -1210,7 +1332,7 @@
       input.setAttribute('aria-describedby','lk-at-hint');
       box.hidden=false;
       choices.scrollLeft=0;
-      if (C.atBottom) C.dom.list.scrollTop=C.dom.list.scrollHeight;
+      if (following(C)) pinBottom(C);
     }
     input.addEventListener('compositionstart',()=>{composing=true;hide();});
     input.addEventListener('compositionend',()=>{composing=false;dismissed=false;update();});
@@ -1258,9 +1380,7 @@
         accept:rows=>{
           if (!current()) return;
           if (shOpen?.questions===C.questions) closeSheet();
-          C.atBottom=true;
           onIncoming(rows,false);
-          paintList(true);markRead();
           C.watcher?.now();
           for (const m of rows) guestNudge(C,m);
           toast('已送出兩則提問');
@@ -1359,17 +1479,22 @@
     }
     var p = { cid: L.clientId(), kind: kind, body: body, meta: meta || {}, at: new Date().toISOString(), sender: S.me.id, pending: true, state: 'sending', paid: (o && o.paid) || 0, room: C.id };
     if(kind==='text' && o?.destination) p.destination=o.destination;
-    C.pend.push(p); C.atBottom = true; paintList(true); deliver(p);
+    C.pend.push(p); paintList(true); markRead(); deliver(p);
     return p;
   }
   function deliver(p) {
     var C = S.chat; if (!C || C.id !== p.room) return;
-    p.state = 'sending'; p.err = ''; p.restore=false; paintList();
+    if (p.state!=='sending') {
+      p.state='sending'; p.err=''; p.restore=false; paintList();
+    }
     (p.destination?sendDirect(p):L.send(p.room, p.kind, p.body, p.meta, p.cid)).then(function (m) {
       notifyReceipt(C,p,m,false);
       if (S.chat !== C) return;   // 離開聊天室後收到同一則回執，角色仍可接話
-      C.pend = C.pend.filter(function (x) { return x !== p; });
-      onIncoming([m], false); C.atBottom = true; paintList(true); markRead();
+      // The send tap already followed the outgoing bubble. Never jump
+      // again on a delayed HTTP receipt or duplicate Realtime delivery.
+      const pending=C.pend.includes(p);
+      if (pending) C.pend=C.pend.filter(x=>x!==p);
+      if (!onIncoming([m],false) && pending) paintList();
       if (C.watcher) C.watcher.now();
     }, function (e) {
       if (S.chat !== C) { if (p.paid && /^LINK_/.test(e.code || '')) payTx('in', p.paid, '聯機紅包沒送出，退回'); return; }
@@ -1442,7 +1567,7 @@
         if (stkLib) fill(); else api('/api/sticker-lib').then(function (d) { var off = (d && d.off) || {}; stkLib = ((d && d.stickers) || []).filter(function (s) { return s && s.url && /^(\/|data:image\/|https?:|[\w.-]+\/)/.test(s.url) && !off[s.id]; }).slice(0, 60); if (S.chat === C && C.panel === 'stk' && (C.stkTab || 'emo') === 'big' && grid.isConnected) fill(); }, function () { stkLib = []; });
       }
     }
-    if (C.atBottom) C.dom.list.scrollTop = C.dom.list.scrollHeight;
+    if (following(C)) pinBottom(C);
   }
   function voiceSheet() {
     var ta = el('textarea.wk-input.lk-area', { id: 'lk-vt', maxlength: 300, rows: 3, placeholder: '想說的話', 'aria-label': '想說的話' });
@@ -1605,7 +1730,7 @@
   if (TOPW) (function () {
     var on = {
       'warmth:guest-typing': function (d) { if (d.room === S.chat.id) paintHead(); },
-      'warmth:guest-sent': function (d) { var C = S.chat; if (d.room !== C.id || !d.msg) return; onIncoming([JSON.parse(JSON.stringify(d.msg))], false); if (C.atBottom) paintList(true); shOpen?.pace?.(true); },
+      'warmth:guest-sent': function (d) { var C = S.chat; if (d.room !== C.id || !d.msg) return; onIncoming([JSON.parse(JSON.stringify(d.msg))], false); shOpen?.pace?.(true); },
       'warmth:guest-unconfirmed': d=>questionFailed(S.chat,d),
       'warmth:guest-pace-clear': d=>{if(d.room===S.chat.id)shOpen?.pace?.(false);},
       'warmth:guest-note': function (d) { if (d.room === S.chat.id && d.text) toast(String(d.text)); }
@@ -3336,7 +3461,12 @@
     'guest-new': function () { var C = S.chat; if (C && C.guestMine) guestSheet(C.guestMine.key,C.guestMine.owner); else guestNew(); },
     guest: function (b) { guestSheet(b.getAttribute('data-k'),b.getAttribute('data-owner')); },
     notice: function () { var i = S.chat && S.chat.info; if (i) openSheet('群公告', el('p.lk-p.pre', { text: i.notice || '還沒有群公告。' })); },
-    tobottom: function () { var C = S.chat; C.fresh = 0; C.atBottom = true; paintList(true); markRead(); },
+    'retry-older': loadOlder,
+    tobottom: function () {
+      const C=S.chat;
+      C.fresh=0;
+      pinBottom(C); paintPill(); markRead();
+    },
     voice: function (b) { var C = S.chat, row = b.closest('.lk-msg'), key = row.getAttribute('data-key'), id = Number(row.getAttribute('data-id')), m = id ? C.msgs.filter(function (x) { return x.id === id; })[0] : pendBy(row.getAttribute('data-cid')); if (!m) return; var was = C.voiceOpen[key]; C.voiceOpen[key] = !was; if (!was) speak(key, m.body); else stopSpeak(); paintList(); },
     view: function (b) { var im = b.querySelector('img'); if (im) openViewer(im.getAttribute('src')); },
     packet: function (b) { openPacket(Number(b.getAttribute('data-id'))); },
