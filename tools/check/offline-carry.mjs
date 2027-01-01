@@ -101,6 +101,8 @@ async function generated(file,before,after){
 // Pin every raw template to the parser used by the shell's matching preload.
 const runtimePath='os/lib/dc-runtime.js';
 const runtimeHash=createHash('sha256').update(await readFile(new URL(runtimePath,root))).digest('hex');
+const lessonFiles=[];
+const lessonPins=/^const FIRST_CHAT_FILES = \[[^\n]*\];$/gm;
 for (const file of [...templateApps.map(name=>'os/'+name+'.dc.html'),'warmth-os.js']) {
   const source=await readFile(new URL(file,root),'utf8');
   if(file!=='warmth-os.js'){
@@ -109,12 +111,26 @@ for (const file of [...templateApps.map(name=>'os/'+name+'.dc.html'),'warmth-os.
   }
   const url=/"lib\/dc-runtime\.js(?:\?v=[a-f0-9]{20})?"/g;
   assert.equal(source.match(url)?.length,1,'Missing runtime in '+file);
-  await generated(file,source,source.replace(url,'"lib/dc-runtime.js?v='+runtimeHash.slice(0,20)+'"'));
+  let page=source.replace(url,'"lib/dc-runtime.js?v='+runtimeHash.slice(0,20)+'"');
+  if (file==='os/FirstChat.dc.html') {
+    // The local script, style and embedded nine-step conversation must
+    // survive an interrupted upgrade as one compatible set.
+    for (const name of ['first-chat.js','first-chat.css']) {
+      const bytes=await readFile(new URL('os/'+name,root));
+      const hash=createHash('sha256').update(bytes).digest('hex');
+      const asset=new RegExp('"'+name.replace('.','\\.')+'(?:\\?v=[a-f0-9]{20})?"','g');
+      assert.equal(page.match(asset)?.length,1,'Missing lesson asset '+name);
+      page=page.replace(asset,'"'+name+'?v='+hash.slice(0,20)+'"');
+      lessonFiles.push(['os/'+name,bytes.length,hash]);
+    }
+    lessonFiles.unshift([file,Buffer.byteLength(page),createHash('sha256').update(page).digest('hex')]);
+  }
+  await generated(file,source,page);
 }
 const hallFiles=[];
 const hallPage=await readFile(new URL('os/Memory.html',root),'utf8');
 let hallHtml=hallPage;
-for(const name of ['memory.js','memory-vec.js','memory-shore.js','memory-3d.js','memory-3d-lite.js','memory.css']){
+for(const name of ['memory.js','memory-vec.js','memory-tidy.js','memory-shore.js','memory-3d.js','memory-3d-lite.js','memory.css']){
   const file='os/'+name, page=await readFile(new URL(file,root),'utf8');
   let body=page;
   if(name==='memory.js'){
@@ -445,6 +461,8 @@ for(const [path,group,count] of [
   ['yw-phone-routes.mjs','phone',16],
   ['yw-classic-routes.mjs','service',64],
   ['yw-role-routes.mjs','role',34],
+  ['yw-editor-routes.mjs','editor',21],
+  ['yw-memory-routes.mjs','archive',24],
 ]){
   assert.ok(script.includes('new URL("./'+path+'", import.meta.url)'),path);
   assert.ok(!document.includes('src="./'+path+'"'),path);
@@ -667,6 +685,8 @@ const entryRow=['index.html',Buffer.byteLength(entryHtml),createHash('sha256').u
 const entryDocument=/^const ENTRY_DOCUMENT = \[[^\n]*\];$/m;
 assert.ok(entryDocument.test(patched),'Missing launch document integrity row');
 assert.equal(patched.match(hallPins)?.length,1);
+assert.equal(patched.match(lessonPins)?.length,1);
+assert.equal(lessonFiles.length,3);
 // The controls are needed on every chat page. The scene, stylesheet and
 // optional packs remain independent of the first-visit warm-up budget.
 const stageFiles=[];
@@ -677,7 +697,7 @@ for(const path of ['os/vn-entry.js','os/vn-art.js','os/vn.js','os/vn.css','os/vn
 }
 const stagePins=/^const VN_FILES = \[[^\n]*\];$/gm;
 assert.equal(patched.match(stagePins)?.length,1);
-const next=patched.replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+const next=patched.replace(lessonPins,'const FIRST_CHAT_FILES = '+JSON.stringify(lessonFiles)+';').replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');

@@ -69,26 +69,32 @@ vm.runInContext([
   section('function ywKinHits(', 'function ywKinMeta('),
   section('function ywKinNote(', 'function ywKinGrpGen('),
   section('function ywKinOn(', 'function ywKinShort('),
-  section('function ywKinBlock(', 'function ywCardBook('),
+  section('function ywKinBlock(', 'function ywHistoryPlan('),
   section('function ywLabProviders(', 'function ywKinGrp('),
-  section('function ywKinSys(', 'function ywKinTone('),
   section('function ywBlkOn(', '// ───────── 關係管理'),
-  section('function ywRegion()', 'function ywSchoolGuard('),
+  section('function ywRegion()', 'function ywNoMbti('),
   section('class LdA {', 'const NdA = '),
   'this.LdA = LdA; this.ywKinTag = ywKinTag;'
 ].join('\n'), ctx);
 
-// 路由：index.app.js 裡 GET／POST /api/ai/design 兩段原文
+// Load the same factory, model policy and routes as the browser. Keep the
+// per-test VM's live provider and role switches visible during a response.
+const editor=readFileSync(new URL('../../yw-editor-routes.mjs',import.meta.url),'utf8');
+const factory=vm.runInContext('('+editor.slice(editor.indexOf('export function create(')+7)+')',ctx);
 const routes = {};
 const fakeApp = { get(p, h) { routes['GET ' + p] = h; return fakeApp; }, post(p, h) { routes['POST ' + p] = h; return fakeApp; } };
-const routeSrc = section('i.get("/api/ai/design"', '  }), /* 內容分級：') + '  });';
+const routeSrc=section('i.get("/api/ai/design"', ', /* 內容分級：')+';';
 ok(routeSrc.indexOf('i.post("/api/ai/design"') > 0, '原文裡 GET 和 POST 兩段都在');
 const box = { encrypt: (x) => x, decrypt: (x) => x };
 const cfg = { llm: { provider: 'anthropic', anthropicModel: 'a-def', openaiModel: 'o-def', openaiBaseUrl: 'https://o.invalid/v1', effortChat: 'low', effortTask: 'medium' } };
 const llm = new ctx.LdA(db, cfg, box);
 llm.create = (c, model) => new Fake(c, model);
 const A = { db, llm, cfg };
-vm.runInContext('(function (i, A) {\n' + routeSrc + '\n})', ctx)(fakeApp, A);
+const handlers=factory(A,vm.runInContext(`({
+  AJ, ywBlkOn, ywDesignRoute, ywRoutingRole, ywKinHits, ywKinTag,
+  readFileEpoch:()=>ywFileEpoch, ywStageRole:(...args)=>ywStageRole(...args)
+})`,ctx));
+vm.runInContext('(function (i, editorHandler) {\n' + routeSrc + '\n})', ctx)(fakeApp, key=>handlers[key]);
 ok(typeof routes['POST /api/ai/design'] === 'function' && typeof routes['GET /api/ai/design'] === 'function', '兩條路由都註冊了');
 
 const post = async (body) => {

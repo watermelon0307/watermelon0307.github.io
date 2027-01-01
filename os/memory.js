@@ -457,22 +457,38 @@
       (src ? '<img loading="lazy" decoding="async" alt="" ' + src + '>' : '') + '</i>';
   }
   // 附圖：檔案不在了（例如還原的備份沒帶到）就照實說，不留破圖
-  function picTag(url, alt) { return '<img decoding="async" data-pic="' + esc(url) + '" alt="' + esc(alt || '') + '">'; }
-  function lostPic(img) { var p = img.parentNode; if (!p) return; (p.closest('.mm-fig') || p).classList.add('gone'); p.textContent = '圖片不在了'; }
-  function fillPics(node) {
-    if (node.nodeType !== 1) return;
-    (node.matches('img[data-pic]') ? [node] : Array.from(node.querySelectorAll('img[data-pic]'))).forEach(function (img) {
-      if (img.__pic) return; img.__pic = 1;
-      var u = img.dataset.pic;
-      if (/^\/uploads\//.test(u) && W && W.watchUpload) W.watchUpload(u, function (src) { if (!img.isConnected) return; if (src) img.src = src; else lostPic(img); });
-      else img.src = u;
-    });
+  // 附圖和聊天共用同一個預覽生命週期。不要把本機路徑放進 src，
+  // 也不用再為每次展廳重繪掃描整棵 DOM。失敗時保留位置，供重新連線重試。
+  function picTag(url, alt) {
+    const source=W.portraitSource?.(url) ?? url;
+    const common=' decoding="async" data-pic alt="'+esc(alt || '')+'"';
+    const fill=W.portraitFill?.(source);
+    if (fill) return '<img'+common+' data-wos-portrait style="--wos-portrait:'+fill+'">';
+    if (/^(?:https?:\/\/|data:image\/|blob:)/i.test(source))
+      return '<img'+common+' loading="lazy" referrerpolicy="no-referrer" src="'+esc(source)+'">';
+    return '<span class="mm-pic-note">圖片不在了</span>';
   }
-  new MutationObserver(function (list) { list.forEach(function (x) { x.addedNodes.forEach(fillPics); }); }).observe(root, { childList: true, subtree: true });
+  function lostPic(img) {
+    if (!img.matches?.('img[data-pic]') || !root.contains(img) || img.classList.contains('mm-pic-lost')) return;
+    const note=document.createElement('span');
+    note.className='mm-pic-note';
+    note.textContent='圖片不在了';
+    img.classList.add('mm-pic-lost');
+    img.after(note);
+  }
+  root.addEventListener('wos:photo-failed',e=>lostPic(e.target));
+  root.addEventListener('load',event=>{
+    const img=event.target;
+    if (img.matches?.('img[data-pic].mm-pic-lost') && img.naturalWidth) {
+      img.classList.remove('mm-pic-lost');
+      const note=img.nextElementSibling;
+      if (note?.classList.contains('mm-pic-note')) note.remove();
+    }
+  },true);
   root.addEventListener('error',function (event) {
     var img = event.target;
     if (img.matches?.('.mm-face img[src], #mav[src]') && !img.naturalWidth) img.removeAttribute('src');
-    if (img.matches?.('img[data-pic]')) lostPic(img);
+    if (img.hasAttribute?.('src')) lostPic(img);
   },true);
   function setChar(c, dir, prepared) {
     if (!c) return;
@@ -1989,6 +2005,7 @@
     endPull();
     stopPicker?.();
     if (sheetWrap.hidden) returnFocus=document.activeElement;
+    sheetCtx.dispose?.();
     sheetCtx={};
     sheetWrap.inert=false;
     sheetWrap.hidden=false;
@@ -2005,6 +2022,7 @@
     if (sheetWrap.hidden || (!immediate && (sheetCtx.pending || sheetWrap.classList.contains('out')))) return;
     clearTimeout(sheetTimer);
     endPull();
+    sheetCtx.dispose?.();
     sheetCtx={};
     stopPicker?.();
     stopPicker=null;

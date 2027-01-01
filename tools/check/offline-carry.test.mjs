@@ -67,14 +67,21 @@ try{
     assert.equal(hash,sha(bytes));
   }
   const hall=JSON.parse(source.match(/const MEMORY_VIEW_FILES = (\[[^\n]+\]);/)[1]);
-  assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']);
+  assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js','os/memory-tidy.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']);
+  const lesson=JSON.parse(source.match(/const FIRST_CHAT_FILES = (\[[^\n]+\]);/)[1]);
+  assert.deepEqual(lesson.map(r=>r[0]),['os/FirstChat.dc.html','os/first-chat.js','os/first-chat.css']);
+  for (const [path,size,digest] of lesson) {
+    const bytes=await readFile(new URL(path,root));
+    assert.equal(bytes.length,size);
+    assert.equal(sha(bytes),digest);
+  }
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
   const geometry='os/abyss-scene.js';
   assert.deepEqual(opening.map(row=>row[0]).sort(),[geometry,...['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs')]);
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
   const templates=templateApps.map(app=>'os/'+app+'.dc.html');
   assert.ok(templates.length>=17 && new Set(templates).size===templates.length);
-  for(const path of [script,'tools/check/offline-entry-set.mjs','os/Abyss.html','intro/index.html',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
+  for(const path of [script,'tools/check/offline-entry-set.mjs','os/Abyss.html','intro/index.html',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...lesson.slice(1),...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -245,6 +252,29 @@ try{
     assert.equal(await read(),source);
     console.log('✓ both opening pages and the worker require the same scene bytes');
   }
+  // A same-size update must refresh both the requested lesson URL and
+  // the worker's copy of the compiled page, without touching the cursor.
+  for (const [path,size,digest] of lesson.slice(1)) {
+    const asset=join(temp,path),file=join(temp,lesson[0][0]);
+    const orig=await readFile(asset),page=await readFile(file,'utf8');
+    const after=Buffer.from(orig);
+    after[5]^=1;
+    await writeFile(asset,after);
+    run([],/Refresh os\/FirstChat\.dc\.html/);
+    assert.equal(await readFile(file,'utf8'),page);
+    run(['--write']);
+    const changed=await readFile(file,'utf8');
+    assert.notEqual(page,changed);
+    assert.equal(changed,page.replace(digest.slice(0,20),sha(after).slice(0,20)));
+    assert.ok((await read()).includes(sha(after)));
+    assert.ok((await read()).includes(sha(Buffer.from(changed))));
+    await writeFile(asset,orig);
+    run(['--write']);
+    assert.equal(await read(),source);
+    assert.equal(await readFile(file,'utf8'),page);
+  }
+  console.log('✓ same-size lesson updates refresh script, style and compiled document');
+
   // The Memory viewer stamps its scripts and stylesheet. A stale URL
   // should fail verification without first editing any deployed file.
   const viewer=join(temp,'os/Memory.html'), originalPage=await readFile(viewer,'utf8');

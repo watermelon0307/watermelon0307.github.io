@@ -900,6 +900,83 @@ async function recovery(){
     console.log('PASS offline replay quota recovery, concurrent restart guard and suspend flush')
   }finally{await ctx.close()}
 }
+// Click the next preset the instant it is presented as available. In reduced
+// motion, a host policy refresh can land during typing. An explicit reveal
+// can also finish well inside the double-tap guard.
+async function readyPreset(){
+  const ui=intro.locales['zh-Hant']
+  const {p,ctx,requests,errors}=await boot(375,667,'zh-Hant',false,true)
+  try{
+    await p.waitForFunction(()=>WarmthOS.homeReady&&__yuwenLocal.ok)
+    const before=await protectedState(p), f=await launch(p,true)
+    await at(f,ui,0)
+    await ctx.setOffline(true)
+    const n=requests.length
+    const accepted=await f.evaluate(async lines=>{
+      const send=()=>document.querySelector('.cr-send')
+      const input=()=>document.getElementById('draft')
+      const sent=()=>document.querySelectorAll('.cr-mine').length
+      const result=[]
+      for(const [i,kind] of ['refresh','reveal','cover','language'].entries()){
+        const start=performance.now()
+        const next=await new Promise(resolve=>{
+          let when,answered=false,activated=false
+          const observer=new MutationObserver(check)
+          function settle(ok){
+            clearTimeout(timeout)
+            observer.disconnect()
+            result.push({kind,ok,when,sent:sent()})
+            resolve(ok)
+          }
+          function check(){
+            if(!answered && document.querySelector('.fc-reveal')){
+              answered=true
+              if(kind==='refresh')window.dispatchEvent(new Event('wos:fluid'))
+              if(kind==='reveal')document.querySelector('.fc-reveal').click()
+              if(kind==='cover'){
+                document.dispatchEvent(new Event('wos:covered'))
+                document.dispatchEvent(new Event('wos:shown'))
+              }
+              if(kind==='language'){
+                window.WarmthI18n.setLang('en')
+                window.WarmthI18n.setLang('zh-Hant')
+              }
+              return
+            }
+            if(sent()>2*i+1){
+              settle(activated && sent()===2*i+2)
+              return
+            }
+            if(!answered || activated || input().value!==lines[2*i+1][0] ||
+                send().getAttribute('aria-disabled')!=='false')return
+            activated=true
+            when=Math.round(performance.now()-start)
+            if(i%2)send().click()
+            else input().dispatchEvent(new KeyboardEvent('keydown',
+              {key:'Enter',bubbles:true,cancelable:true}))
+          }
+          const timeout=setTimeout(()=>settle(false),3000)
+          observer.observe(document.body,{childList:true,subtree:true,attributes:true})
+          // Two clicks from one gesture, before the first paint.
+          send().click()
+          send().click()
+        })
+        if(!next)break
+        const end=performance.now()+4500
+        while(input().value!==lines[2*i+2][0] && performance.now()<end)
+          await new Promise(r=>requestAnimationFrame(r))
+      }
+      return result
+    },ui.lines)
+    console.log('Available presets',browserName,JSON.stringify(accepted))
+    assert.deepEqual(accepted.map(x=>x.ok),[true,true,true,true])
+    await at(f,ui,8)
+    assert.equal((await checkpoint(p)).done,8)
+    assert.equal(requests.length,n)
+    assert.deepEqual(await protectedState(p),before)
+    assert.deepEqual(errors,[])
+  }finally{await ctx.close()}
+}
 async function revealEdges(){
   const {p,ctx,requests,errors}=await boot(820,1180,'ja')
   try{
@@ -1072,6 +1149,7 @@ try{
   if(mode==='busy')await busyPaint()
   if(mode==='stalled')await stalledFrames()
   if(mode==='reveal')await revealEdges()
+  if(!mode||mode==='ready')await readyPreset()
   if(!mode||mode==='update')await upgrades()
   if(!mode||mode==='recovery')await recovery()
   if(!mode||mode==='overlap'||mode==='peers')await overlap()

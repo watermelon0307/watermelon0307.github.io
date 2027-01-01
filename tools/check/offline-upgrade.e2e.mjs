@@ -97,6 +97,8 @@ async function visitLink() {
     await peer.goto(base+'/os/Link.html');
     await peer.locator('.lk-gate [data-a=retry]').waitFor({timeout:12000});
     assert.equal(await peer.evaluate(()=>typeof window.WarmthLink?.rpc),'function');
+    if(await peer.locator('script[src="link-directory.js"]').count())
+      assert.equal(await peer.evaluate(()=>typeof window.WarmthLinkDirectory),'function');
     assert.equal(await peer.locator('.lk-msg').count(),0);
   } finally {await peer.close();}
 }
@@ -1665,6 +1667,26 @@ try {
     await checkChat(old);
     pass('更新時角色生活與信件下載中斷，仍能使用原本的程式和聊天');
   }
+  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-editor-routes.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='yw-editor-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing editor services must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時編輯工具下載中斷，仍能使用原本的程式和聊天');
+  }
+  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-memory-routes.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='yw-memory-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing archive services must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時記憶管理程式下載中斷，仍能使用原本的程式和聊天');
+  }
   if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-classic-routes.mjs"')){
     await page.goto(base+'/check.html');
     drop='yw-classic-routes.mjs';
@@ -2086,7 +2108,7 @@ try {
   }
   if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
     for(const file of ['yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/bridge.js',
-      'os/Memory.html','os/memory.js','os/i18n.js','os/memory.css']){
+      'os/Memory.html','os/memory.js','os/memory-tidy.js','os/i18n.js','os/memory.css']){
       drop=file;
       assert.equal(await update(),'redundant',file+' missing must keep the previous app');
       assert.equal((await shell(build)).files,0);
@@ -2094,7 +2116,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('九項事件簿和記憶館資源逐一中斷，舊版仍可離線讀取既有聊天');
+    pass('十項事件簿和記憶館資源逐一中斷，舊版仍可離線讀取既有聊天');
   }
   if(weekApp){
     for(const file of ['os/Schedule.html','os/schedule.js','os/schedule.css','os/schedule-week.mjs']){
@@ -2108,7 +2130,7 @@ try {
     pass('逐一中斷日程程式與每週作息的下載，舊版仍保留原訊息');
   }
   if(roomScripts.length){
-    for(const file of [...roomScripts,...(direct?['os/link.js','os/link.css','os/Link.html',...trialFiles]:[])]){
+    for(const file of [...roomScripts,...(direct?['os/link.js','os/link-directory.js','os/link.css','os/Link.html',...trialFiles]:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' missing must not switch the installed app');
       assert.deepEqual((await shell(old)).missing,[]);

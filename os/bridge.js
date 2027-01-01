@@ -3000,6 +3000,7 @@
         if (!job.near) return;
         if (!src) {
           failedPreviews.add(job);
+          if (portrait) el.dispatchEvent(new CustomEvent('wos:photo-failed', { bubbles:true }));
           return;
         }
         failedPreviews.delete(job);
@@ -3011,6 +3012,7 @@
         view?.unobserve(el);
         clear();
         previewJobs.delete(el);
+        if (!previewJobs.size && stopVisibility) stopPreviews();
         slots.delete('preview');
         if (!slots.size) bindings.delete(el);
       },

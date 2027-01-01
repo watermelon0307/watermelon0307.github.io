@@ -140,6 +140,8 @@ try {
 
   // ---- V1／V6／V7 展廳與詳情
   await tap('.mm-revline'); await wait(()=>MM.S.view==='gallery'&&MM.S.filter==='review'&&document.querySelectorAll('#mm-results .mm-ex').length===2);
+  // Only visible local thumbnails may read the shell's file store.
+  await $('.mm-thumb').first().evaluate(see);
   await f.waitForFunction(()=>{const i=document.querySelector('.mm-thumb img');return i&&i.naturalWidth>0;},null,{timeout:15000});
   await page.waitForTimeout(600); await $('.mm-revbar').evaluate(see);
   await shot('04-待審核');
@@ -210,6 +212,7 @@ try {
     const size=await page.evaluate(async u=>{const b=await createImageBitmap(await (await fetch(u)).blob());return [b.width,b.height];},add.image); assert.deepEqual(size,[1600,800]);
     // 圖檔不見了照實說
     await page.evaluate(()=>YWVecMemApp.db.run("UPDATE memories SET image='/uploads/u_gone.jpg' WHERE id='m2'")); await f.evaluate(()=>MM.reload());
+    await $('[data-m="mem"][data-id="m2"] .mm-thumb').evaluate(see);
     await wait(()=>/圖片不在了/.test(document.querySelector('[data-m="mem"][data-id="m2"]')?.textContent||'')); ok('修改、新增、附圖');
   } else { await page.keyboard.press('Escape'); }
 

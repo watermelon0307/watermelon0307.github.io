@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.wasm':'application/wasm','.json':'application/json'};
+const types = {'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.wasm':'application/wasm','.json':'application/json'};
 const srv = createServer(async (req, res) => {
   const path = resolve(root, '.' + new URL(req.url,'http://localhost').pathname);
   if (!path.startsWith(root)) return res.writeHead(403).end();

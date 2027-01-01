@@ -200,11 +200,8 @@ console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與�
 {
   const {readFileSync}=await import('node:fs')
   const src=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8')
-  const head='i.post("/api/world-studio/dream", '
-  const at=src.indexOf(head)
-  assert.ok(at>0,'找不到 /api/world-studio/dream 路由')
-  const end=src.indexOf('\n  }),',at)
-  const body=src.slice(at+head.length,end+4).replace('import("./os/world-engine.js")','import('+JSON.stringify(new URL('../../os/world-engine.js',import.meta.url).href)+')')
+  const {create}=await import('../../yw-editor-routes.mjs')
+  assert.ok(src.includes('i.post("/api/world-studio/dream", editorHandler("post_world_studio_dream"))'),'找不到 /api/world-studio/dream 路由')
   const studio={revision:7,budget:2048,books:[
     {id:'b1',enabled:true,entries:[
       entry('lineA','',{constant:true,dream:'dreamA',content:'只屬於 A 線'}),
@@ -221,8 +218,11 @@ console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與�
   const lines={dreamA:{cid:'speaker',kind:'campus'},dreamB:{cid:'speaker',kind:'fantasy'},none:{cid:'speaker',kind:''}}
   let epoch=1
   const library=src.slice(src.indexOf('function ywTurnLibrary('),src.indexOf('async function Ul('))
-  const handler=new Function('A','ywDreamDB','ywSessionOwner','Go','ywFileEpoch','ywBurstCurrent','ywRoleRequest',
-    library+'\nreturn ('+body+')')(A,()=>({binding:id=>lines[id]}),()=>'u1',()=>epoch,1,()=>true,()=>()=>true)
+  const handler=create(A,{
+    ywDreamDB:()=>({binding:id=>lines[id]}),ywSessionOwner:()=>'u1',Go:()=>epoch,
+    readFileEpoch:()=>1,ywBurstCurrent:()=>true,ywRoleRequest:()=>()=>true,
+    ywTurnLibrary:new Function('ywRoleRequest',library+'\nreturn ywTurnLibrary')(()=>()=>true)
+  }).post_world_studio_dream
   const call=async q=>{let out;await handler({req:{json:async()=>q},json:(o,s)=>(out={o,s:s||200})});return out}
   const msgs=[{r:'u',t:'我們在校園'},{r:'a',t:'嗯'}]
   let r=await call({characterId:'speaker',dreamId:'dreamA',kind:'campus',messages:msgs,state:{}})

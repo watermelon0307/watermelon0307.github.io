@@ -7,7 +7,7 @@ import {DatabaseSync} from 'node:sqlite';
 import vm from 'node:vm';
 const require=createRequire(import.meta.url);
 const C=require('../../yw-chapters.js'), mind=require('../../yw-mind.js');
-const src=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
+const src=['index.app.js','yw-memory-routes.mjs'].map(file=>readFileSync(new URL('../../'+file,import.meta.url),'utf8')).join('\n');
 const between=(a,b,from=0)=>{const i=src.indexOf(a,from),j=src.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,'找不到 '+a);return src.slice(i,j);};
 const fn=name=>{const i=Math.max(src.indexOf('\nfunction '+name+'('),src.indexOf('\nasync function '+name+'('));assert.ok(i>=0,'找不到 function '+name);return src.slice(i+1,src.indexOf('\n}',i+1)+2);};
 let n=0;

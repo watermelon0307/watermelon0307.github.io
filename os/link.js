@@ -218,8 +218,8 @@
       S.gate = g; S.me = g.me || null;
       if (g.state !== 'ok') { stopAll(); S.nav = [{ v: 'home' }]; render(); return; }
       L.protect().catch(fail);
-      if (!S.listW) S.listW = L.watchList(onList, function () { /* 下一輪再試 */ });
-      loadFriends();
+      if (!S.listW) S.listW = L.watchList(onList,listFailed);
+      loadFriends(false);
       payLoad().then(refundCheck, function () { /* 錢包讀不到就先不管 */ });
       if (location.hash === '#friends') S.tab='friends';
       if (location.hash === '#requests' && top().v === 'home') S.nav.push({v:'reqs'});
@@ -239,14 +239,97 @@
       var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') openRoom(m[1]);
     });
   }
-  function stopAll() { if (S.listW) { S.listW.stop(); S.listW = null; } stopChat(); }
-  function loadFriends() { return L.friends().then(function (f) { S.friends = f; if (top().v === 'home') paintHome(); return f; }, function () { /* 下一輪 */ }); }
+  function stopAll() {
+    stopHome();
+    pickRequest++;
+    delete places.friends; delete places.msgs;
+    cancelFriendRead();
+    if(S.listW){S.listW.stop();S.listW=null;}
+    stopChat();
+  }
+  // Rooms and the contact list arrive independently. Polls and pickers can
+  // share a read. A local mutation always invalidates any earlier snapshot.
+  let friendRead=null,pickRequest=0;
+  function staleFriends(rooms,people) {
+    if(!rooms || !people)return true;
+    const direct=new Map();
+    for(const room of rooms) {
+      const peer=room.peer;
+      if(room.kind==='direct' && peer?.friend)direct.set(peer.id,peer);
+    }
+    return direct.size!==people.length || people.some(f=>{
+      const peer=direct.get(f.id);
+      return !peer || peer.nickname!==f.nickname || peer.avatar!==f.avatar ||
+        (peer.remark||'')!==(f.remark||'');
+    });
+  }
+  function cancelFriendRead() {
+    const task=friendRead;
+    friendRead=null;
+    if(task){clearTimeout(task.limit);task.cancel();}
+  }
+  function loadFriends(force=true) {
+    if(friendRead && !force)return friendRead.work;
+    cancelFriendRead();
+    const task=friendRead={controller:new AbortController()};
+    const initialRooms=S.rooms;
+    // Bound token lookup as well as fetch and body decoding.
+    const stopped=new Promise((_,reject)=>{
+      task.cancel=()=>{
+        task.controller.abort();
+        reject(new Error('好友讀取已結束'));
+      };
+    });
+    task.limit=setTimeout(task.cancel,20000);
+    if(S.friendError) {
+      S.friendError=false;
+      if(top().v==='home')paintHome();
+    }
+    task.work=Promise.race([L.friends({signal:task.controller.signal}),stopped]).then(f=>{
+      if(friendRead!==task)return;
+      S.friends=f;
+      S.friendError=false;
+      if(top().v==='home' && S.tab==='friends')paintHome();
+      return f;
+    },()=>{
+      if(friendRead!==task)return;
+      S.friendError=true;
+      S.lastFriendError=Date.now();
+      if(top().v==='home' && S.tab==='friends')paintHome();
+    }).finally(()=>{
+      clearTimeout(task.limit);
+      if(friendRead===task)friendRead=null;
+    }).then(f=>{
+      // A real membership change can arrive while the first request is held.
+      if(f && S.friends===f && S.rooms && S.rooms!==initialRooms && staleFriends(S.rooms,f))
+        return loadFriends(false);
+      return f;
+    });
+    return task.work;
+  }
+  function withFriends(open) {
+    if(S.friends && !S.friendError && !friendRead)return open(S.friends);
+    const target=top(),tab=S.tab,sheetId=shTok,request=++pickRequest;
+    loadFriends(false).then(f=>{
+      if(request!==pickRequest || shTok!==sheetId || target!==top() || tab!==S.tab || root.hidden)return;
+      if(f && S.friends===f) open(f);
+      else if(S.friendError)toast('暫時讀不到好友，請再試一次');
+    });
+  }
+  function listFailed() {
+    if(S.listError)return;
+    S.listError=true;
+    if(top().v==='home')paintHome();
+  }
   function onList(d) {
-    var n = (S.reqs.incoming || []).length;
-    S.rooms = d.rooms; S.reqs = d.requests;
-    if (top().v === 'home') paintHome();
-    if (top().v === 'reqs') render();
-    if (!S.friends || (d.requests.incoming || []).length !== n || (S.friends.length !== d.rooms.filter(function (r) { return r.kind === 'direct' && r.peer && r.peer.friend; }).length)) loadFriends();
+    S.listError=false;
+    const n=(S.reqs.incoming||[]).length;
+    S.rooms=d.rooms; S.reqs=d.requests;
+    if(top().v==='home')paintHome();
+    if(top().v==='reqs')render();
+    if(friendRead || (S.friendError && Date.now()-S.lastFriendError<20000))return;
+    if(S.friendError || (d.requests.incoming||[]).length!==n || staleFriends(d.rooms,S.friends))
+      loadFriends(false);
   }
   /** 我發的紅包、轉帳超過 24 小時沒領完：伺服器算出要退多少，這台的遊戲錢包入帳（每一包伺服器只會回一次） */
   function refundCheck() {
@@ -264,6 +347,7 @@
     render(); return true;
   }
   function render(fwd) {
+    stopHome();
     stopLookup();
     var t = top();
     const chat=S.chat;
@@ -290,7 +374,7 @@
       el('button', { role: 'tab', 'data-a': 'tab', 'data-t': 'friends', 'aria-selected': S.tab === 'friends' ? 'true' : 'false', id: 'lk-tab-friends' }, ['聯絡人', n ? el('i.lk-dot', { 'aria-label': '有 ' + n + ' 個新的好友申請' }) : null])
     ])));
     add(main, el('div.lk-body', { id: 'lk-home', role: 'tabpanel', 'aria-labelledby': 'lk-tab-' + S.tab }));
-    paintHome(true);
+    paintHome();
   }
   function gateView() {
     var st = S.gate.state, t = { signedOut: '登入之後才能聯機', notDeployed: '聯機功能還沒開通', offline: '現在連不上' }[st] || '現在用不了';
@@ -302,15 +386,50 @@
       el('p.lk-fine', { text: '好友是真人。預設只接受好友碼查找，可在隱私設定中開啟暱稱與 ID 搜尋。' })
     ]));
   }
-  function paintHome(first) {
-    var box = document.getElementById('lk-home'); if (!box) return;
-    var y = first ? 0 : box.scrollTop;
-    clear(box); box.setAttribute('aria-labelledby', 'lk-tab-' + S.tab);
-    add(box, S.tab === 'msgs' ? msgsPane() : friendsPane());
-    box.scrollTop = y;
-    var seg = main.querySelector('.wk-seg'); if (seg && !first) {
-      var n = (S.reqs.incoming || []).length, unread = 0; (S.rooms || []).forEach(function (r) { if (!r.muted) unread += r.unread || 0; });
-      [['msgs', unread], ['friends', n]].forEach(function (x) { var b = seg.querySelector('[data-t="' + x[0] + '"]'), d = b && b.querySelector('.lk-dot'); if (b && !x[1] && d) b.removeChild(d); else if (b && x[1] && !d) b.appendChild(el('i.lk-dot')); });
+  let home=null;
+  const places={};
+  function stopHome() {
+    if(!home)return;
+    places[home.tab]=home.dir?.remember() || {y:home.box.scrollTop};
+    home.dir?.destroy();
+    home=null;
+  }
+  function homeRows(key,items,make,stamp) {
+    return home.dir ? home.dir.rows(key,items,make,stamp) : items.map(make);
+  }
+  function paintHome() {
+    const box=document.getElementById('lk-home');
+    if(!box)return;
+    const tab=S.tab,contacts=tab==='friends',n=(S.reqs.incoming||[]).length;
+    const groups=contacts?(S.rooms||[]).filter(r=>r.kind==='group'):null;
+    const flags=contacts
+      ? [tab,S.listError,S.me.id,S.me.code,S.me.nickname,S.me.avatar,n,S.friendError,groups.length,S.friends?.length]
+      : [tab,S.listError,S.rooms==null,!!S.rooms?.length];
+    if(home?.dir && home.box===box && flags.every((v,i)=>v===home.flags[i])){
+      home.dir.refresh({rooms:S.rooms,groups,friends:S.friends});
+    }else{
+      stopHome();
+      clear(box);
+      box.setAttribute('aria-labelledby','lk-tab-'+tab);
+      home={box,tab,flags,dir:window.WarmthLinkDirectory?.(box)};
+      if(S.listError)add(box,el('div.lk-fine.center',{role:'status'},[
+        el('p',{text:S.rooms?'聊天室暫時無法更新，先顯示上次的列表。':'暫時讀不到聊天室。'}),
+        el('button.lk-link',{'data-a':'retry-rooms',text:'重新載入聊天室'})
+      ]));
+      if(contacts || S.rooms || !S.listError)add(box,contacts?friendsPane(groups):msgsPane());
+      if(home.dir)home.dir.refresh(null,places[tab]||{y:0});
+      else box.scrollTop=places[tab]?.y||0;
+    }
+    let unread=0;
+    for(const r of S.rooms||[])if(!r.muted)unread+=r.unread||0;
+    for(const [name,count,label] of [['msgs',unread,' 則沒讀'],['friends',n,' 個新的好友申請']]){
+      const b=document.getElementById('lk-tab-'+name);
+      if(!b)continue;
+      let dot=b.querySelector('.lk-dot');
+      if(!count){dot?.remove();continue;}
+      if(!dot){dot=el('i.lk-dot');b.appendChild(dot);}
+      const desc='有 '+count+label;
+      if(dot.getAttribute('aria-label')!==desc)dot.setAttribute('aria-label',desc);
     }
   }
   function roomName(r) { return r.kind === 'direct' ? ((r.peer && (r.peer.remark || r.peer.nickname)) || '聯機好友') : (r.name || '聯機群聊'); }
@@ -322,7 +441,7 @@
   function msgsPane() {
     if (!S.rooms) return el('p.lk-loading', { role: 'status', text: '讀取中…' });
     if (!S.rooms.length) return el('div.lk-empty', null, [el('h2', { text: '還沒有聊天' }), el('p', { text: '把你的好友碼給朋友，或輸入朋友的好友碼，加上之後就能在這裡聊天。' }), el('button.wk-btn', { 'data-a': 'add', text: '添加聯機好友' }), el('button.lk-link', { 'data-a': 'mycode', text: '看我的好友碼' })]);
-    return el('div.lk-list.rooms', null, S.rooms.map(function (r) {
+    return el('div.lk-list.rooms', null, homeRows('rooms',S.rooms,function (r) {
       var nm = roomName(r), un = r.unread || 0;
       return el('button.lk-row.room' + (r.pinned ? '.pinned' : ''), { 'data-a': 'room', 'data-id': r.id, 'aria-label': nm + (r.kind === 'group' ? '，群聊' : '') + (un ? '，' + un + ' 則沒讀' : '') }, [
         r.kind === 'group' ? groupAv(r, 48) : av(nm, r.peer && r.peer.avatar, 48),
@@ -332,10 +451,10 @@
         ]),
         el('span.lk-rt', null, [el('time.wk-num', { text: ago(r.at) }), un ? (r.muted ? el('i.lk-dot') : el('i.lk-badge.wk-num', { text: un > 99 ? '99+' : String(un) })) : null])
       ]);
-    }));
+    },r=>[roomName(r),r.kind,r.avatar,r.peer?.avatar,r.pinned,r.muted,r.unread,lastLine(r),ago(r.at)]));
   }
-  function friendsPane() {
-    var me = S.me, n = (S.reqs.incoming || []).length, groups = (S.rooms || []).filter(function (r) { return r.kind === 'group'; }), fr = S.friends;
+  function friendsPane(groups) {
+    var me = S.me, n = (S.reqs.incoming || []).length, fr = S.friends;
     var out = [
       el('section.lk-card', { 'aria-label': '我的好友碼' }, [
         el('button.lk-card-me', { 'data-a': 'profile', 'aria-label': '改我的聯機名片' }, [av(me.nickname, me.avatar, 52), el('span.lk-tx', null, [el('b', { text: me.nickname }), el('small', { text: '點這裡改暱稱和頭像' })])]),
@@ -350,14 +469,18 @@
         rowBtn('people', '發起聯機群聊', '選幾位好友，一起聊', 'newgroup')
       ])
     ];
-    if (groups.length) out.push(section('聯機群聊', groups.map(function (r) {
+    if (groups.length) out.push(section('聯機群聊', homeRows('groups',groups,function (r) {
       return el('button.lk-row', { 'data-a': 'room', 'data-id': r.id }, [groupAv(r, 44), el('span.lk-tx', null, [el('b', { text: roomName(r) }), el('small', { text: r.n + ' 人' + (r.owner ? ' · 我是群主' : '') })]), svg('chev')]);
-    }), String(groups.length)));
-    if (!fr) out.push(el('p.lk-loading', { role: 'status', text: '讀取好友中…' }));
-    else if (!fr.length) out.push(el('div.lk-empty.small', null, [el('h2', { text: '還沒有聯機好友' }), el('p', { text: '把上面的好友碼傳給朋友，請對方在「添加聯機好友」輸入。' })]));
-    else out.push(section('好友', fr.map(function (f) {
+    },r=>[r.name,r.avatar,r.n,r.owner]),String(groups.length)));
+    if(S.friendError) out.push(el('div.lk-fine.center',{role:'status'},[
+      el('p',{text:fr?'好友暫時無法更新，先顯示上次的名單。':'暫時讀不到好友。'}),
+      el('button.lk-link',{'data-a':'retry-friends',text:'重新載入好友'})
+    ]));
+    if (!fr && !S.friendError) out.push(el('p.lk-loading', { role: 'status', text: '讀取好友中…' }));
+    else if (fr && !fr.length) out.push(el('div.lk-empty.small', null, [el('h2', { text: '還沒有聯機好友' }), el('p', { text: '把上面的好友碼傳給朋友，請對方在「添加聯機好友」輸入。' })]));
+    else if(fr) out.push(section('好友',homeRows('friends',fr,function (f) {
       return el('button.lk-row', { 'data-a': 'friend', 'data-id': f.id }, [av(f.remark || f.nickname, f.avatar, 44), el('span.lk-tx', null, [el('b', { text: f.remark || f.nickname }), el('small', { text: [f.label, f.remark ? f.nickname : ''].filter(Boolean).join(' · ') })]), svg('chev')]);
-    }), String(fr.length)));
+    },f=>[f.remark,f.nickname,f.avatar,f.label]),String(fr.length)));
     out.push(el('div.lk-foot', null, [el('button.lk-link', { 'data-a': 'blocks', text: '封鎖名單' }), el('p.lk-fine', { text: '預設只能用好友碼申請。被打擾的話可以封鎖對方，或在名片裡換一組好友碼。' })]));
     return out;
   }
@@ -493,10 +616,15 @@
     var name = o.name ? el('input.wk-input', { id: 'lk-gname', type: 'text', maxlength: 30, placeholder: '群聊名稱（可以不填）', 'aria-label': '群聊名稱', autocomplete: 'off' }) : null;
     var okb = el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'ok', text: o.ok });
     function count() { var n = Object.keys(sel).length; okb.textContent = o.single ? o.ok : o.ok + (n ? '（' + n + '）' : ''); if (n) okb.removeAttribute('aria-disabled'); else okb.setAttribute('aria-disabled', 'true'); }
-    var box = el('div.lk-list.pick', { role: o.single ? 'radiogroup' : 'group', 'aria-label': title }, list.length ? list.map(function (f) {
+    const box=el('div.lk-list.pick',{role:o.single?'radiogroup':'group','aria-label':title});
+    const dir=list.length && window.WarmthLinkDirectory?.(box);
+    function option(f) {
       var nm = f.remark || f.nick || f.nickname;
       return el('button.lk-row', { 'data-a': 'sheet-fn', 'data-f': 'tog', 'data-id': f.id, role: o.single ? 'radio' : 'checkbox', 'aria-checked': sel[f.id] ? 'true' : 'false' }, [av(nm, f.avatar, 40), el('span.lk-tx', null, el('b', { text: nm })), el('i.lk-ck', { 'aria-hidden': 'true' }, svg('check'))]);
-    }) : el('p.lk-none', { text: o.empty || '沒有可以選的好友。' }));
+    }
+    add(box,list.length
+      ? (dir?dir.rows('pick',list,option,f=>[f.id]):list.map(option))
+      : el('p.lk-none',{text:o.empty||'沒有可以選的好友。'}));
     sheetFns.tog = function (b) {
       var id = b.getAttribute('data-id');
       if (o.single) { sel = {}; sel[id] = 1; Array.prototype.forEach.call(box.querySelectorAll('[aria-checked]'), function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); }
@@ -504,7 +632,8 @@
       count();
     };
     sheetFns.ok = function (b) { var ids = Object.keys(sel); if (!ids.length) return; run(b, Promise.resolve().then(function () { return fn(ids, name ? name.value.trim() : ''); })).then(function () { /* fn 自己關 */ }, function (e) { if (!e || !e.quiet) fail(e); }); };
-    openSheet(title, [o.note ? el('p.lk-p', { text: o.note }) : null, name, box, el('div.lk-acts.one', null, okb)], { cls: 'tall' });
+    openSheet(title, [o.note ? el('p.lk-p', { text: o.note }) : null, name, box, el('div.lk-acts.one', null, okb)], { cls:'tall',onClose:()=>dir?.destroy?.() });
+    if(dir)dir.refresh(null,{y:0});
     count();
   }
   function newGroup(pre) {
@@ -513,7 +642,7 @@
         return L.createGroup(name, ids).then(function (id) { closeSheet(); if (S.listW) S.listW.now(); openRoom(id); });
       });
     };
-    if (S.friends) open(S.friends); else L.friends().then(function (f) { S.friends = f; open(f); }, fail);
+    withFriends(open);
   }
 
   // ---------- 聊天室 ----------
@@ -3415,7 +3544,12 @@
     noop: function () {},
     retry: function (b) { run(b, boot(true)).catch(function () {}); },
     account: function (b) { if (W && W.go) W.go('Account', b); },
-    tab: function (b) { S.tab = b.getAttribute('data-t'); ls('warmth.link.tab', S.tab); Array.prototype.forEach.call(b.parentNode.querySelectorAll('[role="tab"]'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); }); paintHome(true); },
+    'retry-rooms': function () {
+      if(!S.listError || !S.listW)return;
+      S.listError=false; paintHome(); S.listW.now();
+    },
+    'retry-friends': function () { loadFriends(false); },
+    tab: function (b) { S.tab = b.getAttribute('data-t'); ls('warmth.link.tab', S.tab); Array.prototype.forEach.call(b.parentNode.querySelectorAll('[role="tab"]'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); }); paintHome(); },
     menu: function () {
       sheetFns.a = function () { addSheet(); }; sheetFns.g = function () { newGroup(); }; sheetFns.c = function () { closeSheet(); S.tab = 'friends'; ls('warmth.link.tab', S.tab); render(); };
       openSheet('新增', el('div.lk-list', null, [rowBtn('addp', '添加聯機好友', '輸入朋友的 8 碼好友碼', 'sheet-fn', { 'data-f': 'a' }), rowBtn('people', '發起聯機群聊', '選幾位好友，一起聊', 'sheet-fn', { 'data-f': 'g' }), rowBtn('card', '我的好友碼', code4(S.me.code), 'sheet-fn', { 'data-f': 'c' })]));
@@ -3511,7 +3645,7 @@
       var C = S.chat, inside = C.mem, open = function (fr) {
         pickSheet('邀請好友進群', fr.filter(function (f) { return !inside[f.id]; }), { ok: '邀請', empty: '你的聯機好友都已經在群裡了。' }, function (ids) { return L.invite(C.id, ids).then(function () { closeSheet(); toast('邀請好了'); return refreshInfo(); }); });
       };
-      if (S.friends) open(S.friends); else L.friends().then(function (f) { S.friends = f; open(f); }, fail);
+      withFriends(open);
     },
     'rm-mode': function () { var t = top(); t.rm = !t.rm; render(); },
     kick: function (b) { var m = S.chat.mem[b.getAttribute('data-id')]; if (m) kick(m.id, m.remark || m.nick || m.nickname); },
@@ -3565,7 +3699,11 @@
   }
   const authEvents=['yowen:logout','yowen:authenticated'];
   for(const ev of authEvents) hostDoc.addEventListener(ev,accountChanged);
-  window.addEventListener('pagehide',()=>{
+  window.addEventListener('pagehide',e=>{
+    if(e.persisted)return;
+    home?.dir?.destroy();
+    pickRequest++;
+    cancelFriendRead();
     for(const ev of authEvents) hostDoc.removeEventListener(ev,accountChanged);
   });
   for (const ev of ['visibilitychange','wos:shown','wos:uncovered']) document.addEventListener(ev,markRead);

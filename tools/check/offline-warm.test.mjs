@@ -15,7 +15,9 @@ const chunks = new Map(await Promise.all(JSON.parse(src.match(/const ENTRY_MODUL
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
 const story=new Map(await Promise.all(JSON.parse(src.match(/const VN_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
-const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']
+const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js','os/memory-tidy.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']
+  .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
+const lesson=new Map(await Promise.all(['os/FirstChat.dc.html','os/first-chat.js','os/first-chat.css']
   .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
 const runtime=scope+'os/lib/dc-runtime.js';
 const renderer=await readFile(new URL('../../os/lib/dc-runtime.js',import.meta.url));
@@ -63,7 +65,7 @@ function setup(){
   function file(url,headers={}){
     const path=new URL(url).pathname;
     const type=path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':path.endsWith('.wasm')?'application/wasm':'application/javascript';
-    if(url===runtime||chunks.has(url)||accounts.has(url)||memory.has(url)||story.has(url))return tagged(url,url===runtime?renderer:chunks.get(url)||accounts.get(url)||memory.get(url)||story.get(url),200,{'Content-Type':type,
+    if(url===runtime||chunks.has(url)||accounts.has(url)||memory.has(url)||lesson.has(url)||story.has(url))return tagged(url,url===runtime?renderer:chunks.get(url)||accounts.get(url)||memory.get(url)||lesson.get(url)||story.get(url),200,{'Content-Type':type,
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
     if(artwork.has(url))return tagged(url,artwork.get(url),200,{'Content-Type':'image/webp',
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
@@ -161,10 +163,14 @@ function setup(){
   for(const bad of [alias+'&other=1',runtime+'?v=old',alias+'0'])
     await assert.rejects(foreground(bad),/no network/);
   const memoryHtml=await readFile(new URL('../../os/Memory.html',import.meta.url),'utf8');
-  for(const [base,bytes] of memory){
-    const tag=memoryHtml.split('="'+base.split('/').pop()+'?v=')[1].split('"')[0];
+  const first=scope+'os/FirstChat.dc.html';
+  const lessonHtml=lesson.get(first).toString('utf8');
+  assert.ok(!required.includes(first));
+  for(const [base,bytes] of [...memory,...lesson]){
+    if(base===first)continue;
+    const tag=(lesson.has(base)?lessonHtml:memoryHtml).split('="'+base.split('/').pop()+'?v=')[1].split('"')[0];
     assert.match(tag,/^[a-f0-9]{20}$/);
-    assert.ok(!required.includes(base),'Opening Home must not force Memory');
+    assert.ok(!required.includes(base),'Opening Home must not force Memory or the lesson');
     shell.set(base,t.file(base));
     const n=t.calls.length, alias=base+'?v='+tag;
     assert.deepEqual(Buffer.from(await (await foreground(alias)).arrayBuffer()),bytes);
@@ -173,6 +179,22 @@ function setup(){
       await assert.rejects(foreground(bad),/no network/);
   }
   console.log('✓ only current public entry aliases can reopen the canonical offline copy');
+}
+{
+  const t=setup(), url=scope+'os/FirstChat.dc.html';
+  const {shell,document}=t.boot(null);
+  const expected=lesson.get(url);
+  t.options.response=()=>{throw new TypeError('offline')};
+  shell.set(url,t.file(url));
+  assert.deepEqual(Buffer.from(await (await document(url)).arrayBuffer()),expected);
+  assert.equal(t.calls.length,0,'a verified lesson opens without waiting for a network timeout');
+  const wrong=Buffer.from(expected);
+  wrong[17]^=1;
+  shell.set(url,t.tagged(url,wrong,200,{'content-type':'text/html'}));
+  assert.notDeepEqual(Buffer.from(await (await document(url)).arrayBuffer()),wrong);
+  t.options.response=path=>t.file(path);
+  assert.deepEqual(Buffer.from(await (await document(url)).arrayBuffer()),expected);
+  console.log('✓ compiled lesson checks cached bytes, rejects an altered page and recovers online');
 }
 {
   const t=setup(),all=t.seed('tag',null);

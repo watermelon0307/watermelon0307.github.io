@@ -89,7 +89,7 @@
       // The tap is the checkpoint. If the app was closed during the text
       // animation, reconstruct its full reply once from the bundled script.
       done = accepted(obj);
-      stage = done === length ? 'complete' : 'idle';
+      nextDraft();
     }
     function save(skipped = false, reset = false) {
       if (dead || window.WOS?.isCurrentProfile?.() === false) return;
@@ -257,13 +257,27 @@
         focused = false;
       }
     }
+    // Show a revealed answer immediately. If a double tap can still land,
+    // don't advertise a new preset until its first press can actually send.
+    // This short wait is display-only. The completed turn is already saved.
+    function nextDraft() {
+      if (done === length) { stage = 'complete'; return; }
+      const ms = protect - performance.now();
+      if (ms <= 0) { stage = 'idle'; return; }
+      stage = 'settling';
+      timer = setTimeout(() => {
+        if (dead || exiting || stage !== 'settling') return;
+        nextDraft();
+        if (stage === 'idle') redraw();
+      }, Math.ceil(ms));
+    }
     function finish(quiet = false) {
       if (!busy() || dead || exiting) return;
       focused = document.activeElement?.matches('.fc-reveal') || (document.activeElement?.matches('.cr-send') && done === length-1);
       stopMotion();
       announcement = ui.lines[done][1];
       ++done;
-      stage = done === length ? 'complete' : 'idle';
+      nextDraft();
       if (stage === 'complete') announcement += ' '+ui.done;
       if (save() === false) return;
       redraw();
@@ -336,12 +350,12 @@
       if (exiting || dead || busy()) return;
       cancelDemo();
       stopMotion();
+      protect = 0;
       adopt(fresh());
       pin = true;
       announcement = ui.intro;
       exampleRun = false;
       focused = true;
-      protect = 0;
       save(false, true);
       redraw();
     }
@@ -378,7 +392,13 @@
         if (save() !== false && !notice) redraw();
       }
     }
-    function preference() { if (!dead && !exiting && reduced()) suspend(); }
+    function preference() {
+      if (dead || exiting || !reduced()) return;
+      // Host performance updates may repeat without a change of motion
+      // policy. Keep the typing interval. writeAnswer checks the policy.
+      if (stage === 'typing') cancelDemo();
+      else suspend();
+    }
     function onVisibility() {
       if (document.hidden) suspend(); else resized();
     }
@@ -488,11 +508,11 @@
         ringB:'1px solid var(--wk-line)', dot:'transparent', deco:'' };
       const off = { frOn:'none', decorated:false, dOn:'none' };
       return { ui, npc, t, msgs, locked:true, complete, learning:!complete, notice,
-        busy:busy(), typing:stage === 'typing', blocked:String(busy()),
+        busy:busy(), typing:stage === 'typing', blocked:String(stage !== 'idle'),
         demoText:exampleRun ? ui.repeat : ui.demo, example,
         cs:{dark:'',form:'',shape:''}, chv:{t:'none',vis:'visible',shift:'none',shTr:'none'},
         dz:{ n:off,m:off,meMark:ui.you,avR:'50%',meBg:'var(--wk-surface-solid)',meInk:'var(--wk-ink)' },
-        xmic:{sendD:'flex'}, sendOp:busy() ? .42 : 1,sendT:'none',
+        xmic:{sendD:'flex'}, sendOp:stage !== 'idle' ? .42 : 1,sendT:'none',
         draft: stage === 'idle' ? ui.lines[done][0] : busy() ? ui.auto : '',
         completed:done, total:length, progress:'scaleX('+(done/length)+')', announcement,
         send, back:() => window.WOS.back(), skip:() => leave(true), exit:() => leave(false), restart, reveal };

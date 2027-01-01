@@ -3,8 +3,10 @@
 // Run with --write after changing the room template or the local script.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 const file = name => new URL('../../os/'+name, import.meta.url)
 const source = readFileSync(file('Main.dc.html'), 'utf8')
+const revision = name => createHash('sha256').update(readFileSync(file(name))).digest('hex').slice(0,20)
 // Keep the parser paired with the room the bubbles came from, including
 // when an older service worker is still controlling the page.
 const parser = source.match(/"lib\/dc-runtime\.js\?v=[a-f0-9]{20}"/)?.[0]
@@ -102,9 +104,9 @@ const content = `<!DOCTYPE html>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="FirstChat" data-fit="flex"></script>
 <script src="i18n.js"></script>
-<script src="first-chat.js"></script>
+<script src="first-chat.js?v=${revision('first-chat.js')}"></script>
 <script src=${parser} data-dc-static></script>
-<link rel="stylesheet" href="first-chat.css">
+<link rel="stylesheet" href="first-chat.css?v=${revision('first-chat.css')}">
 </head>
 <body>
 <script type="application/json" id="lesson-script">${JSON.stringify(script).replaceAll('<','\\u003c')}</script>

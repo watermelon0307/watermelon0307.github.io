@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('node:vm');
 
 module.exports = function (t) {
-  const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+  const src = ['index.app.js','yw-memory-routes.mjs'].map(file=>fs.readFileSync(path.join(t.root,file),'utf8')).join('\n');
   const fn = (name) => {
     const start = src.indexOf('function ' + name + '(');
     const end = src.indexOf('\n}', start);

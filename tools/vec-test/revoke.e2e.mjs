@@ -7,11 +7,21 @@ const {browser,page,base,srv}=await localBrowser();
 const errors=[];
 try {
   page.on('pageerror',e=>errors.push(e.message));
+  // Diary helpers now belong to the role module. Expose them only in
+  // this isolated browser, after the router bound them to the active save.
+  await page.route('**/yw-role-routes.mjs*',async route=>{
+    const response=await route.fetch();
+    const source=await response.text();
+    const bind=/^export function create\(A, \{[^\n]+\}\) \{$/m;
+    assert.match(source,bind);
+    const body=source.replace(bind,line=>line+'\n  Object.assign(window.readLab,{QRA,Qb,hRA});');
+    await route.fulfill({response,body});
+  });
   await page.route('**/index.app.js*',async route=>{
     const response=await route.fetch();
     const extension=`
-    window.readLab={sc,zA,Kl,ywRecallRows,PeA,om,QRA,ywTidyCands,ywTidyPlan,ywTidyApply,n0A,e0A,qpA,VpA,AyA,ywRecallGuard,
-      Wo,ywDayRaw,Qb,hRA,sm,ywDreamTurn,
+    window.readLab={sc,zA,Kl,ywRecallRows,PeA,om,ywTidyCands,n0A,e0A,qpA,VpA,AyA,ywRecallGuard,
+      Wo,ywDayRaw,sm,ywDreamTurn,
       readersLeft(e){return typeof ywMemoryReaders==="undefined" ? -1 : (ywMemoryReaders.get(e.db)?.size||0)+ywReaderStops.size;},
       async life(app,id,what){
         const ch=zA(app.db,id),t=app.data.tuning.inner;
@@ -65,6 +75,10 @@ try {
   });
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.readLab&&window.YWVecMemApp&&window.ywMind?.pm&&window.WarmthOS?.homeReady,null,{timeout:45000});
+  assert.equal(await page.evaluate(async()=>{
+    const r=await fetch('/api/characters/absent/life');
+    return r.status===404 && [readLab.QRA,readLab.Qb,readLab.hRA].every(f=>typeof f==='function');
+  }),true);
   const result=await page.evaluate(async()=>{
     const app=YWVecMemApp,{db}=app,f=readLab;
     const day='2026-12-17',now=new Date(day+'T21:30:00').getTime();
@@ -111,6 +125,15 @@ try {
       return JSON.stringify({question:'每星期在哪裡讀書？',answer:'星槐圖書館',dream:'看到一艘紙船',image:'小船',
         correct:true,retag:[{ref:'m1',kind:'event'}],resolve:[{ref:'u1'}]});
     }});
+    // Exercise the shipped archive module and request boundary for both phases.
+    async function tidy(id,plan){
+      const path='/api/characters/'+encodeURIComponent(id)+'/memories/tidy'+(plan?'/apply':'');
+      const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(plan?{planId:plan.planId,accept:plan.items.map(x=>x.id)}:{})});
+      const result=await res.json();
+      if(!res.ok)throw Error(result.error||String(res.status));
+      return result;
+    }
     const pool=(raw,link)=>{
       const empty={fleeting:[],lingering:[],steppedAt:now,seq:0};
       const p=f.VpA(empty,{...raw,intensity:1,sourceId:link},now,tune);
@@ -219,7 +242,7 @@ try {
             const cache=f.om(app,actor);
             saved=!!answer.correct||!!answer.entry||cache.opened.includes(day)||!!cache.attempts;
           }else if(what==='tidy'){
-            try {saved=!!(await f.ywTidyPlan(app,actor))?.planId;}
+            try {saved=!!(await tidy(actor))?.planId;}
             catch(e) {if(e.name!=='AbortError'&&!/變動|中止|停止|過期/.test(e.message))throw e;}
           }else if(what==='schedule'){
             try {await f.Wo(app,actor,new Date(day+'T12:00:00'),{regen:true});}
@@ -256,10 +279,10 @@ try {
     for(const state of ['active','flag','off','seal','sealKeep','variant']){
       const id='apply_'+state;
       await prepare(id,state);
-      const plan=await f.ywTidyPlan(app,id);
+      const plan=await tidy(id);
       if(state==='off')prefs(id,false);
       else if(state!=='active')await changeSource(id,state);
-      const done=f.ywTidyApply(app,id,plan.planId,plan.items.map(x=>x.id));
+      const done=await tidy(id,plan);
       const row=db.get("SELECT kind FROM memories WHERE character_id=?",id);
       const closed=db.get("SELECT closed_at FROM unresolved WHERE character_id=?",id);
       checks['apply_'+state]=plan.items.length===2 && (state==='active'||state==='sealKeep'
@@ -306,7 +329,7 @@ try {
       const question=await f.QRA(app,blocked,day,f.om(app,blocked));
       const entry=await f.sm(app,blocked,day);
       let planned=false;
-      try {planned=!!(await f.ywTidyPlan(app,blocked))?.planId;} catch {}
+      try {planned=!!(await tidy(blocked))?.planId;} catch {}
       checks.inactive=!topics.length && !dream && !self && !question && entry?.src!=='ai' && !planned && calls.length===0;
     } finally {localStorage.setItem('yowen_session',previous);}
 

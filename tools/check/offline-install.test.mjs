@@ -52,7 +52,7 @@ const tripFiles=[trips,'os/travel-steps.js',...['app','cx','store','engine','ai'
 const sharedLive='os/shared/live.mjs';
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js","os/memory-layout.mjs"],museum=museumFiles[0];
 const socialApp='os/Social.html', socialFiles=[socialApp,...['style.css','app.mjs','ui.mjs','icons.mjs','model.mjs','feed.mjs','safety.mjs','echo.mjs','echo-keys.mjs','echo-voice.mjs','echo-worklet.js','stars/app.mjs','stars/boards.mjs','stars/planets.mjs','stars/catalog.mjs','stars/cottage.mjs','stars/directory.mjs','stars/duet.mjs','stars/interests-data.mjs','stars/interests.mjs','stars/library.mjs','stars/outfit.mjs','stars/people.mjs','stars/picker.mjs','stars/portrait.mjs','stars/reconcile.mjs','stars/rooms.mjs','stars/service.mjs','stars/stage-voice.mjs','stars/stage.mjs','stars/stage-ktv.mjs','stars/tag-language.mjs','stars/tag-words.mjs','stars/topics.mjs','stars/ui.mjs','stars/universe.css','stars/work-picker.mjs','stars/workshop.mjs','stars/art/atlas.webp','stars/art/covers.webp','stars/art/extra.webp','stars/art/moments.svg','stars/art/nocturne.webp','stars/art/voyage.webp','radio.svg','cat.svg'].map(n=>'os/social/'+n),'os/call-practice.mjs','os/call-score.js','icons/icon-96.png'];
-const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs','os/group-look.css','os/group-look.js'];
+const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link-directory.js','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs','os/group-look.css','os/group-look.js'];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/group-look.css','os/group-look.js','os/finder/group.mjs','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
 const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
@@ -92,6 +92,7 @@ const retained={
   'scene-engine-outage':[sceneMap],'scene-runtime-outage':[sceneCoin],
   vitals:[vitals],'vitals-lib':[vitals],'vitals-page':[vitals],
   lesson:[tutorial],'lesson-script':[tutorial],'lesson-style':[tutorial],'lesson-page':[tutorial],
+  'lesson-old-script':[tutorial],'lesson-old-style':[tutorial],'lesson-old-page':[tutorial],
   'picker-boards-outage':[],'picker-board-view-outage':[],'picker-widget-labels-outage':[],
   'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-library-outage':[],'picker-memory-outage':[],'picker-notes-outage':[],'notebook-outage':[],
   designer:[designer],art:[art],skin:[skin],'all-art':[art,skin,designer],
@@ -109,10 +110,10 @@ const retained={
   'course-outage':[academy,lessons[0]],'course-wrong':[academy,lessons[0]],'course-html':[academy,lessons[0]],
   sdk:[sdkEntries[0]],'sdk-lab':[center],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[0]],'sdk-core-outage':[],
   'live-outage':[air],'air-live-outage':[air],
-  'museum-scene':[museum],'museum-style':[museum],'museum-shore':[museum],'museum-main':[museum],'museum-index':[museum],'museum-old':[museum],
+  'museum-scene':[museum],'museum-style':[museum],'museum-shore':[museum],'museum-main':[museum],'museum-index':[museum],'museum-tidy':[museum],'museum-old':[museum],
   museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],'museum-light':[museum],'museum-layout':[museum],'museum-lib':[museum],
   social:[socialApp],'social-missing':[socialApp],'social-styles':[socialApp],
-  link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
+  link:[linkApp],'link-window':[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
   'link-questions':[linkApp],'link-practice':[linkApp],'link-panel':[linkApp],'link-shared':[linkApp],
   'link-plans':[linkApp],'link-plans-panel':[linkApp],'link-agenda':[linkApp],'link-agenda-panel':[linkApp],
   'link-correction':[linkApp],'link-correction-panel':[linkApp],
@@ -140,6 +141,7 @@ const outage={
   'scene-engine-outage':sceneShared[1],'scene-runtime-outage':sceneShared[0],
   'vitals-lib':vitalLib,'vitals-page':vitals,
   'lesson-script':'os/first-chat.js','lesson-style':'os/first-chat.css','lesson-page':tutorial,
+  'lesson-old-script':'os/first-chat.js','lesson-old-style':'os/first-chat.css','lesson-old-page':tutorial,
   'picker-boards-outage':'yw-cloud-boards.mjs','picker-board-view-outage':'yw-cloud-board-view.mjs','picker-widget-labels-outage':'os/shared/widget-labels.mjs',
   'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-text-outage':'yw-cloud-text.mjs','picker-library-outage':'yw-cloud-library.mjs','picker-memory-outage':'yw-cloud-memory.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
   'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js?v=20261221looks','stage-core-outage':'yw-stage.js',
@@ -151,11 +153,11 @@ const outage={
   'school-outage':'os/academy/exam.mjs','course-outage':lessons[0],
   'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
   'live-outage':sharedLive,'air-live-outage':sharedLive,
-  'museum-scene':'os/memory-3d.js','museum-style':'os/memory.css','museum-shore':'os/memory-shore.js','museum-main':'os/memory.js','museum-index':'os/memory-vec.js','museum-old':'os/memory-vec.js',
+  'museum-scene':'os/memory-3d.js','museum-style':'os/memory.css','museum-shore':'os/memory-shore.js','museum-main':'os/memory.js','museum-index':'os/memory-vec.js','museum-tidy':'os/memory-tidy.js','museum-old':'os/memory-vec.js',
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
   'museum-light':'os/memory-3d-lite.js','museum-layout':'os/memory-layout.mjs','museum-lib':'vendor/three/three.min.js',
   'social-missing':'os/social/feed.mjs','social-styles':'os/social/style.css',
-  'link-script':'os/link.js','link-style':'os/link.css','link-page':linkApp,
+  'link-window':'os/link-directory.js','link-script':'os/link.js','link-style':'os/link.css','link-page':linkApp,
   'link-questions':'os/link-questions.mjs','link-practice':'os/link-practice.mjs','link-panel':'os/link-practice-panel.mjs','link-shared':'os/shared/private-model.mjs',
   'link-plans':'os/link-plans.mjs','link-plans-panel':'os/link-plans-panel.mjs',
   'link-agenda':'os/link-agenda.mjs','link-agenda-panel':'os/link-agenda-panel.mjs',
@@ -394,7 +396,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     }
     if(path==='index.html')return resource(path,mode==='mismatch'?'old build':mode==='mismatch-pack'?document.replace(roster,'other.bin'):document);
     if(mode==='versioned-type'&&path.startsWith('os/proactive.js?'))return resource(path,'error page',{'content-type':'text/html'});
-    if(mode==='museum-old' && path===outage[mode]){
+    if((mode==='museum-old'||mode.startsWith('lesson-old-')) && path===outage[mode]){
       const stale=readFileSync(new URL('../../'+path,import.meta.url));
       stale[17]^=1;
       return resource(path,stale);
@@ -417,7 +419,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
-    if(accountScripts.includes(path) || path==='os/lib/dc-runtime.js' || ['os/memory.js','os/memory-vec.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css'].includes(path)){
+    if(lessonFiles.includes(path) || accountScripts.includes(path) || path==='os/lib/dc-runtime.js' || ['os/memory.js','os/memory-vec.js','os/memory-tidy.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css'].includes(path)){
       assert.equal(init?.credentials,'omit');
       assert.equal(init?.redirect,'error');
       const bytes=readFileSync(new URL('../../'+path,import.meta.url));
@@ -443,7 +445,14 @@ function fixture(mode,crypto=webcrypto,source=src){
       assert.deepEqual(network,['offline.html']);
     }else if(successful.includes(mode)){
       const apps=retained[mode]||[];
-      assert.equal(conditional,2+apps.filter(p=>!lessons.includes(p)).length);
+      // A validator only describes a past response. The compiled lesson,
+      // like a course, requires verified bytes even for the document.
+      assert.equal(conditional,2+apps.filter(p=>!lessons.includes(p)&&p!==tutorial).length);
+      if(apps.includes(tutorial))for(const path of lessonFiles){
+        const delivered=stores.get(current).get(scope+path);
+        assert.ok(delivered && delivered.status===200,'missing lesson '+path);
+        assert.equal(delivered.headers.get('content-type'),path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'text/javascript');
+      }
       const expected=new Set(required.REOPEN);
       // Check the exact document set independently of the worker manifest.
       const entries=new Set(apps);
@@ -685,7 +694,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
         // Resolve only aliases the service worker actually recognises.
         const renderer=scope+'os/lib/dc-runtime.js';
         const parser=url===renderer || url.startsWith(renderer+'?');
-        const exact=(bundle[0]===museum || parser) && t.required.ENTRY_ALIASES.get(url);
+        const exact=(bundle[0]===museum || bundle[0]===tutorial || parser) && t.required.ENTRY_ALIASES.get(url);
         if (parser && /<x-dc hidden><script type="text\/x-dc-template">/.test(doc)) {
           assert.equal(exact,renderer,bundle[0]+' must pin the current display runtime');
         }

@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
-const src = read('index.app.js') + '\n' + read('yw-role-routes.mjs'), cre = read('os/create.js'), edit = read('os/create-edit.js'), menu = read('os/chat-menu.js');
+const src = read('index.app.js') + '\n' + read('yw-role-routes.mjs') + '\n' + read('yw-editor-routes.mjs'), cre = read('os/create.js'), edit = read('os/create-edit.js'), menu = read('os/chat-menu.js');
 
 /* ---------- 結果 ---------- */
 let pass = 0, fail = 0, where = '';

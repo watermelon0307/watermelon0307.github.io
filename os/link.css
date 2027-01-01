@@ -80,6 +80,15 @@ html.wos-wide #lkroot .lk-main { left: max(0px, (100% - 720px) / 2); right: max(
 #lkroot .lk-mi svg { width: 14px; height: 14px; }
 .lk-rt { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; }
 .lk-rt time { font-size: 11.5px; line-height: 1.3; color: var(--ink3); }
+/* Long directories keep a native scroll area and only mount nearby rows. */
+.lk-directory, .lk-rows { position: relative; overflow-anchor: none; }
+.lk-directory .lk-rows.windowed > .lk-slot { position: absolute; left: 0; right: 0; }
+.lk-slot:not(.first) > .lk-row::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 1px; background: var(--line); }
+.lk-rows.windowed .lk-tx b { min-width: 0; overflow: hidden; white-space: nowrap; }
+.lk-rows.windowed .lk-row:not(.room) .lk-tx b { display: block; text-overflow: ellipsis; }
+.lk-rows .lk-row:focus-visible { outline: 2px solid var(--acc); outline-offset: -3px; }
+.lk-rows .lk-tx small:empty::before { content: "\00a0"; }
+
 .lk-row.room { min-height: 72px; }
 .lk-row.room.pinned { background: var(--surface2); }
 .lk-sec { margin-top: 20px; }

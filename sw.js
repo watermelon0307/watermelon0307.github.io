@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11109-voice";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11110-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -90,7 +90,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",178118,"b4167bba357cda502cdc16d5aab80347d65b802afbbc992f1ee2e0279693ba4c"],
+  ["os/bridge.js",178280,"af19e7a823852d0d80487635bd94e2aa2060b20641d3fc3b7b061c329fd4dbcf"],
   ["os/bridge.css",28909,"16ff31539ff6593d1063894ca40ed07a1c49f1c091eeb5d3880968a0aecff7f4"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -289,7 +289,7 @@ const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-inf
 const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/call-language.js","os/call-rhythm.js","os/call-sense.js","os/group-call.css","os/group-call.js","os/group-call.mjs","os/group-choir.mjs","os/call-singing.js","os/call-score.js"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
-const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
+const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link-directory.js","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
 // Only re-open the public Social client after a visit. Never cache account RPC responses.
 const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/safety.mjs","os/social/echo.mjs","os/social/echo-keys.mjs","os/social/echo-voice.mjs","os/social/echo-worklet.js","os/social/stars/app.mjs","os/social/stars/boards.mjs","os/social/stars/planets.mjs","os/social/stars/catalog.mjs","os/social/stars/cottage.mjs","os/social/stars/directory.mjs","os/social/stars/duet.mjs","os/social/stars/interests-data.mjs","os/social/stars/interests.mjs","os/social/stars/library.mjs","os/social/stars/outfit.mjs","os/social/stars/people.mjs","os/social/stars/picker.mjs","os/social/stars/portrait.mjs","os/social/stars/reconcile.mjs","os/social/stars/rooms.mjs","os/social/stars/service.mjs","os/social/stars/stage-voice.mjs","os/social/stars/stage.mjs","os/social/stars/stage-ktv.mjs","os/social/stars/tag-language.mjs","os/social/stars/tag-words.mjs","os/social/stars/topics.mjs","os/social/stars/ui.mjs","os/social/stars/universe.css","os/social/stars/work-picker.mjs","os/social/stars/workshop.mjs","os/social/stars/art/atlas.webp","os/social/stars/art/covers.webp","os/social/stars/art/extra.webp","os/social/stars/art/moments.svg","os/social/stars/art/nocturne.webp","os/social/stars/art/voyage.webp","os/social/radio.svg","os/social/cat.svg","os/call-practice.mjs","os/call-score.js","icons/icon-96.png"];
 // Public, locally scripted onboarding includes its offline art and audio.
@@ -298,7 +298,10 @@ const GUIDE_BUNDLE = ["os/Onboarding.dc.html", ...[
   "zh-Hant.json","zh-Hans.json","en.json","ja.json","ko.json","sky.webp","world.webp"
 ].map(file=>"os/onboarding/"+file)];
 // The original script is embedded in the first-chat room.
-const FIRST_CHAT_BUNDLE = ["os/FirstChat.dc.html", "os/first-chat.js", "os/first-chat.css"];
+// Generated hashes are for public assets only. The lesson cursor never enters Cache Storage.
+const FIRST_CHAT_FILES = [["os/FirstChat.dc.html",31317,"3ef8ca870f0e7c834c83deaa52bd6588d01694483184d7a95c50bba505fd416b"],["os/first-chat.js",22811,"659f0d4f7c63ea3c9eb7359e28da01bd993717a3f7bc83edcd40c60a46869e59"],["os/first-chat.css",7148,"1aab37b39ee93ad150e63fc6c20785ad1230c47d4b630830d57a0f342e265ecc"]];
+const FIRST_CHAT_BUNDLE = FIRST_CHAT_FILES.map(row=>row[0]);
+const FIRST_CHAT_DOC = new URL(FIRST_CHAT_BUNDLE[0],SCOPE).href;
 // Optional local diagnostics. No first-launch preloading or external CDN.
 const VITALS_BUNDLE = ["os/page-vitals.mjs", "vendor/web-vitals/web-vitals.js"];
 // Every 3D surface can return offline once visited. No cold preload.
@@ -515,7 +518,7 @@ const ROLE_URL = new URL(ROLE_PACK[0], SCOPE).href;
 const APPLE_FILES = [["os/skin/green-apple/wall-a64aaa16eb54.webp",21702,"a64aaa16eb543583d4fb54ed1ee5c5628140914b7d5a3afc984dfda8f02a1a77"],["os/skin/green-apple/apple-1db719bc80bd.webp",6120,"1db719bc80bd6482412c8e4620092ea76208ac866e6b5f01b5599eafddc34bdd"],["os/skin/green-apple/header-d2c5fde301a6.webp",41072,"d2c5fde301a64596a058b4bc69e88f34ec1bc17d4672864d2b20f49542751413"]];
 const APPLE_ART = APPLE_FILES.map(row=>row[0]);
 // Generated by tools/check/offline-carry.mjs. These used to be in index.app.js.
-const ENTRY_MODULE_FILES = [["os/classic/characters.mjs",129326,"c2058437c46435d162946805104b0b0afb502091e9a0b3de01b57db5063f4775"],["os/classic/daily.mjs",34728,"d03c1879a4ccb5c9db32c8cc2a801d9d6e8856bb5449e3473ecd14d498c73f5c"],["os/classic/personal.mjs",99426,"b3867501077cf19c118159569ad089b43bedfb33790c75b157dd85e55df7c311"],["os/classic/city.mjs",42363,"a3f403f7d0ecde688a25a0cbde4f30c765f03f0b5f06b443bf4959a1c07b4199"],["os/classic/social.mjs",78311,"5764f33178e5dae9bc26b8261319529bde7f8ee283152a4b0027869b404ba278"],["os/classic/chat.mjs",125775,"32307cf501c5497a5ef3c2d430820d0d5e23d555d4e4ee69d64e34f8dff0142b"],["os/classic/profile.mjs",36107,"50b24bf35e677c88f23a6a8e7a6923b5a0f706af58d07e05527995e8eac197fe"],["os/classic/residence.mjs",53031,"5a9705c480178d503c300239d38983a36f7673d374978830d7992f5ef8b0afb8"],["os/classic/pet.mjs",12276,"16e611457c2e41d2f9053570a92ec055c56bd73e45eafe0a391e64e37c5fa3bb"],["os/classic/market.mjs",17023,"9cfc78db31dc525127adbb4cd8db58f6f55cf9d7f16c130ab76f2f9624c0141c"],["os/classic/services.mjs",20862,"7cbd2d4bfec5d9ecb4a4f253bda517cb8ef3b7721a9fd72815962988a3af5d63"],["yw-angel.js",212152,"fe7e27c6517f6b981c8c34de5a47daaf3207e6b15cca7adcfac4fc800820e411"],["yw-angel-room.js",230358,"0be3b050fb5a86d981dde3abb1c6f5617cf7cf3047ec336ea2be657951d24be6"],["yw-angel-social.mjs",76945,"9a4bcd7808a7f68036c7eda25560441052e2332fd3a2ce00699932bb6de60435"],["os/douyin-player.mjs",54944,"3c569e0927c738f0ed28c3d04fe11d43260e03439aa595bb589f4e60daf6d6a3"],["os/models/anthropic.mjs",492539,"719238950493e515df5c2b3752597fedc0e3547adb15fc473ff507f30efbdaa9"],["yw-phone-routes.mjs",61594,"6ffcf30b9927edd49c0410cfd2192e2d913effb9f647b288bf601dd5274f9a48"],["yw-classic-routes.mjs",83904,"ba9f851654d6fbb0f80ba0c9929d9960d0f4adc7f26598ff95a1770bd04a4dd5"],["yw-role-routes.mjs",69403,"f8e3ec9f117bf4b8463c62c7c249eaba3128e78fbfb444a0b82d250d33ea1b13"],["os/classic/renderer.mjs",307291,"bd77a4ef90c8ef53e74642f18af612870668b203120ba7258cbd6daef8c05ce7"],["os/classic/shell.mjs",204620,"d23371c80e1b4db4ede1a24fe0ec246320cca2496c0ccfebff82d327d8afa2e4"]];
+const ENTRY_MODULE_FILES = [["os/classic/characters.mjs",129326,"c2058437c46435d162946805104b0b0afb502091e9a0b3de01b57db5063f4775"],["os/classic/daily.mjs",34728,"d03c1879a4ccb5c9db32c8cc2a801d9d6e8856bb5449e3473ecd14d498c73f5c"],["os/classic/personal.mjs",99426,"b3867501077cf19c118159569ad089b43bedfb33790c75b157dd85e55df7c311"],["os/classic/city.mjs",42363,"a3f403f7d0ecde688a25a0cbde4f30c765f03f0b5f06b443bf4959a1c07b4199"],["os/classic/social.mjs",78311,"5764f33178e5dae9bc26b8261319529bde7f8ee283152a4b0027869b404ba278"],["os/classic/chat.mjs",125775,"32307cf501c5497a5ef3c2d430820d0d5e23d555d4e4ee69d64e34f8dff0142b"],["os/classic/profile.mjs",36107,"50b24bf35e677c88f23a6a8e7a6923b5a0f706af58d07e05527995e8eac197fe"],["os/classic/residence.mjs",53031,"5a9705c480178d503c300239d38983a36f7673d374978830d7992f5ef8b0afb8"],["os/classic/pet.mjs",12276,"16e611457c2e41d2f9053570a92ec055c56bd73e45eafe0a391e64e37c5fa3bb"],["os/classic/market.mjs",17023,"9cfc78db31dc525127adbb4cd8db58f6f55cf9d7f16c130ab76f2f9624c0141c"],["os/classic/services.mjs",20862,"7cbd2d4bfec5d9ecb4a4f253bda517cb8ef3b7721a9fd72815962988a3af5d63"],["yw-angel.js",212152,"fe7e27c6517f6b981c8c34de5a47daaf3207e6b15cca7adcfac4fc800820e411"],["yw-angel-room.js",230358,"0be3b050fb5a86d981dde3abb1c6f5617cf7cf3047ec336ea2be657951d24be6"],["yw-angel-social.mjs",76945,"9a4bcd7808a7f68036c7eda25560441052e2332fd3a2ce00699932bb6de60435"],["os/douyin-player.mjs",54944,"3c569e0927c738f0ed28c3d04fe11d43260e03439aa595bb589f4e60daf6d6a3"],["os/models/anthropic.mjs",492539,"719238950493e515df5c2b3752597fedc0e3547adb15fc473ff507f30efbdaa9"],["yw-phone-routes.mjs",61594,"6ffcf30b9927edd49c0410cfd2192e2d913effb9f647b288bf601dd5274f9a48"],["yw-classic-routes.mjs",83904,"ba9f851654d6fbb0f80ba0c9929d9960d0f4adc7f26598ff95a1770bd04a4dd5"],["yw-role-routes.mjs",69403,"f8e3ec9f117bf4b8463c62c7c249eaba3128e78fbfb444a0b82d250d33ea1b13"],["yw-editor-routes.mjs",59990,"c97f573048f2cf12478a24f2b79702918f89ccd280ba14b75e00c89828cd0efd"],["yw-memory-routes.mjs",65835,"ed423284727ae0cebe61ee9e36e3d52583d059ca6df78303fbe1313412035571"],["os/classic/renderer.mjs",307291,"bd77a4ef90c8ef53e74642f18af612870668b203120ba7258cbd6daef8c05ce7"],["os/classic/shell.mjs",204620,"d23371c80e1b4db4ede1a24fe0ec246320cca2496c0ccfebff82d327d8afa2e4"]];
 const ENTRY_MODULES = ENTRY_MODULE_FILES.map(row=>row[0]);
 const EXACT_PUBLIC = new Map([
   ...OPENING_FILES.map(row=>[new URL(row[0], SCOPE).href,row]),
@@ -790,7 +793,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68431,"3d1913af247048b805ebc7d4dca67036bca8f36f2fa3d0ad5d374a9eb1dbcf0b"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11109-voice";
+const STARTUP_VERSION = "2027-01-01-v11110-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -913,7 +916,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103582,"5e877786369b208b1a15b6fe183765dfa53b133154ae86002f74748688533c4c"];
+const ENTRY_DOCUMENT = ["index.html",103583,"1beeaa5fa52d2117fccd6ac1dc15dbaa507630bbfafab5ffafeb105b9f504718"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -994,7 +997,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3472671,"b1629d5df5a8f2eb04b6673abab61be076bb54a7a30c67ac4973894dcf42510d"],
+  ["index.app.js",3359244,"ea8a1a7f7d4fe34c93faed1be8b9995b08d3819bcb89c79b9f7e35aa2a05866a"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",415565,"67cb6c504a8ee6d8756e1a114f5854a343ee3908879f6c9f6462ea8a98067067"],
   ["os/Main.dc.html",483418,"e78d6b819239ef4867051b22d351d8dccecce6b10c7a996206625ad7b5ecc072"],
@@ -1004,7 +1007,7 @@ const PATCH_FILES = [
   ["os/i18n.js",259745,"7582c421d3d67cac356e32edbcabe1434965b43fc5658ee793248626e08a4c36"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185821,"9e9fb22686ee409fc06eb8c1a1b96a9e278462198637ef6b1fee923ff8c37a47"],
-  ["os/bridge.js",178118,"b4167bba357cda502cdc16d5aab80347d65b802afbbc992f1ee2e0279693ba4c"],
+  ["os/bridge.js",178280,"af19e7a823852d0d80487635bd94e2aa2060b20641d3fc3b7b061c329fd4dbcf"],
   ["yw-cloud-save.js",140436,"dc8296382a3641be69eb2059299d7ce6766445237d4b128c537d52b4f31274ee"],
   ["os/chat-menu.js",143581,"bfe9f6b28f0a57abed7be0933a1f07b7dcd100964906cdae1e0f175354b78073"],
   ["os/adapt/chat.js",171091,"79245f21a518ee4a3ee9b38683fe55d2819c30942f86dac8962d7fa547e919cb"],
@@ -1106,7 +1109,7 @@ const PATCH_FILES = [
   ["os/language-prefs.js",1264,"a049fe3342572fe7018d59af71fb9fd002a4d0765fc4fc9c664b8c34073d4653"],
   ["os/lib/dc-runtime.js",73607,"0f8982c068f40568f21309d9d97d63ca9a8c025d30587b9684f4e12208e7c939"],
   ["os/lib/react.production.min.js",10751,"d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd"],
-  ["os/link-api.js",35448,"7289be9ac62dc6f7aaef51e20ecebaa5c86842f69d803d5bec5a911836faaff8"],
+  ["os/link-api.js",35558,"55cbccb251adc8714829084fb3374dc7f0b3418a45985d94e092f54ab762c9cf"],
   ["os/link-guests.js",74189,"f8f3dae9771503385243a245e93f29cb51207bc79395dc73a00b8af3f12ceac1"],
   ["os/liquid-glass.css",8906,"12ea8f27631bce55288af046371f4c398423bebef09f581f6411fbc8ca20dddf"],
   ["os/liquid-glass.js",10616,"9eba5a3362f55eaff460ccf38075c9a7f544c2679b1e80d70092aaf385bad7d1"],
@@ -1222,10 +1225,11 @@ const PROFILE_ENTRY = ["yowen-id.js","yowen-supabase.js","yw-profile-sync.js","y
 const ENTRY_ALIASES = new Map();
 // Generated by tools/check/offline-carry.mjs. Memory can open without
 // Settings or another copy of the vector engine in its window.
-const MEMORY_VIEW_FILES = [["os/memory.js",169637,"4ae714ca11a493428c2b354b302fc6b2354f3f30afa6323cdf9589c1117adc9a"],["os/memory-vec.js",16883,"979366bbd775f0c1e6dffeaa0aada82ce6012082108ebf6f792a585081ab2a11"],["os/memory-shore.js",22526,"f7315a9744562b4fe5e5166e91a986986166fc3af5d4e1a5ffc99cfb8d35923b"],["os/memory-3d.js",54323,"4cd9983f4604eb7fb29f567b96bb67c8ff478c23938a55039b1004d7d72d982f"],["os/memory-3d-lite.js",20625,"a6cc5dce9a1a2ad87b1ca0f800eaccd0f847bea17a9bcb22a4bcde72a2331279"],["os/memory.css",50755,"3b6598d0815e6eeacdac6dbebc4abe86fcb6229b1530c7b856076521fc1ca02f"]];
+const MEMORY_VIEW_FILES = [["os/memory.js",170186,"009fab7602269e9751e981a20e51722ebd1557507e43724e3ac2aad2a73c1655"],["os/memory-vec.js",16883,"979366bbd775f0c1e6dffeaa0aada82ce6012082108ebf6f792a585081ab2a11"],["os/memory-tidy.js",9405,"f40d4dbdbbde597470423a1818dc8ec4dc7f9fca57421feced0757eca91e849e"],["os/memory-shore.js",22526,"f7315a9744562b4fe5e5166e91a986986166fc3af5d4e1a5ffc99cfb8d35923b"],["os/memory-3d.js",54323,"4cd9983f4604eb7fb29f567b96bb67c8ff478c23938a55039b1004d7d72d982f"],["os/memory-3d-lite.js",20625,"a6cc5dce9a1a2ad87b1ca0f800eaccd0f847bea17a9bcb22a4bcde72a2331279"],["os/memory.css",50999,"f47b14bcb1cb58a9c857fb1b28964b71be5dc276934202164169113c0fd22d00"]];
 // Only the marked parser version may read the new, inert template source.
 const DC_RUNTIME_PINS = PATCH_FILES.filter(row=>row[0]==="os/lib/dc-runtime.js");
-for (const row of [...MEMORY_VIEW_FILES,...VN_FILES,...DC_RUNTIME_PINS]) {
+EXACT_PUBLIC.set(FIRST_CHAT_DOC,FIRST_CHAT_FILES[0]);
+for (const row of [...FIRST_CHAT_FILES.slice(1),...MEMORY_VIEW_FILES,...VN_FILES,...DC_RUNTIME_PINS]) {
   const name=new URL(row[0],SCOPE).href;
   EXACT_PUBLIC.set(name,row);
   ENTRY_ALIASES.set(name+"?v="+row[2].slice(0,20),name);
@@ -1424,6 +1428,7 @@ async function installShell() {
         if (DC_RUNTIME_PINS.includes(pin)) throw Error("Incomplete display runtime");
         if (VN_FILES.includes(pin)) throw Error("Incomplete story reader");
         if (MEMORY_VIEW_FILES.includes(pin)) throw Error("Incomplete memory module");
+        if (FIRST_CHAT_FILES.includes(pin)) throw Error("Incomplete first chat lesson");
         throw Error(EXACT_PUBLIC.has(url) ? "Incomplete public artwork" : "Incomplete academy course");
       }
       await cache.put(...pair);
@@ -2390,10 +2395,12 @@ function asDoc(res, status, same) {
 // 頁面（index.html、開場、os/ 的每個畫面）：每次都先問網路，連不上才用存的
 async function page(event, req, url) {
   const key = url.origin + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);   // ?from=intro、#… 都是同一份檔案
-  const hit = key.startsWith(NO_KEEP) ? null : await lookup(key,req);
+  let hit = key.startsWith(NO_KEEP) ? null : await lookup(key,req);
+  if (hit && key===FIRST_CHAT_DOC && !await exactMatch(key,hit)) hit=null;
   if (req.signal?.aborted) return Response.error();
   const same = req.url.split("#")[0] === key;
   if (hit && self.navigator?.onLine===false) return asDoc(hit,200);
+  if (hit && key===FIRST_CHAT_DOC && req.cache==="default") return asDoc(hit,0,same);
   try {
     let res;
     if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
@@ -2402,6 +2409,7 @@ async function page(event, req, url) {
       if (res.status === 304 || res.status >= 500) return asDoc(hit, 0, same);   // 沒變；或伺服器暫時出錯：用上次那份
       if (res.redirected || res.type !== "basic") return fetch(req);
       if (res.status===200 && !validBody(key,res)) return asDoc(hit,0,same);
+      if (key===FIRST_CHAT_DOC && res.status===200 && !await exactMatch(key,res)) return asDoc(hit,0,same);
       if (res.status === 200) { newAt = Date.now(); checkedAssets.clear(); }   // 頁面有新版：接下來的 js／css 也都重問
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
       res = await fetch(req);

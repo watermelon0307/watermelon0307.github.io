@@ -66,12 +66,15 @@ function routes() {
     LAA: (s) => s.length,
     ywPM: () => ({ secrets: (text) => ({ hard: text.includes('secret-value'), kinds: [] }) }),
   }
-  const fn = code.slice(code.indexOf('async function ywFlowTarget'), code.indexOf('function ywOfficialPick'))
+  const fn = code.slice(code.indexOf('function ywLabProviders('), code.indexOf('function ywOfficialPick'))
   const http = code.slice(
     code.indexOf('  i.post("/api/flow/quote"'),
     code.indexOf('  i.post("/api/characters/:id/ooc-lab"'),
   )
-  vm.runInNewContext(fn + '\n' + http + 'null;', context)
+  const source = readFileSync(new URL('../../../yw-editor-routes.mjs', import.meta.url), 'utf8')
+  const factory = source.slice(source.indexOf('export function create(') + 7)
+  const setup = 'const actions=(' + factory + ')(A,{ywLabProviders,zA,LAA,ywPM});const editorHandler=key=>actions[key];'
+  vm.runInNewContext(fn + '\n' + setup + '\n' + http + 'null;', context)
   const send = async (action, b) =>
     handlers.get('/api/flow/' + action)({
       req: { raw: { signal: new AbortController().signal }, json: async () => b },

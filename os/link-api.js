@@ -594,7 +594,12 @@
     requests: A('requests'),
     respond: A('respond', function (id, yes) { return { p_id: id, p_accept: !!yes }; }),
     cancelRequest: A('request_cancel', function (id) { return { p_id: id }; }),
-    friends: function () { return rpc('friends', {}).then(function (r) { return (r && r.friends) || []; }); },
+    friends: function (options) {
+      return rpc('friends',{},options?.signal).then(r=>{
+        if(!Array.isArray(r?.friends))throw err('HTTP','好友列表資料不完整');
+        return r.friends;
+      });
+    },
     remark: A('remark', function (id, t) { return { p_friend: id, p_remark: t || '' }; }),
     unfriend: A('unfriend', function (id) { return { p_friend: id }; }),
     block: A('block', function (id) { return { p_user: id }; }),

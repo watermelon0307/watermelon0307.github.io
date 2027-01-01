@@ -24,10 +24,14 @@ const check=await memoFixture(async()=>{
   const before=[reads('first'),reads('other')]
   if(!grants('first').includes(lone.id))throw new Error('the sole recipient was never granted access')
   // An interrupted deletion must roll back revocation, too.
-  db.run("CREATE TEMP TRIGGER decline_removal BEFORE DELETE ON characters WHEN OLD.id='first' BEGIN SELECT RAISE(ABORT,'hold'); END")
+  // sql.js reopens its connection on every snapshot. A TEMP trigger can
+  // disappear during the lazy role import, silently allowing the deletion.
+  // Keep this failure injection in the fixture schema until the request ends.
+  db.run("CREATE TRIGGER decline_removal BEFORE DELETE ON characters WHEN OLD.id='first' BEGIN SELECT RAISE(ABORT,'hold'); END")
   let rejected=false
+  db.raw.exportSnapshot()
   try { rejected=(await erase('first')).status>=400 } catch { rejected=true }
-  db.run('DROP TRIGGER decline_removal')
+  finally { db.run('DROP TRIGGER decline_removal') }
   const rollback=[rejected,reads('first'),!!db.get("SELECT id FROM characters WHERE id='first'"),
     YWRoleIdentity.get('first')?.revision===old.revision]
   const del=await erase('first')
