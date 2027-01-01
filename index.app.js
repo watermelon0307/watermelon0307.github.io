@@ -37560,7 +37560,7 @@ async function ywPrepareInbox(pairs,signal,next) {
         LIMIT 1`,JSON.stringify(allowed.slice(offset,offset+8)));
       if (!row) continue;
       const conversation=row.id, room=rooms.get(conversation), actor=room.actor.id;
-      const {preparePreviews}=await import("./os/chat-search-index.mjs");
+      const {preparePreviews}=(await window.WarmthSearch.indexModule?.(signal,true))||{};
       if (!current() || !preparePreviews) return;
       const channel={actor,seal:room.seal,inbox:true};
       const {line,where,bindings}=ywMessageVisibility(conversation,true,null,channel);
@@ -37608,6 +37608,49 @@ async function ywChatPreviews(ctx,c) {
     return error?.status===400?c.json({error:"invalid_search"},400):c.json({error:"unavailable"},503);
   }
 }
+// The optional index can be offline, stale or still downloading. Keep
+// this last-resort path in the shell. Seek one bounded slice at a time
+// and drain timestamp ties with rowid, including imported 64-bit ids.
+// The caller still rechecks the filters and revision before reading text.
+async function ywScanSearch(db,conversation,plan,expired) {
+  const {where,bindings,day,limit,stopAt}=plan, ids=[], size=192;
+  let time,position,tied,started=performance.now(),pages=0;
+  while (!expired()) {
+    const bounds=time==null ? "" : position==null ? " AND m.created_at<?" :
+      tied ? " AND m.created_at=? AND m.rowid<?" : " AND (m.created_at,m.rowid)<(?,?)";
+    const args=position!=null?[time,position]:time!=null?[time]:[];
+    const rows=db.all(`WITH slice AS MATERIALIZED (
+      SELECT m.rowid AS pos, m.created_at AS ts, CASE WHEN ${where.join(" AND ")} THEN 1 ELSE 0 END AS hit
+      FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+      WHERE m.conversation_id=?${day ? " AND m.created_at>=? AND m.created_at<?" : ""}${bounds}
+      ORDER BY m.created_at DESC,m.rowid DESC LIMIT ${size}
+    ), edge AS (SELECT pos FROM slice ORDER BY ts DESC,pos DESC LIMIT 1 OFFSET ${size-1})
+    SELECT CAST(pos AS TEXT) AS rid, CASE WHEN typeof(ts)='integer' THEN CAST(ts AS TEXT) ELSE ts END AS stamp,
+      hit,pos=(SELECT pos FROM edge) AS more FROM slice
+    WHERE hit OR pos=(SELECT pos FROM edge) ORDER BY ts DESC,pos DESC`,
+      ...bindings,conversation,...(day||[]),...args);
+    for (const row of rows) if (row.hit) {
+      ids.push(row.rid);
+      if (ids.length===limit) return ids;
+    }
+    const last=rows.at(-1);
+    if (last?.more) {
+      if (Number.isSafeInteger(stopAt) && Number(last.stamp)<=stopAt) return ids;
+      tied=time===last.stamp;
+      time=last.stamp;
+      position=last.rid;
+    } else if (tied) {
+      tied=false;
+      position=null;
+    } else return ids;
+    if (++pages>=4 || performance.now()-started>=5) {
+      await (globalThis.WarmthSearch?.nextTask?.() ?? ywYieldForInput());
+      pages=0;
+      started=performance.now();
+    }
+  }
+  return null;
+}
 async function ywSearchMessages(e, conversation, req, reader, channel) {
   const settings = e.data.tuning.keepsakes;
   const kind = req.query("kind");
@@ -37641,28 +37684,29 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
   const owner = db.raw, epoch=owner?.chatSearchEpoch, scope=ywEditScope(e);
   // The old document may outlive a profile change or a restore. A revoked
   // search must not fall back to a fresh scan of the old database.
-  const expired=()=>signal.aborted || db!==e.db || owner!==db.raw || owner?.searchClosed ||
+  const expired=()=>signal.aborted || channel?.current?.()===false || db!==e.db || owner!==db.raw || owner?.searchClosed ||
     epoch!==owner?.chatSearchEpoch || gF || ywRestoreTransaction || scope!==ywEditScope(e) ||
     globalThis.YWIdn?.isCurrent?.()===false;
   if (expired()) return [];
   // For a short room the final bounded SELECT is already cheaper than
   // materializing a page of rowids and reading the matches a second time.
   const short=channel && !db.get("SELECT 1 AS more FROM messages WHERE conversation_id=? AND created_at>? LIMIT 1 OFFSET 383",conversation,channel.seal);
-  if (!short && owner && !owner.inTx) {
+  if (!short && owner) {
+    if (owner.inTx) return undefined;
     let ids,revision;
+    const plan={signal,needle,includeCaption,where,bindings,limit,
+      day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0",preview};
     try {
-      const {findPositions} = await import("./os/chat-search-index.mjs");
-      const plan={signal,needle,includeCaption,where,bindings,limit,
-        day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0",preview};
+      const module=await window.WarmthSearch?.indexModule?.(signal);
       // A short scan may include edits that arrived during a yield.
       // Verify its exact revision again before any results leave SQLite.
       if (!reader && !channel && !day) plan.acceptRevision=value=>{revision=value;};
-      for (let pass=0;pass<2;pass++) {
+      for (let pass=0;module?.findPositions && pass<2;pass++) {
         if (expired()) return [];
         const hint=owner.searchBlocks;
         revision=owner.messageRevision;
         ids=undefined;
-        ids=await findPositions(db,conversation,plan);
+        ids=await module.findPositions(db,conversation,plan);
         // An arriving message can invalidate a worker between two batches.
         // Retry once with the revised blocks rather than synchronously
         // folding the whole archive. A replaced directory cannot be used.
@@ -37672,16 +37716,28 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
         // the current hints before starting a second disposable worker.
         plan.recheck=true;
       }
-    } catch { /* Missing, older or unsupported module. SQL remains authoritative. */ }
+    } catch { ids=undefined; }
     if (expired()) return [];
-    if (ids && revision === db.raw.messageRevision && !db.raw.inTx) {
-      if (!ids.length) return inbox ? {amount:0,rows:[]} : [];
-      where.push("m.rowid IN (SELECT value FROM json_each(?))");
-      bindings.push(JSON.stringify(ids));
-      // Give the tiny candidate list rowid lookups instead of another walk
-      // of the conversation/date index just to order a handful of results.
-      lookup = ' NOT INDEXED';
+    if (!ids || revision!==owner.messageRevision) {
+      // Unrelated room writes can invalidate the index. Watch only this
+      // room while scanning. A second edit asks the caller to try again.
+      for (let pass=0;pass<2;pass++) {
+        const room=owner.watchRoom(conversation);
+        const changed=()=>expired() || owner.inTx || room!==owner.watchRoom(conversation);
+        ids=await ywScanSearch(db,conversation,plan,changed);
+        if (expired()) return [];
+        if (ids && !changed()) break;
+        ids=null;
+        if (channel || reader || owner.inTx) break;
+      }
     }
+    if (!ids || owner.inTx) return undefined;
+    if (!ids.length) return inbox ? {amount:0,rows:[]} : [];
+    where.push("m.rowid IN (SELECT value FROM json_each(?))");
+    bindings.push(JSON.stringify(ids));
+    // Give the tiny candidate list rowid lookups instead of another walk
+    // of the conversation/date index just to order a handful of results.
+    lookup = ' NOT INDEXED';
   }
   if (inbox) {
     // Count a maximum of 51 rowids, not 51 message bodies. Only three
@@ -42528,6 +42584,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // here would count unread messages and decode the last attachment.
     if (!A.db.get("SELECT 1 FROM conversations WHERE id=?",conversation)) return c.json({ error:"not found" },404);
     const rows = await ywSearchMessages(A,conversation,c.req);
+    if (rows===undefined) return c.json({error:"搜尋期間對話有變動，請再試一次"},409);
     return rows ? c.json(rows) : c.json({ error:"請選擇有效的開始與結束日期" },400);
   }), i.get("/api/conversations/:id/quotes", (c) => c.json(GUA(A, c.req.param("id")))), i.post("/api/messages/:id/quote", (c) => {
     const E = FUA(A, c.req.param("id"));

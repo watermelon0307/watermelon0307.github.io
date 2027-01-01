@@ -200,6 +200,56 @@
       if (!e.repeat) submit();
     });
   }
+  // Share code, never a database or query. A rejected dynamic import stays
+  // rejected for the life of the document. A retry needs a fresh URL.
+  let indexCode,loadingIndex,waitUntil,attempts=0,retryIndexAt=0;
+  function online(){retryIndexAt=0;}
+  function loadIndex(){
+    const path='./chat-search-index.mjs';
+    const source=attempts?path+'?retry='+attempts:path;
+    let timer;
+    // Let slow public assets finish in the background. Interactive
+    // callers share a shorter deadline, including subsequent inbox rooms.
+    waitUntil=performance.now()+180;
+    const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500);});
+    const ready=import(source).then(module=>{
+      if(typeof module.findPositions!=='function')return null;
+      globalThis.removeEventListener?.('online',online);
+      // Even a late success makes the next search fast.
+      return indexCode??=module;
+    },()=>null);
+    loadingIndex=Promise.race([ready,deadline]).then(module=>{
+      clearTimeout(timer);
+      loadingIndex=null;
+      if(!indexCode){
+        retryIndexAt=Date.now()+Math.min(30000,1000*2**Math.min(5,attempts));
+        attempts++;
+        globalThis.addEventListener?.('online',online,{once:true});
+      }
+      return module;
+    });
+    return loadingIndex;
+  }
+  function indexModule(signal,background=false){
+    if(signal?.aborted)return null;
+    if(indexCode)return indexCode;
+    if(Date.now()<retryIndexAt)return null;
+    const pending=loadingIndex||loadIndex();
+    const remaining=waitUntil-performance.now();
+    if(!background && remaining<=0)return null;
+    return new Promise(resolve=>{
+      let timer;
+      const finish=module=>{
+        clearTimeout(timer);
+        signal?.removeEventListener('abort',cancel);
+        resolve(module);
+      };
+      const cancel=()=>finish(null);
+      signal?.addEventListener('abort',cancel,{once:true});
+      if(!background)timer=setTimeout(cancel,remaining);
+      pending.then(finish);
+    });
+  }
   // Start only on an explicit room search. Keep SQLite and the disposable
   // Worker on the signed-in shell so the API and sheet can reuse one build.
   async function prepare(id,signal) {
@@ -211,8 +261,8 @@
     const owner=db?.raw, epoch=owner?.chatSearchEpoch;
     if (!owner || owner.chatIndex || owner.searchClosed) return;
     try {
-      const module=await import('./chat-search-index.mjs');
-      if (window.YWVecMemApp?.db===db && owner===db.raw && epoch===owner.chatSearchEpoch)
+      const module=await indexModule(signal,true);
+      if (module && !signal.aborted && window.YWVecMemApp?.db===db && owner===db.raw && epoch===owner.chatSearchEpoch)
         module.prepare?.(db,id,signal);
     } catch { /* An old cached worker or a blocked import must not break search. */ }
   }
@@ -245,5 +295,5 @@
     }
     return starting.then(make=>make?make(term):null);
   }
-  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, limitNotice, prepare, catalog, nameMatcher, nextTask, blocks};
+  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, limitNotice, prepare, indexModule, catalog, nameMatcher, nextTask, blocks};
 })();
