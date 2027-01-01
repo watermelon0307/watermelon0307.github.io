@@ -306,7 +306,7 @@ for(const variant of ['unrelated','redirect','private','markup','different','par
 // A device can still report online behind a disconnected access point.
 // A transient cache handle failure must not send a known local renderer,
 // theme or service to a broken origin before reopening this release.
-for(const name of ['os/abyss-scene.js','os/opening/season.mjs','os/opening/gothic.mjs','yw-phone-routes.mjs','yw-classic-routes.mjs']){
+for(const name of ['os/abyss-scene.js','os/opening/season.mjs','os/opening/gothic.mjs','yw-phone-routes.mjs','yw-classic-routes.mjs','yw-role-routes.mjs']){
   const body=await readFile(new URL('../../'+name,import.meta.url));
   for(const stale of [true,false]){
     const t=fixture(),url=scope+name;

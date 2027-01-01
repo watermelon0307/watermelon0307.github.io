@@ -431,10 +431,11 @@ assert.ok(sdk.length>0 && sdk.length<=512*1024,clientPath);
 assert.ok(sdk.toString('utf8').includes('export { BdA as Anthropic };'),clientPath);
 uiFiles.push([clientPath,sdk.length,createHash('sha256').update(sdk).digest('hex')]);
 // These services share the host's owner, permission checks and storage.
-// Validate the complete binding and action lists before pinning either.
+// Validate each complete binding and action list before pinning it.
 for(const [path,group,count] of [
   ['yw-phone-routes.mjs','phone',16],
   ['yw-classic-routes.mjs','service',64],
+  ['yw-role-routes.mjs','role',34],
 ]){
   assert.ok(script.includes('new URL("./'+path+'", import.meta.url)'),path);
   assert.ok(!document.includes('src="./'+path+'"'),path);

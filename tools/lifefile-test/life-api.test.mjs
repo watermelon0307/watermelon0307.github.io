@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
-const src = read('index.app.js'), cre = read('os/create.js'), edit = read('os/create-edit.js'), menu = read('os/chat-menu.js');
+const src = read('index.app.js') + '\n' + read('yw-role-routes.mjs'), cre = read('os/create.js'), edit = read('os/create-edit.js'), menu = read('os/chat-menu.js');
 
 /* ---------- 結果 ---------- */
 let pass = 0, fail = 0, where = '';
@@ -480,7 +480,8 @@ try {
     ok(dump(db).length > 0 && streamed === 0, '讀了好幾次也沒有叫模型');
     const life = fn('ywLifeView') + fn('ywLifeRel');
     ok(!/\.run\(|\.tx\(|P\$\(|qwA\(|QAA\(|\bjn\(|\bLY\(|\bRS\(|\bGZ\(|_C\(|\.stream\(|\.complete\(/.test(life), '程式裡沒有寫資料庫、跑生活循環、補建關係或叫模型的呼叫');
-    ok(/i\.get\("\/api\/characters\/:id\/life", \(c\) => \{[\s\S]{0,300}ywLifeView\(A, E, \{ before: c\.req\.query\("before"\), kinds: c\.req\.query\("kinds"\), limit: c\.req\.query\("limit"\) \}\)/.test(src), '路由 GET /api/characters/:id/life 接到 ywLifeView（before、kinds、limit）');
+    ok(src.includes('i.get("/api/characters/:id/life", roleHandler("get_role_life"))') &&
+      /get_role_life: \(c\) => \{[\s\S]{0,300}ywLifeView\(A, E, \{ before: c\.req\.query\("before"\), kinds: c\.req\.query\("kinds"\), limit: c\.req\.query\("limit"\) \}\)/.test(src), '路由 GET /api/characters/:id/life 接到 ywLifeView（before、kinds、limit）');
   }
 
   section('生命檔案：查看來源、這段不對（L2）');

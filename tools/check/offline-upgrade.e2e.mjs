@@ -701,7 +701,14 @@ async function weeklyOffline() {
   await boot(build);
   assert.deepEqual((await snapshot()).once[tomorrow],single);
   assert.deepEqual(await read(),saved);
-  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  // A closed loopback server tests loss of connectivity without changing
+  // WebKit's navigator.onLine. Verify that the origin is really down.
+  if(disconnect){
+    assert.equal(srv.listening,false);
+    await assert.rejects(fetch(base+'/check.html',{signal:AbortSignal.timeout(2000)}),
+      error=>error.cause?.code==='ECONNREFUSED');
+  }
+  assert.equal(await page.evaluate(()=>navigator.onLine),disconnect);
   pass('換版後立即斷網，指定每週六和明天的單日作息，再開網頁兩份設定都在');
 }
 // Keep the real Service Worker, Cache Storage and offline network. Simulate
@@ -1647,6 +1654,16 @@ try {
     assert.deepEqual((await shell(old,[drop])).missing,[]);
     await checkChat(old);
     pass('登入樣式無法更新時，舊版桌面與聊天仍可離線開啟');
+  }
+  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-role-routes.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='yw-role-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing role services must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時角色生活與信件下載中斷，仍能使用原本的程式和聊天');
   }
   if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-classic-routes.mjs"')){
     await page.goto(base+'/check.html');

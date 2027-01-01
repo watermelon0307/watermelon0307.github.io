@@ -29,6 +29,7 @@ export const entryFiles = Object.freeze([
   'os/models/anthropic.mjs',
   'yw-phone-routes.mjs',
   'yw-classic-routes.mjs',
+  'yw-role-routes.mjs',
   'os/classic/renderer.mjs',
   'os/classic/shell.mjs'
 ]);

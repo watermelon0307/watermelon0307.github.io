@@ -97,7 +97,22 @@ export async function verifySchedule({p,api,page,errs}) {
         g.fillStyle='hsl('+i*2+' 50% 65%)';
         g.fillRect(i%103,(i*13)%111,11,10);
       }
-      const data=canvas.toDataURL();
+      // Some WebKit PNG encoders compress the rectangles below the 4 KiB
+      // threshold. Add a reproducible swatch while preserving that check.
+      let data=canvas.toDataURL();
+      if(data.length<=4096){
+        const tile=g.createImageData(48,48);
+        let value=19;
+        for(let i=0;i<tile.data.length;i+=4){
+          value=(Math.imul(value,1664525)+1013904223)>>>0;
+          tile.data[i]=value>>>8&255;
+          tile.data[i+1]=value>>>16&255;
+          tile.data[i+2]=value>>>24;
+          tile.data[i+3]=255;
+        }
+        g.putImageData(tile,0,0);
+        data=canvas.toDataURL();
+      }
       YWVecMemApp.db.run('UPDATE characters SET avatar=? WHERE id=?',data,id);
       return data.length;
   },imageId);
