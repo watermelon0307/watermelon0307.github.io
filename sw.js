@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11092-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11093-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -789,7 +789,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68257,"31c8627913a22f7645f369f20e0cc4ae59db83ab17472de8a8b322773fefded2"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11092-recore";
+const STARTUP_VERSION = "2027-01-01-v11093-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -912,7 +912,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103583,"89b74e026cbd773d98f69dce92690eb6ea5298bec9fba1a2b56691f60031d3a1"];
+const ENTRY_DOCUMENT = ["index.html",103583,"41a0e2fc6826ee81bc099171e52614a3edec67d592a5b3941d4bb2c945418828"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1538,13 +1538,25 @@ async function pinnedFile([path,size,digest], read, signal) {
   } finally { signal.removeEventListener("abort",cancel); }
   if (signal.aborted || offset!==size) return;
   const hash=await self.crypto.subtle.digest("SHA-256",data);
-  if (Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")===digest) return [url,file];
+  if (!signal.aborted && Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")===digest) return [url,file];
 }
 // Only for named dependencies of a previously cached entry. Reuse the same
 // body, URL, privacy and digest checks for the stored and fetched response.
 async function resolvePinnedFile(row,read,signal) {
-  const pair=await pinnedFile(row,read,signal);
-  if (pair || signal.aborted || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return pair;
+  // The previous shell can briefly lose a Cache handle or a body stream
+  // while resuming. Retry only thrown local reads, never an invalid digest
+  // or a failed download. A persistent miss gets the same verified fetch
+  // as a clean install. The active shell remains untouched on failure.
+  for (let attempt=0;attempt<2;attempt++) {
+    if (signal.aborted) return;
+    try {
+      const pair=await pinnedFile(row,read,signal);
+      if (signal.aborted) return;
+      if (pair) return pair;
+      break;
+    } catch { /* bounded local read retry */ }
+  }
+  if (signal.aborted || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return;
   return pinnedFile(row,key=>fetch(key,{cache:"no-cache",credentials:"omit",redirect:"error",signal}),signal);
 }
 // 舊版可能只有入口，新版將繪製模組分開。五個相依程式都驗證通過才補

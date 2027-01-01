@@ -430,7 +430,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
-  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,CALL_COPIES,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,LAZY_REOPEN,carryPublic,ENTRY_ALIASES})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,CALL_COPIES,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,LAZY_REOPEN,carryPublic,ENTRY_ALIASES,resolvePinnedFile})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
   async function dispatch(name,data,ports=[]){
     const jobs=[];
     listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
@@ -1215,6 +1215,40 @@ async function testPortraits(){
 {
   const routes=JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(routes.map(([path])=>path),entryFiles);
+  const phone='yw-phone-routes.mjs';
+  const pin=routes.find(([path])=>path===phone);
+  assert.ok(pin);
+  for(const mode of ['once','body','persistent','view-changed','disconnected','save-data','cancel']){
+    const t=fixture(mode);
+    const ctl=new AbortController();
+    let reads=0;
+    const read=async url=>{
+      assert.equal(url,scope+phone);
+      reads++;
+      if(mode==='cancel')ctl.abort();
+      const entry=resource(phone,bytesOf(phone));
+      if(mode==='body')Object.defineProperty(entry,'clone',{value(){throw Error('interrupted stream')}});
+      else if(mode!=='once'||reads===1)throw Error('interrupted lookup');
+      return entry;
+    };
+    const pair=await t.required.resolvePinnedFile(pin,read,ctl.signal);
+    assert.equal(reads,mode==='cancel'?1:2,mode);
+    assert.deepEqual(t.network,['body','persistent','view-changed'].includes(mode)?[phone]:[],mode);
+    if(['once','persistent','body'].includes(mode)){
+      assert.equal(pair[0],scope+phone);
+      assert.deepEqual(Buffer.from(await pair[1].arrayBuffer()),bytesOf(phone));
+    }else assert.ok(!pair,mode);
+  }
+  const ctl=new AbortController();
+  const aborted=fixture('late-abort',{subtle:{async digest(...args){
+    const hash=await webcrypto.subtle.digest(...args);
+    ctl.abort();
+    return hash;
+  }}});
+  const late=await aborted.required.resolvePinnedFile(pin,async()=>resource(phone,bytesOf(phone)),ctl.signal);
+  assert.ok(ctl.signal.aborted && !late);
+  assert.deepEqual(aborted.network,[]);
+  console.log('✓ recover bounded local read failures, reject corrupt replacements and respect cancellation, offline and save data');
   for(const state of ['exact','stale','html','changed']){
     const t=fixture('view-'+state,webcrypto);
     const old=t.stores.get(t.previous);

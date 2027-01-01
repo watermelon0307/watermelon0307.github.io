@@ -13,21 +13,42 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
-// An identical verified entry is correctly reused without a network hit.
-// Keep the role interruption case meaningful even between two releases
-// with identical social logic. Serve a distinct, still valid *old* script
-// and its matching old manifest, never alter the shell being installed.
-const roleFixture=await (async()=>{
-  if(process.env.OFFLINE_ROLES!=='1')return;
-  const file='yw-angel.js';
-  const body=await readFile(resolve(previous,file));
-  if(!body.equals(await readFile(resolve(root,file))))return;
-  const prior=await readFile(resolve(previous,'sw.js'),'utf8');
-  const pin=data=>JSON.stringify([file,data.length,createHash('sha256').update(data).digest('hex')]);
-  const script=Buffer.concat([body,Buffer.from('\n/* previous role release */\n')]);
-  const worker=prior.replace(pin(body),pin(script));
-  if(prior.includes('const ENTRY_MODULE_FILES ='))assert.notEqual(worker,prior);
-  return new Map([[file,script],['sw.js',Buffer.from(worker)]]);
+// A verified unchanged entry should be reused without a request. To
+// exercise a failed download even when checking out two matching releases,
+// give just the *old* fixture a different valid script and matching pin.
+const phoneModule='yw-phone-routes.mjs';
+const phoneReuse=process.env.OFFLINE_PHONE_REUSE==='1';
+let phoneRequests=0;
+const oldFixture=await (async()=>{
+  const files=[];
+  if(process.env.OFFLINE_ROLES==='1')files.push('yw-angel.js');
+  if(process.env.OFFLINE_PHONE_CLOCKS==='1')files.push(phoneModule);
+  if(phoneReuse)assert.ok(files.includes(phoneModule));
+  const overrides=new Map();
+  if(!files.length)return overrides;
+  let worker=await readFile(resolve(previous,'sw.js'),'utf8');
+  for(const file of files){
+    const reusable=phoneReuse && file===phoneModule;
+    if(file===phoneModule && !worker.includes(JSON.stringify(file))){
+      assert.ok(!reusable,'missing old entry '+file);
+      continue;
+    }
+    const body=await readFile(resolve(previous,file));
+    const same=body.equals(await readFile(resolve(root,file)));
+    const pin=data=>JSON.stringify([file,data.length,createHash('sha256').update(data).digest('hex')]);
+    if(reusable){
+      assert.ok(same && worker.includes(pin(body)),'same-module control needs a matching old pin');
+      continue;
+    }
+    if(!same)continue;
+    const script=Buffer.concat([body,Buffer.from('\n/* previous release */\n')]);
+    const edited=worker.replace(pin(body),pin(script));
+    if(worker.includes('const ENTRY_MODULE_FILES ='))assert.notEqual(edited,worker,'missing pin for '+file);
+    worker=edited;
+    overrides.set(file,script);
+  }
+  if(overrides.size)overrides.set('sw.js',Buffer.from(worker));
+  return overrides;
 })();
 const packChecks=process.env.OFFLINE_CATALOG==='1';
 const adapterChecks=process.env.OFFLINE_ADAPTERS==='1';
@@ -109,6 +130,7 @@ async function serve(req,res,path,type){
     res.writeHead(503).end('offline profile script');
     return true;
   }
+  if(release===build && path===phoneModule)phoneRequests++;
   if (path===drop) {
     if(attempt?.file===path)attempt.hits++;
     if(path===roster&&packFault){
@@ -132,7 +154,7 @@ async function serve(req,res,path,type){
     }else if(version===build)attempt.offers++;
   }
   const source=version===old?previous:root;
-  let body=(version===old && roleFixture?.get(path)) || await readFile(resolve(source,path));
+  let body=(version===old && oldFixture.get(path)) || await readFile(resolve(source,path));
   // The connection can disappear during the asynchronous disk read.
   // A response from a pending GET cannot cross the simulated disconnect.
   if(offline){req.socket.destroy();return true;}
@@ -1756,7 +1778,8 @@ try {
   }
   await page.goto(base+'/check.html');
   if(phoneClocks){
-    const phoneFiles=['yw-phone-routes.mjs','yw-taphone.js','os/ta-phone.js','os/ta-phone.css'];
+    const phoneFiles=['yw-taphone.js','os/ta-phone.js','os/ta-phone.css'];
+    if(!phoneReuse)phoneFiles.unshift(phoneModule);
     if(process.env.OFFLINE_PHONE_HOLD==='1')phoneFiles.push('os/agenda-holds.mjs');
     for(drop of phoneFiles){
       assert.equal(await update(),'redundant','missing '+drop);
@@ -2251,6 +2274,11 @@ try {
   assert.equal((await shell(old)).files,0);
   assert.equal((await shell('abandoned')).files,0);
   await checkChat(build);
+  if(phoneClocks){
+    if(phoneReuse)assert.equal(phoneRequests,0,'unchanged phone module must use the validated copy');
+    else assert.ok(phoneRequests>0,'a new phone module needs a verified download');
+    pass(phoneReuse?'相同的角色手機模組沿用已驗證的舊檔案，全程沒有下載':'新角色手機模組已重新下載並通過離線操作');
+  }
   pass('更新成功即刻斷網，不等背景預載，文件與主程式同版，原訊息及本分頁草稿均保留');
   assert.deepEqual(errors,[]);
   assert.equal(report.offlineBytes,0);
