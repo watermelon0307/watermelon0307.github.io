@@ -430,6 +430,23 @@ const sdk=await readFile(new URL(clientPath,root));
 assert.ok(sdk.length>0 && sdk.length<=512*1024,clientPath);
 assert.ok(sdk.toString('utf8').includes('export { BdA as Anthropic };'),clientPath);
 uiFiles.push([clientPath,sdk.length,createHash('sha256').update(sdk).digest('hex')]);
+// The phone routes share the existing host's services. Verify the binding
+// contract and include the module in the offline update before activation.
+const phonePath='yw-phone-routes.mjs';
+assert.ok(script.includes('new URL("./'+phonePath+'", import.meta.url)'));
+const phone=await readFile(new URL(phonePath,root),'utf8');
+const phoneNames=script.match(/const phoneBindings=\{([^}]+)\};/)?.[1]?.split(', ');
+assert.ok(phoneNames?.length);
+assert.deepEqual(phoneNames,[...new Set(phoneNames)].sort());
+assert.ok(phone.includes('export function create(A, {'+phoneNames.join(', ')+'}) {'));
+assert.ok(phone.includes('export const inputs = '+JSON.stringify(phoneNames.join(' '))+';'));
+const calls=[...script.matchAll(/phoneHandler\("(\w+)"\)/g)].map(m=>m[1]);
+assert.equal(calls.length,16);
+assert.equal(new Set(calls).size,calls.length);
+for(const name of calls)assert.ok(phone.includes('    '+name+': '),name);
+const phoneBytes=Buffer.byteLength(phone);
+assert.ok(phoneBytes>0 && phoneBytes<=96*1024);
+uiFiles.push([phonePath,phoneBytes,createHash('sha256').update(phone).digest('hex')]);
 // The desktop can start without the legacy React DOM client. Keep it
 // available for offline calls, account recovery and direct classic routes.
 const rendererPath='os/classic/renderer.mjs';

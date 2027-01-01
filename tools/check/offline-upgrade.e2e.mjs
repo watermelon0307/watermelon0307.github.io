@@ -1754,7 +1754,7 @@ try {
   }
   await page.goto(base+'/check.html');
   if(phoneClocks){
-    const phoneFiles=['yw-taphone.js','os/ta-phone.js','os/ta-phone.css'];
+    const phoneFiles=['yw-phone-routes.mjs','yw-taphone.js','os/ta-phone.js','os/ta-phone.css'];
     if(process.env.OFFLINE_PHONE_HOLD==='1')phoneFiles.push('os/agenda-holds.mjs');
     for(drop of phoneFiles){
       assert.equal(await update(),'redundant','missing '+drop);

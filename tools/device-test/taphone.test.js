@@ -263,8 +263,10 @@ module.exports = async function (t) {
 
   // ---------------------------------------------------------------
   // 行事曆（GET /phone/calendar）：只排真的資料。2026-12-17（T2）起跟 TA 有關的都讀共用的行事曆 ywLifeCalendar（char=TA），
-  // 所以這幾段直接跑 index.app.js 裡的 ywTpCalendar（路由就是它）＋真的 ywLifeCalendar，資料庫用 index.app.js 的資料表結構（ECA＋QCA 遷移）
-  const APP = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+  // 所以這幾段直接跑 yw-phone-routes.mjs 裡的 ywTpCalendar（路由就是它）＋真的 ywLifeCalendar，資料庫用 index.app.js 的資料表結構（ECA＋QCA 遷移）
+  const HOST = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+  const PHONE = fs.readFileSync(path.join(t.root, 'yw-phone-routes.mjs'), 'utf8');
+  const APP = HOST + '\n' + PHONE;
   const cut = (name) => {
     const a = APP.indexOf('\nfunction ' + name + '(');
     if (a < 0) throw new Error('找不到 function ' + name);
@@ -623,7 +625,7 @@ function ywCplStart() { return GATE.couple.start; }
 
   // ---------------------------------------------------------------
   // 動態（GET /phone/feed）
-  const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+  const src = APP;
   const fn = (name) => {
     const start = src.indexOf('function ' + name + '(');
     const end = src.indexOf('\n}', start);
@@ -711,7 +713,7 @@ function ywCplStart() { return GATE.couple.start; }
   }
 
   // ---------------------------------------------------------------
-  // T1（2026-12-17）：路由 GET /phone/feed 就是 index.app.js 的 ywTpFeed。這裡用真的資料庫跑它本人（隱私鎖 ac／ZNA、朋友圈的
+  // T1（2026-12-17）：路由 GET /phone/feed 就是 yw-phone-routes.mjs 的 ywTpFeed。這裡用真的資料庫跑它本人（隱私鎖 ac／ZNA、朋友圈的
   // ywFeedCursor＋ywVisiblePosts、ANGEL.NET 的 yw-angel.js feed 都是原本的程式）；只有讀角色（zA）、養成門檻（ba）、ywAnD 換成測試的。
   require(path.join(t.root, 'yw-nl.js'));   // 各語言的示範朋友圈（ywNL.LANGS[*].post）也是範本句
   t.section('動態的範本句：跟 index.app.js 離線示範模型的 "post"、yw-nl.js 各語言的示範朋友圈一字不差（從原始碼讀，不另外抄）');
@@ -890,8 +892,8 @@ function ywCplStart() { return GATE.couple.start; }
     const ok = /const OkA = (\[[^\]]*\])/.exec(src), list = ok ? JSON.parse(ok[1]) : [];
     t.ok(list.includes('calendar') && list.includes('feed'), '/phone/open 的白名單有行事曆和動態');
     t.ok(src.includes('if (pi(ch) && !ba(A, id, "schedule")) return [{ gate: { feature: "schedule"') && src.includes('if (pi(ch) && !ba(A, id, "feed")) return [{ gate: { feature: "feed"'), '兩個路由都先過養成門檻（順序在上面 ywTpCalendar、ywTpFeed 那幾段實際跑過）');
-    t.ok(/i\.get\("\/api\/characters\/:id\/phone\/calendar", \(c\) => \{\n    const \[body, status\] = ywTpCalendar\(A, c\.req\.param\("id"\), \(k\) => c\.req\.query\(k\)\);/.test(src), '路由 GET /phone/calendar 就是 ywTpCalendar（測的就是上線跑的那一段）');
-    t.ok(/i\.get\("\/api\/characters\/:id\/phone\/feed", \(c\) => \{\n    const \[body, status\] = ywTpFeed\(A, c\.req\.param\("id"\), \(k\) => c\.req\.query\(k\)\);/.test(src), '路由 GET /phone/feed 就是 ywTpFeed（測的就是上線跑的那一段）');
+    t.ok(HOST.includes('i.get("/api/characters/:id/phone/calendar", phoneHandler("get_calendar"))') && /get_calendar: \(c\) => \{\n    const \[body, status\] = ywTpCalendar\(A, c\.req\.param\("id"\), \(k\) => c\.req\.query\(k\)\);/.test(PHONE), '路由 GET /phone/calendar 就是 ywTpCalendar（測的就是上線跑的那一段）');
+    t.ok(HOST.includes('i.get("/api/characters/:id/phone/feed", phoneHandler("get_feed"))') && /get_feed: \(c\) => \{\n    const \[body, status\] = ywTpFeed\(A, c\.req\.param\("id"\), \(k\) => c\.req\.query\(k\)\);/.test(PHONE), '路由 GET /phone/feed 就是 ywTpFeed（測的就是上線跑的那一段）');
     t.ok(src.includes('QCA.push(["posts", "gen", "TEXT"]);'), 'posts.gen 用既有的追加遷移（舊資料是 NULL）');
     t.ok(/INSERT INTO posts\(id, author_type, author_id, content, created_at, gen\) VALUES\(\?, 'character', \?, \?, \?, \?\)/.test(src), '角色發朋友圈時記下 gen');
   }
