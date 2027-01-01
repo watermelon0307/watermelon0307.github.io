@@ -119,6 +119,23 @@ try{
   await page.evaluate(()=>T.db.raw.flush()); await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'}); await page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.YWVecMemApp,null,{timeout:60000});
   assert.deepEqual(await page.evaluate(()=>[YWVecMemApp.db.getSetting('wallet_user'),YWVecMemApp.db.getSetting('pay:forTa:shen').on,YWVecMemApp.db.get("SELECT count(*) n FROM pay_drafts WHERE kind='request'").n]),[1117,false,4]);
   step('舊記帳單、重開');
+  const cleared=await page.evaluate(async()=>{
+    const db=YWVecMemApp.db,at=Date.now();
+    db.tx(()=>{
+      for(const id of ['pay_old','pay_old2']){
+        db.run("INSERT INTO characters(id,name,data,created_at,updated_at) VALUES(?,?,?,?,?)",
+          id,id,JSON.stringify({proactiveOff:true}),at,at);
+        db.setSetting('pay:forTa:'+id,{on:true,limit:123});
+        db.setSetting('letters:log:'+id,['紀錄']);
+      }
+    });
+    const result=await fetch('/api/characters/pay_old',{method:'DELETE'});
+    return [result.status,db.getSetting('pay:forTa:pay_old',null),db.getSetting('letters:log:pay_old',null),
+      db.getSetting('pay:forTa:pay_old2',null),db.getSetting('letters:log:pay_old2',null),
+      db.getSetting('wallet_user'),db.get("SELECT count(*) n FROM pay_drafts WHERE kind='request'").n];
+  });
+  assert.deepEqual(cleared,[200,null,null,{on:true,limit:123},['紀錄'],1117,4]);
+  step('刪除角色只清除該角色的代付設定和信件紀錄，保留其他角色、餘額和既有請求');
   assert.deepEqual(errors,[]);
   console.log('PASS pay-ask e2e');
 }catch(e){ if(shots)await page.screenshot({path:shots+'/_fail.png'}).catch(()=>{}); throw e; }
