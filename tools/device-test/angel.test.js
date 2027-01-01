@@ -1112,7 +1112,8 @@ module.exports = async function (t) {
     const sp = fs.readFileSync(path.join(t.root, 'os/angel/an-space.js'), 'utf8');
     t.ok(/\/api\/an\/space\/preview\?as=/.test(sp) && /data-op="endpv"/.test(sp) && /以訪客身分查看/.test(sp) && /預覽是唯讀的/.test(sp), '我的空間：「以訪客身分查看」、預覽標明唯讀和看的是誰、「結束預覽」');
     const ta = fs.readFileSync(path.join(t.root, 'yw-taphone.js'), 'utf8'), app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
-    t.ok(/N\.seenBy\(null, p, 'public'\)/.test(ta) && /N\.feed\(D, \{ author: id, as: "public"/.test(app), 'TA 的手機用同一個函式（feed 的 as:"public" 和 seenBy），不另寫 vis 規則');
+    const phone = fs.readFileSync(path.join(t.root, 'yw-phone-routes.mjs'), 'utf8');
+    t.ok(/N\.seenBy\(null, p, 'public'\)/.test(ta) && /N\.feed\(D, \{ author: id, as: "public"/.test(phone) && app.includes('ywClassicLoader(new URL("./yw-phone-routes.mjs", import.meta.url)'), 'TA 的手機用同一個函式（feed 的 as:"public" 和 seenBy），不另寫 vis 規則');
     t.ok(/t\.get\("\/api\/an\/space\/preview"/.test(app) && /t\.post\("\/api\/an\/post\/:id\/vis"/.test(app), '路由：GET /api/an/space/preview、POST /api/an/post/:id/vis');
   }
 

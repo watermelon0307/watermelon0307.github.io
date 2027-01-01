@@ -48,8 +48,14 @@ export async function prepare(page){
   await home(page)
 }
 
-export async function verify(page,updated){
-  assert.equal(await page.evaluate(()=>navigator.onLine),false)
+export async function verify(page,updated,disconnected){
+  const checkConnection=async()=>{
+    if(disconnected)disconnected()
+    // For a dropped origin the device remains online. Its only permitted
+    // server is stopped. The caller verifies zero bytes until reconnection.
+    assert.equal(await page.evaluate(()=>navigator.onLine),!!disconnected)
+  }
+  await checkConnection()
   const phone=await open(page)
   const body=phone.locator('#tpbody')
   assert.doesNotMatch(await body.innerText(),/PRIVATE_THOUGHT/)
@@ -123,7 +129,7 @@ export async function verify(page,updated){
         const locked=await body.evaluate(()=>WOS.api('/api/characters/offline_char/phone/calendar?hours=1'))
         assert.equal(locked.locked,true)
         assert.equal('hoursKey' in locked,false)
-        assert.equal(await page.evaluate(()=>navigator.onLine),false)
+        await checkConnection()
         await page.evaluate(()=>__yuwenLocal.flush())
         console.log('PASS saved one private interval from the offline phone without changing either role')
       }else{

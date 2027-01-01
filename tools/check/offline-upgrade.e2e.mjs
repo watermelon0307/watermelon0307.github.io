@@ -962,7 +962,9 @@ async function checkChat(expected) {
       const holding=expected===build && process.env.OFFLINE_PHONE_HOLD==='1';
       if(holding)assert.equal(await page.evaluate(async build=>
         !!(await (await caches.open('yw-shell-'+build)).match('/os/agenda-holds.mjs'))?.ok,build),true);
-      await phoneClocks.verify(page,expected===build);
+      const disconnected=disconnect?()=>assert.equal(srv.listening,false,'offline phone reached its origin'):null;
+      await phoneClocks.verify(page,expected===build,disconnected);
+      disconnected?.();
       if(holding){
         const records=()=>page.evaluate(()=>YWVecMemApp.db.all("SELECT * FROM todos WHERE id LIKE 'td_note_meet_%'"));
         const rows=await records();

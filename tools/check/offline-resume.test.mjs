@@ -303,6 +303,51 @@ for(const variant of ['unrelated','redirect','private','markup','different','par
   assert.ok(t.opts.lookups.every(([,name])=>name&&name!==previous))
   console.log('✓ rejected recovery from',variant)
 }
+// A device can still report online behind a disconnected access point.
+// A transient cache handle failure must not send a known local renderer,
+// theme or service to a broken origin before reopening this release.
+for(const name of ['os/abyss-scene.js','os/opening/season.mjs','os/opening/gothic.mjs','yw-phone-routes.mjs']){
+  const body=await readFile(new URL('../../'+name,import.meta.url));
+  for(const stale of [true,false]){
+    const t=fixture(),url=scope+name;
+    if(stale){
+      t.opts.offline=true;
+      assert.equal((await t.get(url,'default','script')).status,503);
+      t.opts.offline=false;
+    } else t.opts.failOnce=url;
+    t.stores.set(t.state.SHELL,new Map([[url,resource(url,current,{},body)]]));
+    let attempts=0;
+    Object.defineProperty(t.opts,'response',{get(){attempts++;return new Response(null,{status:503})}});
+    const n=t.opts.lookups.length;
+    const response=await t.get(url,'default','script');
+    assert.deepEqual(t.opts.lookups.slice(n),[[url,t.state.SHELL]]);
+    assert.equal(response.status,200,name);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),body);
+    assert.equal(attempts,0);
+  }
+  const bad=fixture(),url=scope+name,bytes=Buffer.from(body);
+  bytes[0]^=1;
+  bad.stores.set(bad.state.SHELL,new Map([[url,resource(url,current,{},bytes)]]));
+  bad.opts.failOnce=url;
+  bad.opts.response=new Response(null,{status:503});
+  assert.equal((await bad.get(url,'default','script')).status,503);
+  for(const headers of [{'Vary':'Cookie'},{'Cache-Control':'private'},{'Content-Type':'text/html'}]){
+    const denied=fixture();
+    denied.stores.set(denied.state.SHELL,new Map([[url,resource(url,current,headers,body)]]));
+    denied.opts.failOnce=url;
+    denied.opts.response=new Response(null,{status:503});
+    assert.equal((await denied.get(url,'default','script')).status,503);
+  }
+  for(const mode of ['reload','no-cache']){
+    const manual=fixture();
+    manual.stores.set(manual.state.SHELL,new Map([[url,resource(url,current,{},body)]]));
+    manual.opts.failOnce=url;
+    manual.opts.response=new Response(null,{status:503});
+    assert.equal((await manual.get(url,mode,'script')).status,503);
+    assert.equal(manual.opts.lookups.length,0);
+  }
+  console.log('✓ verified local script wins over an unreachable origin after a stale handle',name);
+}
 // Optional app files can live in the active shell even though they aren't
 // mandatory on first launch. Simulate both forms of interrupted reads.
 for(const name of ['os/album-store.js','os/travel/from-wander.mjs','os/travel/store.mjs','os/travel/travel.css']){
