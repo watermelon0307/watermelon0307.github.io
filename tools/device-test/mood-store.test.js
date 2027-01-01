@@ -68,19 +68,18 @@ module.exports = async function (t) {
     const b = load({ init: [[KEY, big]] });
     b.S.set(Y, M, D, { mood: 0 });
     t.eq(b.m.get(KEY + '.bak').length, 500000, '很大的也整份另存');
-    const day = key(Y, M, 1), other = key(Y, M, D);
+    // Always use two distinct past dates, including on the first of a month.
+    const day = key(2024, 1, 28), other = key(2024, 1, 29);
     const c = load({ init: [[KEY, JSON.stringify({ v: 1, future: { a: 1 }, days: { [day]: { mood: 9, note: '新版的心情' }, [other]: { mood: 1, note: '', lock: false, at: 1, tags: ['海'] }, junk: 5 } })]] });
-    t.eq(Object.keys(c.S.month(Y, M)), D === 1 ? [] : [String(D)], '讀不懂的那天不顯示');
-    c.S.set(Y, M, D, { mood: 2 });
+    t.eq(Object.keys(c.S.month(2024, 1)), ['29'], '讀不懂的那天不顯示，閏日仍可見');
+    t.ok(c.S.set(2024, 1, 29, { mood: 2 }).ok, '可以修改閏日');
     const o = JSON.parse(c.m.get(KEY));
     t.eq(o.future, { a: 1 }, '不認得的最上層欄位留著');
     t.ok(o.days.junk === 5, '讀不懂的鍵留著');
     t.eq(o.days[other].tags, ['海'], '不認得的欄位留著');
-    if (D !== 1) {
-      t.eq(o.days[day], { mood: 9, note: '新版的心情' }, '讀不懂的那一天原樣留著');
-      c.S.set(Y, M, 1, { mood: 0 });
-      t.eq(JSON.parse(c.m.get(KEY)).replaced[day], { mood: 9, note: '新版的心情' }, '在那天重新記：舊的收進 replaced，不默默蓋掉');
-    }
+    t.eq(o.days[day], { mood: 9, note: '新版的心情' }, '讀不懂的那一天原樣留著');
+    t.ok(c.S.set(2024, 1, 28, { mood: 0 }).ok, '可以修改閏日前一天');
+    t.eq(JSON.parse(c.m.get(KEY)).replaced[day], { mood: 9, note: '新版的心情' }, '在那天重新記：舊的收進 replaced，不默默蓋掉');
     t.ok(!c.m.has(KEY + '.bak'), '整份讀得懂時不另存 .bak');
   }
 

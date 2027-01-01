@@ -17,6 +17,16 @@ const now=new Date(), Y=now.getFullYear(), M=now.getMonth(), D=now.getDate();
 const p2=n=>String(n).padStart(2,'0');
 const dayKey=(y,m,d)=>y+'-'+p2(m+1)+'-'+p2(d);
 const result={};
+// The store accepts real calendar dates only. Use the local calendar at
+// noon, including on month boundaries and across DST, never a day zero.
+function yesterday(y,m,d){
+  const date=new Date(y,m,d-1,12);
+  return [date.getFullYear(),date.getMonth(),date.getDate()];
+}
+assert.deepEqual(yesterday(2027,0,1),[2026,11,31]);
+assert.deepEqual(yesterday(2024,2,1),[2024,1,29]);
+assert.deepEqual(yesterday(2025,2,1),[2025,1,28]);
+assert.deepEqual(yesterday(2026,4,1),[2026,3,30]);
 
 // 舊程式的亂數歷史、寫死的回話都拿掉了
 {
@@ -243,23 +253,46 @@ const past=D>3 ? D-3 : 0, past2=D>4 ? D-4 : 0;   // 這個月已經過去的兩�
     assert.ok(count.days[firstKey],'最舊的那一天還在（沒有默默刪掉）');
     assert.ok(!count.days[dayKey(Y,M,D)],'今天沒有偷偷擠進去');
     // 已經有的日子照樣可以改
-    assert.equal(await full.evaluate(d=>YWMoodStore.set(d[0],d[1],d[2],{mood:2,note:'改過'}).ok,[Y,M,D-1]),true);
+    const prior=yesterday(Y,M,D);
+    const [py,pm,pd]=prior;
+    const priorKey=dayKey(...prior);
+    assert.ok(count.days[priorKey]);
+    assert.equal(await full.evaluate(d=>YWMoodStore.set(...d,{mood:2,note:'改過'}).ok,prior),true);
+    const updated=await raw2.evaluate(k=>JSON.parse(localStorage.getItem(k)).days,KEY);
+    assert.equal(updated[priorKey].note,'改過');
+    assert.deepEqual(Object.keys(updated).sort(),Object.keys(count.days).sort());
     await full.getByRole('button',{name:'關閉'}).click({position:{x:20,y:20}});
     await full.getByRole('button',{name:'心情統計'}).click();
     await full.getByText('到上限 1500 天').waitFor();
     await full.getByRole('button',{name:'關閉'}).click({position:{x:20,y:20}});
     // 刪掉昨天（要按兩次），今天就記得進去
-    if (D>1) {
-      await full.locator('button[aria-label^="'+(M+1)+' 月 '+(D-1)+' 日"]').click();
-      await full.getByRole('button',{name:'刪除這天的紀錄'}).click();
-      await full.getByRole('button',{name:'再按一次，刪掉這天的紀錄'}).click();
-      await full.waitForFunction(d=>!WOS.instance().state.mine[d],D-1);
-    } else await full.evaluate(d=>YWMoodStore.remove(d[0],d[1],d[2]),[Y,M,D-1]);
+    const showMonth=async(name,y,m)=>{
+      await full.getByRole('button',{name,exact:true}).click();
+      await full.waitForFunction(([y,m])=>{
+        const s=WOS.instance().state;
+        return s.y===y && s.m===m && !s.anim;
+      },[y,m]);
+    };
+    if (pm!==M) await showMonth('上個月',py,pm);
+    await full.locator('button[aria-label^="'+(pm+1)+' 月 '+pd+' 日"]').click();
+    await full.getByRole('button',{name:'刪除這天的紀錄'}).click();
+    const confirm=full.getByRole('button',{name:'再按一次，刪掉這天的紀錄'});
+    await confirm.waitFor();
+    assert.ok(await full.evaluate(d=>!!YWMoodStore.get(...d),prior));
+    await confirm.click();
+    await full.waitForFunction(d=>!WOS.instance().state.mine[d],pd);
+    if (pm!==M) await showMonth('下個月',Y,M);
     await full.getByRole('button',{name:'記錄今天的心情'}).click();
     await pickMood(full.mainFrame(),'心動',null);
     await full.waitForFunction(d=>WOS.instance().state.mine[d]?.mood===1,D);
     count=await raw2.evaluate(k=>JSON.parse(localStorage.getItem(k)),KEY);
     assert.equal(Object.keys(count.days).length,MAX);
+    assert.equal(count.days[dayKey(Y,M,D)].mood,1);
+    assert.equal(count.days[priorKey],undefined);
+    // Only yesterday was explicitly removed. Leave every other day intact.
+    delete updated[priorKey];
+    delete count.days[dayKey(Y,M,D)];
+    assert.deepEqual(count.days,updated);
     await full.close();
     // 讀不懂的舊資料：先另存 .bak 再寫
     await raw2.evaluate(k=>localStorage.setItem(k,'{broken'),KEY);

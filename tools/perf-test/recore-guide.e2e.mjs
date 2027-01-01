@@ -38,9 +38,9 @@ try {
   assert.deepEqual(await checked(),['folders','tasks'])
   const anchors=await el('[id]').evaluateAll(elements=>elements.map(x=>x.id))
   assert.equal(new Set(anchors).size,anchors.length)
-  assert.equal(await el('.sheet').count(),36)
+  assert.equal(await el('.sheet').count(),41)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:36},(_,i)=>String(i+1).padStart(2,'0')+' / 36'))
+    Array.from({length:41},(_,i)=>String(i+1).padStart(2,'0')+' / 41'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -221,6 +221,9 @@ try {
     ['growth',[['growth',64]]],
     ['comparison',[['comparison',128]]],
     ['livechanges',[['livechanges',768]]],
+    ['repairs',[['repairs',1472]]],
+    ['glyphs',[['glyphs',120]]],
+    ['film',[['film',28],['card',4]]],
     ['slices',[['slices',768],['stalls',18]]],
     ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
   ]) {
@@ -231,7 +234,7 @@ try {
     await page.evaluate(()=>document.documentElement.style.fontSize='')
     for(const [group,n] of sets) {
       const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
-      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(group==='livechanges'?'-20261231-v11061.csv':group==='comparison'?'-20261231-v11060.csv':['growth','slices','stalls'].includes(group)?'-20261231-v11058.csv':group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(['repairs','glyphs','film','card'].includes(group)?'-20261231-v11069.csv':group==='livechanges'?'-20261231-v11061.csv':group==='comparison'?'-20261231-v11060.csv':['growth','slices','stalls'].includes(group)?'-20261231-v11058.csv':group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
       const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
       assert.equal(data.length,n)
       assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
@@ -390,7 +393,7 @@ try {
     }
   }
 
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search'])
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search','prepare-home','repair-search','mixed-search','memory-view','keepsake'])
   assert.equal(await el('#large-save .guide li').count(),3)
   assert.match(await el('#large-save').innerText(),/匯出備份[\s\S]+請勿清除網站資料[\s\S]+無痕視窗/)
   const diffBars=(await el('#diverge .bar b').allTextContents()).map(Number)
@@ -433,6 +436,52 @@ try {
     }
   }
   assert.deepEqual(liveBars,expectedLive)
+
+  // Check the displayed summary and bars against each downloaded file.
+  const expectedRepairs=[],expectedGlyphs=[]
+  assert.ok(series.repairs.every(r=>r[10]==='0'))
+  for(const [i,browser] of labs.entries()){
+    const rows=await matrix('repairs',i),timings=await matrix('glyphs',i)
+    assert.equal(rows.length,4)
+    assert.equal(timings.length,3)
+    for(const [j,group] of ['deltaex','deltamix','symbols'].entries()){
+      for(const [v,version] of ['A','B'].entries()){
+        const pick=r=>r[0]===browser&&r[1]===version&&r[4]===group
+        if(j<2)for(const after of [0,1]){
+          const cells=rows[j*2+after].slice(-4).map(Number)
+          const samples=series.repairs.filter(r=>pick(r)&&(after?r[5].startsWith('repaired-'):r[5]==='wide-recovered'))
+          assert.equal(samples.length,after?56:8)
+          assert.equal(new Set(samples.map(r=>r[2]+'/'+r[5])).size,samples.length)
+          if(after)assert.ok(samples.every(r=>v?r[7]==='0'&&r[13]==='0':+r[7]>=31&&+r[7]<=33))
+          const times=samples.map(r=>+r[6]).sort((a,b)=>a-b)
+          assert.equal(cells[v],halves(times))
+          assert.equal(cells[v+2],times[after?41:5])
+          if(after&&j===1)expectedRepairs.push(cells[v])
+        }
+        const sample=series.glyphs.filter(r=>r[0]===browser&&r[1]===group&&r[2]===version)
+        assert.equal(sample.length,10)
+        assert.equal(new Set(sample.map(r=>r[3])).size,10)
+        assert.ok(sample.every(r=>r[9]==='198'))
+        const times=sample.map(r=>+r[5]).sort((a,b)=>a-b)
+        const line=timings[j].slice(-4).map(Number)
+        assert.ok(Math.abs(line[v]-halves(times))<.011)
+        assert.ok(Math.abs(line[v+2]-times[7])<.011)
+        if(j===2)expectedGlyphs.push(line[v])
+      }
+    }
+    for (const [j,version] of ['A','B'].entries()){
+      const pick=r=>r[0]===browser&&r[1]===version
+      const r=series.film.find(r=>pick(r)&&r[2]==='later')
+      assert.equal(+r[6],24)
+      assert.deepEqual((await matrix('film',0)).map(row=>row[j]),r.slice(3,6).map(Number))
+      const c=series.card.find(pick)
+      assert.deepEqual((await matrix('film',1)).map(row=>row[j]),c.slice(2).map(Number))
+    }
+  }
+  assert.deepEqual((await el('#repair-search .bar b').allTextContents()).map(Number),expectedRepairs)
+  assert.deepEqual((await el('#mixed-search .bar b').allTextContents()).map(Number),expectedGlyphs)
+  assert.match(await el('#keepsake').innerText(),/時光切片[\s\S]+未鎖定[\s\S]+1080 × 1350/)
+  assert.match(await el('#memory-view').innerText(),/最近想起的[\s\S]+Esc/)
   assert.match(await el('#speak').innerText(),/自動播放語音[\s\S]+取消排隊[\s\S]+停止生成[\s\S]+雲端語音/)
   assert.equal(await el('#speak .guide li').count(),3)
   assert.match(await el('#timeline').innerText(),/僅自己[\s\S]+另存[\s\S]+已取消[\s\S]+本機儲存空間/)
