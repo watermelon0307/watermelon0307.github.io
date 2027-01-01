@@ -39,6 +39,8 @@ await withAngel(async (page,base)=>{
         row:db.get("SELECT content FROM messages WHERE id='original'")?.content,
         memory:db.get("SELECT content FROM memories WHERE id='kept'")?.content,
         job:db.get("SELECT status FROM jobs WHERE id='restart'")?.status,
+        silent:!!db.get("SELECT 1 FROM sqlite_master WHERE name='idx_role_silent' AND type='index'"),
+        wake:!!db.get("SELECT 1 FROM sqlite_master WHERE name='idx_role_wake' AND type='index'"),
         index:!!db.get("SELECT 1 FROM sqlite_master WHERE name='idx_inventory_pair' AND type='index'"),
         extra:!!db.get("SELECT 1 FROM sqlite_master WHERE name='idx_couple_let_char' AND type='index'")
       };
@@ -56,7 +58,7 @@ await withAngel(async (page,base)=>{
   await open(); // finish one-time startup jobs, including their real writes
   const still=await open();
   console.log('idle profile',still);
-  assert(still.size>2097152 && still.index && still.extra);
+  assert(still.size>2097152 && still.index && still.extra && still.wake && still.silent);
   assert.equal(still.row,'初稿');
   assert.equal(still.memory,'保留記憶');
   assert.equal(still.copies,0,'unmodified profile exported');
@@ -77,13 +79,15 @@ await withAngel(async (page,base)=>{
 
   // DDL alone does not increment total_changes. Check both the main
   // migration and a separate module registering tables after startup.
-  for(const index of ['idx_inventory_pair','idx_couple_let_char']){
+  for(const index of ['idx_inventory_pair','idx_couple_let_char','idx_role_wake','idx_role_silent']){
     await page.evaluate(async index=>{
       YWVecMemApp.db.raw.exec('DROP INDEX '+index);
       await __yuwenLocal.flush();
     },index);
     const migrated=await open();
-    assert(migrated.index && migrated.extra && migrated.writes>0,index);
+    assert(migrated.index && migrated.extra && migrated.wake && migrated.silent && migrated.writes>0,index);
+    assert.equal(migrated.row,'新訊息');
+    assert.equal(migrated.memory,'保留記憶');
     assert.equal((await open()).copies,0,'repaired index was not persisted');
   }
   await page.evaluate(async()=>{

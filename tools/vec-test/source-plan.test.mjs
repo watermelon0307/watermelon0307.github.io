@@ -42,7 +42,8 @@ vm.runInNewContext([
 ].join('\n'),ctx);
 const store=ctx.store,app={db:store};
 try {
-  db.exec(`CREATE TABLE conversations(id TEXT PRIMARY KEY,type TEXT,members TEXT,settings TEXT);
+  db.exec(`CREATE TABLE characters(id TEXT PRIMARY KEY,kind TEXT NOT NULL,pinned INTEGER,data TEXT,created_at INTEGER);
+    CREATE TABLE conversations(id TEXT PRIMARY KEY,type TEXT,members TEXT,settings TEXT);
     INSERT INTO conversations VALUES('room','direct','["A"]','{}');
     CREATE TABLE messages(id TEXT PRIMARY KEY,conversation_id TEXT,meta TEXT,turn_id TEXT,variant INT,deleted_at INT,created_at INT);
     CREATE TABLE turns(id TEXT PRIMARY KEY,active_variant INT);

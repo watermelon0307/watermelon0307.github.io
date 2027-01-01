@@ -7220,6 +7220,21 @@ class dCA {
   get inactiveMemorySource() {
     return "source_message_id IS NOT NULL AND (retracted_at IS NOT NULL OR superseded_by IS NOT NULL OR state='待你同意' OR scope='me')";
   }
+  // This filter never grants permission. Skip explicit opt-outs and tutorial
+  // profiles before allocating recovery jobs. Legacy and malformed values go
+  // through Q7 as before. Each batch must recheck the current settings.
+  get wakeRoleSql() {
+    return `kind<>'npc' AND CASE WHEN json_valid(data) THEN
+      json_type(data,'$.proactiveOff') IS NOT 'true' AND json_type(data,'$.sandbox') IS NOT 'true'
+      ELSE 1 END`;
+  }
+  // Only real JSON booleans count. Missing or damaged role settings,
+  // numeric legacy flags and NPCs have never silenced a conversation.
+  get silentRoleSql() {
+    return `kind<>'npc' AND CASE WHEN json_valid(data) THEN
+      json_type(data,'$.rel.mute')='true' OR json_type(data,'$.rel.hidden')='true'
+      OR json_type(data,'$.rel.unfriend')='true' END`;
+  }
   // Only call with SQL expressions from this class. All data is bound.
   inactiveInput(owner,id) {
     return `EXISTS (SELECT 1 FROM memory_inputs mi CROSS JOIN memories hist ON hist.id=mi.memory_id
@@ -7305,6 +7320,10 @@ class dCA {
     // Add the optional column before indexing older saves. A category's
     // count and first cover share the same lookup, even on timestamp ties.
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_sticker_category ON stickers_ai(cat_id,created_at,id) WHERE cat_id IS NOT NULL");
+    // A partial index stores sort keys for potential background work, never
+    // portraits or stories. A role edit or a rollback updates it atomically.
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_role_wake ON characters(pinned DESC,kind='official',created_at) WHERE "+this.wakeRoleSql);
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_role_silent ON characters(id) WHERE "+this.silentRoleSql);
     // Old wallets acquired kind during QCA above. Build only after that migration.
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_pay_request_by_char ON pay_drafts(char_id,at DESC) WHERE kind='request'");
     // Leave old, unattributed feedback intact for the local notebook. Never guess
@@ -12152,7 +12171,7 @@ function ywVoiceDetails(ctx,ch) {
 }
 function En(e, A = {}) {
   if (A.fields==="dates" || A.fields==="calendar") return ywCalendarRoles(e, A.fields);
-  const t = A.includeNpc ? "" : "WHERE kind <> 'npc' ";
+  const t = A.wakeOnly ? "WHERE "+e.wakeRoleSql+" " : A.includeNpc ? "" : "WHERE kind <> 'npc' ";
   const rows = e.all(`SELECT ${A.fields==="data"?ywRoleColumns:"*"} FROM characters ${t}ORDER BY pinned DESC, kind = 'official', created_at`);
   e.raw?.borrowCharacters?.(rows);
   return rows.map(Q7);
@@ -25228,12 +25247,14 @@ function ywHomeSummary(ctx,c) {
 }
 function ywHomeBadges(db) {
   const members="CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END";
-  const data="CASE WHEN json_valid(p.data) THEN p.data ELSE '{}' END";
+  // Test the small exclusion list before probing the message index. A busy
+  // muted conversation should not scan unread turns. Multi-person rooms
+  // keep their own badge even if one participant has been muted.
   const {chat}=db.get(`SELECT COALESCE(SUM(${ywUnreadSql}),0) AS chat FROM conversations c
-    LEFT JOIN characters p ON json_array_length(${members})=1 AND p.id=json_extract(${members},'$[0]') AND p.kind<>'npc'
     WHERE (c.type!='story' OR c.last_message_at>0)
-    AND NOT (COALESCE(json_type(${data},'$.rel.mute')='true',0) OR COALESCE(json_type(${data},'$.rel.hidden')='true',0)
-         OR COALESCE(json_type(${data},'$.rel.unfriend')='true',0))`);
+      AND NOT EXISTS(SELECT 1 FROM characters INDEXED BY idx_role_silent
+        WHERE ${db.silentRoleSql} AND json_array_length(${members})=1
+          AND id=json_extract(${members},'$[0]'))`);
   const source=" FROM letters l JOIN characters c ON c.id=l.character_id WHERE c.kind<>'npc'";
   const unread=db.get("SELECT COUNT(*) n"+source+" AND l.read_at IS NULL AND l.from_id<>'user'").n;
   // 保留原有規則，收到的信優先。相同時間按角色列順序，再按信件建立順序。
@@ -29275,7 +29296,7 @@ function ywVisitTick(e) {
   const GAP = { low: 20 * 36e5, mid: 5 * 36e5 }, CH = { low: 0.04, mid: 0.12 };
   // A role without any saved friends can never initiate a visit. Preserve
   // the roster order and all subsequent permission and schedule checks.
-  const visitors=e.db.all(`SELECT * FROM characters WHERE kind <> 'npc'
+  const visitors=e.db.all(`SELECT ${ywRoleColumns} FROM characters WHERE ${e.db.wakeRoleSql}
     AND CASE WHEN json_valid(data) THEN json_array_length(data,'$.visit.friends') END > 0
     ORDER BY pinned DESC, kind = 'official', created_at`);
   for (const row of visitors) {
@@ -35035,7 +35056,7 @@ function Tx(e,boot=false) {
     if (boot) await ywWaitForHome(ctrl.signal);
     await yieldUI();
     if (!current() || ywInitMode(e)==="none") return;
-    const ids=e.db.all("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at");
+    const ids=e.db.all("SELECT id FROM characters WHERE "+db.wakeRoleSql+" ORDER BY pinned DESC,kind='official',created_at");
     const runs=[each(ids,"inner-catchup",catchUpLife)];
     if (boot) runs.push(each(ids,"proactive-recovery",recoverContacts));
     await Promise.all(runs);
@@ -39035,7 +39056,7 @@ async function ywCplTick(e) {
   const mode = ywInitMode(e);
   if (mode === "none" || log.day === day || ywQuietEnd(ywQuietHours(e),e.now()) !== null) return 0;
   const chatted = mode === "chatted" ? ywChattedSet(e) : null;
-  for (const ch of En(e.db,{fields:"data"})) {
+  for (const ch of En(e.db,{fields:"data",wakeOnly:true})) {
     if (!ywCplCanInvite(e,ch,mode,chatted)) continue;
     const useModel = log.llm !== day;
     const line = await ywBackgroundWrite(e,ch.id,["invite"],
