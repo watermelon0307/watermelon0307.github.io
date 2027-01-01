@@ -552,6 +552,26 @@ runInNewContext(readFileSync(new URL("../../yw-call-turn.js",import.meta.url),"u
     for(const voicedMs of [840,1630])assert.equal(thought(text,{voicedMs}).wait,0,text);
   }
   assert.ok(thought('きょうは。',{voicedMs:740}).wait>=330);
+  // The previous AI question can invite a multi-part answer. A short
+  // Japanese topic still owns the floor while the next syllable starts.
+  for(const head of ['今日は？','明日 は。','来週の予定は？']){
+    const mic={localModel:true,voicedMs:440,prosody:{pitch:.07,energy:-.55}};
+    const ctx={afterQuestion:true,quiet:320};
+    for(const mode of ['natural','flash','studio']){
+      const t=thought(head,mic,{...ctx,mode});
+      assert.equal(t.action,'reply');
+      assert.ok(t.wait>=450,head+' '+mode);
+      assert.equal(thought(head,mic,{...ctx,mode,quiet:1500}).wait,0);
+    }
+    for(const opts of [{semantic:false},{patience:false}])assert.equal(thought(head,mic,ctx,opts).wait,0);
+    assert.equal(thought(head,{...mic,localModel:false},ctx).wait,0);
+    assert.equal(thought(head,{...mic,semanticEnd:true},ctx).wait,0);
+    assert.equal(thought(head,{...mic,turnHint:{score:.97}},ctx,{turnAudio:true}).wait,0);
+    assert.equal(thought(head,mic,{...ctx,paused:true}).action,'hold');
+  }
+  for(const line of ['こんにちは？','こんばんは。','今何時？','そうだよ。','明日は休みです。','明天見！']){
+    assert.equal(thought(line,{voicedMs:800},{afterQuestion:true,quiet:390}).wait,0,line);
+  }
   for(const text of ['来週 の 予定 は？','家族の好きな色は？']){
     const info={voicedMs:1400};
     assert.equal(thought(text,info).wait,450);

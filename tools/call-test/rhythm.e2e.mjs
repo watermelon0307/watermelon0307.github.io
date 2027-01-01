@@ -414,6 +414,31 @@ try {
     const [gentle,plain,cheer,slow]=context;
     assert.ok(cheer.rate>plain.rate&&plain.rate>gentle.rate&&gentle.rate>slow.rate,JSON.stringify(context));
     assert.ok(cheer.pitch>plain.pitch&&plain.pitch>gentle.pitch,JSON.stringify(context));
+    // A completed question must not allow a short topic to submit a
+    // second request before the speaker continues the same answer.
+    const joined=await page.evaluate(async()=>{
+      const C=YWCall,d="接下來想做什麼？",wait=ms=>new Promise(r=>setTimeout(r,ms));
+      p.respond=()=>new Response('data: '+JSON.stringify({d})+'\n\ndata: {"done":1}\n\n',
+        {headers:{"content-type":"text/event-stream"}});
+      try{
+        p.live=null;C.toggleMic(p.x);p.say('我想出去走走。');
+        await p.until(()=>p.live);
+        p.live.onend();p.live=null;await p.until(()=>C.state.phase==="idle");
+        const requests=p.model.length;
+        const lead={endAt:Date.now()-320,voicedMs:440,prosody:{pitch:.07,energy:-.55},
+          localModel:true,language:'ja',languageConfidence:1};
+        p.talk();p.listen();p.finish('今日は？',lead);
+        await wait(230);
+        if(p.model.length!==requests)throw Error('Dispatched topic after assistant question');
+        p.talk();p.listen();
+        p.finish('どこに行こうかな？',{...lead,endAt:Date.now()-364,voicedMs:1280});
+        await p.until(()=>p.live);
+        return {requests:p.model.length-requests,content:p.model.at(-1).text,locale:C.policy(p.id).locale};
+      }finally{C.stop();p.respond=null;}
+    });
+    assert.equal(joined.requests,1);
+    assert.match(joined.content,/今日は.*どこに行こうかな/u);
+    assert.equal(joined.locale,'ja-JP');
     // A spoken direction may last until hangup, or just for one answer.
     const carried=await page.evaluate(async()=>{
       const C=YWCall,d="今天發生什麼事？",rates=[];

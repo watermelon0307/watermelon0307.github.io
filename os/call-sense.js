@@ -640,9 +640,8 @@
     // ASR punctuation is per chunk.
     let carry=0;
     const semanticWait=p.semantic&&p.patience,local=meta.localModel&&semanticWait&&meta.voicedMs>0;
-    const flexible=local&&!ctx.speaking&&!ctx.expectAnswer&&!ctx.afterQuestion&&
-      (acousticEnd==null||acousticEnd<.85);
-    if (flexible&&complete) {
+    const flexible=local&&!ctx.speaking&&!ctx.expectAnswer&&(acousticEnd==null||acousticEnd<.85);
+    if (flexible&&complete&&!ctx.afterQuestion) {
       const prior=ctx.clauses>0?clamp(ctx.spacing,0,1500,0):0;
       let list=(660+prior*.8)*clamp((prior-150)/160,0,1)*clamp((2600-meta.voicedMs)/750,0,1);
       // Shorten list grace only. Keep room for another onset.
@@ -656,8 +655,8 @@
         ?window.YWTurn?.topicLead?.(spoken(text),rising,energy,!ctx.clauses)||0:0;
       carry=Math.min(1650,Math.max(list,lingering,time,lead)*(m==="flash"?.7:1)*a);
     }
-    // ASR can hear は as a question.
-    const shortTopic=flexible&&meta.semanticEnd!==true&&meta.voicedMs<1650&&
+    // A short は can open an answer.
+    const shortTopic=flexible&&meta.semanticEnd!==true&&meta.voicedMs<(ctx.afterQuestion?1100:1650)&&
       window.YWTurn?.trailingTopic?.(spoken(text),meta.voicedMs,rising,energy,ctx.clauses);
     // Hints may only extend grace.
     const uncertain=p.patience&&complete&&acousticEnd!=null&&acousticEnd<.2
