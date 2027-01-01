@@ -480,7 +480,7 @@
         });
       }
       var list = active.filter(function (a) { return a.methods && typeof a.methods[method] === "function"; });
-      var i = 0, read, cancel, ctrl;
+      var i = 0, read, cancel, ctrl, stopListening;
       if (gated && ["notifications.recent","screen.capture","usage.today","usage.range","inbox.pull"].indexOf(method)!==-1) {
         ctrl=env.AbortController ? new env.AbortController() : null;
         cancel=new Promise(function (resolve) {
@@ -490,6 +490,18 @@
           }};
           reads.add(read);
         });
+        // A view can release a pending read without changing the user's
+        // permission, cancelling another consumer, or aborting writes.
+        var signal=opts && opts.signal;
+        if (signal && typeof signal.addEventListener==="function" && typeof signal.removeEventListener==="function") {
+          var entitled=current;
+          current=function () { return !signal.aborted && entitled(); };
+          if (signal.aborted) read.stop();
+          else {
+            signal.addEventListener("abort",read.stop,{once:true});
+            stopListening=function () { signal.removeEventListener("abort",read.stop); };
+          }
+        }
       }
       function next() {
         if (!current()) return Promise.resolve(revoked());
@@ -517,7 +529,10 @@
         });
       }
       var result=next();
-      if (read) result=Promise.race([result,cancel]).finally(function () { reads.delete(read); });
+      if (read) result=Promise.race([result,cancel]).finally(function () {
+        if (stopListening) stopListening();
+        reads.delete(read);
+      });
       return result.then(function (r) {
         if (!current()) return revoked();
         if (r && r.ok && !r.panel && LOGGED[method] && !internal && !(args && args.silent)) {
@@ -850,7 +865,10 @@
       on: on,
       register: register,
       get adapters() { return active.map(function (a) { return a.id; }); },
-      call: function (method, args) { return call(String(method), args); },
+      call: function (method, args, options) {
+        // Deliberately expose cancellation only, never internal stop options.
+        return call(String(method), args, {signal:options && options.signal});
+      },
       permission: { status: function (id) { return call("permission.status", { id: id }); }, request: function (id) { return call("permission.request", { id: id }); }, openSettings: function (id) { return call("permission.openSettings", { id: id }); } },
       apps: { get catalog() { return catalog(); }, find: appById, list: M("apps.list"), open: function (id, extra) { var a = { id: id }; if (extra) for (var k in extra) a[k] = extra[k]; return call("apps.open", a); } },
       notify: { enable: M("notify.enable"), status: M("notify.status"), show: M("notify.show"), sync: function (items) { return call("notify.sync", { items: Array.isArray(items) ? items : [] }); }, cancel: M("notify.cancel") },

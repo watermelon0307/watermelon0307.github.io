@@ -28,6 +28,7 @@
   function lsSet(k, v) { try { W.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不了就只在這次有效 */ } }
   function now() { return Date.now(); }
   function later(fn, ms) { try { return W.setTimeout(fn, ms); } catch (e) { return 0; } }
+  function clearLater(id) { if (id) W.clearTimeout(id); }
   function hasDoc() { return typeof W.document !== "undefined" && W.document && typeof W.document.addEventListener === "function"; }
 
   /* ---------- 收件匣函式（Supabase Edge Function「inbox」）與登入 ---------- */
@@ -72,12 +73,19 @@
     if (!fresh && srvCache && now() - srvCache.at < (srvCache.offline ? 60000 : 5 * 60000)) return Promise.resolve(srvCache);
     if (srvWait) return srvWait;
     if (!fnURL()) return Promise.resolve({ ready: false, why: "沒有設定 Supabase", at: now() });
-    srvWait = Promise.resolve().then(function () {
-      return W.fetch(fnURL(""), { cache: "no-store", headers: apikey() ? { apikey: apikey() } : {} });
+    // A stalled metadata endpoint must not pin every subsequent read.
+    var ctrl=W.AbortController ? new W.AbortController() : null;
+    var timer, request=Promise.resolve().then(function () {
+      return W.fetch(fnURL(""), { cache: "no-store", signal:ctrl && ctrl.signal,
+        headers: apikey() ? { apikey: apikey() } : {} });
     }).then(function (r) {
       if (r.status === 404) return { ready: false, why: "收件匣還沒部署：到 Supabase 新增 inbox 函式" };
       return r.json().then(function (j) { return { ready: !!(j && j.ready), why: (j && j.why) || "" }; });
-    }).catch(function () { return { ready: false, why: "連不到收件匣", offline: true }; }).then(function (x) {
+    });
+    srvWait=Promise.race([request,new Promise(function (_,reject) {
+      timer=later(function () { if (ctrl) ctrl.abort(); reject(Error("timeout")); },8000);
+    })]).catch(function () { return { ready: false, why: "連不到收件匣", offline: true }; }).then(function (x) {
+      clearLater(timer);
       srvWait = null; x.at = now();
       srvCache = x;                                  // 連不到的也記一分鐘，不要每次讀能力表都再打一次
       return x;
@@ -159,14 +167,15 @@
     return req("GET", "/items", undefined,ctx).then(function (r) {
       if (ctx.current && !ctx.current()) return fail("off","收件匣權限已變更");
       if (!r || r.ok === false) return r;
-      var h = handed(), d = done(), t = now(), again = [];
+      var h = handed(), d = done(), t = now(), again = [], seen = new Set();
       var items = (Array.isArray(r.items) ? r.items : []).filter(function (x) {
-        if (!x || !x.id) return false;
+        if (!x || !x.id || seen.has(x.id)) return false;
+        seen.add(x.id);
         if (d[x.id]) { again.push(x.id); return false; }            // 交給 TA 了、只是伺服器還沒刪
         return !(h[x.id] && t - h[x.id] < 10 * 60000);               // 剛交出去還沒交完的，十分鐘內不再交一次
       });
       if (again.length) req("POST", "/items/ack", { ids: again },ctx);
-      markHanded(items.map(function (x) { return x.id; }));
+      if (items.length) markHanded(items.map(function (x) { return x.id; }));
       if (items.length) ctx.emit("inbox", { items: items, more: !!r.more });
       return { ok: true, items: items, more: !!r.more, logWhat: "收下了收件匣的 " + items.length + " 件東西", logPreview: summary(items) };
     });
@@ -252,7 +261,8 @@
      ============================================================ */
   if (!hasDoc()) return;
   var doc = W.document;
-  var S = { claim: null, watching: 0, pulling: null, lastPull: 0, timer: 0, chars: null, charsAt: 0 };
+  var S = { claim:null, watching:0, pulling:null, read:null, lastPull:0, timer:0, more:false,
+    chars:null, charsAt:0, recipient:0, pendingTimer:0, delivery:null, away:false, left:false };
   function dev() { return W.YWDevice || null; }
   function api(path, body) {
     return W.fetch(path, { method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" })
@@ -367,22 +377,64 @@
       return ok;
     });
   }
-  function pullNow(why) {
-    var D = dev();
-    if (!D || S.pulling) return S.pulling || Promise.resolve(null);
-    if (!D.privacy.enabled("inbox") || !loggedIn() || !fnURL()) return Promise.resolve(null);
-    var allowed=D.privacy.guard("inbox"), destination=lsGet(LS_TO,"");
-    function current() { return allowed() && destination===lsGet(LS_TO,""); }
-    S.lastPull = now();
-    S.pulling = server(false).then(function (s) {
-      if (!s.ready || !current()) return null;
-      return D.call("inbox.pull", { silent: true }).then(function (r) {
-        if (!current()) return null;
+  // Only an unclaimed read is disposable. Once a message is handed
+  // to chat, finish its receipt, even if the page goes into the background.
+  function awake() {
+    return !S.left && !S.away && !doc.hidden && doc.visibilityState!=="hidden" &&
+      (!W.YWIdn || !W.YWIdn.isCurrent || W.YWIdn.isCurrent()) &&
+      (!W.ywLock || !W.ywLock.writable || W.ywLock.writable());
+  }
+  function mayRead() {
+    var D=dev();
+    return awake() && (!W.navigator || W.navigator.onLine!==false) &&
+      D && D.privacy.enabled("inbox") && loggedIn() && !!fnURL();
+  }
+  function stopRead() {
+    var read=S.read;
+    if (!read) return;
+    S.read=null;
+    S.pulling=null;
+    S.lastPull=0;
+    clearLater(read.timer);
+    if (read.ctrl) read.ctrl.abort();
+  }
+  function schedule(ms) {
+    clearLater(S.timer);
+    S.timer=0;
+    if (!mayRead() || S.pulling) return;
+    if (ms==null) {
+      if (S.more) ms=1500;
+      else if (S.watching) ms=15000;
+      else return;
+    }
+    S.timer=later(function () { S.timer=0; pullNow(); },ms);
+  }
+  function pullNow() {
+    if (!mayRead()) return Promise.resolve(null);
+    if (S.pulling) return S.pulling;
+    clearLater(S.timer);
+    S.timer=0;
+    var D=dev(), allowed=D.privacy.guard("inbox"), recipient=S.recipient, destination=lsGet(LS_TO,"");
+    var read=S.read={ctrl:W.AbortController ? new W.AbortController() : null};
+    function current() { return !S.left && recipient===S.recipient && allowed() && destination===lsGet(LS_TO,""); }
+    S.lastPull=now();
+    S.more=false;
+    read.timer=later(function () {
+      if (S.read!==read) return;
+      stopRead();
+      schedule();
+    },20000);
+    var task=S.pulling=server(false).then(function (s) {
+      if (!s.ready || S.read!==read || !mayRead() || !current()) return null;
+      return D.call("inbox.pull", {silent:true}, {signal:read.ctrl && read.ctrl.signal}).then(function (r) {
+        if (S.read!==read || !current()) return null;
+        S.read=null;
+        clearLater(read.timer);
         if (!r || !r.ok || !r.items.length) return r;
         D.privacy.log({ feature: "inbox", what: "收下了收件匣的 " + r.items.length + " 件東西", preview: summary(r.items) });
         var imgs = r.items.filter(isImg), items = r.items.filter(function (x) { return !isImg(x); }), claimed = [];
         // 圖片：給她看過預覽才傳；面板打開了就從伺服器收件匣刪掉（之後由她決定傳不傳）
-        imgs.forEach(function (it) { if (current()) review(it, function (shown) { if (shown && current()) D.call("inbox.ack", { ids: [it.id] }); }); });
+        imgs.forEach(function (it) { if (current()) review(it, function (shown) { if (shown && current()) D.call("inbox.ack", { ids: [it.id] }); }, current); });
         var fn = S.claim;   // 一起看頁接手；那一頁已經不在了（丟錯）就不再交給它
         var first = fn ? Promise.resolve().then(function () { return current() ? fn(items.slice()) : []; }).catch(function () { if (S.claim === fn) S.claim = null; return []; }) : Promise.resolve([]);
         return first.then(function (ids) {
@@ -392,32 +444,43 @@
           if (!current()) return null;
           var all = claimed.concat(ok);
           return (all.length ? D.call("inbox.ack", { ids: all }) : Promise.resolve(null)).then(function () {
-            if (r.more) later(function () { pullNow("more"); }, 1500);
+            if (r.more && current()) S.more=true;
             return r;
           });
         });
       });
-    }).catch(function () { return null; }).then(function (x) { S.pulling = null; return x; });
-    return S.pulling;
-  }
-  function schedule() {
-    if (S.timer) { try { W.clearInterval(S.timer); } catch (e) { /* 略過 */ } S.timer = 0; }
-    if (S.watching > 0) S.timer = W.setInterval(function () { if (doc.visibilityState !== "hidden") pullNow("watch"); }, 15000);
+    }).catch(function () { return null; }).finally(function () {
+      clearLater(read.timer);
+      if (S.read===read) S.read=null;
+      if (S.pulling===task) {
+        S.pulling=null;
+        schedule();
+      }
+    });
+    return task;
   }
 
   W.YWInbox = Object.freeze({
     /** 現在拉一次（開機、回到前景、一起看頁每 15 秒） */
-    pull: function () { return pullNow("manual"); },
+    pull: pullNow,
     /** 一起看頁開著時接手：fn(items) → 回傳它處理掉的 id（剩下的照常用聊天交給 TA） */
     claim: function (fn) { S.claim = typeof fn === "function" ? fn : null; return function () { if (S.claim === fn) S.claim = null; }; },
-    /** （另一種用法）頁面請外殼每 15 秒拉一次；一起看頁用自己的計時器呼叫 pull()，頁面關掉就自然停 */
-    watching: function (on) { S.watching = Math.max(0, S.watching + (on ? 1 : -1)); schedule(); if (on) pullNow("watch"); },
+    /** 多個觀察者共用一個排程。 */
+    watching: function (on) {
+      S.watching = Math.max(0, S.watching + (on ? 1 : -1));
+      if (on && S.watching===1) pullNow();
+      else if (!S.watching) schedule();
+    },
     /** 用聊天交給 TA（一起看頁不處理的東西也可以丟回來） */
     handoff: handoff,
     target: target,
     /** 交給誰（角色 id；空字串＝最近聊過的那位） */
     get to() { return lsGet(LS_TO, ""); },
-    setTo: function (id) { lsSet(LS_TO, String(id || "")); },
+    setTo: function (id) {
+      var before=lsGet(LS_TO,"");
+      lsSet(LS_TO,String(id || ""));
+      if (before!==lsGet(LS_TO,"")) changedRecipient();
+    },
     /** 捷徑送來的使用紀錄（打開／關閉 App），只在這台裝置 */
     events: function () { return lsGet(LS_EVENTS, []); },
     clearEvents: function () { lsSet(LS_EVENTS, []); },
@@ -441,7 +504,7 @@
       waitClaim: it.from === "share-target" ? now() + 12000 : 0 };   // 網頁的分享目標會先打開一起看頁：等它接手
   }
   function shareIn(raw) {
-    if (!raw || !/^(image|url|text|ask)$/.test(String(raw.kind || "")) || (raw.kind === "image" && !raw.image)) return;
+    if (S.left || !raw || !/^(image|url|text|ask)$/.test(String(raw.kind || "")) || (raw.kind === "image" && !raw.image)) return;
     var it = shapeIn(raw);
     if (SH.seen[it.id] || done()[it.id]) return;
     SH.seen[it.id] = 1;
@@ -511,21 +574,34 @@
   }
   /** 開機、回到前景：App 被分享叫起來時先收著的（螢幕廣播的畫面由螢幕感知的面板處理，不走這裡） */
   function drainPending() {
-    var D = dev();
-    if (!D) return;
-    try { D.share.pending().then(function (r) { if (r && r.ok && Array.isArray(r.items)) r.items.forEach(shareIn); }); } catch (e) { /* 略過 */ }
+    var D=dev();
+    if (!D || S.delivery || !awake() || paused()) return;
+    S.delivery=Promise.resolve().then(function () {
+      return awake() && !paused() ? D.share.pending() : null;
+    }).then(function (r) {
+      if (!S.left && r && r.ok && Array.isArray(r.items)) r.items.forEach(shareIn);
+    }).catch(function () { /* native sharing is optional */ }).finally(function () { S.delivery=null; });
   }
   /* ---------- 圖片：打開「給 TA 看畫面」的面板（一次一張） ---------- */
   var RV = { q: [], busy: false, timer: 0, told: 0 };
   function isImg(it) { return !!(it && it.kind === "image" && it.image); }
   function paused() { var D = dev(); return !!(D && D.privacy && D.privacy.paused); }
   function heldNote() { if (now() - RV.told > 60000) { RV.told = now(); tell("全部暫停中：分享進來的東西先收著，到「這台手機」恢復後再交給 TA"); } }
-  function review(it, after) { RV.q.push({ it: it, after: after, tries: 0 }); rvKick(600); }
+  function trimReviews() {
+    RV.q=RV.q.filter(function (x) { return !S.left && (!x.current || x.current()); });
+    if (!RV.q.length) { clearLater(RV.timer); RV.timer=0; }
+  }
+  function review(it, after, current) {
+    if (S.left) return;
+    RV.q.push({it:it,after:after,tries:0,current:current});
+    if (awake() && !RV.timer && !RV.busy) rvKick(600);
+  }
   function rvKick(ms) { if (RV.timer) { try { W.clearTimeout(RV.timer); } catch (e) { /* 略過 */ } } RV.timer = later(rvDrain, ms); }
   function headOf(it) { var t = asMessage(Object.assign({}, it, { text: "" })).text; return String(t || "").split("\n")[0]; }
   function rvDrain() {
     RV.timer = 0;
-    if (RV.busy || !RV.q.length) return;
+    trimReviews();
+    if (RV.busy || !RV.q.length || !awake()) return;
     var D = dev();
     if (!D || !D.screenSense || !W.WarmthOS) { rvKick(2000); return; }
     if (paused()) { heldNote(); return; }
@@ -533,6 +609,7 @@
     RV.busy = true;
     var x = RV.q.shift(), it = x.it;
     Promise.resolve(D.screenSense.review({ image: it.image, characterId: it.to || lsGet(LS_TO, ""), caption: it.text || "", head: headOf(it), at: it.at })).then(function (r) {
+      if (S.left || x.current && !x.current()) return;
       if (!r || !r.ok) {
         if (r && r.code === "off") { RV.q.unshift(x); return; }   // 剛好按了全部暫停：收回去等恢復
         if (r && r.code === "error" && ++x.tries <= 3) { RV.q.push(x); return; }
@@ -542,30 +619,79 @@
       }
       try { x.after && x.after(true); } catch (e) { /* 略過 */ }
       return r.closed.then(function (c) {
-        if (!c || !c.sent) return;
+        if (!c || !c.sent || S.left || x.current && !x.current()) return;
         D.privacy.log({ feature: it.source === "backtap" ? "screen.capture" : "share.in", by: r.characterId, byName: r.name, what: it.source === "backtap" ? "用捷徑截了一張畫面給 TA 看" : "從分享選單給 TA 看了一張圖", preview: "（圖片，傳之前給妳看過預覽）" });
       });
-    }).catch(function () { /* 略過 */ }).then(function () { RV.busy = false; if (RV.q.length) rvKick(700); });
+    }).catch(function () { /* 略過 */ }).then(function () { RV.busy = false; if (RV.q.length && awake() && !paused()) rvKick(700); });
   }
   W.YWShareIn = Object.freeze({ take: shareIn, get queued() { return SH.q.length + RV.q.length; } });
 
   // 開機後拉一次；回到前景（離上次超過 20 秒）再拉
+  function changedRecipient() {
+    S.recipient++;
+    stopRead();
+    S.more=false;
+    trimReviews();
+    schedule();
+  }
+  function refresh(booting) {
+    trimReviews();
+    if (!mayRead()) {
+      clearLater(S.timer);
+      S.timer=0;
+      stopRead();
+    } else if (!S.timer && !S.pulling) {
+      schedule(booting ? 6000 : S.more || now()-S.lastPull>20000 ? 800 : null);
+    }
+    if (!awake() || paused()) {
+      clearLater(S.pendingTimer);
+      S.pendingTimer=0;
+      clearLater(RV.timer);
+      RV.timer=0;
+    } else {
+      if (!S.pendingTimer && !S.delivery) S.pendingTimer=later(function () {
+        S.pendingTimer=0;
+        drainPending();
+      },booting ? 4000 : 1200);
+      if (RV.q.length && !RV.timer) rvKick(900);
+    }
+  }
   function boot() {
-    later(function () { pullNow("boot"); }, 6000);
-    try {
-      var D0 = dev();
-      if (D0 && D0.on) {
-        D0.on("share", shareIn);
-      }
-    } catch (e) { /* 略過 */ }
-    later(drainPending, 4000);
-    doc.addEventListener("visibilitychange", function () { if (doc.visibilityState === "visible") later(drainPending, 1200); });
-    doc.addEventListener("visibilitychange", function () {
-      if (doc.visibilityState === "visible" && now() - S.lastPull > 20000) later(function () { pullNow("resume"); }, 800);
+    var D=dev();
+    if (D && D.on) {
+      D.on("share",shareIn);
+      D.on("privacy",function (e) {
+        if (!e || e.feature==="inbox" || e.paused!==undefined) refresh(false);
+        if (e && e.paused===false && SH.q.length) kick(800);
+      });
+    }
+    function changed() { refresh(false); }
+    doc.addEventListener("visibilitychange",changed);
+    doc.addEventListener("yw:writer-ready",changed);
+    doc.addEventListener("yowen:authenticated",changed);
+    doc.addEventListener("yw:writer-paused",changed);
+    doc.addEventListener("yw:owner-leaving",function () {
+      S.left=true;
+      S.claim=null;
+      S.more=false;
+      S.chars=null;
+      refresh(false);
     });
-    // 關掉「捷徑收件匣」或全部暫停：停止拉；恢復時把先收著的交出去
-    try { dev() && dev().on("privacy", function (e) { schedule(); if (e && e.paused === false) { kick(800); rvKick(900); } }); } catch (e) { /* 略過 */ }
-    doc.addEventListener("visibilitychange", function () { if (doc.visibilityState === "visible" && RV.q.length) rvKick(900); });
+    if (W.addEventListener) {
+      W.addEventListener("pagehide",function () { S.away=true; refresh(false); });
+      W.addEventListener("pageshow",function (e) {
+        if (S.away || e.persisted) { S.away=false; refresh(false); }
+      });
+      W.addEventListener("storage",function (e) {
+        if (!e.key || e.key===LS_TO) changedRecipient();
+      });
+      W.addEventListener("offline",changed);
+      W.addEventListener("online",function () {
+        if (srvCache && srvCache.offline) srvCache=null;
+        refresh(false);
+      });
+    }
+    refresh(true);
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
