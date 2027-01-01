@@ -182,7 +182,7 @@ try {
     const full = await get('/api/core/files/' + now.id); assert.equal(full.edits['2'], role); assert.equal(full.history.length, 1);
     ok('修改：先問、看得到新舊差異、按了才寫；舊版留著，記得是誰改的');
 
-    await say('再把第三天刪掉', ['我改一下。[[工作區 動作=修改 路徑=旅行計畫/行程.md 內容=刪掉第三天]]', '好，那就不改。']);
+    at = await say('再把第三天刪掉', ['我改一下。[[工作區 動作=修改 路徑=旅行計畫/行程.md 內容=刪掉第三天]]']);
     // Inspect the retiring dialog in the same event, before the transition
     // or the next review. Both the old and new job have a "開始寫" button.
     const denial = card.filter({hasText:'刪掉第三天'}).getByText('不要',{exact:true});
@@ -198,7 +198,8 @@ try {
         };
       });
     });
-    await denial.click(); await sys(/你沒有讓 阿哲 改/); assert.equal((await readDoc()).rev, 2); await quiet();
+    await denial.click(); await sys(/已取消修改「行程\.md」/); assert.equal((await readDoc()).rev, 2); await quiet();
+    assert.equal(calls.slice(at).filter(c=>c.chat).length,1,'拒絕修改不另外請模型接話');
     assert.deepEqual(await p.evaluate(()=>window.closedReview),{target:false,clickable:false,dialog:false,focus:false});
 
     docs.push('## 花費\n\n| 項目 | 金額 |\n| --- | --- |\n| 車票 | 1490 |\n| 住宿 | 5200 |\n| 合計 | =SUM(B2:B3) |\n| =HYPERLINK("http://evil.test") | 0 |');
@@ -233,18 +234,47 @@ try {
     at = await say('兩份都看一下', ['好。[[工作區 動作=讀取 路徑=旅行計畫/長一.txt]] [[工作區 動作=讀取 路徑=旅行計畫/長二.txt]]', '看完了。']);
     await sys(/長一\.txt」；阿哲 讀了「長二\.txt/); await quiet();
     const two = calls.slice(at).filter((c) => c.chat).at(-1).all; assert.equal(two.split('檔案資料結束 #').length, 3); assert.match(two, /不要編檔案裡沒有的東西/); assert.match(two, /從=3501/);
+    // One successful operation and one refusal share a message. Only the
+    // confirmed reference is eligible for a model follow-up.
+    await p.evaluate(()=>{
+      const original=window.fetch;
+      window.resultSummary=[];
+      window.fetch=function(input,init){
+        if ((input?.url||String(input)).endsWith('/action') && typeof init?.body==='string') {
+          const data=JSON.parse(init.body);
+          if(data.mark==='file') resultSummary.push({
+            files:data.workspace.refs.map(r=>r.op), approved:data.text.includes('行程.md'),
+            rejected:data.text.includes('本次不建'), info:data.system.includes('已取消新增資料夾')
+          });
+        }
+        return original.apply(this,arguments);
+      };
+      window.restoreWorkProbe=()=>{window.fetch=original;};
+    });
+    at=await say('看行程並提議新資料夾',[
+      '我看一下。[[工作區 動作=讀取 路徑=旅行計畫/行程.md]] [[工作區 動作=新資料夾 路徑=旅行計畫/本次不建]]',
+      '行程看完了。']);
+    await card.filter({hasText:'本次不建'}).getByText('不要',{exact:true}).click();
+    await sys(/已取消新增資料夾「本次不建」/); await quiet();
+    assert.equal(calls.slice(at).filter(c=>c.chat).length,2);
+    assert.deepEqual(await p.evaluate(()=>{restoreWorkProbe();return resultSummary;}),
+      [{files:['read'],approved:true,rejected:false,info:true}]);
+    ok('同一則訊息只回傳獲准的結果，取消項目留在本機');
+
     // AI 額度用完：照實說，檔案沒動，可以再寫
-    down = true; await say('改一下行程', ['好。[[工作區 動作=修改 路徑=旅行計畫/行程.md 內容=改短一點]]', '那先這樣。']);
+    down = true; at = await say('改一下行程', ['好。[[工作區 動作=修改 路徑=旅行計畫/行程.md 內容=改短一點]]']);
     await card.getByText('開始寫').click(); await card.locator('.ywk-warn').waitFor(); assert.match(await card.locator('.ywk-warn').innerText(), /額度|餘額/); assert.doesNotMatch(await card.locator('.ywk-warn').innerText(), /insufficient|API 錯誤/); await shot('agent-fail');
     assert.equal((await readDoc()).rev, 2); down = false; await card.getByText('不要了').click(); await sys(/沒有動到「旅行計畫\/行程\.md」/); await quiet();
+    assert.equal(calls.slice(at).filter(c=>c.chat).length,1,'額度錯誤不觸發第二次聊天請求');
     ok('一則兩份各有卡、公式擋掉、沒分享的資料夾改放收件夾；兩份長檔都有完整界線；額度不足照實說、檔案沒動');
 
     // 搬走、收回之後就碰不到
     await get('/api/core/files/' + parent + '/sharing', { actor: role, mode: '' });
-    await say('再看一次行程', ['我看看。[[工作區 動作=讀取 路徑=旅行計畫/行程.md]]', '我這邊看不到了。']);
+    at = await say('再看一次行程', ['我看看。[[工作區 動作=讀取 路徑=旅行計畫/行程.md]]']);
     await sys(/沒有動到「旅行計畫\/行程\.md」/); await quiet();
     const last = calls.filter((c) => c.chat).slice(-1)[0]; assert.doesNotMatch(last.all, /<<<工作區清單/);
     await sleep(800);
+    assert.equal(calls.slice(at).filter(c=>c.chat).length,1,'沒有權限的讀取不再交給模型');
     const n = (await get('/api/conversations/' + conv + '/messages?limit=60')).filter((m) => m.sender === 'system').length;
     await boot(); await sleep(2500);
     assert.equal((await get('/api/conversations/' + conv + '/messages?limit=60')).filter((m) => m.sender === 'system').length, n);

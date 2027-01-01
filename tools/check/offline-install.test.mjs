@@ -659,7 +659,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       assert.ok(APP_REOPEN.find(b=>b[0]===github).includes(path),'GitHub page missing '+path);
     for(const entry of [table,trpg,workspace,documents]){
       const app=APP_REOPEN.find(b=>b[0]===entry);
-      const files=[...dedicated,documents,'os/files.mjs','os/files.css','os/shared/markup.mjs','os/shared/uuid.mjs'];
+      const files=[...dedicated,documents,'os/files.mjs','os/files.css','os/work-files.js','os/work-editor.mjs','os/shared/markup.mjs','os/shared/uuid.mjs'];
       if(entry===table||entry===trpg) files.push(trpg,table,'os/trpg-modules.js','os/table/story.mjs',
         'os/table/atlas.mjs','os/table/atlas-editor.mjs','os/table/postcard.mjs',
         'os/table/styles.css','os/table/workshop.mjs','os/table/strings.mjs','os/table/voice.mjs',sharedAudio,sharedLive);

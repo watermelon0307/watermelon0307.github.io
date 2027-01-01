@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11151-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11152-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -130,7 +130,7 @@ const AIR_BUNDLE = ["os/Air.html", "os/air/app.mjs", "os/air/styles.css", "os/ai
 const SHARED_UI = ["os/shared/markup.mjs", "os/shared/uuid.mjs"];
 // A previously used knowledge base needs both the on-device document
 // service and its editor. No query or model response enters this cache.
-const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", "os/work-files.js", "os/work-files.css", ...SHARED_UI];
+const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", "os/work-files.js", "os/work-files.css", "os/work-editor.mjs", ...SHARED_UI];
 // 用過 GitHub 頁的人離線也打得開（看得到帶進來的倉庫與改動數）；GitHub 的回應從不進快取。
 const GITHUB_BUNDLE = ["os/GitHub.html", "os/github.mjs", "os/github-api.js", "os/github-files.mjs", "os/github.css"];
 // Retain the editor and file paths for a previously visited dressing room.
@@ -800,7 +800,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",67357,"72def29264ac9f81b7d833e7fd34ecec694aacb3d2533534aceed799edbb5338"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11151-recore";
+const STARTUP_VERSION = "2027-01-01-v11152-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -923,7 +923,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103864,"a21f6a6474d11250859b96061fe75ec7079f511e661bb76a38306d74a55d397d"];
+const ENTRY_DOCUMENT = ["index.html",103864,"1f0a896bdda720b0c40c0c036604a6c560bfa72d9c283426200d6596196cbdfd"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1222,7 +1222,7 @@ const PATCH_FILES = [
   ["yw-tutorial.css",16366,"ebb6d7b58d89adcb8840151c6e3513cd8ab6b38a8feb67fec4acbf0454583244"],
   ["os/music-shelf.js",5453,"d9e03d5760a32547138d12e52f2652de701d78ed2cba15348445eb64a4e87a27"],
   ["os/music-ta.js",29955,"f487f0f22d59520501321fb5e47a38e50c94b59c6e5604f75d5691b04d52c5cd"],
-  ["os/ws-tools.js",50311,"438ccaaf5ebbc87835d383c59d6fdd8e44a3c75b41dbf72410f2b9977c4a7a1e"]
+  ["os/ws-tools.js",23041,"8438af16d4ad1a360c1e7f00eb03f9575aa0b796147b27189ab72c32af9083f5"]
 ]; // release patches
 // Content-versioned tags must not bypass this worker's offline cache.
 // Only the exact public URLs of this release can reuse canonical entries.
