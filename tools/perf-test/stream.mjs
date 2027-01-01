@@ -108,6 +108,12 @@ export async function verifyStream({p,mf,cid,api,errs}) {
       i.renderVals();
     });
     const heard=()=>mf.evaluate(()=>[...spoken]);
+    // Stored responses queue after 180 ms. A temporary bubble may still
+    // be using the 1200 ms fallback when generation ends. Wait in the
+    // document for the real callback and observe the full quiet window
+    // for negative cases, including a delayed duplicate.
+    const spokenCount=n=>mf.waitForFunction(n=>spoken.length>=n,n,{timeout:6000});
+    const settled=()=>mf.evaluate(()=>new Promise(done=>setTimeout(done,1500)));
     await start(1);
     await p.waitForTimeout(780);
     const early=await heard();
@@ -118,7 +124,7 @@ export async function verifyStream({p,mf,cid,api,errs}) {
     await p.evaluate(()=>{__chunks[0].data('，海鳥飛來。');__chunks[0].end()});
     await done();
     await waitText('海鳥飛來');
-    await p.waitForTimeout(680);
+    await spokenCount(1);
     const final=await heard();
     console.log('Speech before and after final text',early,first,final);
     assert.equal(first.live,true);
@@ -130,7 +136,7 @@ export async function verifyStream({p,mf,cid,api,errs}) {
     await mf.fill('#draft','我先打字');
     await p.evaluate(()=>{__chunks[1].data('，無須朗讀。');__chunks[1].end()});
     await done();
-    await p.waitForTimeout(650);
+    await settled();
     assert.deepEqual(await heard(),final);
     assert.equal(await mf.inputValue('#draft'),'我先打字');
     await mf.fill('#draft','');
@@ -152,7 +158,8 @@ export async function verifyStream({p,mf,cid,api,errs}) {
         },{n,sid,cid});
       }
       await done();
-      await p.waitForTimeout(550);
+      if(n===6)await spokenCount(2);
+      await settled();
       results.push(await heard());
     }
     console.log('Autoplay after stop, obsolete source, invalid reply and recovery',results);

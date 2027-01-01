@@ -181,7 +181,10 @@
     // cache must not evict an imported asset or block the current render.
     var MAX_BYTES = 128 * 1024 * 1024, MAX_FILES = 1024;
     var lastIndex = {}, localOnly = false, writes = Promise.resolve(), indexed = false;
-    function index() { return localOnly ? lastIndex : lsJSON(INDEX_KEY) || lastIndex; }
+    function index() {
+      var ix = localOnly ? lastIndex : lsJSON(INDEX_KEY);
+      return ix && typeof ix === 'object' && !Array.isArray(ix) ? ix : lastIndex;
+    }
     function saveIndex(ix) {
       var text = JSON.stringify(ix);
       lastIndex = ix;
@@ -196,9 +199,85 @@
       writes = next.catch(function () { /* a quota error must not poison the queue */ });
       return next;
     }
+    // Both backends have a real key list. The small localStorage index
+    // supplies lengths and owners, but cannot prove a file still exists.
+    // Derive missing owners from the nearest cached profile directory
+    // (a character may live in a subfolder of a different character).
+    function assigned(url, folders, item) {
+      var dir = dirOf(url.split(/[?#]/, 1)[0]), here = dir;
+      while (here) {
+        if (folders.has(here)) return here;
+        if (item && item.g === here) return here;
+        var parent = dirOf(here.slice(0, -1));
+        if (parent.length >= here.length) break;
+        here = parent;
+      }
+      return dir;
+    }
+    // Limit simultaneous reads when rebuilding after a lost index. Never
+    // materialize all model bodies in memory with getAll()/matchAll().
+    async function eachFile(files, fn) {
+      var first;
+      for (var i = 0; i < files.length; i += 4) {
+        await Promise.all(files.slice(i, i + 4).map(async function (f) {
+          try { await fn(f); } catch (e) { if (!first) first = e; }
+        }));
+        if (first) throw first;
+      }
+    }
+    async function scan(group, keysOnly) {
+      var b = await detect(), ix = index(), cache, urls;
+      if (b === 'cache') {
+        cache = await cacheP;
+        urls = (await cache.keys()).map(function (r) { return r.url; });
+      } else if (b === 'idb') {
+        urls = await idb('readonly', function (st) { return st.getAllKeys(); });
+      } else return [];
+      var folders = new Set(), list = [], unknown = [];
+      urls.forEach(function (url) {
+        if (typeof url === 'string' && url.endsWith('/profile.json')) folders.add(dirOf(url));
+      });
+      urls.forEach(function (url) {
+        if (typeof url !== 'string' || (group && url.indexOf(group) !== 0)) return;
+        var item = ix[url], owner = assigned(url, folders, item);
+        if (group && owner !== group) return;
+        var file = { url: url, group: owner, bytes: 0 };
+        list.push(file);
+        if (keysOnly) return;
+        if (item && Number.isSafeInteger(item.b) && item.b >= 0) file.bytes = item.b;
+        else unknown.push(file);
+      });
+      await eachFile(unknown, async function (f) {
+        if (cache) {
+          var r = await cache.match(f.url);
+          if (r) f.bytes = +(r.headers.get('Content-Length') || 0);
+        } else {
+          var blob = await Store.get(f.url);
+          if (blob) f.bytes = blob.size;
+        }
+      });
+      return list;
+    }
+    async function removeFiles(urls) {
+      if (!urls.length) return;
+      var b = await detect(), ix = index();
+      if (b === 'cache') {
+        var cache = await cacheP;
+        try {
+          await eachFile(urls, async function (url) {
+            await cache.delete(url);
+            delete ix[url];
+          });
+        } finally { saveIndex(ix); }
+      } else if (b === 'idb') {
+        await idb('readwrite', function (st) { urls.forEach(function (url) { st.delete(url); }); });
+        urls.forEach(function (url) { delete ix[url]; });
+        saveIndex(ix);
+      }
+    }
     function canStore(ix, url, bytes) {
       var count = 1;
-      for (var name in ix) if (name !== url) {
+      for (var name in ix) if (name !== url && ix[name]) {
         bytes += Number(ix[name].b) || 0;
         count++;
       }
@@ -292,12 +371,12 @@
           var type = profile ? 'application/json' : data.type;
           if (size > MAX_BYTES) return false;
           var ix = index();
-          if (b === 'cache' && !indexed) {
+          if (!indexed) {
             // Recover previously unindexed downloads once, including when
             // localStorage was not available in the previous session.
             var files = await Store.scan();
             files.forEach(function (f) {
-              if (!ix[f.url]) ix[f.url] = { b: f.bytes, g: dirOf(f.url) };
+              if (!ix[f.url] || !Number.isSafeInteger(ix[f.url].b) || ix[f.url].b < 0) ix[f.url] = { b: f.bytes, g: f.group };
             });
             indexed = true;
             if (files.length) saveIndex(ix);
@@ -316,39 +395,47 @@
       },
       del: function (urls) {
         if (!urls.length) return Promise.resolve();
+        return write(function () { return removeFiles(urls); })
+          .catch(function () { /* optional eviction, never block rendering */ });
+      },
+      list: function (group) { var ix = index(), out = []; for (var u in ix) if (ix[u] && (!group || ix[u].g === group)) out.push({ url: u, bytes: ix[u].b, group: ix[u].g }); return out; },
+      scan: scan,
+      usage: async function (group) {
+        await writes;
+        var files = await scan(group), total = files.reduce(function (n, f) { return n + f.bytes; }, 0);
+        return { bytes: total, files: files.length, backend: await detect(), maxBytes: MAX_BYTES, maxFiles: MAX_FILES };
+      },
+      present: async function (url, size) {
+        await writes;
+        if (await detect() === 'cache') {
+          var r = await (await cacheP).match(url);
+          return !!(r && r.status === 200 && (!size || Number(r.headers.get('Content-Length')) === size));
+        }
+        var blob = await Store.get(url);
+        return !!(blob && (!size || blob.size === size));
+      },
+      clear: function (group) {
+        // Keep the selection and removal under the same write lock.
+        // Unlike a background eviction, report a failed explicit clear.
         return write(async function () {
-          var b = await detect();
-          if (b === 'cache') {
-            var cache = await cacheP;
-            await Promise.all(urls.map(function (url) { return cache.delete(url); }));
-          } else if (b === 'idb') {
-            await idb('readwrite', function (st) { urls.forEach(function (url) { st.delete(url); }); });
-          }
+          var files = await scan(group, true);
+          await removeFiles(files.map(function (f) { return f.url; }));
           var ix = index();
-          urls.forEach(function (url) { delete ix[url]; });
+          for (var url in ix) if (!group || ix[url] && ix[url].g === group) delete ix[url];
           saveIndex(ix);
-        }).catch(function () { /* browser storage is optional */ });
-      },
-      list: function (group) { var ix = index(), out = []; for (var u in ix) if (!group || ix[u].g === group) out.push({ url: u, bytes: ix[u].b, group: ix[u].g }); return out; },
-      /** Cache Storage 裡實際有的（localStorage 寫不進去、索引是空的時候也找得到）：[{ url, bytes }] */
-      scan: function (group) {
-        return detect().then(function (b) {
-          if (b !== 'cache') return Store.list(group);
-          return cacheP.then(function (c) { return c.keys().then(function (reqs) {
-            var hit = reqs.filter(function (r) { return !group || r.url.indexOf(group) === 0; });
-            return Promise.all(hit.map(function (r) { return c.match(r).then(function (res) { return { url: r.url, bytes: res ? +(res.headers.get('Content-Length') || 0) : 0 }; }); }));
-          }); });
-        }).catch(function () { return Store.list(group); });
-      },
-      usage: function (group) { return writes.then(detect).then(function (b) { return Store.scan(group).then(function (fs) { var n = 0; fs.forEach(function (f) { n += f.bytes; }); return { bytes: n, files: fs.length, backend: b, maxBytes: MAX_BYTES, maxFiles: MAX_FILES }; }); }); },
-      clear: function (group) { return writes.then(function () { return Store.scan(group); }).then(function (fs) { var u = {}; fs.concat(Store.list(group)).forEach(function (f) { u[f.url] = 1; }); return Store.del(Object.keys(u)); }); }
+        });
+      }
     };
   })();
 
   // ───────── 讀設定檔與模型檔案（有進度、進快取）─────────
   function normStage(stage) {
-    if (!stage || stage.type !== 'live2d' || !stage.model) return null;
-    var model = abs(stage.model), base = dirOf(model);
+    if (!stage || stage.type !== 'live2d' || typeof stage.model !== 'string' || !stage.model.trim()) return null;
+    var model, base;
+    try {
+      model = new URL(stage.model, SITE).href;
+      base = new URL('.', model).href;
+    } catch (_) { return null; }
     // 設定檔一律用模型同一個資料夾的 profile.json：stage.profile 不採用（不然一張角色卡就能把內建模型配上一份不鎖服裝的設定）
     return { model: model, base: base, profile: base + 'profile.json', poster: stage.poster ? abs(stage.poster) : base + 'poster.webp' };
   }
@@ -2095,14 +2182,26 @@
       return loadProfile(s, o.signal).then(function (p) { ensureActive(o.signal); var q = o.quality && p.textures.tiers[o.quality] ? o.quality : (p.textures.default || 'std'); return fetchAll(s, p, q, o.onProgress, o.signal); }).then(function () { /* 完成 */ });
     },
     cache: {
-      /** 已下載的模型佔多少：{ bytes, backend:'cache'|'idb'|'none' }；可以只問某個 stage */
-      usage: function (stage) { var s = stage ? normStage(stage) : null; return Store.usage(s ? s.base : undefined); },
+      /** 省略 stage 時查全部。錯誤的選取範圍不可降級成全部。 */
+      usage: async function (stage) {
+        var s = normStage(stage);
+        if (stage !== undefined && !s) throw new TypeError('無法辨識角色模型');
+        return Store.usage(s ? s.base : undefined);
+      },
       has: function (stage) {
         var s = normStage(stage);
         if (!s) return Promise.resolve(false);
-        return loadProfile(s).then(function (p) { var m = verURL(s, p, p.moc.gz || p.moc.path); return Store.list(s.base).some(function (f) { return f.url === m; }); }).catch(function () { return false; });
+        return loadProfile(s).then(function (p) {
+          var path = p.moc.gz || p.moc.path, meta = fileEntry(p, path);
+          return Store.present(verURL(s, p, path), meta && meta.bytes);
+        }).catch(function () { return false; });
       },
-      clear: function (stage) { var s = stage ? normStage(stage) : null; forgetProfiles(s && s.profile); return Store.clear(s ? s.base : undefined); }
+      clear: async function (stage) {
+        var s = normStage(stage);
+        if (stage !== undefined && !s) throw new TypeError('無法辨識角色模型');
+        forgetProfiles(s && s.profile);
+        return Store.clear(s ? s.base : undefined);
+      }
     },
     /** 把她掛進 el。立刻回傳把手（h.ready 是 Promise；狀態看 onState 或 h.on('state')）。 */
     mount: function (hostEl, opts) {
