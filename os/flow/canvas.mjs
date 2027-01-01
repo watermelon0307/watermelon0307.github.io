@@ -35,13 +35,34 @@ export function canvas(app) {
   function visibleArea() {
     return { x, y, k }
   }
+  // A replacement graph must own both the visible elements and the
+  // interaction state before the editor accepts another pointer event.
+  // Keep normal dragging, zoom and pan on the animation frame.
   function restore(view) {
-    if (!view || ![view.x, view.y, view.k].every(Number.isFinite) || view.k < 0.12 || view.k > 2.5)
-      return fit()
-    x = view.x
-    y = view.y
-    k = view.k
-    draw()
+    cancelGesture()
+    selected.clear()
+    app.inspect(false)
+    if (!view || ![view.x, view.y, view.k].every(Number.isFinite) || view.k < 0.12 || view.k > 2.5) {
+      fit()
+    } else {
+      x = view.x
+      y = view.y
+      k = view.k
+    }
+    clearTimeout(settle)
+    if (frame) cancelAnimationFrame(frame)
+    if (panFrame) cancelAnimationFrame(panFrame)
+    panFrame = 0
+    render()
+  }
+  function cancelGesture() {
+    const ids = [...points.keys()]
+    points.clear()
+    drag = pinch = wire = null
+    boxMode = false
+    $('#selection').hidden = true
+    for (const id of ids) if (vp.hasPointerCapture(id)) vp.releasePointerCapture(id)
+    hint()
   }
   const graph = () => app.graph
   const node = (id) => graph().nodes.find((n) => n.id === id)
@@ -243,13 +264,18 @@ export function canvas(app) {
         app.run?.steps?.[a.id]?.status,
       ].join(',')
       let wireEntry = paths.get(i)
-      if (wireEntry?.key === key) continue
+      // A removal can shift every following index before the next draw.
+      if (wireEntry?.key === key) {
+        wireEntry.edge = e
+        continue
+      }
       if (!wireEntry) {
         wireEntry = { el: svg('g', wires, {}) }
         paths.set(i, wireEntry)
       }
       wireEntry.el.innerHTML = curve(a, b, e.when, i)
       wireEntry.key = key
+      wireEntry.edge = e
     }
     for (const [i, entry] of paths)
       if (!rendered.has(i)) {
@@ -420,6 +446,8 @@ export function canvas(app) {
     if (
       !from ||
       !to ||
+      !node(from) ||
+      !node(to) ||
       from === to ||
       node(to)?.type === 'trigger' ||
       graph().edges.some((e) => e.from === from && e.to === to && (e.when || '') === when)
@@ -438,7 +466,13 @@ export function canvas(app) {
     const target = e.target.closest('[data-node]'),
       id = target?.dataset.node,
       port = e.target.closest('.port'),
-      edge = e.target.closest('[data-edge]')
+      edge = e.target.closest('[data-edge]'),
+      targetNode = id && node(id)
+    if (id && !targetNode) return
+    if (edge) {
+      const index = Number(edge.dataset.edge)
+      if (!graph().edges[index] || paths.get(index)?.edge !== graph().edges[index]) return
+    }
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     vp.setPointerCapture(e.pointerId)
     if (points.size === 2) {
@@ -466,14 +500,14 @@ export function canvas(app) {
     const p = point(e)
     if (id) {
       if (!selected.has(id) || e.shiftKey) select(id, e.shiftKey, false)
-      const group = node(id).group
+      const group = targetNode.group
       if (group && !e.altKey) for (const n of graph().nodes) if (n.group === group) selected.add(n.id)
       drag = {
         type: 'node',
         id,
         p,
         original: copy(graph()),
-        items: [...selected].map((key) => copy(node(key))),
+        items: [...selected].map(node).filter(Boolean).map((n) => copy(n)),
       }
     } else {
       if (!e.shiftKey) select(null, false, false)
@@ -532,6 +566,11 @@ export function canvas(app) {
         ty = (drag.guideY ?? Math.round(py / 8) * 8) - pivot.y
       for (const item of drag.items) {
         const n = byId.get(item.id)
+        if (!n) {
+          cancelGesture()
+          draw()
+          return
+        }
         n.x = item.x + tx
         n.y = item.y + ty
       }
@@ -539,7 +578,7 @@ export function canvas(app) {
     draw()
   }
   vp.onpointerup = (e) => {
-    points.delete(e.pointerId)
+    if (!points.delete(e.pointerId)) return
     if (!drag) return
     if (drag.type === 'wire') {
       const id = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-node]')?.dataset.node
@@ -565,8 +604,8 @@ export function canvas(app) {
     drag = null
     draw()
   }
-  vp.onpointercancel = (e) => {
-    points.delete(e.pointerId)
+  vp.onpointercancel = vp.onlostpointercapture = (e) => {
+    if (!points.delete(e.pointerId)) return
     if (drag?.moved) app.commit(drag.original)
     drag = null
     $('#selection').hidden = true
@@ -608,14 +647,12 @@ export function canvas(app) {
       hint()
     },
     group() {
-      const current = [...selected].map((id) => node(id).group)
-      const group =
-        (current[0] && current.every((id) => id === current[0])) || selected.size < 2 ? null : newId('g')
-      app.change(() =>
-        selected.forEach((id) => {
-          node(id).group = group
-        }),
-      )
+      const items = [...selected].map(node).filter(Boolean)
+      const first = items[0]?.group
+      const group = items.length < 2 || (first && items.every((n) => n.group === first)) ? null : newId('g')
+      app.change(() => {
+        for (const n of items) n.group = group
+      })
     },
     center: () => ({ x: (vp.clientWidth / 2 - x) / k - 96, y: (vp.clientHeight / 2 - y) / k - 43 }),
   }

@@ -215,7 +215,7 @@ function historyStep(which) {
   app.graph = next
   updateImpact()
   $('#name').value = app.graph.name
-  board.select(null, false, false)
+  board.restore(board.visibleArea())
   mark()
 }
 async function save() {
@@ -269,7 +269,6 @@ async function load(f) {
   $('#name').value = f.graph.name
   localStorage.setItem('warmth.flow.last.' + db.scope + (backend === local ? '' : '-worker'), f.id)
   setSaved('已儲存')
-  board.select(null, false, false)
   board.restore(views.get(f.id))
   updateImpact()
   debugKey = ''
@@ -2418,8 +2417,7 @@ async function act(action, id = '') {
       commit(before)
       $('#name').value = app.graph.name
       close()
-      board.select(null, false, false)
-      board.fit()
+      board.restore()
       break
     }
     case 'publish':

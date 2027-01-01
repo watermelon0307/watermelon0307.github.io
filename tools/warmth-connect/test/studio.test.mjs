@@ -56,7 +56,28 @@ test('real browser editor, database, immutable publish, run and reload', async (
         assert.ok((await page.locator('#debug').textContent()).includes(' · 完成閱讀'))
         await shot('run')
         await click('projects')
+        // Read at modal dismissal, before the next animation frame. Waiting
+        // for a particular node here would mask a click on the old project.
+        await page.evaluate(() => {
+          const modal = document.querySelector('#modal')
+          const observer = new MutationObserver(() => {
+            if (modal.open) return
+            observer.disconnect()
+            window.projectAtClose = {
+              name: document.querySelector('#name').value,
+              nodes: document.querySelectorAll('.node').length,
+              wires: document.querySelectorAll('.wire').length,
+            }
+          })
+          observer.observe(modal, { attributes: true, attributeFilter: ['open'] })
+        })
         await click('new')
+        await page.waitForFunction(() => !!window.projectAtClose)
+        assert.deepEqual(await page.evaluate(() => window.projectAtClose), {
+          name: '未命名工作流',
+          nodes: 1,
+          wires: 0,
+        })
         await page.locator('.node').first().click()
         if (width === 390) {
           await shot('drawer')
@@ -69,6 +90,23 @@ test('real browser editor, database, immutable publish, run and reload', async (
         await page.waitForFunction(() => document.querySelectorAll('.node').length === 1)
         await click('redo')
         await page.waitForFunction(() => document.querySelectorAll('.node').length === 2)
+        if (width === 1440) {
+          // Undo while the removed node is still being dragged. The old
+          // pointer must not edit the restored graph or create a new undo step.
+          const node = await page.locator('.node').last().boundingBox()
+          const x = node.x + node.width / 2, y = node.y + node.height / 2
+          await page.mouse.move(x, y)
+          await page.mouse.down()
+          await page.mouse.move(x + 24, y - 18)
+          await page.keyboard.press('Control+z')
+          await page.waitForFunction(() => document.querySelectorAll('.node').length === 1)
+          await page.mouse.move(x + 55, y - 30)
+          await page.mouse.up()
+          assert.equal(await page.locator('.node.selected,.wire,.guide').count(), 0)
+          assert.ok(await page.locator('#redo').isEnabled())
+          await click('redo')
+          await page.locator('.wire').waitFor({ state: 'attached' })
+        }
         await click('save')
         await page.waitForFunction(() => document.querySelector('#saved').textContent === '已儲存')
         await page.reload()
