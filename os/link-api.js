@@ -295,12 +295,44 @@
       if (revision === generation) for (const id of batch) received.delete(id);
     });
   }
+  // Previews and room history are read-only. Suspend these reads while the
+  // view is covered, without touching transfers, sends or an ongoing call.
+  // The active login owns the subscription, even across a bfcache round trip.
+  function watchView(notify, pause, wake) {
+    let cached = false;
+    const inactive = () => cached || hidden() || navigator.onLine === false;
+    let off = listen(notify);
+    const events = ['visibilitychange','wos:hidden','wos:covered','wos:uncovered','wos:shown'];
+    function refresh() { if (inactive()) pause(); else wake(); }
+    function leave() {
+      cached = true;
+      pause();
+      off();
+    }
+    function restore() {
+      if (!cached) return;
+      cached = false;
+      off = listen(notify);
+      refresh();
+    }
+    for (const e of events) document.addEventListener(e, refresh);
+    window.addEventListener('offline', pause);
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', restore);
+    return {inactive, stop() {
+      for (const e of events) document.removeEventListener(e, refresh);
+      window.removeEventListener('offline', pause);
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', restore);
+      leave();
+    }};
+  }
   /** 盯著一個聊天室：有新訊息叫 onMessages(list, info)；群資料變了叫 onRev(rev)；不在裡面了叫 onGone(e)。回傳 { stop, poke, now, after } */
   function watchRoom(room, opt) {
     opt = opt || {};
     var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, pending = null, last = Date.now(), fails = 0;
     let again = false, live = false, joinChecks = 0, due = Infinity;
-    const off = listen((topic, networkOnly, stage) => {
+    const view = watchView((topic, networkOnly, stage) => {
       if (topic === 'fallback') {
         if (!live && !joinChecks) return;
         joinChecks = 0;
@@ -313,14 +345,15 @@
         live = true;
         joinChecks = 0;
       }
-      if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
-      if (topic === 'plans') { if (!hidden()) opt.onPlans?.(); return; }
+      if (view.inactive()) return;
+      if (topic === 'typing') { opt.onTyping?.(); return; }
+      if (topic === 'plans') { opt.onPlans?.(); return; }
       if (topic === 'activity' || topic === 'isles' || topic === 'coast' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice') return;
       if (pending) signalRead(); else plan(40,true);
-    });
+    }, pause, wake);
     function plan(ms, earlier) {
       const at = Date.now() + ms;
-      if (stopped || (earlier && due <= at)) return;
+      if (stopped || view.inactive() || (earlier && due <= at)) return;
       clearTimeout(timer);
       due = at;
       timer = setTimeout(tick, ms);
@@ -365,12 +398,13 @@
     function tick() {
       due = Infinity;
       if (stopped || pending) return;
-      if (hidden()) { plan(FAST); return; }
+      if (view.inactive()) return;
       const read = pending = { controller: new AbortController(), at: Date.now() };
       // Include token lookup and the response body in the normal budget.
       read.limit = setTimeout(() => expire(read), 30000);
       rpc('messages', { p_room: room, p_after: after, p_limit: 100 }, read.controller.signal).then(function (r) {
         if (stopped || pending !== read) return;
+        if (view.inactive()) return pause();
         // A partial or mixed page must not advance the cursor past a
         // missing message. Ignore an already delivered prefix.
         const rows = r?.messages;
@@ -401,20 +435,18 @@
       }, error => failed(read, error));
     }
     function wake() {
-      if (stopped || hidden()) return;
+      if (stopped || view.inactive()) return;
       if (pending) signalRead();
       else { clearTimeout(timer); tick(); }
     }
-    document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
-    const stop = track(() => {
-      stopped = true;
-      off(); clearTimeout(timer);
+    function pause() {
+      clearTimeout(timer);
+      due = Infinity;
+      again = false;
       const read = pending;
       if (read && release(read)) read.controller.abort();
-      document.removeEventListener('visibilitychange', wake);
-      document.removeEventListener('wos:uncovered', wake);
-      document.removeEventListener('wos:shown', wake);
-    });
+    }
+    const stop = track(() => { stopped = true; view.stop(); });
     plan(opt.first == null ? FAST : opt.first);
     return {
       stop,
@@ -426,34 +458,74 @@
   }
   /** 盯著聊天列表與「新的好友」：每 20 秒一次（被蓋住就停）。cb({ rooms, requests }) */
   function watchList(cb, onError) {
-    var stopped = false, timer = 0, busy = false, again = false;
-    const off = listen(topic => {
-      if (['fallback','social','social-feed','star-meet','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice'].includes(topic)) return;
-      if (busy) { again=true; return; }
-      clearTimeout(timer); timer=setTimeout(tick,100);
-    });
-    function tick() {
-      if (stopped) return;
-      if (hidden() || busy) { timer = setTimeout(tick, 4000); return; }
-      busy = true;
-      Promise.all([rpc('rooms', {}), rpc('requests', {})]).then(function (r) {
-        busy = false; if (stopped) return;
-        badgeSave(r[0].rooms, r[1].incoming);
-        acknowledge((r[0].rooms||[]).filter(r=>r.kind==='direct' && r.unread && r.last && !r.last.mine && r.last.kind!=='system').map(r=>r.last.id));
-        try { cb({ rooms: r[0].rooms || [], requests: r[1] || { incoming: [], outgoing: [] } }); } catch (x) { try { console.warn('[link] 更新列表時出錯', x && x.message); } catch (y) { /* 略過 */ } }
-        if (!stopped) timer = setTimeout(tick, again ? 100 : LIST_MS);
-        again=false;
-      }, function (e) { busy = false; if (stopped) return; if (onError) onError(e); if (!stopped) timer = setTimeout(tick, LIST_MS); });
+    let stopped = false, timer, pending, again = false, due = Infinity;
+    const view = watchView(topic => {
+      if (view.inactive() || ['fallback','social','social-feed','star-meet','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice'].includes(topic)) return;
+      if (pending) { again=true; return; }
+      schedule(100);
+    }, pause, wake);
+    function schedule(ms) {
+      const at = Date.now() + ms;
+      if (stopped || pending || view.inactive() || at >= due) return;
+      // New activity can bring a refresh forward but cannot postpone it.
+      clearTimeout(timer);
+      due = at;
+      timer = setTimeout(tick, ms);
     }
-    function wake() { if (!stopped && !hidden() && !busy) { clearTimeout(timer); tick(); } else if (busy) again = true; }
-    document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
-    const stop = track(() => {
-      stopped = true;
-      off(); clearTimeout(timer);
-      document.removeEventListener('visibilitychange', wake);
-      document.removeEventListener('wos:uncovered', wake);
-      document.removeEventListener('wos:shown', wake);
-    });
+    function release(task) {
+      if (!task || task !== pending) return false;
+      pending = null;
+      clearTimeout(task.limit);
+      return true;
+    }
+    function pause() {
+      due = Infinity;
+      clearTimeout(timer);
+      again = false;
+      const task = pending;
+      if (release(task)) task.controller.abort();
+    }
+    function failed(task, error) {
+      if (!release(task)) return;
+      task.controller.abort();
+      again = false;
+      if (stopped || view.inactive()) return;
+      schedule(LIST_MS);
+      onError?.(error);
+    }
+    function tick() {
+      due = Infinity;
+      if (stopped || pending || view.inactive()) return;
+      const task = pending = {controller:new AbortController()};
+      const signal = task.controller.signal;
+      // Bound the entire pair, including token lookup and decoding. An error
+      // on one side must never replace the existing list with partial data.
+      task.limit = setTimeout(()=>failed(task, err('NET', '好友列表讀取逾時')), 30000);
+      async function section(name,key) {
+        const data = await rpc(name, {}, signal);
+        if (!Array.isArray(data?.[key])) throw err('HTTP','好友列表資料不完整');
+        return data;
+      }
+      Promise.all([section('rooms','rooms'), section('requests','incoming')]).then(([data, requests]) => {
+        if (task !== pending) return;
+        if (stopped || view.inactive()) return pause();
+        const rooms = data.rooms;
+        badgeSave(rooms, requests.incoming);
+        acknowledge(rooms.filter(r=>r.kind==='direct' && r.unread && r.last && !r.last.mine && r.last.kind!=='system').map(r=>r.last.id));
+        try { cb({ rooms, requests }); } catch (x) { console.warn('[link] 更新列表時出錯', x?.message); }
+        if (release(task)) {
+          schedule(again ? 100 : LIST_MS);
+          again = false;
+        }
+      }).catch(error => failed(task, error));
+    }
+    function wake() {
+      if (stopped || view.inactive()) return;
+      if (pending) { again = true; return; }
+      clearTimeout(timer);
+      tick();
+    }
+    const stop = track(() => { stopped = true; view.stop(); });
     tick();
     return { stop, now: wake };
   }

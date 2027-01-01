@@ -73,6 +73,28 @@ async function scenario(){
       assert.equal(await row(m).innerText(),m.body);
     }
     assert.deepEqual(errors,[]);
+    // A live room can be left in the multitasking stack. Keep the real
+    // membership, push connection and input while another app covers it.
+    const field=frame.locator('#lk-in');
+    const draft='還有一件事，等下再送。';
+    await field.fill(draft);
+    await page.evaluate(()=>WarmthOS.nav('Notes.dc.html'));
+    await frame.locator('html.wos-covered, html.wos-parked').waitFor({state:'attached'});
+    const count=reads.length,before=reader.pulses;
+    const fourth=await post('我把錯字改好了。');
+    await until(()=>reader.pulses>before,16000);
+    const fifth=await post('最後再對一下日期。');
+    await until(()=>reader.pulses>before+1,16000);
+    assert.equal(await row(fourth).count(),0);
+    assert.equal(reads.length,count);
+    await page.evaluate(()=>WarmthOS.back());
+    await row(fifth).waitFor({timeout:18000});
+    assert.equal(await row(fourth).count(),1);
+    assert.equal(await row(fifth).count(),1);
+    assert.equal(await field.inputValue(),draft);
+    assert.equal(reads[count],third.id,'resume from last confirmed message');
+    assert.deepEqual(errors,[]);
+    console.log('✓ Two real messages waited behind Notes. Restored the input and replayed the gap once.');
     console.log('✓ Realtime arrived during a held room read. Recovered both rows once without advancing past the gap.',width,elapsed+'ms');
   }finally{release();}
 }

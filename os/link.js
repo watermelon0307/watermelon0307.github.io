@@ -515,7 +515,9 @@
     var C = S.chat; if (!C) return;
     cancelChanges(C);
     if (C.watcher) C.watcher.stop();
-    clearTimeout(C.planTimer); clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
+    C.stopIndicators?.();
+    stopIndicators(C);
+    stopSpeak();
     S.chat = null;
   }
   function openRoom(id) {
@@ -538,7 +540,7 @@
       if (r[0].kind === 'direct') C.msgs.forEach(function (m) { if (m.kind === 'system' && m.meta && m.meta.packet) pkDone(m.meta.packet, true); });
       var last = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0;
       scope(C).catch(()=>{});
-      status(C); planCounts(C); C.statusTimer=setInterval(()=>{status(C); planCounts(C);},30000);
+      watchIndicators(C);
       if (top().v === 'chat' && C.dom?.list.isConnected) {
         // The message and room requests can finish after the user starts
         // typing or opens "+". Keep the live input, focus and panel intact.
@@ -794,7 +796,7 @@
   function markRead() {
     var C = S.chat; if (!C || L.hidden() || top().v!=='chat' || !C.atBottom || !C.msgs.length) return; var last = C.msgs[C.msgs.length - 1].id;
     if (last <= C.readUp) return; C.readUp = last;
-    L.read(C.id, last).catch(function () { C.readUp = 0; });
+    L.read(C.id, last).catch(function () { if (C.readUp === last) C.readUp = 0; });
   }
   /** 新訊息進來（輪詢拿到的，或自己剛送出、伺服器回的那一則） */
   function onIncoming(list, polled) {
@@ -1949,18 +1951,22 @@
       if(C!==S.chat||L.hidden()||shOpen?.plans)return;
       if(C.planReading){C.planAgain=true;return;}
       C.planRead=Date.now();
-      C.planReading=true;
+      const request=C.planReading=new AbortController();
+      const limit=setTimeout(()=>request.abort(),30000);
       try {
-        const data=await L.rpc('plans',{p_room:C.id,p_action:'counts',p_input:{}});
-        if(C!==S.chat)return;
+        const data=await L.rpc('plans',{p_room:C.id,p_action:'counts',p_input:{}},request.signal);
+        if(C!==S.chat||C.planReading!==request||request.signal.aborted||L.hidden())return;
         C.planCounts=data?.room===C.id&&Number.isInteger(data.total)&&Number.isInteger(data.pending)&&
           data.pending>=0&&data.pending<=data.total&&data.total<=24?data:null;
       } catch(e){
+        if(C!==S.chat||C.planReading!==request||request.signal.aborted||L.hidden())return;
         C.planCounts=null;
         if(e?.code==='MISSING')C.plansUnavailable=true;
       } finally {
-        C.planReading=false;
-        if(C===S.chat){
+        clearTimeout(limit);
+        if(C.planReading===request){
+          C.planReading=null;
+          if (C!==S.chat || L.hidden()) return;
           paintPlanCounts(C);
           if(C.planAgain){C.planAgain=false;planCounts(C,true);}
         }
@@ -2925,18 +2931,55 @@
       ]) : null
     ]);
   }
+  // The room, rather than the whole page, owns presence and poll counters.
+  // A stale read may outlive a pagehide, an account switch or a new room.
+  function stopIndicators(C) {
+    clearInterval(C.statusTimer);
+    clearTimeout(C.resetTyping);
+    clearTimeout(C.planTimer);
+    C.statusTimer = C.resetTyping = C.planTimer = null;
+    C.statusRead?.abort();
+    C.statusRead = null;
+    if (C.planReading) {
+      C.planReading.abort();
+      C.planReading = null;
+      C.planRead = 0;
+    }
+    C.planAgain = C.statusAgain = false;
+  }
+  function watchIndicators(C) {
+    function change(show) {
+      if (C!==S.chat) return;
+      if (!show) { stopIndicators(C); return; }
+      if (C.statusTimer) return;
+      status(C);
+      planCounts(C);
+      C.statusTimer=setInterval(()=>{status(C); planCounts(C);},30000);
+    }
+    if (W?.onVisibility) C.stopIndicators=W.onVisibility(change);
+    else change(true);
+  }
   function status(C,action) {
     if (C!==S.chat || L.hidden() || top().v!=='chat') return;
     if (action==='typing' && Date.now()-C.lastTyping<2500) return;
     if (action) C.lastTyping=Date.now();
-    L.rpc('status',{p_room:C.id,p_action:action||null}).then(s=>{
-      if (C!==S.chat) return;
+    if (!action && C.statusRead) { C.statusAgain=true; return; }
+    C.statusRead?.abort();
+    const request=C.statusRead=new AbortController();
+    const limit=setTimeout(()=>request.abort(),30000);
+    L.rpc('status',{p_room:C.id,p_action:action||null},request.signal).then(s=>{
+      if (C!==S.chat || request!==C.statusRead || request.signal.aborted || L.hidden()) return;
       C.presence=s.who ? s.who+(s.recording?' 正在錄音…':' 正在輸入…') :
         C.info?.kind==='direct' ? ({online:'● 在線',busy:'忙碌'}[s.presence]||'') : '';
       paintHead();
       clearTimeout(C.resetTyping);
       if (s.who) C.resetTyping=setTimeout(()=>status(C),6100);
-    }).catch(()=>{});
+    }).catch(()=>{}).finally(()=>{
+      clearTimeout(limit);
+      if (C.statusRead!==request) return;
+      C.statusRead=null;
+      if (C.statusAgain) { C.statusAgain=false; status(C); }
+    });
   }
   // BEGIN Link revision reader
   // Hold a stable list of rows. Older-page prepends and new arrivals
