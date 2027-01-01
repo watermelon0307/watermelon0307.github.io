@@ -1,33 +1,9 @@
-/* 餘溫通話：對話引擎（window.YWCall）與安靜的聆聽畫面。
-   通話畫面（index.html 裡壓縮過的舊 App）把三件事交給這裡：
-     YWCall.speak(x, 整句, 角色)   TA 說一整句（接通後的開場白）
-     YWCall.send(x, 使用者的話)    打字送出 → 後端邊生成邊回 → 一句一句合成語音、接著播，字幕跟著唸到的句子出現
-     YWCall.toggleMic(x)           開／關麥克風（辨識方式由 YWSTT.auto 自己挑）
-     YWCall.stop(id)               掛斷或離開：全部停掉
-   x 是通話畫面給的把手：{ id, ch, me(使用者暱稱), line(字), mine(字), mic(開關), typing(開關), toast({title, body}) }。
-
-   通話要像真的在講電話（做法參考 Earshot「聽著呢」，小工具在 yw-call-turn.js，出處與授權寫在那個檔頭）：
-   - 你說話時它在聽：停頓約 0.8 秒就先把這一截交出去，由模型判斷你說完沒有。
-   - 你想的時候它在等：話明顯沒說完時模型只回 [[wait]]，這裡繼續聽（停頓放寬到 2.2 秒；再 4 秒沒下文就照現有的回答），幾截話接成一句。
-     TA 還在想（還沒開口）時你又開口：放棄那次回答，把剛說的併進去繼續聽。
-   - 你插嘴它就停：TA 說話時點一下聲波或頭像就打斷；開口也能打斷（先停一下，辨識出真的有話才打斷；可在語音設定關掉）。
-   - 你不出聲它也不冷場：回答慢時（送出 1.2 秒還沒有第一句，或下一句的語音等超過 1.5 秒）先用 TA 自己的聲音輕輕「嗯」一聲
-     （預先合成、存在這台裝置；超過 1.5 秒的不用；兩次至少隔 6 秒；沒有雲端聲音就不放）；
-     一陣子沒人說話，TA 會有小動靜、自己說一兩句（夜裡更輕更少；你說「等一下」就安靜等），很久之後道別，道別後 3 秒內出聲或點一下就不掛。
-   - 不亂掛：模型認為你認真要走才寫 [[hangup]]（說完自動掛斷）；[[stay]] 就不因為安靜而掛。
-   - 在電話裡唱歌：你說想聽歌（或模型在回覆最後寫 [[sing]]），TA 先回一句，接著直接在電話裡唱一首自己新寫的歌。
-     歌由 yw-sing.js 的 YWSing.perform() 準備（TA 寫詞，ElevenLabs 作曲演唱；角色選了「TA 的聲音」就用 eleven_v3 清唱），
-     你一開口要歌就開始，跟 TA 回話同時進行。作曲比較久：等太久 TA 會自然地說一兩句「等我一下」；再久就老實說今天唱不出來。
-     唱不成（沒有金鑰、方案、額度、被拒絕……）不哼、不用假歌：TA 用自己的話說原因，歌詞留在畫面上，可以請 TA 念給你聽。
-     歌聲走這裡已經啟動過的播放器，
-     iPhone／iPad 不用再點一次。唱的時候不算安靜、不找話說；喇叭傳回來的歌聲不會被當成你說話；
-     點一下聲波、頭像或歌詞，或開口說話就停；掛斷就停；唱完回到聆聽，通話紀錄記下唱了哪首，歌自動收進「TA 唱過的歌」。
-   - 控制標記與語氣標記不會被唸出來，也不會出現在字幕和通話紀錄（兩邊用同一套清理：YWTurn.caption）；語氣標記只送給聽得懂的聲音。
-   - 只說原文的角色（yw-nl.js）：回覆是「原文 [[zh 中文]]」。後端的清理留著字幕標記（YWTurn 的 {zh:true}），分句器在這裡拆開：
-     聲音只念原文，畫面字幕顯示中文；通話紀錄存原始標記，掛斷時 ywNL 拆成原文＋字幕。寫死的中文台詞改用 ywNL.alt 的原文版。
-   YWCall.sing(text)：畫面上的按鈕請 TA 唱歌（等於說了一句「唱首歌給我聽」）。YWCall.state.song：{ st, title, mode, why, source, time, prepMs }。
-   畫面原則：聆聽的時候不出現說明文字。狀態只用頭像外圈、麥克風鍵外環與一條很輕的聲波表現；你說的話是一行淡淡的字幕。
-     暫時性的問題安靜重試；只有需要你處理時才說一次，並直接切到打字讓通話繼續。
+/* YWCall: 一對一通話。行為與測試見 docs/voice-os.md。
+   speak(x, line, ch) 播放開場，send(x, text) 串流回覆，toggleMic(x) 開關麥克風。
+   x = {id, ch, me, line, mine, mic, typing, toast}。離開時請 stop(id)。
+   通話中的歌唱由 sing(text) 和 state.song 控制。各階段時間見 turns。
+   字幕與通話紀錄共用 YWTurn.caption。原文的 [[zh …]] 只顯示，不朗讀。
+   發言偵測與控制標記參考 Earshot「聽著呢」，出處與授權見 yw-call-turn.js。
    設定（localStorage，語音設定頁「通話」可以改）：
      yw_call_fast="off" 關掉低延遲／yw_call_barge="off" 開口不打斷／yw_call_wait="off" 不讓模型判斷說完沒有／yw_call_hum="off" 不要「嗯」
      yw_call_sub="zh|orig" 外語角色的字幕只顯示中文／只顯示原文（預設兩種並列）
@@ -336,7 +312,7 @@
   // 這一句的音量包絡（每 40ms 一格）：播放時聲波跟著真的聲音動，不用把播放器接進 Web Audio
   // Audio for cached filler clips is still needed by the caller. Split
   // that case from playback-only data, which can transfer its buffer.
-  function envelope(buf, signal) {
+  function envelope(buf, signal, onSpeech) {
     const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OC || signal?.aborted) return Promise.resolve(null);
     return new Promise(resolve => {
@@ -358,6 +334,7 @@
               for (let k = i; k < e; k += 4) sum += d[k] * d[k];
               out[i / step] = Math.min(1, Math.sqrt(sum / Math.max(1, (e - i) / 4)) * 3.2);
             }
+            if (onSpeech && out.some(x=>x>.05)) onSpeech(ab);
             resolve(out);
           } catch { failed(); }
         };
@@ -366,6 +343,78 @@
         result?.then?.(ok, failed);
       } catch { failed(); }
     });
+  }
+
+  // Ordinary TTS files only. Scan exact zeroes on complete PCM frames.
+  // A quiet consonant (even +/-1 on the right channel) ends the scan.
+  // Keep the provider's file intact. Return Blob parts, not a second PCM copy.
+  function pcmEdges(buf) {
+    const n=buf?.byteLength;
+    if (!n || n<44 || n>8388608) return null;
+    const v=new DataView(buf), u16=i=>v.getUint16(i,true), u32=i=>v.getUint32(i,true);
+    // Canonical RIFF/WAVE, 16-byte fmt, one data chunk. No offsets to repair.
+    if (v.getUint32(0)!==0x52494646 || u32(4)!==n-8 || v.getUint32(8)!==0x57415645 ||
+        v.getUint32(12)!==0x666d7420 || u32(16)!==16 || u16(20)!==1 ||
+        v.getUint32(36)!==0x64617461 || u32(40)!==n-44 || u16(34)!==16) return null;
+    const channels=u16(22), rate=u32(24), size=channels*2;
+    if ((channels!==1 && channels!==2) || rate<8000 || rate>96000 ||
+        u16(32)!==size || u32(28)!==size*rate || (n-44)%size) return null;
+    const samples=(n-44)/size, keep=Math.ceil(rate*.015), min=Math.ceil(rate*.12);
+    if (samples<2*min) return null;
+    const zero=i=>size===2 ? v.getUint16(44+i*2)===0 : v.getUint32(44+i*4)===0;
+    // Long silences may be intentional. Bound work even for a blank file.
+    const limit=Math.min(samples,rate*2);
+    let head=0, tail=0;
+    while (head<limit && zero(head)) head++;
+    while (tail<limit && zero(samples-1-tail)) tail++;
+    if (head===limit || tail===limit || samples-head-tail<rate*.08) return null;
+    const left=head>=min?head-keep:0, right=tail>=min?tail-keep:0;
+    if (!left && !right) return null;
+    const header=buf.slice(0,44), start=44+left*size, bytes=n-start-right*size;
+    const h=new DataView(header);
+    h.setUint32(4,36+bytes,true);
+    h.setUint32(40,bytes,true);
+    return {parts:[header,new Uint8Array(buf,start,bytes)],
+      lead:(head-left)*1000/rate,rest:(tail-right)*1000/rate};
+  }
+
+  // Reuse a completed file's existing display decode. Require digital
+  // silence on every channel, including samples the waveform subsamples.
+  function silentTail(ab) {
+    const {length,sampleRate,numberOfChannels:channels}=ab;
+    if (!(sampleRate>=8000 && sampleRate<=96000 && (channels===1 || channels===2)
+        && length>sampleRate*.5)) return null;
+    let tail=Math.min(length,2*sampleRate);
+    for (let i=0;i<channels;i++) {
+      const data=ab.getChannelData(i);
+      if (data.length!==length) return null;
+      let n=0;
+      while (n<tail && data[length-1-n]===0) n++;
+      if (n<sampleRate*.4) return null;
+      tail=n;
+    }
+    return tail===Math.min(length,2*sampleRate)?null:
+      {duration:length/sampleRate,end:(length-tail)/sampleRate};
+  }
+
+  // Finish only after the player has actually traversed the speech.
+  // Never seek through a compressed file, wait for a decode, or act on
+  // incomplete streams. Removing a queued item aborts its listener.
+  function watchTail(me, tail, signal) {
+    const a=me.a;
+    if (!tail || !a || me.it.state!=="ready" || me.done || signal.aborted) return;
+    a.addEventListener("timeupdate",()=>{
+      if (me!==cur || me.done || me.gone || me.a!==a || S.held || signal.aborted ||
+          a.paused || a.seeking || a.readyState<2 || !Number.isFinite(a.duration) ||
+          Math.abs(a.duration-tail.duration)>.04) return;
+      const now=a.currentTime, rate=a.playbackRate;
+      if (!(rate>=.6 && rate<=1.5 && now>=tail.end+.06+.15*rate && now<a.duration-.05)) return;
+      if (me.streaming && (a.buffered.length!==1 || a.buffered.end(0)<a.duration-.04)) return;
+      const played=a.played;
+      if (played.length!==1 || played.start(0)>.05 || played.end(0)<now-.05) return;
+      me.it.heardRest=Math.floor((now-tail.end-.04)*1000/rate);
+      me.finish(true);
+    },{signal});
   }
 
   function wantsWave() {
@@ -385,22 +434,24 @@
     }).then(bytes => {
       if (!bytes || signal.aborted || !wantsWave()) return;
       it.waveBlob = null;
-      return envelope(bytes, signal);
+      const check=!it.quiet && !it.markedPause && /^audio\/(?:mpeg|mp3)(?:;|$)/i.test(blob.type);
+      return envelope(bytes,signal,check?ab=>watchTail(me,silentTail(ab),signal):null);
     }).then(data => {
       if (data && !signal.aborted) it.env = data;
     }).catch(() => { it.waveBlob = null; }).finally(() => { it.analysing = false; });
   }
 
   // Count only full, quiet frames following audible speech in the
-  // existing 40 ms display envelope. Never wait for that decoder, trim
-  // the audio, inspect the mic, or count a failed or inaudible clip.
+  // display envelope. Do not count silence that was skipped.
   function trailingRest(it) {
+    if (it.heardRest!=null) return it.heardRest;
+    const end=(it.restMs||0)/mediaRate(it);
     const env=it.env;
-    if (!env?.length) return 0;
+    if (!env?.length) return end;
     let i=env.length-1;
     while (i>=0 && env[i]<.009) i--;
-    if (i<0 || i>=env.length-2 || !env.some(v=>v>.05)) return 0;
-    return Math.min(400,(env.length-i-2)*40/mediaRate(it));
+    if (i<0 || i>=env.length-2 || !env.some(v=>v>.05)) return end;
+    return Math.max(end,Math.min(400,(env.length-i-2)*40/mediaRate(it)));
   }
 
   // ---------- 回答慢時先輕輕「嗯」一聲：用 TA 自己的聲音預先合成，存在這台裝置（每個角色、每種聲音設定各一份） ----------
@@ -516,7 +567,10 @@
         prefetch();
         if (!r.buf) return r;
         try {
-          it.waveBlob = new Blob([r.buf], { type: r.type });
+          const edges=!it.quiet && !it.markedPause && /^audio\/(?:x-)?wav(?:;|$)/i.test(r.type)
+            ? pcmEdges(r.buf) : null;
+          if (edges) { it.leadMs=edges.lead; it.restMs=edges.rest; }
+          it.waveBlob = new Blob(edges?.parts||[r.buf], { type: r.type });
           it.audioUrl = URL.createObjectURL(it.waveBlob);
           return { url: it.audioUrl };
         } catch { return { browser: true, failed: true }; }
@@ -533,6 +587,7 @@
     if (!core(text)) { if (st && /[\[(<]/.test(raw)) S.carry = raw.trim() + " "; return; }     // 只有語氣標記（例如單獨一個 [sighs]）：併到下一句前面
     // text＝給人看的；say＝送去合成的（這個聲音聽得懂語氣標記時才保留標記）
     const it = { text, say: (mood && !(st && F.mood(raw)) ? "〔" + mood + "〕" : "") + (st ? raw.trim() : text), mood, prev: S.lineAll, quiet: !!(o && o.quiet), nl: !(o && o.quiet) && wantsSub(text), first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
+    it.markedPause=/(?:\[(?:(?:short|long) )?pause\]|<break\b)/i.test(raw);
     it.locale=utteranceLocale(text);
     if (!it.quiet && S.tone) {
       it.delivery=rhythm().delivery?.(text,it.prev,S.tone,!!mood);
@@ -555,7 +610,7 @@
       if (Q.gen !== gen) return;
       if (F.playing) { await F.done; if (Q.gen !== gen) return; }            // 「嗯」還沒收尾：等它說完再接
       if (S.gate) { await new Promise((r) => { S.gateWait = r; }); if (Q.gen !== gen) return; }   // 使用者好像還在說：先不要開口
-      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd+S.lastRest,S.tone.p,S.tone.m) :
+      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd+S.lastRest+(it.leadMs||0)/mediaRate(it),S.tone.p,S.tone.m) :
         T ? T.segmentPause(S.lastText, performance.now() - S.lastEnd, !!S.lastEnd) : 0;  // 句與句之間的停頓（等語音的時間已經算進去）
       if (gap > 0) { await pauseUntil(gap, it.controller.signal); if (Q.gen !== gen) return; }
       if (S.gate) { await new Promise(r=>{S.gateWait=r;}); if (Q.gen!==gen) return; }

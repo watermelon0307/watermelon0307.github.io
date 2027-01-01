@@ -24,10 +24,10 @@ try {
       audio() { return {active:true,getTracks:()=>[{stop:()=>a.tracks++}]}; }
     };
     const realURL = URL.createObjectURL.bind(URL), free = URL.revokeObjectURL.bind(URL);
-    URL.createObjectURL = blob => { const u = realURL(blob); a.live.add(u); return u; };
+    URL.createObjectURL = blob => { const u = realURL(blob); a.live.add(u); if(a.mode==='pcm')a.clip=blob; return u; };
     URL.revokeObjectURL = url => { if (!a.live.delete(url)) throw Error('double release'); a.freed++; free(url); };
     window.OfflineAudioContext = window.webkitOfflineAudioContext = null;
-    window.Audio = class {
+    window.Audio = class extends EventTarget {
       paused = true; src = ''; duration = 30; currentTime = 0;
       pause(){ this.paused = true; }
       load(){}
@@ -52,6 +52,8 @@ try {
       if (url === '/api/tts') {
         a.requests.push(opt.signal);
         if (a.mode === 'wait') return new Promise(ok=>a.pending.push(()=>ok(new Response('audio'))));
+        if (a.mode === 'pcm') return new Response(a.body,{headers:{'content-type':'audio/wav'}});
+        if (a.mode === 'padded') return new Response('fixture',{headers:{'content-type':'audio/mpeg'}});
         if (a.mode === 'broken') return {status:200, arrayBuffer:()=>Promise.reject(new Error('closed'))};
         if (a.mode === 'limited') return new Response('{}',{status:429});
         if (a.mode === 'offline') throw new TypeError('disconnected');
@@ -243,6 +245,122 @@ try {
   assert.ok(waves.reflows<=1);
   assert.equal(waves.live,0);
   assert.ok(waves.requests<=4);
+  await page.addScriptTag({path:script('os/call-rhythm.js')});
+  const files = await page.evaluate(async()=>{
+    const a=probe, C=YWCall, x=a.start('wav');
+    a.mode='pcm';
+    const render=async buf=>{
+      a.clip=null;
+      a.body=buf;
+      C.speak(x,'測試語音。');
+      for(let i=0;i<50&&!a.clip;i++)await new Promise(r=>setTimeout(r,0));
+      if(a.clip?.type!=='audio/wav')throw Error('missing WAV');
+      const result=await a.clip.arrayBuffer();
+      C.interrupt();
+      return new Uint8Array(result);
+    };
+    const check=ok=>{if(!ok)throw Error('Unexpected PCM data')};
+    const equal=(x,y)=>check(x.length===y.length&&x.every((v,i)=>v===y[i]));
+    // Make a canonical PCM16 file with a silent interior pause. The
+    // quietest sample on the *last* channel marks the start and end.
+    const file=(head,tail,ch=2,rate=16000,body=400)=>{
+      const align=ch*2,frames=ms=>Math.ceil(rate*ms/1000);
+      const a=frames(head),b=a+frames(body),n=align*(b+frames(tail));
+      const buf=new ArrayBuffer(44+n),view=new DataView(buf);
+      for(const [pos,word] of [[0,"RIFF"],[8,"WAVEfmt "],[36,"data"]])
+        for(let i=0;i<word.length;i++)view.setUint8(pos+i,word.charCodeAt(i));
+      for(const [pos,val] of [[4,36+n],[16,16],[24,rate],[28,rate*align],[40,n]])view.setUint32(pos,val,true);
+      for(const [pos,val] of [[20,1],[22,ch],[32,align],[34,16]])view.setUint16(pos,val,true);
+      const write=(frame,sample)=>view.setInt16(44+frame*align+align-2,sample,true);
+      write(a,1);write(a+4,9500);write(b-1,-1);
+      return {buf,a,b,align,keep:frames(15)};
+    };
+    const unchanged=async buf=>equal(await render(buf),new Uint8Array(buf));
+    let clips=0;
+    for(const rate of [8000,16000,22050,24000,44100,48000,96000]){
+      for(const ch of [1,2]){
+        for(const [head,tail] of [[120,120],[0,820],[900,0],[0,0],[119,119],[350,963]]){
+          const {buf,a,b,align,keep}=file(head,tail,ch,rate);
+          const left=head>=120?a-keep:0;
+          const end=tail>=120?b+keep:(buf.byteLength-44)/align;
+          const sent=await render(buf);
+          const header=new DataView(sent.buffer);
+          check(header.getUint32(4,true)===sent.length-8);
+          check(header.getUint32(40,true)===sent.length-44);
+          equal(sent.subarray(8,40),new Uint8Array(buf,8,32));
+          const retained=sent.subarray(44);
+          equal(retained,new Uint8Array(buf,44+left*align,(end-left)*align));
+          check(!new Uint8Array(buf,44,left*align).some(Boolean));
+          check(!new Uint8Array(buf,44+end*align).some(Boolean));
+          clips++;
+        }
+      }
+    }
+    for(const off of [0,4,8,12,16,20,22,24,28,32,34,36,40]){
+      const {buf}=file(400,700);
+      new Uint8Array(buf)[off]^=1;
+      await unchanged(buf);
+    }
+    const {buf}=file(400,700);
+    new Uint8Array(buf,44).fill(0);
+    for(const bad of [buf,buf.slice(0,18),buf.slice(0,-2),file(2000,10).buf,
+      file(10,2400).buf,file(150,150,2,16000,12).buf])await unchanged(bad);
+    a.mode='cloud';a.body=null;a.clip=null;
+    C.stop();
+    return {clips,live:a.live.size};
+  });
+  assert.deepEqual(files,{clips:84,live:0});
+  console.log('✓ TTS file padding, stereo whispers, interior pauses, malformed headers and bounds');
+  const padding = await page.evaluate(async()=>{
+    const C=YWCall, a=probe, x=a.start('tail');
+    a.mode='padded';
+    let decoded=0;
+    window.OfflineAudioContext=class{
+      decodeAudioData(_,ok){
+        const data=new Float32Array(32000);
+        data.fill(.03,4000,8000);
+        // Quiet until just before 1 s. One soft sample on the right.
+        const right=data.slice();
+        right[15999]=.00001;
+        ok({numberOfChannels:2,sampleRate:16000,length:data.length,getChannelData:i=>i?right:data});
+        decoded++;
+      }
+    };
+    const start=async()=>{
+      const n=decoded;
+      C.speak(x,'沒有省掉最後一個字。');
+      for(let i=0;i<160&&decoded===n;i++)await new Promise(r=>requestAnimationFrame(r));
+      if(decoded!==n+1)throw Error('Missing playback envelope');
+      const el=__ywCallAud;
+      Object.assign(el,{duration:2,currentTime:0,readyState:4,paused:false,seeking:false,
+        played:{length:1,start:()=>0,end:()=>el.currentTime}});
+      return el;
+    };
+    const el=await start();
+    const step=(time,changes={})=>{
+      Object.assign(el,{currentTime:time},changes);
+      el.dispatchEvent(new Event('timeupdate'));
+      return !!el.onended;
+    };
+    const kept=[step(.82),step(1.05),step(1.5,{duration:2.2}),step(1.5,{duration:2,paused:true}),
+      step(1.5,{paused:false,seeking:true}),step(1.5,{seeking:false,readyState:1})];
+    el.played.length=2;
+    kept.push(step(1.5,{readyState:4}));
+    el.played.length=1;
+    const ended=!step(1.5);
+    await start();
+    C.interrupt();
+    a.mode='cloud';
+    C.speak(x,'不應被上一個片段中止。');
+    for(let i=0;i<120&&!el.onended;i++)await new Promise(r=>requestAnimationFrame(r));
+    const next=step(1.5);
+    C.stop();
+    window.OfflineAudioContext=null;
+    delete window.WarmthRhythm;
+    return {kept,ended,next,live:a.live.size};
+  });
+  assert.deepEqual(padding,{kept:new Array(7).fill(true),ended:true,next:true,live:0});
+  console.log('✓ Only confirmed digital tails end playback early. Wait through soft speech, timeline changes and seeking.');
   {
     const guard = await page.evaluate(async()=>{
       const C=YWCall, a=probe, timers=new Map(), real=window.setTimeout, clear=window.clearTimeout;
