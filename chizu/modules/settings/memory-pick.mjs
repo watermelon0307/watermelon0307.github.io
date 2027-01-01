@@ -1,9 +1,9 @@
 // 記憶交換都先勾選、再逐條預覽。餘溫備忘錄只經由目前身分的父頁存取，沒有背景寫入。
-import {html,useState} from '../../core/lib.mjs';
+import {html,useState,useLayoutEffect} from '../../core/lib.mjs';
 import {me} from '../../core/account.mjs';
 import {areaOf,readState} from '../../core/privacy.mjs';
 import {Btn,Icon,Search,sheet,toast,download,useMore} from '../../core/ui.mjs';
-import {host,memos,memoDraft,readMemos,addMemo} from '../notes/memo.mjs';
+import {host,memos,memoDraft,watchMemos,addMemo} from '../notes/memo.mjs';
 import * as M from '../../ai/memory.mjs';
 
 function hostOK(){
@@ -111,6 +111,7 @@ export function chooseMemories(mode,all,options={}){
 }
 
 function MemoPick({owner,close}){
+  useLayoutEffect(watchMemos, []);
   const [q,search]=useState('');
   const list=memos.value.list.filter(o=>o.title.toLowerCase().includes(q.trim().toLowerCase()));
   const [n,mark]=useMore(list.length,30);
@@ -140,7 +141,7 @@ function MemoPick({owner,close}){
 }
 export function fromMemo(){
   if(!hostOK())return toast('請重新開啟餘溫。');
-  const owner=me.peek().id;readMemos();
+  const owner=me.peek().id;
   return sheet(({close})=>html`<${MemoPick} owner=${owner} close=${close}/>`,
     {title:'從餘溫備忘錄加入',icon:'notepad',privateArea:'mind'});
 }

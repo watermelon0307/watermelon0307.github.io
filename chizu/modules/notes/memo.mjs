@@ -15,8 +15,26 @@ export function host() { try { return parent !== window && parent.WOS?.chizu ? p
 function readBook() {
   const w = host();
   if (!w || w.WOS.chizu.memoDraft?.current?.() === false) return null;
-  const raw = w.localStorage.getItem(KEY); if (raw == null) return structuredClone(EMPTY);
-  try { const db = JSON.parse(raw); return db?.v === 2 && Array.isArray(db.notes) && db.notes.every((n) => n?.id && Array.isArray(n.blocks)) ? db : null; } catch { return null; }
+  try {
+    const raw = w.localStorage.getItem(KEY);
+    if (raw == null) return structuredClone(EMPTY);
+    const db = JSON.parse(raw);
+    const ids = new Set();
+    if (db?.v !== 2 || !Array.isArray(db.notes)) return null;
+    for (const note of db.notes) {
+      if (!note?.id || !['number','string'].includes(typeof note.id) ||
+          ids.has(String(note.id)) || !Array.isArray(note.blocks)) return null;
+      ids.add(String(note.id));
+      // 只檢查可見段落。其他格式交給原編輯器，損壞時保留原檔。
+      if (!note.del && visible(note) && !note.blocks.every(block =>
+        block && typeof block === 'object' && !Array.isArray(block) &&
+        (block.t !== 'table' || block.rows == null || Array.isArray(block.rows)) &&
+        (block.t !== 'ledger' || block.items == null ||
+          (Array.isArray(block.items) && block.items.every(item => item && typeof item === 'object')))))
+        return null;
+    }
+    return db;
+  } catch { return null; }
 }
 const table = (rows) => { const l = rows.filter((r) => Array.isArray(r) && r.length); if (!l.length) return ''; const line = (r) => `| ${r.map((c) => String(c ?? '').replace(/\|/g, '／').replace(/\n/g, ' ')).join(' | ')} |`; return [line(l[0]), `| ${l[0].map(() => '---').join(' | ')} |`, ...l.slice(1).map(line)].join('\n'); };
 const MARK = { h1: '# ', h2: '## ', h3: '### ', bul: '- ', num: '1. ', quote: '> ', toggle: '- ' };
@@ -36,22 +54,95 @@ export function memoMd(n) {
 }
 const plain = (n) => n.blocks.map((b) => (b.t === 'table' ? (b.rows || []).flat().join(' ') : b.t === 'ledger' ? (b.items || []).map((i) => i.n).join('、') : b.v || '')).map((t) => String(t).trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
 
-/** null＝讀不懂；lock＝有幾則上鎖的（內容不讀進來） */
-export const memos = signal({ list: [], lock: 0, bad: false });
-export function readMemos() {
-  if (!host()) return;
-  const db = readBook(); if (!db) { memos.value = { list: [], lock: 0, bad: true }; return; }
-  const live = db.notes.filter((n) => !n.del && !n.arch && typeof n.sample !== 'string'), open = live.filter((n) => !n.lock && !n.private && !n.hidden);
-  memos.value = { bad: false, lock: live.length - open.length, list: open.map((n) => { const text = plain(n), title = String(n.title || '').trim(), todo = n.blocks.filter((b) => b.t === 'todo' && String(b.v || '').trim()); return { id: n.id, title: title || text.slice(0, 28) || '空白的備忘', text: title ? text : text.slice(28), all: `${title} ${text}`.toLowerCase(), pin: !!n.pin, at: +n.at || 0, remind: +n.remind || 0, done: todo.filter((b) => b.d).length, todo: todo.length }; }).sort((a, b) => b.pin - a.pin || b.at - a.at) };
+// 注意私密屬性要先判斷，才能碰段落。只保存畫面用得到的公開摘要。
+const empty = () => ({ list: [], lock: 0, bad: false });
+export const memos = signal(empty());
+function snapshot(db) {
+  if (!db) return { ...empty(), bad: true };
+  let lock = 0;
+  const list = [];
+  try {
+    for (const n of db.notes) {
+      if (n.del || n.arch || typeof n.sample === 'string') continue;
+      if (n.lock || n.private || n.hidden) { lock++; continue; }
+      const text = plain(n), title = String(n.title || '').trim();
+      const todo = n.blocks.filter(b => b.t === 'todo' && String(b.v || '').trim());
+      list.push({
+        id:n.id, title:title || text.slice(0,28) || '空白的備忘', text:title ? text : text.slice(28),
+        all:(title + ' ' + text).toLowerCase(), pin:!!n.pin, at:Math.abs(+n.at) <= 8640000000000000 ? +n.at : 0, remind:+n.remind || 0,
+        done:todo.filter(b => b.d).length, todo:todo.length
+      });
+    }
+  } catch { return { ...empty(), bad: true }; }
+  list.sort((a,b) => b.pin - a.pin || b.at - a.at);
+  return { list, lock, bad:false };
 }
-if (host()) { readMemos(); addEventListener('storage', (e) => { if (!e.key || e.key.endsWith(KEY)) readMemos(); }); addEventListener('focus', readMemos); }
+
+// 模組註冊時不讀取餘溫的備忘。分割畫面和記憶挑選器共用一次讀取。
+// 透過上一層寫入，這一層會收到 storage；重新聚焦輸入框無須重讀整本。
+let readers = 0, stop;
+export function watchMemos() {
+  const w = host();
+  if (!w) return;
+  if (++readers === 1) {
+    const layer = window.frameElement?.parentElement;
+    let changed = true, active = true;
+    const update = () => {
+      if (w.WOS.chizu.memoDraft?.current?.() === false) {
+        memos.value = empty();
+        changed = true;
+      } else if (changed && active && !layer?.hidden) {
+        changed = false;
+        memos.value = snapshot(readBook());
+      }
+    };
+    const invalidate = () => {
+      changed = true;
+      // 背景收到權限或資料異動，先放下舊摘要，重新顯示時只讀一次。
+      if (!active || layer?.hidden) {
+        if (memos.peek().list.length || memos.peek().lock) memos.value = empty();
+      } else update();
+    };
+    const retry = () => { if (memos.peek().bad) invalidate(); };
+    const storage = e => {
+      if (!e.key || e.key.endsWith(KEY) || e.key === 'yowen_session') invalidate();
+    };
+    const resume = e => { if (e.persisted) invalidate(); };
+    const observer = layer && new MutationObserver(update);
+    observer?.observe(layer, {attributes:true, attributeFilter:['hidden']});
+    addEventListener('storage', storage);
+    addEventListener('pageshow', resume);
+    addEventListener('focus', retry);
+    const visible = w.WOS.onVisibility?.(on => { active = on; update(); });
+    const leave = w.WOS.onOwnerChange?.(update);
+    update();
+    let closed = false;
+    const dispose = () => {
+      if (closed) return;
+      closed = true;
+      observer?.disconnect();
+      visible?.();
+      leave?.();
+      removeEventListener('storage', storage);
+      removeEventListener('pageshow', resume);
+      removeEventListener('focus', retry);
+      removeEventListener('pagehide', hide);
+      memos.value = empty();
+    };
+    const hide = e => { if (!e.persisted) dispose(); };
+    addEventListener('pagehide', hide);
+    stop = dispose;
+  }
+  return () => { if (!--readers) { stop(); stop = null; } };
+}
 
 function write(fn) {
   if (host()?.WOS.chizu.memoDraft?.current?.() === false) throw new Error('帳號或身分已切換，請重新開啟芝芝');
   const db = readBook(); if (!db) throw new Error('備忘錄的資料要先整理，請打開備忘錄一次');
   const r = fn(db);
   try { host().localStorage.setItem(KEY, JSON.stringify(db)); } catch { throw new Error('空間不夠，沒有存進備忘錄'); }
-  readMemos(); return r;
+  if (readers) memos.value = snapshot(db);
+  return r;
 }
 /** 記一則：第一行是標題，其他是內文 */
 export function addMemo(text, title = '') {
@@ -69,7 +160,7 @@ export function addMemo(text, title = '') {
     return 'n' + uid;
   });
 }
-const visible=n=>n && !n.lock&&!n.hidden&&!n.private&&!n.arch&&typeof n.sample!=='string';
+function visible(n) { return n && !n.lock && !n.hidden && !n.private && !n.arch && typeof n.sample !== 'string'; }
 const readable=(db,id)=>db?.notes.find(n=>n.id===id&&!n.del&&visible(n));
 const shortNote=n=>n.blocks.length>0&&n.blocks.length<=50&&n.blocks.every(b=>['p','todo'].includes(b.t)&&typeof b.v==='string'&&!b.runs&&!b.marks&&!b.rich)&&
   !n.decos?.length&&!n.share?.on&&!n.owner&&!n.readonly&&!n.shared;
@@ -110,7 +201,7 @@ const S = (title) => ({ type: 'string', title });
 export const memoTools = [
   { name: 'list_memos', title: '找備忘', icon: 'notepad', perm: 'read', keywords: '備忘錄 有哪些備忘 查備忘', desc: '列出餘溫備忘錄裡的備忘（和芝芝的筆記分開）。上鎖的不會列出來。', params: { type: 'object', properties: { query: S('關鍵字'), limit: { type: 'integer', title: '最多幾則', default: 20 } } },
     match(text) { const m = /^(?:找|搜尋|查|看)(?:一下)?\s*(.*?)的?備忘錄?[？?。]?$/.exec(text.trim()); return m ? { args: m[1] ? { query: m[1].replace(/^(關於|有關)/, '').trim() } : {}, score: 0.93 } : null; },
-    async run({ query, limit = 20 }) { readMemos(); const { list, lock } = memos.peek(), q = String(query || '').trim().toLowerCase(), hit = list.filter((n) => !q || n.all.includes(q)), cut = hit.slice(0, limit); return { message: cut.length ? `找到 ${hit.length} 則備忘：\n${cut.map((n) => `- ${n.title}${n.text ? `：${n.text.slice(0, 60)}` : ''}`).join('\n')}` : `沒有找到備忘${lock ? `（另有 ${lock} 則上鎖）` : ''}`, open: '#/notes?view=memo', data: cut.map((n) => ({ id: n.id, 標題: n.title, 內容: n.text.slice(0, 600) })) }; } },
+    async run({ query, limit = 20 }) { const { list, lock } = snapshot(readBook()), q = String(query || '').trim().toLowerCase(), hit = list.filter((n) => !q || n.all.includes(q)), cut = hit.slice(0, limit); return { message: cut.length ? `找到 ${hit.length} 則備忘：\n${cut.map((n) => `- ${n.title}${n.text ? `：${n.text.slice(0, 60)}` : ''}`).join('\n')}` : `沒有找到備忘${lock ? `（另有 ${lock} 則上鎖）` : ''}`, open: '#/notes?view=memo', data: cut.map((n) => ({ id: n.id, 標題: n.title, 內容: n.text.slice(0, 600) })) }; } },
   { name: 'add_memo', title: '記進備忘錄', icon: 'notepad', perm: 'create', keywords: '備忘 記一則 備忘錄寫下', desc: '在餘溫的備忘錄新增一則。只有使用者說「備忘」時用；一般的記錄用 create_note。', params: { type: 'object', properties: { text: S('內容'), title: S('標題') }, required: ['text'] },
     preview: (a) => ({ text: '記進備忘錄', items: [{ title: a.title || a.text.split('\n')[0], sub: a.title ? a.text.slice(0, 80) : undefined, icon: 'notepad' }] }),
     match(text) { const m = /^(?:請|幫我)?(?:備忘錄(?=\s*[：:])|記進備忘錄|(?:在|到)?備忘錄(?:裡)?(?:寫下|記下|記|寫|新增)|備忘)\s*[：:，,]?\s*([\s\S]+)$/.exec(text.trim()); return m ? { args: { text: m[1] }, score: 0.95 } : null; },

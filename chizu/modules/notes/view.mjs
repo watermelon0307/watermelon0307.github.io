@@ -9,7 +9,7 @@ import { Cols, Rail, Btn, Empty, Skeleton, IconBtn, Icon, popover, prompt, confi
 import { folders, isUnder, dropFolder, tagsOf, daily, makeNote, keepFresh } from './data.mjs';
 import { NOTE_TYPES } from './types.mjs';
 import { moveTo } from './folders.mjs';
-import { host, memos } from './memo.mjs';
+import { host, memos, watchMemos } from './memo.mjs';
 import { MemoPage } from './memo-view.mjs';
 
 // 餘溫的備忘錄捷徑只需側欄與 MemoPage。進入一般清單或開啟某篇筆記時
@@ -74,6 +74,7 @@ function Kinds({ close, pick }) {
 }
 
 export default function Notes({ path, query }) {
+  useLayoutEffect(watchMemos, []);
   const pane = usePane(), folder = path[0] === 'folder' ? path[1] : null, id = folder ? null : path[0], n = id && store.peek(id), last = useRef(null), [, redraw] = useState(0);
   const asked = folder ? 'f:' + folder : ofQuery(query), key = asked || (id ? (last.current && inScope(n, last.current) ? last.current : 'all') : 'all'), scopeOk = !key.startsWith('f:') || store.has(key.slice(2)), k = scopeOk ? key : 'all'; last.current = k;
   const to = (x, i) => (i ? link('notes', [i], toQuery(x)) : x.startsWith('f:') ? link('notes', ['folder', x.slice(2)]) : link('notes', [], toQuery(x))), pick = (x) => pane.go(to(x)), open = (o) => pane.go(to(inScope(o, k) ? k : 'all', o.id), { replace: !!id && pane.size !== 'narrow' }), shut = () => pane.go(to(k), { replace: true }), back = () => (pane.size === 'narrow' && history.length > 1 ? pane.back() : shut());
