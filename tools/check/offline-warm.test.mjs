@@ -77,6 +77,7 @@ function setup(){
       ETag:'"public-v1"', 'Last-Modified':modified,...headers});
   }
   async function fetch(input,init){
+    if(input?.cache==="only-if-cached" && options.httpCache)return options.httpCache(input);
     const url=typeof input==='string'?input:input.url;
     const headers=new Headers(init?.headers);
     calls.push({url,tag:headers.get('If-None-Match'),date:headers.get('If-Modified-Since')});
@@ -88,14 +89,14 @@ function setup(){
   const boot=(list=[js,css],source=src)=>{
     const events={};
     const self={location:new URL(scope),registration:{scope},crypto:options.noCrypto ? null : webcrypto,clients:{async claim(){}},
-      navigator:{onLine:!options.offline,connection:{saveData:options.saveData,effectiveType:options.network},storage:{async estimate(){return {usage:options.low?95:15,quota:100};}}},
+      navigator:{onLine:!options.offline,userAgentData:options.unverified?null:{brands:[{brand:'Chromium'}]},connection:{saveData:options.saveData,effectiveType:options.network},storage:{async estimate(){return {usage:options.low?95:15,quota:100};}}},
       addEventListener(key,fn){events[key]=fn;}};
     const api=vm.runInNewContext(source+'\n;({WARM_LIST,SHELL,asset,inflight,REOPEN,noteChecked,storeChecks,page,newer(){newAt=Date.now()}})',
       {self,caches,fetch,URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,Date:time,TextEncoder,crypto:webcrypto});
     if(list)api.WARM_LIST.splice(0,api.WARM_LIST.length,...list);
     function trigger(key,id,type='yw-warm'){
       let job;
-      events[key]({data:{type},source:{id},waitUntil(result){job=result;}});
+      events[key]({data:{type},source:{id,url:options.source},waitUntil(result){job=result;}});
       return job;
     }
     return {shell:cache(api.SHELL),entries:[...api.WARM_LIST],name:api.SHELL,activate:()=>trigger('activate'),warm:id=>trigger('message',id),pause:id=>trigger('message',id,'yw-warm-pause'),
@@ -124,6 +125,100 @@ function setup(){
   }
   return {boot,run,options,caches,cache,stores,calls,file,tagged,seed,tick:n=>now+=n};
 }
+
+// A page can have downloaded the shell before the worker became active.
+// Use the exact build's files and a separate HTTP cache. Network responses
+// below are counted independently of local lookups and Cache Storage reads.
+{
+  const core=scope+'index.app.js', style=scope+'index.app.css';
+  const realCore=await readFile(new URL('../../index.app.js',import.meta.url));
+  const realStyle=await readFile(new URL('../../index.app.css',import.meta.url));
+  const html=await readFile(new URL('../../index.html',import.meta.url),'utf8');
+  const versioned=scope+html.match(/src="\.\/(index\.app\.js\?v=[0-9a-f]{20})"/)[1];
+  const stamp=Date.parse('2026-12-16T14:00:00Z');
+  const date=ms=>new Date(stamp+ms).toUTCString();
+  function cache(t,url,bytes,headers={},status=200) {
+    return t.tagged(url,bytes,status,{'Content-Type':url===style?'text/css':'application/javascript',
+      'Date':date(0),'Cache-Control':'max-age=600','Vary':'Accept-Encoding',
+      'Content-Encoding':'gzip','Content-Length':'99','ETag':'"desktop"',...headers});
+  }
+  for (const [url,original,bytes] of [[core,versioned,realCore],[style,style,realStyle]]) {
+    const t=setup(), w=t.boot([url]);
+    t.options.source=scope+'index.html?from=intro#/';
+    let lookups=0;
+    t.options.httpCache=r=>{
+      assert.equal(r.url,original);
+      assert.equal(r.cache,'only-if-cached');
+      assert.equal(r.mode,'same-origin');
+      assert.equal(r.redirect,'error');
+      lookups++;
+      return cache(t,original,bytes);
+    };
+    await w.warm('a');
+    assert.equal(lookups,1);
+    assert.equal(t.calls.length,0,'fresh verified file should not be requested again');
+    const local=w.shell.get(url);
+    assert.equal(local?.url,original);
+    assert.deepEqual(Buffer.from(await local.clone().arrayBuffer()),bytes);
+    await t.boot([url]).warm('b');
+    assert.equal(lookups,1,'existing shell takes priority');
+    assert.equal(t.calls.length,0);
+    assert.deepEqual(Buffer.from(await (await w.foreground(original)).clone().arrayBuffer()),bytes);
+    assert.equal(t.calls.length,0);
+    if(url===core) {
+      t.tick(5*hour);
+      await w.warm('c');
+      assert.deepEqual(t.calls,[{url:core,tag:null,date:null}],'never forward an alias validator');
+    }
+  }
+  const invalid=Buffer.from(realStyle);
+  invalid[0]^=1;
+  for (const [why,headers] of [
+      ['damaged',{}],['missing',{}],['foreign',{}],['redirect',{}],['short',{}],['abort',{}],
+      ['html',{'Content-Type':'text/html'}],['length',{'Content-Encoding':'','Content-Length':'3'}],
+      ['private',{'Cache-Control':'private,max-age=600'}],['no store',{'Cache-Control':'no-store, max-age=600'}],
+      ['must check',{'Cache-Control':'must-revalidate,max-age=600'}],['no-cache',{'Pragma':'no-cache'}],
+      ['label',{'Vary':'Accept-Language'}],['account',{'Vary':'Cookie'}],['range',{'Content-Range':'bytes 0-99/200'}],
+      ['expired',{'Date':date(-600000)}],['ahead',{'Date':date(1000)}],['bad date',{'Date':'no'}],
+      ['old proxy',{'Age':'600'}],['bad age',{'Age':'-1'}],['too short',{'Cache-Control':'max-age=33'}],
+      ['concurrent update',{}]]) {
+    const t=setup(), w=t.boot([style]);
+    t.options.source=scope;
+    let read=0;
+    t.options.httpCache=()=>{
+      read++;
+      if (why==='abort') throw Error('cache lookup unavailable');
+      if (why==='missing') return undefined;
+      const reply=cache(t,why==='foreign'?style+'?v=wrong':style,
+        why==='damaged'?invalid:why==='short'?realStyle.subarray(0,-1):realStyle,headers);
+      if (why==='length')reply.headers.delete('Content-Encoding');
+      if (why==='redirect')Object.defineProperty(reply,'redirected',{value:true});
+      if (why==='concurrent update') w.newer();
+      return reply;
+    };
+    await w.warm('a');
+    assert.equal(read,1,why);
+    assert.equal(t.calls.length,1,why);
+    assert.equal(t.calls[0].url,style,why);
+    assert.equal(await w.shell.get(style).clone().text(),'old body',why);
+  }
+  for (const why of ['other','cross-origin','unverified','crypto','newer','unknown','stamped','existing']) {
+    const t=setup(), key=why==='unknown'?scope+'extra.js':core;
+    if(why==='crypto') t.options.noCrypto=true;
+    if(why==='unverified') t.options.unverified=true;
+    t.options.source=why==='other'?scope+'os/App.html':why==='cross-origin'?'https://elsewhere.invalid/':scope;
+    const w=t.boot([key]);
+    if(why==='newer')w.newer();
+    if(why==='existing')w.shell.set(key,t.file(key));
+    let read=0;
+    t.options.httpCache=()=>{read++;return cache(t,versioned+'0',realCore)};
+    await w.warm('a');
+    assert.equal(read,why==='stamped'?1:0,why);
+    assert.equal(t.calls.length,1,why);
+  }
+  console.log('✓ Desktop warm-up checks the exact body, version, public headers, expiry and source before reusing an HTTP entry');
+}
+
 {
   // Simulate a controlled shell with only its canonical public files
   // cached. WebKit must resolve each stamped URL without an extra GET.

@@ -14,8 +14,13 @@ const step=t=>console.log('ok '+t);
 async function sizeCall(frame,width,height){
   await page.setViewportSize({width,height});
   await frame.waitForFunction(({width,height})=>{
-    const root=document.querySelector('#gc');
-    return innerWidth===width && innerHeight===height && root?.clientWidth===width;
+    if (innerWidth!==width || innerHeight!==height) return false;
+    const call=document.querySelector('#gc');
+    if (call) return call.clientWidth===width;
+    // The group room scales its 390px canvas. Its visual width, not
+    // clientWidth, must follow the outer window before the next click.
+    const group=document.querySelector('#groot')?.getBoundingClientRect();
+    return !!group && Math.abs(group.width-width)<0.5 && Math.abs(group.left)<0.5;
   },{width,height},{timeout:10000});
 }
 async function until(fn,what,ms=15000){const t=Date.now();let v;while(Date.now()-t<ms){try{v=await fn();}catch{v=null;}if(v)return v;await new Promise(r=>setTimeout(r,80));}throw Error('等不到：'+what);}
@@ -236,8 +241,10 @@ try{
   await f.locator('#gc-text').fill('林霽再說一次'); await f.locator('.gc-type button').click(); await until(()=>f.evaluate(()=>__say.on===1),'系統朗讀'); let off=await f.evaluate(()=>__say.off); await f.locator('[data-c="sound"]').click(); assert.ok(await f.evaluate(()=>__say.off)>off,'關聲音，系統朗讀也停'); await f.locator('[data-c="sound"]').click();
   await until(()=>f.locator('.gc-cap.idle').count(),'說完',25000); await ev(()=>{T.realFetch=window.fetch;window.fetch=async(u,o)=>/\/messages$/.test(String(u))&&o?.method==='POST'?new Response('{"error":"斷線了"}',{status:503,headers:{'content-type':'application/json'}}):T.realFetch(u,o);});
   await f.locator('#gc-text').fill('這句送不出去'); await f.locator('.gc-type button').click(); await f.locator('[data-c="unsend"]').click(); assert.equal(await f.locator('#gc-text').inputValue(),'這句送不出去','放棄送出，字留在框裡'); await ev(()=>{window.fetch=T.realFetch;});
-  await ev(()=>T.mic.error('not-allowed')); await f.locator('.gc-why').waitFor(); assert.match(await f.locator('.gc-why').innerText(),/權限/,'說清楚怎麼打開麥克風'); await page.setViewportSize({width:320,height:568}); await shot('27-mic-denied-320'); await page.setViewportSize({width:390,height:844});
-  await f.locator('[data-c="leave"]').click(); g=await frame('Group.html'); await g.locator('.g-callbar').waitFor(); await page.setViewportSize({width:320,height:640}); await shot('28-group-bar-320'); await page.setViewportSize({width:390,height:844});
+  await ev(()=>T.mic.error('not-allowed')); await f.locator('.gc-why').waitFor(); assert.match(await f.locator('.gc-why').innerText(),/權限/,'說清楚怎麼打開麥克風'); await sizeCall(f,320,568);
+  await shot('27-mic-denied-320'); await sizeCall(f,390,844);
+  await f.locator('[data-c="leave"]').click(); g=await frame('Group.html'); await g.locator('.g-callbar').waitFor(); await sizeCall(g,320,640);
+  await shot('28-group-bar-320'); await sizeCall(g,390,844);
   await g.locator('.g-callbar [data-gcall="open"]').click(); f=await frame('GroupCall.html'); await f.locator('[data-c="back"]').click(); assert.equal(await f.locator('#gc-text').inputValue(),'這句送不出去','暫停再回來，打到一半的字還在'); assert.ok(await f.locator('#gc-text').isVisible()); await f.locator('[data-c="leave"]').click(); step('點名、留住打到一半的字、關聲音');
 
   // ── 另一個群還有一通暫停中：先說明，開始時替它留卡；在群聊裡掛斷過的，不會又冒出來 ──
@@ -259,5 +266,18 @@ try{
   assert.deepEqual(await ev(()=>YWVecMemApp.db.all("SELECT id,content FROM messages WHERE conversation_id='g_two' AND deleted_at IS NULL ORDER BY created_at").map(r=>[r.id,r.content])),kept,'句子和通話卡都存著');
   await nav('GroupCall.html'); f=await frame('GroupCall.html'); await f.locator('[data-c="back"]').waitFor(); await f.locator('.wk-btn-ghost[data-c="hang"]').click(); await f.locator('.gc-over .wk-btn:not([disabled])').waitFor(); assert.match(await f.locator('.gc-over').innerText(),/· [2-9] 句/); step('整個 App 重開後接得回來');
   assert.deepEqual(errors,[]); console.log('ok group-call e2e');
-}catch(e){ if(shots)await page.screenshot({path:shots+'/zz-fail.png'}).catch(()=>{}); console.error('頁面錯誤',errors,await page.evaluate(()=>window.T&&{calls:T.calls.map(c=>c.who),tts:T.tts.length,rows:T.rows().slice(-8).map(r=>[r.sender,r.content]),mic:!!T.mic}).catch(()=>null)); throw e; }
+}catch(e){
+  // A renderer that missed an action deadline may never answer a second
+  // evaluate(). Surface the original failure and keep teardown bounded.
+  let timer;
+  try {
+    const diagnostics=async()=>{
+      if(shots)await page.screenshot({path:shots+'/zz-fail.png',timeout:1500}).catch(()=>{});
+      return page.evaluate(()=>window.T&&{calls:T.calls.length,tts:T.tts.length,rows:T.rows().length,mic:!!T.mic}).catch(()=>null);
+    };
+    const state=await Promise.race([diagnostics(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3000);})]);
+    console.error('頁面錯誤',errors,state);
+  }finally{clearTimeout(timer);}
+  throw e;
+}
 finally{await browser.close();srv.close();}

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11156-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11157-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -800,7 +800,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",67357,"72def29264ac9f81b7d833e7fd34ecec694aacb3d2533534aceed799edbb5338"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11156-recore";
+const STARTUP_VERSION = "2027-01-01-v11157-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -923,7 +923,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103864,"7382c707790286c07598d40c5dc67add88a2779ed68714d1d026a2f2e159e67d"];
+const ENTRY_DOCUMENT = ["index.html",103864,"31a6dba9bcb4adfb7040cdc818c44d413e0e3b874da6bcf526af22471b079f34"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1382,7 +1382,8 @@ async function installShell() {
   // 是否開過應用，不得沿用它的正文、網址或驗證標記來更新公開檔案。
   async function previousFile(url, entryOnly = false) {
     const checked = file => file?.type === "basic" &&
-      (file.url === url || entryOnly && file.url?.startsWith(url+"?")) && sharedFile(url, file);
+      (file.url === url || stampedCore(url,file) && patchPolicy(file) ||
+       entryOnly && file.url?.startsWith(url+"?")) && sharedFile(url, file);
     return checked(await prior.match(url, {ignoreVary:true})) ||
       checked(await priorPages?.match(url, {ignoreVary:true})) || null;
   }
@@ -1460,7 +1461,7 @@ async function installShell() {
     let discarded=false;
     const checking=patch && hit && patchPolicy(hit);
     if (checking) {
-      const pair=await pinnedFile(patch,()=>hit,controller.signal).catch(()=>null);
+      const pair=await verifiedPatch(patch,hit,controller.signal).catch(()=>null);
       if (controller.signal.aborted) throw Error("Offline update timed out");
       if (pair && !resume) {
         await cache.put(...pair);
@@ -1932,7 +1933,7 @@ self.addEventListener("message", (event) => {
   }
   if (d?.type !== "yw-warm") return;
   warmClients.add(event.source?.id);
-  if (!warming) warming = warm().finally(() => { warming = null; warmClients.clear(); });
+  if (!warming) warming = warm(event.source?.url?.split(/[?#]/,1)[0]).finally(() => { warming = null; warmClients.clear(); });
   event.waitUntil(warming);
 });
 // A 304 keeps the body, URL and server Date of the original Response.
@@ -1971,8 +1972,10 @@ async function storeChecks(items) {
 }
 const variesByEncoding = res => !res.headers.get("Vary") || res.headers.get("Vary").trim().toLowerCase()==="accept-encoding";
 async function warmKey(url,file) {
+  // Use the exact stamped URL in the local verification receipt too.
+  if (stampedCore(url,file)) url=file.url;
   if (!file || file.url!==url || file.type!=="basic" || !variesByEncoding(file)) return "";
-  const headers=cond(file);
+  const headers=validators(file);
   const validator=headers["If-None-Match"] || headers["If-Modified-Since"];
   if (!validator || validator.length>256) return "";
   try {
@@ -1985,8 +1988,9 @@ async function warmKey(url,file) {
   } catch { return ""; }
 }
 async function noteChecked(items,index,url,hit,res,verified=false) {
+  if (verified && hit===res && stampedCore(url,res)) url=res.url;
   if (index<0 || !hit || res.type!=="basic" || res.url!==url || !mayStore(res) || !variesByEncoding(res) ||
-      !revalidated(cond(hit),res,false)) return false;
+      !revalidated(validators(hit),res,false)) return false;
   const key=await warmKey(url,hit);
   if (!key) return false;
   items[index]=verified?[Date.now(),key,1]:[Date.now(),key];
@@ -2011,7 +2015,53 @@ async function exactMatch(url,file,signal=new AbortController().signal) {
   return !!file && !!row && !!(await pinnedFile(row,async()=>file,signal).catch(()=>null));
 }
 
-async function warm() {
+// The modulepreload and module tag request this single release-stamped
+// URL. Cache.put(canonical, response) keeps the original response URL.
+// Never accept a different query, infer an alias from user input, or
+// pass this response's validators to the unversioned endpoint.
+function coreSource(key) {
+  const pin=key===CORE_APP && PATCH_PINS.get(key);
+  if (!pin) return key;
+  const alias=key+"?v="+pin[2].slice(0,20);
+  return ENTRY_ALIASES.get(alias)===key ? alias : key;
+}
+function stampedCore(key,file) {
+  return key===CORE_APP && file?.url!==key && file?.url===coreSource(key);
+}
+async function verifiedPatch(pin,file,signal) {
+  if (pin[0]!=="index.app.js" || !stampedCore(CORE_APP,file))
+    return pinnedFile(pin,()=>file,signal);
+  // Validate against the exact original URL, preserving pinnedFile's
+  // status, type, length, origin, Vary and full decoded digest checks.
+  const expected=[coreSource(CORE_APP).slice(SCOPE.length),pin[1],pin[2]];
+  const pair=await pinnedFile(expected,()=>file,signal);
+  return pair && [CORE_APP,pair[1]];
+}
+// The signed-in desktop can have the public modules in the HTTP cache
+// before the first worker takes control. Read only this release's bytes.
+// A miss or unsupported cache-only request takes the normal network path.
+async function initialDesktopFile(url, pin, signal) {
+  if (!pin || !self.crypto?.subtle || updating() || self.registration.waiting || self.registration.installing || !/\.(?:m?js|css|wasm)$/.test(url)) return;
+  try {
+    const source=coreSource(url);
+    const read=new Request(source,{mode:"same-origin",cache:"only-if-cached",redirect:"error",signal});
+    if (read.cache!=="only-if-cached" || signal.aborted) return;
+    const file=await fetch(read);
+    if (signal.aborted || !publicCheck(source,file)) return;
+    const elapsed=Date.now()-Date.parse(file.headers.get("Date")||"");
+    if (!(elapsed>=0 && elapsed<FRESH_MS)) return;
+    const age=file.headers.get("Age")??"0";
+    if (!/^\d+$/.test(age) || Number(age)*1000>=FRESH_MS) return;
+    const checked=await verifiedPatch(pin,file,signal);
+    if (checked && !signal.aborted && !updating() && !self.registration.waiting && !self.registration.installing) return checked[1];
+  } catch {}
+}
+async function warm(desktop) {
+  // Some WebKit workers accept cache:"only-if-cached" but still send
+  // a real GET on a miss. Do not probe the network to detect support.
+  // Only enable this optimization on the engine verified to fail closed.
+  const reuse=(desktop===ROOT_DOC || desktop===SCOPE) &&
+    self.navigator?.userAgentData?.brands?.some(item=>item.brand==="Chromium");
   const paused = () => {
     const nav = self.navigator, c = nav?.connection;
     return !warmClients.size || nav?.onLine === false || c?.saveData || /(^|-)2g$/.test(c?.effectiveType || "");
@@ -2051,6 +2101,17 @@ async function warm() {
           hit ? {headers:cond(hit)} : {cache:"no-cache"};
         const entry={retire:expire};
         const job=(async()=>{
+          if (reuse && !hit && !EXACT_PUBLIC.has(url)) {
+            const local=await initialDesktopFile(url,PATCH_PINS.get(url),control.signal);
+            if (control.signal.aborted) return;
+            if (local) {
+              entry.body=true;
+              entry.large=url===CORE_APP || url.endsWith(".wasm");
+              await cache.put(url,local);
+              return;
+            }
+            if (paused() || stopped) return;
+          }
           const res=await fetch(url,{...options,signal:control.signal});
           clearTimeout(timer);
           if (control.signal.aborted) return;
@@ -2082,6 +2143,9 @@ const updating = () => Date.now() - newAt < 120000;
 // 存下來的時間（伺服器的 Date）在 ms 之內。裝置時鐘比伺服器慢兩分鐘以上時一律當作不新，照樣去問（不會因為時鐘錯了一直用舊的）
 const fresh = (res, ms) => { const d = Date.parse(res.headers.get("Date") || ""), age = Date.now() - d; return d > 0 && age > -120000 && age < ms; };
 function cond(hit) {
+  return stampedCore(CORE_APP,hit) ? {} : validators(hit);
+}
+function validators(hit) {
   const h = {}, et = hit.headers.get("ETag"), lm = hit.headers.get("Last-Modified");
   // Only one actual entity tag can identify this copy. A wildcard or a
   // list would allow a 304 for content we have never received.
@@ -2115,7 +2179,9 @@ async function reopenFromShell(key) {
   if (!startup && (!IN_SHELL.has(key) || key.includes("?") || !/\.(?:m?js|css|wasm)$/i.test(key))) return null;
   try {
     const entry = await caches.match(key, {cacheName:SHELL, ignoreVary:true});
-    if (entry?.url !== key || entry.type !== "basic" || !sharedFile(key,entry)) return null;
+    if (entry?.type!=="basic" || !sharedFile(key,entry)) return null;
+    if (entry.url!==key && (!stampedCore(key,entry) ||
+        !await verifiedPatch(PATCH_PINS.get(key),entry,new AbortController().signal))) return null;
     if (EXACT_PUBLIC.has(key) && !await exactMatch(key,entry)) return null;
     if (!startup && !variesByEncoding(entry)) return null;
     shellC = null;

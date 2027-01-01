@@ -1,4 +1,6 @@
-// Loopback comparison, no real credentials. CacheStorage is tested separately.
+// Loopback comparison, no real credentials. Set RECORE_INSTALL=etag or
+// RECORE_INSTALL=plain to measure the first desktop warm-up and a
+// worker-controlled reopen, with or without HTTP validators.
 // Run from the website root. RECORE_BASE points at an optional older checkout.
 // RECORE_MBPS, when set, paces only the gzipped application bundle, not the
 // entire connection. RECORE_NETWORK_MBPS and RECORE_RTT_MS instead apply a
@@ -25,6 +27,9 @@ const welcome=process.env.RECORE_WELCOME==='1'
 const guest=welcome||process.env.RECORE_GUEST==='1'
 const intro=guest||process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
+const install=process.env.RECORE_INSTALL||''
+assert.ok(['','etag','plain'].includes(install))
+assert.ok(!install||(!intro&&!hintCheck&&process.env.RECORE_ENTRY_SOURCES!=='1'),'choose one desktop scenario')
 const runs=Number(process.env.RECORE_RUNS||3)
 const rate=Number(process.env.RECORE_MBPS||0)
 const networkMbps=Number(process.env.RECORE_NETWORK_MBPS||0)
@@ -33,12 +38,74 @@ assert.ok(Number.isFinite(networkMbps)&&networkMbps>=0&&networkMbps<=1000)
 assert.ok(Number.isFinite(latency)&&latency>=0&&latency<=5000)
 assert.ok(!intro||!rate,'RECORE_MBPS applies only to the app bundle')
 assert.ok(!networkMbps||(!useWebKit&&!rate),'Select Chromium and one throttle at a time')
+assert.ok(!install||(!rate&&!networkMbps),'the worker is outside the page network profile')
 assert.ok(Number.isInteger(runs)&&runs>0&&runs<=50)
 assert.ok(!rate||Number.isFinite(rate)&&rate>=1&&rate<=1000)
 const types={'.webmanifest':'application/manifest+json','.bin':'application/octet-stream','.html':'text/html','.js':'text/javascript','.css':'text/css','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.woff2':'font/woff2','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.ico':'image/x-icon','.gif':'image/gif'}
 const policy="default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' data: blob:; form-action 'none'"
+// Use only trusted local checkouts, the same ones run by the browser.
+// Wait for every file listed by this worker, not a timer or a request count.
+async function warmSet(root,base) {
+  const {runInNewContext}=await import('node:vm')
+  const source=await readFile(resolve(root,'sw.js'),'utf8')
+  const url=new URL(base+'/')
+  const files=runInNewContext(source+'\n;WARM_LIST',{
+    URL,self:{registration:{scope:url.href},location:url,addEventListener(){}}
+  },{timeout:3000})
+  assert.ok(Array.isArray(files)&&files.includes(base+'/index.app.js')&&files.includes(base+'/index.html'))
+  assert.ok(files.every(file=>new URL(file).origin===base))
+  return [...new Set(files)]
+}
+async function installDesktop(p,site,start,hits) {
+  // Include the transition from the uncovered desktop through the worker's
+  // last cache write. No intervening navigation or second profile.
+  const before=new Set(hits.map(([path])=>path))
+  const begin=performance.now()
+  const version=await p.evaluate(async()=>{
+    const reg=await window.__yuwenLocal.ensureWorker()
+    if (!reg?.active) return ''
+    reg.active.postMessage({type:'yw-warm'})
+    return document.querySelector('meta[name="yw-build"]').content
+  })
+  assert.ok(version,'worker did not activate')
+  const target={name:'yw-shell-'+version,files:site.warm}
+  const missing=await p.evaluate(async({name,files})=>{
+    const until=performance.now()+90000
+    let n=files.length
+    do {
+      if(await caches.has(name)){
+        const keys=new Set((await (await caches.open(name)).keys()).map(r=>r.url))
+        n=files.filter(f=>!keys.has(f)).length
+        if(!n)break
+      }
+      await new Promise(resolve=>setTimeout(resolve,160))
+    } while(performance.now()<until)
+    return n
+  },target)
+  assert.equal(missing,0,'incomplete public warm-up')
+  const end=site.hits.length
+  const installMs=Math.round(performance.now()-begin)
+  const batch=site.hits.slice(start+hits.length,end)
+  const again=batch.filter(([path])=>before.has(path))
+  const body=rows=>rows.reduce((total,[,size])=>total+size,0)
+  const response=await p.evaluate(async name=>{
+    const entry=document.querySelector('script[type=module][src*="index.app.js"]')
+    const res=await (await caches.open(name)).match(new URL('index.app.js',location.href).href,{ignoreVary:true})
+    if(!res||!entry||res.type!=='basic'||res.status!==200)throw Error('entry sample: '+JSON.stringify([!!res,!!entry,res?.type,res?.status]))
+    const digest=await crypto.subtle.digest('SHA-256',await res.arrayBuffer())
+    return {stamped:res.url===entry.src,hash:Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')}
+  },target.name)
+  assert.equal(response?.hash,site.coreHash,'wrong installed entry')
+  return {installMs,installFiles:site.warm.length,installGets:batch.length,installBytes:body(batch),
+    install304:batch.filter(([,size,,code])=>!size&&code===304).length,
+    sharedGets:again.length,sharedBytes:body(again),
+    extraEntryBytes:body(batch.filter(([path])=>path==='/index.app.js')),
+    stampedEntry:Number(response.stamped),totalFirstBytes:body(site.hits.slice(start,end))}
+}
 async function serve(folder) {
   const root=await realpath(folder)
+  const {createHash}=await import('node:crypto')
+  const hash=raw=>createHash('sha256').update(raw).digest('hex')
   const memo=new Map()
   async function asset(path) {
     const file=await realpath(resolve(root,'.'+path))
@@ -49,6 +116,7 @@ async function serve(folder) {
     const gzip=type!=='application/octet-stream'&&raw.byteLength>700&&!/image\/(?:webp|png|jpeg|gif)|font/.test(type)
     const bytes=gzip?gzipSync(raw,{level:6}):raw
     return {bytes,decoded:raw.byteLength,headers:{
+      ...(install==='etag'?{'etag':'"'+hash(raw)+'"','vary':'Accept-Encoding'}:{}),
       'content-type':type,'content-length':bytes.length,'cache-control':hintCheck==='uncached'?'no-store':'public, max-age=600',
       'content-security-policy':policy,...(gzip?{'content-encoding':'gzip'}:{})
     }}
@@ -68,6 +136,10 @@ async function serve(folder) {
       if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end()
       const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
       const {bytes,headers}=await fetchFile(path.endsWith('/')?path+'index.html':path)
+      if(install==='etag'&&req.headers['if-none-match']===headers.etag){
+        if(req.method==='GET')hits.push([path,0,false,304])
+        return res.writeHead(304,{ETag:headers.etag,'cache-control':headers['cache-control'],'vary':'Accept-Encoding'}).end()
+      }
       res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
       if(!intro||guest)hits.push([path,bytes.length,/prefetch/i.test(req.headers['sec-purpose']||req.headers.purpose||'')])
@@ -97,7 +169,9 @@ async function serve(folder) {
     }catch{missing++;res.writeHead(404).end()}
   })
   await new Promise((ok,no)=>srv.once('error',no).listen(0,'127.0.0.1',ok))
-  return {srv,hits,missing:()=>missing,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{starter:manifest.includes('take.includesRoster=full'),source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
+  const installData=install?{warm:await warmSet(root,'http://127.0.0.1:'+srv.address().port),
+    coreHash:hash(await readFile(resolve(root,'index.app.js')))}:{}
+  return {srv,hits,...installData,missing:()=>missing,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{starter:manifest.includes('take.includesRoster=full'),source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
 }
 async function measuredPage(ctx) {
   const p=await ctx.newPage()
@@ -114,7 +188,7 @@ async function measuredPage(ctx) {
   return {p,errors}
 }
 async function sample(browser,site,warmup) {
-  const ctx=await browser.newContext({locale:'zh-TW',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})
+  const ctx=await browser.newContext({locale:'zh-TW',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:install?'allow':'block'})
   await ctx.addInitScript(()=>{
     if(window!==top)return
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){}})
@@ -273,6 +347,20 @@ async function sample(browser,site,warmup) {
           } else assert.equal(gets?via.cache.n:via.network.n,0)
         }
       }
+      if (install && kind==='cold') {
+        Object.assign(row,await installDesktop(p,site,start,hits))
+        if (site===sites.next && process.env.RECORE_VERIFY_CORE==='1') {
+          if(useWebKit)assert.equal(row.stampedEntry,0,'unverified cache-only fetch used on WebKit')
+          else {
+            assert.equal(row.stampedEntry,1,'expected a verified copy from the module request')
+            assert.equal(row.extraEntryBytes,0,'unexpected second download of the entry')
+          }
+        }
+      }
+      if (install && kind==='repeat') {
+        assert.ok(await p.evaluate(()=>!!navigator.serviceWorker.controller),'reopen is not controlled')
+        assert.ok(row.jsRequests>0)
+      }
       rows.push({kind,...row})
       await p.close()
       assert.deepEqual(errors,[])
@@ -369,7 +457,7 @@ const measure=intro?introSample:sample
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
 const browser=await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const report={runs,rate,...(install?{install}:{}),scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){
@@ -392,6 +480,7 @@ try{
       if(!ofKind.length)continue
       const result=summary[kind]={}
       for(const k of ['before','rootRequests','rootBody','desktopRequests','mounted','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
+        'installMs','installFiles','installGets','installBytes','install304','sharedGets','sharedBytes','extraEntryBytes','stampedEntry','totalFirstBytes',
         'homeMounted','homeCommon','homeJs','bytes','downloads','entryDownloads','phase_scripts','phase_lock','phase_read','phase_dependencies','phase_initialize','phase_desktop','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue

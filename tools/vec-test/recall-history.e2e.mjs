@@ -92,6 +92,12 @@ await withAngel(async page=>{
     const samples=[];
     const before=db.get('SELECT count(*) n FROM messages').n;
     const start=db.get('SELECT count(*) n FROM conversations').n;
+    // The first real API call also imports the route. While the network is
+    // pending the background relationship sweep and activity scheduler can
+    // both read characters on the same connection. Exercise that cold path
+    // separately, then count every table read for five full API calls.
+    const began=performance.now(), cold=await api('characters/reader/recalls');
+    const coldMs=+(performance.now()-began).toFixed(2);
     const original={get:db.get,all:db.all};
     const indexes=new Set();
     let current,first;
@@ -121,7 +127,7 @@ await withAngel(async page=>{
         current.ms=+(performance.now()-t).toFixed(2);
         samples.push(current);
         current=null;
-        if(first && JSON.stringify(first)!==JSON.stringify(result))throw Error('Recall results changed');
+        if(JSON.stringify(cold)!==JSON.stringify(result))throw Error('Recall results changed');
         first=result;
       }
     } finally {Object.assign(db,original);}
@@ -146,11 +152,11 @@ await withAngel(async page=>{
     if(!reply.ok || !/no-store/.test(reply.headers.get('cache-control'))) throw Error('Private response was cacheable');
     const branch=await reply.json();
     if(branch.list.length!==1 || !branch.on) throw Error('Missing branch-only history');
-    return {count,samples,on,indexes:[...indexes],rows:list.length,first:list[0],last:list.at(-1)?.id,said:list.slice(0,19).map(m=>m.said),
+    return {count,coldMs,samples,on,indexes:[...indexes],rows:list.length,first:list[0],last:list.at(-1)?.id,said:list.slice(0,19).map(m=>m.said),
       privateTitle:JSON.stringify(list).includes('private title'),calls:sim.calls,
       unchanged:before===db.get('SELECT count(*) n FROM messages').n&&start===db.get('SELECT count(*) n FROM conversations').n};
   },size);
-  console.log('Recall reads',JSON.stringify({rows:stats.count,samples:stats.samples}));
+  console.log('Recall reads',JSON.stringify({rows:stats.count,coldMs:stats.coldMs,samples:stats.samples}));
   assert.ok(!stats.indexes.includes('full room scan'),'each private branch must use an index lookup');
   assert.ok(stats.indexes.includes('idx_direct_members'));
   assert.ok(stats.indexes.includes('idx_direct_imports'));

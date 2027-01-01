@@ -19,6 +19,8 @@ for(const file of ['index.app.js','index.classic.css','yw-sqlite.wasm','os/bridg
   'os/chat-search-index.mjs','os/tone-text.js','os/todo-editor.css','yw-tutorial.js']){
   assert.ok(tracked.includes(file),file);
 }
+const stamped=process.env.INCREMENT_STAMP==='1';
+const alias=stamped?(await read('index.html')).toString().match(/src="\.\/index\.app\.js(\?v=[a-f0-9]{20})"/)[1]:'';
 const fault=process.env.INCREMENT_CASE==='damaged';
 const mixed=fault||process.env.INCREMENT_CASE==='mixed';
 const invalid=new Set(mixed?[
@@ -118,17 +120,18 @@ async function update() {
 try{
   const session=process.env.CHECK_WEBKIT==='1'?null:await context.newCDPSession(page);
   await page.goto(base+'/probe.html');
-  await page.evaluate(async({oldShell,tracked,mixed})=>{
+  await page.evaluate(async({oldShell,tracked,mixed,alias})=>{
     const cache=await caches.open(oldShell);
     // Populate from the network before any fetch interception.
     const paths=['index.html',...tracked];
     for(let i=0;i<paths.length;i+=6)await Promise.all(paths.slice(i,i+6).map(async path=>{
-      const response=await fetch('/'+path+(mixed&&path==='os/Home.dc.html'?'?room=prior':''));
+      const query=path==='index.app.js'?alias:mixed&&path==='os/Home.dc.html'?'?room=prior':'';
+      const response=await fetch('/'+path+query);
       await cache.put('/'+path,response);
     }));
     await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
     await navigator.serviceWorker.ready;
-  },{oldShell,tracked,mixed});
+  },{oldShell,tracked,mixed,alias});
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   if(fault){
     phase='damaged';
@@ -161,7 +164,10 @@ try{
     }));
   },{shell,tracked});
   for(const [path,url,hash] of files){
-    assert.equal(url,base+'/'+path,path);
+    // A verified stamped response retains its exact URL under the
+    // canonical cache key. A corrupt file has to be fetched again.
+    const original=path==='index.app.js'&&!mixed?alias:'';
+    assert.equal(url,base+'/'+path+original,path);
     assert.equal(hash,digest(data.get(path)),path);
   }
   for(const step of ['fail','success']){
