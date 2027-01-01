@@ -5828,7 +5828,7 @@ var wcA = class jz {
   #t = [];
   #s;
   #n = Ik;
-  insert(A, t, i) {
+  insert(A, t, i, score = ++pcA) {
     let n = this;
     const s = Mz(t), a = /* @__PURE__ */ new Set();
     let r = 0;
@@ -5836,7 +5836,7 @@ var wcA = class jz {
       const I = s[++r], C = Lz(g, I) || (I === void 0 && g && g.indexOf("*") === g.length - 1 ? g : null), B = Array.isArray(C), c = B ? C[0] : C || g, E = n.#A[c] ||= new jz();
       C && !E.#s && (E.#s = C, n.#t.push(E)), n = E, B && a.add(C[1]);
     }
-    n.#e.push({ [A]: { handler: i, possibleKeys: [...a], score: ++pcA } });
+    n.#e.push({ [A]: { handler: i, possibleKeys: [...a], score } });
   }
   #i(A, t, i, n, s) {
     for (let a = 0, r = t.#e.length; a < r; a++) {
@@ -5899,11 +5899,42 @@ var wcA = class jz {
 }, ycA = class {
   name = "TrieRouter";
   #e = new wcA();
-  add(e, A, t) {
-    for (const i of kz(A) || [A]) this.#e.insert(e, i, t);
+  #pending;
+  constructor({deferApi=false}={}) {
+    if (deferApi) this.#pending=new Map();
   }
-  match(e, A) {
-    return this.#e.search(e, A);
+  // 局部路由以方法、/api/ 後的常值和剩餘段數分組。一般參數只匹配一段。
+  // 跨方法、可跨段的路由與全域驗證仍立即登記；不快取使用者查詢的路徑。
+  #group(method,path) {
+    const head=/^\/?api\/([A-Za-z0-9_-]+)(?=\/|$)/.exec(path);
+    if (!head) return;
+    let depth=0;
+    for (let i=head[0].length; (i=path.indexOf("/",i))!==-1; i++) depth++;
+    return method+":"+head[1]+":"+depth;
+  }
+  add(method, path, handler) {
+    for (const route of kz(path) || [path]) {
+      const key=this.#pending && method!=="ALL" && !/[{*]/.test(route) && this.#group(method,route);
+      if (!key) {
+        this.#e.insert(method,route,handler);
+        continue;
+      }
+      let batch=this.#pending.get(key);
+      if (!batch) this.#pending.set(key,batch=[]);
+      // The trie orders overlapping handlers by registration score. Reserve
+      // it now, including optional paths, even if another app opens first.
+      batch.push({method,route,handler,score:++pcA});
+    }
+  }
+  match(method, path) {
+    if (this.#pending?.size) {
+      const key=this.#group(method,path), batch=this.#pending.get(key);
+      if (batch) {
+        for (const r of batch) this.#e.insert(r.method,r.route,r.handler,r.score);
+        this.#pending.delete(key);
+      }
+    }
+    return this.#e.search(method, path);
   }
 }, wU = class extends IcA {
   constructor(e = {}) {
@@ -40626,7 +40657,7 @@ function zUA(e) {
   // This table mixes literal and parameterized paths. SmartRouter
   // abandons the RegExpRouter candidate and replays them into TrieRouter
   // on the first request. Register directly in the same final router.
-  const { ctx: A, tts: t } = e, i = new wU({ router: new ycA() }), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
+  const { ctx: A, tts: t } = e, i = new wU({ router: new ycA({deferApi:true}) }), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
