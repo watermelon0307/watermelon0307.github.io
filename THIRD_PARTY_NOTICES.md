@@ -1654,6 +1654,14 @@ WARMTH converted a subset of the public read-speech recordings to log-mel spectr
 
 「裝置多語」使用 [k2-fsa / sherpa-onnx 的 SenseVoiceSmall INT8 CTC 轉換版與詞表](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07)。使用者選擇下載才會取得原始轉換檔，網站原始碼沒有包含模型權重。餘溫另行實作前處理、逐段推論及解碼。[原始模型授權說明](https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/3199c999659c4c8ebc379e58ac0855ef11a6c676/MODEL_LICENSE.md)適用於該模型與其衍生版本。
 
+裝置多語的選用加速器 [encoder.c](tools/call-vad/sense/encoder.c) 使用 ONNX Runtime MLAS 的 Softmax 演算法及係數，適用下列 Microsoft MIT 授權。位置編碼使用 FreeBSD msun 經 musl 移植的單精度三角函數係數，授權聲明如下。
+
+> Conversion to float by Ian Lance Taylor, Cygnus Support. Optimized by Bruce D. Evans.
+> Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+> Developed at SunPro, a Sun Microsystems, Inc. business.
+> Permission to use, copy, modify, and distribute this software is freely
+> granted, provided that this notice is preserved.
+
 [ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1/js/web) © Microsoft Corporation, [MIT License](vendor/ort/LICENSE.txt). `vendor/ort` 包含該版本 npm 發行套件中未改動的 `ort.wasm.min.mjs` 與 `ort-wasm-simd-threaded.mjs`。選擇安裝時才向 jsDelivr 取得同一版本的 WebAssembly 執行檔。所有檔案的 SHA-256 會在安裝或發佈檢查時驗證。
 
 ## 餘溫通話的本機文字語言判斷

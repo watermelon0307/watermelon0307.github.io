@@ -256,11 +256,7 @@ export async function limited(files=speechFiles){
   return entry?.headers.get("X-Voice-Pace")==="slow";
 }
 
-// A speculative caption shares the same decoder as
-// the final. An expensive partial begun just before a short utterance
-// ends makes the caller wait for *both* jobs. Keep a coarse estimate
-// per worker only, based on elapsed work / input duration. Do not
-// persist device timing or use it to infer a personal speaking style.
+// A slow partial delays the final. Estimate cost per worker. Never persist it.
 export function previewAfter(rate) {
   if(!Number.isFinite(rate)||rate<0)return 2600;
   if(rate<.18)return 940;
@@ -270,8 +266,7 @@ export function previewAfter(rate) {
   return Infinity;
 }
 
-// The role dictionary stays on the page. Retain the acoustic result
-// unless a single alternative completes an unambiguous saved term.
+// Resolve a unique match locally. Never send the dictionary.
 export function preferTerm(result,terms,convert=t=>t){
   if(!result.choices?.length||!terms?.length)return result.text;
   const canon=t=>convert(t.normalize("NFKC").toLowerCase()).replace(/\s+/gu," ");
@@ -374,7 +369,14 @@ export async function open(signal,failed,files=speechFiles){
     workRate=workRate==null?rate:.55*workRate+.45*rate;
     if(!variant)pace.update(task.ms,rate);
     if(m.result?.choices){
-      m.result.text=preferTerm(m.result,task.terms,globalThis.YWSTT?.toTW);
+      const text=preferTerm(m.result,task.terms,globalThis.YWSTT?.toTW);
+      if(task.review&&text===m.result.text){
+        try{
+          const hint=task.review(m.result);
+          if(hint==="stop"||hint==="thinking")m.result.holdHint=hint;
+        }catch{} // Optional hint. Keep the unmodified transcript.
+      }
+      m.result.text=text;
       delete m.result.choices;
     }
     task.resolve(m.result);
@@ -387,16 +389,17 @@ export async function open(signal,failed,files=speechFiles){
     get slow(){return pace.limited;},
     get previewAt(){return pace.limited?Infinity:previewAfter(workRate);},
     get busy(){return calls.size>0;},
-    decode(samples,locale,terms){
+    decode(samples,locale,terms,review){
       if(closedNow||signal.aborted)return Promise.reject(closed());
       const lang=language(locale);
       if(lang==null)return Promise.reject(Error("pack-language"));
       if(calls.size>=(variant?1:2))return Promise.reject(Error("pack-timeout"));
       const id=++counter;
+      if(typeof review!=="function")review=null;
       return new Promise((resolve,reject)=>{
         const deadline=setTimeout(()=>stop(Error("pack-timeout")),variant?3500:30000);
-        calls.set(id,{resolve,reject,terms,timer:deadline,at:performance.now(),ms:samples.length/16});
-        try {worker.postMessage({id,samples,lang,personal:!!terms?.length},[samples.buffer]);}
+        calls.set(id,{resolve,reject,terms,review,timer:deadline,at:performance.now(),ms:samples.length/16});
+        try {worker.postMessage({id,samples,lang,personal:!!terms?.length||!!review},[samples.buffer]);}
         catch{stop(Error("pack-support"));}
       });
     }

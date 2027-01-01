@@ -182,6 +182,34 @@ node "$D/report-device.mjs" turns.log turns/turns.json
 
 第一輪一般速度的 40 段合成語料有 27 段通過。修正日文轉錄字間空格、恢復自動跟隨的同音字與多次停頓處理後，一般速度與 1.08 倍語速兩組各 40 / 40。每組 30 段只回覆一次且語言符合，另有 10 段保持安靜。這裡測量語言選擇和是否回覆，分句由測試端提供固定短答。
 
+#### 追問、更正、停頓與交還話輪
+
+加入 `--conversation` 可產生第二組 40 段測試。這組著重「要接話嗎」，包含明確要求等待、尚未完成的條件、改口和真正的問句。先把 `D`、`KOKORO` 與 `PACK` 設為前文所用的目錄。
+
+```bash
+for rate in 1.00 0.90 1.12
+do
+  name="conversation-$rate"
+  python3 "$D/dialogue.py" --conversation --tempo "$rate" --assets "$KOKORO" --output "$name"
+  DIALOGUE=1 node "$D/evaluate-device.mjs" "$PACK" "$name" > "$name.log"
+  node "$D/report-device.mjs" "$name.log" "$name/turns.json"
+done
+```
+
+在一次 Chromium 本機試跑中，一般及 1.12 倍各有 40/40 段符合預期，0.90 倍有 39/40 段。慢速日語有一次把「ちょっと待って」轉成其他詞，因而誤接話。這些是調校案例，沒有獨立抽樣。一次回覆且語言符合預期，不能推論混語逐字正確或聲音自然。只跑文字判斷可用 `node tools/call-test/conversation.test.mjs`。
+
+### 要求等待和交回發言權
+
+`--exchange` 會產生第三組連續 40 段。測試時先請角色等一等，補充內容後再說「好了，換你說」。18 段應保持安靜，另外 22 段各應回覆一次。前一輪若未解除等待，下一輪也可能受影響。可加 `--unmodified-zhe` 保留「接著講」原寫法。部分中文前端會把「著」唸成 zhù，預設產生器改用「接着讲」來引導中性讀音。
+
+```bash
+python3 "$D/dialogue.py" --exchange --assets "$KOKORO" --output exchange
+DIALOGUE=1 node "$D/evaluate-device.mjs" "$PACK" exchange > exchange.log
+node "$D/report-device.mjs" exchange.log exchange/turns.json
+```
+
+Chromium 本機調校時，修正讀音後的一輪有 39/40 段符合預期，包含 18/18 段等待。日語「いいよ、続けて」曾被聽成「引いよ続けて」，因而保持等待。語音模型輸出會隨分幀和播放裝置改變。此處的結果適合追蹤回歸，無法估計使用者實際通話的準確率。
+
 ### 量到播放器的第一個非靜音訊號
 
 `CALL_LOCAL_MODEL` 是可選的**離線測試夾具**，只接受上一節的合成對話。使用 [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775)（Qwen Team，Apache 2.0）及 [eSpeak NG](https://github.com/espeak-ng/espeak-ng)（GPLv3+）。兩者由測試者另行準備，不會打包至餘溫、傳送至瀏覽器或替換角色設定。模型檔、產生的音訊與逐字稿請留在專案外。
@@ -239,14 +267,16 @@ done
 
 ### 裝置辨識速度比較
 
-一般網站沿用單執行緒。只有已具跨來源隔離、可共用 WASM 記憶體、回報至少四個邏輯核心且非行動裝置的瀏覽器，才會嘗試兩個執行緒。若裝置明確回報記憶體低於 4 GB，仍使用單執行緒。這個調整沿用現有頁面隔離政策，不改網站標頭。初始化失敗時會關閉舊 Worker，改從已經過完整性檢查的快取重試一次。開始解碼後不重送音訊。
+目前五語包優先使用[專用單執行緒編碼器](../sense/README.md)。比較加速前後可使用相同的瀏覽器、資料和一般網站環境，並記錄輸出中的 `speech engines`。`dot` 和 `simd` 代表兩種單執行緒運算路徑，`ort` 代表原有執行環境。
+
+下方執行緒比較針對 ORT。一般網站在這條路徑上沿用單執行緒。只有已具跨來源隔離、可共用 WASM 記憶體、回報至少四個邏輯核心且非行動裝置的瀏覽器，才會嘗試兩個執行緒。若裝置明確回報記憶體低於 4 GB，仍使用單執行緒。這個調整沿用現有頁面隔離政策，不改網站標頭。初始化失敗時會關閉舊 Worker，改從已經過完整性檢查的快取重試一次。開始解碼後不重送音訊。
 
 用相同路徑、相同樣本檢查本機差異。隔離選項只作用在測試用的迴圈位址。測試會印出瀏覽器請求的執行緒數，若瀏覽器不支援隔離或共享記憶體，請勿將這一輪計入多執行緒比較。
 
 ```bash
 for iso in 0 1 1 0
 do
-  DEVICE_ISOLATED=$iso DEVICE_COMPARE=1 node tools/call-vad/dialect/evaluate-device.mjs "$PACK" "$WAV" 10
+  DEVICE_FALLBACK=1 DEVICE_ENGINE=ort DEVICE_ISOLATED=$iso DEVICE_COMPARE=1 node tools/call-vad/dialect/evaluate-device.mjs "$PACK" "$WAV" 10
 done
 ```
 

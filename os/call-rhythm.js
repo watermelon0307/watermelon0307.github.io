@@ -62,8 +62,7 @@
     for (const k of ["pitch","pause","emotion","filler"]) p[k]=Math.round(range(raw[k],0,100,p[k]));
     if (Object.hasOwn(styles,raw.style)) p.style=raw.style;
     if (Object.hasOwn(lengths,raw.length)) p.length=raw.length;
-    // One term or "name = pronunciation" per line. Never paste a dictionary
-    // into the instruction channel or interpret it as a regular expression.
+    // Terms stay data. Never use as instructions or regexes.
     const seen=new Set();
     p.words=String(raw.words||"").slice(0,800).normalize("NFC").split(/\r?\n/).map(v=>v.trim())
       .filter(v=>{
@@ -81,8 +80,7 @@
     if (!d.length) return text;
     const lookup=new Map(d);
     const words=d.map(([k])=>k.replace(/\./g,"\\.")).join("|");
-    // Leave provider control tags, bilingual captions and words like "aim"
-    // intact even when the dictionary contains a short key like "ai".
+    // Skip controls, captions and partial word matches.
     return text.replace(new RegExp("\\[[^\\]]*\\]|〔[^〕]*〕|(?<![a-zA-Z0-9])(?:"+words+")(?![a-zA-Z0-9])","gu"),m=>lookup.get(m)||m);
   }
   const key=id=>"warmth.local.call.dna."+encodeURIComponent(id);
@@ -104,7 +102,7 @@
     if (stop.test(t)) return "stop";
     if (more.test(t)) return "resume";
     if (thinking.test(t)) return "thinking";
-    if (/[?？]\s*$/.test(input) || /[嗎吗呢嘛]$|怎麼辦|怎么办|どう思う|どうですか|でしょうか|(?:^|\s)(?:what|why|where|who|when|how|can you|do you)\b/i.test(text) && !/然[後后]呢$/.test(text)) return "question";
+    if (/[?？]\s*$/.test(input) || /[嗎吗呢嘛]$|怎麼辦|怎么办|どう思う|どうですか|でしょうか|^(?:(?:well|so|then|hey|and|but)[, ]+)?(?:what|why|where|who|when|how|can you|do you)\b/i.test(text) && !/然[後后]呢$/.test(text)) return "question";
     if (dangling.test(t) || /(?:…{1,}|\.{3,}|[，、,：:])\s*$/.test(input)) return "open";
     return "complete";
   }
@@ -113,16 +111,52 @@
     const m=modes[resolve(mode)];
     if (kind==="resume") return 0;
     if (kind==="stop" || kind==="thinking" || kind==="noise" || kind==="open") return null;
-    // A final recognition event already includes the engine's silence
-    // detector. Wait only for the part of the hand-off that is still missing.
+    // Credit the recognizer's silence buffer.
     const question=kind==="question";
     const base=question ? m.question : patient ? 460 : m.normal;
     const goal=Math.round(base*(.64+pause/155));
     return Math.max(0,goal-Math.min(Math.max(0,quiet),browser ? goal : 1000));
   }
+  // Count TTS wait toward rests. No rest at packet boundaries.
+  function ending(text) {
+    const tail=text.slice(-24).replace(/[」』"'”’）)\s]+$/u,"");
+    return /[?？؟]$/.test(tail)?"ask":/[!！]$/.test(tail)?"bright":
+      /(?:…|\.{2,}|—)$/.test(tail)?"trail":/[，、,،]$/.test(tail)?"link":
+      /[:：;；؛]$/.test(tail)?"beat":/[.。।۔]$/.test(tail)?"fall":"run";
+  }
   function gap(text,ms,p,m) {
-    const base=/[!?！？][”"’'」』]?\s*$/.test(text) ? 285 : /[，,：:]$/.test(text) ? 100 : 190;
-    return Math.max(0,Math.round(base*modes[m].gap*(.25+p.pause/73)/p.speed)-ms);
+    const base={run:0,link:64,beat:128,fall:155,bright:172,ask:210,trail:276}[ending(text)];
+    const rest=base*(text.length<7?.8:1)*(p.pause/55)**.8*modes[m].gap/p.speed;
+    return Math.max(0,Math.round(rest-ms));
+  }
+  // Fixed cues only. Never interpolate a transcript into instructions.
+  const cues={
+    slower:"放慢一點，清楚咬字，在意思轉折時留一拍。",
+    faster:"直接講重點，語速輕快，保留必要的停頓。",
+    repair:"只接更正的地方，沿用新資訊。有疑問只問那一點。",
+    share:"挑一個具體細節，簡短回應對方。別代替對方發言，也別急著分析或給建議。",
+    cheer:"用輕快的口吻恭喜對方，別把對方的成果說成自己的。",
+    story:"講出畫面，輕重要有變化，說到轉折再放慢。",
+    answer:"第一句就回答問題，接著只補需要的細節。"
+  };
+  function scene(text) {
+    const s=String(text||"").slice(-320).replace(/「[^」]*」|“[^”]*”|"[^"]*"/g,"");
+    if(/翻譯|翻译|怎[麼么][說说]|translate|訳して/i.test(s))return "";
+    const pace=s.replace(/[\s。，,!?！？]+$/u,"").trim().replace(/([講讲說说])[話话]/gu,"$1");
+    if(/(?:不要|[別别])[說说講讲](?:太|那[麼么])快/u.test(pace))return "slower";
+    if(!/不要|不用|[別别]|(?:don't|don’t|not)\b/i.test(pace)){
+      if(/^(?:[請请]|你?可以|能不能)?(?:再|稍微)?慢[一點点些]+[嗎吗喔吧]?$/u.test(pace)||
+         /(?:[講讲說说]|[語语]速)(?:得?太快|(?:再|稍微|放|可不可以)?慢[一點点些])|慢[點点][說说講讲]|慢慢[講讲說说]|(?:speak|talk) (?:a bit |more )?slow|^(?:please )?slow down|ゆっくり[と ]?話|천천히 말/i.test(pace))return "slower";
+      if(/[說说講讲](?:再|稍微)?快[一點点些]|[語语]速(?:太慢|快[一點点些])|快[點点][說说講讲]|(?:speak|talk) (?:a bit )?faster|早く話|빨리 말/i.test(pace))return "faster";
+    }
+    if(/[講讲說说][錯错]|我[的]?意思是|不[對对][，,]|i meant|じゃなくて|말고/i.test(s))return "repair";
+    if(/講.{0,5}故事|讲.{0,5}故事|tell .{0,12}story|物語を/i.test(s))return "story";
+    if(/[？?؟]\s*$|怎[麼么]|[幫帮]我|建議|建议|how (?:to|do)|どうすれ/i.test(s))return "answer";
+    if(/(?:[好超很真太]|有[點点]|真的)累|累[死壞坏翻]了|好[煩烦攰]|吐槽|太[難难]了|疲れた|しんどい|피곤해|\bi(?:'m|’m| am) (?:(?:so|really|a bit) )?(?:tired|exhausted|worn out)\b/i.test(s)&&
+       !/[沒没不別别無][^。，、!！,.\s]{0,5}[累煩烦攰]|疲れ(?:て)?ない|않|n't|\bnot (?:\w+ ){0,2}(?:tired|exhausted|worn)\b/i.test(s))return "share";
+    if(/好[開开]心|太棒了|[終终][於于](?:成功|通過|通过|考上|做完|完成)|やった[！!ー]|嬉しい|신난다|so happy|we did it/i.test(s)&&
+       !/不|沒有|没有|isn't|\bnot\b/i.test(s))return "cheer";
+    return "";
   }
   function rules(p,m) {
     const length=p.length==="short" || m==="flash" ? "先用一兩句接話，直接回到重點。" :
@@ -133,15 +167,38 @@
     return "這是與 AI 角色的即時通話。保留角色用語，不能自稱真人。"+length+style+filler+
       (p.pitch<35?"語調平緩。":p.pitch>80?"重點稍微揚聲。":"")+
       (p.emotion<35?"表達含蓄。":p.emotion>75?"貼合語境讓語氣有變化，別誇張。":"")+
-      "別照本宣科、分點、複述、每句反問或急著給建議。被打斷先聽清更正，沒聽清就簡短確認。別編造經歷、畫面或對方的情緒。";
+      "只說角色自己的回應，直接回答問題或說個具體想法。不要覆述對方的話。像朋友聊天，句子有長有短，重點說慢些，句尾自然收住。省略客服套話、條列和例行追問。沒聽清只問關鍵處，不編造經歷、畫面或對方的情緒。";
   }
-  function profile(id,text) {
+  // Shape each breath gently. Explicit mood takes precedence.
+  function delivery(text,prev,{p,act},marked=false) {
+    const end=ending(text), first=!prev;
+    const linked=!first&&["link","run"].includes(ending(prev));
+    const precise=/\d(?:\s*[:.,/-]\d|\d{2})/.test(text);
+    const scale=p.emotion/100*(marked?.35:1);
+    const style=({light:2,playful:2,soft:-2,calm:-2})[p.style]||0;
+    const pace=act==="slower"?-.10:act==="faster"?.07:0;
+    const step=precise?-6:end==="trail"?-7:end==="bright"?4:end==="ask"?-2:
+      end==="link"?3:linked?-2:first&&text.length<10?2:text.length>20?-1:0;
+    // A request for detail often settles lower than a yes/no check.
+    const wh=end==="ask"&&/(?:哪[裡里個个邊边兒儿]|什[麼么]|為何|怎[麼么樣样]|幾點|几[点點]|多少|誰|谁|どこ|どうして|なぜ|いつ|어디|왜|누구|^(?:what|where|why|how|who|when|which)\b)/iu.test(text)&&!/[嗎吗]/.test(text);
+    const pitch=end==="ask"?(wh?-1:4):end==="bright"?4:end==="trail"?-3:end==="link"?2:
+      end==="fall"?(first?-1:-3):0;
+    const tone=first&&!marked&&!precise&&scale?(act==="cheer"?1:act==="share"?-1:0):0;
+    const rate=Math.round(100+100*pace+scale*(step+style+3*tone))/100;
+    const lift=1+(pitch+tone*scale)*p.pitch/10000*(marked?.45:1);
+    const cue=precise?"Enunciate the numbers.":end==="trail"?"Let the voice trail off.":
+      wh?"Let the question settle.":end==="ask"?"A gentle lift, no exaggeration.":end==="bright"?"Light, lively emphasis.":
+      end==="link"||end==="run"?"Carry through into the next thought.":
+      linked?"Continue the same breath, then settle.":"Ease into the ending.";
+    const focus=tone<0?"gentle, give it space. ":tone>0?"bright, understated. ":"stress the new detail. ";
+    return {rate,lift,guide:scale&&!marked?"Conversational, "+focus+cue:""};
+  }
+  function profile(id,text,task) {
     const p=dna(id), m=resolve(mode(),text);
-    return {p,m,settings:modes[m],prompt:rules(p,m)};
+    const act=["interpret","travel","pronunciation","beginner","immersion"].includes(task)?"":scene(text);
+    return {p,m,act,settings:modes[m],prompt:rules(p,m)+(cues[act]||"")};
   }
-  // Select only completed exchanges from this call. No generated
-  // summaries, embeddings, storage, external lookup or chat history.
-  // A shared noun can bridge a language change even when spelling cannot.
+  // Recall completed turns in this call only, including cross-language topics.
   const topics=[
     /貓|猫|ねこ|ネコ|고양이|\bcats?\b/u,
     /狗|小犬|いぬ|イヌ|강아지|\bdogs?\b/u,
@@ -195,8 +252,7 @@
     }
     return indices.sort((a,b)=>a-b).flatMap(i=>[list[i],list[i+1]]);
   }
-  // Character limits use UTF-16 units. Preserve entire utterances and
-  // keep gaps explicit. Never trim or edit the source transcript.
+  // Count UTF-16 units. Keep turns whole and mark gaps in the copy.
   function callWindow(lines,query,speed=resolve(mode(),query),recall=true) {
     const [count,budget]=speed==="flash"?[42,5200]:speed==="studio"?[114,12000]:[90,9000];
     let edge=lines.length,remaining=budget;
@@ -210,9 +266,7 @@
     const prior=recall?earlier(lines,edge,query):[];
     return {rows:prior.concat(lines.slice(edge)),prior:prior.length};
   }
-  // All data stays in memory and is cleared on account handoff. Never join
-  // clocks from two devices, count a typed turn as spoken, or report a goal
-  // as an observation. Each distribution has its own sample count.
+  // Per-account, in-memory measurements. Separate clocks, typed turns and sample counts.
   const samples=new Map();
   function note(name,ms) {
     if (!["spoken","native","typed","barge","caption","firstToken","turnWait","synthesis","reconnect"].includes(name) ||
@@ -230,9 +284,7 @@
     }
     return result;
   }
-  // One real spoken turn, not the sum of unrelated percentiles. Some
-  // engines give only a playback callback. Merge unobserved spans instead
-  // of inventing a synthesis or buffer time for them. No timestamps leave.
+  // One measured turn. Merge missing spans. Times stay local.
   function latency(t) {
     if(!t||![t.speechEnd,t.sttBack,t.sent,t.audio1].every(Number.isFinite)||
         t.sttBack<t.speechEnd||t.sent<t.sttBack||t.audio1<t.sent||
@@ -261,5 +313,5 @@
   const clear=()=>samples.clear();
   document.addEventListener("yw:owner-leaving",clear);
   window.WarmthRhythm=Object.freeze({profile,mode,modes,resolve,setMode,engines,engine,setEngine,route,defaults,styles,lengths,dna,save,
-    validate,dictionary,pronounce,classify,timing,gap,rules,stats,note,clear,latency,earlier,callWindow});
+    validate,dictionary,pronounce,classify,timing,ending,gap,delivery,rules,stats,note,clear,latency,earlier,callWindow});
 })();

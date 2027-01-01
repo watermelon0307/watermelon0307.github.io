@@ -61,6 +61,50 @@ cases = [
     ("-", "noise:fan"),
     ("zh", "小川和我明天想去咖啡店。"),
 ]
+# Held-out colloquial turns. "-" also covers cases where a speaker is
+# still holding the floor. Keep the following release or completion in order.
+conversation = [
+    ("zh", "今天真的累壞了，你呢？"),
+    ("zh", "等一下我要去搭車喔。"),
+    ("-", "先聽我講完。"),
+    ("-", "這段話我想講清楚一點。"),
+    ("zh", "我講完了，換你。"),
+    ("zh", "我剛剛叫他等一下。"),
+    ("zh", "你覺得這樣做對嗎？"),
+    ("-", "我本來想說的是"),
+    ("zh", "我們可以看別部電影。"),
+    ("zh", "不是今天，|315|是明天晚上。"),
+    ("zh", "我說等一下就回來。"),
+    ("-", "那個，讓我想一下。"),
+    ("zh", "你最想去哪裡玩？"),
+    ("-", "媽，先幫我關一下門。"),
+    ("zh", "你可以說慢一點嗎？"),
+    ("zh", "如果明天有空，|500|要不要去海邊？"),
+    ("-", "我還沒講完啦。"),
+    ("-", "我先把最後一件事情說完。"),
+    ("zh", "好，你繼續說吧。"),
+    ("zh", "你剛剛說到哪裡了？"),
+    ("ja", "ja:今日はどんな一日だった？"),
+    ("-", "ja:えっと、ちょっと待って。"),
+    ("-", "ja:もうちょっと時間が必要です。"),
+    ("ja", "ja:じゃあ、続けてください。"),
+    ("ja", "ja:今日じゃなくて、|320|ja:明日にしよう。"),
+    ("en", "en:I just want to relax now."),
+    ("zh", "我明天要去|en:convenience store|買早餐。"),
+    ("zh", "要是今天沒有|en:meeting|就好了。"),
+    ("zh", "剛剛說的|ja:ありがとう|是哪個意思？"),
+    ("zh", "你今天想聊什麼？"),
+    ("-", "突然想到一件事，就是"),
+    ("zh", "我們好久沒在一起看星星了。"),
+    ("zh", "等一下，我是說下個星期。"),
+    ("zh", "那然後呢？"),
+    ("-", "我想要的是"),
+    ("zh", "一個可以安靜看書的地方。"),
+    ("zh", "我們是不是該出門了？"),
+    ("zh", "我剛才跟你說，|480|我想去，|360|不對，我想留在家。"),
+    ("zh", "你覺得明天要帶傘嗎？"),
+    ("zh", "謝謝你今天聽我講了這麼多。"),
+]
 english = {
     "OK.": "ˌOkˈA.",
     "What kind of movies do you recommend?": "wˌʌt kˈInd əv mˈuviz dʊ jʊ ɹˌɛkəmˈɛnd?",
@@ -70,6 +114,51 @@ english = {
     "I just want to relax now.": "I ʤəst wˈɑnt tə ɹilˈæks nˈW.",
     "Please answer in Japanese.": "plˈiz ˈænsɚ ɪn ʤˌæpənˈiz.",
 }
+# Alternate explicit control, held speech, ordinary utterances and short
+# follow-ups. Keep the order so an accidental sticky pause is observable.
+exchange = [
+    ("zh", "你覺得今天可以聊點什麼？"),
+    ("-", "先不要接話。"),
+    ("-", "我把兩個想法都講給你聽。"),
+    ("zh", "好了，你可以繼續說了。"),
+    ("zh", "你可以再說慢一點嗎？"),
+    ("-", "我都還沒說完。"),
+    ("-", "其實我還想再找找別的店。"),
+    ("zh", "好啦，換你講了。"),
+    ("zh", "我跟她說等我一下。"),
+    ("-", "你先等等喔。"),
+    ("-", "我想補充一個細節。"),
+    ("zh", "可以了，接著講下去。"),
+    ("zh", "不是那天，|470|是星期六才對。"),
+    ("-", "嗯，等我想一下下。"),
+    ("zh", "這附近有海邊嗎？"),
+    ("-", "我的意思是說"),
+    ("zh", "其實我想搭火車去。"),
+    ("zh", "等一下出門記得帶傘。"),
+    ("-", "先別插話好不好？"),
+    ("-", "我想把這本書看完。"),
+    ("zh", "現在可以講了。"),
+    ("zh", "等我一下，這句話用英文怎麼說？"),
+    ("-", "我還在想。"),
+    ("zh", "要是下雨，|370|我們改去室內好嗎？"),
+    ("-", "欸，先暫停一下。"),
+    ("-", "我去把門關起來。"),
+    ("zh", "好，繼續說吧。"),
+    ("zh", "我今天好開心。"),
+    ("ja", "ja:今日は何を話そうか？"),
+    ("-", "ja:最後まで聞いて。"),
+    ("-", "ja:今日は映画を見に行きたいな。"),
+    ("ja", "ja:続きを聞かせて。"),
+    ("ja", "ja:もう少しゆっくり話して。"),
+    ("-", "ja:なんていうか。"),
+    ("ja", "ja:新しい靴を買ったよ。"),
+    ("-", "ja:ちょっと待ってください。"),
+    ("-", "ja:まだ決めてないよ。"),
+    ("ja", "ja:いいよ、続けて。"),
+    ("zh", "我們繼續講中文吧。"),
+    ("zh", "你有沒有想推薦的電影？"),
+]
+
 shas = {
     "af_heart.bin": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
     "jf_alpha.bin": "56b479360aad9f367aeb8cef908f9201cf48b4555e488c5f4590c9dfcd978bb6",
@@ -85,7 +174,26 @@ ap.add_argument("--voice", choices=("native", "zh", "en", "ja"), default="native
 ap.add_argument(
     "--count", type=int, choices=range(1, len(cases) + 1), default=len(cases)
 )
+select = ap.add_mutually_exclusive_group()
+select.add_argument("--exchange", action="store_true", help="Use the pause and release set.")
+select.add_argument("--conversation", action="store_true", help="Use the colloquial turn-taking set.")
+ap.add_argument(
+    "--unmodified-zhe", action="store_true",
+    help="Keep the traditional 著, pronounced zhù by some G2P versions.",
+)
 args = ap.parse_args()
+if args.exchange:
+    assert len(exchange) == len(cases)
+    # Use neutral zhe in 接著講. Preserve the original input as a harder
+    # pronunciation variant and retain all expected decisions for both.
+    cases = exchange if args.unmodified_zhe else [
+        (language, text.replace("接著講", "接着讲")) for language, text in exchange
+    ]
+elif args.unmodified_zhe:
+    ap.error("--unmodified-zhe requires --exchange")
+elif args.conversation:
+    assert len(conversation) == len(cases)
+    cases = conversation
 if not (0.75 <= args.tempo <= 1.25):
     ap.error("Choose a tempo from 0.75 to 1.25.")
 if args.output.exists() and any(args.output.iterdir()):

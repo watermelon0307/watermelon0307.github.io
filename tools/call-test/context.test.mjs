@@ -96,3 +96,37 @@ for(let i=0;i<100;i++)R.callWindow(rows,question,"natural");
 console.log("✓ 726 exchanges, language change, opt-out, permissions, safety and immutable history.");
 console.log(JSON.stringify({original:bytes(full),compact:bytes(trimmed),messages:trimmed.length,
   meanMs:Math.round((performance.now()-one)*10)/1000}));
+
+// Exercise the same optional conversational hints as the Realtime grant.
+// Neither recent content nor literal quoted speed controls become rules.
+{
+  runInNewContext(read("yw-call-turn.js"),scope);
+  // Concise instructions still reserve controls for actual call events.
+  const fixed=scope.YWTurn.callRules({voice:{provider:"browser"}});
+  for(const token of ["[[stay]]","[[hangup]]","[[sing]]"])assert.ok(fixed.includes(token));
+  assert.match(fixed,/原創/);
+  assert.doesNotMatch(scope.YWTurn.callRules({sing:false}),/\[\[sing\]\]/);
+  const v3=scope.YWTurn.callRules({voice:{provider:"elevenlabs",model:"eleven_v3"}});
+  assert.match(v3,/\[softly\]/);
+  assert.doesNotMatch(fixed,/\[softly\]/);
+  assert.match(v3,/原創/);
+  const hints=app.indexOf("function ywCallRules(");
+  const end=app.indexOf("function ywCallClean(",hints);
+  assert.ok(hints>0&&end>hints);
+  let mode="auto",safety=false;
+  Object.assign(scope,{ywCrOn:()=>safety,ywCrCall:()=>"safety",ywSnapMay:()=>false,
+    YWCall:{policy:()=>({mode,locale:"zh-TW",prompt:""})}});
+  const rules=runInNewContext(app.slice(hints,end)+"\nywCallRules",scope);
+  const transcript=[role("我懂，星期二？"),user("沒錯。"),role("我懂，要去動物園嗎？")];
+  const build=t=>rules({now:()=>new Date()},{id:"role",data:{}},{night:false},{id:"call",transcript},t);
+  assert.match(build("明天。"),/相同開場/);
+  assert.match(build("明天。"),/連著問/);
+  assert.doesNotMatch(build("明天。"),/星期二|沒錯|動物園/);
+  assert.doesNotMatch(build(""),/連著問/);
+  assert.match(build("慢一點。"),/放慢一點/);
+  assert.doesNotMatch(build("「慢一點」怎麼說？"),/放慢一點/);
+  mode="interpret";
+  assert.doesNotMatch(build("慢一點。"),/放慢一點|相同開場|連著問/);
+  mode="auto";safety=true;
+  assert.doesNotMatch(build("慢一點。"),/放慢一點|相同開場|連著問/);
+}

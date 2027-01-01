@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11107-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11108-voice";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -363,7 +363,7 @@ const CHAT_EXTRAS = ["os/stk-plus.js", "os/pinch-view.js", "os/douyin-together.j
 // use the album helper independently without enabling a whole call bundle.
 const CALL_VIEW = ["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-language.js","os/call-sense.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 // Only restore optional call modules and readings that were actually loaded.
-const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-text.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/finder/jyutping.json","os/finder/cmu-en.bin","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
+const CALL_MODELS=["os/call-vad-worker.js","os/call-vad.wasm","os/call-yue.wasm","os/call-lid.wasm","os/call-end.wasm","os/call-text.wasm","os/call-encoder.wasm","os/call-pack.mjs","os/call-pack-worker.mjs","os/call-turn.mjs","os/call-turn-worker.mjs","os/call-diction.mjs","os/finder/jyutping.json","os/finder/cmu-en.bin","os/call-practice.mjs","os/call-take.mjs","vendor/ort/ort.wasm.min.mjs","vendor/ort/ort-wasm-simd-threaded.mjs"];
 const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs",...CALL_VIEW,...CALL_MODELS];
 // Older installations cached the entire studio under the launcher URL.
 // Verify and refresh that URL independently of the optional editor.
@@ -762,16 +762,16 @@ const CALL_COPIES = [
   ["os/call-diction.mjs",16429,"d37de0dad229810388b2a6dd1dcf2f56b38eb901f64e45d39eb3ad59ef2dedfd"],
   ["os/call-turn.mjs",7517,"5f7768335d83661ed6f27b88060a2cf3526c044b8ba5f88ab0a52614cc5490dd"],
   ["os/call-turn-worker.mjs",4221,"6b3d6320ad5380afa6771d61ea47358e761f6ffb9de61ce1f91fbdf1a9f87a5e"],
-  ["os/call-panel.js",85384,"e97074dd4b36d7a88257d9adb815ed8e8f3476200de18571de609309116ef9f8"],
+  ["os/call-panel.js",85419,"07cae4a487f39bae061d73309554ba037a680e2c7f0318b2f9dfc9ae019a2f92"],
   ["os/call-singing.js",28600,"653c15e8f8d6b17027fcd6b3a6fce10ca5b2e134d52fa8e73cf936e25f0a21b8"],
   ["os/call-score.js",21372,"b4db290a369e4db248bf97a44f217273355d86679876a218efdaa57a565ec85c"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",25518,"32cdb49d72003a67cb1b4b18e89dc39f11b7e72becea3fb9913e8095f6fba16a"],
-  ["os/call-rhythm.js",15726,"775ff72d50b5094445d5d164ab5b0de53baa0433d17c71740858d737ef54795a"],
-  ["os/call-sense.js",54220,"595ba94d30998854cf0238ca395e264299da32dc4616131a88f92f3f43def76e"],
-  ["os/call-language.js",49625,"455926d0f67e92aae092c4ecd38801c734c9f8db4b28e4b8356580bf1e3bd9c5"],
+  ["os/call-rhythm.js",20245,"ffe6a2c2f9a16e81e1ead6a59311d21b51fa71afbd5c4586065f5684f6d93b7f"],
+  ["os/call-sense.js",58036,"7345310e407a9ae3c0c92f7b746c75f1939a45dc41d70a99544135b0b0f0415a"],
+  ["os/call-language.js",49774,"b1913a59f5f35f1f5d85efc086b15a138f12d11bafaf42773e207f0fdfc50bc0"],
   ["os/call-stream.js",17334,"a2ecc65c6ff2ba8486a2327043c289197cfb8bc72a44727dc54a0bdb8b27e93d"],
   ["os/call-capture.js",6207,"af610160fd745eb584fe122c50a1adabf5d2e1b8bb35169767b489a66525aad5"],
   ["os/call-vad-worker.js",10492,"32a270f875883e67f0166623fd1276b4f83caabc551efc6e320c1d5d9449224e"],
@@ -780,16 +780,17 @@ const CALL_COPIES = [
   ["os/call-lid.wasm",129626,"30ac4d74d24775f8fe14c916bce2282f903a6d39e7616205a5269b7178b59007"],
   ["os/call-end.wasm",21042,"332fd53b05f03ca622c3aec66d4ffee1db73e0b2bc175802707cd2f286e22281"],
   ["os/call-text.wasm",153863,"03e689ea116aadc1b1d10a74c2cb05402a26a51738ee1f1b7b8938b15a13deff"],
-  ["os/call-pack.mjs",16684,"e121c4d5a072f56d7c60302844f2533a67ccd22ec55b1b11de16a6491d22b0af"],
-  ["os/call-pack-worker.mjs",16559,"0b4637951939cb76182b51ad83526fdd4e0b9923c933ee560e6d670c27810d39"],
+  ["os/call-encoder.wasm",54650,"065ccdc458ec2f1f3c9d0fa1b99225331c985faddbb3c6375bfc1bca08cb3d33"],
+  ["os/call-pack.mjs",16701,"98ad1b593b3b8b564664ad83431cf9b211512d33829b9a181a55b28cc4ff3686"],
+  ["os/call-pack-worker.mjs",19857,"ce14ea4d9fa19461563d1c16ad97349cd06833849d40460c1d2187b071b07e7c"],
   ["vendor/ort/ort.wasm.min.mjs",53725,"c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234"],
   ["vendor/ort/ort-wasm-simd-threaded.mjs",24738,"30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"],
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
-  ["os/call-webrtc.js",68257,"31c8627913a22f7645f369f20e0cc4ae59db83ab17472de8a8b322773fefded2"]
+  ["os/call-webrtc.js",68431,"3d1913af247048b805ebc7d4dca67036bca8f36f2fa3d0ad5d374a9eb1dbcf0b"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11107-recore";
+const STARTUP_VERSION = "2027-01-01-v11108-voice";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -808,15 +809,15 @@ const STARTUP_COPIES = [
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
   ["yw-call-monitor.css",35213,"5e0af636a3fdd5dda9dbcb27c57dff9378a5643adb670765278e1b00c70bc512"],
-  ["yw-call-monitor.js",153784,"6b823110c1ff194e8d5372dfaf645d4e0ba3c7a1d8716084ba99214eef721368"],
-  ["yw-call-turn.js",25752,"4cc4baf6372f9e76ad1bf4e09be22551a576fccf8f37370f61e3f282e284c908"],
+  ["yw-call-monitor.js",160535,"b3ec5a4eb41d3cb9b4e2f17dd2760f6eb53aee9e9e1b13cf895c5d86a8974ba7"],
+  ["yw-call-turn.js",25740,"27594bc29c9ffc47191e7795ecb147f7f21b802f099936b02224a10c3ad583b5"],
   ["yw-say.js",33676,"c045b838bee8ed2e59354658e1f8b52bf516799c298199f2aaac1b82c5db568c"],
   ["yw-call-extras.css",8268,"fab65f5448c6a82fd39adec0fc5cdfa64c3f6129c70ad200f8bd60ac81ab0942"],
   ["yw-call-extras.js",29323,"41c3886e00d0a8cbb7fa46e25455d89571e09543f80ac0aab774cb587f63bce5"],
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",102992,"8ef616d6712f424400252b085c4f3545e94f11c72c83f3592743256f9d7bcd82"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
-  ["yw-stt.js",95600,"8cd8a6d6124cd5f70b24ea7d420c4ae1854c3a423a4df098c2c03dc76296c132"],
+  ["yw-stt.js",98063,"81749ea3453129d26647e62d4c76b1c2817a176c8dfb58053243662dc61131d5"],
   ["yw-voice-api.js",32897,"053972c1a1f249c13eb7d08e5c0156e3e7621575fae3a0f20365ede6aa75710c"],
   ["yw-voice-out.js",61710,"5b8172d566070321f37e9b447cd2579e1992f54fe201e045784f7828001e85d6"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
@@ -912,7 +913,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103583,"5052aac320f1a5b5d114e6c74e050ea8a4d341685896cc9c11577ffa42356e49"];
+const ENTRY_DOCUMENT = ["index.html",103582,"a99b2aa5ad371a585ca94be4fcd4fe1a7b9f8f8b9d70f9f0e5bb4c8dd86f373f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -993,7 +994,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3473001,"e5d2978d513d4e28fdb81484dad98ac3baba0a0f67ea6a0b3559d127ceb110e1"],
+  ["index.app.js",3472671,"b1629d5df5a8f2eb04b6673abab61be076bb54a7a30c67ac4973894dcf42510d"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",415565,"67cb6c504a8ee6d8756e1a114f5854a343ee3908879f6c9f6462ea8a98067067"],
   ["os/Main.dc.html",483418,"e78d6b819239ef4867051b22d351d8dccecce6b10c7a996206625ad7b5ecc072"],
@@ -1205,7 +1206,7 @@ const PATCH_FILES = [
   ["yw-taphone.js",52003,"3a6e630586eaa778943c32809fc9f22c8396f5d2ff6f70728c47fde6662f2da1"],
   ["yw-todo.js",17342,"4dc89d6808c37b0a2afcef64fdac096bb6f2720501d2a694d6d830c03eb14bf4"],
   ["yw-tone.js",17318,"5464907c1a8f26070df5deed9c990d78fe170362453af2938ef858cbdccc89eb"],
-  ["yw-tutorial.js",48467,"1d6b3b57361d76fcd695072b021717d97932e22af5b0cf19d5857a58d3769815"],
+  ["yw-tutorial.js",48491,"dd3af6dd72567862043c9b576efc8d5d01033bd00123c28767b8c630741c7124"],
   ["yw-widgets.js",11502,"fe9a6d56a4a4ff923e148221a4f7556b337a91be62cef72f2409007796b3afdb"],
   ["yw-share.js",8317,"92d37662371043192c210fa7139a22d9a519f9f0dc4b148b413c6354299dc0f1"],
   ["yw-tutorial.css",16366,"ebb6d7b58d89adcb8840151c6e3513cd8ab6b38a8feb67fec4acbf0454583244"],

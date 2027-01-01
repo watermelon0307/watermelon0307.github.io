@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {readFileSync,createReadStream,statSync} from "node:fs";
 import {resolve,basename} from "node:path";
 import {localBrowser} from "../../check/browser-fixture.mjs";
+import {observeBackends} from "./device-call.mjs";
 import {parts} from "../../../os/call-pack.mjs";
 const folder=resolve(process.argv[2]||"pack");
 const files=parts.map(p=>resolve(folder,basename(p.source)));
@@ -27,7 +28,7 @@ const {base,browser,context,page,srv}=await localBrowser(undefined,[],{
       res.writeHead(200,{"content-type":"application/octet-stream","content-length":parts[id].size});
       createReadStream(files[id]).pipe(res);return true;
     }
-    if(path.includes("call-pack")||path.startsWith("vendor/ort/"))requests.push(path);
+    if(path.includes("call-encoder")||path.includes("call-pack")||path.startsWith("vendor/ort/"))requests.push(path);
     return false;
   }
 });
@@ -57,6 +58,7 @@ try{
   console.log("loaded",requests.join(" "));
   const next=await context.newPage();
   await next.goto(base+"/probe");
+  await observeBackends(next);
   await next.evaluate(async()=>window.fixture=new Int16Array(await(await fetch("/signal",{cache:"no-store"})).arrayBuffer()));
   await page.close();
   blind=true;
@@ -77,6 +79,10 @@ try{
     }
   });
   assert.deepEqual(result,{network:false,lang:"yue",caption:true});
+  const engines=await next.evaluate(()=>window.backends);
+  assert.ok(engines.length&&engines.every(k=>k==="simd"||k==="dot"),JSON.stringify(engines));
+  assert.ok(requests.includes("os/call-encoder.wasm"));
   assert.deepEqual(errors,[]);
+  console.log("offline engines",engines);
   console.log("PASS cold offline module worker, local Cantonese ASR and cache removal.");
 }finally{await context.close();await browser.close();srv.close();}

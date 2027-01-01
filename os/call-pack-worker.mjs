@@ -190,9 +190,10 @@ const speechFiles={cacheName:speechCache,parts:speechParts,key:speechKey};
 // Resume at most twice in this install worker. Cache reads, model
 // warmups and active calls have no resume callback or network fallback.
 // Partial, unverified bytes never reach Cache Storage or the decoder.
-export async function checked(response,part,notify,resume){
+export async function checked(response,part,notify,resume,destination){
   if(!response?.ok||!response.body)throw Error("pack-fetch");
-  const bytes=new Uint8Array(part.size);
+  const bytes=destination??new Uint8Array(part.size);
+  if(!(bytes instanceof Uint8Array)||bytes.byteLength!==part.size)throw Error("pack-hash");
   let n=0;
   for(let attempt=0;;attempt++){
     const start=n,reader=response.body.getReader();
@@ -290,10 +291,71 @@ export async function createSoundModel(ort,model){
   };
 }
 
+// Only the graph verified by tools/call-vad/sense/layout.py may use this ABI.
+const encoderFile={
+  size:54650,sha:"065ccdc458ec2f1f3c9d0fa1b99225331c985faddbb3c6375bfc1bca08cb3d33",
+  model:"c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+};
+
+export async function stageEncoder(response,part) {
+  if(part.sha!==encoderFile.model)throw Error("pack-layout");
+  const binary=await checked(response,encoderFile);
+  const baseline=await WebAssembly.compile(binary);
+  const [dot]=WebAssembly.Module.customSections(baseline,"warmth.dot");
+  const accelerated=!!dot&&WebAssembly.validate(dot);
+  const compiled=accelerated?await WebAssembly.compile(dot).catch(()=>baseline):baseline;
+  const {exports:e}=await WebAssembly.instantiate(compiled);
+  if(e.bytes()!==part.size||e.check()!==1)throw Error("pack-layout");
+  // Pack in place only after verification and the original cache write.
+  const target=new Uint8Array(e.memory.buffer,e.model(),part.size);
+  return async (source,progress,resume)=>{
+    const bytes=await checked(source,part,progress,resume,target);
+    return {bytes,prepare(words){
+      const normal=vectors(bytes),tokens=dictionary(words);
+      if(e.init()!==1)throw Error("pack-layout");
+      const run=async(pcm,lang=0,personal=false)=>{
+        if(![0,3,4,7,11,12].includes(lang))throw Error("pack-language");
+        const bank=features(pcm,normal),length=bank.length/norm;
+        try{
+          new Float32Array(e.memory.buffer,e.input(),bank.length).set(bank);
+          const ptr=e.run(length,lang);
+          if(!ptr)throw Error("pack-input");
+          const dims=[1,length+4,tokens.length];
+          const data=new Float32Array(e.memory.buffer,ptr,dims[1]*dims[2]);
+          return decode({dims,data},tokens,personal);
+        }finally{
+          bank.fill(0);
+          e.clear();
+        }
+      };
+      run.engine=compiled===baseline?"simd":"dot";
+      return run;
+    }};
+  };
+}
+
+async function optionalEncoder(part) {
+  if(part?.sha!==encoderFile.model)return null;
+  const controller=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),1800);
+  try{
+    const response=await fetch(new URL("./call-encoder.wasm",import.meta.url),{
+      mode:"same-origin",credentials:"omit",redirect:"error",
+      referrerPolicy:"no-referrer",signal:controller.signal
+    });
+    return await stageEncoder(response,part);
+  }catch{
+    // An older offline shell, missing SIMD or a stale optional asset
+    // must leave the original verified runtime available.
+    return null;
+  }finally{clearTimeout(deadline);}
+}
+
 async function boot(install,parallel,turn,wide,sound){
   const {cacheName,key,parts}=sound?soundFiles:wide?wideFiles:turn?turnFiles:speechFiles;
   const cache=await caches.open(cacheName);
   const files={};
+  let staging=turn||wide||sound?null:optionalEncoder(parts[2]),encoder=null;
   let seen=0,last=0;
   for(const part of parts){
     let response,download;
@@ -317,13 +379,27 @@ async function boot(install,parallel,turn,wide,sound){
       }
     }else response=await cache.match(key(part.name));
     if(!response&&!install)throw Error("pack-missing");
-    const bytes=await checked(response,part,install?n=>{
+    const progress=install?n=>{
       const done=seen+n;
       if(done-last>=1024*1024||n===part.size){postMessage({progress:done});last=done;}
-    }:null,download);
+    }:null;
+    if(staging&&part.name==="model"){
+      const fill=await staging;
+      staging=null;
+      if(fill)encoder=await fill(response,progress,download);
+    }
+    const bytes=encoder?.bytes??await checked(response,part,progress,download);
     if(install)await cache.put(key(part.name),new Response(bytes));
     seen+=part.size;
     files[part.name]=bytes;
+  }
+  if(encoder){
+    try{return encoder.prepare(new TextDecoder().decode(files.tokens));}
+    catch{
+      // Packing mutates memory. Reopen the original before admitting audio.
+      encoder=null;files.model=null;
+      files.model=await checked(await cache.match(key("model")),parts[2]);
+    }
   }
   // A single WASM thread works without cross-origin isolation. Both JS
   // modules are locally hosted. No CDN script or third-party frame runs.
@@ -391,7 +467,7 @@ if(typeof DedicatedWorkerGlobalScope!=="undefined"&&globalThis instanceof Dedica
           const budget=sound?300:wide?720:turn?1300:1450;
           slow=(await sample())>budget&&(await sample())>budget;
         }
-        postMessage({ready:true,slow});
+        postMessage({ready:true,slow,engine:fn.engine||"ort"});
       }).catch(e=>{
         if(e.message==="pack-parallel")postMessage({retrySerial:true});
         else error(e,install);

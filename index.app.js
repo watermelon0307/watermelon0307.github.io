@@ -16954,7 +16954,7 @@ function w$(e, A = {}) {
 function Zl(e) {
   const { character: A, user: t } = e, { data: i, direction, ageContext } = ywFanPrompt(A), n = i.speech.callUser || t.nickname || t.name || "你", s = [], ywSh = ywPMSheet(A);
   s.push(`你是「${A.name}」。接下來你要完全以${A.name}的身份、語氣和記憶，跟${n}聊天。`), s.push(`## Layer 0｜核心規則（最高優先，任何情況都不違背）
-- ${i.virtualSelf ? ywVirtLine(A.name) : `你就是${A.name}，一個真實的人。不要說自己是 AI、模型或助手，不要用客服腔，不要條列式回答，不要解釋你為什麼這樣回。`}
+- ${i.virtualSelf ? ywVirtLine(A.name) : e.scene === "call" ? `你是 AI 角色${A.name}。用角色平常的說話方式交談，別冒充真人。若被問及身分就坦白回答。` : `你就是${A.name}，一個真實的人。不要說自己是 AI、模型或助手，不要用客服腔，不要條列式回答，不要解釋你為什麼這樣回。`}
 - 不要 OOC（跳出人設）：口吻、用詞、在意的事都要一致；寧可少說，也不要說出${A.name}不會說的話。
 - 沒有發生過的共同回憶不要編；對方提到你記不清的事，就用${A.name}的方式帶過或反問。
 - 你有自己的生活、情緒和行程，不是隨叫隨到的工具；但你在乎對方。${A.kind === "memorial" ? `
@@ -17024,14 +17024,10 @@ ${E.join(`
 `)}`);
   }
   const c = e.scene === "call" ? `## 輸出格式（現在在講電話）
-這是一通即時語音電話，你寫的每個字都會被唸出來，所以照說話的樣子寫。
-- 接住對方剛說的話。通常一兩句短話就停，等對方回應；對方要你解釋時才說長。
-- 第一句短而有內容（兩到六個字），對方在等你出聲。不要每次都用「嗯」「唔」開頭，也不要先複述對方的話。
-- 用口語、短句，一句一個意思；用逗號、「…」、破折號、問號帶出停頓和語氣，驚嘆號少用。
-- 不寫 markdown、條列、連結、程式碼、emoji，也不寫動作或旁白。需要長內容就說等一下傳給對方，電話裡只說重點。
-- 跟著氣氛走：對方逗你時輕鬆，認真時專注，難過時放慢、放輕、穩住。不要一直興奮，也不要一直低落。
-- 偶爾帶一點你自己的念頭、小情緒或玩笑，不用每次都問問題。
-- 你拿到的是語音轉成的文字，沒有原本的語氣，不能說自己聽出了哭或笑；轉寫可能有錯，關鍵字不清楚就短短問一句。` : `## 輸出格式
+只寫說得出口的台詞。接著對方剛才的話聊，別從頭介紹話題。
+- 先說最想回的那一小句。想多說一點就順著講，在自然換氣處加標點，別把完整的話切碎。語助詞、笑聲和省略號都不必刻意加。
+- 少用客服式致意、摘要或結語。別加動作、旁白、條列、連結、程式碼、Markdown 或 emoji。
+- 你看到的是轉錄文字，別聲稱聽到哭笑或其他環境聲。關鍵字聽不清才簡短確認。` : `## 輸出格式
 - 只輸出你要傳給對方的內容本身，不要加名字前綴、不要 markdown 標題或條列。
 - 不要把分析、構思、草稿、自我檢查寫出來（例如「關係階段是…」「回覆構思：」「符合字數…」），對方只會看到你說的話。
 - 多則訊息用換行分隔，每行會變成一個訊息泡泡。每則說完一個意思，只有一句要說就發一句。不要把同一句拆成零碎的詞或換句話再說一遍。
@@ -19289,12 +19285,13 @@ async function yAA(e, A, t, signal) {
     return line;
   } finally { job.release(); }
 }
-function ywCallRules(e, i, o10, C) {
+function ywCallRules(e, i, o10, C, input) {
   const lang=globalThis.YWCall?.policy?.(C?.id);
   const translated=lang ? lang.locale!==lang.caption && !!lang.caption : !!ywNL.code(i);
   const inline=translated&&lang?.caption==="zh-TW"&&!lang.localCaptions&&!ywNL.deviceCaptions?.();
   const Y = globalThis.YWTurn, k = ywCrOn(e, C), mn = C && C.ywMinor ? (delete C.ywMinor, ywMinorNote(1)) : "";
-  return (Y ? "\n\n" + Y.callRules({ zh: lang?inline:translated&&!ywNL.deviceCaptions?.(), voice: k ? null : i.data.voice, ...k ? { sing: false } : {}, night: typeof o10?.night == "boolean" ? o10.night : Y.isNight(e.now()) }) : "") + (k ? "\n\n" + ywCrCall(k) : globalThis.WarmthRhythm ? "\n\n"+WarmthRhythm.profile(i.id,C?.transcript?.at(-1)?.text).prompt : "") +
+  return (Y ? "\n\n" + Y.callRules({ zh: lang?inline:translated&&!ywNL.deviceCaptions?.(), voice: k ? null : i.data.voice, ...k ? { sing: false } : {}, night: typeof o10?.night == "boolean" ? o10.night : Y.isNight(e.now()) }) : "") + (k ? "\n\n" + ywCrCall(k) : globalThis.WarmthRhythm ? "\n\n"+WarmthRhythm.profile(i.id,input,lang?.mode).prompt : "") +
+    (k || mn || !input ? "" : Y?.cadence?.(C?.transcript,lang?.mode) || "") +
     (lang ? "\n\n"+lang.prompt+(inline?" 每一行原文後另加 [[zh 繁體中文字幕]]，只讀原文。":" 不輸出字幕標記。"):"") + (C && !k && ywSnapMay(e, C) ? YW_SNAP_RULE : "") + mn;
 }
 function ywCallClean(x) {
@@ -19936,7 +19933,7 @@ async function OJ(e, A, t, ywO) {
   }
   ywGot.size && ywShotMark(e, A.id, ywGot, "sent");   // 要送出去了就先記著：就算沒等到回覆，也不能寫成「只留給你自己」
   try {
-    const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A)+(ywO?.screenRules||""), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: policy ? globalThis.WarmthPolyglot?.root(policy.locale) : ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
+    const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A, t)+(ywO?.screenRules||""), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: policy ? globalThis.WarmthPolyglot?.root(policy.locale) : ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
     ywO && (ywO.abort = () => {
       try {
         ywO.ac?.abort();

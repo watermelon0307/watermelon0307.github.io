@@ -184,7 +184,7 @@ const jyutping='os/finder/jyutping.json';
 const englishDict='os/finder/cmu-en.bin';
 const callAssets=[jyutping,englishDict,
   'os/call-take.mjs', 'os/call-practice.mjs', 'os/call-diction.mjs', 'os/call-turn.mjs', 'os/call-turn-worker.mjs',
-  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-lid.wasm', 'os/call-end.wasm', 'os/call-text.wasm', 'os/call-pack.mjs', 'os/call-pack-worker.mjs', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
+  'os/call-panel.js', 'os/call-singing.js', 'os/call-score.js', 'os/call-study.mjs', 'os/call-review.mjs', 'os/call-study.css', 'os/call-panel.css', 'os/call-rhythm.js', 'os/call-sense.js', 'os/call-language.js', 'os/call-stream.js', 'os/call-capture.js', 'os/call-vad-worker.js', 'os/call-vad.wasm', 'os/call-yue.wasm', 'os/call-lid.wasm', 'os/call-end.wasm', 'os/call-text.wasm', 'os/call-encoder.wasm', 'os/call-pack.mjs', 'os/call-pack-worker.mjs', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'os/call-screen.mjs', 'os/call-notes.mjs', 'os/call-scribe.js', 'os/call-webrtc.js',
 ];
 const startup=[
   'os/char-plus.js', 'os/mcp-chat.js', 'os/shop-chat.js', 'os/snoop-chat.js',
@@ -315,7 +315,7 @@ const ort=new Map([
   ['vendor/ort/ort-wasm-simd-threaded.mjs','30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3']
 ]);
 const callCopies=[];
-let callBytes=0,loaderBytes=0;
+let callBytes=0,loaderBytes=0,encoderBytes=0;
 for (const path of callAssets) {
   if(path!==jyutping&&path!==englishDict&&!ort.has(path))assert.match(path,/^os\/call-[a-z-]+\.(?:m?js|css|wasm)$/);
   const data=await readFile(new URL(path,root));
@@ -335,6 +335,15 @@ for (const path of callAssets) {
     const detector=await readFile(new URL("os/call-sense.js",root),"utf8");
     assert.ok(detector.includes("data.byteLength!=="+data.length));
     assert.ok(detector.includes(createHash("sha256").update(data).digest("hex")));
+  }else if(path==='os/call-encoder.wasm'){
+    // Opt-in pack runtime only. One module, including both execution paths.
+    assert.equal(encoderBytes,0);
+    assert.ok(data.length<=56*1024,"Unexpected device encoder size");
+    encoderBytes=data.length;
+    const decoder=await readFile(new URL("os/call-pack-worker.mjs",root),"utf8");
+    const digest=createHash("sha256").update(data).digest("hex");
+    assert.ok(decoder.includes('size:'+data.length+',sha:"'+digest+'"'));
+    assert.equal(WebAssembly.Module.customSections(new WebAssembly.Module(data),"warmth.dot").length,1);
   }else if(ort.has(path)) loaderBytes+=data.length;
   else callBytes+=data.length;
   const hash=createHash('sha256').update(data).digest('hex');
@@ -344,7 +353,7 @@ for (const path of callAssets) {
 // One shared budget for optional call features and all five detectors.
 // Previously 1220 KiB of code and up to 192 KiB of text detector separately.
 assert(loaderBytes<=77*1024,'Unexpected size of pinned optional ASR loaders');
-assert(callBytes<=1400*1024 && callCopies.length<=33,`Call module budget exceeded (${callBytes} bytes, ${callCopies.length} files)`);
+assert(encoderBytes>0 && callBytes<=1400*1024 && callCopies.length<=34,`Call module budget exceeded (${callBytes} bytes, ${callCopies.length} files)`);
 const callHeader='const CALL_COPIES = [\n',callFooter=']; // call copies';
 assert.equal(coreStamped.split(callHeader).length,2);
 assert.equal(coreStamped.split(callFooter).length,2);
@@ -680,5 +689,5 @@ if(entryHtml!==document){
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+(total+wallSize+portraitSize)+' bytes');
-console.log((callCopies.length-2)+' optional call modules, '+callBytes+' bytes plus '+loaderBytes+' bytes of optional ORT loaders and the on-demand English and Jyutping tables');
+console.log((callCopies.length-2)+' optional call modules, '+callBytes+' bytes plus '+loaderBytes+' bytes of optional ORT loaders, '+encoderBytes+' bytes of device encoder and the on-demand English and Jyutping tables');
 console.log(rows.length+' startup files, '+size+' bytes, '+version);

@@ -4,6 +4,22 @@ import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {join} from "node:path";
 
+// Tests may assert the backend without exposing a runtime flag to the app.
+export async function observeBackends(page){
+  await page.evaluate(()=>{
+    window.backends=[];
+    window.Worker=class extends Worker {
+      constructor(url,opts){
+        super(url,opts);
+        if(String(url).endsWith("/os/call-pack-worker.mjs"))
+          this.addEventListener("message",({data})=>{
+            if(data.ready)backends.push(data.engine);
+          });
+      }
+    };
+  });
+}
+
 export async function installFromPanel(page,base) {
   const shot=async name=>{
     if(!process.env.CALL_SHOTS)return;

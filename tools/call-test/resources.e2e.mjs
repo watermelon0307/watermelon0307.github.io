@@ -169,7 +169,14 @@ try {
   });
   assert.deepEqual(timing,{first:[1,0,1,1],cancelled:1,spoken:[1,1,2,2],endReference:true,clean:true});
   console.log('✓ Send to playback, speech end to playback, interruptions and duplicate starts',timing);
+  await page.addScriptTag({path:script('os/call-rhythm.js')});
   const waves = await page.evaluate(async () => {
+    const R=WarmthRhythm, rests=[];
+    window.WarmthRhythm={...R,gap(...args) {
+      const gap=R.gap(...args);
+      rests.push({elapsed:Math.round(args[1]),gap});
+      return gap;
+    }};
     const C=YWCall, a=probe, call=document.querySelector('.call');
     const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
     const until=async fn=>{
@@ -187,7 +194,8 @@ try {
       constructor(){contexts++;}
       decodeAudioData(_,ok){
         decoded++;
-        const buffer={sampleRate:1000,getChannelData:()=>new Float32Array(1000).fill(0.05)};
+        // A 320 ms quiet tail, including a possibly partial final bin.
+        const buffer={sampleRate:1000,getChannelData:()=>new Float32Array(1000).fill(0.05,0,680)};
         pending.push(()=>ok(buffer));
       }
     };
@@ -221,11 +229,15 @@ try {
     await tick();
     delete call.getClientRects;
     window.OfflineAudioContext=null;
-    return {hidden,visible,reflows,next,contexts,requests:a.requests.length-before,live:a.live.size};
+    delete window.WarmthRhythm;
+    return {hidden,visible,reflows,next,contexts,requests:a.requests.length-before,live:a.live.size,rests};
   });
   console.log('Call waveform work',waves);
   assert.equal(waves.hidden,0);
   assert.equal(waves.visible,1);
+  assert.equal(waves.rests.length,1);
+  assert.ok(waves.rests[0].elapsed>=260);
+  assert.equal(waves.rests[0].gap,0);
   assert.equal(waves.next,2);
   assert.equal(waves.contexts,2);
   assert.ok(waves.reflows<=1);

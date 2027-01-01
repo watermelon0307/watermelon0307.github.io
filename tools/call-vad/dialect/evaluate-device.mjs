@@ -1,11 +1,11 @@
-// Optional, not a CI download. A real module worker, ONNX Runtime Web,
+// Optional, not a CI download. A real module worker, device encoder or ORT,
 // Validated pack bytes. FLEURS, ASCEND or scripted dialogue. Loopback only.
 import assert from "node:assert/strict";
 import {readFileSync,createReadStream,statSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {resolve,basename} from "node:path";
 import {localBrowser} from "../../check/browser-fixture.mjs";
-import {exercisePCM,installFromPanel} from "./device-call.mjs";
+import {exercisePCM,installFromPanel,observeBackends} from "./device-call.mjs";
 import {parts as speechFiles,turnFiles,soundFiles} from "../../../os/call-pack.mjs";
 const turn=process.env.DEVICE_TURN==="1";
 const sound=process.env.DEVICE_SOUND==="1";
@@ -56,12 +56,24 @@ const mic=!!dialogue||process.env.DEVICE_CALL==="1";
 if(turn||sound)assert.ok(mic,"Use DEVICE_CALL=1 or DIALOGUE=1");
 const isolated=process.env.DEVICE_ISOLATED==="1";
 const compare=!mic&&process.env.DEVICE_COMPARE==="1";
+const corrupt=process.env.DEVICE_FALLBACK==="corrupt";
+const fallback=corrupt||process.env.DEVICE_FALLBACK==="1";
 const {base,browser,context,page,srv}=await localBrowser(undefined,["--autoplay-policy=no-user-gesture-required"],{
   firefoxLoopback:process.env.ASR_FIREFOX==="1",persistentWebKit:true,
   serve(req,res,path,type){
     if(isolated){
       res.setHeader("Cross-Origin-Opener-Policy","same-origin");
       res.setHeader("Cross-Origin-Embedder-Policy","require-corp");
+    }
+    if(fallback&&path==="os/call-encoder.wasm"){
+      // Simulate an old offline shell without changing any user setting
+      // or any byte of the authenticated pack.
+      if(corrupt){
+        const b=readFileSync(path);
+        b[b.length-1]^=1;
+        res.writeHead(200,{"content-type":"application/wasm"}).end(b);
+      }else res.writeHead(404).end();
+      return true;
     }
     if(bench&&path.startsWith("test/"))return bench.serve(req,res,path);
     if(path==="api/stt"&&req.method==="GET"){
@@ -144,6 +156,7 @@ try{
   page.on("pageerror",e=>{errors.push(e.message);console.log("page error",e.message.slice(0,120));});
   page.on('console',m=>{if(m.type()==="error")console.log(m.text().slice(0,120));});
   await page.goto(base+"/probe");
+  await observeBackends(page);
   if(isolated||compare){
     const info=await page.evaluate(async()=>{
       const {threads}=await import("./os/call-pack.mjs");
@@ -244,6 +257,10 @@ try{
     return !await p.installed();
   },id),true);
   assert.deepEqual(errors,[]);
+  const backends=await page.evaluate(()=>window.backends);
+  console.log("speech engines",backends);
+  if(fallback)assert.ok(backends.length>0&&backends.every(x=>x==="ort"));
+  if(process.env.DEVICE_ENGINE)assert.ok(backends.includes(process.env.DEVICE_ENGINE));
   console.log("PASS install, local inference, abort and removal.",JSON.stringify(stats));
 }finally{
   try{await bench?.close();}

@@ -117,7 +117,8 @@
     label(v.music.lastChild,paused?"已暫停":s.song?.st==="play"?"調音":"唱歌");
     const wait=s.paused||s.waiting&&s.phase==="idle"&&s.status!=="hearing";
     v.resume.hidden=!wait;
-    const status=s.paused?"等待指示":s.phase==="sing" ?
+    v.resume.disabled=s.turnPending;
+    const status=wait&&s.turnPending?"正在聆聽":s.paused?"等待指示":s.phase==="sing" ?
       (s.song?.needTap?"等待播放":s.song?.duck?"正在聆聽":s.song?.st==="play"?(s.song.mode==="hum"?"本機哼唱":"正在演唱"):"準備演唱") :
       s.fallback||states[s.status]||(s.micOn?"正在聆聽":"麥克風已關閉");
     label(v.state,status+(get().scribeMode==="active"?" · 付費辨識詞":""));
@@ -130,8 +131,9 @@
     const node=panel;
     stopSolo();
     clearInterval(view?.meter);
-    view?.pack?.ctrl?.abort();view?.turn?.ctrl?.abort();view?.wide?.ctrl?.abort();view?.sound?.ctrl?.abort();
-    view?.languageBack?.(false);view?.study?.();view?.picker?.();view?.notes?.();view?.take?.();view?.diction?.();
+    for(const k of ["pack","turn","wide","sound"])view?.[k]?.ctrl?.abort();
+    view?.languageBack?.(false);
+    for(const k of ["study","picker","notes","take","diction"])view?.[k]?.();
     if (view?.watch) navigator.mediaDevices?.removeEventListener?.("devicechange",view.watch);
     panel=null;view=null;
     node.close?.();node.remove();
@@ -354,8 +356,7 @@
     return '<button type="button" class="wcp-row wcp-locale" data-locale="'+key+'" data-title="'+heading+'">'+
       lead(heading,hint)+'<span>'+esc(value)+icon("next",17)+'</span></button>';
   }
-  // One list, on demand. Keep the parent sheet (including pending settings)
-  // mounted and restore its focus/scroll when a locale is picked or cancelled.
+  // Keep unsaved edits and focus when switching back from the language list.
   function languages(trigger){
     const v=view,root=panel,l=L(),key=trigger.dataset.locale;
     const value=v.p[key],listen=key==="listen",body=root.querySelector(".wcp-body");
@@ -476,7 +477,8 @@
   function voicePage() {
     if (!view.charId) return block(stack("先為一位角色開啟通話。"));
     const d=view.dna,r=R();
-    return rolePicker()+block(choose("style","說話方式",r.styles,d.style)+choose("length","回覆長度",r.lengths,d.length))+
+    return rolePicker()+(view.tryPace?button("pace","用裝置試聽節奏","wave"):"")+
+      block(choose("style","說話方式",r.styles,d.style)+choose("length","回覆長度",r.lengths,d.length))+
       block(slider("speed","自然語速",d.speed,.75,1.35,.05)+slider("pitch","語調起伏",d.pitch)+
         slider("pause","自然停頓",d.pause)+slider("emotion","語氣表現",d.emotion)+slider("filler","口語助詞",d.filler))+
       title("專屬發音")+block(stack('<textarea aria-label="專屬發音" maxlength="800" data-pref="words" rows="3" placeholder="餘溫 = 余溫">'+esc(d.words)+'</textarea><small>每行一詞，最多 12 項。用等號指定念法，保留原文字幕。</small>'))+
@@ -505,8 +507,7 @@
       block(choose("previous","上一輪語言",L().catalogue,v.previous)+
         seg("activity","目前狀態",{idle:"正在聆聽",talking:"AI 說話中",active:"仍在發言"},v.activity));
   }
-  // Simulate turn boundaries without mutating the live call, learning
-  // rhythm, saving the samples or passing them to any external provider.
+  // Preview only. No live call, learning, storage or network.
   function previewTurn() {
     const {p,sample,previous,activity,speedMode,dna,trial}=view;
     const router=new (L().Router)(role(),p);
@@ -1234,6 +1235,7 @@
     say("");
     if(d.locale)return languages(b);
     if(d.audition)return audition(d.audition);
+    if(d.action==="pace")return view.tryPace?.(b,role(),view,say);
     if(d.side) {
       if(view.solo?.switchMix(d.side))chooseMix(d.side);
       return;
@@ -1300,7 +1302,7 @@
     const roles=inCall?[{id:charId,name:get()?.viewNode?.querySelector(".top>h2")?.textContent||"通話角色"}]:options.roles||[];
     if (!charId) charId=roles[0]?.id||"";
     focus=document.activeElement;
-    view={tab:Object.hasOwn(tabs,tab)?tab:"call",charId,inCall,id:state?.id,p,roles,onSave:options.onSave,
+    view={tab:Object.hasOwn(tabs,tab)?tab:"call",charId,inCall,id:state?.id,p,roles,onSave:options.onSave,tryPace:options.tryPace,
       speedMode:R().mode(),engine:R().engine(),previous:get()?.perception?.primary_language||"zh-TW",sample:cases[3][1],activity:"idle",
       voices:new Map(),dirty:new Set(),dna:R().dna(charId),topic:options.topic||"",realtime:!!options.realtime,scribe:!!options.scribe,
       songs:new Map(),licenses:new Map(),writer:"generate",lyricRights:false,lyrics:""};

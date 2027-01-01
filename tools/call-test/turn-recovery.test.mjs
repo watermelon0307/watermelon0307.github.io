@@ -23,6 +23,7 @@ const scope={
   localStorage:{getItem(){return null}},
 };
 scope.window=scope;
+runInNewContext(readFileSync(new URL("../../yw-call-turn.js",import.meta.url),"utf8"),scope);
 for(const name of ["language","rhythm","sense","stream","webrtc"]) {
   runInNewContext(readFileSync(new URL("../../os/call-"+name+".js",import.meta.url),"utf8"),scope);
 }
@@ -125,6 +126,18 @@ for(const local of [false,true]){
   assert.equal(c.inputs.size,0);
   f.close();
 }
+// A turn cue must reach the response itself. Keep raw input in the
+// conversation, never in a system message or a later response.
+for(const [line,needle] of [["我今天真的超累。","具體細節"],["我講錯了。","更正的地方"],["可以講慢一點嗎？","放慢一點"]]){
+  const f=fixture();
+  f.say("current",line);
+  tick(850);
+  const output=f.packets.find(p=>p.type==="response.create")?.response?.instructions;
+  assert.ok(output?.includes(needle),line);
+  assert.ok(!output.includes(line));
+  assert.ok(output.includes("未成年")&&output.includes("AI"));
+  f.close();
+}
 const question="今天要去哪裡？";
 for(const reversed of [false,true]) {
   const f=fixture();
@@ -210,5 +223,26 @@ for(const text of [question,"我今天想去……","我還沒說完","我在想
     if(text===question)assert.deepEqual(f.lines,[["user",question]]);
     f.close();
   }
+}
+{
+  const note=scope.YWTurn.cadence;
+  const yes=text=>({who:"char",text});
+  const rows=[yes("嗯，什麼時候？"),{who:"user",text:"明天。"},yes("嗯，真的要去車站嗎？")];
+  assert.match(note(rows),/相同開場/);
+  assert.match(note(rows),/連著問/);
+  assert.doesNotMatch(note(rows),/車站|明天/);
+  assert.equal(note(rows.slice(-2)),"");
+  assert.equal(note(rows,"interpret"),"");
+  assert.equal(note(rows.map(r=>({...r,who:"user"}))),"");
+  assert.equal(note(rows.map(r=>({...r,partial:true}))),"");
+  assert.equal(note([yes("Really?"),yes("Nice.")]),"");
+  assert.match(note([yes("I see, what time?"),yes("I see, on the train.")]),/相同開場/);
+  const f=fixture();
+  f.c.recent=rows;
+  f.c.grant(false,false,"接下來呢？");
+  const prompt=f.packets.at(-1).response.instructions;
+  assert.match(prompt,/連著問/);
+  assert.doesNotMatch(prompt,/車站|明天/);
+  f.close();
 }
 console.log("✓ Recover exactly one interrupted question after brief noise. Respect opt-out, stale and reordered turns.");

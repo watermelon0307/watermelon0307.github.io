@@ -655,13 +655,16 @@
     "eleven_turbo_v2_5":"en ja zh de hi fr ko pt it es id nl tr fil pl sv bg ro ar cs el fi hr ms sk da ta uk ru hu nb vi",
     "eleven_flash_v2_5":"en ja zh de hi fr ko pt it es id nl tr fil pl sv bg ro ar cs el fi hr ms sk da ta uk ru hu nb vi"
   };
-  function deviceVoice(id,preferred,voices) {
+  function deviceVoice(id,preferred,voices,who) {
     const lang=locale(id);
     if (!voices || !lang) return null;
     // Avoid zh-HK -> Mandarin or Taiwanese -> Mandarin by accident.
     const exact=voices.filter(v=>locale(v.lang)===lang);
     const nearby=exact.length?exact:voices.filter(v=>root(locale(v.lang))===root(lang));
-    return nearby.find(v=>preferred&&v.name===preferred)||nearby[0]||null;
+    const local=nearby.filter(v=>v.localService);
+    const pool=local.length?local:nearby;
+    return nearby.find(v=>preferred&&v.name===preferred)||
+      window.YWSay?.pick?.(pool,browser(lang),{who})||pool[0]||null;
   }
   function compatibility(id,v={},voices) {
     const localeId=locale(id),iso=root(localeId),model=v.model||v.modelId;

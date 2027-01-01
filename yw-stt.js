@@ -512,6 +512,38 @@
   // 辨識結果要不要丟掉：只有標點、聲音事件標記、太短的雜字、沒有人說話時常見的「幻聽字幕」
   var GHOST = /(字幕|訂閱|订阅|點贊|点赞|按讚|謝謝觀看|谢谢观看|謝謝收看|谢谢收看|感謝收看|請不吝|请不吝|明鏡與點點|Amara\.org|thanks? (you )?for watching|subtitles? by)/i;
   var ONE_OK = /^[嗯好對不是喔哦欸誒啊嘿哈有沒要行可嗨喂噢唉停噓等]$/;   // 一個字也算數的話（「停」「噓」：叫 TA 別唱、別說）
+  // A single emitting CTC frame can be nearly tied between two
+  // characters. Use that evidence only to give the caller more time.
+  // No choice can unpause, speak, invoke a tool or change the transcript.
+  function pauseHint(result) {
+    const sense=window.WarmthVoiceSense;
+    if(!sense||result.nonverbal||!result.localModel||!/^zh\b/.test(result.language)||
+       !(result.languageConfidence>=.75)||!Array.isArray(result.choices))return;
+    const clean=t=>t.trim().replace(/[。.!！]+$/u,"");
+    const raw=clean(result.text);
+    // Exclude quotations, questions, other speakers and embedded requests.
+    if(!/^\p{sc=Han}{4,14}$/u.test(raw))return;
+    const request=/^(?:你|[請请]你?)?(?:先[別别不]|不要|等我|[別别]急|我[還还都])/u.test(raw);
+    const thinking=/^(?:[你嗯啊欸])?.?我想(?:一下下?|一想|想)[啊喔哦]?$/u.test(raw);
+    if(!request&&!thinking||sense.decide(raw).kind!=="complete")return;
+    let hint;
+    for(const option of result.choices) {
+      const alt=clean(option);
+      if(alt.length!==raw.length||alt.at(-1)!==raw.at(-1)||
+         alt[0]!==raw[0]||!/^\p{sc=Han}+$/u.test(alt))continue;
+      let different=0;
+      for(let i=0;i<raw.length;i++)different+=raw[i]!==alt[i];
+      if(different!==1)continue;
+      const kind=sense.decide(alt).kind;
+      if(kind==="resume"||kind==="cancel")return;
+      if((kind==="stop"&&request&&alt[1]===raw[1]&&alt[2]===raw[2])||
+         (kind==="thinking"&&thinking)) {
+        if(hint&&hint!==kind)return;
+        hint=kind;
+      }
+    }
+    return hint;
+  }
   function cleanFinal(t, voicedMs, sense) {
     t = String(t || '').replace(/[（(\[【][^）)\]】]{0,14}[）)\]】]/g, '').replace(/\s+/g, ' ').trim();
     var core = t.replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”]/g, '');
@@ -743,6 +775,7 @@
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
     var pack=opts.pack===true, device=null, utterance=0, previewAfter=0, shortChunks=false;
     var probe=null, probeAfter=0;
+    const pauseReview=n=>call&&opts.sense?.prefs?.semantic&&n<=3200*16 ? pauseHint : undefined;
     var schedule = call && opts.sense ? callJobs(signal, function (code, error) {
       fail(code, error ? rawOf(error) : '');
     },pack) : null;
@@ -777,13 +810,19 @@
     // lull, without merging the turn, sending text or permitting a reply.
     // Resumed speech invalidates it. A brief utterance has at most one
     // extra job and never submits two copies to a remote provider.
-    function atLull(quiet,len,gap) {
-      if(!device||shortChunks||pending||device.busy||probe||quiet<160||gap<=220||
+    function atLull(quiet,len,gap,low) {
+      if(!device||shortChunks||pending||device.busy||probe||quiet<100||
          quiet>=gap||len>4200||voiced*FR_MS<probeAfter)return;
+      // Only a quiet, locally confirmed tail can start work sooner. Don't
+      // change the endpoint itself. A new syllable invalidates the work
+      // below before a transcript can be delivered, even in Flash.
+      const score=quietGate?.score;
+      const clear=low&&score!=null&&score<.08&&gap<=320&&voiced*FR_MS>=600;
+      if(quiet<(clear?(gap<=220?100:120):160))return;
       probeAfter=voiced*FR_MS+1600;
       const language=opts.sense.listening(false);
       const terms=opts.terms?.();
-      const result=device.decode(pcm(ring,ring.length*FR),language,terms);
+      const result=device.decode(pcm(ring,ring.length*FR),language,terms,pauseReview(ring.length*FR));
       result.catch(()=>{}); // Can be discarded, e.g. by a resumed voice.
       probe={id:utterance,lastVoice,language,terms,result};
     }
@@ -797,9 +836,10 @@
           const language=opts.sense.listening(false);
           const terms=opts.terms?.();
           const reusable=!!prepared&&prepared.language===language&&String(prepared.terms)===String(terms);
-          const work=reusable?prepared.result:device.decode(pcm(frames,total),language,terms);
+          const work=reusable?prepared.result:device.decode(pcm(frames,total),language,terms,pauseReview(total));
           return work.then(function (result) {
             if(reusable)info.earlyDecode=true;
+            if(result.holdHint)info.holdHint=result.holdHint;
             info.language=result.language;
             info.languageConfidence=result.languageConfidence;
             if(Number.isFinite(result.wordPeak))info.wordPeak=result.wordPeak;
@@ -937,11 +977,11 @@
         devicePreview(quiet);
       }
       var gap = END_MS;
-      if (call && quiet >= 160) {
+      if (call && quiet >= (pack ? 100 : 160)) {
         var target=Number(opts.callEnd());
         if (Number.isFinite(target)) gap=Math.max(180,Math.min(END_MS,target));
       }
-      if (pack) atLull(quiet,len,gap);
+      if (pack) atLull(quiet,len,gap,r<=off&&!softVoice);
       const segment=pack&&!pending&&!device?.busy ? (shortChunks?2800:5100) : SPLIT_MS;
       if (quiet >= gap) finish('pause');
       else if (len >= segment && quiet >= (pack?200:SPLIT_GAP)) finish('split');
@@ -1185,7 +1225,13 @@
       r.onstart=function () { if (r===rec && !stopped) { clearTimeout(wd);say('listening'); } };
       r.onaudiostart=function () { if (r===rec && !stopped)clearTimeout(wd); };
       r.onspeechstart=function () { if (r===rec && !stopped) { endAt=0;say('speaking'); } };
-      r.onspeechend=function () { if (r===rec)endAt=Date.now(); };
+      r.onspeechend=function () {
+        if (r!==rec || stopped || closed) return;
+        endAt=Date.now();
+        // A browser may wait for network ASR here. This is only an
+        // acoustic edge, never a transcript or permission to reply.
+        if (opts.onQuiet) try { opts.onQuiet(); } catch (_) {}
+      };
       r.onresult=function (g) {
         if (r!==rec || closed)return;
         tries=0;
@@ -1277,7 +1323,7 @@
         try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: state, engine: kind } })); } catch (e) { /* 略過 */ }
         if (opts.onState) try { opts.onState(state, kind); } catch (e) { /* 略過 */ }
       };
-      stopFn = (kind === 'browser' ? listenBrowser : listen)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, onOverlap: opts.onOverlap, sense:opts.sense, localOnly:localOnly, pack:pack });
+      stopFn = (kind === 'browser' ? listenBrowser : listen)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri, callEnd: opts.callEnd, onQuiet: opts.onQuiet, onOverlap: opts.onOverlap, sense:opts.sense, localOnly:localOnly, pack:pack });
     }
     if (!order.length)retry=setTimeout(function () { report(pack?'pack-support':localOnly?'local-unavailable':'unsupported'); },0);
     else run();

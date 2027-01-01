@@ -245,3 +245,20 @@ console.log("✓ Thirteen more local command languages. Whole direct requests on
   assert.equal(stub.WarmthPolyglot.findLanguages("英文")[0],"en-US");
   console.log("✓ Search by code, dialect, script and alias with optional local display names.");
 }
+
+// The locale override used to throw away the device's quality ranking.
+// Honour an explicit compatible voice. Otherwise prefer an enhanced local
+// option without changing dialect or opting into an online voice.
+{
+  runInNewContext(readFileSync(new URL('../../yw-say.js',import.meta.url),'utf8'),c);
+  const compact={name:"Compact",lang:"zh-TW",localService:true};
+  const better={name:"Natural Enhanced",lang:"zh-TW",localService:true};
+  const cloud={name:"Online Natural Premium",lang:"zh-TW",localService:false};
+  const all=[compact,cloud,better,{name:"Japanese",lang:"ja-JP",localService:true}];
+  assert.equal(L.deviceVoice("zh-TW","",all),better);
+  assert.equal(L.deviceVoice("zh-TW","Compact",all),compact);
+  assert.equal(L.deviceVoice("zh-TW",cloud.name,all),cloud);
+  assert.equal(L.deviceVoice("zh-TW","Japanese",all),better);
+  assert.equal(L.deviceVoice("yue-HK","",all),null);
+}
+console.log("✓ Compatible local natural voice, saved choice and dialect preference");

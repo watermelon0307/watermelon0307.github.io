@@ -596,6 +596,99 @@
   // ============================================================
   var playing = null;   // { key, st:'load'|'play', audio, url, t0, dur }
   var printRaf = 0;
+  // Same per-phrase shaping as a call. Only fixed text and a local
+  // system voice. Previewing an unsaved preset must never start a call,
+  // use a cloud speaker or write the preset to the character.
+  function tryPace(button, role, panel, status) {
+    if (panel.solo) return panel.solo.stop();
+    if (!sameProfile() || !voiceActive || document.hidden) return;
+    const syn = window.speechSynthesis, R = window.WarmthRhythm, L = window.WarmthPolyglot;
+    const unavailable = '找不到可用的裝置音色。請先在系統的朗讀設定下載語音。';
+    if (!syn || !window.SpeechSynthesisUtterance || !R?.delivery) return status(unavailable);
+    const busy = () => test || TOP.YWCall?.state?.id || syn.speaking || syn.pending || syn.paused;
+    if (busy()) return status('請在通話、收音或其他朗讀結束後試聽。');
+    const v = role.data?.voice || {}, p = R.validate(panel.dna);
+    const mode = R.resolve(panel.speedMode);
+    const samples = {
+      zh: ['明天要不要出去走走？', '我聽說河邊的花開了。'],
+      yue: ['聽日去唔去行吓？', '聽講河邊啲花開咗喇。'],
+      ja: ['明日、散歩しない？', '川沿いの花が咲いたんだって。'],
+      ko: ['내일 산책할까?', '강가에 꽃이 피었대.'],
+      en: ['Want to go for a walk tomorrow?', 'I heard the flowers are out by the river.'],
+      fr: ['On se promène demain ?', 'Les fleurs ont éclos au bord de la rivière.'],
+      de: ['Gehen wir morgen spazieren?', 'Am Fluss blühen schon die Blumen.'],
+      es: ['¿Salimos a pasear mañana?', 'Me han dicho que ya hay flores junto al río.']
+    };
+    let timer, live, guard, selected, pair;
+    const caption = button.lastChild, original = caption.nodeValue;
+    const active = () => panel.solo === handle && button.isConnected && sameProfile() &&
+      voiceActive && !document.hidden && !TOP.YWCall?.state?.id;
+    const handle = panel.solo = previewHandle = {stop};
+    function stop(reason) {
+      if (panel.solo !== handle) return;
+      panel.solo = null;
+      if (previewHandle === handle) previewHandle = null;
+      clearTimeout(timer);clearTimeout(guard);
+      syn.removeEventListener?.('voiceschanged', choose);
+      caption.nodeValue = original;
+      button.setAttribute('aria-pressed','false');
+      if (live) {
+        live.onend = live.onerror = null;
+        try { syn.cancel(); } catch {}
+        live = null;
+      }
+      if (typeof reason === 'string') status(reason);
+    }
+    function line(i) {
+      if (!active() || busy()) return stop();
+      const text = pair[i], d = R.delivery(text, pair[i-1], {p});
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = selected.lang;
+      u.rate = Number(v.rate) || 1;
+      u.pitch = Number(v.pitch) || 1;
+      if (selected.name !== v.browserVoice)
+        TOP.YWSay?.fit?.(u, {who:role, voices:[selected]});
+      u.voice = selected;
+      u.rate = Math.max(.5, Math.min(2, u.rate*p.speed*d.rate));
+      u.pitch = Math.max(.5, Math.min(1.8, u.pitch*d.lift));
+      live = u;
+      u.onend = () => {
+        if (live !== u) return;
+        live = null;
+        if (!active() || i+1===pair.length) return stop();
+        timer = setTimeout(()=>line(i+1), R.gap(text,0,p,mode));
+      };
+      u.onerror = () => { if (live === u) { live = null;stop('裝置無法播放這個音色。'); } };
+      try { syn.speak(u); } catch { u.onerror(); }
+    }
+    function choose() {
+      if (!active() || selected) return;
+      const all = syn.getVoices();
+      if (!all.length) return;
+      const voices = all.filter(x=>x.localService===true);
+      const mine = voices.find(x=>x.name===v.browserVoice);
+      const lang = L.locale(v.language || mine?.lang) || 'zh-TW';
+      const options = [lang, 'zh-TW', 'en-US', ...voices.map(v=>L.locale(v.lang))];
+      for (const id of options) {
+        pair = samples[L.root(id)];
+        if (!pair) continue;
+        selected = L.deviceVoice(id, v.browserVoice, voices, role);
+        if (selected) break;
+      }
+      if (!selected) return stop(unavailable);
+      syn.removeEventListener?.('voiceschanged', choose);
+      clearTimeout(timer);
+      status('裝置音色 · '+selected.name);
+      line(0);
+    }
+    caption.nodeValue = '停止試聽';
+    button.setAttribute('aria-pressed','true');
+    timer = setTimeout(()=>stop(unavailable), 1800);
+    guard = setTimeout(()=>stop('試聽已結束。'), 30000);
+    syn.addEventListener?.('voiceschanged', choose);
+    choose();
+  }
+
   function stopPlay() {
     if (!playing) return;
     var p = playing; playing = null;
@@ -1714,7 +1807,7 @@
 
     // ---- 通話、麥克風 ----
     if (a.startsWith('wcp-')) {
-      const opt={roles:state.chars.concat(state.npcs),onSave:()=>{ if(sameProfile()){ renderSub(false);TOP.YWCall?.configure?.(); } }};
+      const opt={roles:state.chars.concat(state.npcs),tryPace,onSave:()=>{ if(sameProfile()){ renderSub(false);TOP.YWCall?.configure?.(); } }};
       const open=()=>{ if(sameProfile() && voiceActive) window.WarmthCallPanel.open(a.slice(4),'',false,opt); };
       if(a!=='wcp-call') open();
       else W.api('/api/stt?live=1',{signal:voiceLife.signal}).then(r=>{opt.realtime=!!r?.realtime;opt.scribe=!!r?.scribe;},()=>{}).then(open);

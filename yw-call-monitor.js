@@ -80,7 +80,7 @@
   const PATIENT = T ? T.PATIENT_PAUSE_MS : 2200, GIVE_UP = T ? T.PATIENT_GIVE_UP_MS : 4000;
   const HUM_MS = 1200;        // 送出後這麼久模型還沒寫出第一句：先「嗯」一聲
   const HUM_MAY_MS = 2400;    // 用說的、可能還沒說完（模型可能回「等」）：等久一點才「嗯」，免得先出聲又安靜下來
-  const HUM_GAP_MS = 1500;    // 下一句的語音這麼久還沒好：也先應一聲
+  const HUM_GAP_MS = 1500;    // 首句語音還在合成時才考慮應一聲
   const HUM_SPACING_MS = 6000;
   const HUM_MAX_S = 1.5;      // 小聲音最長這麼久
   const GATE_MS = 400;        // TA 還在想時，使用者出聲累積這麼久：是在接著說（短促的雜音到不了）
@@ -93,13 +93,13 @@
     prefix: "", patient: false, patientT: 0, asked: "", gate: false, gateT: 0, gateWait: null, overlap: false,   // 話輪
     stay: false, waitMode: false, hangAfter: "", leaving: false, graceT: 0,                                      // 掛電話
     quietSince: 0, idleStage: 0, idleT: 0, byeT: 0, lastIdle: "", still: false,                                   // 安靜
-    lastEnd: 0, lastText: "", carry: "", tone:null, receipt:null, deliberate:false, bringBack:false,
+    lastEnd: 0, lastRest: 0, lastText: "", carry: "", tone:null, receipt:null, deliberate:false, bringBack:false,
     mutedOutput:false, captions:true, lastVoiceAt:0, guardVoice:0, waitResult:false, draft:"",
     sense:null, language:null, action:null, fallback:"", lastPolicy:null,
   };
   const rhythm = () => window.WarmthRhythm;
   function tune(text="") {
-    S.tone=rhythm()?.profile(S.ch?.id,text)||null;
+    S.tone=rhythm()?.profile(S.ch?.id,text,S.language?.mode)||null;
   }
   function track(id,n,callback) {
     if (S.id===id && S.turnNo===n && typeof callback==="function") S.receipt=callback;
@@ -278,7 +278,23 @@
     S.fallback=window.WarmthPolyglot.name(id)+"暫無相容音色，顯示字幕";
     paint();
   }
-  async function synth(text, prev, controller, driver, locale) {
+  // Prefer shaping the generated speech. Unrecognised engines only get
+  // a gentle, pitch-preserving local tempo change. Never do both.
+  function cloudPhrasing(v,d) {
+    if (!d || !["elevenlabs","openai","fish"].includes(v.provider)) return;
+    const rate=Math.round((Number(v.rate)||1)*d.rate*1000)/1000;
+    const voice={rate:v.provider==="elevenlabs" ? Math.max(.7,Math.min(1.2,rate)) : Math.max(.5,Math.min(2,rate))};
+    if (v.provider==="openai" && d.guide) {
+      const existing=String(v.instruct||"").trim();
+      const combined=(existing?existing+" ":"")+d.guide;
+      if (combined.length<=400) voice.instruct=combined;
+    }
+    return voice;
+  }
+  function mediaRate(it) {
+    return Math.min(1.5,Math.max(.6,playbackRate()*(it.shape?1:it.delivery?.rate||1)));
+  }
+  async function synth(text, prev, controller, driver, locale, shape) {
     const signal = controller.signal;
     if (S.mutedOutput) return {silent:true};
     if (locale&&!cloudVoice()) return {browser:true};
@@ -293,6 +309,7 @@
       }
       voice={language:L.browser(locale),callLocale:locale,callKeepVoice:S.language?.preserve!==false};
     }
+    if (shape) voice={...voice,...shape};
     const body = JSON.stringify({ text, voice, stream:driver ? true : undefined, characterId: S.ch && S.ch.id, fast: opt.fast() || undefined, prev: prev ? prev.slice(-240) : undefined });
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
@@ -374,6 +391,18 @@
     }).catch(() => { it.waveBlob = null; }).finally(() => { it.analysing = false; });
   }
 
+  // Count only full, quiet frames following audible speech in the
+  // existing 40 ms display envelope. Never wait for that decoder, trim
+  // the audio, inspect the mic, or count a failed or inaudible clip.
+  function trailingRest(it) {
+    const env=it.env;
+    if (!env?.length) return 0;
+    let i=env.length-1;
+    while (i>=0 && env[i]<.009) i--;
+    if (i<0 || i>=env.length-2 || !env.some(v=>v>.05)) return 0;
+    return Math.min(400,(env.length-i-2)*40/mediaRate(it));
+  }
+
   // ---------- 回答慢時先輕輕「嗯」一聲：用 TA 自己的聲音預先合成，存在這台裝置（每個角色、每種聲音設定各一份） ----------
   const F = { key: "", items: [], playing: false, done: Promise.resolve(), end: null, at: 0, last: -1, t1: 0 };
   let humDb = null;
@@ -390,7 +419,7 @@
     F.items = []; F.key = ""; F.last = -1; F.at = 0;
   }
   async function loadHum() {
-    if (!T || !opt.hum() || !S.ch || !S.id) return;
+    if (!T || !opt.hum() || !S.ch || !S.id || S.tone?.p.filler===0) return;
     const v = voiceOf(), id = S.ch.id;
     if (!cloudVoice()) { clearHum(); return; }                // 沒有雲端聲音就不放
     const key = [id, v.provider, v.voiceId || "", v.model || "", v.rate || 1, v.stability == null ? "" : v.stability, v.similarity == null ? "" : v.similarity, opt.fast() ? "f" : "n"].join("|");
@@ -425,7 +454,11 @@
   function hum(my) {
     if (S.mutedOutput || my !== S.turnNo || F.playing || !F.items.length || !opt.hum() || (cur && !cur.done) || S.userVoice || S.gate || S.held || S.leaving) return false;   // cur 播完了還會留著，要看 done
     const now = performance.now();
-    if (F.at && now - F.at < HUM_SPACING_MS) return false;
+    const frequency=S.tone?.p.filler??20;
+    // A thinking sound is at most a single acknowledgment. Never insert
+    // one into a sentence just because the next chunk is still loading.
+    if (!frequency || turn?.hum || S.said.length || S.waitResult ||
+        F.at && now-F.at<HUM_SPACING_MS*(1+(100-frequency)/50)) return false;
     const pool = F.items.filter((x, i) => i !== F.last), f = pool[Math.floor(Math.random() * pool.length)] || F.items[0];
     F.last = F.items.indexOf(f); F.at = now; F.playing = true;
     if (turn) { turn.hum = (turn.hum || 0) + 1; if (turn.t.hum == null) turn.t.hum = Date.now(); }
@@ -437,7 +470,7 @@
       guard = setTimeout(() => { try { if (!cur) a.pause(); } catch { /* 略過 */ } end(); }, (f.sec ? f.sec * 1000 + 250 : HUM_MAX_S * 1000 + 200));
       F.end = end;
       a.onended = end; a.onerror = end; a.onplaying = null;
-      try { a.muted = S.mutedOutput; a.src = f.url; const p = a.play(); if (p && p.catch) p.catch(end); } catch { end(); }
+      try { a.muted = S.mutedOutput; a.src = f.url; a.preservesPitch=true; a.defaultPlaybackRate=a.playbackRate=playbackRate(); const p = a.play(); if (p && p.catch) p.catch(end); } catch { end(); }
     });
     paint(); ensureLoop();
     return true;
@@ -475,7 +508,7 @@
       // Only the first audible sentence needs an early decoder. Prefetched
       // sentences keep their ordinary file path and two-request limit.
       const driver=!it.prev && !it.quiet && cloudVoice() && window.YWVoiceStream;
-      it.prep = synth(it.say, it.prev, it.controller,driver?.supported?.() ? driver : null,it.locale).then(r => {
+      it.prep = synth(it.say, it.prev, it.controller,driver?.supported?.() ? driver : null,it.locale,it.shape).then(r => {
         if (gen !== Q.gen || it.released) { discardAudio(r.stream); return null; }
         if (r.stream) it.pendingAudio=r.stream;
         else it.state = "ready";
@@ -501,6 +534,10 @@
     // text＝給人看的；say＝送去合成的（這個聲音聽得懂語氣標記時才保留標記）
     const it = { text, say: (mood && !(st && F.mood(raw)) ? "〔" + mood + "〕" : "") + (st ? raw.trim() : text), mood, prev: S.lineAll, quiet: !!(o && o.quiet), nl: !(o && o.quiet) && wantsSub(text), first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
     it.locale=utteranceLocale(text);
+    if (!it.quiet && S.tone) {
+      it.delivery=rhythm().delivery?.(text,it.prev,S.tone,!!mood);
+      it.shape=cloudPhrasing(voiceOf(),it.delivery);
+    }
     if (it.first) mark("seg1");
     S.lineAll = glue(S.lineAll, text);
     if (!it.quiet) (S.zq || (S.zq = [])).push(it);     // 等字幕標記（只說原文的角色）
@@ -512,20 +549,20 @@
     while (Q.gen === gen && Q.items.length) {
       const it = Q.items[0];
       if (!it.prep) prefetch();
-      if (it.state !== "ready" && !it.quiet) { const tn = S.turnNo; it.gapT = setTimeout(() => hum(tn), HUM_GAP_MS); }
+      if (it.first && it.state !== "ready" && !it.quiet && F.items.length) { const tn = S.turnNo; it.gapT = setTimeout(() => hum(tn), HUM_GAP_MS); }
       const res = await it.prep;
       clearTimeout(it.gapT);
       if (Q.gen !== gen) return;
       if (F.playing) { await F.done; if (Q.gen !== gen) return; }            // 「嗯」還沒收尾：等它說完再接
       if (S.gate) { await new Promise((r) => { S.gateWait = r; }); if (Q.gen !== gen) return; }   // 使用者好像還在說：先不要開口
-      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd,S.tone.p,S.tone.m) :
+      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd+S.lastRest,S.tone.p,S.tone.m) :
         T ? T.segmentPause(S.lastText, performance.now() - S.lastEnd, !!S.lastEnd) : 0;  // 句與句之間的停頓（等語音的時間已經算進去）
       if (gap > 0) { await pauseUntil(gap, it.controller.signal); if (Q.gen !== gen) return; }
       if (S.gate) { await new Promise(r=>{S.gateWait=r;}); if (Q.gen!==gen) return; }
       await play(it, res);
       if (Q.gen !== gen) return;
       if (it.complete&&!it.gone&&it.text) rememberPhrase(it);
-      S.lastText = it.text; S.lastEnd = performance.now();
+      S.lastText = it.text; S.lastEnd = performance.now(); S.lastRest=it.rest||0;
       Q.items.shift(); prefetch();
     }
     if (Q.gen !== gen) return;
@@ -575,7 +612,10 @@
       };
       const finish = (complete=false) => {
         if (me.done) return;
-        if (complete && me.started && !me.gone) it.complete=true;
+        if (complete && me.started && !me.gone) {
+          it.complete=true;
+          if (me.kind==="el") it.rest=trailingRest(it);
+        }
         if (!me.gone && !it.shown) reveal(me);
         me.done = true; clearTimeout(me.guard); clearTimeout(me.startTimer);
         detach(); freeSpeech(it); resolve();
@@ -620,7 +660,7 @@
         a.onerror = () => { if (cur === me && !S.held) viaBrowser(); };
         a.onplaying = started;
         try {
-          a.muted = S.mutedOutput; a.src = url; a.playbackRate=playbackRate();
+          a.muted = S.mutedOutput; a.src = url; a.preservesPitch=true; a.defaultPlaybackRate=a.playbackRate=mediaRate(it);
           watchFile();
           if (S.held) return;  // resume() continues this same element
           const p = a.play();
@@ -646,9 +686,9 @@
         prefetch();
       };
       try {
-        a.muted=S.mutedOutput;
+        a.muted=S.mutedOutput; a.preservesPitch=true;
         res.driver.play(a,res.stream,{
-          signal,rate:playbackRate(),started,complete:received,keepComplete:wantsWave,buffered:received,
+          signal,rate:mediaRate(it),started,complete:received,keepComplete:wantsWave,buffered:received,
           ended(){ if (released()) finish(true); },
           failed(partial){
             if (!released()) return;
@@ -683,7 +723,8 @@
     const serial = me.ssSerial = (me.ssSerial || 0) + 1;
     clearTimeout(me.guard); clearTimeout(me.startTimer);
     const end = () => { if (me.ssSerial !== serial || me.done) return; clearTimeout(me.guard); if (S.held && cur === me && !me.gone) { me.again = true; return; } finish(); };
-    me.guard = setTimeout(end, ss && !ssDead ? natural * 2 + 2500 : natural);
+    me.armGuard=()=>{clearTimeout(me.guard);me.guard=setTimeout(end,ss&&!ssDead?natural*2+2500:natural);};
+    me.armGuard();
     if (!ss || ssDead) { reveal(me); return; }                    // 出不了聲：字幕照正常語速走，通話不會卡住
     try {
       const profile=S.tone?.p;
@@ -691,30 +732,38 @@
       const u = new SpeechSynthesisUtterance(spoken);
       u.lang = v.language || "zh-TW"; u.rate = v.rate || 1; u.pitch = v.pitch || 1;
       const vs = ss.getVoices(), mine = v.browserVoice && vs.find((o) => o.name === v.browserVoice), N = window.YWSay;
-      if (mine) u.voice = mine;
-      if (N && N.fit) N.fit(u, { who: S.ch, voices: vs });   // 數字、符號整理成念得出來的樣子；沒選裝置聲音就挑最自然、同性別的那個
-      else { const pick = vs.find((o) => o.lang === u.lang) || vs.find((o) => /^zh/.test(o.lang) && /^zh/.test(u.lang)); if (!mine && pick) u.voice = pick; }
+      let autoVoice;
+      // Choose the language before expanding digits, dates or units.
+      // Never replace a high-quality device voice with the first result.
       if (me.it.locale) {
         const L=window.WarmthPolyglot;
-        const selected=L.deviceVoice(me.it.locale,S.language?.preserve?v.browserVoice:"",vs);
+        const selected=L.deviceVoice(me.it.locale,S.language?.preserve?v.browserVoice:"",vs,S.ch);
         if (vs?.length&&!selected) {
           voiceNotice(me.it.locale); reveal(me);clearTimeout(me.guard);
           me.guard=setTimeout(()=>{me.it.complete=true;end();},Math.min(6000,natural));return;
         }
         u.lang=selected?.lang||L.browser(me.it.locale);
-        u.voice=selected||null;
+        if (selected && !(selected===mine && S.language?.preserve)) autoVoice=selected;
+        else u.voice=selected||null;
+      } else if (mine) u.voice=mine;
+      // Keep YWSay's pitch compensation for a matching automatic voice.
+      // Explicit selections keep their original pitch.
+      if (N?.fit) N.fit(u,{who:S.ch,voices:autoVoice?[autoVoice]:vs,pick:!!autoVoice||!me.it.locale});
+      else if (!u.voice && !me.it.locale) {
+        const pick=vs.find(o=>o.lang===u.lang);
+        if (pick) u.voice=pick;
       }
+      if (autoVoice && !u.voice) u.voice=autoVoice;
       if (profile) {
-        u.rate=Math.max(.5,Math.min(2,(u.rate||1)*playbackRate()));
-        // Browser speech exposes a base pitch, not a vendor emotion slider.
-        const emphasis=/[?？!！]$/.test(text) ? .075 : /[。.]$/.test(text) ? -.025 : 0;
-        u.pitch=Math.max(.5,Math.min(1.8,(u.pitch||1)*(1+emphasis*profile.pitch/75)));
+        const d=me.it.delivery;
+        u.rate=Math.max(.5,Math.min(2,(u.rate||1)*playbackRate()*(d?.rate||1)));
+        u.pitch=Math.max(.5,Math.min(1.8,(u.pitch||1)*(d?.lift||1)));
       }
       u.onstart = () => { if (!me.done && me.ssSerial === serial && cur===me) {
         started=me.started=true; reveal(me); mark("audio1");
       } };
       u.onboundary = e => {
-        if (!started || me.done || me.gone || me.ssSerial!==serial || u.text!==text || !Number.isSafeInteger(e.charIndex)) return;
+        if (!started || S.held || me.done || me.gone || me.ssSerial!==serial || u.text!==text || !Number.isSafeInteger(e.charIndex)) return;
         // Only words before the *start* of this boundary were confirmed.
         if (e.charIndex>0 && e.charIndex<=text.length && !/[\udc00-\udfff]/.test(text[e.charIndex]||""))
           me.it.heard=Math.max(me.it.heard||0,offset+e.charIndex);
@@ -737,10 +786,40 @@
     if(G.st==="play")songDuck(true);
     else if(cur?.started&&cur.kind==="el"&&!cur.a.paused)hold(ms);
   }
+  // Preserve a browser's actual playhead on a short nod, even on voices
+  // with no word-boundary events. Some platforms implement pause() by
+  // cancelling. Only trust it when this utterance really stayed alive.
+  function pauseDevice(me) {
+    const ss=window.speechSynthesis;
+    if(!ss)return;
+    if(me.started&&ss.speaking&&!ss.pending&&!ss.paused&&ss.pause&&ss.resume){
+      try {
+        ss.pause();
+        if(ss.paused){
+          me.devicePause=ss;
+          if(ss.speaking&&!me.again){clearTimeout(me.guard);return;}
+        }
+      } catch { /* fall back to the last confirmed word */ }
+    }
+    me.again=true;
+    ss.cancel();
+  }
+  function releaseDevice(me) {
+    const ss=me.devicePause;me.devicePause=null;
+    if(!ss)return;
+    if(!me.gone&&!me.again)me.armGuard();
+    try{if(ss.paused)ss.resume();}
+    catch{
+      if(me.gone)return;
+      me.again=true;
+      me.ssSerial++;
+      try{ss.cancel();}catch{}
+    }
+  }
   function hold(provisional=0) {
     if (S.held || !cur || cur.done) return;
-    S.held = true; clearTimeout(S.holdT);
-    try { if (cur.kind === "el") cur.a.pause(); else if (window.speechSynthesis) { cur.again = true; window.speechSynthesis.cancel(); } } catch { /* 略過 */ }
+    S.held = true; cur.nod=false; clearTimeout(S.holdT);
+    try { if (cur.kind === "el") cur.a.pause(); else pauseDevice(cur); } catch { /* 略過 */ }
     S.provisional=provisional;
     if (!provisional && cur.started && S.lastVoiceAt>0) rhythm()?.note("barge",performance.now()-S.lastVoiceAt);
     S.holdT=setTimeout(()=>{ if (!S.userVoice && !S.waitResult) resume(); },provisional?220:5000);
@@ -753,7 +832,10 @@
     if (me && !me.done && !me.gone) {
       try {
         if (me.kind === "el") { const p = me.a.play(); if (p && p.catch) p.catch(() => { if (!S.held) me.finish(); }); }
-        else if (me.again) { me.again = false; speakBrowser(me, me.finish); }
+        else {
+          releaseDevice(me);
+          if (me.again&&!me.done) { me.again = false; speakBrowser(me, me.finish); }
+        }
       } catch { /* 略過 */ }
     }
     paint();
@@ -776,6 +858,7 @@
     if (cur) {
       const me = cur; me.gone = true; cur = null;
       try { if (me.kind === "ss" && !me.done) window.speechSynthesis?.cancel(); } catch { /* 略過 */ }
+      releaseDevice(me);
       me.finish();
     }
     S.sayController?.abort(); S.sayController = null;
@@ -904,6 +987,21 @@
     if(!wordBreaks)return /[\u3041-\u30ff\u3400-\u9fff]/u.test(text[end]);
     return wordBreaks.segment(text.slice(0,lim)).containing(end)?.index===end;
   }
+  // Stop at a thought, not at the first available comma. Keep hesitations
+  // and list items with their sentence. A short answer such as 「可以啊，」
+  // can start playback while the explanation is still being generated.
+  // Only the opening needs an early hand-off. Some models stream entire
+  // breaths without punctuation. Wait for *both* the end of one idea and
+  // the next connector. Keep quotes, captions, names, numbers and tags intact.
+  const bridge=/^(?:[\p{sc=Han}]{5,}[了吧啦喔囉呢呀啊耶](?=然[後后]|所以|不[過过]|不然|[還还]是|但是|要不要|那就|接下[來来])|[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{4,}(?:だね|だよ|ですよ|ました)(?=それで|じゃあ|でも|次は)|[a-z]+(?:['’][a-z]+)?(?: [a-z]+(?:['’][a-z]+)?){3,}?(?= (?:but|because|and then|although|so (?:we|you|I)) ))/iu;
+  const jpClause=/(?:したら|てから|たけど|だけど|だから|ですが|なので|しくて|だよね|でしたら|だったら|ってから|ましたが|てみて)$/u;
+  function clauseStart(phrase,mark,size,min,line) {
+    if(/[（(「『《【“][^）)」』》】”]*$/.test(line))return false;
+    if(mark==="、")return size>=Math.max(min,7)&&jpClause.test(phrase);
+    if(size>=min)return true;
+    return min<=5&&size>=3&&/^[\p{Script=Han}]{2,3}[了啦吧啊呀喔囉耶呢哦]$/u.test(phrase);
+  }
+  const fillerOnly=/^(?:[嗯哦喔啊呃唔]+|u+h+|u+m+|h+m+|えっと|あのー?|음+)$/i;
   function splitter(onSeg) {
     let buf="", n=0, timer=0, pending=false, closed=false;
     const round=S.turnNo, settings=S.tone?.settings, first=settings?.first||5, max=settings?.max||44;
@@ -951,11 +1049,20 @@
             !/(?:^|\s)(?:Mr|Mrs|Dr|Prof|Ms|St|Sr|Jr|vs|e\.g|i\.e|etc|(?:[a-z]\.)*[a-z]|(?:https?:\/\/|www\.)\S+|\S+@\S+)$/i.test(buf.slice(0,i));
           if (c==="." && !next && !final && !period) { pending=true; break; }
           if (!hard && !soft && !period && (c==="."||!phraseEdge(buf,i+1,lim))) continue;
-          const len=Array.from(core(clean(buf.slice(0,i+1)))).length;
-          if (!hard && !period && !(soft && len>=(n===0?first:26)) && len<max) continue;
+          const line=clean(buf.slice(0,i+1)),phrase=core(line);
+          const len=Array.from(phrase).length;
+          if (!hard && !period && len<max &&
+              !(soft && (n===0 ? clauseStart(phrase,c,len,first,line) : len>=26&&c!=="、"))) continue;
+          // If the provider already sent the end of a short sentence,
+          // let the voice carry across its comma in one request. Never
+          // wait for more tokens just to join it.
+          if (soft && len<max && i+1<lim) {
+            const tail=buf.slice(i+1,Math.min(lim,1+(unspaced.test(phrase)?18:Math.min(max,42))));
+            if (/^[^。！？；\n!?;…؟[〔]{1,40}(?:[。！？；\n!?;…؟]|\.(?:\s|$))/u.test(tail)) continue;
+          }
           let j=i+1;
           while (j<lim && (HARD.includes(buf[j]) || CLOSE.includes(buf[j]))) j++;
-          if (len<2) { i=j-1; continue; }
+          if (len<2 || len<=6&&fillerOnly.test(phrase)) { i=j-1; continue; }
           if (j>=buf.length && !final && !edge && c!=="\n") {
             // Only wait a small grace period for a closing quotation mark.
             // A model that pauses between sentences must not gate the TTS.
@@ -966,7 +1073,7 @@
                 stopEdge();
                 if (!closed && S.turnNo===round) scan(false,true);
               },period?(S.tone?.m==="studio"?150:S.tone?.m==="flash"?62:98):
-                S.tone?.m==="studio"?60:S.tone?.m==="flash"?12:26);
+                S.tone?.m==="studio"?60:S.tone?.m==="flash"?8:hard?14:22);
             }
             break;
           }
@@ -985,7 +1092,13 @@
       feed(t) {
         if (closed || !t) return;
         stopEdge(); buf+=String(t);
-        if (!pending && buf.length<max && !/[。！？!?；;\n…؟؛۔।॥։។，、,：:،.\]）)]/.test(t)) return;
+        if (!pending && buf.length<max && !/[。！？!?；;\n…؟؛۔।॥։។，、,：:،.\]）)]/.test(t)) {
+          if(!n&&first<=5&&buf.length>=8&&buf.length>t.length){
+            const part=bridge.exec(buf)?.[0];
+            if(part){ n++;buf=buf.slice(part.length);onSeg(part); }
+          }
+          return;
+        }
         scan(false);
       },
       end() { if (!closed) { stopEdge(); closed=true; scan(true); } }
@@ -1087,7 +1200,7 @@
   }
   function speak(x, line, ch) {
     if (!adopt(x, ch)) return;
-    cut();
+    cut(); tune();
     S.said = []; S.lineAll = ""; S.genDone = true; S.lastEnd = 0; turn = null;
     clearLine();
     if (line) S.receipt=window.WarmthCallContext?.opening?.(S.id,S.ch?.id) || null;
@@ -1188,7 +1301,7 @@
     clearIdle(); clearTimeout(S.mergeT);
     const c = cut(), heardTxt = S.cutHeard != null ? S.cutHeard : c; S.cutHeard = null;
     const my = ++S.turnNo;
-    tune(text);
+    tune(idleMin?"":text);
     newTurn(o); mark("sent");
     S.said = []; S.lineAll = ""; S.genDone = false; S.lastEnd = 0;
     S.asked = idleMin ? "" : text; S.hangAfter = bye ? "bye" : "";
@@ -1428,6 +1541,7 @@
   }
   function discardNoise(defer=false) {
     S.draft="";
+    if (S.deliberate||S.prefix) paint();
     if (S.userVoice||defer||pcmInput()&&window.YWSTT?.voice?.pending) return;
     songUnduck();resume(); gateOff();
     if (S.deliberate) return;
@@ -1437,6 +1551,7 @@
   function onFinal(t, meta) {
     t=String(t||"").trim();
     const R=rhythm();
+    if (cur) cur.nod=false;
     const overlap=S.overlap; S.overlap=false; S.waitResult=!!meta?.pendingChunks||S.userVoice&&pcmInput(); S.draft="";
     clearTimeout(S.guardVoice);
     if (S.cardSing) return;
@@ -1478,7 +1593,7 @@
     }
 
     if (kind==="stop") { holdFloor(kind,t); return; }
-    if (kind==="thinking" && (talking() || !opt.wait())) { discardNoise(meta?.pendingChunks>0); return; }
+    if (kind==="thinking" && !opt.wait()) { discardNoise(meta?.pendingChunks>0); return; }
     if (talking()) {
       if (spoke()) {
         if (!opt.barge() || isEcho(t)) { discardNoise(meta?.pendingChunks>0); return; }
@@ -1487,6 +1602,7 @@
       } else abandon();
     } else if (overlap && isEcho(t)) return;
     if (meta?.confidence>0 && meta.confidence<.32) {
+      if (S.deliberate||S.prefix) paint();
       // Do not save the uncertain guess as something the caller said.
       if (!S.userVoice && !S.deliberate && !S.acc && !S.prefix) {
         S.said=[]; S.lineAll=""; turn=null;
@@ -1513,7 +1629,15 @@
     }) ?? 120;
     S.mergeT=setTimeout(flush,wait);
   }
+  // An interim nod can yield the floor before the final arrives. Only
+  // unpause a live playhead after the acoustic edge. Keep the turn open
+  // for a correction, and never restart a cancelled system utterance.
+  function heardNod() {
+    if(cur?.nod && S.overlap && S.waitResult && S.held && !S.draft && !cur.again &&
+       (cur.devicePause || cur.kind==="el")) resume();
+  }
   function onInterim(t) {
+    if (cur) cur.nod=false;
     t=String(t||"").trim();
     if (t==="…" || S.cardSing) return;
     if (t&&G.st==="play") {
@@ -1524,17 +1648,20 @@
     }
     if (!t) { S.waitResult=false; clearTimeout(S.guardVoice); discardNoise(); return; }
     const kind=S.sense?.partial(t,{speaking:talking()})||rhythm()?.classify(t);
-    if (["noise","background","other","feedback"].includes(kind)) return;
-    if (kind==="stop") {
-      if (S.sense) S.sense.paused=true;
-      holdFloor(kind,t); return;
+    if (kind==="feedback" && cur && S.held && (S.engine==="browser" || S.engine==="scribe")) {
+      cur.nod=true;
+      if (!S.userVoice && S.engine==="scribe") heardNod();
     }
+    if (["noise","background","other","feedback"].includes(kind)) return;
+    // An interim "等一下" can still become "等一下我要出門".
+    // Yield sound immediately but only the final can latch a pause,
+    // truncate heard history, or abandon an in-flight response.
     if (talking()) {
+      if (kind!=="stop" && core(t).length<2) return;
       if (spoke()) {
-        if (!opt.barge() || kind!=="stop" && isEcho(t)) return;
-        if (kind==="stop") { holdFloor(kind,t); return; }
-        if (core(t).length>=2) hold(); else return;
-      } else if (core(t).length>=2) abandon(); else return;
+        if (kind!=="stop" && (!opt.barge() || isEcho(t))) return;
+        hold();
+      } else gateOn();
     }
     heard(); clearTimeout(S.patientT); clearTimeout(S.mergeT);
     if (t!==S.draft) {
@@ -1546,7 +1673,10 @@
     S.engine=engine||S.engine;
     if (pcmInput(engine) && (mStream || mCtx)) stopMeter();
     if (st==="speaking") {
-      if (S.userVoice) return;
+      if (S.userVoice) {
+        if (cur?.nod && S.waitResult && opt.barge()) { cur.nod=false; hold(); }
+        return;
+      }
       if(S.held&&S.provisional){rhythm()?.note("barge",S.provisional);S.provisional=0;}
       S.userVoice=true; S.waitResult=true;
       S.sense?.start();
@@ -1563,6 +1693,7 @@
       paint();
     } else if (st==="listening") {
       S.userVoice=false; S.sense?.pause(); paint();
+      if (engine==="scribe" && cur?.nod) queueMicrotask(heardNod);
       if (S.waitResult) {
         clearTimeout(S.guardVoice);
         S.guardVoice=setTimeout(()=>{
@@ -1753,7 +1884,7 @@
     try {
       const listen=scribe?window.WarmthScribe.listen:Y.auto.bind(Y);
       const off = listen(live(onFinal), live(onInterim), true, {
-        id:S.id,cid:S.ch.id,hints, localOnly, pack, onTerms:live(paint), onState: live(onState), onOverlap:live(anticipate), onError, sense:S.sense,
+        id:S.id,cid:S.ch.id,hints, localOnly, pack, onTerms:live(paint), onState: live(onState), onQuiet:live(heardNod), onOverlap:live(anticipate), onError, sense:S.sense,
         terms:()=>S.tone?.p.packTerms?rhythm().dictionary(S.tone.p).map(([w])=>w):null,
         playing:()=>!!(cur||G.on||F.playing),
         callEnd:()=>S.deliberate ? 440 : S.tone?.settings.end || 300
@@ -2152,7 +2283,7 @@
     G.after = { perf: p, saved: false, t: setTimeout(() => songAfterOff(), SING_KEEP_MS) };
     songClearSubs();
     songPanel();
-    S.lastEnd = performance.now(); S.lastText = "";
+    S.lastEnd = performance.now(); S.lastRest=0; S.lastText = "";
     setPhase("idle"); heard(); armIdle();
   }
   /** 不唱了（被打斷、掛斷、換話題）。唱到一半的話，通話紀錄補一句「唱到一半」 */
@@ -2739,7 +2870,8 @@
     shareScreen,screenFrame,stopScreen,screenTarget,noteChannel,
     get inputLevel() { return S.micOn ? micLevel() : 0; },
     continueListening() {
-      if (!S.x || S.userVoice) return false;
+      // A quiet microphone can still have a final transcript in flight.
+      if (!S.x || S.userVoice || S.waitResult) return false;
       if (S.live) return S.live.continueListening();
       if (!S.deliberate && !S.prefix && !S.sense?.paused) return false;
       unlock();
@@ -2778,6 +2910,7 @@
         id: S.id, charId: S.ch ? S.ch.id : "", phase: S.phase, micOn: S.micOn, engine: S.engine, held: S.held, queue: Q.items.length, speaking: !!(cur||S.live?.playing), generating: !S.genDone || !!(S.live?.response && !S.live.response.done),
         sharing:!!S.screen,fallback:S.fallback, action:S.action?.kind||"", paused:!!S.sense?.paused,
         output: !S.mutedOutput && !S.live?.blocked, captions:S.captions, status:callStatus(), mode:S.tone?.m || "", said: S.said.slice(), unlocked,
+        turnPending: !!(S.userVoice||S.waitResult||S.live?.userSpeaking||S.live?.inputOrder?.length),
         waiting: !!(S.prefix||S.deliberate), patient: S.patient, prefix: S.prefix, gate: S.gate, stay: S.stay, waitMode: S.waitMode, leaving: S.leaving, hangAfter: S.hangAfter,
         idleStage: S.idleStage, still: S.still, quietMs: S.quietSince ? Date.now() - S.quietSince : 0, hums: F.items.length, humming: F.playing, tagStyle: style(),
         song: G.on || G.after ? { duck: !!G.duck, st: G.after ? (G.after.unsung ? "lyrics" : G.after.saved ? "saved" : "done") : G.st, fail: G.fail ? G.fail.code || "" : G.after && G.after.unsung ? G.after.fail.code || "" : "", fills: G.fills, entered: G.entered, needTap: G.needTap, title: (G.song || (G.after && G.after.perf.song) || {}).title || "", mode: G.perf ? G.perf.res.mode : G.after ? G.after.perf.res.mode : "", why: G.perf ? G.perf.res.why : G.after ? G.after.perf.res.why : "", source: G.perf ? G.perf.source : G.after ? G.after.perf.source : "", time: G.st==="play" ? player().currentTime||0 : G.t, seconds: G.perf ? G.perf.seconds : 0, prepMs: G.readyAt ? G.readyAt - G.askAt : 0 } : null,

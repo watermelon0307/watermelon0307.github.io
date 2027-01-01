@@ -214,6 +214,16 @@ try{
   assert.deepEqual(await stream.decode(signal,"zh-TW",["星野"]),{text:"星野"});
   assert.equal(workers[1].posted[2].personal,true);
   assert.ok(!JSON.stringify(workers[1].posted[2]).includes("星野"));
+  // A local review can only request a pause. Candidate text is never
+  // returned, persisted or sent back to the worker. Saved names win.
+  const review=({text,choices})=>text==="星也"&&choices?.[0]==="星野"?"stop":null;
+  assert.deepEqual(await stream.decode(signal,"zh-TW",null,review),{text:"星也",holdHint:"stop"});
+  assert.equal(workers[1].posted[3].personal,true);
+  assert.deepEqual(Object.keys(workers[1].posted[3]).sort(),["id","lang","personal","samples"]);
+  assert.deepEqual(await stream.decode(signal,"zh-TW",null,()=>"resume"),{text:"星也"});
+  assert.deepEqual(await stream.decode(signal,"zh-TW",null,()=>{throw Error("optional");}),{text:"星也"});
+  assert.deepEqual(await stream.decode(signal,"zh-TW",["星野"],review),{text:"星野"});
+  assert.deepEqual(await stream.decode(signal,"zh-TW",[],true),{ok:true});
   owner.abort();
   assert.equal(workers[1].done,true);
   const next=new AbortController();

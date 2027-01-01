@@ -27,7 +27,7 @@ try {
     window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
     window.YWSTT={engine:'browser',ios:true,canListen:true,auto(end,partial,_,o){
       p.finish=end;p.partial=partial;p.listen=(engine='browser')=>o.onState('listening',engine);
-      p.talk=(engine='browser')=>o.onState('speaking',engine);p.listen();
+      p.talk=(engine='browser')=>o.onState('speaking',engine);p.quiet=o.onQuiet;p.listen();
       return {abort(){p.release++;}};
     }};
     p.say=(text,confidence=1)=>{
@@ -91,7 +91,13 @@ try {
       p.say('我今天本來想說……');await wait(490);
       p.say('咳嗽');await wait(340);
       r.deliberate=C.state.waiting && p.model.length===n;
-      p.say('我想學日語。');await wait(400);
+      // The microphone is quiet, but ASR hasn't returned yet. A stray
+      // press of Continue must not send half of a private utterance.
+      p.talk();p.listen();
+      if(!C.state.turnPending||C.continueListening()||!C.state.paused||p.model.length!==n)
+        throw Error("Resumed before ASR resolved");
+      p.finish("我想學日語。");await wait(400);
+      if(C.state.turnPending)throw Error("Stuck after ASR");
       r.heldUntilResponse=C.state.waiting&&p.model.length===n;
       p.say('換你說');
       await p.until(()=>p.live);
@@ -170,6 +176,20 @@ try {
       r.resolved=probes===2&&p.model.length===count+1&&p.model.at(-1).text==='我想買一盒。是藍色的。';
       delete YWSTT.voice;
       C.interrupt();
+      // A provisional pause is reversible. A partial alone may not latch
+      // silent mode or erase a spoken phrase. A final stop still wins.
+      const partialStart=p.model.length;
+      p.say('想去看海。');await p.until(()=>p.live);
+      p.talk();p.partial('等一下');
+      if(!C.state.held)throw new Error("Interim stop did not yield immediately");
+      p.listen();p.finish('等一下我要搭車了。');
+      await p.until(()=>p.live&&p.model.length===partialStart+2);
+      if(p.model.at(-1).text!=='等一下我要搭車了。'||C.state.waiting)
+        throw new Error("Interim stop persisted after correction");
+      p.talk();p.partial('我想一下');
+      p.listen();p.finish('我想一下喔。');await wait(260);
+      if(p.live||!C.state.waiting||p.model.length!==partialStart+2)
+        throw new Error("Thinking must stay quiet without asking for another response");
       const languages=[];
       for(const t of ['我今天去學校了。','うん、今日ずっと忙しかった。','OK','What kind of movies do you recommend?',
                       '有冇啲搞笑嘅電影呀？','한국 영화는 어때?','「ありがとう」是什麼意思？','用英文回答我','你覺得呢？','不用了，恢復自動跟隨。']) {
@@ -263,9 +283,11 @@ try {
       for(const clip of clips)values.push(await run(clip,clip==="Have a nice day."?"”":""));
       values.push(await run("It is 1.", "25 metres."));
       values.push(await run("Visit example.", "org today."));
+      for(const sample of ["可以啊，","嗯嗯……","列出草莓、蘋果、","「很久以前，"])
+        values.push(await run(sample));
       return values;
     });
-    assert.deepEqual(edges.map(x=>x.early),["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","","","","Have a nice day.”","It is 1.25 metres.","Visit example.org today."]);
+    assert.deepEqual(edges.map(x=>x.early),["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","","","","Have a nice day.”","It is 1.25 metres.","Visit example.org today.","可以啊，","","",""]);
     assert.deepEqual(edges.slice(4,7).map(x=>x.full),["Hello Dr.","It is 1.","See https://test."]);
     for(const edge of edges)if(edge.early)assert.equal(edge.full,edge.early);
     const text=await page.evaluate(async()=>{
@@ -288,6 +310,150 @@ try {
       } finally {C.stop();p.respond=null;}
     });
     assert.deepEqual(text.actual,text.cases);
+    // No word events from this device. An acknowledgment resumes the same
+    // utterance. A real stop still cancels speech and clears global pause.
+    const overlap=await page.evaluate(async()=>{
+      const C=YWCall,ss=window.speechSynthesis;
+      Object.assign(ss,{paused:false,speaking:true,pending:false,
+        pause(){this.paused=true},resume(){this.paused=false}});
+      C.toggleMic(p.x);
+      try{
+        p.say("今天要去哪？");
+        await p.until(()=>p.live);
+        const current=p.live,n=p.voice.length;
+        p.talk();p.partial("嗯嗯");
+        if(!ss.paused||p.live!==current)throw Error("No pause");
+        p.quiet();
+        if(ss.paused||p.live!==current||!C.state.speaking)throw Error("Held through ASR latency");
+        p.listen();p.finish("嗯嗯。");
+        if(ss.paused||p.live!==current||p.voice.length!==n)throw Error("Replayed the phrase");
+        p.talk();p.partial("嗯嗯");p.quiet();
+        p.talk();if(!ss.paused)throw Error("Second onset lost");
+        p.partial("嗯嗯，先等一下");p.quiet();
+        if(!ss.paused)throw Error("Correction ignored");
+        p.listen();p.finish("先讓我講完。");
+        return {paused:ss.paused,live:!!p.live,waiting:C.state.waiting};
+      }finally{ss.speaking=false;C.stop();}
+    });
+    assert.deepEqual(overlap,{paused:false,live:false,waiting:true});
+    const voices=await page.evaluate(async()=>{
+      const C=YWCall,results=[];
+      C.toggleMic(p.x);
+      try{
+        const d="要不要出去走走？太好了！時間是 13:20。";
+        p.respond=()=>new Response('data: '+JSON.stringify({d})+'\n\ndata: {"done":1}\n\n',
+          {headers:{"content-type":"text/event-stream"}});
+        p.say("想出去玩。");
+        let last;
+        for(let i=0;i<3;i++){
+          await p.until(()=>p.live&&p.live!==last);
+          last=p.live;
+          results.push([last.text,last.rate,last.pitch]);
+          last.onend();
+        }
+        return results;
+      }finally{C.stop();p.respond=null;}
+    });
+    assert.deepEqual(voices.map(v=>v[0]),["要不要出去走走？","太好了！","時間是 13:20。"]);
+    assert.ok(voices[0][2]>1 && voices[2][2]<1 && voices[1][1]>voices[2][1]);
+    const context=await page.evaluate(async()=>{
+      const C=YWCall,clips=[],d="今天發生什麼事？";
+      for(const line of ["今天真的好累。","我今天搭車。","我今天好開心！","請講慢一點。"]){
+        C.toggleMic(p.x);
+        try{
+          p.live=null;
+          p.respond=()=>new Response('data: '+JSON.stringify({d})+'\n\ndata: {"done":1}\n\n',
+            {headers:{"content-type":"text/event-stream"}});
+          p.say(line);
+          await p.until(()=>p.live);
+          const {text,rate,pitch}=p.live;
+          clips.push({text,rate,pitch});
+          p.live.onend();
+        }finally{C.stop();p.respond=null;}
+      }
+      return clips;
+    });
+    assert.equal(new Set(context.map(i=>i.text)).size,1);
+    const [gentle,plain,cheer,slow]=context;
+    assert.ok(cheer.rate>plain.rate&&plain.rate>gentle.rate&&gentle.rate>slow.rate,JSON.stringify(context));
+    assert.ok(cheer.pitch>plain.pitch&&plain.pitch>gentle.pitch,JSON.stringify(context));
+    // Only split an unpunctuated breath after a real connector lands.
+    const bridged=await page.evaluate(()=>{
+      const parts=(...fragments)=>{
+        const a=[],s=YWCall.splitter(t=>a.push(t)),calls=[];
+        for(const x of fragments){s.feed(x);calls.push(a.length);}
+        s.end();
+        return [calls,a];
+      };
+      return [
+        parts("我們先去車站吧","然","後","一起散步。"),
+        parts("We could walk home"," but"," ","it's raining."),
+        parts("もう間に合わないよね","でも"),
+        parts("もう時間ですよ","それで","出かけよう。"),
+        parts("雨が止んだら歩こうって約束したら、","どこで待つ？"),
+        parts("我想吃壽司、","拉麵、","和咖哩。"),
+        parts("他說「我們先去車站吧然後","一起散步。」"),
+        parts("今天有兩個選項吧然後呢？"),
+        parts("看看 https://somewhere.invalid/a?","b=1"),
+        parts("我們先去車站吧然後一起散步"),
+        parts("'We could walk home"," but we're busy'"),
+        parts("It costs 5 dollars", " but today it's free."),
+        parts("[whispers]我們先去車站吧","然後一起散步。"),
+      ];
+    });
+    assert.deepEqual(bridged.slice(0,2),[
+      [[0,0,1,1],["我們先去車站吧","然後一起散步。"]],
+      [[0,0,1,1],["We could walk home","but it's raining."]]
+    ]);
+    assert.deepEqual(bridged[2][0],[0,0]);
+    assert.deepEqual(bridged[3][1],["もう時間ですよ","それで出かけよう。"]);
+    assert.deepEqual(bridged[4][1],["雨が止んだら歩こうって約束したら、","どこで待つ？"]);
+    for(const [calls,a] of bridged.slice(5,8))assert.equal(a.length,1,JSON.stringify([calls,a]));
+    assert.equal(bridged[8][1].join(""),"看看 https://somewhere.invalid/a?b=1");
+    for(const [,a] of bridged.slice(9))assert.equal(a.length,1,a.join("|"));
+    const grouped=await page.evaluate(()=>{
+      const split=phrase=>{
+        const chunks=[],stream=YWCall.splitter(t=>chunks.push(t));
+        stream.feed(phrase);stream.end();return chunks;
+      };
+      return ["可以啊，明天下午吧。","This is fine, see you next week.","想去海邊的話，今天風有點大。下週呢？",
+        "如果想去海邊，得先搭捷運再換公車，記得查末班車的時間。"].map(split);
+    });
+    assert.deepEqual(grouped.slice(0,3),[["可以啊，明天下午吧。"],["This is fine, see you next week."],
+      ["想去海邊的話，今天風有點大。","下週呢？"]]);
+    assert.equal(grouped[3][0],"如果想去海邊，");
+    await page.addScriptTag({url:base+'/yw-say.js'});
+    const device=await page.evaluate(async()=>{
+      const C=YWCall,ss=speechSynthesis,choices=[
+        {name:"MeiJia Compact",lang:"zh-TW",localService:true},
+        {name:"MeiJia Enhanced",lang:"zh-TW",localService:true},
+        {name:"Natural English",lang:"en-US",localService:true}
+      ];
+      const data=p.x.ch.data;
+      data.gender="女";data.voice.pitch=1.4;
+      ss.getVoices=()=>choices;
+      const readings=[];
+      for(const browserVoice of ["","MeiJia Compact","Natural English"]){
+        const english=browserVoice==="Natural English";
+        p.live=null;
+        data.voice.browserVoice=browserVoice;
+        C.toggleMic(p.x);
+        try{
+          const d=english?"Please wait 10 minutes.":"今天開心嗎？";
+          p.respond=()=>new Response('data: '+JSON.stringify({d})+'\n\ndata: {"done":1}\n\n',
+            {headers:{"content-type":"text/event-stream"}});
+          p.say(english?"How much time do we have?":"今天想出門嗎？");await p.until(()=>p.live);
+          const {text,voice,lang,pitch}=p.live;
+          readings.push({text,name:voice?.name,lang,pitch});
+          p.live.onend();
+        }finally{C.stop();p.respond=null;}
+      }
+      return readings;
+    });
+    assert.deepEqual(device.map(x=>x.name),["MeiJia Enhanced","MeiJia Compact","Natural English"]);
+    assert.ok(device[0].pitch<1.25&&device[0].pitch>1&&device[1].pitch>1.36);
+    assert.equal(device[2].lang,"en-US");
+    assert.equal(device[2].text,"Please wait 10 minutes.");
     const spokenWords=await page.evaluate(()=>{
       // One UTF-16 unit per packet, including a base/combining mark and
       // the two halves of a supplementary character in separate packets.

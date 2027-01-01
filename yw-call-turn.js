@@ -194,25 +194,18 @@
   function fillerLines(style) { return FILLERS.map(function (r) { return (style === 'eleven' && r[0] ? r[0] + ' ' : style === 'minimax' && r[1] ? r[1] + ' ' : '') + r[2]; }); }
 
   // ───────── 通話提示詞（Earshot server/prompt.js＋語氣小抄）─────────
-  var VOICE_TAGS = '## 語氣標記\n' +
-    '你的聲音聽得懂寫在方括號裡的英文語氣提示，放在它要影響的那句話前面，例如 [chuckles]、[laughs]、[sighs]、[whispers]、[softly]、[curious]、[teasing]、[half asleep]。\n' +
-    '- 先靠說法和標點把語氣帶出來，標記只補文字帶不出來的部分。一次回覆 0–2 個，真的需要才用；連續幾句同一種情緒只標第一句。\n' +
-    '- 標記放在句首，寫「聽起來怎樣」，不寫表情或動作（不要 [smiles]、[leans in]）。\n' +
-    '- 一個聲音只寫一次：寫了 [laughs] 就不要再打「哈哈」。句子越短越要先鋪一個語氣詞或一口氣，例如「[half asleep] 唔…你、你回來了？」。\n' +
-    '- 不要每次都用同一個標記。標記用英文，台詞照原本的語言。不用星號，不用文字描述動作。';
+  var VOICE_TAGS = '用說法和標點帶出語氣，短句直接開口。真的需要才在句首放英文聲音標記，如 [chuckles]、[softly]、[curious]、[sighs]。' +
+    '最多兩個，同一語氣只標一次，不重複用笑聲起頭。用 [laughs] 就省去「哈哈」。台詞用原語言，不加星號、表情、動作或動作描寫。';
   var MINIMAX_TAGS = '## 語氣標記\n' +
     '你的聲音聽得懂幾個寫在圓括號裡的聲音，放在聲音發生的位置：(laughs)、(chuckle)、(sighs)、(breath)、(inhale)、(exhale)、(gasps)、(emm)、(humming)、(coughs)、(sniffs)。' +
     '只能用這幾個、照這個拼法，其他括號裡的字不會被唸出來。也可以用 <#0.5#> 停頓（秒數，最多 2）。一次回覆 0–2 個，真的需要才用。不要用方括號、不要星號、不要用文字描述動作。';
   var NO_TAGS = '你的聲音不會演語氣標記：不要寫任何方括號或圓括號的標記，語氣只靠說法和標點。';
-  var HANGUP = '## 掛電話\n' +
-    '預設不要掛。只有對方清楚而且認真地要結束通話（例如「我真的要去忙了」「晚安，掰掰」），才好好道別，並在最後單獨一行寫 [[hangup]]。' +
-    '打情罵俏、賭氣說的「掛了啦」「不理你了」不算。對方請你不要掛、要你陪著，或是對方正在難過，就在最後單獨一行寫 [[stay]]，電話就不會因為安靜而結束。這些標記不會被唸出來。';
-  // 餘溫加的：電話裡可以唱歌。歌由另一段程式寫、用角色的聲音合成，模型只要自然地答應，不要自己把歌詞寫出來
-  var SING = '## 唱歌\n' +
-    '你可以在電話裡唱歌給對方聽——唱的是你當下自己新寫的一首短歌，不是現成的歌。對方想聽你唱時（明說，或是要你哼點什麼、哄睡）：' +
-    '先用你的口吻短短回一句（例如答應、害羞一下、說等你想一下），然後在最後單獨一行寫 [[sing]]，接著你就會唱。' +
-    '不要把歌詞寫出來，不要用文字模仿唱歌（不要寫「啦啦啦」「♪」），也不要說自己不會唱。對方點了現成的歌，就說那首你不會，但可以唱一首自己寫的。' +
-    '通話紀錄裡括號寫的「（唱了一首歌《…》）」是你剛才真的唱過的歌，可以聊它，但不要自己寫這種括號。這個標記不會被唸出來。';
+  var HANGUP = '通常保持通話。對方明確要結束才簡短道別，末行單寫 [[hangup]]，玩笑或含糊時別掛。' +
+    '對方請你留下或需要安靜陪伴，末行單寫 [[stay]]。這些控制標記不唸出來。';
+
+  // A separate engine handles original performances. Never send lyrics.
+  var SING = '對方明確請你唱或哼時，先自然答一句，末行單寫 [[sing]] 交給原創演唱功能。' +
+    '只唱新作。若點現成歌曲，說明只能唱原創。不寫歌詞、旋律或模仿歌聲。可以聊通話中已演唱的片段，不自行編造演唱紀錄。';
   /** 對方這句話是在請 TA 唱歌（前端已經在準備歌了）：告訴模型這一輪只要自然地回一句。kind：true＝這一句剛點的歌／'soon'＝歌還在準備、對方又說了別的 */
   function singNote(kind) {
     return kind === 'soon'
@@ -225,6 +218,25 @@
   var ZH_SUBS = '上面說不要寫的標記，不包括字幕 [[zh …]]：照「說話語言」那一段，每一句原文後面都要附 [[zh 中文字幕]]（只用這個寫法，不要用括號附中文）。';
   var NIGHT = '現在是深夜：聲音放輕，句子更短，停頓多一點，結尾往下落；氣氛安靜的時候，換了話題也不要突然亮起來。';
   /** 接在角色人設後面的通話規則（語氣標記依這個角色實際的聲音決定）。o.zh：只說原文、要附中文字幕的角色 */
+  // Only the two most recent completed character turns in this call.
+  // Return fixed style hints, never transcript text or an example to copy.
+  function cadence(rows, mode) {
+    if(!Array.isArray(rows)||/^(?:interpret|travel|immersion|beginner|advanced|polite|pronunciation|local)$/.test(mode))return '';
+    var last=rows.slice(-6).filter(function (r) {
+      return r?.who==='char'&&typeof r.text==='string'&&!r.shots&&!r.partial;
+    }).slice(-2).map(function (r) {
+      return caption(r.text.slice(0,400)).replace(/〔[^〕]{1,18}〕/g,'').trim().toLowerCase();
+    });
+    if(last.length<2||last.some(function (s) {return !s;}))return '';
+    var notes='';
+    var intro=/^(?:嗯+|喔+|好[的喔啊]|我懂|[聽听]起[來来]|原[來来]|[當当]然|なるほど|そうだね|そうですね|うん|그렇구나|(?:well|okay|yeah|right|sure|of course|sounds like|i see|i understand)\b)/i;
+    var start=intro.exec(last[0])?.[0];
+    if(start&&intro.exec(last[1])?.[0]===start)
+      notes+='\n剛才兩次用了相同開場。這次直接接話，省去開場白。';
+    if(last.every(function (s) {return /[?？؟][」』）)”’"'\s]*$/u.test(s);}))
+      notes+='\n剛才連著問了兩次。這次可以說個具體想法就停下，給對方接話的空間。需要確認時才問。';
+    return notes;
+  }
   function callRules(o) {
     o = o || {};
     var st = tagStyle(o.voice);
@@ -260,7 +272,7 @@
     tagStyle: tagStyle, display: display, caption: caption, forTts: forTts, filter: filter, strip: strip,
     GRACE_MS: GRACE_MS, idlePlan: idlePlan, idleSound: idleSound, askedToWait: askedToWait, isNight: isNight, byeLine: byeLine, idleLine: idleLine,
     fillerLines: fillerLines,
-    callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote, singNote: singNote, singLine: singLine,
+    cadence: cadence, callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote, singNote: singNote, singLine: singLine,
     steps: { day: DAY_STEPS, night: NIGHT_STEPS, calmDay: CALM_DAY, calmNight: CALM_NIGHT }
   };
 })();

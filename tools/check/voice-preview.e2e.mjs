@@ -218,5 +218,62 @@ try {
     assert.equal((await history()).length,count+62)
     console.log('✓ 60 rapid starts and stops, no retained sources')
   }
+  // Preview the unsaved voice sliders in their real mobile sheet. A
+  // cloud character must not spend speech credits on the device sample.
+  {
+    const n=(await history()).length
+    await f.evaluate(()=>{
+      const synth=Object.assign(new EventTarget(),{
+        rows:[],cancels:0,mode:'both',speaking:false,
+        getVoices(){
+          if(this.mode==='loading')return []
+          const remote={name:'Cloud',lang:'zh-TW',localService:false}
+          return this.mode==='remote'?[remote]:[remote,{name:'Local',lang:'zh-TW',localService:true}]
+        },
+        speak(u){this.rows.push(u);this.speaking=true},
+        cancel(){this.cancels++;this.speaking=false},
+        end(){this.speaking=false;this.rows.at(-1).onend()}
+      })
+      Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true})
+      window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}}
+    })
+    await f.locator('#main [data-act="go-call"]').click()
+    await f.locator('#subMain [data-act="wcp-voice"]').click()
+    const action=f.locator('dialog.wcp [data-action="pace"]')
+    const speed=f.locator('dialog.wcp input[data-pref="speed"]')
+    await speed.fill('1.15')
+    await action.click()
+    assert.equal(await action.getAttribute('aria-pressed'),'true')
+    assert.match(await action.innerText(),/停止/)
+    assert.equal(await page.locator('.ywt-hint:visible').count(),0)
+    const first=await f.evaluate(()=>{
+      const {voice,rate,pitch}=speechSynthesis.rows.at(-1)
+      speechSynthesis.end()
+      return {local:voice.localService,name:voice.name,rate,pitch}
+    })
+    assert.ok(first.local&&first.name==='Local'&&first.rate>1&&first.pitch>1,JSON.stringify(first))
+    await f.waitForFunction(()=>speechSynthesis.rows.length===2)
+    assert.ok(await f.evaluate(()=>speechSynthesis.rows[1].pitch<1))
+    await action.click()
+    assert.equal(await action.getAttribute('aria-pressed'),'false')
+    assert.equal(await action.locator('svg').count(),1)
+    await action.click()
+    await speed.fill('0.9')
+    assert.equal(await f.evaluate(()=>speechSynthesis.cancels),2)
+    await f.evaluate(()=>speechSynthesis.mode='remote')
+    await action.click()
+    assert.match(await f.locator('dialog.wcp .wcp-feedback').innerText(),/裝置音色/)
+    await f.evaluate(()=>speechSynthesis.mode='loading')
+    await action.click()
+    await f.evaluate(()=>{
+      speechSynthesis.mode='both'
+      speechSynthesis.dispatchEvent(new Event('voiceschanged'))
+    })
+    assert.ok(await f.evaluate(()=>speechSynthesis.rows.length===4&&speechSynthesis.rows[3].rate<1))
+    await f.locator('dialog.wcp [data-action="close"]').click()
+    assert.deepEqual(await f.evaluate(()=>[speechSynthesis.cancels, WarmthRhythm.dna('preview').speed]),[3,1])
+    assert.equal((await history()).length,n)
+    console.log('✓ Device-only pace audition follows unsaved settings. Voice availability, stop, slider and close cleanup, no cloud TTS.')
+  }
   assert.deepEqual(errors,[])
 }finally{await browser.close();srv.close()}

@@ -68,3 +68,84 @@ assert.deepEqual(JSON.parse(JSON.stringify(r.stats())),{spoken:{n:256,p50:172,p9
 doc.dispatchEvent(new Event('yw:owner-leaving'));
 assert.equal(Object.keys(r.stats()).length,0);
 console.log('✓ 3-language turn control, mode resolution, profile isolation, pronunciation and bounded metrics');
+
+// Prosody is calculated per phrase. Keep the voice preset, text and
+// user settings intact, including explicit zeroes and interpreted turns.
+{
+  const plain=r.profile("A");
+  const say=(s,prev="",preset=plain,marked=false)=>r.delivery(s,prev,preset,marked);
+  const first=say("要不要走走？");
+  const final=say("就去海邊吧。","想好了，");
+  assert.ok(first.lift>1&&final.lift<1);
+  assert.ok(say("太好了！").rate>say("嗯……").rate);
+  assert.ok(say("是 13:20。").rate<say("是明天。").rate);
+  assert.notEqual(say("出門吧。").rate,say("出門吧。","想好了，").rate);
+  assert.equal(say("Really?","",plain,true).guide,"");
+  assert.equal(say("Really?").guide.includes("Really?"),false);
+  const quiet={...plain,p:{...plain.p,pitch:0,emotion:0}};
+  assert.deepEqual({...say("你好！","",quiet)},{rate:1,lift:1,guide:""});
+  for(const style of Object.keys(r.styles)){
+    const profile={...plain,p:{...plain.p,style,pitch:100,emotion:100}};
+    for(const text of ["所以呢？","呀！","嗯……","有 500 個。","About that,","I think","「為甚麼？」"]){
+      const d=say(text,"",profile);
+      assert.ok(d.rate>=.9&&d.rate<=1.1&&d.lift>=.95&&d.lift<=1.06);
+      assert.deepEqual(d,say(text,"",profile));
+    }
+  }
+  // Give open questions room to settle. Don't lift every question
+  // the same way, or send its words as voice instructions.
+  for(const t of ["你想去哪裡？","你想說什麼？","Where should we go?","どこがいい？","어디 가요?"]){
+    const wh=say(t);
+    assert.ok(wh.lift<first.lift&&wh.lift>.97,t);
+    assert.match(wh.guide,/settle/i);
+    assert.ok(!wh.guide.includes(t));
+    assert.equal(say(t,"",quiet).lift,1);
+  }
+  for(const t of ["你知道那是什麼嗎？","Do you know where to go?","行ける？"])
+    assert.equal(say(t).lift,first.lift,t);
+  for(const t of ["我今天有點累。","今天真的好累，連晚餐都不想煮。","下課回來累翻了","I'm a bit tired."])
+    assert.equal(r.profile("A",t).act,"share",t);
+  for(const t of ["我沒有很累。","我不是很累。","I am not tired.","他說「今天好累」。"])
+    assert.equal(r.profile("A",t).act,"",t);
+  assert.equal(r.profile("A","我終於考上了！").act,"cheer");
+  const same=(s,prev="",marked=false)=>say("真的喔。",prev,r.profile("A",s),marked);
+  const bright=same("我好開心！"),low=same("今天好累。"),neutral=same("");
+  assert.ok(bright.rate>neutral.rate&&neutral.rate>low.rate);
+  assert.ok(bright.lift>neutral.lift&&neutral.lift>low.lift);
+  assert.match(low.guide,/gentle/);
+  assert.match(bright.guide,/bright/);
+  for (const s of ["今天好累","我好開心！"]){
+    const profile=r.profile("A",s);
+    assert.deepEqual(same(s,"真的嗎？"),same("","真的嗎？"));
+    assert.deepEqual(same(s,"",true),same("","",true));
+    assert.deepEqual(say("真的喔。","",{...quiet,act:profile.act}),say("真的喔。","",quiet));
+    assert.deepEqual(say("9:30。","",profile),say("9:30。"));
+  }
+  for(const s of ["終於。","「我好開心！」","我不太覺得好開心","I'm not so happy.","Translate: we did it!"])
+    assert.deepEqual(same(s),neutral,s);
+  const rest=(s,ms=0,p=plain.p,m="natural")=>r.gap(s,ms,p,m);
+  assert.equal(rest("好長的一句話被拆成"),0);
+  assert.equal(rest("Really?",2000),0);
+  assert.equal(rest("Really?",0,{...plain.p,pause:0}),0);
+  assert.ok(rest("我想，")<rest("我想。")&&rest("我想。")<rest("我想……"));
+  assert.equal(rest("「是嗎？」"),rest("是嗎？"));
+  assert.ok(rest("可以嗎？",0,plain.p,"flash")<rest("可以嗎？"));
+  assert.equal(rest("I get it.",60),rest("I get it.")-60);
+  for(const [act,s] of [["slower","講慢一點，拜託。"],["faster","講快一點。"],["repair","欸，我講錯了。"],
+    ["share","今日好攰。"],["share","我今天真的超累。"],["answer","這個怎麼用？"],["story","講個故事。"]]){
+    const result=r.profile("A",s);
+    assert.equal(result.act,act);
+    assert.ok(result.prompt.includes("AI")&&!result.prompt.includes(s));
+    assert.equal(r.profile("A",s,"interpret").act,"");
+  }
+  for(const s of ["慢一點。","可以慢點嗎？","你說得太快了","你講話太快了","可以不要說那麼快嗎","你說話可不可以慢一些","語速放慢一些","Slow down, please.","Speak more slowly!","你可不可以講稍微慢一點？","Talk more slowly.","ゆっくりと話して","천천히 말해 주세요."])
+    assert.equal(r.profile("A",s).act,"slower",s);
+  for(const s of ["語速太慢了","講再快一些。","Talk faster, please.","Speak a bit faster","もう少し早く話して","빨리 말해 줘."])
+    assert.equal(r.profile("A",s).act,"faster",s);
+  for(const s of ["我會開慢一點。","你不要說慢一點","他跑得太快了","不用慢慢講","Don’t speak slowly."])
+    assert.equal(r.profile("A",s).act,"",s);
+  assert.equal(r.profile("A","翻譯「我好累」").act,"");
+  assert.equal(r.profile("A","「講慢一點」是什麼意思？").act,"answer");
+  assert.ok(say("好。","",r.profile("A","講慢一點。")).rate<say("好。","",r.profile("A","講快一點。")).rate);
+}
+console.log("✓ Phrase contours, linked pauses, casual dialogue and spoken pace controls");

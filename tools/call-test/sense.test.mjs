@@ -323,6 +323,10 @@ for(const rate of [16000,44100,48000]){
   assert.equal(cue.offer(.52),40,"a rising score can use the last two pitched frames");
   assert.equal(cue.offer(.8),0,"a score cannot advance the lock");
   cue.reset();
+  const soft=make(t=>.009*Math.sin(190*t)+.008*Math.sin(380*t)+.0035*Math.sin(570*t));
+  for(let j=0;j<8;j++)assert.equal(cue.push(soft,rate,.52),0,"faint uncertain harmonic");
+  assert.equal(cue.offer(.75),80,"do not lose a soft speaker while waiting for confirmation");
+  cue.reset();
   const hz=Math.min(5100,rate/2-1000);
   const hiss=make(t=>.02*Math.sin(hz*t)+.02*Math.sin((hz-650)*t));
   for(let i=0;i<5;i++)assert.equal(cue.push(hiss,rate,.03),0);

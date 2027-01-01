@@ -634,10 +634,10 @@
       }
       // 聲音頁：抽屜（連接、挑聲音）一打開就收起來，不要蓋住底下的按鈕
       if(page==='Voice'){
-        var vd=frameWin()?.document, open=function(){return !!vd.querySelector('#sheet:not([hidden]),.vp-ov');};
+        var vd=frameWin()?.document, open=function(){return !!vd.querySelector('#sheet:not([hidden]),.vp-ov,dialog.wcp[open]');};
         if(!vd||!vd.body||open())return;
         hintObserver=new MutationObserver(function(){if(open())hideHint();});
-        hintObserver.observe(vd.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+        hintObserver.observe(vd.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});
       }
       // 建立角色：講的是「三種方式」，選了其中一種（或直接打開編輯）就不用再講，也不要蓋住下面的按鈕
       if(page==='Create'){

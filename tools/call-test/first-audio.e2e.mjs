@@ -31,7 +31,7 @@ try {
     window.fetch=async function(url,init){
       if(!String(url).startsWith('https://api.elevenlabs.io/'))return original(url,init);
       const data=JSON.parse(init.body);
-      const req={stream:String(url).includes('/stream?'),aborted:false,name:data.text};
+      const req={stream:String(url).includes('/stream?'),aborted:false,name:data.text,settings:data.voice_settings,model:data.model_id};
       p.remote.push(req);
       init.signal?.addEventListener('abort',()=>{req.aborted=true;});
       return new Response(new ReadableStream({
@@ -101,8 +101,12 @@ try {
   console.log('Call speech mode',canStream,check);
   assert.equal(check.stream,canStream);
   assert.deepEqual(check.sent,[canStream]);
+  const actual=await page.evaluate(()=>probe.remote[0].settings);
+  assert.ok(actual.speed>1&&actual.speed<=1.05);
+  assert.equal(actual.similarity_boost,.8);
   if(canStream){
     await played();
+    assert.deepEqual(await page.evaluate(()=>[__ywCallAud.preservesPitch,__ywCallAud.playbackRate]),[true,1]);
     const part=await page.evaluate(()=>({active:probe.active.size,calls:probe.remote.length,playing:__ywCallAud.currentTime>0.05}));
     assert.deepEqual(part,{active:1,calls:1,playing:true});
     console.log('✓ Player advanced before the remaining frames were released');
@@ -112,6 +116,14 @@ try {
   await page.waitForFunction(()=>YWCall.state.queue===0);
   assert.equal(await page.evaluate(()=>probe.active.size),0);
   if(canStream){
+    const next=await speak('明天幾點出門？');
+    await played();
+    const follow=await page.evaluate(n=>[probe.remote[n].settings,probe.remote[n].model],next);
+    assert.ok(follow[0].speed<1&&follow[0].speed>=.95);
+    assert.equal(follow[1],"eleven_v3");
+    assert.equal(follow[0].stability,actual.stability);
+    assert.equal(follow[0].similarity_boost,actual.similarity_boost);
+    await page.evaluate(()=>YWCall.interrupt());
     // Mid-utterance failure must not speak the partial sentence again.
     const broken=await speak('說到中途斷線。');
     await played();

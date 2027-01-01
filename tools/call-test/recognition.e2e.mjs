@@ -115,9 +115,9 @@ try {
   const device=await step(async()=>{
     const s=YWSTT,p=probe,mics=p.mics.length,posts=p.posts.length;
     const results=[],checks=[],errors=[],original=window.SpeechRecognition;
-    let state='downloadable',resolve;
+    let state='downloadable',resolve,edges=0;
     const voice=()=>s.auto(t=>results.push(t),null,true,{
-      localOnly:true,onError:c=>errors.push(c),sense:{listening:()=>'ja-JP'}
+      localOnly:true,onQuiet:()=>edges++,onError:c=>errors.push(c),sense:{listening:()=>'ja-JP'}
     });
     localStorage.setItem('yw_asr_mode','cloud');
     const prior=s.engine;
@@ -142,9 +142,12 @@ try {
     const r=p.recognizers.at(-1);
     const result=[{transcript:'今日はいい天気。',confidence:.88}];
     result.isFinal=true;
-    const cb=r.onresult;
+    const cb=r.onresult,quiet=r.onspeechend;
+    r.onspeechstart();quiet();
+    if(results.length)throw Error('quiet committed a transcript');
     cb({resultIndex:0,results:[result]});
-    off.abort();cb({resultIndex:0,results:[result]});
+    off.abort();cb({resultIndex:0,results:[result]});quiet();
+    if(edges!==1)throw Error('stale speech edge');
     window.SpeechRecognition=original;localStorage.removeItem('yw_asr_mode');
     return [prior,errors,before,checks.length,checks.every(c=>c.processLocally&&c.quality==='dictation'&&
       c.langs.length===1&&c.langs[0]==='ja-JP'),r.processLocally,r.aborted,r.lang,results,
