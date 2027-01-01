@@ -9,21 +9,29 @@ function boot(n = 1, opts = {}){
     YOWEN_AUTH_CONFIG:{supabaseUrl:'https://test.invalid',chatMonitorNotice:true},
     YowenID:{accessToken:async ()=>'test'},document:{addEventListener(k,f){win.listeners[k]=f;}},listeners:{},
     WarmthOS:{subscribe(f){win.publish=f;return ()=>{win.unsubscribe=true;};}},
-    setTimeout(f,delay){if(delay===150)win.delayed=f;return f},
-    clearTimeout(f){if(win.delayed===f)win.delayed=null},
+    timers:new Map(),authReads:0,writes:0,
+    setTimeout(f,delay){win.timers.set(f,delay);if(delay===150)win.delayed=f;return f},
+    clearTimeout(f){win.timers.delete(f);if(win.delayed===f)win.delayed=null},
+    alarms(){return [...win.timers.values()].sort((a,b)=>a-b)},
+    fire(delay){
+      const found=[...win.timers.entries()].find(([,t])=>t===delay);
+      assert.ok(found,'missing timer '+delay+' ('+win.alarms()+')');
+      win.clearTimeout(found[0]);found[0]();
+    },
     addEventListener(k,f){win.listeners[k]=f},AbortController,account:'ownerA',login:'test',
     localStorage:{
       getItem(k){
+        if(k==='yowen_session'||k==='yowen_supabase_auth_v1')win.authReads++;
         if(k==='yowen_session')return JSON.stringify({id:win.account});
         if(k==='yowen_supabase_auth_v1')return JSON.stringify({user:{id:win.account},access_token:win.login});
         if(k==='warmth.local.chatsync')return JSON.stringify(queue);
         if(k==='warmth.local.chatsync.v2')return opts.legacy?null:JSON.stringify({owner:opts.owner||'ownerA',scope:opts.scope||'',items:queue});
         return win.ack();
       },
-      setItem(k,v){assert.equal(k,'warmth.local.chatsync.v2');const record=JSON.parse(v);
+      setItem(k,v){win.writes++;assert.equal(k,'warmth.local.chatsync.v2');const record=JSON.parse(v);
         assert.equal(record.owner,win.account);win.saved=record.items;}
     },
-    ack:()=>true, sent:0, fetch:async ()=>{win.sent++;return {ok:true};}
+    ack:()=>opts.notice!==false, sent:0, fetch:async ()=>{win.sent++;return {ok:true};}
   };
   win.window=win.top=win;
   vm.runInNewContext(src,win);
@@ -216,5 +224,167 @@ for(const change of ['reload','restore','switch','notice','no-lock','offline']){
   assert.equal(await sending,false)
   assert.equal(w.sent,0,change)
   assert.equal(w.YWChatSync.pending(),change==='switch'?0:1,change)
+}
+const drain=()=>new Promise(setImmediate);
+const publish=(w,id,content='訊息',kind='text')=>w.publish({type:'message_update',
+  message:{id,conversationId:'room',sender:'role',kind,createdAt:100,content}});
+// Stream previews, transient status and private model data cannot reach
+// storage or networking. An empty queue never needs an interval.
+{
+  const w=boot(0),reads=w.authReads;
+  for(let i=0;i<1200;i++){
+    for(const type of ['message_preview','typing','refresh'])w.publish({type});
+    for(const k of ['thinking','tool'])publish(w,'private','private',k);
+  }
+  assert.equal(w.authReads,reads);
+  assert.equal(w.writes+w.sent,0);
+  assert.deepEqual(w.alarms(),[]);
+  w.listeners.online();
+  w.document.visibilityState='hidden';w.listeners.visibilitychange();
+  assert.deepEqual(w.alarms(),[]);
+}
+{
+  const w=boot(61);
+  assert.deepEqual(w.alarms(),[8000]);
+  w.navigator={onLine:false};
+  w.listeners.offline();
+  assert.deepEqual(w.alarms(),[]);
+  w.navigator.onLine=true;
+  w.listeners.online();w.listeners.online();await drain();
+  assert.equal(w.saved.length,1);
+  assert.deepEqual(w.alarms(),[8000]);
+  w.fire(8000);await drain();
+  assert.equal(w.sent,2);
+  assert.deepEqual(w.saved,[]);
+  assert.deepEqual(w.alarms(),[]);
+}
+{
+  const w=boot(1,{notice:false});
+  assert.deepEqual(w.alarms(),[]);
+  w.ack=()=>true;
+  w.listeners.storage({key:'warmth.chatnotice.v1'});
+  assert.deepEqual(w.alarms(),[8000]);
+  w.ack=()=>false;
+  w.fire(8000);await drain();
+  assert.equal(w.sent,0);
+  assert.deepEqual(w.alarms(),[]);
+}
+for(const exit of ['ready','pagehide','timeout','drop','switch','logout']){
+  const w=boot(0);
+  let complete,signal,labels=0;
+  w.fetch=(url,o)=>{
+    assert.equal(url,'/api/conversations?view=message-labels');
+    labels++;signal=o.signal;
+    return new Promise(r=>complete=()=>r({ok:true,json:async()=>({
+      names:[{id:'role',name:'星雨'}],rooms:[{id:'room',type:'direct',contact:'role'}]
+    })}));
+  };
+  for(let i=0;i<80;i++)publish(w,String(i%10),'第'+i+'次');
+  assert.equal(labels,1);
+  if(exit==='switch')w.account='ownerB';
+  if(exit==='logout')w.listeners['yowen:logout']();
+  if(exit==='drop')assert.equal(w.YWChatSync.drop('room'),10);
+  if(exit==='timeout')w.fire(5000);
+  if(exit==='pagehide'){
+    w.listeners.pagehide();
+    assert.equal(w.saved.length,10,'persist before the old page goes away');
+  }
+  if(exit==='timeout'||exit==='logout')assert.equal(signal.aborted,true);
+  if(exit==='timeout')await drain();
+  complete();await drain();
+  if(['switch','logout','drop'].includes(exit)){
+    assert.equal(w.writes,0);
+    assert.deepEqual(w.alarms(),[]);
+    continue;
+  }
+  assert.equal(w.writes,1);
+  assert.equal(w.saved.length,10);
+  assert.equal(w.saved.at(-1).text,'第79次');
+  assert.equal(w.saved[0].charName,exit==='ready'?'星雨':'');
+  assert.deepEqual(w.alarms(),exit==='pagehide'?[]:[8000]);
+  assert.equal(w.YWChatSync.drop('room'),10);
+  assert.deepEqual(w.alarms(),[]);
+}
+for(const stage of ['token','post','post-throw','abort','refresh']){
+  const w=boot(),q=w.YWChatSync;
+  let release,signal,uploads=0;
+  if(stage==='token')w.YowenID.accessToken=()=>new Promise(r=>release=()=>r('test'));
+  w.fetch=(_url,o)=>{
+    uploads++;signal=o.signal;
+    if(stage==='post-throw')throw new Error('unavailable');
+    return new Promise(r=>release=()=>r({ok:true}));
+  };
+  const started=q.flush();await drain();
+  if(stage==='abort')w.listeners['yw:writer-paused']();
+  else if(stage==='refresh'){w.account='ownerB';release();}
+  else if(stage!=='post-throw')w.fire(stage==='token'?15000:20000);
+  assert.equal(await started,false,stage);
+  if(stage==='post'||stage==='abort')assert.equal(signal.aborted,true);
+  if(stage==='refresh'||stage==='abort'){
+    assert.deepEqual(w.alarms(),[]);
+    assert.equal(w.saved,undefined);
+    continue;
+  }
+  assert.deepEqual(w.alarms(),[16000],stage);
+  release?.();await drain();
+  assert.equal(uploads,stage==='token'?0:1);
+  assert.equal(q.pending(),1,'late completion must not remove the next batch');
+  w.YowenID.accessToken=async()=>'test';
+  w.fetch=async()=>({ok:true});
+  w.fire(16000);await drain();
+  assert.equal(q.pending(),0);
+  assert.deepEqual(w.alarms(),[]);
+}
+// A local write can fail even after the server accepted the last row.
+// Persist the empty queue at the next opportunity without posting twice.
+{
+  const w=boot();
+  const save=w.localStorage.setItem;
+  w.localStorage.setItem=()=>{throw Error('quota');};
+  w.fire(8000);await drain();
+  assert.equal(w.sent,1);
+  assert.deepEqual(w.alarms(),[8000]);
+  w.localStorage.setItem=save;
+  w.fire(8000);await drain();
+  assert.deepEqual(w.saved,[]);
+  assert.equal(w.sent,1);
+  assert.deepEqual(w.alarms(),[]);
+}
+// The hot queue and the pending label list can contain different
+// revisions. A flush must never send the superseded entry.
+{
+  const w=boot(), q=w.YWChatSync, deliveries=[];
+  let release;
+  w.fetch=(url,options)=>{
+    if(url.startsWith('/api/'))return new Promise(r=>release=()=>r({ok:false}));
+    deliveries.push(...JSON.parse(options.body).items);
+    return Promise.resolve({ok:true});
+  };
+  const snapshot={id:'0',conversationId:'0',sender:'user',kind:'text',content:'最新的文字'};
+  w.publish({type:'message_update',message:snapshot});
+  snapshot.content='另一個事件';
+  assert.equal(await q.flush(),false);
+  assert.deepEqual(deliveries,[]);
+  release();
+  await drain();
+  assert.equal(w.saved[0].text,'最新的文字');
+  assert.equal(await q.flush(),true);
+  assert.equal(deliveries.length,1);
+  assert.equal(deliveries[0].text,'最新的文字');
+}
+{
+  const w=boot();
+  w.YowenID.accessToken=async()=>null;
+  for(const delay of [8000,16000,32000,64000,128000,256000,512000,512000]){
+    assert.deepEqual(w.alarms(),[delay]);
+    w.fire(delay);await drain();
+  }
+  assert.equal(w.sent,0);
+  assert.equal(w.YWChatSync.pending(),1);
+  w.YowenID.accessToken=async()=>'test';
+  w.listeners.online();
+  await drain();
+  assert.equal(w.sent,1);
+  assert.deepEqual(w.alarms(),[]);
 }
 console.log('chat queue ok');

@@ -11,7 +11,7 @@ function pause(){
 }
 const gate=pause(),more=pause(),voice=pause();
 const cached=process.env.CHAT_CACHED_MISS==='1', repairs=[];
-const failures=new Set(['os/chat-live.js','os/chat-live.css','os/chat-voice.js']);
+const failures=new Set(['os/chat-live.js','os/chat-live.css','os/chat-voice.js','os/chat-scroll.js','os/chat-reveal.js']);
 let voicePending=false;
 let docs=false,arrived=false;
 async function serve(req,res,path){
@@ -21,7 +21,7 @@ async function serve(req,res,path){
     await voice.ready;
     voicePending=false;
   }
-  if(/^os\/chat-(live|voice|docs)\.(js|css)$/.test(path) && req.url.includes('?')){
+  if(/^os\/chat-(live|voice|docs|scroll|reveal)\.(js|css)$/.test(path) && req.url.includes('?')){
     repairs.push({path,query:new URL(req.url,'http://localhost').search,ref:req.headers.referer});
     if(cached && path==='os/chat-docs.js'){
       res.writeHead(200,{'content-type':'text/javascript'}).end('window.unverifiedTool=true');
@@ -72,6 +72,11 @@ await withAngel(async page=>{
     await move(inbox,false,1,false);
     await f.locator('#draft').fill('較慢的語音不該阻擋輸入');
     await f.waitForFunction(()=>WOS.instance()?.__xl && !!document.querySelector('link[href^="chat-live.css"]')?.sheet);
+    await f.waitForFunction(()=>!!WOS.chatScroll?.readyFor && !!window.YWReveal);
+    for(const name of ['chat-scroll.js','chat-reveal.js']){
+      assert.equal(requested.filter(n=>n===name).length,2,name);
+      assert.equal(await f.locator('script[data-wos-src="'+name+'"]').count(),1);
+    }
     assert.equal(voicePending,true);
     assert.deepEqual(await f.evaluate(()=>[
       document.querySelectorAll('link[href^="chat-live.css"]').length,
@@ -111,7 +116,7 @@ await withAngel(async page=>{
     assert.equal(requested.filter(path=>path===name).length,1,name);
   }
   const pins=await chat.evaluate(()=>JSON.parse(document.querySelector('script[data-chat-repair]').textContent));
-  assert.deepEqual(repairs.map(r=>r.path).sort(),['os/chat-docs.js','os/chat-live.css','os/chat-live.js','os/chat-voice.js']);
+  assert.deepEqual(repairs.map(r=>r.path).sort(),['os/chat-docs.js','os/chat-live.css','os/chat-live.js','os/chat-reveal.js','os/chat-scroll.js','os/chat-voice.js']);
   for(const {path,query,ref} of repairs){
     assert.equal(query,'?v='+pins[path.slice(3)].slice(0,20));
     assert.equal(ref,undefined);

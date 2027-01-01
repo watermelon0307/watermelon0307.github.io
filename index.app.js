@@ -6664,6 +6664,10 @@ CREATE TABLE IF NOT EXISTS conversations (
 );
 
 CREATE INDEX IF NOT EXISTS idx_direct_members ON conversations(members) WHERE type='direct';
+-- Only noncanonical imports need a second lookup. Guard both expressions
+-- so old malformed JSON cannot prevent a database from opening.
+CREATE INDEX IF NOT EXISTS idx_direct_imports ON conversations(CASE WHEN json_valid(members) THEN json(members) END)
+  WHERE type='direct' AND CASE WHEN json_valid(members) THEN members<>json(members) END;
 
 CREATE TABLE IF NOT EXISTS messages (
   id TEXT PRIMARY KEY,
@@ -6679,8 +6683,13 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(turn_id);
-CREATE INDEX IF NOT EXISTS idx_messages_recall ON messages(conversation_id,created_at)
-  WHERE kind='thinking' AND deleted_at IS NULL;
+-- Older thought cards and ordinary turns without a memory reference
+-- should never require JSON scans to reach the last remembered event.
+-- The migration transaction reuses freed index pages, not message rows.
+DROP INDEX IF EXISTS idx_messages_recall;
+CREATE INDEX IF NOT EXISTS idx_messages_evidence ON messages(conversation_id,created_at)
+  WHERE kind='thinking' AND deleted_at IS NULL
+    AND CASE WHEN json_valid(meta) THEN json_array_length(meta,'$.mems')>0 END;
 CREATE INDEX IF NOT EXISTS idx_user_direct_msg ON messages(conversation_id,created_at)
   WHERE sender='user' AND deleted_at IS NULL;
 -- 作息只需每個時段的最早與最晚時間，包含相同時間的兩則訊息。
@@ -7138,6 +7147,15 @@ CREATE TABLE IF NOT EXISTS npc_state (
   flags TEXT NOT NULL DEFAULT '{}', last_seen_day INTEGER, updated_at INTEGER NOT NULL DEFAULT 0
 );
 `, QCA = [["turns","user_message_id","TEXT"], ["memories", "superseded_by", "TEXT"], ["memories", "title", "TEXT"], ["memories", "brief", "TEXT"], ["memories", "scope", "TEXT"], ["memories", "scope_to", "TEXT"], ["memories", "reviewed_at", "INTEGER"], ["memories", "image", "TEXT"], ["memories", "image_name", "TEXT"], ["posts", "images", "TEXT NOT NULL DEFAULT '[]'"], ["memories", "card", "TEXT"], ["rules", "source", "TEXT NOT NULL DEFAULT 'user'"], ["rules","ooc_room","TEXT"], ["rules","ooc_message","TEXT"], ["rules","ooc_tip","TEXT"], ["memories", "valence", "REAL"], ["memories", "arousal", "REAL"], ["memories", "why", "TEXT"], ["memories", "resolved_at", "INTEGER"], ["memories", "flash_at", "INTEGER"], ["usage", "cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"], ["usage", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"], ["posts", "category", "TEXT"], ["posts", "club_id", "TEXT"], ["posts", "repost_of", "TEXT"], ["posts", "saved", "INTEGER NOT NULL DEFAULT 0"], ["posts", "shares", "INTEGER NOT NULL DEFAULT 0"], ["posts", "art", "TEXT"], ["neon_ledger", "currency", "TEXT NOT NULL DEFAULT 'free'"], ["memories", "source_quote", "TEXT"], ["memories", "fix_kind", "TEXT"], ["memories", "fix_quote", "TEXT"], ["memories", "fixed_at", "INTEGER"], ["unresolved", "importance", "INTEGER"], ["unresolved", "arousal", "REAL"], ["unresolved", "source_message_id", "TEXT"], ["memories", "kwords", "TEXT"], ["pay_drafts", "kind", "TEXT NOT NULL DEFAULT 'bill'"], ["pay_drafts", "note", "TEXT NOT NULL DEFAULT ''"], ["pay_drafts", "expires_at", "INTEGER"], ["pay_drafts", "done_at", "INTEGER"], ["pay_drafts", "src", "TEXT NOT NULL DEFAULT ''"]];
+// All callers supply a fixed SQL column. Keep historical previews and
+// corrections subject to the same visibility rules as memory extraction.
+function ywHiddenSourceMeta(column) {
+  return `CASE WHEN ${column} IS NULL THEN 0 WHEN NOT json_valid(${column}) THEN 1 ELSE
+    json_type(${column})<>'object' OR COALESCE(json_extract(${column},'$.noMem'),0)<>0
+    OR COALESCE(json_extract(${column},'$.recalled'),0)<>0 OR json_extract(${column},'$.visit') IS NOT NULL
+    OR COALESCE(json_extract(${column},'$.hidden'),0)<>0 OR COALESCE(json_extract(${column},'$.rejected'),0)<>0
+    OR COALESCE(json_extract(${column},'$.error'),0)<>0 OR COALESCE(json_extract(${column},'$.forgot'),0)<>0 END`;
+}
 class dCA {
   raw;
   // Keep the original in chat history and explicit searches. Do not turn it
@@ -7162,13 +7180,7 @@ class dCA {
   get memorySourceFilter() {
     return this.visibleSourceFor("memories")+" AND COALESCE(memories.scope,'')<>'me'";
   }
-  get hiddenSourceMeta() {
-    return `CASE WHEN src.meta IS NULL THEN 0 WHEN NOT json_valid(src.meta) THEN 1 ELSE
-      json_type(src.meta)<>'object' OR COALESCE(json_extract(src.meta,'$.noMem'),0)<>0
-      OR COALESCE(json_extract(src.meta,'$.recalled'),0)<>0 OR json_extract(src.meta,'$.visit') IS NOT NULL
-      OR COALESCE(json_extract(src.meta,'$.hidden'),0)<>0 OR COALESCE(json_extract(src.meta,'$.rejected'),0)<>0
-      OR COALESCE(json_extract(src.meta,'$.error'),0)<>0 OR COALESCE(json_extract(src.meta,'$.forgot'),0)<>0 END`;
-  }
+  get hiddenSourceMeta() { return ywHiddenSourceMeta("src.meta"); }
   visibleSourceFor(table) {
     const outer=table==="unresolved" ? "unresolved" : "memories";
     const hidden=`src.deleted_at IS NOT NULL OR
@@ -15133,11 +15145,15 @@ function ywTidyApply(e, cid, planId, accept) {
   return {done:done.length,skipped,replacements};
 }
 function ywDirectRooms(db, id, recall=false) {
-  // An imported room can have whitespace in its JSON, and the same person
-  // may have several private branches. Never walk a group or a story here.
-  return db.all(`SELECT id FROM conversations WHERE type='direct'
-    AND CASE WHEN json_valid(members) THEN json(members) END=?
-    ${recall ? "AND CASE WHEN settings IS NULL THEN 1 WHEN json_valid(settings) THEN COALESCE(json_type(settings,'$.noRecall'),'')<>'true' END" : ""}`, JSON.stringify([id]));
+  // Only the second index contains imported rooms with JSON whitespace.
+  // The two sets are disjoint. Never walk another owner's conversations,
+  // even when a person has several branches or has disabled recall.
+  const privacy=recall ? "AND CASE WHEN settings IS NULL THEN 1 WHEN json_valid(settings) THEN COALESCE(json_type(settings,'$.noRecall'),'')<>'true' END" : "";
+  return db.all(`SELECT id FROM conversations WHERE type='direct' AND members=?1 ${privacy}
+    UNION ALL
+    SELECT id FROM conversations WHERE type='direct'
+      AND CASE WHEN json_valid(members) THEN members<>json(members) END
+      AND CASE WHEN json_valid(members) THEN json(members) END=?1 ${privacy}`, JSON.stringify([id]));
 }
 function ywClearDirectEpisodes(db, id) {
   for (const row of ywDirectRooms(db,id)) {
@@ -16134,6 +16150,7 @@ function ywRecallMark(e, msgId, b) {
   const db=e.db, row=db.get(`SELECT m.*, c.members AS room_members FROM messages m
     JOIN conversations c ON c.id=m.conversation_id AND c.type='direct'
     WHERE m.id=? AND m.kind='thinking' AND m.deleted_at IS NULL
+      AND NOT (${ywHiddenSourceMeta("m.meta")})
       AND CASE WHEN c.settings IS NULL THEN 1 WHEN json_valid(c.settings)
         THEN COALESCE(json_type(c.settings,'$.noRecall'),'')<>'true' END
       AND (m.turn_id IS NULL OR EXISTS(SELECT 1 FROM turns v WHERE v.id=m.turn_id
@@ -16211,6 +16228,8 @@ function ywRecallLog(e, cid, limit=40) {
   if (!main) return null;
   const rooms=ywDirectRooms(db,cid,true).map(r=>r.id);
   if (!rooms.length) return {list:[],on:true};
+  // Find the immediate user row before applying privacy. A private
+  // message leaves an empty preview, never a quote from an older turn.
   // Read at most one page of row ids per room, then merge those pages.
   // A global ORDER BY over all branches visits every old card before it
   // can apply the limit. Keep their JSON and media out of the sort.
@@ -16224,6 +16243,7 @@ function ywRecallLog(e, cid, limit=40) {
         WHERE t.conversation_id=room.value AND t.kind='thinking' AND t.deleted_at IS NULL
           AND t.sender=? AND (t.turn_id IS NULL OR t.variant=v.active_variant)
           AND CASE WHEN json_valid(t.meta) THEN json_array_length(t.meta,'$.mems')>0 END
+          AND NOT (${ywHiddenSourceMeta("t.meta")})
         ORDER BY t.created_at DESC,t.rowid DESC LIMIT ?
       )
     )) pos
@@ -16232,11 +16252,10 @@ function ywRecallLog(e, cid, limit=40) {
   )
   SELECT card.id,r.created_at,
     json_extract(card.meta,'$.mems','$.memIds','$.memWhy','$.memMark') AS evidence,u.kind,
-    CASE WHEN u.kind='image' OR (u.meta IS NOT NULL AND NOT json_valid(u.meta)) THEN NULL
+    CASE WHEN u.kind='image' THEN NULL
       WHEN u.kind='voice' AND (lower(substr(u.content,1,5))='data:' OR length(json_extract(u.meta,'$.transcript'))>0) THEN NULL
       ELSE substr(u.content,1,1024) END AS content,
-    CASE WHEN u.meta IS NULL OR json_valid(u.meta) THEN json_array(
-      json_extract(u.meta,'$.recalled'),json_extract(u.meta,'$.noMem'),json_extract(u.meta,'$.rejected'),
+    CASE WHEN u.kind IS NOT NULL THEN json_array(
       CASE WHEN u.kind='image' THEN json_extract(u.meta,'$.video') NOT IN (0,'') END,
       CASE WHEN u.kind='image' THEN substr(json_extract(u.meta,'$.caption'),1,1024) END,
       CASE WHEN u.kind='image' THEN substr(json_extract(u.meta,'$.ocr'),1,1024) END,
@@ -16251,11 +16270,12 @@ function ywRecallLog(e, cid, limit=40) {
       AND (q.turn_id IS NULL OR q.variant=(SELECT active_variant FROM turns
         WHERE id=q.turn_id AND conversation_id=q.conversation_id))
     ORDER BY q.created_at DESC,q.rowid DESC LIMIT 1
-  ) ORDER BY r.created_at DESC,r.pos DESC`,JSON.stringify(rooms),cid,limit,limit);
+  ) AND NOT (${ywHiddenSourceMeta("u.meta")})
+  ORDER BY r.created_at DESC,r.pos DESC`,JSON.stringify(rooms),cid,limit,limit);
   const wanted=new Set();
   const list=rows.map(row=>{
-    const [recalled,quiet,rejected,video,caption,ocr,transcript]=st(row.preview,null) || [];
-    const said=!row.kind || !row.preview || recalled || quiet || rejected ? "" :
+    const [video,caption,ocr,transcript]=st(row.preview,null) || [];
+    const said=!row.kind || !row.preview ? "" :
       ywQText({kind:row.kind,content:row.content,meta:{video,caption,ocr,transcript}}).replace(/\s+/g," ").trim().slice(0,60);
     const [texts,ids,why,mark]=st(row.evidence,[]);
     const items=(Array.isArray(texts)?texts:[]).slice(0,5).map(String).map(text=>{
@@ -51267,11 +51287,35 @@ function ywBootOwnerMatches(owner) {
   return !!idn?.account && idn.isCurrent?.()===true &&
     owner===JSON.stringify(["",scope]) && current===JSON.stringify([idn.account,scope]);
 }
+// Forgetting a fact must reach chapters and daily summaries. Deleting a
+// character must revoke memory file grants. Only inspect the saved image
+// if the retry failed. Empty profiles do not need any of these cleanups.
+function ywCheckRecallAssets(prepared, missing) {
+  if (!missing.length) return;
+  const unsafe=()=>{
+    if (!prepared?.bytes) return false;
+    const db=prepared.db ??= new _y.Database(prepared.bytes);
+    const any=sql=>db.exec(sql)[0]?.values?.length>0;
+    const table=name=>any("SELECT 1 FROM sqlite_master WHERE type='table' AND name='"+name+"' LIMIT 1");
+    const has=(name,where="1")=>table(name)&&any("SELECT 1 FROM "+name+" WHERE "+where+" LIMIT 1");
+    return missing.some(path=>{
+      if (path==="yw-memfile.js") return has("mem_file")||has("settings","key='memsum.job'");
+      if (has("chat_chapters")) return true;
+      return path==="yw-mind.js" && (has("settings","key GLOB 'mind:ep:*'")||has("memories"));
+    });
+  };
+  try {
+    if (!unsafe()) return;
+  } catch { /* An unreadable table cannot prove the data is absent. */ }
+  ywStartupStage("recall");
+  throw Error("Memory components unavailable");
+}
+
 // Deferred scripts in the document head normally finish before this
 // module. A transient fetch failure must not run BKA on a half-open
 // profile. Retry only the known local resources once, before oGA opens
 // the database. The same path lets the active worker serve its own copy.
-function ywRecoverBootAssets(lockOnly=false) {
+function ywRecoverBootAssets(lockOnly=false, prepared) {
   const paths = [];
   // Route installers are required synchronously in zUA. Check all
   // their dependencies before opening a writable profile. The installers
@@ -51282,7 +51326,12 @@ function ywRecoverBootAssets(lockOnly=false) {
     ["yw-cohab-api.js", () => typeof window.YWCohabAPI?.install === "function"],
     ["yw-music-api.js", () => typeof window.YWMusicAPI?.install === "function"]
   ];
-  for (const [path, ready] of required) if (!ready()) paths.push(path);
+  const recall = lockOnly ? [] : [
+    ["yw-mind.js", () => typeof ywMindOn()?.dependsOn==="function" && typeof ywPM()?.epForget==="function"],
+    ["yw-chapters.js", () => ["forget","holdAll","wipe","rewind","carry"].every(k=>typeof window.YWChapters?.[k]==="function")],
+    ["yw-memfile.js", () => typeof window.YWMemFile?.forgetCharacter==="function"]
+  ];
+  for (const [path,ready] of [...required,...recall]) if (!ready()) paths.push(path);
   if (!lockOnly && !window.WarmthMomentsStories?.publicItems) paths.push("os/moments-stories.js");
   if (!lockOnly && !window.WarmthFavorites?.watchMessages) paths.push("os/favorites.js");
   if (!paths.length) return null;
@@ -51313,6 +51362,12 @@ function ywRecoverBootAssets(lockOnly=false) {
         tag.async = true;
         tag.referrerPolicy = "no-referrer";
         tag.onload = tag.onerror = finish;
+        // The original and the retry must belong to the same release.
+        if (recall.some(([p])=>p===path)) {
+          const pin=document.querySelector('script[data-recall="'+path+'"]')?.getAttribute('integrity');
+          if (!/^sha256-[a-zA-Z0-9+/]{43}=$/.test(pin||"")) return finish();
+          tag.integrity=pin;
+        }
         tag.src = retryURL(path);
         document.head.append(tag);
       } catch { finish(); }
@@ -51328,6 +51383,7 @@ function ywRecoverBootAssets(lockOnly=false) {
     // start without it, or retry any part of app setup that can write.
     if (left || file !== ywFileEpoch || !ywBootOwnerMatches(owner) || !required.every(([, ready]) => ready()))
       throw new Error("Required local component unavailable");
+    ywCheckRecallAssets(prepared,recall.filter(([,ready])=>!ready()).map(([path])=>path));
   }).finally(() => {
     for (const event of leaveEvents) document.removeEventListener(event, stop);
   });
@@ -51393,6 +51449,24 @@ function ywStartupFailure() {
   note.textContent=reason+"請重新整理。若問題持續，請恢復網路後重新開啟網頁，並保留瀏覽器內的資料。";
   const content=document.createElement("div");
   content.appendChild(note);
+  if (stage==="recall") {
+    let lang;
+    try { lang=window.WarmthI18n?.lang?.() || localStorage.getItem("warmth.lang"); } catch {}
+    const [line,retry]=new Map([
+      ["zh-Hans",["记忆组件未能载入。为保护存档，已暂停打开。请重新加载并保留浏览器数据。","重试"]],
+      ["en",["Some memory components couldn’t load. To protect your save, opening has paused. Reconnect and try again without clearing your browser data.","Try again"]],
+      ["ja",["記憶機能を読み込めず、保存データを保護するため起動を一時停止しました。ブラウザのデータを消去せず、接続を確認して再試行してください。","再試行"]],
+      ["ko",["기억 기능을 불러오지 못해 저장 데이터를 보호하려고 실행을 일시 중지했습니다. 브라우저 데이터를 지우지 말고 연결을 확인한 후 다시 시도하세요.","다시 시도"]]
+    ]).get(lang) || ["記憶元件未載入完成，已暫停開啟這份存檔以保護資料。請重新整理，並保留瀏覽器內的資料。","再試一次"];
+    note.textContent=line;
+    const again=document.createElement("button");
+    again.id="yw-retry-recall";
+    again.type="button";
+    again.textContent=retry;
+    again.style.cssText="display:block;min-height:44px;margin:16px auto 0;padding:8px 18px;border:1px solid currentColor;border-radius:14px;color:inherit;background:transparent;font:inherit;cursor:pointer";
+    again.onclick=()=>location.reload();
+    content.appendChild(again);
+  }
   // A valid SQLite header is no guarantee that the tables can open.
   // Only offer recovery once storage, the engine and the owner are ready.
   if (JE && _y && !DD.size && (stage==="app" || stage==="engine")) {
@@ -51634,7 +51708,7 @@ async function hKA() {
   ywStartupStage("app");
   let ready=false;
   try {
-    const recovery = ywRecoverBootAssets();
+    const recovery = ywRecoverBootAssets(false,prepared);
     if (recovery) await recovery;
     assertOwner();
     BKA(officials,prepared);

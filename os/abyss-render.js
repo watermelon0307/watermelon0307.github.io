@@ -2,6 +2,91 @@
 // renderer runs off the UI thread. The page owns audio, input and the clock.
 (() => {
   "use strict";
+  // Both opening documents share one version-pinned renderer. Start its
+  // download beside the HTML and give the sign-in controls a hard deadline.
+  // A late script writes to its own tag only. Never remount a live form.
+  const hostScript = document.currentScript;
+  const integrity = hostScript?.getAttribute("data-lake");
+  let factory = null, waiting = null, timer, pending = false;
+  // Read only local presentation flags. Login runs outside the desktop
+  // runtime. Keep the profile, quality and sound choice intact.
+  let saving = false, limited = false;
+  try {
+    const options = JSON.parse(localStorage.getItem("warmth.fluid.v1") || "{}");
+    saving = options?.saveData === true;
+    limited = options?.mode === "eco" || options?.lowMemory === true ||
+      options?.motion === false || localStorage.getItem("warmth.lowpower") === "1";
+  } catch {}
+  saving ||= !!navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || "");
+  function needsGraphics() {
+    const query = new URLSearchParams(location.search);
+    if (query.has("t") || query.has("cb")) return true;
+    let prefs;
+    try { prefs = JSON.parse(localStorage.getItem("warmth.intro.settings")); } catch {}
+    // The alternate themes use geometry for their title cards as well.
+    const theme = query.get("theme") || prefs?.theme;
+    if (["vapor","christmas","gothic","valentine","auto"].includes(theme)) return true;
+    const calm = prefs?.reduce ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    return !!window.WebGL2RenderingContext && !calm && !limited && !saving;
+  }
+  if (integrity) {
+    const root = document.documentElement;
+    if (saving) {
+      root.dataset.openingData = "limited";
+      // Explicit data saver keeps the site's system font stacks. No
+      // worker, CSS or canvas lookup should fetch optional typefaces.
+      try { document.getElementById("opening-fonts")?.remove(); } catch {}
+    }
+    const script = document.createElement("script");
+    function finish(loaded) {
+      if (!pending) return;
+      pending = false;
+      clearTimeout(timer);
+      script.onload = script.onerror = null;
+      script.remove();
+      if (loaded && typeof script.warmthScene === "function") factory = script.warmthScene;
+      delete script.warmthScene;
+      const start = waiting;
+      waiting = null;
+      if (start) start();
+    }
+    window.WarmthOpenScene = enter => {
+      delete window.WarmthOpenScene;
+      const start = () => {
+        let renderer;
+        if (factory) {
+          try { renderer = factory(); } catch { factory = null; }
+        }
+        root.dataset.scene = renderer ? "ready" : "static";
+        enter(renderer);
+      };
+      if (!pending) return start();
+      // DOMContentLoaded can fire first. Keep the tap queue alive through
+      // both the shared scene and the selected theme's own module.
+      root.dataset.openingLoading = "true";
+      let done;
+      const gate = window.__ywOpeningReady = new Promise(resolve => { done = resolve; });
+      waiting = () => {
+        delete root.dataset.openingLoading;
+        try { start(); }
+        finally { done(window.__ywOpeningReady === gate ? undefined : window.__ywOpeningReady); }
+      };
+      timer = setTimeout(() => finish(false), 2500);
+    };
+    const useScene = /^sha256-[A-Za-z0-9+/]{43}=$/.test(integrity) && needsGraphics();
+    if (useScene) {
+      pending = true;
+      script.async = true;
+      script.integrity = integrity;
+      script.referrerPolicy = "no-referrer";
+      script.onload = () => finish(true);
+      script.onerror = () => finish(false);
+      try {
+        script.src = new URL("abyss-scene.js", hostScript.src).href;
+        document.head.append(script);
+      } catch { finish(false); }
+    }
+  }
   function sceneThread(create) {
     let lake;
     const canvas = () => new OffscreenCanvas(1, 1);
@@ -119,7 +204,9 @@
     return out;
   }
 
-  try { brandFonts.ready = prepareFonts(); } catch { /* CSS and system fonts remain available. */ }
+  // Static entry keeps the CSS faces and lets the browser request just
+  // the weights visible on screen. No speculative worker font traffic.
+  try { if (!integrity || pending && !saving) brandFonts.ready = prepareFonts(); } catch { /* CSS and system fonts remain available. */ }
   window.WarmthSceneFonts = brandFonts;
   // OffscreenCanvas may work for 2D but fail for both 3D workers. Avoid
   // compiling two large scenes on the UI thread at once. The lake's gate
@@ -155,16 +242,23 @@
 
   window.WarmthLake = function (canvas, options, fallback) {
     if (!window.Worker || !window.OffscreenCanvas || !canvas.transferControlToOffscreen ||
-        !window.WebGL2RenderingContext || !document.currentScript || !window.FontFace) return null;
-    // Both entry pages embed the same self-contained scene. Use only the
-    // trusted script currently executing, never markup or user configuration.
-    const source = document.currentScript.textContent;
-    const end = source.indexOf("/* warmth:lake-end */");
-    if (end < 0 || !source.slice(0, end).includes("function v9(")) return null;
+        !window.WebGL2RenderingContext || !window.FontFace) return null;
+    // Only the isolated renderer function supplied by the integrity-checked
+    // tag crosses the worker boundary. The form, QR and audio code stay out.
+    let program;
+    if (factory) {
+      program = ["(", sceneThread.toString(), ")((", Function.prototype.toString.call(factory), ")().v9);"];
+    } else {
+      // An older cached HTML document still embeds the scene.
+      const source = document.currentScript?.textContent || "";
+      const end = source.indexOf("/* warmth:lake-end */");
+      if (integrity || end < 0 || !source.slice(0, end).includes("function v9(")) return null;
+      program = [source.slice(0, end), "\n(", sceneThread.toString(), ")(v9);})();"];
+    }
     let worker, url, offscreen;
     try {
-      const program = new Blob([source.slice(0, end), "\n(", sceneThread.toString(), ")(v9);})();"], {type: "text/javascript"});
-      url = URL.createObjectURL(program);
+      const blob = new Blob(program, {type: "text/javascript"});
+      url = URL.createObjectURL(blob);
       worker = new Worker(url, {name: "WarmthLake"});
       offscreen = canvas.transferControlToOffscreen();
     } catch {
@@ -284,6 +378,14 @@ window.WarmthSceneSheet = function (panel, dismiss) {
     clearTimeout(jump);
     resetDrag();
   }
+  // Only subscribe while the panel is open. A rotation, interrupted
+  // pointer or background switch must never leave a partial transform.
+  function cancelDrag() { if (drag) resetDrag(); }
+  function watchDrag(start) {
+    const method = start ? 'addEventListener' : 'removeEventListener';
+    for (const event of ['blur','resize','pagehide']) window[method](event,cancelDrag);
+    document[method]('visibilitychange',cancelDrag);
+  }
   function resetDrag() {
     cancelAnimationFrame(paint);
     paint = 0;
@@ -308,16 +410,28 @@ window.WarmthSceneSheet = function (panel, dismiss) {
   header.addEventListener('pointerdown', e => {
     if (drag || !active || !compact.matches || !e.isPrimary || e.button !== 0 ||
         e.target.closest('button, a, input') || !header.setPointerCapture) return;
-    header.setPointerCapture(e.pointerId);
+    try { header.setPointerCapture(e.pointerId); } catch { return; }
+    // The non-interactive grab area must not move keyboard focus to
+    // the document. Leave touch zoom and native panning to the browser.
+    if (e.pointerType !== 'touch' && e.cancelable) e.preventDefault();
+    // Mobile sheets are bottom aligned. Sample the visible displacement
+    // once before stopping a running return animation. No layout reads
+    // are needed in the move handler or its animation frame.
+    const rect = card.getBoundingClientRect();
+    const start = Math.max(0, rect.bottom - panel.getBoundingClientRect().bottom);
     drag = {id:e.pointerId, x:e.clientX, y:e.clientY, last:e.clientY,
-      time:e.timeStamp, speed:0, distance:0, height:card.offsetHeight};
+      time:e.timeStamp, speed:0, distance:0, start, height:rect.height};
+    if (start) {
+      card.style.transition = 'none';
+      card.style.transform = 'translate3d(0,' + start + 'px,0)';
+    }
   });
   header.addEventListener('pointermove', e => {
     if (drag?.id !== e.pointerId) return;
     const dy = e.clientY - drag.y;
     if (!drag.locked) {
       if (Math.max(Math.abs(e.clientX - drag.x), Math.abs(dy)) < 8) return;
-      if (dy <= Math.abs(e.clientX - drag.x)) return resetDrag();
+      if (Math.abs(dy) <= Math.abs(e.clientX - drag.x) || (dy < 0 && !drag.start)) return resetDrag();
       drag.locked = true;
       card.style.transition = 'none';
     }
@@ -325,10 +439,12 @@ window.WarmthSceneSheet = function (panel, dismiss) {
     if (elapsed > 0) drag.speed = (e.clientY - drag.last) / elapsed;
     drag.time = e.timeStamp;
     drag.last = e.clientY;
-    drag.distance = Math.max(0, dy);
+    // Only fresh, downward movement counts toward dismissal. A small
+    // adjustment while taking over a returning sheet cannot close it.
+    drag.distance = dy;
     if (!paint) paint = requestAnimationFrame(() => {
       paint = 0;
-      if (drag) card.style.transform = 'translate3d(0,' + drag.distance + 'px,0)';
+      if (drag) card.style.transform = 'translate3d(0,' + Math.max(0,drag.start+drag.distance) + 'px,0)';
     });
   });
   function release(e) {
@@ -350,6 +466,7 @@ window.WarmthSceneSheet = function (panel, dismiss) {
         for (const el of background) el.inert = true;
         active = true;
         document.addEventListener('keydown', key);
+        watchDrag(true);
       }
       panel.hidden = panel.inert = false;
       frame = requestAnimationFrame(() => {
@@ -368,6 +485,7 @@ window.WarmthSceneSheet = function (panel, dismiss) {
       panel.inert = true;
       hide = setTimeout(() => { panel.hidden = true; }, calm() ? 0 : 280);
       document.removeEventListener('keydown', key);
+      watchDrag(false);
       for (const el of background) el.inert = false;
       background = [];
       if (origin?.isConnected) origin.focus?.({preventScroll:true});

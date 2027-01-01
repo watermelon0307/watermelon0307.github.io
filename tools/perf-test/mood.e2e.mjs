@@ -258,6 +258,9 @@ const past=D>3 ? D-3 : 0, past2=D>4 ? D-4 : 0;   // 這個月已經過去的兩�
     const priorKey=dayKey(...prior);
     assert.ok(count.days[priorKey]);
     assert.equal(await full.evaluate(d=>YWMoodStore.set(...d,{mood:2,note:'改過'}).ok,prior),true);
+    // The receiver's WebKit process can see the previous localStorage
+    // value briefly even after setItem returned in the writing tab.
+    await raw2.waitForFunction(([k,day])=>JSON.parse(localStorage.getItem(k)).days[day]?.note==='改過',[KEY,priorKey]);
     const updated=await raw2.evaluate(k=>JSON.parse(localStorage.getItem(k)).days,KEY);
     assert.equal(updated[priorKey].note,'改過');
     assert.deepEqual(Object.keys(updated).sort(),Object.keys(count.days).sort());
@@ -285,6 +288,7 @@ const past=D>3 ? D-3 : 0, past2=D>4 ? D-4 : 0;   // 這個月已經過去的兩�
     await full.getByRole('button',{name:'記錄今天的心情'}).click();
     await pickMood(full.mainFrame(),'心動',null);
     await full.waitForFunction(d=>WOS.instance().state.mine[d]?.mood===1,D);
+    await raw2.waitForFunction(([k,day])=>JSON.parse(localStorage.getItem(k)).days[day]?.mood===1,[KEY,dayKey(Y,M,D)]);
     count=await raw2.evaluate(k=>JSON.parse(localStorage.getItem(k)),KEY);
     assert.equal(Object.keys(count.days).length,MAX);
     assert.equal(count.days[dayKey(Y,M,D)].mood,1);
@@ -300,6 +304,7 @@ const past=D>3 ? D-3 : 0, past2=D>4 ? D-4 : 0;   // 這個月已經過去的兩�
     await bak.getByRole('button',{name:'記錄今天的心情'}).click();
     await pickMood(bak.mainFrame(),'想念',null);
     await bak.waitForFunction(d=>WOS.instance().state.mine[d]?.mood===3,D);
+    await raw2.waitForFunction(k=>localStorage.getItem(k+'.bak')==='{broken' && localStorage.getItem(k)!=='{broken',KEY);
     assert.equal(await raw2.evaluate(k=>localStorage.getItem(k+'.bak'),KEY),'{broken');
     assert.equal(Object.keys(await raw2.evaluate(k=>JSON.parse(localStorage.getItem(k)).days,KEY)).length,1);
     await bak.close();
@@ -336,4 +341,5 @@ if (SHOTS) {
   } finally { await browser.close(); srv.close(); }
 }
 console.log(JSON.stringify(result));
+await import('./mood-sync.e2e.mjs');
 console.log('mood ok');

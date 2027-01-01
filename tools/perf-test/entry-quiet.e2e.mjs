@@ -24,6 +24,8 @@ await page.addInitScript(()=>{
     v:3,theme:'abyss',quality:'auto',intro:mode==='wall'?'off':'full',
     sound:mode!=='mute',reduce:mode==='reduced'
   }));
+  localStorage.setItem('warmth.fluid.v1',JSON.stringify({saveData:mode==='local'}));
+  if(mode==='slow')Object.defineProperty(navigator,'connection',{value:{effectiveType:'slow-2g'}});
   if(mode==='save')Object.defineProperty(navigator,'connection',{value:{saveData:true}});
   // Isolate the entry state machine from WebGL startup time.
   Object.defineProperty(HTMLCanvasElement.prototype,'transferControlToOffscreen',{value:undefined});
@@ -70,25 +72,31 @@ async function queued(path,mode="early"){
   }finally{release()}
   await page.waitForLoadState('domcontentloaded');
   await page.unroute(key,pause);
+  await page.waitForFunction(()=>window.__ready);
   const result=await read();
   assert.deepEqual(result,{state:mode==='reduced'?'auth':'intro',assigned:0,requested:0,aborted:0,pending:false,quiet:false,sound:false},path);
   await page.evaluate(()=>document.querySelector('#soundBtn').click());
   assert.equal((await read()).assigned,1,'one on-demand source when the user re-enables sound');
   await page.evaluate(()=>document.querySelector('#soundBtn').click());
   assert.equal((await read()).assigned,1);
-  console.log(path,'silent double-tap consumed before DOMContentLoaded without waiting for media');
+  console.log(path,'early silent double-tap consumed once without waiting for media');
 }
 try{
   for(const path of ['intro/index.html','os/Abyss.html'])await queued(path);
   await queued('intro/index.html','reduced');
-  for(const mode of ['mute','save','reduced','wall']){
+  for(const mode of ['mute','save','local','slow','reduced','wall']){
     await page.goto(base+'/'+(mode==='wall'?'os/Abyss.html':'intro/index.html')+'?case='+mode,{waitUntil:'domcontentloaded'});
+    const before=await read();
+    assert.equal(before.assigned+before.requested,0,mode+' during loading');
+    if(before.state==='boot')assert.equal(await page.evaluate(()=>document.documentElement.dataset.openingLoading==='true'||!!window.__ready),true);
+    await page.waitForFunction(()=>window.__ready);
     const r=await read();
     assert.equal(r.state,mode==='wall'?'desktop':mode==='reduced'?'auth':'gate',mode);
     assert.equal(r.requested+r.assigned,0,mode);
     assert.equal(r.sound,mode!=='mute',mode);
   }
   await page.goto(base+'/intro/index.html?case=abort',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__ready);
   assert.equal((await read()).requested,1);
   await page.locator('#gateQuiet').tap();
   const result=await read();

@@ -870,7 +870,7 @@
   // ---------- 播放 ----------
   var app = null;
   function eligible() {
-    if (failed || pref() !== 'crystal') return false;
+    if (failed || D.documentElement.dataset.scene === 'static' || pref() !== 'crystal') return false;
     if ((D.documentElement.dataset.theme || 'abyss') !== 'abyss') return false;
     return !!(W.WebGL2RenderingContext);
   }
@@ -979,7 +979,13 @@
       }
       else fonts();
     };
-    if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', warm); else setTimeout(warm, 0);
+    function whenReady() {
+      // A cold shared scene can resolve after the DOM. Wait for the real
+      // gate, including its theme and reduced-motion state.
+      if (W.__ywOpeningReady) W.__ywOpeningReady.then(warm, function () {});
+      else warm();
+    }
+    if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', whenReady); else setTimeout(whenReady, 0);
     new MutationObserver(function () {
       var st = app.dataset.state;
       if (st === 'intro' || st === 'short') { if (!S && FREEZE === null) play(st === 'short' ? 'short' : 'full'); }

@@ -68,7 +68,7 @@ for(const file of ['os/Main.dc.html','os/Group.html']){
   const file='os/Main.dc.html', page=await readFile(new URL(file,root),'utf8');
   const assets=[
     ...['live','plus','menu','ops','voice','more','docs','files','tidy',
-      'pics','travel','taisho'].map(key=>'chat-'+key+'.js'),'pinch-view.js',
+      'pics','travel','taisho','scroll','reveal'].map(key=>'chat-'+key+'.js'),'pinch-view.js',
     ...['live','plus','pics','menu','taisho'].map(key=>'chat-'+key+'.css')
   ];
   const record={};
@@ -199,6 +199,7 @@ const startup=[
 
   'os/fonts/cormorant-garamond-300.woff2', 'os/fonts/cormorant-garamond-400.woff2', 'os/fonts/jost-300.woff2', 'os/fonts/jost-400.woff2',
   'os/fonts/jost-500.woff2',
+  'os/fonts/warmth-gate-300.woff2', 'os/fonts/warmth-gate-400.woff2',
   'os/fonts/warmth-serif-300.woff2', 'os/fonts/warmth-serif-400.woff2', 'os/fonts/cormorant-garamond-500.woff2',
   'os/fonts/cormorant-garamond-400-italic.woff2', 'os/fonts/cormorant-garamond-500-italic.woff2', 'os/fonts/playfair-display-400.woff2',
   'os/fonts/playfair-display-600.woff2', 'os/fonts/playfair-display-400-italic.woff2', 'os/fonts/pinyon-script-400.woff2',
@@ -459,6 +460,22 @@ for(const theme of ['season','christmas','gothic','valentine','vapor']){
   assert.match(content.toString('utf8'),/export function create\(/);
   opening.push([path,content.length,createHash('sha256').update(content).digest('hex')]);
 }
+{
+  const path='os/abyss-scene.js';
+  const js=await readFile(new URL(path,root));
+  const bytes=createHash('sha256').update(js).digest();
+  assert.ok(js.length>0&&js.length<=768*1024);
+  assert.match(js.toString('utf8'),/document\.currentScript\.warmthScene = function createOpeningGeometry\(/);
+  assert.ok(layout.includes('const LAKE_PATH = "'+path+'"'));
+  opening.push([path,js.length,bytes.toString('hex')]);
+  for(const file of ['intro/index.html','os/Abyss.html']){
+    const page=await readFile(new URL(file,root),'utf8');
+    const tag=/data-lake="sha256-[a-zA-Z0-9+/]{43}="/g;
+    assert.equal(page.match(tag)?.length,1,file+' must pin the shared opening geometry');
+    assert.ok(!page.includes('function v9('),file+' still embeds the scene');
+    await generated(file,page,page.replace(tag,()=> 'data-lake="sha256-'+bytes.toString('base64')+'"'));
+  }
+}
 const scenePins=/^const OPENING_FILES = \[[^\n]*\];$/m;
 assert.match(layout,scenePins);
 // Incremental recovery is bounded to named, public files of the mandatory
@@ -560,6 +577,15 @@ for(const path of patchPaths){
   const digest=createHash('sha256').update(content).digest('hex');
   patches.push('  '+JSON.stringify([path,content.length,digest]));
   versionEntry(path,digest);
+  if(['yw-mind.js','yw-chapters.js','yw-memfile.js'].includes(path)){
+    const pinned='<script defer src="./'+path+(path==='yw-mind.js'?'?v='+digest.slice(0,20):'')+'" integrity="';
+    const suffix='" data-recall="'+path+'"></script>';
+    const start=entryHtml.indexOf(pinned);
+    assert.ok(start>=0 && start===entryHtml.lastIndexOf(pinned),'Missing or duplicate memory entry '+path);
+    const i=start+pinned.length,end=entryHtml.indexOf(suffix,i);
+    assert.match(entryHtml.slice(i,end),/^sha256-[a-zA-Z0-9+/]{43}=$/,'Check memory integrity pin '+path);
+    entryHtml=entryHtml.slice(0,i)+'sha256-'+Buffer.from(digest,'hex').toString('base64')+entryHtml.slice(end);
+  }
 }
 assert.ok(patchBytes-smallBytes<=9*1024*1024,'Large shell patch budget exceeded');
 assert.ok(smallBytes<=4864*1024,'Small shell patch budget exceeded');

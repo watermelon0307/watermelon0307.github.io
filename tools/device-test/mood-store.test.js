@@ -10,20 +10,89 @@ module.exports = async function (t) {
   const src = fs.readFileSync(path.join(t.root, 'os/mood-store.js'), 'utf8');
   function load(opt = {}) {
     const m = new Map(opt.init || []);
-    const win = { addEventListener() {} };
+    const events={},meter={parses:0};
+    const win = { addEventListener(name,fn){ events[name]=fn; } };
     const ls = {
-      getItem: (k) => (m.has(k) ? m.get(k) : null),
-      setItem: (k, v) => { if (opt.full) throw new Error('QuotaExceededError'); m.set(k, String(v)); },
+      getItem: (k) => { if(opt.blockRead)throw new Error('Storage unavailable');return m.has(k) ? m.get(k) : null; },
+      setItem: (k, v) => { if (opt.full) throw new Error('QuotaExceededError'); if(!opt.ignore && !(opt.noBackup&&k.includes('.bak')))m.set(k, String(v)); },
       removeItem: (k) => m.delete(k)
     };
     win.WarmthState = opt.engine || undefined;
-    const ctx = vm.createContext({ window: win, localStorage: ls, Date, JSON, Object, Math, Number, String, Array, Promise, isFinite });
+    const codec={stringify:JSON.stringify,parse(text){meter.parses++;return JSON.parse(text);}};
+    const ctx = vm.createContext({ window: win, localStorage: ls, Date, JSON:codec, Object, Math, Number, String, Array, Promise, isFinite });
     vm.runInContext(src, ctx, { filename: 'os/mood-store.js' });
-    return { S: win.YWMoodStore, m };
+    return { S: win.YWMoodStore, m, win, meter, events };
   }
   const now = new Date(), Y = now.getFullYear(), M = now.getMonth(), D = now.getDate();
   const p2 = (n) => String(n).padStart(2, '0'), key = (y, m, d) => y + '-' + p2(m + 1) + '-' + p2(d);
   const KEY = 'warmth.mood.v1';
+
+  t.section('先完整讀取，再改動指定日期');
+  {
+    const k = key(Y,M,D), prior = '2023-04-19';
+    const untouched = { mood: 2, note: '原來的字'.repeat(120), labels: ['舊版'], custom: 7 };
+    const sample = note => JSON.stringify({ v: 1, days: { [k]: { mood: 3, note, at: 5, lock: true }, [prior]: untouched } });
+    const input = sample('月亮'), changed = sample('朝陽');
+    const opt = { init: [[KEY,input]] };
+    const {S,m,win,meter,events}=load(opt);
+    const day=S.get(Y,M,D);
+    for(let i=0;i<20;i++){
+      S.month(Y,M)[D].note='暫時資料';
+      S.get(Y,M,D).note='已改';
+      S.status();
+    }
+    t.eq(S.get(Y,M,D).note,'月亮','回傳副本，外部改動不汙染暫存');
+    t.eq(meter.parses,1,'相同原始存檔只解碼一次');
+    events.pagehide?.({});
+    S.status();
+    t.eq(meter.parses,2,'離開頁面即釋放解析結果');
+    m.set(KEY,changed);
+    t.eq(S.get(Y,M,D).note,'朝陽','相同長度、相同時間戳的更新也立即生效');
+    t.eq(S.set(Y,M,D,{mood:1},day).code,'changed','另一頁修改後不直接覆蓋');
+    t.eq(S.remove(Y,M,D,day).code,'changed','刪除前核對原來那一筆');
+    t.eq(S.set(Y,M,D,{mood:1},null).code,'changed','不能覆蓋別頁剛建立的日期');
+    t.eq(m.get(KEY),changed,'衝突不寫入');
+    opt.blockRead=true;
+    t.eq(S.get(Y,M,D),null,'讀取失敗不回傳舊快取');
+    t.eq(S.set(Y,M,D,{mood:4}).code,'storage','讀取受阻不把空資料當作新檔');
+    t.eq(S.remove(Y,M,D).ok,false,'讀取受阻不宣稱刪除成功');
+    t.eq(m.get(KEY),changed,'讀取受阻仍保留全部日期');
+    opt.blockRead=false;
+    m.set(KEY,changed);
+    win.YWIdn={isCurrent:()=>false};
+    t.eq(S.get(Y,M,D),null,'身分已切換不回傳日記');
+    t.eq(S.set(Y,M,D,{mood:4}).ok,false,'舊分頁不能寫入另一身分');
+    t.eq(m.get(KEY),changed,'保留原身分的資料');
+    win.YWIdn={isCurrent:()=>true};
+    opt.full=true;
+    t.eq(S.set(Y,M,D,{mood:4}).ok,false,'容量用盡不報成功');
+    t.eq(S.get(Y,M,D).note,'朝陽','失敗後不殘留未提交的暫存');
+    opt.full=false;
+    opt.ignore=true;
+    t.eq(S.remove(Y,M,D).ok,false,'瀏覽器忽略修改時不宣稱已刪除');
+    opt.ignore=false;
+    const current=S.get(Y,M,D);
+    t.ok(S.set(Y,M,D,{mood:4,note:'新文字'},current).ok,'重新讀取後可明確儲存');
+    t.eq(JSON.parse(m.get(KEY)).days[prior],untouched,'不改寫其他天的原文、長度及擴充欄位');
+    const other='{"v":2,"days":{"2021-01-01":{"mood":6}}}';
+    m.set(KEY,other);
+    t.eq(S.set(Y,M,D,{mood:4}).ok,false,'不降版覆蓋較新的格式');
+    t.eq(m.get(KEY),other,'新版資料原樣保留');
+  }
+  t.section('兩份壞檔都保留，備份失敗停止寫入');
+  {
+    const opt={init:[[KEY,'{first']]};
+    const {S,m}=load(opt);
+    t.ok(S.set(Y,M,D,{mood:1}).ok,'先存第一份壞檔');
+    m.set(KEY,'{second');
+    t.ok(S.set(Y,M,D,{mood:0}).ok,'同一分頁可以另存新遇到的壞檔');
+    t.eq(m.get(KEY+'.bak'),'{first','之前的備份原封不動');
+    t.eq(m.get(KEY+'.bak.2'),'{second','第二次損毀時也先另存');
+    m.set(KEY,'{third');
+    opt.noBackup=true;
+    t.eq(S.set(Y,M,D,{mood:0}).ok,false,'備份未落盤不宣稱存好了');
+    t.eq(m.get(KEY),'{third','備份無法寫入時保留原檔');
+  }
 
   t.section('存、讀、刪');
   {

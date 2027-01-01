@@ -169,6 +169,13 @@ export function requests(log,files,before){
   assert.deepEqual(hits.map(r=>r.name).sort(),wanted.sort());
   for(const hit of hits){
     if(hit.name===unavailable)assert.equal(hit.status,503);
+    else if(mode==='inbox' && hit.status===304 && inbox.includes(hit.name)){
+      // WebKit may keep a successful script fetch from the interrupted
+      // update. Require both a prior 200 and this exact release's ETag.
+      // verify() also checks the installed body while disconnected.
+      assert.equal(hit.bytes,0);
+      assert.equal(hit.revalidated,'"'+files.hashes[hit.name]+'"');
+    }
     else if(hit.name===identitySheet || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
     else assert.ok([200,304].includes(hit.status));
   }

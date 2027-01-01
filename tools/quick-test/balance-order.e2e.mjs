@@ -91,8 +91,12 @@ try{
     await refresh();
     h.open('balance');
     await state.busy;
+    const visual=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())));
+    await visual();
     pay({rc:40,coins:310});
     incoming=310; today=82;
+    await visual();
+    results.popup=[document.querySelector('.yq-float')?.hasAttribute('data-tuck'),document.querySelectorAll('.yq-bump').length];
     results.live=document.querySelector('.yq-bal strong')?.textContent;
     Q.setCfg({float:{...Q.cfg().float,priv:true}});
     await wait();
@@ -115,6 +119,7 @@ try{
   assert.deepEqual(results.newOwner,[350,42,'reader-b']);
   assert.equal(results.pending,true);
   assert.equal(results.live,'310');
+  assert.deepEqual(results.popup,[true,0],'no balance or payment overlay outside the wallet');
   assert.deepEqual(results.mask,['•••••',false,0]);
   assert.deepEqual(results.cleared,[null,null,null,0]);
   assert(results.sameReads);

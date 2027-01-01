@@ -866,10 +866,36 @@
 
       // The quote navigator and chat scroll scripts are part of the
       // offline shell. Optional profile tools may not be cached at all.
-      let sequence=0;
+      // Subscribe only during a cold handoff. A module may arrive after
+      // the message query. Never poll or override newer user navigation.
+      let sequence=0, pendingVisit;
+      function waitForRoom(key,active,signal) {
+        return new Promise(resolve=>{
+          function finish() {
+            clearTimeout(deadline);
+            document.removeEventListener('wos:chat-commit',check);
+            signal.removeEventListener('abort',finish);
+            resolve();
+          }
+          function check() {
+            if (!active() || W.chatScroll?.readyFor?.(key)) finish();
+          }
+          const deadline=setTimeout(finish,12000);
+          document.addEventListener('wos:chat-commit',check);
+          signal.addEventListener('abort',finish,{once:true});
+          check();
+        });
+      }
       async function visitMessage(request) {
+        pendingVisit?.abort();
+        const controller=pendingVisit=new AbortController();
+        const signal=controller.signal;
         const owner=W.draftOwner(),current=++sequence;
-        const active=()=>current===sequence && W.draftOwner()===owner && !document.hidden;
+        const active=()=>!signal.aborted && current===sequence && W.draftOwner()===owner && !document.hidden;
+        const leave=()=>controller.abort();
+        const intent=['pointerdown','touchstart','wheel','keydown','input'];
+        for (const type of intent) root.addEventListener(type,leave,{capture:true,passive:true});
+        document.addEventListener('visibilitychange',leave);
         const stop=()=>{ if(active())flash(window.WarmthI18n?.t('find.expired')||'結果已變動，請重新搜尋。'); };
         // Text drafts belong to the room. In-progress edits, quotes, calls
         // and multi-selection do not survive a room change, so leave them in place.
@@ -883,7 +909,7 @@
           if(!inst.__live?.keyOfConv) return stop();
           await inst.__live.reload();
           if(!active())return;
-          const {id,mid,review}=await W.findIntent.resolve(request);
+          const {id,mid,review}=await W.findIntent.resolve(request,signal);
           if(!active())return;
           if(editing())return;
           const key=inst.__live?.keyOfConv?.[id];
@@ -892,26 +918,26 @@
           // Wait for the actual view commit. A cold open can resolve data first,
           // then overwrite the explicit jump with the saved reading position.
           const ready=()=>here()&&W.chatScroll?.readyFor?.(key);
-          for(let i=0;i<40;i++){
-            if(!active())return;
-            if(ready())break;
-            if(inst.state.view==='chat'&&inst.state.who!==key&&i>1)return;
-            await new Promise(resolve=>setTimeout(resolve,75));
-          }
+          if (!ready()) await waitForRoom(key,active,signal);
           if(!ready())return stop();
           await inst.__threadReady?.(key);
           if(!here())return;
-          const source=full=>W.api('/api/core/find',{body:{op:'source',token:review,full}});
+          const source=full=>W.api('/api/core/find',{body:{op:'source',token:review,full},signal});
           const fresh=await source(false);
           if(!here()||editing())return;
           if(fresh.id!==id||fresh.mid!==mid)return stop();
           jump(mid,{who:key,here,original:()=>source(true)});
         } catch {stop();}
+        finally {
+          for (const type of intent) root.removeEventListener(type,leave,true);
+          document.removeEventListener('visibilitychange',leave);
+          if (pendingVisit===controller) pendingVisit=null;
+        }
       }
 
       W.onVisibility?.(visible=>{
         activeSelection=visible;
-        if(!visible){++sequence;pauseSelection();return;}
+        if(!visible){++sequence;pendingVisit?.abort();pauseSelection();return;}
         if (multiOn()) trackList();
         const request=W.findIntent?.take();
         if(request)visitMessage(request);

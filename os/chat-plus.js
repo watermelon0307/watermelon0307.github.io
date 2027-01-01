@@ -859,6 +859,10 @@
       const source = m.voice.audio, text = m.voice.raw || m.voice.tx;
       const config = source ? null : JSON.stringify(chOf(who)?.data?.voice || {});
       const saved = !sid && /^fav-/.test(String(id));
+      function matches(live) {
+        return playable(live) && live.from===from && (!sid || sid===live.sid) &&
+          live.voice.audio===source && (!!source || (live.voice.raw || live.voice.tx)===text);
+      }
       function valid(full=true) {
         if (!voiceVisible || inst.state.view!=='chat' || inst.state.who!==who) return false;
         if (W.live && (full ? !voiceFront(scope) : !scope || scope.epoch!==voiceEpoch ||
@@ -866,10 +870,9 @@
         if (!source && JSON.stringify(chOf(who)?.data?.voice || {})!==config) return false;
         // Voice favourites are independent snapshots with no thread row.
         if (saved) return true;
-        const live = msgOf(id);
-        return playable(live) && live.from===from && (!sid || sid===live.sid) &&
-          live.voice.audio===source && (!!source || (live.voice.raw || live.voice.tx)===text);
+        return matches(msgOf(id));
       }
+      valid.changed=(key,target,row)=>!saved && key===who && target===sid && !matches(row);
       return valid() ? valid : null;
     }
     function voiceStillCurrent(tok) {
@@ -884,6 +887,13 @@
         clipDownloads.delete(ctrl);
         ctrl.abort();
       }
+    }
+    function voiceChanged(key,sid,row) {
+      for (const [ctrl,valid] of clipDownloads) if (valid.changed(key,sid,row)) {
+        clipDownloads.delete(ctrl);
+        ctrl.abort();
+      }
+      if (vstate.valid?.changed(key,sid,row)) stopVoice();
     }
     async function voiceFile(m,who) {
       const valid=bindVoice(m,who);
@@ -1141,7 +1151,7 @@
     inst.__xpVoice = { state: function () { return vstate; }, audio: function () { return aud; },
       // 給長按選單用：從頭播、停、打開文字、拿音檔（裝置朗讀沒有音檔 → null）、倍速
       restart: function (m, who) { playVoice(m, who, true); }, stop: stopVoice,
-      tx: setTranscript,
+      tx: setTranscript, onChange: voiceChanged,
       blob: voiceFile, playable: playable,
       heard: function (m) { return !!heard[keyOf(m)]; }, failed: function (m) { return !!vfail[m.id]; },
       rate: function (v) { if (v != null) { vrate = Math.max(0.75, Math.min(2, +v || 1)); try { window.localStorage.setItem('warmth.voice.rate', String(vrate)); } catch (e) { /* 略過 */ } if (vstate.id) { rateNow = vrate; if (aud && vstate.mode === 'audio') { try { aud.playbackRate = vrate; } catch (e) { /* 略過 */ } } } } return vrate; } };

@@ -24,7 +24,9 @@ sql.exec(`CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, creat
 sql.exec(section(app,'CREATE TABLE IF NOT EXISTS memory_inputs (','`);'));
 const db={
   all:(q,...args)=>sql.prepare(q).all(...args),
-  memorySourceFilter:vm.runInNewContext('(new class {'+section(app,'get memorySourceFilter()', '  constructor(')+'}).memorySourceFilter')
+  memorySourceFilter:vm.runInNewContext(
+    section(app,'function ywHiddenSourceMeta(', 'class dCA {')+
+    '(new class {'+section(app,'get memorySourceFilter()', '  constructor(')+'}).memorySourceFilter')
 };
 const ctx={
   APP:{db},q1:(q,...args)=>sql.prepare(q).get(...args),qa:db.all,jp:JSON.parse,str:String,
@@ -44,10 +46,13 @@ const runtime={db,enabled:true,bus:{publish(){}}};
 const message=sql.prepare(`INSERT INTO messages (id,conversation_id,created_at,sender,content,deleted_at,turn_id,variant,meta)
   VALUES(?,?,?,?,?,?,?,?,?)`);
 const save=sql.prepare('INSERT INTO memories(id,character_id,source,source_message_id,content,kind,pinned,state,created_at,flash_at,importance,retracted_at,superseded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
-const ids=['active','other','quiet','recall','draft','old','archived','removed','branch','dream','visit','broken'];
+const ids=['active','other','quiet','recall','draft','old','archived','removed','branch','dream','visit','broken','hidden','rejected','forgot','error','invalid'];
 for(const id of ids){
   message.run(id,'chat',20,'user','我喜歡這本書',id==='removed'?30:null,'t',id==='branch'?0:1,
-    id==='broken'?'{' : JSON.stringify({quiet:{noMem:123},recall:{recalled:true},visit:{visit:'v'}}[id]||{}));
+    id==='broken'?'{' : JSON.stringify({
+      quiet:{noMem:123},recall:{recalled:true},visit:{visit:'v'},hidden:{hidden:true},
+      rejected:{rejected:true},forgot:{forgot:1},error:{error:1},invalid:[]
+    }[id]||{}));
   save.run(id,id==='other'?'B':'A','keep',id,`說：「${id}」（對方特地收藏了這句話）`,
     id==='dream'?'dream':'milestone',1,id==='draft'?'待你同意':'',20,null,2,
     id==='archived'?21:null,id==='old'?'active':null);
@@ -85,7 +90,7 @@ add('first',1,'user');
 add('next',2,'user');
 add('inactive',3,'A','{}',0);
 add('answer',4,'A');
-add('hidden',5,'user','{"noMem":1}');
+add('neighbor-blocked',5,'user','{"noMem":1}');
 add('last',6,'A');
 assert.equal(near(1,'user'),undefined);
 assert.equal(near(2,'user'),'answer');

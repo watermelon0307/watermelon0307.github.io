@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 export async function verifyLargeSearch(page,cid,baseline,frame) {
   const variant=process.env.SEARCH_VARIANT || 'dense';
   assert.ok(['dense','sparse','small','blocked','delivery','offline','picker','handoff','previews','focus','stall'].includes(variant));
+  const gaps=process.env.SEARCH_GAPS==='1';
   const symbols=process.env.SEARCH_RECORDS==='symbols';
   const mixed=symbols || process.env.SEARCH_RECORDS==='mixed';
-  await page.evaluate(async ({cid,variant,mixed,symbols})=>{
+  await page.evaluate(async ({cid,variant,mixed,symbols,gaps})=>{
     if (variant==='small') {
       if (!WarmthFluid.save({...WarmthFluid.config,lowMemory:true}) || WarmthFluid.policy.preload)
         throw Error('low memory policy not applied');
@@ -27,6 +28,11 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
         symbols?'本週，寫作課。第１次 Meeting 開始了！サクラ '.repeat(4)+' 🌊 こんにちは 👩🏽‍🔧 週六 ☀️ 카페 🌸 CAFÉ 🇹🇼 '.repeat(2):
           mixed?'本週，寫作課。第１次 Meeting 開始了！サクラ '.repeat(6):'午後散步去看海。'.repeat(16),stamp,
         mixed?JSON.stringify({model:'fixture',usage:{input:8},status:'sent'}):'{}');
+      if(gaps){
+        // Exactly one omitted record per 128 messages. Keep all positive
+        // searches as well as the original recall and visibility checks.
+        db.run("UPDATE messages SET deleted_at=? WHERE conversation_id=? AND id GLOB 'large_[0-9]*' AND CAST(substr(id,7) AS INTEGER)%128=3",stamp,cid);
+      }
       if(symbols){
         db.run("UPDATE messages SET content='長假🏳️‍🌈寫真 여름 CAFÉ'||content WHERE id='large_44926'");
         db.run("UPDATE messages SET content=content||'星🌠🫧夜' WHERE id='large_99489'");
@@ -47,7 +53,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
         db.run("UPDATE messages SET rowid=rowid+190000 WHERE id='large_99999'");
     });
     await __yuwenLocal.flush();
-  },{cid,variant,mixed,symbols});
+  },{cid,variant,mixed,symbols,gaps});
   if (process.env.SEARCH_UPDATES==='1') return (await import('./search-updates.mjs')).verifyUpdates(page,cid,baseline);
   if (process.env.SEARCH_EDITED==='1') return verifyEdits(page,cid,baseline);
   if (['blocked','delivery','offline'].includes(variant)) return verifyFailure(page,cid,variant,baseline);
@@ -56,7 +62,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
   if (variant==='previews') return (await import('./search-previews.mjs')).verifyPreviews(page,cid,baseline);
   if (variant==='handoff') return verifyPickerHandoff(page,cid);
   if (variant==='picker') return verifyWarmPicker(page,frame,cid,baseline);
-  const result=await page.evaluate(async ({cid,baseline,variant,mixed,symbols})=>{
+  const result=await page.evaluate(async ({cid,baseline,variant,mixed,symbols,gaps})=>{
     const db=YWVecMemApp.db, raw=db.raw;
     const saved=db.all;
     const post=Worker.prototype.postMessage;
@@ -112,6 +118,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
       if(!baseline)await cancelLargeSearch();
       await find('abcd');
       await find('遠方');
+      if(gaps)await find('第131則');
       await find('第27008則');
       await find('第77009則');
       await find('第96005則',{visibleOnly:1});
@@ -166,9 +173,10 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
       raw.chatIndex?.close();
       raw.searchBlocks?.release();
     }
-  },{cid,baseline,variant,mixed,symbols});
+  },{cid,baseline,variant,mixed,symbols,gaps});
   console.log('Oversize',JSON.stringify(result));
   const expected=[['large_1'],['large_51001'],['large_95000','large_25000'],[],[],[],['large_96005']];
+  if(gaps) expected.splice(3,0,[]);
   if(mixed) expected.splice(1,0,['large_31555'],['large_31555'],['large_31556'],['large_31556']);
   if(symbols) expected.splice(5,0,['large_44926'],['large_99489'],['large_55222']);
   if (!baseline) expected.push(['large_51001'],[],[],['large_98000','large_65655','large_44004','large_12098'],

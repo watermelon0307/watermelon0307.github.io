@@ -13,6 +13,7 @@ const paths=['index.html','index.app.js'];
 const inlineIcon='<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201%201%22/%3E">';
 const waiting=Promise.withResolvers(),history=[];
 const late=Promise.withResolvers(), probes=[];
+const heldCSS=Promise.withResolvers(),cssRequests=[];
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',
   async serve(req,res,path,type){
     if(path==='sw.js'){
@@ -34,6 +35,10 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWo
       late.resolve(finish);
       return true;
     }
+    if(phase==='disconnected'&&path==='index.app.css'){
+      res.writeHead(503,{'Cache-Control':'no-store'}).end();
+      return true;
+    }
     if(phase==='probe')probes.push(path);
     if(phase==='miss'){
       const timer=setTimeout(finish,2500);
@@ -44,6 +49,14 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWo
       if(phase==='warm'&&paths.every(name=>history.some(h=>h.phase===phase&&h.path===name)))waiting.resolve();
       const timer=setTimeout(()=>res.writeHead(503).end('unavailable'),4800);
       res.once('close',()=>{clearTimeout(timer);note.aborted=!res.writableEnded;});
+    } else if(phase==='warm'&&path==='index.app.css'){
+      const note={aborted:false};
+      cssRequests.push(note);
+      if(cssRequests.length===1){
+        heldCSS.resolve();
+        const timer=setTimeout(()=>res.writeHead(503).end(),10000);
+        res.once('close',()=>{clearTimeout(timer);note.aborted=!res.writableEnded;});
+      }else finish();
     } else if(phase==='warm'){
       // Keep the other preload slots busy until this test ends.
       const timer=setTimeout(()=>res.writeHead(503).end(),12000);
@@ -108,11 +121,30 @@ try {
     return (await files.match('/index.app.js'))?.headers.get('ETag')==='"fresh"'&&
       (await files.match('/index.html'))?.headers.get('ETag')==='"fresh"';
   },shell);
+  await page.evaluate(async name=>(await caches.open(name)).delete('/index.app.css'),shell);
   mode='warm';
   await page.evaluate(()=>navigator.serviceWorker.controller.postMessage({type:'yw-warm'}));
   await within(waiting.promise,'preload did not run');
   const warming=await visit(tab,'default');
-  console.log(JSON.stringify({browser:browser.version(),blocked,miss,live,warming,history}));
+  await within(heldCSS.promise,'missing stylesheet preload did not start');
+  const since=performance.now();
+  const css=await page.evaluate(async()=>{
+    const r=await fetch('/index.app.css');
+    return {status:r.status,body:await r.text()};
+  });
+  const cssMS=Math.round(performance.now()-since);
+  console.log(JSON.stringify({browser:browser.version(),blocked,miss,live,warming,history,cssRequests,cssMS}));
+  assert.deepEqual(css,{status:200,body:'/* stored */'});
+  assert.equal(cssRequests.length,2);
+  assert.ok(cssMS<4500,'a missing stylesheet should not wait for the whole background timeout');
+  await waitForPageState(page,async name=>{
+    const file=await (await caches.open(name)).match('/index.app.css');
+    return await file?.text()==='/* stored */';
+  },shell);
+  // A 200 navigation deliberately forces revalidation for two minutes.
+  // Simulate losing the server during that check: use the committed copy.
+  mode='disconnected';
+  assert.equal(await page.evaluate(()=>fetch('/index.app.css').then(r=>r.text())),'/* stored */');
   for(const [result,tag] of [[blocked,'stored'],[live,'fresh'],[warming,'fresh']]){
     assert.deepEqual(result.script,{status:200,body:'/* '+tag+' */'});
     assert.equal(result.doc,200);

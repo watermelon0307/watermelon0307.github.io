@@ -533,6 +533,52 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   console.log('✓ A worker preparing a large picker never returns partial text, rowids or a failed directory');
 }
 
+// Deleted, recalled, inactive or unreadable records have no text in the
+// stream. Index their neighbours without allocating text for the page.
+{
+  let reads=0;
+  class Count extends TextDecoder {
+    decode(...args){ reads++; return super.decode(...args); }
+  }
+  const start=-5002,range={lo:start,hi:start+512*6-1};
+  const run=worker(4,Count), probe={needle:'留存關鍵詞',includeCaption:true,scanOnly:true};
+  const send=(batch,page,scan=run)=>scan({...compact(batch,batch.map((_,i)=>start+page*512+i)),bounded:true,probe,
+    range:page===0?range:undefined});
+  assert.equal(send(['T起點'],0).visible,1);
+  reads=0;
+  const labels=['教室日曆','晴日咖啡','🌊🌴','サクラ','🇹🇼海灘','カフェ','小狗','再見🪴'];
+  const records=Array(512).fill('D'), keep=[1,126,128,254,257,383,385,510];
+  keep.forEach((i,n)=>{records[i]='T'+labels[n];});
+  const trial=compact(records,records.map((_,i)=>start+512+i));
+  const original=trial.buffers[0].slice();
+  assert.equal(run({...trial,bounded:true,probe}).visible,8);
+  assert.deepEqual(trial.buffers[0],original,'negative filter restores omission markers');
+  assert.equal(send(Array(512).fill('D'),2).visible,0);
+  assert.equal(send(['TD','D','T','D','TT','D','T全文','D'],3).visible,4);
+  assert.equal(reads,0,'skipped rows do not require decoding an entire negative page');
+  assert.equal(send(['D','T留存關鍵詞','D','T留存關鍵詞','D'],4).visible,2);
+  assert.ok(reads>0,'positive page needs exact text inspection');
+  const before=reads;
+  assert.equal(send(['D','T內文\x1eT','D','Tカ\u3099','D'],5).visible,2);
+  assert.ok(reads>before,'unusual payloads use the normal decoder');
+  const {directory,ids}=run({...probe,takeDirectory:true});
+  assert.deepEqual([...ids],[start+2048+1,start+2048+3]);
+  keep.forEach((i,n)=>{
+    const content=fold(labels[n]+'  ');
+    for(let k=0;k<content.length-1;k++)for(const len of [2,3,8]){
+      const skipped=blocks.exclusions(directory,content.slice(k,k+len),true);
+      assert.equal(skipped[4+(i>>7)],0,'missed visible text beside an omitted row');
+    }
+  });
+  for(const bad of [['D無效'],['T文字','D錯誤','D'],['D','D '],['D','D','X']]){
+    const broken=worker();
+    assert.equal(send(['T一'],0,broken).visible,1);
+    assert.equal(send(bad,1,broken),false);
+    assert.equal(broken(probe),null);
+  }
+  console.log('✓ Negative pages with isolated, adjacent and whole blocks of omitted rows');
+}
+
 // The streaming directory can skip decoding a plain, non-matching page.
 // Check its negative answers against the reference Unicode normalizer.
 {

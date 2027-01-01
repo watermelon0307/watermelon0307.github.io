@@ -100,16 +100,20 @@ try {
   await page.evaluate(() => { const real = YWOfficial, f = Object.create(real, { signedIn: { get: () => true }, base: { get: () => 'x' }, wallet: { value: async () => ({ coins: window.__c, tx: [] }) }, usageInfo: { value: async () => ({ rcToday: 320 }) } }); window.__c = 28650; Object.defineProperty(window, 'YWOfficial', { value: f, configurable: true }); return YWQuickHub.__sync(true); }); assert.match(await F.textContent(), /28,650/);
   await page.evaluate(() => dispatchEvent(new CustomEvent('yw-len-paid', { detail: { rc: 150, coins: 28500 } }))); await sleep(150); assert.match(await F.textContent(), /28,500/); assert.match(await page.locator('.yq-bump').textContent(), /−150/);
   let b = await F.boundingBox(); await page.mouse.click(b.x + 20, b.y + 20); await sleep(450); assert.match(await F.getAttribute('class'), /mini/); assert.match(await F.textContent(), /28.5K/);
-  const go = async (x, y) => { b = await F.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(b.x + (x - b.x) * i / 6, b.y + (y - b.y) * i / 6); await page.mouse.up(); await sleep(500); };
-  await go(3, 400); assert.match(await F.getAttribute('class'), /dock.*s-l/); assert.ok((await F.boundingBox()).x < 2); b = await F.boundingBox(); await page.mouse.click(b.x + 5, b.y + 30); await sleep(450); assert.match(await F.getAttribute('class'), /full/);
-  await go(330, 500); b = await F.boundingBox(); assert.ok(b.x + b.width > 370, '放手貼到右邊'); await page.mouse.dblclick(b.x + 20, b.y + 20); await sleep(400); assert.equal(await page.locator('.yq-bal').count(), 1, '雙擊開小錢包'); await shut(page);
-  m = await r.chatWith(0); await sleep(500); await tap(m, '.cr-look'); await sleep(500); assert.equal(await F.isVisible(), false, '聊天裡開面板時浮球退開'); await shut(m); await until(() => F.isVisible(), '面板關掉浮球回來');
-  // 先放在輸入區，確認浮球真的上移。失焦後等它停回原位，再取拖曳起點。
   const floatTop = () => F.evaluate(el => {
     const box = el.getBoundingClientRect();
     if (!box.width || el.getAnimations().some(a => a.transitionProperty === 'transform' && a.playState === 'running')) return null;
     return box.top;
   });
+  const go = async (x, y) => {
+    // The compact button can still be snapping after a slow frame. Start
+    // the drag from its actual position, not the previous frame's centre.
+    await until(async () => (await floatTop())!==null, '浮球就定位');
+    b = await F.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(b.x + (x - b.x) * i / 6, b.y + (y - b.y) * i / 6); await page.mouse.up(); await sleep(500); };
+  await go(3, 400); assert.match(await F.getAttribute('class'), /dock.*s-l/); assert.ok((await F.boundingBox()).x < 2); b = await F.boundingBox(); await page.mouse.click(b.x + 5, b.y + 30); await sleep(450); assert.match(await F.getAttribute('class'), /full/);
+  await go(330, 500); b = await F.boundingBox(); assert.ok(b.x + b.width > 370, '放手貼到右邊'); await page.mouse.dblclick(b.x + 20, b.y + 20); await sleep(400); assert.equal(await page.locator('.yq-bal').count(), 1, '雙擊開小錢包'); await shut(page);
+  m = await r.chatWith(0); await sleep(500); await tap(m, '.cr-look'); await sleep(500); assert.equal(await F.isVisible(), false, '聊天裡開面板時浮球退開'); await shut(m); await until(() => F.isVisible(), '面板關掉浮球回來');
+  // 先放在輸入區，確認浮球真的上移。失焦後等它停回原位，再取拖曳起點。
   const rest = await until(async () => { const y = await floatTop(); return y > 300 && y; }, '浮球停在畫面下半部');
   await m.focus('#draft');
   await until(async () => { const y = await floatTop(); return y !== null && y < 300; }, '打字時讓開');
@@ -121,7 +125,9 @@ try {
   ok('Rainbow Float：餘額同步、三種狀態、貼邊、雙擊錢包、打字避讓、拖到底關掉');
 
   /* ---- 重開之後都還在；分頁互不影響 ---- */
-  await r.boot(); await r.nav('Main.dc.html', 2000); m = await r.chatWith(0); await m.waitForFunction(() => window.YWQuickChat); await sleep(500); assert.equal(await txt('.cr-who-n'), '小雪花'); assert.match(await txt('.cr-who-s'), /下雪了/);
+  await r.boot(); await r.nav('Main.dc.html', 2000); m = await r.chatWith(0); await m.waitForFunction(() => window.YWQuickChat);
+  await until(async () => (await txt('.cr-who-n'))==='小雪花' && /下雪了/.test(await txt('.cr-who-s')), '重開後完成備註和簽名渲染');
+  assert.equal(await txt('.cr-who-n'), '小雪花'); assert.match(await txt('.cr-who-s'), /下雪了/);
   ok('重新打開 App：備註和簽名都還在');
   assert.deepEqual(r.errs, []); console.log('快捷中心：全部通過');
 } catch (e) { await page.screenshot({ path: process.env.SHOT || '/tmp/quick-fail.png' }).catch(() => {}); throw e; } finally { await r.close(); }

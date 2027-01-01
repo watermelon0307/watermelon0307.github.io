@@ -39,6 +39,7 @@ try{
   const main=await readFile(new URL('os/Main.dc.html',root),'utf8');
   const chatPins=JSON.parse(main.match(/<script type="application\/json" data-chat-repair>(\{[^\n]*\})<\/script>/)[1]);
   assert.ok(chatPins['chat-live.js'] && chatPins['chat-live.css'] && chatPins['chat-voice.js']);
+  assert.ok(chatPins['chat-scroll.js'] && chatPins['chat-reveal.js']);
   for(const [name,sum] of Object.entries(chatPins)){
     assert.match(name,/^[a-z0-9-]+\.(?:js|css)$/);
     assert.equal(sha(await readFile(new URL('os/'+name,root))),sum,name);
@@ -68,11 +69,12 @@ try{
   const hall=JSON.parse(source.match(/const MEMORY_VIEW_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(hall.map(row=>row[0]),['os/memory.js','os/memory-vec.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']);
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
-  assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
+  const geometry='os/abyss-scene.js';
+  assert.deepEqual(opening.map(row=>row[0]).sort(),[geometry,...['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs')]);
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
   const templates=templateApps.map(app=>'os/'+app+'.dc.html');
   assert.ok(templates.length>=17 && new Set(templates).size===templates.length);
-  for(const path of [script,'tools/check/offline-entry-set.mjs',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
+  for(const path of [script,'tools/check/offline-entry-set.mjs','os/Abyss.html','intro/index.html',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -169,7 +171,7 @@ try{
     console.log('✓',templates.length,'templates, prefetch and the offline worker agree on the renderer');
   }
 
-  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','index.classic.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
+  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-memfile.js','yw-chapters.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','index.classic.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);
@@ -177,13 +179,19 @@ try{
     const count=header.split(link).length-1;
     if(name==='index.app.js')assert.equal(count,2);
     const pinnedSheet=['index.app.css','index.classic.css','warmth-os.css','yowen-id.css'].includes(name);
-    run([],count||pinnedSheet?/refresh the entry URLs/:/Optional offline assets changed/);
+    const pinnedRecall=['yw-mind.js','yw-chapters.js','yw-memfile.js'].includes(name);
+    run([],count||pinnedSheet||pinnedRecall?/refresh the entry URLs/:/Optional offline assets changed/);
     run(['--write']);
     const table=name==='yowen-id.css'?['STARTUP_COPIES','startup copies']:['PATCH_FILES','release patches'];
     const before=rows(source,...table);
     assert.ok(before.some(row=>row[0]===name),name);
     assert.deepEqual(rows(await read(),...table),before.map(row=>row[0]===name?[row[0],row[1],sha(edited)]:row));
     let expected=header.replaceAll(link+sha(bytes).slice(0,20),link+sha(edited).slice(0,20));
+    if(pinnedRecall){
+      const sri=bytes=>'sha256-'+createHash('sha256').update(bytes).digest('base64');
+      assert.equal(expected.split(sri(bytes)).length,2,'one pinned memory script in the launcher');
+      expected=expected.replace(sri(bytes),sri(edited));
+    }
     if(pinnedSheet){
       assert.equal(expected.split(sha(bytes)).length,2,'one full stylesheet digest in the launcher');
       expected=expected.replace(sha(bytes),sha(edited));
@@ -218,6 +226,25 @@ try{
     console.log('✓ opening modules participate in the release check, including same-size edits');
   }
 
+  {
+    const asset=join(temp,geometry), before=await readFile(asset);
+    const changed=Buffer.from(before);
+    changed[5]^=1;
+    await writeFile(asset,changed);
+    run([],/Refresh intro/);
+    run(['--write']);
+    const pin=buf=>'data-lake="sha256-'+createHash('sha256').update(buf).digest('base64')+'"';
+    for(const page of ['intro/index.html','os/Abyss.html']){
+      const original=await readFile(new URL(page,root),'utf8');
+      assert.ok(original.includes(pin(before)));
+      assert.equal(await readFile(join(temp,page),'utf8'),original.replace(pin(before),pin(changed)));
+    }
+    assert.ok((await read()).includes(sha(changed)));
+    await writeFile(asset,before);
+    run(['--write']);
+    assert.equal(await read(),source);
+    console.log('✓ both opening pages and the worker require the same scene bytes');
+  }
   // The Memory viewer stamps its scripts and stylesheet. A stale URL
   // should fail verification without first editing any deployed file.
   const viewer=join(temp,'os/Memory.html'), originalPage=await readFile(viewer,'utf8');

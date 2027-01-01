@@ -49,11 +49,15 @@ node tools/check/memory-query.e2e.mjs
 node tools/vec-test/recall-history.e2e.mjs
 RECALL_HISTORY_ROWS=100000 node tools/vec-test/recall-history.e2e.mjs
 node tools/vec-test/recall-mark.e2e.mjs
+node tools/vec-test/preference-safety.test.mjs # 容量、設定格式及身分變更
+node tools/vec-test/preference-safety.e2e.mjs # 320px 關閉、同分頁重開、重試、重新授權
+EVIDENCE_ROWS=50000 node tools/vec-test/evidence-upgrade.e2e.mjs # 舊索引、異常資料、重開和撤銷
 node tools/perf-test/memory-lifecycle.e2e.mjs
 node tools/vec-test/memory-layout.test.mjs
 node tools/perf-test/memory-layout.e2e.mjs
 node tools/perf-test/memory-idle.e2e.mjs
 node tools/tutorial-test/home-busy.e2e.mjs
+node tools/tutorial-test/install-guide.e2e.mjs # 五語安裝提示、剪貼簿不可用、延遲授權和離線圖示
 ```
 
 以上測試也可在指令前加 `CHECK_WEBKIT=1`。記憶館的完整檔案供本人查看，常駐摘要則依角色、來源、授權和撤回情形篩選。測試以本機資料核對兩者，同時檢查切換角色、輸入法組字、查詢取消、背景合併與前景復原。向量程式下載失敗時仍可閱讀記憶，手動重試要接回主畫面的同一個索引。修改記憶更正文案後，以 `node tools/check/offline-carry.mjs --write` 同步語言表和離線指紋，再跑 `offline-install.test.mjs`、`offline-warm.test.mjs`，確定舊檔與不完整下載不會蓋掉可用版本。
@@ -149,6 +153,7 @@ node tools/check/asset-recovery.test.mjs # 同版快取、重試條件、退避�
 node tools/check/asset-recovery.e2e.mjs # 502／503／504 後套用 CSS、僅執行一次程式、離線比對檔案
 node tools/check/boot-copy.e2e.mjs # 啟動下載與解壓中斷、同版快取復原、拒絕舊版與損壞的副本
 OFFLINE_BOOT_REOPEN=1 node tools/check/offline-upgrade.e2e.mjs # 真實離線換版，角色庫與資料庫引擎同時中斷
+SEARCH_RECORDS=symbols SEARCH_GAPS=1 ROOM_CASE=oversize node tools/perf-test/chat-recovery.e2e.mjs # 每 128 則略過一則，仍可找到鄰近文字、圖說、字幕和表情符號
 ROOM_CASE=oversize node tools/perf-test/chat-recovery.e2e.mjs # 十萬則長文、分批查詢、取消及可見範圍
 node tools/check/document-recovery.e2e.mjs # 首次打開生活頁、無憑證重試、既有快取與不重送 API
 node tools/check/offline-resume.test.mjs # 換版暫存、當前版本隔離、空間限制、網路錯誤與無效回應

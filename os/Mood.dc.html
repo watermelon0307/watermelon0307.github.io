@@ -173,6 +173,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
           </div>
         </sc-if>
         <button sc-camel-on-click="{{dy.edit}}" class="gbtn" style="height: 52px; border-radius: 18px; font-size: 15px; font-weight: 800">修改我的心情</button>
+        <sc-if value="{{dy.hasErr}}" hint-placeholder-val="{{false}}"><div role="alert" style="padding: 10px 14px; border-radius: 14px; font-size: 13.5px; line-height: 20px; color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line-2)">{{dy.err}}</div></sc-if>
         <button sc-camel-on-click="{{dy.del}}" style="height: 44px; border-radius: 16px; font-size: 14px; font-weight: 700; color: {{dy.delInk}}">{{dy.delText}}</button>
       </div>
     </sc-if>
@@ -223,7 +224,7 @@ class Component extends DCLogic {
   FACE_OF_SIM = { delight: 0, surprise: 3, serenity: 2, sadness: 5, anger: 6 };
   STARS = (() => { let sd = 53; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; }; let a = ''; for (let i = 0; i < 44; i++) { const x = rnd() * 390, y = rnd() * 844, r = +(0.4 + rnd() * 0.8).toFixed(2); a += 'M' + (x - r).toFixed(1) + ' ' + y.toFixed(1) + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r).toFixed(2) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r).toFixed(2) + ' 0Z'; } return a; })();
   MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
-  timers = [];
+  timers = new Set();
   offs = [];
   state = (() => {
     const d = new Date();
@@ -231,7 +232,12 @@ class Component extends DCLogic {
     return { y: d.getFullYear(), m: d.getMonth(), anim: '', sheet: false, kind: 'pick', target: null, pick: -1, note: '', lock: false, err: '', reveal: false, delArm: false,
       mine: {}, stc: window.YWMoodStore ? window.YWMoodStore.status() : null, ta: { st: 'loading', id: '', name: '', label: '' }, sim: { k: '', st: 'none', days: {} }, pop: null, bub: { text: '', on: false } };
   })();
-  later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
+  later(ms, fn) {
+    const t = setTimeout(() => { this.timers.delete(t); if (!this.gone) fn(); }, ms);
+    this.timers.add(t);
+    return t;
+  }
+  cancel(t) { clearTimeout(t); this.timers.delete(t); }
   componentDidMount() {
     window.WOS?.useTypeface?.('hand');
     const S = this.store();
@@ -241,13 +247,28 @@ class Component extends DCLogic {
     const W = window.WOS;
     // 回到這一頁、角色改了設定（例如關掉「顯示心情」）：重讀
     const shown = () => { this.loadMine(); this.loadTa(); };
+    // Seeing a note or confirming a delete belongs to one foreground view.
+    // Keep an unsaved edit intact when the app is only suspended.
+    const conceal = () => {
+      this.cancel(this.armT);
+      if (this.state.reveal || this.state.delArm) this.setState({ reveal: false, delArm: false });
+    };
+    const visibility = () => { if (document.hidden) conceal(); };
+    document.addEventListener('visibilitychange', visibility);
+    document.addEventListener('wos:hidden', conceal);
+    window.addEventListener('pagehide', conceal);
+    this.offs.push(() => {
+      document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('wos:hidden', conceal);
+      window.removeEventListener('pagehide', conceal);
+    });
     document.addEventListener('wos:shown', shown);
     this.offs.push(() => document.removeEventListener('wos:shown', shown));
     if (W && W.live && typeof W.on === 'function') {
       try { const off = W.on((ev) => { if (ev && ev.type === 'refresh' && (ev.scope === 'all' || /^characters?($|:)/.test(String(ev.scope || '')))) this.loadTa(); }); if (typeof off === 'function') this.offs.push(off); } catch (e) { /* 略過 */ }
     }
   }
-  componentWillUnmount() { this.taRead?.abort(); this.timers.forEach(clearTimeout); this.offs.forEach((f) => { try { f(); } catch (e) { /* 略過 */ } }); this.gone = true; }
+  componentWillUnmount() { this.taRead?.abort(); this.timers.forEach((t) => clearTimeout(t)); this.timers.clear(); this.offs.forEach((f) => { try { f(); } catch (e) { /* 略過 */ } }); this.gone = true; }
   store() { return window.YWMoodStore || null; }
   key(y, m, d) { return y + '-' + (m + 1) + '-' + d; }
   todayParts() { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; }
@@ -259,6 +280,17 @@ class Component extends DCLogic {
     const mine = S ? S.month(s.y, s.m) : {};
     const patch = { mine, stc: S ? S.status() : null };   // 統計頁的「共記了幾天」：讀一次放著，不每次重畫都解析整份存檔
     if (first) { const t = this.todayParts(), rec = S && S.get(t.y, t.m, t.d); patch.bub = { text: S ? '今天還沒記錄心情' : '這台裝置存不了心情紀錄', on: !rec }; }
+    if (patch.stc?.error) patch.bub = { text: patch.stc.error, on: true };
+    const t = s.target;
+    if (S && s.sheet && s.kind === 'day' && t) {
+      const next = t.y === s.y && t.m === s.m ? mine[t.d] || null : S.get(t.y, t.m, t.d);
+      if (!S.same || !S.same(next, t.expected)) {
+        // A reveal or a first delete tap applies only to the record seen.
+        this.cancel(this.armT);
+        patch.reveal = patch.delArm = false;
+        patch.target = { ...t, expected: next };
+      }
+    }
     this.setState(patch);
   }
   mineOf(y, m, d) {
@@ -330,30 +362,28 @@ class Component extends DCLogic {
   }
   openPick(y, m, d) {
     const cur = this.mineOf(y, m, d);
-    this.setState({ sheet: true, kind: 'pick', target: { y, m, d }, pick: cur ? cur.mood : -1, note: cur ? cur.note : '', lock: cur ? cur.lock : false, err: '' });
+    this.setState({ sheet: true, kind: 'pick', reveal: false, delArm: false, target: { y, m, d, expected: cur || null }, pick: cur ? cur.mood : -1, note: cur ? cur.note : '', lock: cur ? cur.lock : false, err: '' });
   }
-  openDay(y, m, d) { this.setState({ sheet: true, kind: 'day', target: { y, m, d }, reveal: false, delArm: false }); }
+  openDay(y, m, d) { this.setState({ sheet: true, kind: 'day', target: { y, m, d, expected: this.mineOf(y, m, d) || null }, err: '', reveal: false, delArm: false }); }
   record = () => {
     const s = this.state, t = s.target, S = this.store();
     if (!t || s.pick < 0) return;
-    if (!S) { this.setState({ err: '這台裝置存不了心情紀錄（瀏覽器不讓這個網頁存資料）。' }); return; }
-    const r = S.set(t.y, t.m, t.d, { mood: s.pick, note: s.note, lock: s.lock });
+    if (!S?.same) { this.setState({ err: '心情日曆尚未載入完成，請重新開啟再試。' }); return; }
+    const r = S.set(t.y, t.m, t.d, { mood: s.pick, note: s.note, lock: s.lock }, t.expected);
     // 沒存成（滿了、空間不足、還沒到的日子）：表單留著，照實說
-    if (!r.ok) { this.setState({ err: r.text }); return; }
+    if (!r.ok) { this.loadMine(); this.setState({ err: r.text }); return; }
     const k = this.key(t.y, t.m, t.d), n = (s.pop ? s.pop.n : 0) + 1, isToday = this.cmp(t.y, t.m, t.d) === 0;
-    this.loadMine();
-    this.setState({ sheet: false, err: '', pop: { k, who: 'me', n }, bub: { text: isToday ? '今天的心情記下來了' : (t.m + 1) + ' 月 ' + t.d + ' 日記下來了', on: true } });
-    clearTimeout(this.bubT); this.bubT = this.later(2600, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
+    this.setState({ sheet: false, target: null, note: '', err: '', pop: { k, who: 'me', n }, bub: { text: isToday ? '今天的心情記下來了' : (t.m + 1) + ' 月 ' + t.d + ' 日記下來了', on: true } });
+    this.cancel(this.bubT); this.bubT = this.later(2600, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
   };
   delDay(T) {
     const S = this.store();
-    if (!S) return;
-    if (!this.state.delArm) { this.setState({ delArm: true }); clearTimeout(this.armT); this.armT = this.later(4000, () => this.setState({ delArm: false })); return; }
-    const r = S.remove(T.y, T.m, T.d);
-    if (!r.ok) { this.setState({ delArm: false, bub: { text: r.text, on: true } }); return; }
-    this.loadMine();
-    this.setState({ sheet: false, delArm: false, bub: { text: (T.m + 1) + ' 月 ' + T.d + ' 日的紀錄刪掉了', on: true } });
-    clearTimeout(this.bubT); this.bubT = this.later(2600, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
+    if (!S?.same) { this.setState({ err: '心情日曆尚未載入完成，請重新開啟再試。', delArm: false }); return; }
+    if (!this.state.delArm) { this.setState({ delArm: true }); this.cancel(this.armT); this.armT = this.later(4000, () => this.setState({ delArm: false })); return; }
+    const r = S.remove(T.y, T.m, T.d, T.expected);
+    if (!r.ok) { this.loadMine(); this.setState({ err: r.text, delArm: false, reveal: false }); return; }
+    this.setState({ sheet: false, target: null, err: '', delArm: false, reveal: false, bub: { text: (T.m + 1) + ' 月 ' + T.d + ' 日的紀錄刪掉了', on: true } });
+    this.cancel(this.bubT); this.bubT = this.later(2600, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
   }
   openSet(id) {
     const W = window.WOS;
@@ -436,6 +466,7 @@ class Component extends DCLogic {
     else if (ta.st === 'error') taText = '讀不到' + name + '現在的狀態，等一下再打開看看';
     else if (ta.st === 'loading') taText = '正在讀' + name + '的心情…';
     const dy = {
+      hasErr: !!s.err, err: s.err,
       title: (T.m + 1) + ' 月 ' + T.d + ' 日',
       me: this.bean(dm ? dm.mood : null, false, ''), meName: dm ? this.MOODS[dm.mood].name : '未記錄',
       his: this.bean(dh ? dh.face : null, true, ''), hisName: dh ? dh.word : (ta.st === 'hidden' ? '不顯示' : '沒有紀錄'), hisOp: dh ? 1 : 0.4,
@@ -470,7 +501,7 @@ class Component extends DCLogic {
       bub: { text: s.bub.text, op: s.bub.on && s.bub.text ? 1 : 0, vis: s.bub.on && s.bub.text ? 'visible' : 'hidden', t: s.bub.on && s.bub.text ? 'scale(1)' : 'scale(.8) translateY(8px)' },
       openToday: () => this.openPick(tp.y, tp.m, tp.d),
       openStats: () => this.setState({ sheet: true, kind: 'stats' }),
-      closeSheet: () => this.setState({ sheet: false, err: '', delArm: false }),
+      closeSheet: () => this.setState({ sheet: false, target: null, err: '', delArm: false, reveal: false, note: '' }),
       sh: { op: s.sheet ? 1 : 0, pe: s.sheet ? 'auto' : 'none', t: s.sheet ? 'translateY(0)' : 'translateY(105%)', vis: s.sheet ? 'visible' : 'hidden', isPick: s.kind === 'pick', isDay: s.kind === 'day', isStats: s.kind === 'stats' },
       pk, onNote: (e) => this.setState({ note: e.target.value.slice(0, 60) }), toggleLock: () => this.setState({ lock: !s.lock }), record: this.record,
       dy, st

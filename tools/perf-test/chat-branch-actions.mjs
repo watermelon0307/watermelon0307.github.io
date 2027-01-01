@@ -27,18 +27,29 @@ export async function checkBranchActions(page,frame,baseline) {
       const current=()=>i.state.threads[who].find(m=>m.sid===sid);
       const msg=current();
       if(!msg?.voice)throw Error('voice not loaded');
+      // Observe cancellation inside the event dispatch. Slow devices can
+      // postpone paint and an unrelated animation frame must not be needed.
+      const observed=type=>new Promise(resolve=>{
+        const off=WOS.on(ev=>{
+          if(ev.type!==type || (type==='message_update'?ev.message?.id!==sid:!ev.ids?.includes(sid)))return;
+          off();resolve(!!p.state().id);
+        });
+      });
       const mark=(patch)=>{
         const row=db.get('SELECT * FROM messages WHERE id=?',sid);
-        const meta=patch.branchBlocked?{hidden:true}:{};
+        const meta=patch.branchBlocked?{hidden:true}:patch.reactions?{reactions:patch.reactions}:{};
         const content=patch.voice?.tx||row.content;
         db.run('UPDATE messages SET meta=?,content=? WHERE id=?',JSON.stringify(meta),content,sid);
+        const active=observed('message_update');
         bus.publish({type:'message_update',message:{conversationId:row.conversation_id,id:sid,sender:row.sender,
           kind:'voice',content,meta,turnId:row.turn_id,createdAt:row.created_at}});
+        return active;
       };
       p.restart(msg,who);
       await wait();
       const started=p.state().id===msg.id;
-      mark({branchBlocked:true});
+      const same=await mark({reactions:{'🌿':1}});
+      const liveWhenHidden=await mark({branchBlocked:true});
       await wait();
       const dropped=!p.state().id;
       p.stop();held?.(null);
@@ -52,7 +63,7 @@ export async function checkBranchActions(page,frame,baseline) {
       const next=current();
       p.restart(next,who);await wait();
       const loading=p.state().id===msg.id;
-      mark({voice:{...next.voice,tx:'這段已經改寫'}});
+      const liveWhenEdited=await mark({voice:{...next.voice,tx:'這段已經改寫'}});
       await wait();
       const edited=!p.state().id;
       p.stop();held?.(null);
@@ -84,9 +95,10 @@ export async function checkBranchActions(page,frame,baseline) {
           while(!jobs.at(-1)?.headers && performance.now()<limit)await wait();
           const job=jobs.at(-1);
           if(!job?.headers)throw Error('file delivery did not start');
-          mark({branchBlocked:true});
+          await mark({branchBlocked:true});
+          const stopped=!!job.signal?.aborted;
           await wait();
-          aborted.push([job.signal?.aborted,job.cancel,!p.state().id,!!job.stream]);
+          aborted.push([stopped && job.signal?.aborted,job.cancel,!p.state().id,!!job.stream]);
           if(!job.cancel)job.ctl.close();
           if(save && await task!=='AbortError')throw Error('stale voice file returned');
           mark({branchBlocked:false});await wait();
@@ -98,14 +110,17 @@ export async function checkBranchActions(page,frame,baseline) {
       p.restart(item,who);await wait();
       const playing=p.state().id===msg.id;
       db.run('UPDATE messages SET deleted_at=? WHERE id=?',Date.now(),sid);
+      const liveWhenRemoved=observed('messages_removed');
       bus.publish({type:'messages_removed',conversationId:'room_1',ids:[sid]});
       await wait();
       const removed=!p.state().id;
       p.stop();held?.(null);
-      return {started,dropped,before,loading,edited,switched,playing,removed,last:requests.length-reqBefore,aborted};
+      const dispatch=[same,liveWhenHidden,liveWhenEdited,await liveWhenRemoved];
+      return {started,dropped,before,loading,edited,switched,playing,removed,last:requests.length-reqBefore,aborted,dispatch};
     });
     console.log('Voice message stopped on underlying changes',result);
-    const {aborted,...flags}=result;
+    const {aborted,dispatch,...flags}=result;
+    assert.deepEqual(dispatch,[true,false,false,false]);
     assert.deepEqual(flags,{started:true,dropped:true,before:1,loading:true,edited:true,switched:true,playing:true,removed:true,last:1});
     assert.deepEqual(aborted[0],[true,true,true,false]);
     assert.deepEqual(aborted[1].slice(0,3),[true,true,true]);

@@ -39,6 +39,24 @@ try {
     }));
   };
   await acquire(page);
+  // The production account wrapper and lock are both present. Intercept
+  // only the synchronous token burst, not unrelated browser activity.
+  assert.deepEqual(await page.evaluate(()=>{
+    let reads=0,writes=0;
+    const get=Storage.prototype.getItem, set=Storage.prototype.setItem;
+    try{
+      Storage.prototype.getItem=function(...args){reads++;return get.apply(this,args);};
+      Storage.prototype.setItem=function(...args){writes++;return set.apply(this,args);};
+      for(let i=0;i<1200;i++){
+        publish({type:'message_preview',message:{id:'stream',conversationId:'room',content:'文字'}});
+        publish({type:'message',message:{id:'private',kind:'thinking',conversationId:'room'}});
+        publish({type:'message_update',message:{id:'private',kind:'tool',conversationId:'room'}});
+        publish({type:'typing'});publish({type:'refresh'});
+      }
+      return [reads,writes];
+    } finally { Storage.prototype.getItem=get;Storage.prototype.setItem=set; }
+  }),[0,0]);
+  assert.equal(await page.evaluate(()=>YWChatSync.pending()),0);
   await page.evaluate(()=>{
     localStorage.setItem('warmth.chatnotice.v1','1');
     // Delay the owner's token until after the other tab requests ownership.

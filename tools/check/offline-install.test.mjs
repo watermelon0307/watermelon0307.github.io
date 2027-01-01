@@ -282,7 +282,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='story-changed' || (mode==='call-cut' && path==='yw-call-l2d.js'))body[17]^=1;
       return resource(path,body);
     }
-    if(path.startsWith('os/opening/') || entryFiles.includes(path) || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
+    if(path==='os/abyss-scene.js' || path.startsWith('os/opening/') || entryFiles.includes(path) || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));
@@ -957,6 +957,17 @@ for(const mode of ['none','vapor','christmas','gothic','valentine','private','ch
   }
   assert.deepEqual(t.network.filter(path=>path.startsWith(directory)),mode==='changed'?[names[0]]:[],mode);
   if(keep.length)assert.ok(installed.has(scope+'os/Abyss.html'));
+  assert.equal(installed.has(scope+'os/abyss-scene.js'),!!keep.length);
+}
+for(const source of ['previous','private','altered']){
+  const t=fixture('ok'),path='os/abyss-scene.js';
+  const data=readFileSync(new URL('../../'+path,import.meta.url));
+  if(source==='altered')data[11]^=1;
+  t.stores.get(t.previous).set(scope+path,resource(path,data,source==='private'?{'cache-control':'private'}:{}));
+  await t.dispatch('install');
+  assert.equal(t.stores.get(current).has(scope+path),source!=='private');
+  assert.deepEqual(t.network.filter(p=>p===path),source==='altered'?[path]:[]);
+  assert.ok(!t.network.some(p=>p.startsWith('os/opening/')));
 }
 console.log('✓ used opening scenes retain only their verified dependencies');
 // Before the split, a visit cached the entire launcher, even with the pet off.
@@ -1426,6 +1437,15 @@ async function testStartup(){
     for (const path of ['os/Voice.html','os/voice.js','os/voice.css','os/voice-lib.js','os/voice-pick.js','os/voice-pick.css']){
       assert.ok(voice.includes(path)&&!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path));
     }
+    const fallback = ['os/fonts/warmth-serif-300.woff2', 'os/fonts/warmth-serif-400.woff2'];
+    for(const weight of [300,400]){
+      const gate='os/fonts/warmth-gate-'+weight+'.woff2';
+      assert.ok(keys.includes(gate) && WARM_LIST.includes(scope+gate));
+    }
+    for(const path of fallback){
+      assert.ok(keys.includes(path) && t.required.SHELL_LIST.includes(scope+path));
+      assert.ok(!WARM_LIST.includes(scope+path) && !REOPEN.includes(scope+path));
+    }
     assert.equal(new Set(keys).size,keys.length);
     assert.ok(keys.length<=120&&keys.length>0);
     assert.ok(STARTUP_COPIES.reduce((sum,[,size])=>sum+size,0)<=3*1024*1024);
@@ -1436,7 +1456,7 @@ async function testStartup(){
         assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path));
         const expected=path===callView[0]?callView:[path];
         assert.deepEqual(Array.from(t.required.LAZY_REOPEN.find(bundle=>bundle[0]===path)),expected);
-      }else assert.ok(WARM_LIST.includes(scope+path),path);
+      }else if(!fallback.includes(path))assert.ok(WARM_LIST.includes(scope+path),path);
       assert.ok(!excluded.has(scope+path),path);
       assert.ok(size>0 && size<=256*1024,path);
       t.stores.get(i%2?t.previous:ordinary).set(scope+path,startupFile(path));

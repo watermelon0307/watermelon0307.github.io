@@ -73,6 +73,7 @@ async function load(theme,fallback=false){
   assert.ok(response.fromServiceWorker());
   await page.waitForFunction(()=>window.__ready);
   await inspect(theme,fallback);
+  if(theme!=='abyss' && !fallback)assert.equal(await page.evaluate(()=>document.documentElement.dataset.scene),'ready');
 }
 try{
   await page.goto(base+'/entry-fixture.html');
@@ -111,7 +112,7 @@ try{
   }
   await load('gothic');
   await page.waitForFunction(async files=>(await Promise.all(files.map(path=>caches.match('/'+path)))).every(r=>r?.ok),
-    [scene,tools,'os/Abyss.html','os/abyss-bridge.js']);
+    [scene,tools,'os/Abyss.html','os/abyss-bridge.js','os/abyss-scene.js']);
   assert.deepEqual([...new Set(requests)].sort(),[scene,tools]);
   blocked=true;
   if(failure==='offline'){

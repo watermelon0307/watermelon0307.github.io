@@ -783,6 +783,7 @@
         }
         snap.view = s.view; snap.who = s.who;
         if (entering) reading.enter(s.who); else reading.cancel();
+        document.dispatchEvent(new Event('wos:chat-commit'));
       }
       S.follow();
     }

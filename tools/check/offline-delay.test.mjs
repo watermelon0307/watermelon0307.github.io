@@ -35,6 +35,7 @@ function fixture(){
   };
   const caches={async open(){return cache;},async keys(){return [];}};
   async function fetch(url,options={}){
+    if(typeof url!=='string')url=url.url;
     calls.push(url);
     const {signal}=options;
     if(control.phase==='headers')return stall(signal);
@@ -114,6 +115,54 @@ for (const [phase,limit] of [['headers',15000],['body',120000]]) {
   assert.equal(t.calls.length,4);
   assert.equal(t.timers.size,0);
   console.log('✓ foreground cache misses can share a pending download');
+}
+for (const phase of ['headers','body','large','abandoned']) {
+  const t=fixture();
+  const url=phase==='large'?paths[0]:paths[1];
+  t.files.delete(url);
+  t.api.WARM_LIST.splice(0,Infinity,url);
+  t.control.phase=phase==='abandoned'?'pending':phase==='large'?'body':phase;
+  const job=t.warm();
+  await turn();
+  const ctl=new AbortController(), commits=[];
+  const read=t.api.asset({waitUntil(p){commits.push(p);}},new Request(url,{signal:ctl.signal}),new URL(url));
+  await turn();
+  assert.deepEqual(t.calls,[url]);
+  if(phase==='abandoned'){
+    ctl.abort();
+    await turn();
+    assert.equal(t.timers.size,1,'abandoned consumer should only leave the background deadline');
+    assert.equal((await read).type,'error');
+    assert.equal(t.pending.size,1);
+    t.pending.get(url).resolve();
+    await job;
+    assert.deepEqual(t.calls,[url]);
+    assert.equal(await t.read(url),'downloaded');
+  }else{
+    t.control.phase='success';
+    t.advance(1499);
+    await turn();
+    assert.deepEqual(t.calls,[url]);
+    t.advance(1500);
+    await turn();
+    if(phase!=='headers'){
+      const wait=phase==='large'?13500:4500;
+      t.advance(wait-1);
+      await turn();
+      assert.deepEqual(t.calls,[url]);
+      t.advance(wait);
+      await turn();
+    }
+    assert.deepEqual(t.calls,[url,url],'release a cache miss from a stalled preload');
+    assert.equal(await (await read).text(),'downloaded');
+    await Promise.all([job,...commits]);
+    if(url!==paths[0]) assert.equal(await t.files.get(paths[0]).clone().text(),'previous');
+    assert.equal(await t.read(url),'downloaded');
+    assert.deepEqual(t.calls,[url,url]);
+  }
+  assert.equal(t.api.inflight.size,0);
+  assert.equal(t.timers.size,0);
+  console.log('✓ foreground miss has a bounded join and cleans up its own timer:',phase);
 }
 {
   const t=fixture();

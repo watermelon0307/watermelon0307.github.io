@@ -251,6 +251,23 @@
       if (!rendering) refresh();
     }
     inst.__stopReadAloud = function () { stopAll(); };
+    inst.__readChange = function (who,sid,row) {
+      if (cur?.who===who && cur.sid===sid && (!plain(row) || String(row.text)!==cur.raw)) {
+        stopAll();
+        return;
+      }
+      if (who!==seenWho || (!pend.size && !queue.length)) return;
+      // Prose may not be committed yet. Keep waiting markers for the
+      // normal finalization path, but drop revoked or removed utterances.
+      for (const [id,p] of pend) {
+        if (p.sid!==sid) continue;
+        if (p.waiting && row && !row.branchBlocked && !row.recalled && !row.error && !row.hidden) continue;
+        if (plain(row) && String(row.text)===p.text) continue;
+        clearTimeout(p.timer);
+        pend.delete(id);
+      }
+      if (queue.length) queue=queue.filter(p=>p.sid!==sid || (plain(row) && String(row.text)===p.text));
+    };
     function done(tok) { if (!cur || cur.tok !== tok) return; release(); refresh(); setTimeout(next, 250); }
 
     function findMsg(id) {
@@ -338,7 +355,7 @@
         stopAll();
         return false;
       }
-      cur = { id: String(id), st: 'load', tok: tok, auto: !!auto, valid: valid };
+      cur = { id: String(id), sid:hit.m.sid, who, raw, st: 'load', tok: tok, auto: !!auto, valid: valid };
       refresh();
       if (!active()) return;
       var lang = stillZh(n, hit.m, text) ? (vo.language && /^zh/i.test(vo.language) ? vo.language : 'zh-TW') : ((n && n.bcp) || vo.language || 'zh-TW');
@@ -433,14 +450,14 @@
         if (p && !p.waiting) clearTimeout(p.timer);
         // Keep just a marker for a *new* live bubble. It is reconsidered
         // on commit, or removed along with the queue on input / navigation.
-        if (!p?.waiting) pend.set(id,{waiting:inst.__textStreams.get(m.sid).speech || {}});
+        if (!p?.waiting) pend.set(id,{sid:m.sid,waiting:inst.__textStreams.get(m.sid).speech || {}});
         return;
       }
       if (p && !p.waiting && p.text === text && p.stored === m.srv) return;
       if (p) clearTimeout(p.timer);
       var speech = p?.waiting || m.streamSpeech;
       if ((speech && !speech.confirmed) || !plain(m) || recent.has(hash(text))) { pend.delete(id); return; }
-      p = { text: text, stored: m.srv };
+      p = { sid:m.sid, text: text, stored: m.srv };
       pend.set(id, p);
       p.timer = setTimeout(function () {
         if (pend.get(id) !== p) return;
@@ -452,7 +469,7 @@
         // duplicate guard to this room's most recent arrivals.
         recent.add(tag);
         if (recent.size > 64) recent.delete(recent.values().next().value);
-        queue.push({ id: id, text: text });
+        queue.push({ id: id, sid:p.sid, text: text });
         next();
       }, m.srv ? 180 : 1200);
     }

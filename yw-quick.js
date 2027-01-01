@@ -550,7 +550,8 @@
       lowTimer=setTimeout(function(){
         var f=fc();
         if(epoch!==walletEpoch || !alignWallet() || epoch!==walletEpoch || !f.on || !f.low ||
-           privateFloat(f) || document.hidden || W.coins>f.lowAt || !visible())return;
+           privateFloat(f) || document.hidden || W.coins>f.lowAt || !visible() ||
+           !F || F.hidden || F.hasAttribute('data-tuck'))return;
         toast('虹幣剩 '+Q.num(W.coins)+'，低於你設的 '+Q.num(f.lowAt));
       },1600);
     }
@@ -716,11 +717,12 @@
     if (dodge && y > innerHeight * 0.3) y = Math.max(top, innerHeight * 0.14);
     F.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
   }
-  function bump(n) { if (!F || F.hidden || fc().priv || fc().disp === 'priv') return; var b = document.createElement('em'), r = F.getBoundingClientRect(); b.className = 'yq yq-bump' + (n > 0 ? ' in' : ''); b.textContent = (n > 0 ? '+' : '−') + Q.num(Math.abs(n)); b.style.left = Math.min(innerWidth - 90, Math.max(8, r.left + r.width / 2 - 30)) + 'px'; b.style.top = r.top - 6 + 'px'; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 1900); }
+  function bump(n) { if (!F || F.hidden || document.hidden || F.hasAttribute('data-tuck') || privateFloat(fc())) return; var b = document.createElement('em'), r = F.getBoundingClientRect(); b.className = 'yq yq-bump' + (n > 0 ? ' in' : ''); b.textContent = (n > 0 ? '+' : '−') + Q.num(Math.abs(n)); b.style.left = Math.min(innerWidth - 90, Math.max(8, r.left + r.width / 2 - 30)) + 'px'; b.style.top = r.top - 6 + 'px'; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 1900); }
   function visible() { var f = fc(), c = H.classList; return f.on && !(f.full && (document.fullscreenElement || c.contains('wos-dreaming') || /^(Stage|Abyss|Vapor|Dream)$/.test(OS().current || ''))) && (f.pages || onChat()) && !document.querySelector('.call, #wos-lock'); }
   // Watch only visible windows and only while this optional control is on.
   var floatObserver=null, watched=[], floatFrame=0, focusTimer=0, typing=false;
-  var overlays='.yq-s,.xm-sheet,[aria-modal],.call,#wos-lock';
+  var overlays='.yq-s,.xm-sheet,[aria-modal],dialog,.call,#wos-lock';
+  var coverPath=new WeakSet();
   function inspectFloat(){
     if(floatFrame || !F || document.hidden)return;
     floatFrame=requestAnimationFrame(function(){floatFrame=0;check();});
@@ -728,7 +730,8 @@
   function overlayChange(records){
     for(var r of records){
       if(r.type==='attributes'){
-        if(r.target===H || r.attributeName==='aria-modal' || r.target.matches?.(overlays))return inspectFloat();
+        if(r.target===H || coverPath.has(r.target) || r.attributeName==='aria-modal' ||
+           r.target.matches?.(overlays))return inspectFloat();
       }else{
         for(var nodes of [r.addedNodes,r.removedNodes]){
           for(var node of nodes){
@@ -740,6 +743,7 @@
   }
   function unwatch(){
     floatObserver?.disconnect();floatObserver=null;watched=[];
+    coverPath=new WeakSet();
     cancelAnimationFrame(floatFrame);floatFrame=0;
     clearTimeout(focusTimer);
   }
@@ -747,7 +751,8 @@
     unwatch();
     if(!F || document.hidden || OS().visible===false)return;
     floatObserver=new MutationObserver(overlayChange);
-    var filter={attributes:true,attributeFilter:['aria-hidden','aria-modal','hidden','class'],childList:true,subtree:true};
+    var filter={attributes:true,attributeFilter:['aria-hidden','aria-modal','hidden','inert','open','class'],childList:true,subtree:true};
+    watched.push(document);
     floatObserver.observe(document.documentElement,filter);
     for(var fr of document.querySelectorAll('.wos-win:not(.hid):not(.warm) iframe')){
       try{
@@ -761,12 +766,19 @@
     inspectFloat();
   }
   function covered(){
+    // A shell sheet owns the pointer just as a sheet inside an app does.
+    // Track ancestors so hiding a wrapper restores the control, without
+    // rechecking the entire window on unrelated chat or clock mutations.
+    coverPath=new WeakSet();
     return watched.some(function(doc){
       try{
-        return Array.prototype.some.call(doc.querySelectorAll('.yq-s.in, .xm-sheet.in, [aria-modal="true"]'),function(n){
-          return n.getClientRects().length && !n.closest('[aria-hidden="true"]') && doc.defaultView?.getComputedStyle(n).visibility!=='hidden';
-        });
-      }catch{return false;}
+        for(var node of doc.querySelectorAll('.yq-s.in, .xm-sheet.in, [aria-modal="true"], dialog[open]')){
+          for(var el=node;el && !coverPath.has(el);el=el.parentElement)coverPath.add(el);
+          if(!node.closest('[aria-hidden="true"],[hidden],[inert],dialog:not([open])') &&
+             node.getClientRects().length && doc.defaultView?.getComputedStyle(node).visibility==='visible')return true;
+        }
+      }catch{/* A retiring app's document can already be detached. */}
+      return false;
     });
   }
   function check(){
@@ -779,6 +791,7 @@
     var key=pk(), v=visible() && OS().visible!==false && !document.hidden;
     var tuck=v && covered();
     if(!v || tuck || posK!==key)cancelFloat();
+    if((!v && !F.hidden) || (tuck && !F.hasAttribute('data-tuck')))clearAmounts();
     if(posK!==key){posK=key;pos=getPos();st=pos.m||'full';draw();}
     if(F.hidden===v){F.hidden=!v;if(v)draw();}
     F.toggleAttribute('data-tuck',tuck);
@@ -817,7 +830,8 @@
     savePos(pos);
   }
   function down(e){
-    if(!F || e.button!==0 || grip || e.isPrimary===false || e.currentTarget!==F)return;
+    if(!F || F.hidden || F.hasAttribute('data-tuck') || e.button!==0 || grip ||
+       e.isPrimary===false || e.currentTarget!==F)return;
     var r=F.getBoundingClientRect(), now=performance.now();
     if(tapAt && now-tapAt<320)clearTimeout(tapTimer);
     var g=grip={el:F,id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,

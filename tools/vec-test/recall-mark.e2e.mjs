@@ -52,6 +52,16 @@ await withAngel(async (page,base)=>{
       const m=db.get('SELECT hits,retracted_at FROM memories WHERE id=?',id);
       return [m.hits,m.retracted_at!=null,db.getSetting('mem:cool:spruce',{})[id]||0];
     };
+    // A link kept before the visibility change grants no editing access.
+    const restricted=[];
+    for(const flag of ['hidden','visit','noMem','rejected','error','forgot','recalled']){
+      const id='closed_'+flag;
+      seed(id,'forest','leaf');
+      const payload={...meta(id),[flag]:true};
+      db.run("UPDATE messages SET meta=? WHERE id=?",JSON.stringify(payload),id);
+      restricted.push((await post(id,'miss'))[0]);
+      if(mark(id))throw Error('Private evidence was changed');
+    }
     const denied=[];
     for(const id of ['m_group','m_swapped','m_outside','m_hidden','m_quiet','m_wrong'])denied.push((await post(id,'stale'))[0]);
     for(const params of [{text:'unlisted'},{memoryId:'pine'},{characterId:'oak'},{previous:'stale'}])
@@ -101,11 +111,12 @@ await withAngel(async (page,base)=>{
     const retry=await post('m_io','miss',{previous:''});
     const io=[failedSave[0],retry[0],state('root')[0],mark('m_io')];
     await __yuwenLocal.flush();
-    return {calls:sim.calls,denied,untouched,first,due,repeated,applied,second,olderUndo,still,newerUndo,prior,
+    return {calls:sim.calls,restricted,denied,untouched,first,due,repeated,applied,second,olderUndo,still,newerUndo,prior,
       restored,stale,retired,sameTime,recovered,late,rollback,io};
   });
   const original=[3,false,0],{due}=data;
   assert.equal(data.calls,0);
+  assert.deepEqual(data.restricted,Array(7).fill(404));
   assert.deepEqual(data.denied,[404,404,404,404,404,404,400,409,409,409]);
   assert.deepEqual(data.untouched,[original,original,'']);
   assert.deepEqual(data.first,[[200,'miss',due],[200,'miss',due]]);

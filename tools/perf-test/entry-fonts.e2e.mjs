@@ -7,8 +7,10 @@ import {localBrowser} from '../check/browser-fixture.mjs';
 
 const root=new URL('../../',import.meta.url);
 const fonts={
-  "warmth-serif-300.woff2":["WarmthSerif","normal","300",131820,"83c78dcc021bc192bbb33c0ff00c47af8c072a65e4348885932a8a75cb151804"],
-  "warmth-serif-400.woff2":["WarmthSerif","normal","400",133112,"5a76572381a2e8285c7e239a39caf670983c96337bb6b356c89556dcc16287c5"],
+  "warmth-gate-300.woff2":["WarmthSerif","normal","300",29724,"566616d83b59ecbb0eb946f350b685ef78f8f68af2d6692e042ca39820566ba6"],
+  "warmth-gate-400.woff2":["WarmthSerif","normal","400",22400,"df7a15d1e26a4e837eb2c23b77f9bc0d0d20b8ef12ea6e5d7d8b30cd84bbc3e6"],
+  "warmth-serif-300.woff2":["WarmthSerifFull","normal","300",131820,"83c78dcc021bc192bbb33c0ff00c47af8c072a65e4348885932a8a75cb151804"],
+  "warmth-serif-400.woff2":["WarmthSerifFull","normal","400",133112,"5a76572381a2e8285c7e239a39caf670983c96337bb6b356c89556dcc16287c5"],
   "cormorant-garamond-300.woff2":["WarmthLatin","normal","300",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
   "cormorant-garamond-400.woff2":["WarmthLatin","normal","400",22876,"8048ac209bec741e1c29cd0cfac5aac1c0c2ba8c3ddbd4a58fa9bd92ef5c63c2"],
   "cormorant-garamond-500.woff2":["WarmthLatin","normal","500",23312,"8197bf53615ddc8c423f444c7f0eec63b7fa0ba093fcfbec60dfdd28429b0fc8"],
@@ -23,7 +25,7 @@ const fonts={
   "pinyon-script-400.woff2":["WarmthScript","normal","400",39044,"3e1f69a201572cad4aabea7ccf720f093a7dbc005380b2a1b89e0b94476d3e42"]
 };
 const files=Object.keys(fonts);
-assert.equal(files.length,14);
+assert.equal(files.length,16);
 for(const [file,[,,,bytes,digest]] of Object.entries(fonts)){
   const data=await readFile(new URL('os/fonts/'+file,root));
   assert.equal(data.length,bytes,file);
@@ -52,7 +54,7 @@ try{
   for(const path of paths){
     const text=await readFile(new URL(path,root),'utf8');
     assert.ok(!text.includes('data:font/woff2'),path);
-    const faces=Array.from(text.matchAll(/@font-face\{font-family:'([^']+)';font-style:(normal|italic);font-weight:(\d+);font-display:swap;src:url\(([^)]+)\) format\('woff2'\);\}/g));
+    const faces=Array.from(text.matchAll(/@font-face\{font-family:'([^']+)';font-style:(normal|italic);font-weight:(\d+);font-display:swap;src:url\(([^)]+)\) format\('woff2'\);(?:unicode-range:[A-F0-9U+,-]+;)?\}/g));
     const names=faces.map(m=>{
       const file=m[4].split('/').pop();
       assert.equal(new URL(m[4],base+'/'+path).href,base+'/os/fonts/'+file);
@@ -70,6 +72,21 @@ try{
     const visible=await page.evaluate(()=>Array.from(document.fonts).filter(face=>face.status==='loaded').length);
     const initial=[...new Set(requests)];
     assert.ok(visible>0 && initial.length<files.length,JSON.stringify({path,visible,initial}));
+    const serifPath=file=>file.split('/').pop().startsWith('warmth-serif-');
+    assert.ok(!initial.some(serifPath),JSON.stringify({path,initial}));
+    assert.equal(await page.evaluate(()=>Array.from(document.fonts)
+      .filter(face=>face.family.includes('WarmthSerifFull')&&face.status==='loaded').length),0,path);
+    assert.ok(fonts['warmth-gate-300.woff2'][3]+fonts['warmth-gate-400.woff2'][3]<60000);
+    const glyphs=await page.evaluate(async()=>{
+      const loaded=[];
+      for(const w of [300,400]){
+        const regular=await document.fonts.load(w+' 24px WarmthSerif','餘溫');
+        const more=await document.fonts.load(w+' 24px WarmthSerifFull','海');
+        loaded.push([regular.length,more.length,more[0]?.status]);
+      }
+      return loaded;
+    });
+    assert.deepEqual(glyphs,[[1,1,'loaded'],[1,1,'loaded']]);
     const workers=await page.evaluate(()=>{
       const read=all=>WarmthSceneFonts(all).filter(([,data])=>data instanceof ArrayBuffer).length;
       return {shared:!!WarmthSceneFonts.ready,lake:read(false),crystal:read(true)};
@@ -81,7 +98,7 @@ try{
       await Promise.all(faces.map(face=>face.load()));
       return faces.filter(face=>face.status==='loaded').length;
     });
-    assert.equal(decoded,14);
+    assert.equal(decoded,16);
     assert.deepEqual(failed,[]);
     assert.deepEqual(errors,[]);
     assert.ok(requests.every(p=>p.startsWith('/os/fonts/') && files.includes(p.slice(10))));

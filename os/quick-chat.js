@@ -70,27 +70,9 @@
     var prev = inst.renderVals;
     inst.renderVals = function () {
       var v = prev.apply(this, arguments);
-      try {
-        var who = S().who, id = idOf(who);
-        if (v && v.npc && id) {
-          var c = Q.char(id), o = origSig(who), s = Q.sigOf(id, o, { conv: convId(who) }, c),
-            name = Q.nameOf(id, chOf(who)?.name, c), st = Q.statusOf(id, undefined, c), line = String(v.npc.line || ''), n = Object.assign({}, v.npc);
-          if (name !== n.name && (c.rk || c.nick)) n.name = name;
-          if (c.emoji) n.name = n.name + ' ' + c.emoji;
-          var cut = line.indexOf(' · '), pres = cut >= 0 ? line.slice(0, cut) : '';
-          // 正在輸入、一起聽……這幾種臨時的字照原本的
-          if (pres || line === o) {
-            // 狀態和簽名都在名字下面這一行，放不下就用「…」收尾；點它看全文、改簽名
-            var t = s.show ? (s.deco ? s.deco + ' ' : '') + s.t.replace(/\s*\n+\s*/g, ' ') : '';
-            n.line = (st ? (st.e ? st.e + ' ' : '') + st.t : pres) || t || '寫一句簽名';
-            if (t && n.line !== t) n.line += ' · ' + t;
-          }
-          if (n.sig !== undefined) n.sig = s.show ? (s.deco ? s.deco + ' ' : '') + s.t : '';
-          v.npc = n; v.lkAria = '快捷面板';
-          if ((c.rk || c.nick) && /^傳訊息給 .+…$/.test(v.ph || '')) v.ph = '傳訊息給 ' + name + '…';
-          if ((c.rk || c.nick) && /@/.test(v.ph || '') && H.getAttribute('data-chat-style') === 'night') v.ph = v.ph.replace(/@[\s\S]*$/, '@' + name);
-        }
-      } catch (e) { console.warn('[quick] 名字與簽名', e); }
+      // chat-real has now resolved presence. Apply the same local header
+      // used by the first paint just once, with the menu handlers ready.
+      inst.__quickHeader?.(v,true);
       later();
       return v;
     };

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11070-voice";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11071-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -392,13 +392,15 @@ const CHAT_REOPEN = [
 const DREAM_SKINS = ["abyss","vapor","christmas","valentine","gothic","amethyst"].map(id => "os/skin/dream-" + id + ".css");
 // 靈動島造型：一款一個小檔，用到才下載（不在 yw-warm 裡），這台裝置存過的那幾款換版時保留。
 const ISLAND_SKINS = ["warmth","glass","letter","lace","pixel","rain","mono","sprout","doodle","tears","dialup","skywin","candywin","capsule","scrapdot","scrapbow","crystal","bluefly","jadedesk","liquid","riso","ribbon","tide","syrup","syrupmint","onyx","curtain","snow","street","grove","chapel","custard","pocket","soda","green","sky","ink","butter","plane","lime","dusk","night","mint","abyss","vapor","christmas","valentine","gothic","amethyst"].map(id => "os/island-skins/" + id + ".css");
-// An installed alternative theme needs its renderer, not all the others.
-// The default lake still lives in the original shell.
-const OPENING_VIEW = ["os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261231scene", "os/crystal-boot.js?v=20261231frames"];
-const OPENING_FILES = [["os/opening/season.mjs",72886,"5e2dd33db695eca08296b3d5a55edbdc64faf164b4e404fec47f683fcc0ba60c"],["os/opening/christmas.mjs",35337,"f8e1d489dece673bb2eb5717e7913e987309b5a7f378f6446c722617f0c5fde6"],["os/opening/gothic.mjs",175531,"69bfde74bc79314ececbf01f9d46020a9406d28b6d433d8408a140897a9c8760"],["os/opening/valentine.mjs",199053,"60215d2452d1e0aeb07bed9d9cf4e7e59abf8b018c01c90209ee92a628745702"],["os/opening/vapor.mjs",108345,"0e70912e1ccf4a1a597ae65b22b925fb5bc9ce3de394a96e63e088011abc0331"]];
+// Preserve shared geometry only for a saved scene. A launch on reduced
+// motion does not need to warm the renderer or unrelated themes.
+const LAKE_PATH = "os/abyss-scene.js";
+const OPENING_VIEW = ["os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20270101panel", "os/crystal-boot.js?v=20270101frames"];
+const OPENING_FILES = [["os/opening/season.mjs",72886,"5e2dd33db695eca08296b3d5a55edbdc64faf164b4e404fec47f683fcc0ba60c"],["os/opening/christmas.mjs",35337,"f8e1d489dece673bb2eb5717e7913e987309b5a7f378f6446c722617f0c5fde6"],["os/opening/gothic.mjs",175531,"69bfde74bc79314ececbf01f9d46020a9406d28b6d433d8408a140897a9c8760"],["os/opening/valentine.mjs",199053,"60215d2452d1e0aeb07bed9d9cf4e7e59abf8b018c01c90209ee92a628745702"],["os/opening/vapor.mjs",108345,"0e70912e1ccf4a1a597ae65b22b925fb5bc9ce3de394a96e63e088011abc0331"],["os/abyss-scene.js",738726,"79abde17295e8a58311a362d5b654ff7bce205b36546c5fa8b6a151942a187b4"]];
 const OPENING_PATHS = OPENING_FILES.map(row=>row[0]);
 const OPENING_BUNDLES = OPENING_PATHS.filter(path=>!path.endsWith("/season.mjs"))
-  .map(path=>[path,...(path.endsWith("/vapor.mjs")?[]:["os/opening/season.mjs"]),...OPENING_VIEW]);
+  .map(path=>path===LAKE_PATH?[path,...OPENING_VIEW]:
+    [path,LAKE_PATH,...(path.endsWith("/vapor.mjs")?[]:["os/opening/season.mjs"]),...OPENING_VIEW]);
 const LAZY_REOPEN = [...OPENING_BUNDLES, ...SHELL_EXTRAS.map(path=>path===CALL_VIEW[0]?CALL_VIEW:[path]), ...VOICE_CORE.map(path=>[path]), ...CHAT_REOPEN, ...ANGEL_PORTRAITS.map(path=>[path]), ...DREAM_SKINS.map(path => [path]), RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE, CITY_TABLE, ...ISLAND_SKINS.map(path => [path])];
 // Public files for optional chat layouts. Never enumerate the previous
 // cache or request the other layouts just because one was opened.
@@ -566,6 +568,7 @@ const SHELL_LIST = [
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/studio-draft.js", "os/adapters.js", "os/art/bluu-192.webp", "bluu/img/launcher-192.png", "os/letter-box.js", "os/home-boards.js", "os/home-boards.css", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/pages.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/finder/shortcuts.mjs", "os/finder/pinyin.mjs", "os/finder/readings.json", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", ...DREAM_SKINS, "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   // The two opening pages no longer embed duplicate font files.
+  "os/fonts/warmth-gate-300.woff2", "os/fonts/warmth-gate-400.woff2",
   "os/fonts/warmth-serif-300.woff2", "os/fonts/warmth-serif-400.woff2", "os/fonts/cormorant-garamond-500.woff2",
   "os/fonts/cormorant-garamond-400-italic.woff2", "os/fonts/cormorant-garamond-500-italic.woff2", "os/fonts/playfair-display-400.woff2",
   "os/fonts/playfair-display-600.woff2", "os/fonts/playfair-display-400-italic.woff2", "os/fonts/pinyon-script-400.woff2",
@@ -597,8 +600,12 @@ const SHELL_LIST = [
 ].map((p) => new URL(p, SCOPE).href);
 const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
+// Keep the original typefaces available for names and text outside the
+// opening subsets. Do not download both versions during idle warm-up.
+const FALLBACK_FONTS = ["os/fonts/warmth-serif-300.woff2", "os/fonts/warmth-serif-400.woff2"];
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
+  if (FALLBACK_FONTS.includes(path)) return false;
   // The guide requests its own offline bundle after first use. Returning
   // users who never open it need no extra downloads on the Home screen.
   if (VN_SCENE.includes(path) || VN_ADDONS.includes(path)) return false;
@@ -782,7 +789,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68257,"31c8627913a22f7645f369f20e0cc4ae59db83ab17472de8a8b322773fefded2"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11070-voice";
+const STARTUP_VERSION = "2027-01-01-v11071-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -817,6 +824,8 @@ const STARTUP_COPIES = [
   ["os/fonts/jost-300.woff2",9876,"4755701d1a52180592b7619acd5f7f7852beb54adb7ee282ea8ad1d1bcfb2ae6"],
   ["os/fonts/jost-400.woff2",9404,"f94cffda16515fbb1667a2662d6b46f5610a942fd02fe88d67ff98f776288962"],
   ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
+  ["os/fonts/warmth-gate-300.woff2",29724,"566616d83b59ecbb0eb946f350b685ef78f8f68af2d6692e042ca39820566ba6"],
+  ["os/fonts/warmth-gate-400.woff2",22400,"df7a15d1e26a4e837eb2c23b77f9bc0d0d20b8ef12ea6e5d7d8b30cd84bbc3e6"],
   ["os/fonts/warmth-serif-300.woff2",131820,"83c78dcc021bc192bbb33c0ff00c47af8c072a65e4348885932a8a75cb151804"],
   ["os/fonts/warmth-serif-400.woff2",133112,"5a76572381a2e8285c7e239a39caf670983c96337bb6b356c89556dcc16287c5"],
   ["os/fonts/cormorant-garamond-500.woff2",23312,"8197bf53615ddc8c423f444c7f0eec63b7fa0ba093fcfbec60dfdd28429b0fc8"],
@@ -903,7 +912,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",102969,"47708304b4a0971f8a680f887006a350d5ed1e0850882fb99b5b9cf82938890c"];
+const ENTRY_DOCUMENT = ["index.html",103583,"77ebc0c2dd9fe3f528f48fe61c93a47a017414e483d187fefb243009b36ca0d2"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -984,27 +993,27 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3654242,"67ecf9d2453c0f9791b341ae81aa3af51e4819caf35e1b817637f2db07a0b3b6"],
+  ["index.app.js",3658981,"9ed44ab91ea487fe4288942a9f3afa9cf16a2daffeda4e3afc89157a73759e1a"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",412529,"57d58cd0e2d7473fb148ab5ab24507dbee3a9ec48eb9aa42cb68f3feeb2f3b70"],
-  ["os/Main.dc.html",483250,"b5fd0a04dc02e1804c3de282d8bb979447630400e1fcc5f4647c73a3c8e2b8c4"],
+  ["os/Main.dc.html",483418,"52573f9d63ffd2a23627f716eafc95edda3d9bf89ee497cd7a64f8b9cd5943eb"],
   ["index.app.css",122475,"a88cb8e80de2e120589641058a14421fa91993b062f26e84e67fb90d79722a9d"],
   ["index.classic.css",261497,"1e6d78f0482be7751249c4320ce11487901d2297b00960a692b6c271d392c048"],
-  ["warmth-os.js",388428,"720039f769eb957b12464a0b24a83d668cec1d28ad8d9e56baac51f70267e973"],
+  ["warmth-os.js",395494,"d760215ab38c3a89e70ff2912d0f418622cfbf037b6a38eb210905d23704769f"],
   ["os/i18n.js",259745,"7582c421d3d67cac356e32edbcabe1434965b43fc5658ee793248626e08a4c36"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185821,"9e9fb22686ee409fc06eb8c1a1b96a9e278462198637ef6b1fee923ff8c37a47"],
   ["os/bridge.js",178118,"b4167bba357cda502cdc16d5aab80347d65b802afbbc992f1ee2e0279693ba4c"],
   ["yw-cloud-save.js",140436,"dc8296382a3641be69eb2059299d7ce6766445237d4b128c537d52b4f31274ee"],
   ["os/chat-menu.js",142610,"70de5c6bb05a8472838388b710fb905345a07ebe9b3507418f7905c7e5ea2351"],
-  ["os/adapt/chat.js",158535,"2367abc1ee46a4605a7eb4b037fd0103c1a2d7d38b07841d56f20e3f30a8a03b"],
+  ["os/adapt/chat.js",161605,"107033f4a3716fc25721bc99c1f3c9db40a021aaeb56e8c466cbb1180ddbb43f"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",129676,"d3b1b05b3c8f47eded99dae7789eada6ad077f785d38a51427c406abded9080f"],
-  ["os/chat-plus.js",129964,"859ae09a282322436150730d28c2ae5a1bed98ec958397160383fef0b0134034"],
+  ["os/chat-plus.js",130376,"6395f4ae0ae82cecc94fbe956134daf9accdc56772032247446cbbf54d22e04e"],
   ["os/chat-styles.js",120285,"63c5d5b4e66086bbab2b8f1d6b1a5d07440a83d02792faafe85bc3921668ad39"],
   ["os/mcp.js",105637,"4a6df08840d970137bf01c5332121a584c8585667ed2b5cef44dfc5bb680e9c6"],
-  ["warmth-os.css",82230,"47d52959ee60129d840ecf230ade05972929f371dd131badd217048923b102ab"],
-  ["os/vecmem.js",99391,"226242262aeabf9dfd1fde90dfb007c28595fe145272a00a8a1e4b086cf9174b"],
+  ["warmth-os.css",83102,"2400f57e784b22f35c8ba29a1b407bcc7e8e9561f0eead1f20a53cddf8987f93"],
+  ["os/vecmem.js",103219,"5be07b977d98ba4c83a548a2de2ad1a24e8bfe7565453e95455583b0be050e7b"],
   ["os/home-boards.js",132920,"770d3bd9adc2d42365a0639a4a00555210dc659218a31104dc1f6729ca55d8b8"],
   ["os/home-boards.css",56128,"5e88eba258f91dedeb98fc0b6ccd8a62bea110c2742a3e8676c1e5222a984ebb"],
   ["os/chat-styles.css",94268,"b4e8ba909f9990da1f06ad4bb1820a13e7bf4bf2718a80fc28b4778846db9e24"],
@@ -1049,17 +1058,17 @@ const PATCH_FILES = [
   ["os/chat-memfile.js",9998,"0f7aa7d87703e289cdbef92edfd9f615b6dbda927ccbd47f850db27ac0981430"],
   ["os/chat-menu.css",30031,"c5eb3c654ac952cc1e575511e3096cba5f036c7df498af1ebe1620f09e2b96c5"],
   ["os/chat-ops.css",18880,"334d97594bc88d159182e7b620a2d2060e79ceda1919f85700724fa9b224166d"],
-  ["os/chat-ops.js",62591,"fd0bc8f621d5b81f203bf98c3addef17e298c372d8147aab6a0a645a66cb1254"],
+  ["os/chat-ops.js",63904,"42bea66c0f3f8b8dcd95b97a5a0bd6fc7a5dce47455dc917ebb492fe5ab458ab"],
   ["os/chat-pics.css",13099,"9482653e0b0b3322d666579a80985b77aeb19d38c2a00febc22d3877bd1f39a0"],
   ["os/chat-pics.js",53557,"66e558060f358918665aedd57463dbca442520a6083da303f1dd66fa5b02e0cc"],
   ["os/chat-video-store.mjs",5148,"f3928fbcb9f8fb4046d4267e60ee286ca99b55b7f733dc123dca0205b02f5d16"],
   ["os/chat-plus.css",40951,"39885a1d7295730b7944b0eaea7edd0ddbe8ec2444d9a1b6eb85aefb8c8fb9b7"],
   ["os/chat-prose.js",19069,"799ce14f96e630df557941be5197a9beb7a6caab091d631ac13bf85b4a1c8bc2"],
   ["os/chat-reveal.js",3919,"3e5bacd9209aac216edbb4d2bd9553280b87bb377ada41965d1d41c88da5f2e0"],
-  ["os/chat-scroll.js",50518,"11ef1a95a5136fc0932adc9902c416a127fdc83bb7d4cf0135e63adf61c252f9"],
+  ["os/chat-scroll.js",50580,"95c331a969bd49fa442908c7fcdf6620570811c605470c2d3087594e5a6a61a5"],
   ["os/chat-search-index.mjs",43641,"c3b20c23c122799ca585fd9c0a8bfe1c442f10dd4e9890af117c0771744900a4"],
-  ["os/chat-search-worker.js",18830,"85d35d30484261880f02cff108a299a0da0063892384dbb552883cceca6c8cc0"],
-  ["os/quick-chat.js",99170,"8d4be96f474a5b7a9a0642fb0ce17ca2065f4bd1837ffd8ee32e8433fbb7fb40"],
+  ["os/chat-search-worker.js",19858,"1bae270da2d09cede5538347f3ac7af467ad89d262618ee10d3619a8cc918ac0"],
+  ["os/quick-chat.js",97839,"e886214f028f2fe2887f7a922386244d5d770a2dd65dab830a6fd53c761a19f7"],
   ["os/chat-search.js",12144,"c6d760ba6612dd7ef73a387f862d8f061cd9deabbdbeae2bd8d545596ca95c75"],
   ["os/chat-styles-art.css",32258,"a76d68c13e64104ba5ce42939ede40a7dc8f062b5bbbf62e06cf5c11fde9b12e"],
   ["os/chat-taisho.css",44540,"af1a7dd4dacd31e8c9fd6f4a9520b07fc05008325c185b9e24b22f54b0557ed7"],
@@ -1187,7 +1196,7 @@ const PATCH_FILES = [
   ["yw-phone-tools.js",83818,"b4a860168c8fe8f2623d868e8ebfc2cc9eea895d82a711bf93da370ff41bcf2e"],
   ["yw-quick-core.js",49085,"811e7b65103d47977aec200f4ab39b968ad541424dff9d4184064868125835ee"],
   ["yw-quick.css",35094,"4750edd865e7169ba815db74fa19ea5d2be2063fd3003edabb5988e543302840"],
-  ["yw-quick.js",75596,"59c243cc85746ad9210e82c7aff235f9c109631062015cdde87bac8d17399724"],
+  ["yw-quick.js",76426,"ce4144be2335f86e635ce4d8b798e5015ccfc4a0092ee973ef05ce5d02050c0c"],
   ["yw-ring.js",32674,"f45c71011f7830a8ea0b123fc084a723e80e63a87f16140eefe23edb3e26b0dd"],
   ["yw-save-worker.js",1620,"71c3adec0d1abb5810e3751d269ad578f53b979b880242c3e5ecd0c4cb4a9a75"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
@@ -1212,7 +1221,7 @@ const PROFILE_ENTRY = ["yowen-id.js","yowen-supabase.js","yw-profile-sync.js","y
 const ENTRY_ALIASES = new Map();
 // Generated by tools/check/offline-carry.mjs. Memory can open without
 // Settings or another copy of the vector engine in its window.
-const MEMORY_VIEW_FILES = [["os/memory.js",169637,"4ae714ca11a493428c2b354b302fc6b2354f3f30afa6323cdf9589c1117adc9a"],["os/memory-vec.js",14874,"948e3535d562fc70d5f71682e98ef5317e6292d67a8c6dd7973ec933e98317f7"],["os/memory-shore.js",22526,"f7315a9744562b4fe5e5166e91a986986166fc3af5d4e1a5ffc99cfb8d35923b"],["os/memory-3d.js",54323,"4cd9983f4604eb7fb29f567b96bb67c8ff478c23938a55039b1004d7d72d982f"],["os/memory-3d-lite.js",20625,"a6cc5dce9a1a2ad87b1ca0f800eaccd0f847bea17a9bcb22a4bcde72a2331279"],["os/memory.css",50755,"3b6598d0815e6eeacdac6dbebc4abe86fcb6229b1530c7b856076521fc1ca02f"]];
+const MEMORY_VIEW_FILES = [["os/memory.js",169637,"4ae714ca11a493428c2b354b302fc6b2354f3f30afa6323cdf9589c1117adc9a"],["os/memory-vec.js",16883,"979366bbd775f0c1e6dffeaa0aada82ce6012082108ebf6f792a585081ab2a11"],["os/memory-shore.js",22526,"f7315a9744562b4fe5e5166e91a986986166fc3af5d4e1a5ffc99cfb8d35923b"],["os/memory-3d.js",54323,"4cd9983f4604eb7fb29f567b96bb67c8ff478c23938a55039b1004d7d72d982f"],["os/memory-3d-lite.js",20625,"a6cc5dce9a1a2ad87b1ca0f800eaccd0f847bea17a9bcb22a4bcde72a2331279"],["os/memory.css",50755,"3b6598d0815e6eeacdac6dbebc4abe86fcb6229b1530c7b856076521fc1ca02f"]];
 // Only the marked parser version may read the new, inert template source.
 const DC_RUNTIME_PINS = PATCH_FILES.filter(row=>row[0]==="os/lib/dc-runtime.js");
 for (const row of [...MEMORY_VIEW_FILES,...VN_FILES,...DC_RUNTIME_PINS]) {
@@ -1506,7 +1515,7 @@ async function pinnedFile([path,size,digest], read, signal) {
   if (signal.aborted || file?.type!=="basic" || file.url!==url || !sharedFile(url,file) ||
       !variesByEncoding(file) || file.headers.has("Content-Range")) return;
   const mime=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
-  if ((path.endsWith(".mjs") && !/^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(mime)) ||
+  if (((path===LAKE_PATH || path.endsWith(".mjs")) && !/^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(mime)) ||
       (path.endsWith(".webp") && mime!=="image/webp") || (path.endsWith(".png") && mime!=="image/png") ||
       (path.endsWith(".json") && ((path!=="os/tutorial.json" && path!=="os/finder/jyutping.json" && !ACADEMY_LESSONS.has(path)) || mime!=="application/json")) ||
       (path.endsWith(".woff2") && mime!=="font/woff2" && mime!=="application/font-woff2")) return;
@@ -1612,6 +1621,12 @@ async function copyIfPresent(read,signal,selected) {
 async function copyStartup(read,selected,signal,progress) {
   if (VERSION!==STARTUP_VERSION) return;
   const allowed=new Set(WARM_LIST);
+  // Reuse a previously downloaded font only if its bytes still match.
+  // An absent or corrupt fallback must never gate an offline upgrade.
+  for (const path of FALLBACK_FONTS) {
+    const url=new URL(path,SCOPE).href;
+    if (IN_SHELL.has(url)) allowed.add(url);
+  }
   const cache=await shellCache();
   // Older workers did not preload three small scripts loaded by the
   // character card. Only request a missing one if the card itself matched.
@@ -1982,19 +1997,24 @@ async function warm() {
         let timer=setTimeout(expire,15000);
         const options=EXACT_PUBLIC.has(url) ? {credentials:"omit",mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer"} :
           hit ? {headers:cond(hit)} : {cache:"no-cache"};
+        const entry={retire:expire};
         const job=(async()=>{
           const res=await fetch(url,{...options,signal:control.signal});
           clearTimeout(timer);
+          if (control.signal.aborted) return;
           if (res.status===304) {
             if (await noteChecked(checked,index,url,hit,res)) changed=true;
             return;
           }
           if (res.status!==200 || res.type!=="basic" || res.redirected || !mayStore(res) || !validBody(url,res)) return;
+          entry.body=true;
+          entry.large=url===CORE_APP || url.endsWith(".wasm") || Number(res.headers.get("Content-Length"))>524288;
           timer=setTimeout(expire,120000);
           if (EXACT_PUBLIC.has(url) && !await exactMatch(url,res,control.signal)) return;
-          await cache.put(url,res);
+          if (!control.signal.aborted) await cache.put(url,res);
         })();
-        inflight.set(url, job);
+        entry.done=job;
+        inflight.set(url, entry);
         try { await job; } finally { clearTimeout(timer);inflight.delete(url); }
       } catch { /* 這一個沒存到：下次再試 */ }
     }
@@ -2050,7 +2070,37 @@ async function reopenFromShell(key) {
     return entry;
   } catch { return null; }
 }
-async function lookup(url) {
+// A background transfer can wait for slow headers and a large body.
+// Bound only the *extra* wait it imposes on an uncached application.
+// A foreground download on its own retains the browser's normal lifetime.
+async function joinWarm(entry,req,url) {
+  if (!req || !/\.(?:m?js|css|html|wasm)$/i.test(new URL(url).pathname))
+    return entry.done.catch(()=>{});
+  const signal=req.signal;
+  if (signal?.aborted || self.navigator?.onLine===false) return;
+  await new Promise(resolve=>{
+    function finish() {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort',finish);
+      resolve();
+    }
+    function release() {
+      // Abandon only this speculative transfer. Other tabs can continue
+      // using a well-behaved download if the caller navigates away.
+      if (!signal?.aborted) entry.retire();
+      finish();
+    }
+    let timer=setTimeout(()=>{
+      // The response started. Allow time for byte checks and a cache
+      // commit, especially for large bundles over a slow connection.
+      if (entry.body) timer=setTimeout(release,entry.large?13500:4500);
+      else release();
+    },1500);
+    signal?.addEventListener('abort',finish,{once:true});
+    entry.done.then(finish,finish);
+  });
+}
+async function lookup(url,req) {
   try {
     const opt = { ignoreVary: true };
     const shell=await shellCache();
@@ -2060,7 +2110,7 @@ async function lookup(url) {
     // Never queue a foreground read behind a background refresh. A real
     // cache miss can still share a download already in progress.
     if (hit || !job) return hit;
-    await job.catch(()=>{});
+    await joinWarm(job,req,url);
     return await read();
   } catch { return null; }
 }
@@ -2207,7 +2257,7 @@ async function viaNet(event, url, req, hit) {
   const down=linkDownAt, epoch=linkEpoch;
   const conditional=hit && (req.cache==="default" || req.cache==="no-cache");
   const pin=EXACT_PUBLIC.get(url);
-  const guarded=!!pin && (PROFILE_ENTRY.includes(pin[0]) || MEMORY_VIEW_FILES.includes(pin) || VN_FILES.includes(pin) || DC_RUNTIME_PINS.includes(pin));
+  const guarded=!!pin && (pin[0]===LAKE_PATH || PROFILE_ENTRY.includes(pin[0]) || MEMORY_VIEW_FILES.includes(pin) || VN_FILES.includes(pin) || DC_RUNTIME_PINS.includes(pin));
   let res = guarded ? await checkNetwork(req,{
       credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
       headers:conditional ? cond(hit) : {},cache:updating() ? "no-cache" : req.cache
@@ -2270,7 +2320,8 @@ function asDoc(res, status, same) {
 // 頁面（index.html、開場、os/ 的每個畫面）：每次都先問網路，連不上才用存的
 async function page(event, req, url) {
   const key = url.origin + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);   // ?from=intro、#… 都是同一份檔案
-  const hit = key.startsWith(NO_KEEP) ? null : await lookup(key);
+  const hit = key.startsWith(NO_KEEP) ? null : await lookup(key,req);
+  if (req.signal?.aborted) return Response.error();
   const same = req.url.split("#")[0] === key;
   if (hit && self.navigator?.onLine===false) return asDoc(hit,200);
   try {
@@ -2301,7 +2352,8 @@ async function page(event, req, url) {
 async function asset(event, req, url) {
   const key = ENTRY_ALIASES.get(url.href) || url.href;
   if (key!==url.href) req=new Request(key,req);
-  let hit = await lookup(key);
+  let hit = await lookup(key,req);
+  if (req.signal?.aborted) return Response.error();
   if (EXACT_PUBLIC.has(key) && hit) {
     if (!await exactMatch(key,hit)) hit=null;
     else if (req.cache==="default") return hit;
@@ -2322,11 +2374,11 @@ async function asset(event, req, url) {
     if (hit) return hit;
     const back=!offline && (await reopenFromShell(key) || await pairedAsset(key));
     if (back) return back;
-    // A missing <script> or stylesheet must still fire its element's
+    // A missing script, stylesheet or image must still fire its element's
     // error handler. Rejecting respondWith also surfaces a page-level
     // exception in WebKit. Never synthesize content or a cache hit.
-    if (req.destination==="script" || req.destination==="style" ||
-        OPENING_PATHS.includes(key.slice(SCOPE.length))) {
+    if (req.destination==="script" || req.destination==="style" || req.destination==="image" ||
+        key===SCOPE+"icons/apple-touch-icon.png" || OPENING_PATHS.includes(key.slice(SCOPE.length))) {
       return new Response(null,{status:503,headers:{"Cache-Control":"no-store"}});
     }
     throw err;

@@ -24,6 +24,7 @@ const raw={
 const ctx={raw,QCA:[['unresolved','source_message_id','TEXT']],ec:r=>r,pS:'dream',
   ywMP:()=>({longTerm:true}),ywMemoryChanged:(e,id)=>actors.push(id)};
 vm.runInNewContext([
+  section('function ywHiddenSourceMeta(', 'class dCA {'),
   'class Store {',
   section('get inactiveMemorySource()', '  constructor(',src.indexOf('class dCA {')),
   section('  migrate() {','  all(A, ...t)',src.indexOf('class dCA {')),

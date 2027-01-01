@@ -434,7 +434,22 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 
 /* 內測歡迎卡（warmth-os.js 的 betaSheet）：沿用上面「加入主畫面」說明的底板；平板、電腦上不拉滿整個寬度 */
 /* Keep the lesson legible at 320px. The sheet can still scroll in landscape. */
-.wos-beta, .wos-inst-card { --u: max(1, var(--ds, 1)); }
+.wos-install, .wos-beta, .wos-inst-card { --u: max(1, var(--ds, 1)); }
+.wos-install .wos-inst-sheet, .wos-inst-card p { overflow-wrap: anywhere; }
+.wos-install .wos-inst-link { min-height: 44px; }
+.wos-install .wos-inst-sheet :is(.wos-inst-btn,.wos-inst-done) {
+  height: auto; min-height: calc(48px * var(--u)); padding-block: 6px;
+}
+.wos-install .wos-inst-fallback {
+  margin: 8px 0 0; line-height: 1.45; text-align: start;
+  -webkit-user-select: text; user-select: text;
+}
+.wos-install .wos-inst-fallback bdi { display: block; -webkit-user-select: all; user-select: all; }
+.wos-inst-card .wos-inst-go { height: auto; min-height: 34px; max-width: 34%; overflow-wrap: anywhere; }
+.wos-install .wos-inst-toast { overflow-wrap: anywhere; white-space: normal; }
+@media (max-height: 460px) and (orientation: landscape) {
+  .wos-inst-card { top: calc(var(--wy, 0px) + var(--wh, 100vh) - 18px - env(safe-area-inset-bottom, 0px)); }
+}
 .wos-beta .wos-inst-sheet :is(h2, p, span, button) { overflow-wrap: anywhere; }
 .wos-beta-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 10px); margin-top: calc(var(--u) * 16px); }
 .wos-beta-acts .wos-inst-btn { margin-top: 0; height: auto; min-height: calc(var(--u) * 48px); padding-block: 6px; }

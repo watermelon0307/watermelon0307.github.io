@@ -53,5 +53,15 @@ export async function verify(page,online=false) {
   assert.ok((await frame.locator('.cr-who-s').textContent()).includes('3/9'))
   await frame.locator('.fc-skip').click()
   await page.waitForFunction(()=>WarmthOS.current==='Home' && !document.querySelector('iframe[src*="FirstChat"]'))
+  await page.evaluate(()=>WarmthOS.installGuide())
+  const popup=page.locator('.wos-install:not(.off)')
+  await popup.locator('[data-app-mark]').waitFor()
+  await page.waitForFunction(()=>document.querySelector('.wos-install:not(.off) img')?.naturalWidth>0)
+  if(!online){
+    const icon=await popup.locator('img').evaluate(img=>[new URL(img.src).pathname,img.naturalWidth])
+    assert.deepEqual(icon,['/icons/icon-96.png',96])
+  }
+  await popup.locator('.wos-inst-done').click()
+  await popup.waitFor({state:'detached'})
   assert.deepEqual(await state(),before)
 }

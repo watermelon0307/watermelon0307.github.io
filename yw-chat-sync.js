@@ -1,6 +1,6 @@
 /* 聊天紀錄存一份到餘溫後端（給營運後台的「聊天監控」）＋第一次聊天的告知
    為什麼：聊天原本只存在這台裝置（瀏覽器裡的資料庫），營運沒辦法處理檢舉、客服問題或危險的內容。
-   做法：外殼的即時事件（WarmthOS.subscribe）每出現一則新訊息／改了一則訊息，就排進佇列；每 8 秒整批送到
+   做法：外殼的即時事件（WarmthOS.subscribe）每出現一則新訊息／改了一則訊息，就排進佇列；有待送資料且網路可用時，前景每 8 秒整批送到
      llm 函式 POST /chat/sync（帶登入憑證；沒登入就不送）。後端：supabase/migrations/20261226_warmth_ops_monitor_gifts.sql。
    送什麼：對話代碼、角色代碼與名字、訊息代碼、誰說的、種類、文字、時間。圖片、貼圖只送「[圖片]」「[貼圖]」，
      不送檔案；模型的思考過程與工具呼叫（thinking、tool）不送。佇列存在 localStorage 的 warmth.local.chatsync.v2（不跟著雲端存檔走）。
@@ -61,13 +61,17 @@
     } catch { /* 資料損壞或儲存空間不可用，保留已經在這一頁的佇列 */ }
   }
   readQueue();
-  document.addEventListener('yw:writer-ready',readQueue);
+  document.addEventListener('yw:writer-ready',function(){
+    if (!busy && !unsaved) readQueue();
+    schedule();
+  });
   document.addEventListener('yw:writer-paused',revoke);
   function keep() {
     if (!current()) return;
     unsaved=true;
     try { localStorage.setItem(Q_KEY,JSON.stringify({owner,scope,items:Q.slice(-MAX_Q)})); unsaved=false; }
     catch { /* Retain in memory and retry even on an unchanged event. */ }
+    schedule();
   }
   function revoke() {
     if (revoked) return;
@@ -77,7 +81,7 @@
     pending.clear();
     names=Object.create(null); convs=Object.create(null); Q=[];
     document.getElementById?.('ywcn')?.remove();
-    clearTimeout(tickTimer);
+    clearTick();
     clearTimeout(hookTimer);
     clearTimeout(visibilityTimer);
   }
@@ -92,32 +96,70 @@
   W.addEventListener?.('pagehide',function(){
     suspended=true;
     pageVersion++;
+    clearTick();
     clearTimeout(visibilityTimer);
-  });
+    // A page in the back/forward cache can lose its writer lock now.
+    // Keep IDs locally even when the optional labels have not arrived.
+    drainPending();
+    if (unsaved) keep();
+  },true);
   document.addEventListener('yw:owner-leaving',revoke);
   document.addEventListener('yowen:logout',revoke);
   document.addEventListener('yowen:authenticated',checkOwner);
   W.addEventListener?.('storage',function(e) {
     if (!e.key || e.key==='yowen_session' || e.key==='yowen_supabase_auth_v1') checkOwner();
+    if (e.key===ACK) schedule();
   });
   W.addEventListener?.('pageshow',function(e) {
     if (!e.persisted) return;
     checkOwner();
     suspended=false;
-    if (available()) flush();
+    resume();
   });
-  W.addEventListener?.('online',function(){
-    if (available()) flush();
+  W.addEventListener?.('online',resume);
+  W.addEventListener?.('offline',function(){
+    clearTick();
+    clearTimeout(visibilityTimer);
   });
+
+  // A provider can ignore abort or never resolve. Settle our own wait
+  // first and keep all queue and label mutations outside the raced work.
+  function bounded(run,delay) {
+    var ownerSignal=controller?.signal;
+    return new Promise(function(resolve,reject) {
+      var request=typeof AbortController==='function'?new AbortController():null;
+      var timer,closed=false;
+      function finish(callback,value) {
+        if (closed) return;
+        closed=true;
+        clearTimeout(timer);
+        ownerSignal?.removeEventListener('abort',stop);
+        callback(value);
+      }
+      function stop() {
+        finish(reject,new Error('chat sync interrupted'));
+        request?.abort();
+      }
+      if (ownerSignal?.aborted) return stop();
+      ownerSignal?.addEventListener('abort',stop,{once:true});
+      timer=setTimeout(stop,delay);
+      try {
+        Promise.resolve(run(request?.signal)).then(function(data){ finish(resolve,data); },
+          function(error){ finish(reject,error); });
+      } catch(error) { finish(reject,error); }
+    });
+  }
 
   // Local labels only. Do not fetch full profiles and chat histories.
   // If an older page cannot provide labels we can still use the IDs.
   var names=Object.create(null), convs=Object.create(null), looking=null;
   function look() {
     if (looking) return looking;
-    if (!current()) return Promise.resolve();
-    looking=W.fetch('/api/conversations?view=message-labels', {cache:'no-store',signal:controller?.signal})
-      .then(function (r) { return r.ok ? r.json() : null; })
+    if (!current()) { pending.clear(); return Promise.resolve(); }
+    looking=bounded(function(signal){
+      return W.fetch('/api/conversations?view=message-labels', {cache:'no-store',signal})
+        .then(function (r) { return r.ok ? r.json() : null; });
+    },5000)
       .then(function (r) {
         if (!current() || !Array.isArray(r?.names) || !Array.isArray(r?.rooms)) return;
         names=Object.create(null);
@@ -125,7 +167,7 @@
         r.names.forEach(function(c){ if (c?.id) names[c.id]=String(c.name || ''); });
         r.rooms.forEach(function(c){ if (c?.id) convs[c.id]=c; });
       }).catch(function(){ /* Fall back to IDs, never to a larger query. */ })
-      .finally(function(){ looking=null; });
+      .finally(function(){ looking=null; drainPending(); });
     return looking;
   }
   var LABEL = { image: '[圖片]', sticker: '[貼圖]', video: '[影片]', file: '[檔案]' };
@@ -135,60 +177,82 @@
     c = c.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+/gi, '[檔案]');
     return (k === 'voice' ? '[語音] ' : k === 'call' ? '[通話] ' : '') + c.slice(0, 4000);
   }
-  function push(m) {
-    if (!current() || !m || !m.id || !m.conversationId) return;
-    var k = String(m.kind || 'text');
-    if (k === 'thinking' || k === 'tool') return;
+  // Called synchronously after the owner check, either for a known
+  // contact or for one whole batch awaiting the same label lookup.
+  function upsert(m) {
+    var k=m.kind;
     var cv = convs[m.conversationId] || {}, who = m.sender === 'user' || m.sender === 'system' ? m.sender : String(m.sender || '');
     var ch = cv.type === 'direct' && cv.contact ? cv.contact : (who !== 'user' && who !== 'system' ? who : '');
     var item = { conv: m.conversationId, type: cv.type || 'direct', char: ch, charName: cv.type === 'group' ? (cv.title || '群組') : (names[ch] || ''), msg: m.id,
-      sender: who, senderName: who === 'user' || who === 'system' ? '' : (names[who] || ''), kind: k, text: textOf(m), at: Number(m.createdAt) || Date.now() };
+      sender: who, senderName: who === 'user' || who === 'system' ? '' : (names[who] || ''), kind: k, text: m.text, at: m.createdAt };
     for (var i = Q.length - 1; i >= 0; i--) if (Q[i].msg === item.msg && Q[i].conv === item.conv) {
       // A duplicate update must retain object identity while a batch is
       // in flight. A real edit must replace it so the earlier ack cannot
       // remove the newer text.
       var previous=Q[i], keys=Object.keys(item);
       if (Object.keys(previous).length===keys.length && keys.every(function(key){ return previous[key]===item[key]; })) {
-        if (unsaved) keep();
-        return;
+        return false;
       }
       Q[i]=item;
-      keep();
-      return;
+      return true;
     }
-    Q.push(item); if (Q.length > MAX_Q) Q = Q.slice(-MAX_Q); keep();
+    Q.push(item);
+    if (Q.length>MAX_Q) Q=Q.slice(-MAX_Q);
+    return true;
   }
+  function drainPending() {
+    if (!pending.size) return;
+    if (!current()) { pending.clear(); return; }
+    var dirty=false;
+    pending.forEach(function(m){ if (upsert(m)) dirty=true; });
+    pending.clear();
+    if (dirty || unsaved) keep();
+  }
+  function messageKey(room,id) { return JSON.stringify([room,id]); }
   function onEvent(ev) {
-    if (!current() || !base() || !ev || (ev.type !== 'message' && ev.type !== 'message_update') || !ev.message) return;
-    var m = ev.message;
-    if (!m.id || !m.conversationId || m.kind==='thinking' || m.kind==='tool') return;
-    var key=JSON.stringify([m.conversationId,m.id]);
+    // Preview tokens, typing and UI events never need login storage.
+    if (!ev || (ev.type !== 'message' && ev.type !== 'message_update') || !ev.message) return;
+    var msg=ev.message, kind=String(msg.kind || 'text');
+    if (!msg.id || !msg.conversationId || kind==='thinking' || kind==='tool' || !base() || !current()) return;
+    // Do not retain the mutable event (or raw attachments) during lookup.
+    var m={id:msg.id,conversationId:msg.conversationId,sender:msg.sender,kind,
+      createdAt:Number(msg.createdAt) || Date.now(),text:textOf(msg)};
+    var key=messageKey(m.conversationId,m.id);
     pending.delete(key);
     if (!convs[m.conversationId] || (m.sender !== 'user' && m.sender !== 'system' && !names[m.sender])) {
       pending.set(key,m);
       if (pending.size>MAX_Q) pending.delete(pending.keys().next().value);
-      look().then(function () {
-        if (pending.get(key)!==m) return;
-        pending.delete(key);
-        push(m);
-      });
-    } else push(m);
+      if (!looking) look();
+    } else if (upsert(m) || unsaved) keep();
     if (m.sender === 'user' && noticeOn() && !acked()) showNotice();
   }
 
   // ---------- 送出 ----------
   var busy = false, backoff = 0;
   function flush() {
-    if (!available() || busy || !Q.length || !base()) return Promise.resolve(false);
+    if (busy || !Q.length || !base() || !available()) return Promise.resolve(false);
     var version=pageVersion;
     if (noticeOn() && !acked()) return Promise.resolve(false);              // 告知打開而且還沒按「我知道了」：先不送
     busy = true;
-    return token().then(function (tk) {
-      if (!tk || version!==pageVersion || !available() || tk!==readLogin()?.token) return false;
+    clearTick();
+    return bounded(token,15000).then(function (tk) {
+      if (version!==pageVersion || !available()) return false;
+      if (!tk || tk!==readLogin()?.token) {
+        backoff=Math.min(backoff+1,6);
+        return false;
+      }
       // 等待憑證時可能已刪除對話或撤回告知確認。
       if (!Q.length || (noticeOn() && !acked())) return false;
-      var batch = Q.slice(0, 60);
-      return W.fetch(base() + '/chat/sync', { method: 'POST', signal:controller?.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk }, body: JSON.stringify({ items: batch }) })
+      // A new edit may be waiting for a room or sender label. Never
+      // post the older revision while that edit is waiting.
+      var batch = Q.slice(0,60);
+      if (pending.size) batch=batch.filter(function(x){ return !pending.has(messageKey(x.conv,x.msg)); });
+      if (!batch.length) return false;
+      return bounded(function(signal){
+        return W.fetch(base() + '/chat/sync', { method:'POST', signal,
+          headers:{ 'content-type':'application/json', authorization:'Bearer ' + tk },
+          body:JSON.stringify({items:batch}) });
+      },20000)
         .then(function (r) {
           if (!current()) return false;
           // 只移除這次實際送出的物件，避免等待時的刪除、編輯或新增使位置改變。
@@ -199,15 +263,38 @@
             if (r.ok) { backoff = 0; return true; }
           } else backoff = Math.min(backoff + 1, 6);
           return false;
-        }, function () { backoff = Math.min(backoff + 1, 6); return false; });
-    }).then(function (x) { busy = false; return x; }, function () { busy = false; return false; });
+        });
+    }).catch(function(){
+      backoff=Math.min(backoff+1,6);
+      return false;
+    }).finally(function(){
+      busy=false;
+      schedule();
+    });
   }
-  var tick = 0, tickTimer;
-  function loop() {
-    if (revoked) return;
-    tick++;
-    if (!backoff || tick % (1 << backoff) === 0) flush();
-    tickTimer=setTimeout(loop,EVERY);
+  var tickTimer;
+  function clearTick(){
+    if (tickTimer!=null) clearTimeout(tickTimer);
+    tickTimer=null;
+  }
+  function schedule(){
+    if (busy || revoked || suspended || (!Q.length && !unsaved) ||
+        document.visibilityState==='hidden' || W.navigator?.onLine===false ||
+        (!unsaved && noticeOn() && !acked()) || !base()) {
+      clearTick();
+      return;
+    }
+    if (tickTimer!=null || !available()) return;
+    tickTimer=setTimeout(function(){
+      tickTimer=null;
+      if (document.visibilityState==='hidden') return;
+      resume();
+    },EVERY*(1<<backoff));
+  }
+  function resume(){
+    if ((!Q.length && !unsaved) || !available()) return;
+    if (unsaved) keep();
+    flush();
   }
 
   // ---------- 第一次聊天的告知（chatMonitorNotice 打開時才會出現） ----------
@@ -245,18 +332,23 @@
   // 等外殼載好再接即時事件
   var tries = 0, hookTimer;
   (function hook() {
-    if (!current() || !base()) return;
+    if (!owner || revoked || !base()) return;
     var os = W.WarmthOS;
-    if (os && typeof os.subscribe === 'function') { unsubscribe=os.subscribe(onEvent); return; }
+    if (os && typeof os.subscribe === 'function') {
+      if (current()) unsubscribe=os.subscribe(onEvent);
+      return;
+    }
     if (++tries < 600) hookTimer=setTimeout(hook, 500);
   })();
-  if (current() && base()) tickTimer=setTimeout(loop, EVERY);
+  schedule();
   document.addEventListener('visibilitychange',function(){
     clearTimeout(visibilityTimer);
-    if (document.visibilityState==='hidden' && !suspended && !revoked) {
+    schedule();
+    if (document.visibilityState==='hidden' && !suspended && !revoked && W.navigator?.onLine!==false &&
+        (unsaved || (Q.length && (!noticeOn() || acked())))) {
       // A backgrounded tab can still flush. A departing page must not.
       visibilityTimer=setTimeout(function(){
-        if (document.visibilityState==='hidden' && available()) flush();
+        if (document.visibilityState==='hidden') resume();
       },150);
     }
   });
@@ -270,6 +362,7 @@
       removed++;
     }
     Q=Q.filter(function (x) { return x.conv!==conv; });
+    if (!Q.length && !pending.size) backoff=0;
     if (Q.length!==n) keep();
     return n-Q.length+removed;
   }

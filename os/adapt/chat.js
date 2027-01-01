@@ -1645,6 +1645,13 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       A.openCharSheet(ch.id);
     };
 
+    // Release readers before waiting for a frame, page of history or
+    // IndexedDB. Both adapters are optional and attach only when opened.
+    function updateSpeech(key,sid,row) {
+      if (!sid) return;
+      inst.__xpVoice?.onChange?.(key,sid,row);
+      inst.__readChange?.(key,sid,row);
+    }
     function patchMsg(key, test, fields, backgroundStream) {
       var th = Object.assign({}, inst.state.threads), list = th[key] || [];
       var changed = false;
@@ -1745,6 +1752,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           else stream.reset();
         }
         var mm2 = key2 && mapMsg(ev.message);
+        if (key2) updateSpeech(key2,ev.message.id,mm2);
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
@@ -1783,7 +1791,12 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (current.view === 'inbox' || current.typing !== value) inst.setState({typing:value});
       } else if (ev.type === 'messages_removed') {
         var key4 = keyOfConv[ev.conversationId];
-        for (const id of ev.ids || []) { const store = streams.get(id); if (store?.reveal) store.finish(); streams.delete(id); }
+        for (const id of ev.ids || []) {
+          if (key4) updateSpeech(key4,id,null);
+          const store=streams.get(id);
+          if (store?.reveal) store.finish();
+          streams.delete(id);
+        }
         if (key4) refreshAff(key4);
         if (key4) loadThread(key4).catch(function () {});
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
@@ -1925,6 +1938,48 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       if (!src || /\.svg(?:[?#]|$)/i.test(src)) return '';
       return 'url("' + src.replace(/["\\\n\r]/g, '') + '") center / cover no-repeat';
     }
+    // The shortcut editor is optional and loads after the first chat.
+    // Format the same display values before it arrives. Keep the original
+    // character, conversation, prompts and cloned room data untouched.
+    inst.__quickHeader = function (v, ready) {
+      if (!v?.npc) return;
+      const who=inst.state.who, ch=charOf[who], id=ch?.id;
+      if (!id) return;
+      try {
+        if (!W.isCurrentProfile()) return;
+        let Q=window.YWQuick;
+        if (!Q) {
+          // Only borrow the local formatter from our own mounted shell.
+          // Never consult another account, an old frame or a foreign host.
+          const home=window.top, me=window.YWIdn, shell=home.YWIdn;
+          if (!me || !shell || me.scope!==shell.scope || me.account!==shell.account ||
+              !me.isCurrent() || !shell.isCurrent()) return;
+          Q=home.YWQuick;
+        }
+        if (!Q) return;
+        const c=Q.char(id,true);
+        if (!c) return;
+        const o=inst.CH?.[who]?.sigs?.[0] || '', conv=convOf[who]?.id || '';
+        const s=Q.sigOf(id,o,{conv},c), name=Q.nameOf(id,ch.name,c);
+        const st=Q.statusOf(id,undefined,c), line=String(v.npc.line || ''), n={...v.npc};
+        const customName=!!(c.rk || c.nick) && typeof name==='string';
+        if (customName) n.name=name;
+        if (typeof c.emoji==='string' && c.emoji) n.name+=' '+c.emoji;
+        const cut=line.indexOf(' · '), pres=cut>=0 ? line.slice(0,cut) : '';
+        // Typing and listening indicators own the line until they end.
+        if (pres || line===o) {
+          const t=s.show && typeof s.t==='string' ? (s.deco ? s.deco+' ' : '')+s.t.replace(/\s*\n+\s*/g,' ') : '';
+          n.line=(st ? (st.e ? st.e+' ' : '')+st.t : pres) || t || '寫一句簽名';
+          if (t && n.line!==t) n.line+=' · '+t;
+        }
+        if (n.sig!==undefined) n.sig=s.show && typeof s.t==='string' ? (s.deco ? s.deco+' ' : '')+s.t : '';
+        v.npc=n;
+        if (ready) v.lkAria='快捷面板';
+        if (customName && /^傳訊息給 .+…$/.test(v.ph || '')) v.ph='傳訊息給 '+name+'…';
+        if (customName && /@/.test(v.ph || '') && document.documentElement.getAttribute('data-chat-style')==='night')
+          v.ph=v.ph.replace(/@[\s\S]*$/,()=> '@'+name);
+      } catch { /* Keep the room usable without optional display metadata. */ }
+    };
     var faceRV = inst.renderVals;
     let affPanel=null;
     inst.renderVals = function () {
@@ -1963,6 +2018,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           [v.rows, v.stories, v.newOpts].forEach(function (L) { if (Array.isArray(L)) L.forEach(fix); });
         }
       } catch (e) { /* 維持原本的字 */ }
+      if (!inst.__quick && inst.state.view==='chat') inst.__quickHeader(v,false);
       try { realDays(v); } catch (e) { /* 維持原本的天數 */ }
       return v;
     };
@@ -2312,6 +2368,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       });
       return task;
     }
+    // The opening adapter already requested both. Join its exact promises
+    // and give a failed cold start the same single, verified retry.
+    tool('chat-scroll.js');
+    tool('chat-reveal.js');
     // Only independently mountable extensions can run out of order on
     // recovery. Do not hold the rest of the group for a second download.
     const recoverable = new Set([

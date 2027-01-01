@@ -30,6 +30,18 @@ await withAngel(async page=>{
       create('onlybranch','direct','["author"]',{branchOf:'unused'});
       create('elsewhere','direct','["author"]',{branchOf:'unused'});
       create('both','group','["author","reader"]');
+      create('solo-story','story','[ "reader" ]');
+      create('bad-room','direct','[ "reader",');
+      create('old-private','direct',' [ "reader" ] ',{noRecall:true});
+      create('old-settings','direct',' ["reader"] ');
+      db.run("UPDATE conversations SET settings='{' WHERE id='old-settings'");
+      for (const id of ['solo-story','bad-room','old-private','old-settings']) {
+        msg('m_'+id,id,'thinking','不應出現',data,now-306,'reader');
+      }
+      // Include unrelated history as well as ordinary and imported rooms.
+      db.run(`WITH RECURSIVE n(k) AS (VALUES(1) UNION ALL SELECT k+1 FROM n WHERE k<2048)
+        INSERT INTO conversations(id,type,members,created_at)
+        SELECT 'room_'||k,'direct',CASE WHEN k%53=0 THEN '[ "Other" ]' ELSE json_array('other'||k) END,1 FROM n`);
       for(const [i,text] of terms.entries())db.run('INSERT INTO memories(id,character_id,title,content,source,created_at) VALUES(?,?,?,?,?,?)',
         'r'+i,i===4?'author':'reader',i===4?'private title':'標題'+i,text,'user',at+i);
       for(let i=0;i<46;i++){
@@ -56,6 +68,17 @@ await withAngel(async page=>{
       db.run("UPDATE messages SET turn_id='vt',variant=0 WHERE id IN ('m_hidden','hidden')");
       // Real older thinking cards can predate the evidence field.
       msg('m_empty','main','thinking','空白',{},now-307,'reader');
+      const flags=['hidden','error','visit','forgot','noMem','recalled','rejected'];
+      for(const [i,flag] of flags.entries()) {
+        msg('ignore_'+i,'main','thinking','受限制',{...data,[flag]:true},now-201+i,'reader');
+        // Keep the ordinary quote one turn earlier. It must not replace a
+        // redacted quote. No preview field should leave SQLite.
+        db.run("UPDATE messages SET content=?,meta=? WHERE id=?",'PRIVATE_DATA_'+flag,
+          JSON.stringify({[flag]:true}),'u'+(36-i));
+      }
+      db.run("UPDATE messages SET meta='[]' WHERE id='u29'");
+      db.run("UPDATE messages SET meta='{' WHERE id='u28'");
+      db.run("UPDATE messages SET meta='false' WHERE id='u27'");
       db.run("WITH RECURSIVE nums(k) AS (VALUES(1) UNION ALL SELECT k+1 FROM nums WHERE k<?) INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) SELECT 'tail_'||k,'main','reader','text','日常的聊天',?+k FROM nums",count,at+1200);
       // A large archive of matching cards in both branches should not
       // turn the merge into a sort of every historical card.
@@ -77,8 +100,9 @@ await withAngel(async page=>{
         const rows=original[key].call(db,sql,...args);
         if(current&&/\bFROM\s+(?:messages|memories|characters|conversations)\b/i.test(sql)){
           current.reads++;
-          if(!first && sql.includes('AS MATERIALIZED')) {
+          if(!first && (/AS MATERIALIZED/.test(sql)||/FROM conversations/i.test(sql))) {
             for(const {detail} of original.all.call(db,'EXPLAIN QUERY PLAN '+sql,...args)){
+              if (/SCAN conversations\b/.test(detail))indexes.add('full room scan');
               const index=detail.match(/USING (?:COVERING )?INDEX (idx_\w+)/);
               if(index)indexes.add(index[1]);
             }
@@ -101,6 +125,20 @@ await withAngel(async page=>{
         first=result;
       }
     } finally {Object.assign(db,original);}
+    // Changing owners or disabling recall must take effect immediately.
+    // A room is in one lookup only, even after normalizing its JSON.
+    async function visible(id){
+      const result=await api('characters/reader/recalls');
+      return result.list.filter(item=>item.id===id).length;
+    }
+    db.run("UPDATE conversations SET members=? WHERE id='side'",'["reader"]');
+    if(await visible('m_thought44')!==1)throw Error('Missing or duplicate canonical room');
+    db.run("UPDATE conversations SET members=? WHERE id='side'",'  [ "author" ] ');
+    if(await visible('m_thought44'))throw Error('Previous owner retained access');
+    db.run("UPDATE conversations SET members=?,settings=? WHERE id='side'",'[ "reader" ]','{"noRecall":true}');
+    if(await visible('m_thought44'))throw Error('Private import retained access');
+    db.run("UPDATE conversations SET settings=? WHERE id='side'",'{"branchOf":"main"}');
+    if(await visible('m_thought44')!==1)throw Error('Restored import missing');
     const {list,on}=first;
     const none=await fetch('/api/characters/missing-reader/recalls');
     if(none.status!==404 || !/no-store/.test(none.headers.get('cache-control'))) throw Error('Unknown character history');
@@ -108,12 +146,15 @@ await withAngel(async page=>{
     if(!reply.ok || !/no-store/.test(reply.headers.get('cache-control'))) throw Error('Private response was cacheable');
     const branch=await reply.json();
     if(branch.list.length!==1 || !branch.on) throw Error('Missing branch-only history');
-    return {count,samples,on,indexes:[...indexes],rows:list.length,first:list[0],last:list.at(-1)?.id,said:list.slice(0,9).map(m=>m.said),
+    return {count,samples,on,indexes:[...indexes],rows:list.length,first:list[0],last:list.at(-1)?.id,said:list.slice(0,19).map(m=>m.said),
       privateTitle:JSON.stringify(list).includes('private title'),calls:sim.calls,
       unchanged:before===db.get('SELECT count(*) n FROM messages').n&&start===db.get('SELECT count(*) n FROM conversations').n};
   },size);
   console.log('Recall reads',JSON.stringify({rows:stats.count,samples:stats.samples}));
-  assert.ok(stats.indexes.includes('idx_messages_recall'));
+  assert.ok(!stats.indexes.includes('full room scan'),'each private branch must use an index lookup');
+  assert.ok(stats.indexes.includes('idx_direct_members'));
+  assert.ok(stats.indexes.includes('idx_direct_imports'));
+  assert.ok(stats.indexes.includes('idx_messages_evidence'));
   assert.ok(stats.indexes.includes('idx_user_direct_msg'));
   assert.equal(stats.on,false);
   assert.equal(stats.calls,0);
@@ -122,7 +163,8 @@ await withAngel(async page=>{
   assert.equal(stats.rows,40);
   assert.equal(stats.first.id,'m_thought45');
   assert.equal(stats.last,'m_thought6');
-  assert.deepEqual(stats.said,['當天 天氣 45','[圖片] 天空','[語音] 藍天','','','','當天 天氣 39','[語音]','[影片] 天空的顏色']);
+  assert.deepEqual(stats.said.slice(9),Array(10).fill(''),'private or unreadable previews stay blank');
+  assert.deepEqual(stats.said.slice(0,9),['當天 天氣 45','[圖片] 天空','[語音] 藍天','','','','當天 天氣 39','[語音]','[影片] 天空的顏色']);
   assert.equal(stats.first.items.length,5);
   assert.deepEqual(stats.first.items[0],{text:'觀測紀錄 0',why:'地點接近',title:'標題0',memoryId:'r0',mark:''});
   assert.equal(stats.first.items[1].mark,'miss');
@@ -130,7 +172,7 @@ await withAngel(async page=>{
   for (const sample of stats.samples) {
     assert.equal(sample.large,0,'conversation previews and avatars stay out of the history query');
     assert.equal(sample.details,1,'all titles resolve in one owner-filtered read');
-    assert.ok(sample.reads<=5,'fixed table read budget');
+    assert.ok(sample.reads<=4,'fixed table read budget');
   }
   console.log('✓ 40 turns, 200 references, voice, images, retracted text, variants and character isolation');
 });

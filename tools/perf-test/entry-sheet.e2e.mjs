@@ -38,10 +38,61 @@ async function closed(){
   await sheet.waitFor({state:'hidden',timeout:3000});
   assert.equal(await page.evaluate(()=>document.activeElement.id),'gear');
 }
+// The transition timeline can advance more slowly than a Node timer on
+// a busy runner. Measure the resting box, then require the same position
+// after cancellation. A stuck transform or hidden sheet still fails.
+async function atRest(){
+  await page.waitForFunction(()=>{
+    const sheet=document.querySelector('#settings.open:not([hidden])');
+    const card=sheet?.querySelector('.sheet-card');
+    return card?.getClientRects().length && getComputedStyle(card).transform==='none' &&
+      !card.getAnimations?.().some(a=>a.playState==='running'||a.pending);
+  },null,{timeout:3200});
+}
+// Pause an actual CSS return transition with the panel partway down.
+// The next pointer must take the visible box as its origin. Do this
+// deterministically, even on a very fast machine.
+async function catchReturn(){
+  const card=page.locator('.sheet-card'), bar=page.locator('.sheet-head');
+  const y0=(await card.boundingBox()).y;
+  await card.evaluate(async el=>{
+    el.style.transition='none';
+    el.style.transform='translate3d(0,78px,0)';
+    el.getBoundingClientRect();
+    el.style.transition='transform 10s linear';
+    el.style.transform='none';
+    el.getBoundingClientRect();
+    const transition=el.getAnimations().find(a=>a.transitionProperty==='transform');
+    if (!transition) throw Error('missing return transition');
+    transition.pause();
+    transition.currentTime=1000;
+  });
+  const rect=await bar.boundingBox(), x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+  const grabbed=(await card.boundingBox()).y;
+  assert.ok(grabbed-y0>50,'fixture must start mid-transition');
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  try{
+    await page.mouse.move(x,y+24,{steps:4});
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    const dy=(await card.boundingBox()).y-grabbed;
+    assert.ok(Math.abs(dy-24)<2,'continued from interrupted position, moved '+dy+'px');
+    await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    await atRest();
+    assert.ok(Math.abs((await card.boundingBox()).y-y0)<2);
+    await page.mouse.move(x,y+170,{steps:3});
+  }finally{
+    await page.mouse.up();
+  }
+  await atRest();
+  assert.equal(await card.evaluate(el=>el.style.transform+el.style.transition),'');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'setClose');
+}
 async function gestures(){
   await gear.tap();
   await opened();
-  await page.waitForTimeout(380);
+  await atRest();
+  await catchReturn();
   const bar=page.locator('.sheet-head'), card=page.locator('.sheet-card'), body=page.locator('.sheet-body');
   const rect=await bar.boundingBox(), x=rect.x+rect.width/2, y=rect.y+rect.height/2;
   const initial=(await card.boundingBox()).y;
@@ -61,7 +112,7 @@ async function gestures(){
     };
     assert.ok(Math.abs(await gesture(76,30))<2,'horizontal movement cannot dismiss the panel');
     assert.ok(await gesture(0,120,'touchCancel')>50);
-    await page.waitForTimeout(410);
+    await atRest();
     assert.ok(Math.abs((await card.boundingBox()).y-initial)<2,'touchcancel springs back');
     assert.ok(await gesture(0,144)>60);
     await c.detach();
@@ -75,7 +126,7 @@ async function gestures(){
   assert.ok(!await gear.evaluate(el=>el.inert));
   await gear.tap();
   await opened();
-  await page.waitForTimeout(380);
+  await atRest();
   await body.evaluate(el=>el.scrollTo(0,180));
   await page.waitForFunction(()=>document.querySelector('.sheet-body').scrollTop>50);
   assert.ok(await sheet.isVisible());

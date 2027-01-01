@@ -66,7 +66,7 @@ SOFTWARE.
 - `os/fonts/`：開場程式原有的字型子集，從兩個頁面分離後共用。部分字重也用於手機主畫面、靈動島與提示訊息。
   - Jost（`jost-*.woff2`）：Copyright 2020 The Jost Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-Jost.txt`。
   - Cormorant Garamond（`cormorant-garamond-*.woff2`）：Copyright 2015 The Cormorant Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-CormorantGaramond.txt`。
-  - 開場用的繁中字體 WarmthSerif（原始開場設計註記為 Noto Serif TC，兩個字重）。SIL Open Font License 1.1，條款見 `os/fonts/OFL-NotoSerifTC.txt`。
+  - 開場用的繁中字體 WarmthSerif（原始開場設計註記為 Noto Serif TC，兩個字重）。`os/fonts/warmth-gate-{300,400}.woff2` 是從專案內的 `warmth-serif` 裁切的開場子集，製作方式見 `tools/fonts/gate-subset.py`。SIL Open Font License 1.1，條款見 `os/fonts/OFL-NotoSerifTC.txt`。
   - Pinyon Script（`pinyon-script-400.woff2`）。Copyright 2022 The PinyonScript Project Authors，SIL Open Font License 1.1，條款見 `os/fonts/OFL-PinyonScript.txt`。
   - Playfair Display 的 400、600 與斜體 400 字重。授權同下一條。這些字型都沿用原始頁面的 WOFF2 位元組。
 - `os/fonts/playfair-display-900.woff2`：Playfair Display Black（拉丁字元，取自 npm 套件 @fontsource/playfair-display 5.3.0，檔案沒有改動，保留字體名稱 "Playfair Display"），

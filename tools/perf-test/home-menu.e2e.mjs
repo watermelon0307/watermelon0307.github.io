@@ -34,6 +34,10 @@ try {
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,theme:'gothic'}));
     localStorage.setItem('warmth.intro.seen','1');
     localStorage.setItem('warmth.create.auto','off');
+    // Exercise desktop menus as a returning member. First-launch sheets
+    // are covered separately and otherwise appear during a long gesture.
+    localStorage.setItem('warmth.guide.offer.v1','1');
+    localStorage.setItem('warmth.beta.welcome.v1','1');
     localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'}));
     sessionStorage.setItem('warmth.intro.session','1');
     Object.defineProperty(navigator,'deviceMemory',{value:8});

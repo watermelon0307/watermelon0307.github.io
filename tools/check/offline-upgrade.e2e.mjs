@@ -86,7 +86,7 @@ const layouts=process.env.OFFLINE_LAYOUTS==='1'?await import('./offline-layouts.
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
 const startupFiles=startup?.setup(current,previous===root?current:await readFile(resolve(previous,'sw.js'),'utf8'));
 let release=old,offline=false,drop='',loaded=0;
-const versions=new Map();
+const versions=new Map(), sentBeforeRetry=new Set();
 let chatRequests=null, attempt=null;
 const disconnect=process.env.OFFLINE_DROP_TEST==='1';
 if(disconnect)assert.notEqual(process.env.OFFLINE_WARM,'1','requires native offline events');
@@ -165,7 +165,13 @@ async function serve(req,res,path,type){
   if (!tag){tag='"'+createHash('sha256').update(body).digest('hex')+'"';versions.set(version+path,tag);}
   const headers={'content-type':type,'cache-control':'no-cache','etag':tag};
   const unchanged=req.headers['if-none-match']===tag;
-  if(chatRequests && req.method==='GET')chatRequests.push({name:path,status:unchanged?304:200,bytes:unchanged?0:body.length});
+  if(version===build && startup && req.method==='GET' && !chatRequests && !unchanged)
+    sentBeforeRetry.add(path+' '+tag);
+  if(chatRequests && req.method==='GET'){
+    const hit={name:path,status:unchanged?304:200,bytes:unchanged?0:body.length};
+    if(unchanged && sentBeforeRetry.has(path+' '+tag))hit.revalidated=tag;
+    chatRequests.push(hit);
+  }
   if (unchanged) res.writeHead(304,headers).end();
   else {
     res.writeHead(200,{...headers,'content-length':body.length}).end(body);

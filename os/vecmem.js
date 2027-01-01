@@ -235,23 +235,115 @@
   }
 
   /* ================= 設定 ================= */
-  let sessionCfg;
+  // Missing preferences use the existing defaults. Unreadable or damaged
+  // preferences can never grant a permission or be replaced by an empty book.
+  const cachePrefs=new Map();
+  const prefRecord=o=>!!o && typeof o==='object' && !Array.isArray(o);
+  function currentPolicy(){
+    try { return !!W && W.YWIdn?.isCurrent?.()!==false && W.WOS?.isCurrentProfile?.()!==false; }
+    catch { return false; }
+  }
+  function preference(key) {
+    if (!currentPolicy()) return null;
+    try {
+      const raw=W.localStorage.getItem(key);
+      const cached=cachePrefs.get(key);
+      if (cached && cached.raw===raw) return cached;
+      const value=raw===null?{}:JSON.parse(raw);
+      if (!prefRecord(value)) return null;
+      if (key===ONK && value.off!==undefined && !prefRecord(value.off)) return null;
+      if (key===LSK && ((value.mode!==undefined && !['local','auto'].includes(value.mode)) ||
+          (value.model!==undefined && typeof value.model!=='string'))) return null;
+      const entry={raw,value};
+      cachePrefs.set(key,entry);
+      return entry;
+    } catch { return null; }
+  }
+  function commitPref(key,prior,next) {
+    if (!prior || !currentPolicy()) return false;
+    try {
+      const store=W.localStorage, raw=JSON.stringify(next);
+      if (store.getItem(key)!==prior.raw) return false;
+      if (raw!==prior.raw) store.setItem(key,raw);
+      return store.getItem(key)===raw && currentPolicy();
+    } catch { return false; }
+  }
+  // A pause takes effect even when the device is full. Carry only stricter
+  // choices across a reload in this tab. Never infer an opt-in from a storage
+  // event or forward a pending edit into another account.
+  let pauses;
+  function paused() {
+    if (pauses) return pauses;
+    const key='warmth.local.vec.pause.'+JSON.stringify([W?.YWIdn?.account||'',W?.YWIdn?.scope||'']);
+    pauses={key,off:new Set(),local:false,tab:false};
+    try {
+      const saved=JSON.parse(W.sessionStorage.getItem(key)||'null');
+      if (saved && Array.isArray(saved.off)) {
+        pauses.off=new Set(saved.off.filter(id=>typeof id==='string'));
+        pauses.local=saved.local===true;
+        pauses.tab=true;
+      }
+    } catch { /* A private tab may have only in-memory storage. */ }
+    return pauses;
+  }
+  function carryPause(p) {
+    p.tab=false;
+    try {
+      if (!p.off.size && !p.local) { W.sessionStorage.removeItem(p.key); return; }
+      const text=JSON.stringify({off:[...p.off],local:p.local});
+      W.sessionStorage.setItem(p.key,text);
+      p.tab=W.sessionStorage.getItem(p.key)===text;
+    } catch { /* Show the page-only warning. */ }
+  }
+  function policyStatus(cid) {
+    const p=paused();
+    return {off:p.off.has(cid),local:p.local,tab:p.tab,rolesBlocked:!preference(ONK),sourceBlocked:!preference(LSK)};
+  }
   function cfg() {
-    const c = sessionCfg || ls(LSK) || {};
-    return {mode:c.mode==='local'?'local':'auto',model:str(c.model).trim().slice(0,80)};
+    const c=preference(LSK)?.value;
+    return {mode:!c || c.mode==='local' || paused().local?'local':'auto',model:str(c?.model).trim().slice(0,80)};
   }
   function setCfg(o) {
     const old=cfg(), c={...old};
-    if (o?.mode) c.mode=o.mode==='local'?'local':'auto';
+    if (!currentPolicy()) return old;
+    const p=paused(), before=preference(LSK);
+    if (o?.mode==='auto' || o?.mode==='local') c.mode=o.mode;
     if (o?.model!==undefined) c.model=str(o.model).trim().slice(0,80);
-    // Keep an opt-out effective even when storage is full or disabled.
-    sessionCfg=ls(LSK,c)?null:c;
-    if (old.mode!==c.mode || old.model!==c.model) resetEmbeddings();
-    return {...c};
+    const ok=commitPref(LSK,before,{...before?.value,...c});
+    // A failed model change must not silently select a new remote target.
+    // A failed opt-in keeps a previous local-only selection in force.
+    const local=!ok && (old.mode==='local' || c.mode==='local');
+    if (p.local!==local) { p.local=local;carryPause(p); }
+    const next=cfg();
+    if (old.mode!==next.mode || old.model!==next.model || !ok) resetEmbeddings();
+    return next;
   }
-  // 每位角色的開關（預設開）：warmth.vec.on { off: { 角色 id: 1 } }
-  function enabled(cid) { var o = ls(ONK); return !!cid && !(o && o.off && o.off[cid]); }
-  function setEnabled(cid, on) { if (!on) { cancelBuild(cid); delete LAST[cid]; delete queue[cid]; } var o = ls(ONK) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; ls(ONK, o); }
+  function enabled(cid) {
+    if (!cid || paused().off.has(cid)) return false;
+    const prefs=preference(ONK);
+    if (!prefs) return false;
+    const off=prefs.value.off;
+    return !off || !Object.hasOwn(off,cid) || !off[cid];
+  }
+  function pauseRecall(cid) {
+    cancelBuild(cid);
+    delete LAST[cid];
+    delete queue[cid];
+  }
+  function setEnabled(cid,on) {
+    if (typeof cid!=='string' || !cid || typeof on!=='boolean' || !currentPolicy()) return false;
+    const p=paused(), prior=preference(ONK);
+    if (!on) pauseRecall(cid);
+    const off=Object.assign(Object.create(null),prior?.value.off);
+    if (on) delete off[cid]; else off[cid]=1;
+    const ok=commitPref(ONK,prior,{...prior?.value,off});
+    if (!ok) {
+      p.off.add(cid);
+      if (on) pauseRecall(cid);
+      carryPause(p);
+    } else if (p.off.delete(cid)) carryPause(p);
+    return ok;
+  }
 
   /* ================= 頁內後端 ================= */
   var APP = null, detachApp, pruneTimer;
@@ -1942,7 +2034,7 @@
   var api2 = {
     v: 1, D: D, TL: TL, TA: TA,
     attach: attach, prepare, note: note, changed:changed, forget: forget, forgetMemories: forgetMemories, forgetHistory: forgetHistory, clear: clear,
-    enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
+    enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source, policyStatus,
     count: count, overview, pending: pending, rebuild: rebuild, cancel: cancelBuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
     embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,
     _app: function () { return APP; }
@@ -1954,12 +2046,12 @@
   if (W) {
     W.YWVecMem = api2;
     W.addEventListener?.('storage',event=>{
-      if (event.key===LSK || event.key===null) {
-        sessionCfg=null;
-        resetEmbeddings();
-      }
-      if (event.key===ONK) {
-        for (const job of embeddingJobs) if (!enabled(job.cid)) job.controller.abort();
+      if (event.key===LSK || event.key===null) resetEmbeddings();
+      if (event.key===ONK || event.key===null) {
+        const active=new Set([...Object.keys(LAST),...Object.keys(building),...Object.keys(queue),...Object.keys(syncing)]);
+        for (const job of embeddingJobs) active.add(job.cid);
+        if (standby) active.add(standby.cid);
+        for (const cid of active) if (!enabled(cid)) pauseRecall(cid);
       }
     });
     // index.app.js 可能比這支早開機：它會把後端物件留在 YWVecMemApp

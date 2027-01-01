@@ -328,6 +328,27 @@
   function attachStartupRecovery(box){
     // Keep the existing owner-checked action. The boot screen is behind
     // the OS cover, and can be replaced before or after the slow hint.
+    const retry=document.querySelector("#boot #yw-retry-recall");
+    if (retry && !missingAuth && !html.classList.contains("wos-locked")) {
+      // Reuse the local reload button in the foreground. A second button
+      // behind the OS cover would be focusable but impossible to tap.
+      retry.removeAttribute("style");
+      retry.className="go";
+      box.querySelector(".r .go").replaceWith(retry);
+      let lang;
+      try { lang=window.WarmthI18n?.lang?.() || localStorage.getItem("warmth.lang"); } catch {}
+      const copy=new Map([
+        ["zh-Hans",["暂时无法打开余温","跳过开场并重试"]],
+        ["en",["WARMTH couldn’t open","Skip intro and retry"]],
+        ["ja",["起動できませんでした","演出を省いて再試行"]],
+        ["ko",["시작하지 못했습니다","소개 건너뛰고 재시도"]]
+      ]).get(lang);
+      if (copy) {
+        box.querySelector(".t").textContent=copy[0];
+        box.querySelector(".r button:not(.go)").textContent=copy[1];
+      }
+      return;
+    }
     const recover=document.querySelector("#boot #yw-boot-backups");
     if (!recover || missingAuth || html.classList.contains("wos-locked")) return;
     recover.style.cssText="display:block;width:100%;margin-top:10px";
@@ -535,12 +556,50 @@
     },900);
   }
 
-  // ---------- 加入主畫面：從主畫面打開是全螢幕（沒有網址列），也收得到通知 ----------
+  // ---------- 加入主畫面 ----------
   // 第一次在瀏覽器裡打開時，主畫面下方出現一張小卡（只出現一次，不擋畫面）；設定裡隨時可以再看「加入主畫面」說明
   const INSTALL_KEY = "warmth.install.hint";
   // A dismissed panel can remain in the DOM for its exit transition.
   // Cancel both delayed tasks before the next screen can receive input.
+  const smallMark = "icons/icon-96.png";
+  function promptIcon(size) {
+    // The small mark already ships with the offline shell. Reserve the
+    // high-resolution iOS asset for a surface that can use those pixels.
+    const policy = window.WarmthFluid?.policy;
+    const sharp = navigator.onLine !== false && !navigator.connection?.saveData &&
+      !policy?.dataSaver && !policy?.lowMemory && size * (window.devicePixelRatio || 1) > 96;
+    return `<img src="${sharp ? "icons/apple-touch-icon.png" : smallMark}" data-app-mark alt="" width="${size}" height="${size}">`;
+  }
+  function guardPrompt(el) {
+    const icon=el.querySelector("img[data-app-mark]");
+    if (icon) icon.onerror=()=>{
+      if (icon.getAttribute("src")!==smallMark) icon.src=smallMark;
+      else { icon.onerror=null; icon.style.visibility="hidden"; }
+    };
+    const sheet=el.querySelector(".wos-inst-sheet");
+    if (!sheet) return;
+    const previous=document.activeElement;
+    // Keep keyboard navigation inside a modal. The small non-modal hint
+    // leaves the Home keyboard shortcuts and Tab order alone.
+    el._backFocus=()=>{
+      if (el.contains(document.activeElement) && previous?.isConnected &&
+          previous!==document.body && !previous.closest("[inert]")) {
+        try { previous.focus({preventScroll:true}); } catch {}
+      }
+    };
+    el.addEventListener("keydown", e=>{
+      if (e.key!=="Tab" || e.altKey || e.ctrlKey || e.metaKey || el.inert) return;
+      const list=sheet.querySelectorAll("button:not(:disabled):not([hidden])");
+      if (!list.length) return;
+      const first=list[0],last=list[list.length-1],active=document.activeElement;
+      if (e.shiftKey ? (active===first || active===sheet) : active===last) {
+        e.preventDefault();
+        (e.shiftKey?last:first).focus();
+      }
+    });
+  }
   function revealSheet(el, focusable) {
+    guardPrompt(el);
     const active = document.activeElement;
     el._enterFrame = requestAnimationFrame(() => {
       el._enterFrame = requestAnimationFrame(() => {
@@ -558,6 +617,7 @@
     }, 380);
   }
   function dismissSheet(el, now) {
+    el._backFocus?.();
     cancelAnimationFrame(el._enterFrame);
     clearTimeout(el._focusTimer);
     clearTimeout(el._t);
@@ -592,13 +652,76 @@
   const DOTS_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg>';
   const HOME_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.8l8 6.4V20H4z"/></svg>';
   const pageURL = () => location.origin + location.pathname.replace(/index\.html$/, "");
+  // Same locale order as the first-chat invitation. Keep this part of
+  // installation available on a disconnected first launch, before any
+  // settings frame or translation library has been loaded.
+  function installWords(el) {
+    const i=shellLanguageIndex();
+    if (el) el.lang=shellLanguages[i];
+    return {
+      title:["加入主畫面","添加到主屏幕","ホーム画面に追加","홈 화면에 추가","Add to Home Screen"][i],
+      close:["關閉","关闭","閉じる","닫기","Close"][i],
+      done:["知道了","知道了","わかりました","확인","Done"][i],
+      steps:["怎麼做","怎么做","手順","방법","Steps"][i],
+      install:["安裝","安装","インストール","설치","Install"][i],
+      copy:["複製網址","复制网址","URL をコピー","주소 복사","Copy link"][i],
+      copied:["已複製網址","已复制网址","URL をコピーしました","주소를 복사했어요","Link copied"][i],
+      fallback:["請手動複製","请手动复制","手動でコピーしてください","직접 복사해 주세요","Copy this link manually"][i],
+      added:["已從主畫面開啟","已从主屏幕打开","ホーム画面から開いています","홈 화면에서 실행 중입니다","Opened from the Home Screen"][i],
+      lead:["從主畫面直接開啟餘溫","从主屏幕直接打开余温","ホーム画面から餘溫を開けます","홈 화면에서 바로 열 수 있어요","Open WARMTH with one tap"][i],
+      installedNote:["這個視窗已經是獨立版。","这个窗口已经是独立版。","すでに独立したウインドウです。","이미 앱 창에서 실행 중이에요.","WARMTH is already open in its own window."][i],
+      browser:["請改用","请改用","次のブラウザで開いてください","다음 브라우저에서 열어 주세요","Open in"][i],
+      instead:["在選單中選擇「以瀏覽器開啟」，或複製下方網址再貼上。","在菜单中选择“在浏览器中打开”，或复制下方网址再粘贴。","メニューからブラウザで開くか、下の URL をコピーして貼り付けます。","메뉴에서 브라우저로 열거나 아래 주소를 복사해서 붙여넣으세요.","Use the app menu to open a browser, or copy the link below and paste it there."][i],
+      share:["點「分享」","点“分享”","「共有」をタップ","공유 누르기","Tap Share"][i],
+      top:["在右上角","在右上角","右上","오른쪽 위","top right"][i],
+      near:["在網址列附近","在地址栏附近","アドレスバー付近","주소 표시줄 근처","near the address bar"][i],
+      add:["選「加入」","选“添加”","「追加」をタップ","추가 선택","Tap Add"][i],
+      icon:["點主畫面上的餘溫圖示開啟。","点主屏幕上的余温图标打开。","ホーム画面のアイコンから開きます。","홈 화면의 아이콘으로 여세요.","Open WARMTH from its Home Screen icon."][i],
+      tip:["找不到這個選項時，請用 Safari 開啟網址。","找不到这个选项时，请用 Safari 打开网址。","この項目がない場合は Safari で開きます。","메뉴에 없다면 Safari에서 링크를 여세요.","If the option is missing, open the link in Safari."][i],
+      menu:["開啟瀏覽器選單","打开浏览器菜单","ブラウザのメニューを開きます","브라우저 메뉴 열기","Open the browser menu"][i],
+      choose:["選「安裝應用程式」或「加到主畫面」","选“安装应用”或“添加到主屏幕”","「アプリをインストール」か「ホーム画面に追加」を選びます","앱 설치 또는 홈 화면에 추가 선택","Select Install app or Add to Home Screen"][i],
+      settings:["打開設定","打开设置","設定を開く","설정 열기","Open settings"][i],
+      data:["資料與儲存","数据与存储","データと保存","데이터와 저장","Data & storage"][i],
+      backup:["主畫面版和瀏覽器可能各自儲存資料。請先在原本的瀏覽器「備份到檔案」，再到主畫面版「從備份還原」。","主屏幕版和浏览器可能各自存储数据。请先在原来的浏览器“备份到文件”，再到主屏幕版“从备份还原”。","保存先が別の場合があります。元のブラウザで「ファイルにバックアップ」を選び、ホーム画面版で「バックアップから復元」を選びます。","저장 공간이 다를 수 있어요. 기존 브라우저에서 ‘파일로 백업’을 선택하고 홈 화면 앱에서 ‘백업에서 복원’을 선택하세요.","Browser and Home Screen storage may be separate. Choose “Back up to a file” in the original browser, then “Restore from backup” in the Home Screen app."][i],
+    };
+  }
   function copyURL() {
-    const u = pageURL(), ok = () => toastI("已複製網址：打開 Safari，貼到網址列"), bad = () => toastI("複製不了，請手動記下：" + u);
-    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(u).then(ok, () => (legacyCopy(u) ? ok() : bad())); return; } } catch { /* 略過 */ }
-    if (legacyCopy(u)) ok(); else bad();
+    const u=pageURL(), target=instSheet || instCard, t=installWords();
+    function finish(fallback) {
+      if (!target || !target.isConnected || target!==(instSheet||instCard)) return;
+      const manual=target.querySelector(".wos-inst-fallback");
+      if (!fallback || legacyCopy(u)) { manual?.remove(); toastI(t.copied); return; }
+      // A failed clipboard permission needs a selectable URL that doesn't
+      // time out. Never include the query, room identifier or fragment.
+      const note=manual || document.createElement("p");
+      note.className="wos-inst-fallback";
+      note.setAttribute("role","status");
+      if (!manual) target.querySelector('[data-i="copy"]')?.after(note);
+      const link=document.createElement("bdi");
+      link.dir="ltr"; link.textContent=u;
+      note.replaceChildren(t.fallback+" ",link);
+      note.scrollIntoView({block:"nearest"});
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(u).then(()=>finish(false),()=>finish(true));
+        return;
+      }
+    } catch { /* Try a local selection with the same gesture. */ }
+    finish(true);
   }
   function legacyCopy(u) {
-    try { const t = document.createElement("textarea"); t.value = u; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.append(t); t.select(); t.setSelectionRange(0, u.length); const r = document.execCommand("copy"); t.remove(); return r; } catch { return false; }
+    const t=document.createElement("textarea"), prior=document.activeElement;
+    try {
+      t.value=u; t.readOnly=true; t.style.cssText="position:fixed;left:-9999px;top:0";
+      document.body.append(t);
+      t.select(); t.setSelectionRange(0,u.length);
+      return document.execCommand("copy");
+    } catch { return false; }
+    finally {
+      t.remove();
+      try { if (prior?.isConnected) prior.focus({preventScroll:true}); } catch {}
+    }
   }
   function toastI(msg) {
     const box = instSheet || instCard;
@@ -608,67 +731,71 @@
     t.textContent = msg; t.classList.add("on");
     clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2600);
   }
-  function stepsHTML(env) {
-    const st = (n, html) => `<li><b>${n}</b><span>${html}</span></li>`;
-    const where = env.ipad ? "在右上角" : "在畫面下方";
-    if (env.standalone) {
-      return `<p class="wos-inst-ok">${HOME_I}<span>已經是從主畫面打開的全螢幕版本了。</span></p>`;
-    }
+  function stepsHTML(env,t) {
+    const steps=(...items)=>'<ol class="wos-inst-steps">'+items.map((item,i)=>
+      `<li><b>${i+1}</b><span>${item}</span></li>`).join("")+"</ol>";
+    const copy=`<button type="button" class="wos-inst-btn" data-i="copy">${t.copy}</button>`;
+    if (env.standalone) return `<p class="wos-inst-ok">${HOME_I}<span>${t.installedNote}</span></p>`;
     if (env.inApp) {
-      return `<p class="wos-inst-warn">你現在在「${env.app}」App 裡面的瀏覽器，這種瀏覽器沒有「加入主畫面」。</p><ol class="wos-inst-steps">` +
-        st(1, `點右上角的 <i>${DOTS_I}</i> 或分享鍵，選「在 Safari 中打開」${env.android ? "（Android：選「在瀏覽器中開啟」）" : ""}。沒有這個選項就按下面「複製網址」，打開 Safari 貼上`) +
-        st(2, env.android ? "在 Chrome 按右上角「⋮」→「加到主畫面」或「安裝應用程式」" : `在 Safari 按「分享」<i>${SHARE_I}</i> →「加入主畫面」<i>${ADD_I}</i> →「加入」`) +
-        st(3, "之後從主畫面的「餘溫」圖示打開") + `</ol><button type="button" class="wos-inst-btn" data-i="copy">複製網址</button>`;
-    }
-    if (env.android) {
-      if (env.prompt) return `<p class="wos-inst-lead">裝好之後從主畫面打開，就是全螢幕、沒有網址列。</p><button type="button" class="wos-inst-btn p" data-i="prompt">安裝到主畫面</button>`;
-      return `<ol class="wos-inst-steps">` + st(1, "點瀏覽器右上角的「⋮」") + st(2, "選「安裝應用程式」或「加到主畫面」") + st(3, "之後從主畫面的「餘溫」圖示打開") + `</ol>`;
+      const browser=env.android?"Chrome":"Safari";
+      return `<p class="wos-inst-warn">${env.app} · ${t.browser} ${browser}</p>`+
+        steps(`<i>${DOTS_I}</i> ${t.instead}`,env.android?t.choose:
+          `${t.share} <i>${SHARE_I}</i> → ${t.title} <i>${ADD_I}</i> → ${t.add}`,t.icon)+copy;
     }
     if (env.ios) {
-      return `<ol class="wos-inst-steps">` +
-        st(1, `按${env.iosOther ? "網址列旁邊" : " Safari "}的「分享」<i>${SHARE_I}</i>（${env.iosOther ? "在網址列附近" : where}）`) +
-        st(2, `往下滑，選「加入主畫面」<i>${ADD_I}</i>`) +
-        st(3, "按「加入」，之後從主畫面的「餘溫」圖示打開") + `</ol>` +
-        `<p class="wos-inst-tip">分享選單裡沒有「加入主畫面」？可能是從 LINE、IG、Google 這類 App 點開的：點右上角 <i>${DOTS_I}</i> 選「在 Safari 中打開」，再照上面做。<button type="button" class="wos-inst-link" data-i="copy">複製網址</button></p>`;
+      const where=env.ipad && !env.iosOther ? t.top : t.near;
+      return steps(`${t.share} <i>${SHARE_I}</i> · ${where}`,`${t.title} <i>${ADD_I}</i>`,t.add+" · "+t.icon)+
+        `<p class="wos-inst-tip">${t.tip}</p>`+copy;
     }
-    if (env.prompt) return `<p class="wos-inst-lead">裝好之後會像一般 App 一樣，在自己的視窗打開。</p><button type="button" class="wos-inst-btn p" data-i="prompt">安裝</button>`;
-    return `<ol class="wos-inst-steps">` + st(1, "用手機的 Safari（iPhone、iPad）或 Chrome（Android）打開這個網址") + st(2, "分享 →「加入主畫面」，或瀏覽器選單 →「安裝應用程式」") + `</ol><button type="button" class="wos-inst-btn" data-i="copy">複製網址</button>`;
+    if (env.prompt) return `<button type="button" class="wos-inst-btn p" data-i="prompt">${t.install}</button>`;
+    if (env.android) return steps(t.menu+" ⋮",t.choose,t.icon);
+    return steps(t.browser+" Safari (iPhone, iPad) / Chrome (Android)",t.choose)+copy;
   }
   function installGuide() {
-    closeInstall(true);
-    if (!layer) return;
-    const env = installEnv();
-    const el = document.createElement("div");
-    el.className = "wos-inst-wrap";
-    el.innerHTML = `<button type="button" class="wos-inst-scrim" data-i="close" aria-label="關閉"></button>` +
-      `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-inst-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
-      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-inst-h">加入主畫面</h2><p>${env.standalone ? "你已經在用主畫面版本" : "從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到"}</p></div>` +
-      `<button type="button" class="wos-inst-x" data-i="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
-      stepsHTML(env) +
-      (env.ios || env.standalone ? `<div class="wos-inst-data"><b>資料怎麼帶過去</b><span>${env.standalone ? "原本在瀏覽器裡玩的進度不會自動過來：在瀏覽器版到「我的 → 資料與儲存 → 備份到檔案」，再到這裡「我的 → 資料與儲存 → 從備份還原」。" : "iPhone、iPad 的主畫面版會從新的空間開始。想帶著現在的角色和聊天：先到「我的 → 資料與儲存 → 備份到檔案」，從主畫面打開後再「我的 → 資料與儲存 → 從備份還原」。"}</span><button type="button" class="wos-inst-link" data-i="settings">打開設定</button></div>` : "") +
-      `<button type="button" class="wos-inst-done" data-i="close">知道了</button></section>`;
-    el.addEventListener("click", onInstClick);
-    el.addEventListener("keydown", (e) => { if (e.key === "Escape") closeInstall(); });
+    if (instSheet || !layer) return;
+    if (instCard) closeInstall(true);
+    const env=installEnv(), el=document.createElement("div"), t=installWords(el);
+    el.className="wos-inst-wrap wos-install";
+    el.innerHTML=`<button type="button" class="wos-inst-scrim" data-i="close" tabindex="-1" aria-label="${t.close}"></button>`+
+      `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-inst-h"><i class="wos-inst-grab" aria-hidden="true"></i>`+
+      `<header>${promptIcon(52)}<div><h2 id="wos-inst-h">${t.title}</h2><p>${env.standalone?t.added:t.lead}</p></div>`+
+      `<button type="button" class="wos-inst-x" data-i="close" aria-label="${t.close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>`+
+      stepsHTML(env,t)+
+      (env.ios || env.standalone ? `<div class="wos-inst-data"><b>${t.data}</b><span>${t.backup}</span><button type="button" class="wos-inst-link" data-i="settings">${t.settings}</button></div>` : "")+
+      `<button type="button" class="wos-inst-done" data-i="close">${t.done}</button></section>`;
+    el.addEventListener("click",onInstClick);
+    el.addEventListener("keydown",e=>{ if (e.key==="Escape") { e.stopPropagation(); closeInstall(); } });
     layer.append(el);
-    instSheet = el;
-    revealSheet(el, () => instSheet === el);
+    instSheet=el;
+    revealSheet(el,()=>instSheet===el);
   }
   function onInstClick(e) {
+    if (e.currentTarget?.inert) return;
     const b = e.target.closest("[data-i]");
     if (!b) return;
     const k = b.getAttribute("data-i");
     if (k === "close") closeInstall();
     else if (k === "copy") copyURL();
-    else if (k === "more") { closeInstall(true); installGuide(); }
+    else if (k === "more") { installGuide(); }
     else if (k === "never") { try { localStorage.setItem(INSTALL_KEY, "off"); } catch { /* 略過 */ } closeInstall(); }
-    else if (k === "settings") { closeInstall(); nav(urlOf("Settings"), {}); }
+    else if (k === "settings") { closeInstall(); nav(urlOf("Settings")+"#device", {}); }
     else if (k === "prompt") doPrompt();
   }
   function doPrompt() {
-    const ev = installEvt;
-    if (!ev) { toastI("瀏覽器選單 →「安裝應用程式」也可以"); return; }
-    installEvt = null;
-    try { ev.prompt(); ev.userChoice.then((c) => { if (c && c.outcome === "accepted") { try { localStorage.setItem(INSTALL_KEY, "done"); } catch { /* 略過 */ } closeInstall(); } }, () => {}); } catch { toastI("瀏覽器選單 →「安裝應用程式」也可以"); }
+    const ev=installEvt, target=instSheet || instCard;
+    const current=()=>target && target===(instSheet || instCard);
+    const fallback=()=>{ if (current()) toastI(installWords().choose); };
+    if (!ev) { fallback(); return; }
+    installEvt=null;
+    // A prompt can be declined by the browser before userChoice settles.
+    // Observe both promises, and don't close a later, unrelated sheet.
+    try {
+      Promise.all([ev.prompt(),ev.userChoice]).then(([result,choice])=>{
+        if ((choice || result)?.outcome!=="accepted") return;
+        try { localStorage.setItem(INSTALL_KEY,"done"); } catch {}
+        if (current()) closeInstall();
+      }).catch(fallback);
+    } catch { fallback(); }
   }
   function closeInstall(now) {
     for (const el of [instSheet, instCard]) {
@@ -698,11 +825,12 @@
       const el = document.createElement("div");
       el.className = "wos-inst-card";
       el.setAttribute("role", "dialog");
-      el.setAttribute("aria-label", "加入主畫面");
-      const msg = e2.inApp ? `在「${e2.app}」App 裡沒辦法加入主畫面，改用 ${e2.android ? "Chrome" : "Safari"} 打開就可以` : e2.android ? "裝到主畫面，像 App 一樣全螢幕玩" : "加入主畫面，像 App 一樣全螢幕玩、沒有網址列";
-      el.innerHTML = `<img src="icons/apple-touch-icon.png" alt="" width="40" height="40"><p><b>${e2.inApp ? "想加到主畫面？" : "加入主畫面"}</b><span>${msg}</span></p>` +
-        `<button type="button" class="wos-inst-go" data-i="more">${e2.android && e2.prompt && !e2.inApp ? "安裝" : "怎麼做"}</button>` +
-        `<button type="button" class="wos-inst-cx" data-i="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>`;
+      const t=installWords(el);
+      el.setAttribute("aria-label",t.title);
+      const msg=e2.inApp?t.browser+" "+(e2.android?"Chrome":"Safari"):t.lead;
+      el.innerHTML=`${promptIcon(40)}<p><b>${t.title}</b><span>${msg}</span></p>`+
+        `<button type="button" class="wos-inst-go" data-i="more">${e2.android && e2.prompt && !e2.inApp?t.install:t.steps}</button>`+
+        `<button type="button" class="wos-inst-cx" data-i="close" aria-label="${t.close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>`;
       el.addEventListener("click", (ev) => {
         const b = ev.target.closest("[data-i]");
         if (b && b.getAttribute("data-i") === "more" && e2.android && installEvt && !e2.inApp) { doPrompt(); return; }
@@ -713,7 +841,20 @@
       installClosed=true;
       try { localStorage.setItem(INSTALL_KEY,"shown"); } catch {}
       revealSheet(el);
-      clearTimeout(el._t); el._t = setTimeout(() => { if (instCard === el) closeInstall(); }, 16000);   // 不理它就自己收起來
+      // Do not dismiss an installation hint while a keyboard or pointer
+      // user is reading it. Re-arm only once they have left the card.
+      let hover=false;
+      const arm=()=>{
+        clearTimeout(el._t);
+        if (instCard!==el || hover || el.contains(document.activeElement)) return;
+        el._t=setTimeout(()=>{if (instCard===el) closeInstall();},16000);
+      };
+      el.addEventListener("focusin",()=>clearTimeout(el._t));
+      el.addEventListener("focusout",()=>queueMicrotask(arm));
+      el.addEventListener("pointerenter",e=>{if (e.pointerType==="mouse"){hover=true;arm();}});
+      el.addEventListener("pointerleave",()=>{hover=false;arm();});
+      el.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();closeInstall();}});
+      arm();
     }, 4200);
   }
 
@@ -766,9 +907,9 @@
       ["Welcome to WARMTH","Learn the basics in nine messages.","Each message is ready. Tap Send to continue.","The replies are scripted. No AI requests or Rainbow Coins are used.","Skip anytime. Resume or replay in Me › Help & About.","Open chat","Start tutorial","Explore on my own","Close"]
     ][lang];
     return (
-      `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="${close}"></button>` +
+      `<button type="button" class="wos-inst-scrim" tabindex="-1" data-b="close" aria-label="${close}"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
-      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">${title}</h2><p>${intro}</p></div>` +
+      `<header>${promptIcon(52)}<div><h2 id="wos-beta-h">${title}</h2><p>${intro}</p></div>` +
       `<button type="button" class="wos-inst-x" data-b="close" aria-label="${close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
       `<ol class="wos-inst-steps"><li><b>1</b><span>${send}</span></li>` +
       `<li><b>2</b><span>${cost}</span></li>` +
@@ -782,9 +923,9 @@
     el.className = "wos-inst-wrap wos-beta";
     let beta=false;
     try { beta=isBeta() && !localStorage.getItem(BETA_KEY); } catch { return; }
-    el.innerHTML = !beta ? chatWelcome(el) : `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
+    el.innerHTML = !beta ? chatWelcome(el) : `<button type="button" class="wos-inst-scrim" tabindex="-1" data-b="close" aria-label="關閉"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
-      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來試餘溫內測版</h2><p>謝謝你願意先用用看</p></div>` +
+      `<header>${promptIcon(52)}<div><h2 id="wos-beta-h">歡迎來試餘溫內測版</h2><p>謝謝你願意先用用看</p></div>` +
       `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
       `<ol class="wos-inst-steps">` +
       `<li><b>1</b><span>這是還在做的版本：有些功能還沒接好，也可能出錯。</span></li>` +
@@ -810,7 +951,7 @@
       else if (k === "tour") { const T = window.YWTutorial; if (T?.startChat) T.startChat(); else nav(urlOf("FirstChat"), {}); }
       else if (k === "chat") nav(urlOf("Main"), {});
     });
-    el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
     layer.append(el);
     betaEl = el;
     revealSheet(el, () => betaEl === el);

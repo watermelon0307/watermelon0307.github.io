@@ -41,13 +41,24 @@ try{
     await page.mouse.up();
   };
   const saved=()=>page.evaluate(()=>YWQuick.local().fpos?.all);
-  const settle=()=>page.waitForTimeout(430);
+  const settle=async()=>{
+    await button.waitFor();
+    // Focus changes may wait for an input blur. Wait for a real paint
+    // and the end of transform transitions before targeting the button.
+    await page.waitForTimeout(200);
+    await page.waitForFunction(()=>{
+      const el=document.querySelector('button.yq-float');
+      if(!el || el.getAnimations().length)return false;
+      const b=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    });
+  };
   await settle();
   await go(150,470);
   await settle();
   const prior=await saved(), where=await center();
   assert.equal(prior.s,'f');
-  assert(Math.abs(where[0]-150)<3&&Math.abs(where[1]-470)<3);
+  assert(Math.abs(where[0]-150)<3&&Math.abs(where[1]-470)<3,JSON.stringify({where,prior}));
 
   await page.evaluate(()=>{
     const read=Storage.prototype.getItem;
@@ -109,6 +120,29 @@ try{
     const reloaded=await center();
     assert(Math.abs(reloaded[0]-where[0])<2&&Math.abs(reloaded[1]-where[1])<2);
 
+    // An overlay in the shell also owns focus. Interrupt an in-flight
+    // drag instead of committing the position through the new dialog.
+    await grab();
+    await page.mouse.move(265,650);
+    await page.locator('.yq-zone').waitFor();
+    await page.evaluate(()=>{
+      const parent=window.privacyLayer=document.createElement('div');
+      parent.innerHTML='<section aria-modal="true" role="dialog"><button>測試確認</button></section>';
+      document.body.appendChild(parent);
+    });
+    await page.waitForFunction(()=>document.querySelector('.yq-float').hasAttribute('data-tuck'),null,{timeout:4000});
+    await page.mouse.up();
+    assert.equal(await page.locator('.yq-zone').count(),0);
+    assert.deepEqual(await saved(),prior);
+    await page.evaluate(()=>{privacyLayer.hidden=true;});
+    await button.waitFor();
+    await page.evaluate(()=>{privacyLayer.hidden=false;});
+    await button.waitFor({state:'hidden'});
+    await page.evaluate(()=>privacyLayer.remove());
+    await button.waitFor();
+    await settle();
+    assert.deepEqual(await saved(),prior);
+
     // No top-level pointer input or periodic scan should be needed to
     // notice a modal programmatically opened by the visible child page.
     await page.evaluate(()=>{
@@ -134,6 +168,14 @@ try{
       await settle();
       assert((await center())[1]<250,'move out of the way of a keyboard');
       await page.evaluate(()=>inputTest.blur());
+      // The dock moves back after focus settles. A pointer aimed at a
+      // previous animation frame can otherwise land on a desktop shortcut.
+      await page.waitForFunction(([x,y])=>{
+        const el=document.querySelector('button.yq-float');
+        const rect=el.getBoundingClientRect();
+        return Math.abs(rect.x+rect.width/2-x)<2 && Math.abs(rect.y+rect.height/2-y)<2 &&
+          el.contains(document.elementFromPoint(x,y)) && !el.getAnimations().length;
+      },where);
     };
     // Release across the threshold without any intermediate frame.
     await keyboard();

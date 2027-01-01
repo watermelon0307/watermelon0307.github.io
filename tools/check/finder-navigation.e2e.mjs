@@ -2,6 +2,16 @@
 // a quote editor and a mid-flight switch in the actual OS and chat shell.
 import assert from 'node:assert/strict'
 import {withAngel} from './angel-fixture.mjs'
+const late=process.env.FINDER_DELAY,gate=Promise.withResolvers()
+let held=0
+const prepare=async page=>{
+  if(!late)return
+  await page.route(/\/os\/chat-scroll\.js(?:\?|$)/,async route=>{
+    held++
+    await gate.promise
+    return route.fallback()
+  })
+}
 await withAngel(async page=>{
   page.setDefaultTimeout(16000)
   await page.evaluate(()=>{
@@ -56,6 +66,34 @@ await withAngel(async page=>{
     assert.deepEqual(await inspect(),[id,draft,''])
     assert.equal(await chat.locator('#draft').inputValue(),draft)
   }
+  if(late){
+    try{
+      await choose('南向月台')
+      await chat.locator('#draft').waitFor()
+      await page.waitForFunction(()=>findHits===1)
+      const frame=page.frames().find(f=>f.url().includes('Main.dc.html'))
+      await frame.waitForFunction(()=>window.WOS?.instance()?.__viewingConv?.()==='original')
+      assert.ok(held>0,'stylesheet/script delay fixture did not intercept chat-scroll')
+      assert.equal(await frame.evaluate(()=>!!WOS.chatScroll),false)
+      // Let the previous 40 × 75 ms poll expire on a cold launch.
+      await page.waitForTimeout(3800)
+      if(late==='cancel')await chat.locator('#draft').fill('保留這個草稿')
+      if(late==='stale')await page.evaluate(()=>YWVecMemApp.db.run("UPDATE messages SET content='新內容' WHERE id='m_original'"))
+      gate.resolve()
+      await frame.waitForFunction(()=>!!WOS.chatScroll?.readyFor)
+      if(late==='cancel' || late==='stale'){
+        await page.waitForTimeout(950)
+        assert.equal(await chat.locator('.xo-flash,.xm-peek').count(),0)
+        if(late==='cancel')assert.equal(await chat.locator('#draft').inputValue(),'保留這個草稿')
+      }else{
+        await chat.locator('.xo-flash').filter({hasText:'南向月台'}).first().waitFor({timeout:6000})
+        assert.deepEqual(await inspect(),['original','',''])
+      }
+      assert.equal(await page.evaluate(()=>sim.calls),0)
+      console.log('cold navigation with delayed scroll adapter',late,held)
+    }finally{gate.resolve()}
+    return
+  }
   await see('南向月台','original')
   await chat.locator('#draft').fill('我還沒寫完')
   await see('小城書店','branch')
@@ -91,4 +129,4 @@ await withAngel(async page=>{
   assert.equal(await page.evaluate(()=>findHits),5)
   assert.equal(await page.evaluate(()=>sim.calls),0)
   console.log('home → same-name DMs, branch, both drafts and active quote preserved')
-})
+},undefined,prepare)

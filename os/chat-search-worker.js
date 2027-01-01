@@ -321,11 +321,39 @@ function skipPlainPage(bytes,ids) {
   for (let j=0,at=slot*WORDS;j<WORDS;j++) bits[at+j]|=mask[j];
   return true;
 }
+// An omitted row is exactly one D byte between record separators.
+// A previously deleted message must not force 511 visible neighbours
+// through the full text decoder. While constructing a negative filter
+// only, an empty T has the same safe field boundaries. Restore the
+// markers before any actual query, fallback decode or SQL recheck.
+function skipWithOmissions(bytes,ids) {
+  const omitted=[];
+  let count=0;
+  for (let start=0;start<bytes.length;) {
+    if (++count>ids.length) return false;
+    const next=bytes.indexOf(255,start);
+    if (bytes[start]===68) {
+      if (start+1!==(next<0?bytes.length:next)) return false;
+      omitted.push(start);
+    }
+    if (next<0) break;
+    start=next+1;
+  }
+  for (const i of omitted) bytes[i]=84;
+  try {
+    return skipPlainPage(bytes,ids) && {visible:ids.length-omitted.length};
+  } finally {
+    for (const i of omitted) bytes[i]=68;
+  }
+}
 function appendCompact(bytes,keys) {
   if (typeof keys!=='string' || keys.length>12288 || bytes.byteLength>limit) return false;
   const ids=JSON.parse(keys);
   if (!Array.isArray(ids) || !ids.length || ids.length>512) return false;
-  if (skipPlainPage(bytes,ids)) return {visible:ids.length};
+  if (directory && bytes.includes(68)) {
+    const skipped=skipWithOmissions(bytes,ids);
+    if (skipped) return skipped;
+  } else if (skipPlainPage(bytes,ids)) return {visible:ids.length};
   let entries;
   if (bytes.includes(30)) {
     entries=[];

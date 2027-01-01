@@ -64,7 +64,18 @@
     var cid = S.cid, on = V.enabled(cid), pf = MM.prefs ? MM.prefs() : { longTerm: true }, c = V.cfg();
     if (ui.cid!==cid) reset(cid);
     var h = '<section class="mm-panel mv-panel" id="mvec" aria-label="向量記憶"><h3>向量記憶</h3>';
-    h += '<button class="mm-tog" role="switch" aria-checked="' + on + '" data-vm="on"><span class="tx"><b>憑意思想起舊事</b><small>聊天時，用「意思相近」從很久以前的對話和記憶裡找回有關的事，不只看關鍵字（例如你說「喵星人」，TA 想得起你提過的「貓咪」）。索引只存在這台裝置。</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
+    const status=V.policyStatus?.(cid);
+    h += '<button class="mm-tog" role="switch" aria-checked="' + on + '" data-vm="on"' + (status?.rolesBlocked ? ' disabled' : '') + '><span class="tx"><b>憑意思想起舊事</b><small>聊天時，用「意思相近」從很久以前的對話和記憶裡找回有關的事，不只看關鍵字（例如你說「喵星人」，TA 想得起你提過的「貓咪」）。索引只存在這台裝置。</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
+    if (status?.off || status?.local) {
+      const paused=[status.off && '這位角色的向量記憶已暫停',status.local && '向量來源只用本機'].filter(Boolean).join('，');
+      const until=status.tab ? '只在這個分頁生效。關閉分頁前請重試。' : '只在目前頁面生效。重新整理前請重試。';
+      h+='<div class="mv-warn" role="alert" id="mv-pending">'+paused+'。未能儲存，'+until+
+        '<button type="button" class="mm-btn sm" data-vm="save-pause">重試儲存</button></div>';
+    }
+    if (status?.rolesBlocked || status?.sourceBlocked) {
+      const what=[status.rolesBlocked && '角色開關',status.sourceBlocked && '向量來源'].filter(Boolean).join('、');
+      h+='<p class="mv-warn" role="alert">暫時無法讀取'+what+'，已停止相關查詢或連線。請檢查瀏覽器的儲存空間及權限，原設定會保留。</p>';
+    }
     if (pf.longTerm === false) h += '<p class="mv-warn">「長期記憶」關著：這位角色不建索引、聊天時也不會用。</p>';
     h += '<div class="mm-line"><span class="tx">索引<small id="mv-count">計算中…</small></span><button class="mm-btn sm" data-vm="rebuild"' + (on && pf.longTerm !== false ? '' : ' disabled') + '>重建索引</button><button class="mm-btn sm warn" data-vm="clear">清除</button></div>';
     if (V.building(cid)) h+='<button class="mm-btn sm" data-vm="cancel">停止重建</button>';
@@ -161,13 +172,25 @@
 
   function act(a, b) {
     if (!V) { if (a==='retry') acquire(); return; }
+    if (S.revoked || window.WOS?.isCurrentProfile?.()===false) return;
     var cid = S.cid;
     switch (a) {
+      case 'save-pause': {
+        const pending=V.policyStatus?.(cid);
+        if (pending?.off) V.setEnabled(cid,false);
+        if (pending?.local) V.setCfg({mode:'local'});
+        const next=V.policyStatus?.(cid);
+        MM.render();
+        toast(next?.off || next?.local ? '仍無法儲存，請檢查儲存空間及權限' : '停用設定已儲存');
+        return;
+      }
       case 'on':
         var nv = b.getAttribute('aria-checked') !== 'true';
         reset(cid);
-        V.setEnabled(cid, nv); b.setAttribute('aria-checked', String(nv));
-        toast('向量記憶：' + (nv ? '開' : '關') + (nv ? '' : '（索引還留著，要刪可以按「清除」）'));
+        const saved=V.setEnabled(cid,nv);
+        b.setAttribute('aria-checked',String(V.enabled(cid)));
+        if (saved===false || V.enabled(cid)!==nv) toast('設定未儲存，這位角色暫停向量記憶');
+        else toast('向量記憶：' + (nv ? '開' : '關') + (nv ? '' : '（索引還留著，要刪可以按「清除」）'));
         MM.render(); return;
       case 'cancel':
         V.cancel(cid);
@@ -209,7 +232,11 @@
         return;
       case 'mode':
         reset(cid);
-        V.setCfg({ mode: b.getAttribute('data-v') }); MM.render(); toast(b.getAttribute('data-v') === 'local' ? '只用本機的向量' : '能用你的 AI 就用');
+        const choice=b.getAttribute('data-v');
+        V.setCfg({mode:choice});
+        MM.render();
+        toast(V.cfg().mode!==choice || V.policyStatus?.(cid)?.local ? '設定未儲存，暫時只用本機' :
+          choice==='local' ? '只用本機的向量' : '能用你的 AI 就用');
         return;
       case 'try': {
         const input=document.getElementById('mv-q'), box=document.getElementById('mv-res');
@@ -256,6 +283,13 @@
     if (e.key === 'Enter' && e.target && e.target.id === 'mv-q') { e.preventDefault(); var b = document.querySelector('[data-vm="try"]'); if (b) act('try', b); }
   });
   document.addEventListener('change', function (e) {
-    if (e.target && e.target.id === 'mv-model') { cancelSearch(); V.setCfg({ model: e.target.value }); toast(e.target.value.trim() ? '向量模型改成 ' + e.target.value.trim() + '，按「重建索引」換新' : '用預設的向量模型'); var s = document.getElementById('mv-src'); if (s) s.textContent = srcText(S.cid); }
+    if (e.target?.id!=='mv-model' || S.revoked || window.WOS?.isCurrentProfile?.()===false) return;
+    cancelSearch();
+    const requested=e.target.value.trim(), result=V.setCfg({model:requested});
+    const stored=result?.model===requested && !V.policyStatus?.(S.cid)?.sourceBlocked;
+    if (!stored) { e.target.value=V.cfg().model; toast('無法儲存，已保留原本的向量模型'); }
+    else toast(requested ? '向量模型改成 '+requested+'，按「重建索引」換新' : '用預設的向量模型');
+    const source=document.getElementById('mv-src');
+    if (source) source.textContent=srcText(S.cid);
   });
 })();
