@@ -11,7 +11,7 @@ export async function withPromptFixture(run){
   try{
     const src=await readFile(new URL('../../index.app.js',import.meta.url),'utf8');
     await page.route('**/index.app.js*',route=>route.fulfill({contentType:'text/javascript',
-      body:src+'\nwindow.promptTest={Et,Ul,Xn,zA,lfA,SMA,ywCplUserMsgs,UhA,replyCount:()=>typeof ywOpenReplies==="undefined"?0:ywOpenReplies.size,ywQuoteFind,ywGroupTurn,ywSessionOwner,ywGroupBooks,yS};'}));
+      body:src+'\nwindow.promptTest={Et,Ul,OJ,oi,OhA,ywPMStyle,Xn,zA,lfA,SMA,ywCplUserMsgs,UhA,replyCount:()=>typeof ywOpenReplies==="undefined"?0:ywOpenReplies.size,ywQuoteFind,ywGroupTurn,ywSessionOwner,ywGroupBooks,yS};'}));
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>{
       if(window!==top)return;

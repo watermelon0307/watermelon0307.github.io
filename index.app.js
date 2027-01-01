@@ -13075,11 +13075,10 @@ function OhA(e, A, t = xF) {
   const i = DE(e.default, rJ[0]), n = DE(A, i);
   return ((e.styles?.[n] ?? "").trim() || (e.styles?.[i] ?? "").trim()).replaceAll("{user}", t.trim() || xF);
 }
-function HhA(e) {
-  return DE(ot(e.db).speechStyle, e.data.tuning.speech.default);
-}
-function oi(e, A = xF) {
-  return OhA(e.data.tuning.speech, HhA(e), A);
+// Use the same local profile for the name and speech style when the caller
+// already has it. Never retain it in a process-wide or per-role cache.
+function oi(e, A = xF, profile = ot(e.db)) {
+  return OhA(e.data.tuning.speech, profile.speechStyle, A);
 }
 const y3 = { start: "23:30", end: "07:30" }, m7 = 30, D3 = 60, _hA = 1380, b3 = 300;
 function Fs(e, A, formats=null, wallOnly=false) {
@@ -15859,9 +15858,9 @@ function ywPMAnchorPush(m, s) {
   L && L.role === "user" && typeof L.content == "string" && L.content.startsWith(Eq) ? L.content += `
 ${s}` : m.push({ role: "user", content: `${Eq}${s}` });
 }
-function ywPMStyle(e, i) {
+function ywPMStyle(e, i, profile) {
   const h = ywPMSheet(i);
-  return h ? { ...h, zh: ywPMZh(i), virtual: !!i.data?.virtualSelf, callUser: h.callUser || ot(e.db).nickname || "" } : null;
+  return h ? { ...h, zh: ywPMZh(i), virtual: !!i.data?.virtualSelf, callUser: h.callUser || (profile ?? ot(e.db)).nickname || "" } : null;
 }
 function ywPMFix(st, t) {
   const P = ywPM();
@@ -20036,7 +20035,7 @@ ${note}` : "";
 async function OJ(e, A, t, ywO) {
   const policy=globalThis.YWCall?.policy?.(A.id);
   const i = zA(e.db, A.characterId), n = ot(e.db), s = Zl({ callLanguage:!!policy, character: i, user: n, rules: mr(e, i.id).map((B) => B.content), relations: dc(e.db, i.id), allowActions: false, scene: "call", oocNotes: ywCallFeedback(e, i.id), stageLines: ywTone.add((GtA(e, i) ?? "").split(`
-`).map((B) => B.replace(/^[-・\s]+/, "").trim()).filter(Boolean), i, ywToneOk(e, i), "call"), speechLine: oi(e), worldLine: Lg(e, i) }), a = fAA(e, A)?.seed ?? A.reason, g = [{ role: "user", content: (A.kind === "user" ? "（導演提示）對方打電話給你，你剛接起來。" : `（導演提示）你打電話給對方，TA剛接起來。你打這通電話的原因：${a}`) + (A.video ? "（這是視訊電話，對方可能會開鏡頭、也可能只用聲音；沒有看到畫面就不要描述對方的樣子。）" : "") }];
+`).map((B) => B.replace(/^[-・\s]+/, "").trim()).filter(Boolean), i, ywToneOk(e, i), "call"), speechLine: oi(e, undefined, n), worldLine: Lg(e, i) }), a = fAA(e, A)?.seed ?? A.reason, g = [{ role: "user", content: (A.kind === "user" ? "（導演提示）對方打電話給你，你剛接起來。" : `（導演提示）你打電話給對方，TA剛接起來。你打這通電話的原因：${a}`) + (A.video ? "（這是視訊電話，對方可能會開鏡頭、也可能只用聲音；沒有看到畫面就不要描述對方的樣子。）" : "") }];
   // Keep the complete local record for playback receipts, safety, camera
   // ownership and review. Limit only the text in a long inference request.
   const ywNoMem = st(ywMainRow(e.db, i.id, "settings")?.settings, {})?.noRecall === true;
@@ -23108,7 +23107,7 @@ function ctA(e,A,t,i) {
 }
 async function ywWriteComment(e,A,t,i,signal,current) {
   const n=zA(e.db,t);
-  const s = ot(e.db), a = ItA(e, A), r = Zl({ character: n, user: s, rules: mr(e, n.id).map((c) => c.content), relations: dc(e.db, n.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, n), nl: "post" }), g = e.llm.get({ characterId: t }), I = `（導演提示）你在社群平台上看到這則貼文，作者是${a.author}：
+  const s = ot(e.db), a = ItA(e, A), r = Zl({ character: n, user: s, rules: mr(e, n.id).map((c) => c.content), relations: dc(e.db, n.id), allowActions: false, scene: "chat", speechLine: oi(e, xF, s), worldLine: Lg(e, n), nl: "post" }), g = e.llm.get({ characterId: t }), I = `（導演提示）你在社群平台上看到這則貼文，作者是${a.author}：
 「${a.post}」
 目前的留言：
 ${a.comments || "（還沒有）"}
@@ -30373,7 +30372,7 @@ async function Ul(e, A) {
   if (contact && !contact.current()) return [];
   if (contact && !A.turnId) contact.turns.add(I);
   if (!A.turnId && !A.burstTurn?.resume) e.db.run("INSERT INTO turns(id,conversation_id,user_message_id,created_at) VALUES(?,?,?,?)",I,t.id,A.burstTurn?.source??null,e.now().getTime());
-  const B = !A.burstTurn?.resume && (A.allowActions ?? t.type === "direct"), c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: yS(e, i.id, t), stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c && !ywIso ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c && !ywIso ? ywPMKeep(e, i.id) : [] })), f = e.llm.get({ characterId: i.id }),
+  const B = !A.burstTurn?.resume && (A.allowActions ?? t.type === "direct"), c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: yS(e, i.id, t), stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e, xF, s), worldLine: Lg(e, i), selfLine: c && !ywIso ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c && !ywIso ? ywPMKeep(e, i.id) : [] })), f = e.llm.get({ characterId: i.id }),
     replyPlan = ywReplyPlan(f,t.settings,n,A.ywVisit || A.crisis || t.type === "group"),
     original = ywSealCut(t, ywPromptPage(e.db, t.id, A.historyBefore ?? null, replyPlan.history)),
     {rows:d,sources} = ywPromptRefs(e.db,t,original,c),
@@ -30397,7 +30396,7 @@ async function Ul(e, A) {
     ywHud?.update("processing");
   }
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
-  const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
+  const ywSt = c && r === "chat" ? ywPMStyle(e, i, s) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   // World Studio uses unprivileged messages only. Keep state per conversation and speaker.
   // Start independent recall before the world worker. No cross-character recall on visits.
   const trace = {};
@@ -35856,7 +35855,8 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   };
   const actors=listed.filter(permitted);
   if(!actors.length)return [];
-  const profile=ot(e.db),user=cfg.myNick||profile.nickname||profile.name||"我";
+  const {nickname,name:ownerName}=ot(e.db),user=cfg.myNick||nickname||ownerName||"我";
+  const address={nickname:cfg.myNick||nickname};
   const provider=e.llm.get(),plan=ywReplyPlan(provider,cfg,e.data.tuning.chat,false);
   if(options.opening&&(!provider||["mock","sandbox"].includes(provider.name)))return [];
   const history=ywSealCut(A,ywPromptPage(e.db,A.id,options.historyBefore??(seed?seed.created_at+1:null),plan.history))
@@ -35931,6 +35931,13 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
     knownRevision=revision;
     return true;
   };
+  const sameUser=latest=>(latest.nickname||latest.name||"我")===user;
+  const sameSpeaker=id=>{
+    if(cfg.muted?.includes?.(id))return false;
+    const actor=zA(e.db,id), original=castById.get(id);
+    return original&&permitted(actor)&&actor.name===original.name&&actor.createdAt===original.createdAt&&
+      ywGroupVoiceKey(actor)===ywGroupVoiceKey(original);
+  };
   const current=(id)=>{
     if(owner!==ywSessionOwner()||file!==ywFileEpoch||epoch!==Go(e)||gF||ywRestoreTransaction||
       globalThis.YWIdn?.isCurrent?.()===false||world&&!world.current()||!sameCast())return false;
@@ -35942,14 +35949,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
       if(!seedAllowed(check)||check.content!==seed.content)return false;
     }
     if(!id)return true;
-    if(!cfg.myNick){
-      const latest=ot(e.db);
-      if((latest.nickname||latest.name||"我")!==user)return false;
-    }
-    if(cfg.muted?.includes?.(id))return false;
-    const actor=zA(e.db,id), original=castById.get(id);
-    return original&&permitted(actor)&&actor.name===original.name&&actor.createdAt===original.createdAt&&
-      ywGroupVoiceKey(actor)===ywGroupVoiceKey(original);
+    return (!!cfg.myNick || sameUser(ot(e.db))) && sameSpeaker(id);
   };
   const group=ywGI(audience,actors,user,e.db,engine,naturalText),transcript=ywGroupTranscript(e,audience,visible,user,roster,quoted);
   const scene=cfg.chapterId?e.data.story.chapters.find(ch=>ch.id===cfg.chapterId)?.scene:null;
@@ -35987,7 +35987,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
     const row=inScene?null:ywNowSchedSafe(e,m);
     const activity=row?row.activity+(row.place?"（"+row.place+"）":""):null;
     const mood=crisis||inScene?null:await XmA(e,m.id).catch(()=>null);
-    state.set(m.id,{name,role,persona,activity,mood,style:crisis?null:ywPMStyle(e,m)});
+    state.set(m.id,{name,role,persona,activity,mood,style:crisis?null:ywPMStyle(e,role,address)});
   };
   const note=selected=>{
     if(options.opening){
@@ -36009,7 +36009,11 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   };
   const request=async (cast,index,jobSignal)=>{
     if(signal.aborted||jobSignal.aborted||!current())return;
-    const live=cast.filter(m=>current(m.id));
+    // One synchronous check for this request's room, source and profile.
+    // Validate each speaker separately and recheck everything at delivery.
+    const {nickname,name,speechStyle}=ot(e.db);
+    if(!cfg.myNick&&!sameUser({nickname,name}))return;
+    const live=cast.filter(m=>sameSpeaker(m.id));
     if(!live.length)return;
     const allowed=new Set(live.map(m=>m.id));
     const selected=mode==="shared"?picks.filter(m=>allowed.has(m.id)):live;
@@ -36026,7 +36030,7 @@ ${personal.map(x=>x.persona).join("\n\n")}
 - 每個人只知道自己的情況及群內已公開的對話。不要把猜測當成已確認的共同記憶。看清發話者、引用和點名，區分自己跟使用者、其他角色各自的關係和稱呼。
 - 抓住上句的一個細節，用這個人特有的語氣和看法接。不同人注意的事、句長、說話節奏可以不同，別輪流附和、逐一總結、硬塞口頭禪或像客服一樣挨個反問。
 - 不替${user}說話或決定行動。尊重對方暫停與離開的自由，不施壓、不以威脅或內疚挽留對方。${ywKinGrp(actors,user)}
-- 用語依${oi(e,"使用者")} ${style}${globalRules.size?`\n- 共同規則為 ${[...globalRules].join("；")}`:""}
+- 用語依${oi(e,"使用者",{speechStyle})} ${style}${globalRules.size?`\n- 共同規則為 ${[...globalRules].join("；")}`:""}
 
 ## 輸出格式
 每行一則，格式「【名字】內容」。只能使用以下發言名牌「${names.join("」、「")}」。最多 ${cap} 行，不要重複之前的發言。`;
@@ -36057,9 +36061,18 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
       spoke.add(id);slot.msg=m;messages.push(m);lines++;lineCount++;
       if(options.opening&&cfg.speakMode==="turns")ywConvSet(e,A.id,{turnIdx:1});
     });
-    for(const m of selected)setTyping(m.id,true);
+    const revision=e.db.raw?.readRevision;
     try {
+      for(const m of selected)setTyping(m.id,true);
+      if(signal.aborted||jobSignal.aborted)return;
       if(!promptGate.valid())throw Object.assign(Error("對話內容已變更"),{ywCode:"source_changed"});
+      // Typing listeners run synchronously. A cancellation, a changed role
+      // or a rename in one of them must also prevent an unnecessary request.
+      if(!current())return;
+      if(revision==null||revision!==e.db.raw?.readRevision){
+        const latest=ot(e.db);
+        if((!cfg.myNick&&!sameUser(latest))||latest.speechStyle!==speechStyle)return;
+      }
       await provider.stream({system,context:[options.opening||scene||cfg.world?scene&&"【故事場景】"+scene:clock,HpA(personal),safety].filter(Boolean).join("\n"),messages:prompt,
         maxTokens:options.opening?240:mode==="shared"?900:Math.max(192,Math.ceil(900/picks.length)),purpose:"chat",fast:true,signal:jobSignal,
         ywConversation:A.id,ywWid:`${turn}~${variant}`.slice(0,40),ywLen:plan.id,
