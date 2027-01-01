@@ -189,12 +189,88 @@
   var loadSeq = 0, olderCursor = null, fetchingOlder = false;
   let reading = false, reconciling = false, revisit = false;
   function active(id) { return S.conv && S.conv.id === id; }
+  let historyRead, refreshTimer, paintFrame, dirtyRoom = false, pendingCount = 0;
+  function showingRoom() {
+    return visible && !document.hidden && S.view === 'room' && S.conv && W.isCurrentProfile();
+  }
+  // Events can arrive in a burst, or after the page has been parked. Apply
+  // removals immediately, then read the loaded range just once after the burst.
   function reconcileRoom() {
     if (!S.conv || !W.isCurrentProfile()) return;
-    // Don't invalidate a lookup, a room opening or an older-page prepend.
-    // Multiple gaps during one read need just one additional snapshot.
-    if (reading) { revisit = true; return; }
-    loadMsgs('reconcile');
+    revisit = true;
+    if (reading || refreshTimer || !showingRoom()) return;
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      if (!revisit || reading || !showingRoom()) return;
+      revisit = false;
+      loadMsgs('reconcile');
+    }, 40);
+  }
+  function stopHistory(keep) {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+    revisit = keep && (revisit || reading);
+    ++loadSeq;
+    historyRead?.controller.abort();
+    historyRead = null;
+    fetchingOlder = reading = reconciling = false;
+    cancelAnimationFrame(paintFrame);
+    paintFrame = null;
+    if (!keep) { dirtyRoom = false; pendingCount = 0; }
+    stopGenerationRead(keep);
+  }
+  function flushRoom() {
+    paintFrame = null;
+    if (!dirtyRoom || !showingRoom()) return;
+    const box = $('#gmsgs');
+    if (!box) return;
+    const anchor = STK && !STK.atLatest() && captureRow(box, new Set(S.msgs.map(m => m.id)));
+    if (pendingCount) STK?.added(pendingCount);
+    pendingCount = 0;
+    dirtyRoom = false;
+    repaintMsgs();
+    restoreRow(box, anchor);
+  }
+  function queueRoom() {
+    dirtyRoom = true;
+    if (!paintFrame && showingRoom()) paintFrame = requestAnimationFrame(flushRoom);
+  }
+  function resumeRoom() {
+    if (!showingRoom()) return;
+    if (dirtyRoom) queueRoom();
+    if (revisit) reconcileRoom();
+    if (generationDue) readGeneration(S.conv.id);
+  }
+  function clearReply() {
+    S.reply = null;
+    const reply = $('#greply');
+    if (reply) { reply.hidden = true; reply.textContent = ''; }
+  }
+  function renderReply() {
+    const reply = $('#greply');
+    if (!reply || !S.reply) return;
+    reply.hidden = false;
+    reply.innerHTML = '<span>回覆 <b>' + esc(S.reply.who) + '</b>：' + esc(S.reply.text) +
+      '</span><button type="button" data-g="unreply" aria-label="取消回覆">' + ico(I.x) + '</button>';
+  }
+  function syncReply(m) {
+    if (!S.reply) return;
+    if (!m || m.meta?.recalled || m.deletedAt) return clearReply();
+    S.reply.text = textOf(m).slice(0, 60);
+    renderReply();
+  }
+  function removeMessages(ids) {
+    if (Array.isArray(ids) && ids.length) {
+      const removed = new Set(ids);
+      for (const id of removed) historyRead?.removed.add(id);
+      if (S.reply && removed.has(S.reply.id)) clearReply();
+      const keep = S.msgs.filter(m => localRow(m) || !removed.has(m.id));
+      if (S.msgs.length !== keep.length) {
+        S.msgs = keep;
+        queueRoom();
+      }
+    }
+    reconcileRoom();
   }
   function captureRow(box, keep) {
     if (!box?.clientHeight) return;
@@ -225,7 +301,10 @@
     if (older === true && (!before || fetchingOlder)) return;
     const sync = older === 'reconcile';
     const id = S.conv.id, seq = ++loadSeq, owner = W.draftOwner();
-    const valid = () => active(id) && seq === loadSeq && owner === W.draftOwner() && W.isCurrentProfile();
+    historyRead?.controller.abort();
+    const request = historyRead = {controller:new AbortController(), removed:new Set(), edits:new Map()};
+    const signal = request.controller.signal;
+    const valid = () => !signal.aborted && active(id) && seq === loadSeq && owner === W.draftOwner() && W.isCurrentProfile();
     const path = '/api/conversations/' + encodeURIComponent(id);
     const prior = before ? null : new Set(S.msgs);
     const first = sync && S.msgs.find(m => !localRow(m));
@@ -242,7 +321,7 @@
       // because imports can contain a whole page with one timestamp.
       do {
         const query = cursor ? '&before=' + encodeURIComponent(cursor.createdAt) + '&beforeId=' + encodeURIComponent(cursor.id) : '';
-        const page = await api(path + '/messages?limit=100&view=story' + query);
+        const page = await api(path + '/messages?limit=100&view=story' + query, {signal});
         if (!valid()) return;
         if (!Array.isArray(page)) throw Error('訊息資料格式錯誤');
         const more = page.length === 100 && page[0].id !== cursor?.id;
@@ -263,7 +342,9 @@
         if (pages.length % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
         if (!valid()) return;
       } while (cursor);
-      const rows = pages.reverse().flat(), box = $('#gmsgs');
+      const rows = pages.reverse().flat().filter(m => !request.removed.has(m.id))
+        .map(m => request.edits.get(m.id) || m);
+      const box = $('#gmsgs');
       olderCursor = cursor;
       if (before) {
         const known = new Set(S.msgs.map(m => m.id));
@@ -287,6 +368,7 @@
       for (const m of S.msgs) if (localRow(m) && !sent.has(m.operationId)) next.set(m.id, m);
       const following = STK ? STK.atLatest() : box && box.scrollHeight-box.scrollTop-box.clientHeight < 160;
       const anchor = sync && !following && captureRow(box, next);
+      if (S.reply && S.msgs.some(m => m.id === S.reply.id && !localRow(m))) syncReply(next.get(S.reply.id));
       S.msgs = Array.from(next.values());
       if (sync && box && S.view === 'room') {
         if (!following) {
@@ -299,15 +381,16 @@
         repaintMsgs();
         restoreRow(box, anchor);
       }
-      if (!sync || (visible && !document.hidden && S.view === 'room' && following))
+      if (showingRoom() && (!sync || following))
         api(path + '/read', {body:{}}).catch(() => {});
       return true;
     } catch {
       if (valid()) toast('讀取群聊紀錄失敗，請重試');
     } finally {
       if (seq === loadSeq) {
+        historyRead = null;
         fetchingOlder = reading = reconciling = false;
-        if (revisit && valid()) { revisit = false; reconcileRoom(); }
+        if (revisit && valid()) reconcileRoom();
       }
     }
   }
@@ -400,10 +483,13 @@
       // as text so reopening, changing the theme and editing agree.
       var field = $('#gdraft');
       if (field) field.value = S.draft || '';
+      renderReply();
       bindBatches($('#gmsgs')); if (again && top != null) $('#gmsgs').scrollTop = top; if (again && STK) STK.follow(); else scrollEnd(); }   // 聊天室裡重畫（公告列變了）：正在看舊訊息就不拉走
     else if (S.view === 'info' && window.GR && GR.infoHtml) { v.innerHTML = GR.infoHtml(); }
     v.setAttribute('data-view', S.view);
     applyTheme();
+    if (S.view === 'room') resumeRoom();
+    else stopHistory(!!S.conv);
   }
   function applyTheme() {
     var r = $('#groot');
@@ -1160,15 +1246,24 @@
     if (e.key === 'End') { e.preventDefault(); scrollEnd(); }
   });
   function scrollEnd() { if (STK) { STK.force(); return; } var box = $('#gmsgs'); if (box) box.scrollTop = box.scrollHeight; }
-  let generationSeq=0;
+  let generationSeq=0, generationRead, generationDue=false;
+  function stopGenerationRead(keep) {
+    generationDue = keep && (generationDue || !!generationRead);
+    ++generationSeq;
+    generationRead?.abort();
+    generationRead = null;
+  }
   function readGeneration(id) {
-    const seq=++generationSeq;
-    api('/api/generation?conversationId='+encodeURIComponent(id)).then(r=>{
-      if(seq!==generationSeq||!active(id)||!W.isCurrentProfile())return;
+    stopGenerationRead(false);
+    if (!showingRoom()) { generationDue = true; return; }
+    const seq=generationSeq;
+    generationRead = new AbortController();
+    api('/api/generation?conversationId='+encodeURIComponent(id), {signal:generationRead.signal}).then(r=>{
+      if(seq!==generationSeq||!active(id)||!showingRoom())return;
       S.generating=!!r?.active;
       if(!S.generating)S.typing={};
-      if(S.view==='room')repaintMsgs(true);
-    }).catch(()=>{});
+      repaintMsgs(true);
+    }).catch(()=>{}).finally(()=>{ if (seq===generationSeq) generationRead=null; });
   }
   function updateStop() {
     const stop=$('.g-stop');
@@ -1248,7 +1343,8 @@
   function replaceLine(i,m) {
     const prior=S.msgs[i], prev=S.msgs[i-1], next=S.msgs[i+1];
     S.msgs[i]=m;
-    if (S.view!=='room') return;
+    if (S.reply?.id === m.id) syncReply(m);
+    if (!showingRoom() || dirtyRoom) { queueRoom(); return; }
     const box=$('#gmsgs');
     if (!box) return;
     // System notices, recalls, date headers and grouping changes can
@@ -1312,10 +1408,10 @@
   function openGroup(id, source) {
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
+    stopHistory(false);
     olderCursor = null;
-    revisit = false;
     S.generating=false;
-    readGeneration(id);
+    generationDue=true;
     S.conv = g; S.msgs = []; S.typing = {}; S.draft = drafts.get(id); S.reply = null; S.view = 'room'; render();
     if (S.draft) autosize($('#gdraft'));
     return loadMsgs().then(function (ok) {
@@ -1357,7 +1453,7 @@
     var body = { text: t, operationId: operationId };
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
     var local = { id: 'local_' + operationId, operationId, sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
-    S.reply = null; var rp = $('#greply'); if (rp) rp.hidden = true;
+    clearReply();
     S.msgs.push(local); appendLine(local); scrollEnd();
     // 會主動說話的一位都沒有，也沒有 @ 人：說一聲，不然會以為壞掉了
     var gs = S.conv.settings || {}, listed = function (k, m) { return (gs[k] || []).indexOf(m) >= 0; };
@@ -1485,7 +1581,7 @@
     const action = (key,label,icon,extra) => ({label,icon,valid,run:()=>msgAction(key,null,m,txt),...extra});
     const items = [];
     if (real) {
-      items.push(action('reply','回覆','↩'));
+      if (!m.meta?.recalled) items.push(action('reply','回覆','↩'));
       items.push({label:'表情回應',icon:'☺',children:REACTS.map(r=>({
         label:r+(m.meta?.reactions?.user===r?' 取消回應':''),valid,run:()=>msgAction('react',r,m,txt)
       }))});
@@ -1508,7 +1604,7 @@
     var mid = encodeURIComponent(m.id);
     const owner = W.draftOwner(), valid = () => W.draftOwner()===owner && msgById(m.id)===m;
     if (k === 'react') { var r = b, cur = m.meta && m.meta.reactions && m.meta.reactions.user; closeSheet(); api('/api/messages/' + mid + '/react', { body: { emoji: cur === r ? null : r } }).catch(function (e) { toast(e.message); }); return; }
-    if (k === 'reply') { closeSheet(); S.reply = { id: m.id, text: txt.slice(0, 60), who: m.sender === 'user' ? '你' : nameOf(m.sender) }; var rp = $('#greply'); if (rp) { rp.hidden = false; rp.innerHTML = '<span>回覆 <b>' + esc(S.reply.who) + '</b>：' + esc(S.reply.text) + '</span><button type="button" data-g="unreply" aria-label="取消回覆">' + ico(I.x) + '</button>'; } var d = $('#gdraft'); if (d) d.focus(); return; }
+    if (k === 'reply') { closeSheet(); S.reply = { id: m.id, text: txt.slice(0, 60), who: m.sender === 'user' ? '你' : nameOf(m.sender) }; renderReply(); var d = $('#gdraft'); if (d) d.focus(); return; }
     if (k === 'copy') { closeSheet(); copy(txt); return; }
     if (k === 'fav') {
       closeSheet();
@@ -1865,7 +1961,7 @@
     if (a === 'open') { openGroup(b.getAttribute('data-id')); return; }
     if (a === 'list') { S.view = 'list'; S.conv = null; render(); updateGroups(2); return; }
     if (a === 'send') { send(); return; }
-    if (a === 'unreply') { S.reply = null; $('#greply').hidden = true; return; }
+    if (a === 'unreply') { clearReply(); return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
     if (a === 'stop') { finishReveal(); api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
     if (a === 'l-filter') { S.lf = b.getAttribute('data-v'); render(); var on = $('[data-g="l-filter"][aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); return; }
@@ -1983,21 +2079,22 @@
     }
     if (ev.type === 'refresh' && ev.reconnected && ev.scope === 'conversations' && S.conv) {
       if (ev.session) {
-        generationSeq++;
+        stopGenerationRead(false);
         S.generating=ev.session.groups.includes(S.conv.id);
         S.typing=Object.create(null);
         for (const turn of ev.session.typing)
           if (turn.conversationId===S.conv.id && turn.waiting) S.typing[turn.sender]=true;
-        if (S.view==='room') repaintMsgs(true);
+        if (showingRoom()) repaintMsgs(true); else dirtyRoom = true;
       } else readGeneration(S.conv.id);
       reconcileRoom();
       return;
     }
     if (!S.conv || cid !== S.conv.id) return;
     if (ev.type === 'group_generation') {
-      generationSeq++;S.generating=!!ev.on;
+      stopGenerationRead(false);
+      S.generating=!!ev.on;
       if(!S.generating)S.typing={};
-      if(S.view==='room')repaintMsgs(true);
+      if(showingRoom())repaintMsgs(true); else dirtyRoom = true;
       return;
     }
     if (ev.type === 'message' && ev.message) {
@@ -2008,16 +2105,20 @@
         const li=S.msgs.findIndex(x=>op ? (x.local || x.localNotice) && x.operationId===op : x.local && !x.operationId && x.content===m.content);
         if (li>=0) { replaceLine(li,m); return; }
       }
-      if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !(m.meta && m.meta.gcall) && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
-      S.msgs.push(m); if (S.view === 'room') { if (STK && m.sender !== 'user') STK.added(1); appendLine(m); }
+      if (m.sender !== 'user') { S.typing[m.sender] = false; if (showingRoom() && m.sender !== 'system' && !(m.meta && m.meta.gcall) && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
+      S.msgs.push(m);
+      if (showingRoom() && !dirtyRoom) { if (STK && m.sender !== 'user') STK.added(1); appendLine(m); }
+      else { if (m.sender !== 'user') pendingCount++; queueRoom(); }
     } else if (ev.type === 'message_update' && ev.message) {
+      historyRead?.edits.set(ev.message.id,ev.message);
       const index=S.msgs.findIndex(x=>x.id===ev.message.id);
       if(index>=0) replaceLine(index,ev.message);
     } else if (ev.type === 'typing') {
-      generationSeq++;
+      stopGenerationRead(false);
       if (!!S.typing[ev.sender] === !!ev.on) return;
-      S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs(true);
-    } else if (ev.type === 'messages_removed') reconcileRoom();
+      S.typing[ev.sender] = !!ev.on;
+      if (showingRoom()) repaintMsgs(true); else dirtyRoom = true;
+    } else if (ev.type === 'messages_removed') removeMessages(ev.ids);
   });
   // 從群通話回來：「還沒掛斷」的提示跟著換
   function refreshCall() {
@@ -2033,6 +2134,7 @@
   W.onVisibility(show=>{
     visible=show;
     if(!show){
+      stopHistory(true);
       stopList();
       ++findSeq;
       pending=null;
@@ -2041,7 +2143,7 @@
     }
     if(S.loading||S.view==='retired')return;
     if(S.view==='list')updateGroups(retryIndex?2:0);
-    if(S.view==='room')batches?.queue();
+    if(S.view==='room'){resumeRoom();batches?.queue();}
     if(S.view==='room'&&S.conv&&window.YWGroupCall)refreshCall();
     const token=pending||W.findIntent?.take();
     pending=null;
@@ -2049,6 +2151,7 @@
   });
   W.onOwnerChange(()=>{
     ++indexVersion;
+    stopHistory(false);
     stopList();
     changes=0;
     releaseTone();
