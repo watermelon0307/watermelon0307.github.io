@@ -66,6 +66,21 @@ module.exports = async function (t) {
     t.ok(list.length === scores.length && list.every((x, i) => Math.abs(x.score - scores[i]) < 1e-6),
       order[0] + ' 的候選分數和原版一致');
   }
+  // 正規化若用作回呼，索引或原陣列不能被當成暫存空間。
+  const raw = write('讀', 93, true).map(s => s.flat());
+  const [n1, n2] = [raw, raw].map(H.normalize);
+  t.eq(n1, n2, '公開的 normalize 可以直接當成陣列回呼');
+  n2[0][0] = 1000;
+  t.eq(n1, H.normalize(raw), '輸入正規化後各自持有座標');
+  const shapes = warmed.shape(idx('語'));
+  const stored = shapes.map(s => s.slice());
+  const template = warmed.tpl(idx('讀'));
+  const points = template.cloud.slice(), distances = template.pts.slice();
+  for (const ch of '蘇漢書語聞一鬱') warmed.tpl(idx(ch));
+  t.eq(shapes, stored, '後續取樣不改寫公開的筆畫資料');
+  t.ok(template.cloud.buffer.byteLength === points.byteLength, '快取只保留實際取樣的點');
+  t.eq(template.cloud, points, '不同字不共用點雲結果');
+  t.eq(template.pts, distances, '連筆暫存只使用到重新取樣完成');
   const [oldest, second] = warmed.cache.keys();
   const survivor = warmed.cache.get(second);
   let next = 0;

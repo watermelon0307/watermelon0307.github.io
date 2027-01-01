@@ -1,7 +1,7 @@
 // 真實 Worker 與離線快取。用固定的合成筆跡驅動輸入法，不用系統辨識或外部服務。
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {localBrowser} from './browser-fixture.mjs';
+import {localBrowser, goOffline, disconnectOrigin} from './browser-fixture.mjs';
 import L from '../device-test/ime-lib.js';
 
 const ime=await readFile(new URL('../../os/ime/ime.js',import.meta.url),'utf8');
@@ -11,7 +11,9 @@ const hooked=ime.replace(marker,
   '  IME.test={ensure,hwRecognize,hwKey,hwPick,hwUndo,hwClear,hwAuto,resetAll,hwBind}; return IME;');
 const requests=[],errors=[];
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{
-  serviceWorkers:'allow',
+  // CacheStorage for the on-demand dictionary must survive the page
+  // being unloaded. Use a fresh, disposable profile for WebKit.
+  serviceWorkers:'allow', persistentWebKit:true,
   serve(req,res,path){
     requests.push(path);
     if(path==='hand-fixture.html'){
@@ -132,13 +134,16 @@ try{
   console.log('✓ 連續改寫、復原、清除、停筆、空白、換行與選字只採用最新筆跡');
   const must=['/hand-fixture.html','/os/ime/ime.js','/os/ime/hw.js','/os/ime/hw-worker.js','/os/ime/data/hw.bin?v=1'];
   await page.waitForFunction(async urls=>(await Promise.all(urls.map(u=>caches.match(u)))).every(Boolean),must,{timeout:12000});
-  await context.setOffline(true);
+  // Chromium uses its offline flag. On WebKit shut the HTTP origin
+  // down and prove a network-only request fails under the real worker.
+  await goOffline({page,context,srv});
   const start=requests.length;
   await page.reload({waitUntil:'domcontentloaded'});
   await open();
   await recognize();
   assert.deepEqual(requests.slice(start).filter(p=>p.startsWith('os/ime/')),[]);
-  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  if (disconnectOrigin) assert.equal(srv.listening,false);
+  else assert.equal(await page.evaluate(()=>navigator.onLine),false);
   console.log('✓ 完全斷網後重開，用快取重新啟動背景辨識，不經網路');
   const exit=await page.evaluate(async input=>{
     const task=startWork(input);

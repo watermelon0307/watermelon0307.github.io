@@ -23,7 +23,8 @@
   /* ---------- 幾何 ---------- */
   function dist(x, y) { return Math.sqrt(x * x + y * y); }
   /* 把一個字的所有筆畫放進 0…1 的方框：一般的字拉成正方，很扁或很瘦的（一、丨）保留形狀 */
-  function normalize(strokes) {
+  function normalize(strokes) { return scaled(strokes); }
+  function scaled(strokes, buffers) {
     /* 用「筆跡的重心與散佈程度」定位置和大小（不是用外框）：某一筆拖得特別長、或撇捺甩出去，整個字也不會跟著跑掉 */
     var W = 0, mx = 0, my = 0, xx = 0, yy = 0, i, j, s, cnt = 0, ax, ay, bx, by, L;
     for (i = 0; i < strokes.length; i++) for (s = strokes[i], j = 2; j < s.length; j += 2) {
@@ -38,7 +39,11 @@
     var kBig = 1 / (4.4 * big), kSmall = small > 1e-9 ? t / (4.4 * small) : kBig;
     var kx = sx >= sy ? kBig : kSmall, ky = sx >= sy ? kSmall : kBig, out = [];
     for (i = 0; i < strokes.length; i++) {
-      s = strokes[i]; var o = new Float32Array(s.length);
+      s = strokes[i];
+      // 只重用內建字庫的座標，筆跡的陣列仍由這次輸入獨立持有。
+      var row = buffers && (buffers[i] || (buffers[i] = []));
+      var o = row && row[s.length];
+      if (!o) { o = new Float32Array(s.length); if (row) row[s.length] = o; }
       for (j = 0; j < s.length; j += 2) { o[j] = 0.5 + (s[j] - mx) * kx; o[j + 1] = 0.5 + (s[j + 1] - my) * ky; }
       out.push(o);
     }
@@ -91,24 +96,39 @@
     return out;
   }
   /* 點對點比對用：沿著筆畫每隔一小段取一個點，記位置與走向 → [x, y, tx, ty, …] */
-  function cloud(strokes) {
-    var total = 0, i, j, s;
-    for (i = 0; i < strokes.length; i++) total += pathLen(strokes[i]);
-    var step = Math.max(CLOUD_STEP, total / CLOUD_MAX), out = [];
+  function cloud(strokes, work) {
+    var total = 0, i, j, s, at = 0;
+    var lengths = work ? work.lengths : new Float64Array(strokes.length);
+    for (i = 0; i < strokes.length; i++) {
+      lengths[i] = pathLen(strokes[i]);
+      total += lengths[i];
+    }
+    // 取樣間距限制總長度，每一筆再預留頭尾各一點和一格取整誤差。
+    var step = Math.max(CLOUD_STEP, total / CLOUD_MAX);
+    var out = work ? work.out : new Float32Array(4 * (CLOUD_MAX + strokes.length * 2 + 1));
     for (i = 0; i < strokes.length; i++) {
       s = strokes[i];
-      if (s.length < 4 || pathLen(s) < 1e-6) { out.push(s[0], s[1], 0, 0); continue; }
+      if (s.length < 4 || lengths[i] < 1e-6) {
+        out[at++] = s[0]; out[at++] = s[1]; out[at++] = 0; out[at++] = 0;
+        continue;
+      }
       var acc = step / 2;   // 第一個點放在離起點半步的地方
       for (j = 2; j < s.length; j += 2) {
         var ax = s[j - 2], ay = s[j - 1], dx = s[j] - ax, dy = s[j + 1] - ay, len = dist(dx, dy);
         if (len < 1e-6) continue;
         var ux = dx / len, uy = dy / len, pos = step - acc;
-        while (pos <= len) { out.push(ax + ux * pos, ay + uy * pos, ux, uy); pos += step; }
+        while (pos <= len) {
+          out[at++] = ax + ux * pos; out[at++] = ay + uy * pos;
+          out[at++] = ux; out[at++] = uy; pos += step;
+        }
         acc = len - (pos - step);
       }
-      if (out.length === 0 || acc > step * 0.6) out.push(s[s.length - 2], s[s.length - 1], 0, 0);
+      if (at === 0 || acc > step * 0.6) {
+        out[at++] = s[s.length - 2]; out[at++] = s[s.length - 1];
+        out[at++] = 0; out[at++] = 0;
+      }
     }
-    return new Float32Array(out);
+    return work ? out.slice(0, at) : out.subarray(0, at);
   }
   /* 兩組點互相找最近的：平均距離（雙向） */
   function chamfer(a, b, minB) {
@@ -171,25 +191,35 @@
     for (i = 0; i < n; i++) this.s0[i + 1] = this.s0[i] + s.sc[i];
     this.p0 = new Uint32Array(s.np.length + 1);       // 每一筆第一個點在 pts 裡的位置（以點計）
     for (i = 0; i < s.np.length; i++) this.p0[i + 1] = this.p0[i] + s.np[i];
+    var max = 0;
+    for (i = 0; i < n; i++) max = Math.max(max, this.sc[i]);
+    this.cloudWork = { lengths: new Float64Array(max), out: new Float32Array(4 * (CLOUD_MAX + max * 2 + 1)) };
+    this.templateBuffers = [];
+    this.joinBuffers = [];
     this.feat = new Uint8Array(n * DIM);
-    for (i = 0; i < n; i++) feature(this.shape(i), this.feat.subarray(i * DIM, (i + 1) * DIM));
+    // 按特徵排列。每個有效方向一次順讀全字庫，避免逐字跳過空格。
+    var row = new Uint8Array(DIM);
+    for (i = 0; i < n; i++) {
+      feature(shape(this, i, this.templateBuffers), row);
+      for (j = 0; j < DIM; j++) this.feat[j * n + i] = row[j];
+    }
     this.cache = new Map();
     this.slots = new Uint32Array(3000);
     this.nextSlot = 0;
-    void j;
   }
   /* 第 i 個字正規化後的筆畫 */
-  Recognizer.prototype.shape = function (i) {
-    var out = [], a = this.s0[i], b = this.s0[i + 1], k;
-    // normalize 只讀原始座標，直接借用字庫中的這段資料。
-    for (k = a; k < b; k++) out.push(this.pts.subarray(this.p0[k] * 2, this.p0[k + 1] * 2));
-    return normalize(out);
-  };
+  Recognizer.prototype.shape = function (i) { return shape(this, i); };
+  function shape(rec, i, buffers) {
+    var out = [], a = rec.s0[i], b = rec.s0[i + 1], k;
+    // scaled 只讀原始座標，直接借用字庫中的這段資料。
+    for (k = a; k < b; k++) out.push(rec.pts.subarray(rec.p0[k] * 2, rec.p0[k + 1] * 2));
+    return scaled(out, buffers);
+  }
   /* 點對點只需取樣。等進入逐筆對齊的前 40 名再建連筆範本。
      額滿時只換掉最早加入的一個字，不讓整批快取同時失效。 */
   Recognizer.prototype.sample = function (i) {
     var t = this.cache.get(i); if (t) return t;
-    t = { cloud: cloud(this.shape(i)), m: this.sc[i], pts: null, len: null };
+    t = { cloud: cloud(shape(this, i, this.templateBuffers), this.cloudWork), m: this.sc[i], pts: null, len: null };
     if (this.cache.size === this.slots.length) this.cache.delete(this.slots[this.nextSlot]);
     this.slots[this.nextSlot] = i;
     this.nextSlot = (this.nextSlot + 1) % this.slots.length;
@@ -199,10 +229,16 @@
   /* 細比用：每一筆、以及連續 2、3 筆接起來的樣子，各取 N 點 */
   Recognizer.prototype.tpl = function (i) {
     var t = this.sample(i); if (t.pts) return t;
-    var sh = this.shape(i), m = sh.length, pts = new Float32Array(m * 3 * N * 2), len = new Float32Array(m * 3), j, k;
+    var sh = shape(this, i, this.templateBuffers), m = sh.length, pts = new Float32Array(m * 3 * N * 2), len = new Float32Array(m * 3), j, k;
     for (j = 0; j < m; j++) for (k = 1; k <= 3 && j + k <= m; k++) {
       var src = sh[j];
-      if (k > 1) { var total = 0, q; for (q = j; q < j + k; q++) total += sh[q].length; src = new Float32Array(total); var o = 0; for (q = j; q < j + k; q++) { src.set(sh[q], o); o += sh[q].length; } }
+      if (k > 1) {
+        // 合併後只在 resample() 內讀取，快取的是重取樣的結果。
+        var total = 0, q, o = 0;
+        for (q = j; q < j + k; q++) total += sh[q].length;
+        src = this.joinBuffers[total] || (this.joinBuffers[total] = new Float32Array(total));
+        for (q = j; q < j + k; q++) { src.set(sh[q], o); o += sh[q].length; }
+      }
       len[j * 3 + k - 1] = resample(src, pts, (j * 3 + k - 1) * N * 2);
     }
     t.pts = pts; t.len = len;
@@ -228,9 +264,21 @@
     if (!raw.length) return [];
     var inp = normalize(raw), n = inp.length;
     /* 1. 粗篩 */
-    var f = feature(inp, new Uint8Array(DIM)), feat = this.feat, cnt = this.n, sims = new Float32Array(cnt);
-    var nz = []; for (i = 0; i < DIM; i++) if (f[i]) nz.push(i);
-    for (i = 0; i < cnt; i++) { var base = i * DIM, d = 0; for (j = 0; j < nz.length; j++) d += f[nz[j]] * feat[base + nz[j]]; sims[i] = d; }
+    var f = feature(inp, new Uint8Array(DIM)), feat = this.feat, cnt = this.n;
+    // 200 × 255² < 2²⁴，分段累加與逐字計算完全相同。
+    var sims = new Uint32Array(cnt), nz = [];
+    for (i = 0; i < DIM; i++) if (f[i]) nz.push(i);
+    for (j = 0; j + 3 < nz.length; j += 4) {
+      var x0 = nz[j], x1 = nz[j + 1], x2 = nz[j + 2], x3 = nz[j + 3];
+      var w0 = f[x0], w1 = f[x1], w2 = f[x2], w3 = f[x3];
+      var b0 = x0 * cnt, b1 = x1 * cnt, b2 = x2 * cnt, b3 = x3 * cnt;
+      for (i = 0; i < cnt; i++) sims[i] += w0 * feat[b0 + i] + w1 * feat[b1 + i] +
+        w2 * feat[b2 + i] + w3 * feat[b3 + i];
+    }
+    for (; j < nz.length; j++) {
+      var scale = f[nz[j]], offset = nz[j] * cnt;
+      for (i = 0; i < cnt; i++) sims[i] += scale * feat[offset + i];
+    }
     var K = Math.min(opt.topK || TOPK, cnt), idx = new Int32Array(K), val = new Float32Array(K), size = 0;
     for (i = 0; i < cnt; i++) {   // 留最大的 K 個（小根堆）
       var v = sims[i];
@@ -252,9 +300,10 @@
     }
     out.sort(function (a, b) { return a.score - b.score; });
     if (!noFine) {
-      var pre = this.prep(inp), ip = pre.ip, il = pre.il;
+      // 最多四十個候選共用這次比對的空間，用完即釋放，不留在字庫。
+      var pre = this.prep(inp), ip = pre.ip, il = pre.il, work = {};
       for (k = 0; k < out.length; k++) {
-        if (k < TOPDP) { var dp = this.align(ip, il, n, this.tpl(out[k].i)); out[k].fine = dp < DP_CAP ? dp : DP_CAP; }
+        if (k < TOPDP) { var dp = this.align(ip, il, n, this.tpl(out[k].i), work); out[k].fine = dp < DP_CAP ? dp : DP_CAP; }
         out[k].score += W_DP * out[k].fine;
       }
       out.sort(function (a, b) { return a.score - b.score; });
@@ -275,11 +324,17 @@
     return this.align(p.ip, p.il, p.n, this.tpl(ci));
   };
   /* 逐筆對齊：回傳每一筆平均的距離（越小越像） */
-  Recognizer.prototype.align = function (ip, il, n, t) {
+  Recognizer.prototype.align = function (ip, il, n, t, work) {
     var m = t.m, tp = t.pts, tl = t.len, S = N * 2, i, j, k;
     if (n > m * 2 + 2 || m > n * 3 + 2) return 0.6;   // 筆畫數差太多
-    var SKIP_IN = 0.3, SKIP_T = 0.3, INF = 1e9, w = m + 1, f = new Float32Array((n + 1) * w).fill(INF);
-    var cost = new Float32Array(n * m);   // 一筆對一筆（含寫反）
+    var SKIP_IN = 0.3, SKIP_T = 0.3, INF = 1e9, w = m + 1, cells = (n + 1) * w;
+    work = work || {};
+    if (!work.f || work.f.length < cells) {
+      work.f = new Float32Array(cells);
+      work.cost = new Float32Array(cells);
+    }
+    var f = work.f.fill(INF, 0, cells);
+    var cost = work.cost;   // 一筆對一筆（含寫反），下面會逐格覆寫
     for (i = 0; i < n; i++) for (j = 0; j < m; j++) {
       var a = strokeDist(ip, i * 2 * S, il[i * 2], tp, j * 3 * S, tl[j * 3], false);
       if (a > 0.12) { var b = strokeDist(ip, i * 2 * S, il[i * 2], tp, j * 3 * S, tl[j * 3], true) + PEN_REV; if (b < a) a = b; }
@@ -305,7 +360,9 @@
     var best = f[n * w + m] / m;
     /* 不管筆順：每次把最像的一對配起來 */
     if (n > 1 && m > 1 && Math.abs(n - m) <= 2) {
-      var usedI = new Uint8Array(n), usedJ = new Uint8Array(m), sum = 0, left = Math.min(n, m);
+      if (!work.rows || work.rows.length < n) work.rows = new Uint8Array(n);
+      if (!work.cols || work.cols.length < m) work.cols = new Uint8Array(m);
+      var usedI = work.rows.fill(0), usedJ = work.cols.fill(0), sum = 0, left = Math.min(n, m);
       while (left-- > 0) {
         var bi = -1, bj = -1, bv = INF;
         for (i = 0; i < n; i++) if (!usedI[i]) for (j = 0; j < m; j++) if (!usedJ[j] && cost[i * m + j] < bv) { bv = cost[i * m + j]; bi = i; bj = j; }
