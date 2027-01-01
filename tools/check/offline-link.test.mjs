@@ -14,7 +14,9 @@ for(const path of ['index.html','os/Home.dc.html','os/Main.dc.html','os/bridge.j
 }
 const stores={open:async name=>({match:async k=>name.startsWith('yw-shell-')?shell.get(k)?.():undefined,
     put:async()=>{},keys:async()=>[],delete:async()=>false}),match:async()=>undefined};
-const fetch=async req=>{
+let lastSignal;
+const fetch=async (req,options={})=>{
+  lastSignal=options.signal || req.signal;
   calls.push(req.url||req);
   if(reply==='drop')throw new TypeError('disconnected');
   if(reply==='late')return new Promise((_,reject)=>{rejectLate=reject;});
@@ -95,7 +97,9 @@ const started=new AbortController();
 const interrupted=get(home,{signal:started.signal});
 for(let i=0;i<100 && !rejectLate;i++)await new Promise(resolve=>setImmediate(resolve));
 assert.equal(typeof rejectLate,'function','revalidation should have started');
+assert.equal(lastSignal?.aborted,false,'there must be a deadline for a cached document');
 started.abort();
+assert.equal(lastSignal.aborted,true,'release an obsolete document before its deadline');
 rejectLate(new TypeError('cancelled navigation'));
 await interrupted;
 rejectLate=null;

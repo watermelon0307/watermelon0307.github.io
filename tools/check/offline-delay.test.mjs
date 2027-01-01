@@ -38,6 +38,7 @@ function fixture(){
     if(typeof url!=='string')url=url.url;
     calls.push(url);
     const {signal}=options;
+    control.lastSignal=signal;
     if(control.phase==='headers')return stall(signal);
     const output=file(url,'downloaded');
     if(control.phase==='pending') {
@@ -170,4 +171,55 @@ for (const phase of ['headers','body','large','abandoned']) {
   assert.equal(await t.read(paths[0]),'previous');
   assert.equal(t.calls.length,0);
   console.log('✓ offline reads use committed bytes without a network wait');
+}
+{
+  const t=fixture(), url=paths[0];
+  t.control.phase='pending';
+  const controller=new AbortController(), writes=[];
+  const read=t.api.asset({waitUntil(p){writes.push(p);}},
+    new Request(url,{signal:controller.signal}),new URL(url));
+  await turn();
+  assert.equal(t.pending.size,1);
+  // The server won the race and completed a response. The page is
+  // already gone when the worker's continuation runs.
+  t.pending.get(url).resolve();
+  controller.abort();
+  const result=await read;
+  assert.equal(result.type,'error');
+  assert.equal(writes.length,0,'a stale response was saved');
+  assert.equal(t.timers.size,0);
+  assert.equal(await t.files.get(url).clone().text(),'previous');
+  console.log('✓ headers arriving at cancellation leave the original cache intact');
+}
+{
+  const t=fixture(), url=paths[0];
+  const read=t.read(url);
+  await turn();
+  assert.deepEqual(t.calls,[url]);
+  assert.equal(t.control.lastSignal.aborted,false);
+  t.advance(1499);
+  assert.equal(t.control.lastSignal.aborted,false);
+  t.advance(1500);
+  assert.equal(await read,'previous','a timeout still needs the cached file');
+  assert.equal(t.control.lastSignal.aborted,true);
+  assert.equal(t.timers.size,0);
+  console.log('✓ a timeout with a live viewer returns the cached copy');
+}
+// A cached asset is revalidated using a URL, which cannot carry the
+// original Request.signal on its own. The viewer may already be gone.
+for(const mode of ['default','no-cache','reload']){
+  const t=fixture(), controller=new AbortController(), url=paths[0];
+  const read=t.api.asset({waitUntil(){throw Error('unexpected cache write');}},
+    new Request(url,{cache:mode,signal:controller.signal}),new URL(url));
+  await turn();
+  assert.deepEqual(t.calls,[url]);
+  assert.equal(t.timers.size,1);
+  assert.equal(t.control.lastSignal.aborted,false);
+  controller.abort();
+  await turn();
+  assert.equal(t.control.lastSignal.aborted,true,'viewer cancellation must reach the pending headers');
+  assert.equal(t.timers.size,0,'cancelled viewer left a deadline');
+  assert.equal((await read).type,'error');
+  assert.equal(await t.files.get(url).clone().text(),'previous');
+  console.log('✓ cancelled revalidation releases headers without mutating the cached file',mode);
 }

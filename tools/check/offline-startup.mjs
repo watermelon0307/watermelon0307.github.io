@@ -190,7 +190,9 @@ export function requests(log,files,before){
   assert.deepEqual(hits.map(r=>r.name).sort(),wanted.sort());
   for(const hit of hits){
     if(hit.name===unavailable)assert.equal(hit.status,503);
-    else if(mode==='inbox' && hit.status===304 && (inbox.includes(hit.name)||before.replaceViewers.includes(hit.name))){
+    else if(hit.status===304 && (
+      hit.name===identityClient && before.replaceClient ||
+      mode==='inbox' && (inbox.includes(hit.name)||before.replaceViewers.includes(hit.name)))){
       // WebKit may keep a successful script fetch from the interrupted
       // update. Require both a prior 200 and this exact release's ETag.
       // verify() also checks the installed body while disconnected.
