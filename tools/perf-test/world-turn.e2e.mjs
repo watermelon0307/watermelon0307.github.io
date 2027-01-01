@@ -90,7 +90,12 @@ await withPromptFixture(async(page,baseline)=>{
       const group={id:'group',settings:{}},data=world(10);
       db.setSetting('world.studio',data);
       const pos=seen.length, start=performance.now();
-      const task=await f.ywGroupBooks(e,group,[{kind:'text',sender:'user',content:'搭車'}],'turn',false);
+      const pending=f.ywGroupBooks(e,group,[{kind:'text',sender:'user',content:'搭車'}],'turn',false);
+      // Saving in the middle of an asynchronous lookup resets SQLite's
+      // change counter. Check again before applying the rule, then avoid
+      // re-reading a large book as additional speakers take their turns.
+      if(!baseline)db.raw.exportSnapshot();
+      const task=await pending;
       const elapsed=Math.round(performance.now()-start);
       const list=[{role:'user',content:'搭車'}];
       task.apply(list);
@@ -114,6 +119,11 @@ await withPromptFixture(async(page,baseline)=>{
       const after=task.current();
       db.setSetting('world.studio',data);
       const restored=task.current();
+      if(!baseline){
+        const target=[{role:'user',content:'不應加入已撤回的資料'}];
+        if(task.apply(target)!==false||JSON.stringify(target).includes(title))
+          throw Error('a revoked rule reached the group prompt');
+      }
       let trigger,rollback;
       if(!baseline){
         const open=()=>f.ywGroupBooks(e,group,[],'turn',false);

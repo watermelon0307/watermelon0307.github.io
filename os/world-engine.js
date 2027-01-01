@@ -109,11 +109,11 @@ export function prepareTurn(data,ctx,state={}){
   const source={budget:data.budget,books}
   return {
     scan,count,
-    evaluate(messages,seed){
+    evaluate(messages,seed,signal){
       const {character,conversation,dream,debug}=ctx
       const history=scan?messages.slice(-scan).map(({source,text})=>({source,text})):[]
       return evaluate(source,{character,conversation,debug,
-        dream:dream&&{id:dream.id,kind:dream.kind},messages:history},before,seed)
+        dream:dream&&{id:dream.id,kind:dream.kind},messages:history},before,seed,signal)
     }
   }
 }
@@ -271,7 +271,9 @@ function evaluateTurn(data,ctx,state,seed){
     return value/4294967296
   })
 }
-export function evaluate(data,ctx,state,seed){
+export function evaluate(data,ctx,state,seed,signal){
+  const cancelled=()=>new DOMException('已停止世界書檢索','AbortError')
+  if(signal?.aborted)return Promise.reject(cancelled())
   let regex=false, semantic=false, count=0
   for(const book of data.books){
     if(!book.enabled)continue
@@ -286,20 +288,61 @@ export function evaluate(data,ctx,state,seed){
     return Promise.resolve(evaluateTurn(data,ctx,state,seed))
   if(typeof Worker==='undefined')return Promise.reject(Error('此環境無法隔離正則運算'))
   return new Promise((resolve,reject)=>{
+    // 冷啟動與語義模組下載不占用正則運算的時間。仍須在開始比對前
+    // 啟動看門狗，且不可因啟動失敗而改用主執行緒執行正則。
     const worker=new Worker(new URL('./world-engine.js',import.meta.url),{type:'module'})
-    function stop(){clearTimeout(timer);worker.terminate()}
-    const timer=setTimeout(()=>{stop();reject(Error(regex?'正則運算逾時，請簡化規則':'世界書檢索逾時'))},regex?800:1800)
-    worker.onmessage=ev=>{stop();resolve(ev.data)}
-    worker.onerror=worker.onmessageerror=()=>{stop();reject(Error('無法執行世界書檢索'))}
-    try{worker.postMessage([data,ctx,state,seed,semantic])}
-    catch(error){stop();reject(error)}
+    let channel,timer,done=false
+    function finish(error,value){
+      if(done)return
+      done=true
+      clearTimeout(timer)
+      signal?.removeEventListener('abort',abort)
+      channel?.port1.close()
+      channel?.port2.close()
+      worker.terminate()
+      if(error)reject(error)
+      else resolve(value)
+    }
+    const abort=()=>finish(cancelled())
+    const failed=()=>finish(Error('無法執行世界書檢索'))
+    function start(){
+      clearTimeout(timer)
+      timer=setTimeout(()=>finish(Error(regex?'正則運算逾時，請簡化規則':'世界書檢索逾時')),regex?800:1800)
+    }
+    worker.onmessage=ev=>ev.data?.worldWorkerError?failed():finish(null,ev.data)
+    worker.onerror=worker.onmessageerror=failed
+    try{
+      signal?.addEventListener('abort',abort,{once:true})
+      if(signal?.aborted)return abort()
+      if(typeof MessageChannel!=='undefined'){
+        channel=new MessageChannel()
+        timer=setTimeout(()=>finish(Error('世界書啟動逾時')),2200)
+        channel.port1.onmessageerror=failed
+        channel.port1.onmessage=ev=>{
+          if(done||ev.data!=='ready')return
+          channel.port1.onmessage=null
+          start()
+          channel.port1.postMessage('run')
+        }
+      }else start()
+      worker.postMessage([data,ctx,state,seed,semantic],channel?[channel.port2]:[])
+    }catch(error){finish(error)}
   })
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)
   self.onmessage=async ev=>{
-    const [data,ctx,state,seed,semantic]=ev.data
-    if(semantic)await import('./vecmem.js')
-    self.postMessage(evaluateTurn(data,ctx,state,seed))
+    const port=ev.ports?.[0]
+    try{
+      const [data,ctx,state,seed,semantic]=ev.data
+      if(semantic)await import('./vecmem.js')
+      if(port)await new Promise(resolve=>{
+        port.onmessage=()=>{port.close();resolve()}
+        port.postMessage('ready')
+      })
+      self.postMessage(evaluateTurn(data,ctx,state,seed))
+    }catch{
+      self.postMessage({worldWorkerError:true})
+    }
   }
 
 // 僅供單次除錯預覽。使用本機概念向量，不讀取記憶索引或改變觸發結果。

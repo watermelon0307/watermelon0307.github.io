@@ -35788,7 +35788,7 @@ function ywGroupTranscript(e,A,history,user,roster,sources) {
 
 // Only books explicitly scoped to this room are shared. One-off character
 // entries never enter a request that represents several group members.
-async function ywGroupBooks(e,A,history,turn,regenerating) {
+async function ywGroupBooks(e,A,history,turn,regenerating,signal) {
   const library=ywTurnLibrary(e), data=library?.data;
   const books=data?.books.filter(book=>book.enabled&&book.conversation===A.id&&!book.character);
   if(!books?.length)return null;
@@ -35806,10 +35806,15 @@ async function ywGroupBooks(e,A,history,turn,regenerating) {
         source:m.sender==="user"?"使用者":"AI",text:ywQText(m)});
   }
   messages.reverse();
-  const res=await plan.evaluate(messages);
+  const res=await plan.evaluate(messages,undefined,signal);
   if(res.active.length)library.track(A.id,messages,true);
   return {
-    apply(list){insert(list,res.active);},
+    apply(list){
+      // 權限或原始訊息可能在背景載入期間改變。撤銷後不得組入提示詞。
+      if(!library.current())return false;
+      insert(list,res.active);
+      return true;
+    },
     current:library.current,
     save(){
       if(regenerating||!this.current())return;
@@ -36039,7 +36044,7 @@ ${personal.map(x=>x.persona).join("\n\n")}
 ${transcript||"（剛建立的群組，還沒有人說話）"}${earlier?"\n"+earlier:""}
 
 ${note(selected)}${ywKinGrpEnd(actors)}`}];
-    world?.apply(prompt);
+    if(world&&!world.apply(prompt))return;
     const last={};
     let lines=0,truncated=false,ended=false;
     const spoke=new Set();
@@ -36095,7 +36100,7 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
   let failures=[];
   try {
     const preparation=await Promise.all([
-      crisis?null:ywGroupBooks(e,audience,visible,turn,!!options.turnId),
+      crisis?null:ywGroupBooks(e,audience,visible,turn,!!options.turnId,signal),
       engine.runSpeakers(members,3,signal,prepare)
     ]);
     world=preparation[0];
@@ -46528,7 +46533,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     try {
       const { prepareTurn } = await import("./os/world-engine.js");
       const plan=prepareTurn({budget:data.budget,books},{character:cid,dream:{id,kind}},state);
-      const res=await plan.evaluate(messages);
+      const res=await plan.evaluate(messages,undefined,c.req.raw?.signal);
       if (!current() || !library?.current()) return changed();
       const byId = new Map(own.map(e => [e.id, e]));
       out.entries = res.active.filter(r => byId.has(r.id)).map(r => ({ id: r.id, title: String(byId.get(r.id).title || ""), content: String(byId.get(r.id).content || "").trim(), cost: r.cost }));
