@@ -2266,7 +2266,8 @@ module.exports = async function (t) {
   // 回滾只刪 basis.from = 'v1' 的資料；搬來的紀錄角色看不到、不會被排去回、不會被清掉。
   {
     const fs = require('fs'), vm = require('vm');
-    const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8') + '\n' +
+      fs.readFileSync(path.join(t.root, 'yw-classic-routes.mjs'), 'utf8');
     const fn = (name) => {
       let at = src.indexOf('\nasync function ' + name + '(');
       if (at < 0) at = src.indexOf('\nfunction ' + name + '(');
@@ -2441,7 +2442,10 @@ module.exports = async function (t) {
       const classic = fs.readFileSync(path.join(t.root, 'os/classic/social.mjs'), 'utf8');
       const strs = (s) => (s.match(/'[^'\n]*'/g) || []).join('') + (s.match(/"[^"\n]*"/g) || []).join('') + (s.match(/`[^`\n]*`/g) || []).join('');
       t.ok(/t\.post\("\/api\/an\/v1clubs\/:id\/import"[\s\S]{0,200}D\.db\.tx\(\(\) => N\.importV1/.test(app) && /t\.post\("\/api\/an\/community\/:id\/v1undo", action\(\(c, N, D\) => clubOut\(c, D\.db\.tx\(\(\) => N\.undoV1/.test(app) && /t\.get\("\/api\/an\/v1clubs"/.test(app), '三條新路由，寫入包在交易裡');
-      t.ok(/i\.get\("\/api\/angel\/clubs", \(c\) => c\.json\(mg\(A\)\)\)/.test(app) && /i\.get\("\/api\/angel\/clubs\/:id"/.test(app) && /\/api\/angel\/clubs\/:id\/chat/.test(app), '舊路由都還在');
+      t.ok(app.includes('i.get("/api/angel/clubs", serviceHandler("get_angel_clubs"))') &&
+        app.includes('get_angel_clubs: (c) => c.json(mg(A))') &&
+        app.includes('i.get("/api/angel/clubs/:id", serviceHandler("get_angel_clubs_id"))') &&
+        app.includes('i.post("/api/angel/clubs/:id/chat", serviceHandler("post_angel_clubs_id_chat"))'), '舊路由仍接上社團清單、詳情和聊天');
       const v1c = fn('ywV1Club') + fn('ywV1List');
       t.ok(!/INSERT|UPDATE|DELETE/.test(v1c), '交資料給新版的兩個函式只讀舊表');
       t.ok(/搬到新版/.test(classic) && /已搬到新版/.test(classic) && /在新版打開/.test(classic) && /補上新訊息/.test(classic), '舊版畫面：搬到新版、已搬到新版、在新版打開、補上新訊息');

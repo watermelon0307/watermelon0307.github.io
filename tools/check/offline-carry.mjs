@@ -430,23 +430,29 @@ const sdk=await readFile(new URL(clientPath,root));
 assert.ok(sdk.length>0 && sdk.length<=512*1024,clientPath);
 assert.ok(sdk.toString('utf8').includes('export { BdA as Anthropic };'),clientPath);
 uiFiles.push([clientPath,sdk.length,createHash('sha256').update(sdk).digest('hex')]);
-// The phone routes share the existing host's services. Verify the binding
-// contract and include the module in the offline update before activation.
-const phonePath='yw-phone-routes.mjs';
-assert.ok(script.includes('new URL("./'+phonePath+'", import.meta.url)'));
-const phone=await readFile(new URL(phonePath,root),'utf8');
-const phoneNames=script.match(/const phoneBindings=\{([^}]+)\};/)?.[1]?.split(', ');
-assert.ok(phoneNames?.length);
-assert.deepEqual(phoneNames,[...new Set(phoneNames)].sort());
-assert.ok(phone.includes('export function create(A, {'+phoneNames.join(', ')+'}) {'));
-assert.ok(phone.includes('export const inputs = '+JSON.stringify(phoneNames.join(' '))+';'));
-const calls=[...script.matchAll(/phoneHandler\("(\w+)"\)/g)].map(m=>m[1]);
-assert.equal(calls.length,16);
-assert.equal(new Set(calls).size,calls.length);
-for(const name of calls)assert.ok(phone.includes('    '+name+': '),name);
-const phoneBytes=Buffer.byteLength(phone);
-assert.ok(phoneBytes>0 && phoneBytes<=96*1024);
-uiFiles.push([phonePath,phoneBytes,createHash('sha256').update(phone).digest('hex')]);
+// These services share the host's owner, permission checks and storage.
+// Validate the complete binding and action lists before pinning either.
+for(const [path,group,count] of [
+  ['yw-phone-routes.mjs','phone',16],
+  ['yw-classic-routes.mjs','service',64],
+]){
+  assert.ok(script.includes('new URL("./'+path+'", import.meta.url)'),path);
+  assert.ok(!document.includes('src="./'+path+'"'),path);
+  const source=await readFile(new URL(path,root),'utf8');
+  const bindings=script.match(new RegExp('const '+group+'Bindings=\\{([^}]+)\\};'))?.[1]?.split(', ');
+  assert.ok(bindings?.length,path);
+  assert.deepEqual(bindings,[...new Set(bindings)].sort(),path);
+  assert.ok(source.includes('export function create(A, {'+bindings.join(', ')+'}) {'),path);
+  assert.ok(source.includes('export const inputs = '+JSON.stringify(bindings.join(' '))+';'),path);
+  const actions=[...script.matchAll(new RegExp(group+'Handler\\("(\\w+)"\\)','g'))].map(m=>m[1]);
+  assert.equal(actions.length,count,path);
+  assert.equal(new Set(actions).size,count,path);
+  assert.ok(script.includes('ywBindServices(module,A,'+group+'Bindings,"'+actions.join(' ')+'")'),path);
+  for(const action of actions)assert.ok(source.includes('    '+action+': '),action);
+  const bytes=Buffer.byteLength(source);
+  assert.ok(bytes>0 && bytes<=96*1024,path);
+  uiFiles.push([path,bytes,createHash('sha256').update(source).digest('hex')]);
+}
 // The desktop can start without the legacy React DOM client. Keep it
 // available for offline calls, account recovery and direct classic routes.
 const rendererPath='os/classic/renderer.mjs';

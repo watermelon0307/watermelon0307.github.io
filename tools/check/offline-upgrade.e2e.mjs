@@ -795,6 +795,12 @@ async function checkChat(expected) {
       })),classicFiles);
       assert.deepEqual(classicFiles,entryFiles);
       assert.deepEqual(loaded,entryFiles.map(()=>true));
+      // Resolve real local reads through the router, including a normal
+      // missing-id response. No new release may depend on the origin here.
+      const status=await page.evaluate(()=>Promise.all([
+        'angel/me','angel/clubs','pets','world','home/absent/house'
+      ].map(async path=>(await fetch('/api/'+path)).status)));
+      assert.deepEqual(status,[200,200,200,200,404]);
       pass('升級後離線載入角色、生活、個人頁、ANGEL.NET 房間及模型連線元件');
       const sheets=await auditCache(['/index.app.css','/index.classic.css']);
       assert.deepEqual(sheets.absent,[]);
@@ -1641,6 +1647,16 @@ try {
     assert.deepEqual((await shell(old,[drop])).missing,[]);
     await checkChat(old);
     pass('登入樣式無法更新時，舊版桌面與聊天仍可離線開啟');
+  }
+  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-classic-routes.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='yw-classic-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing classic services must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時經典版服務下載中斷，舊程式與聊天仍可離線開啟');
   }
   if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('const ENTRY_MODULE_FILES =')){
     await page.goto(base+'/check.html');

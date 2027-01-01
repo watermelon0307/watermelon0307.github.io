@@ -28,6 +28,7 @@ export const entryFiles = Object.freeze([
   'os/douyin-player.mjs',
   'os/models/anthropic.mjs',
   'yw-phone-routes.mjs',
+  'yw-classic-routes.mjs',
   'os/classic/renderer.mjs',
   'os/classic/shell.mjs'
 ]);

@@ -1,5 +1,5 @@
 /* 舊版社團（ANGEL.NET 1，#/feed/clubs）：成員只說模型真的寫出來的話（2026-12-17）
-   直接在 Node 內建的 SQLite 上跑 index.app.js 裡的社團函式（不是比對文案）：
+   直接在 Node 內建的 SQLite 上跑 index.app.js 與 yw-classic-routes.mjs 裡的社團函式（不是比對文案）：
    沒有模型時一句成員的話都不寫、照實回原因；補發不寫範本句；以前留下的範本句標「範例」。
    模型是測試自己編的假模型，不碰網路。 */
 'use strict';
@@ -13,7 +13,8 @@ module.exports = async function (t) {
   try { Sqlite = require('node:sqlite'); } catch (e) { Sqlite = null; }
   if (!Sqlite || !Sqlite.DatabaseSync) { t.section('舊版社團（這版 Node 沒有 node:sqlite，略過）'); t.ok(true, '略過'); return; }
 
-  const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+  const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8') + '\n' +
+    fs.readFileSync(path.join(t.root, 'yw-classic-routes.mjs'), 'utf8');
   const fn = (name) => {
     let at = src.indexOf('\nasync function ' + name + '(');
     if (at < 0) at = src.indexOf('\nfunction ' + name + '(');
