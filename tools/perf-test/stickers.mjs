@@ -209,7 +209,19 @@ export async function verifyStickers({p,mf,c,errs,seed}) {
   await frames(8);
   out.manager=await sample();
   console.log('manager',out.manager);
-  assert.equal(await mgr.locator('.sp-cell').count(),count);
+  const visible=await mgr.locator('.sp-cell').count();
+  if(before)assert.equal(visible,count);
+  else {
+    assert.ok(visible>0&&visible<=80);
+    const managerGrid=mgr.locator('[data-grid]');
+    await managerGrid.evaluate(el=>{el.scrollTop=el.scrollHeight});
+    const tail=mgr.locator('[data-position="'+(count-1)+'"]');
+    await tail.waitFor();
+    // The grid also sits inside a scrollable bottom sheet on short screens.
+    await tail.scrollIntoViewIfNeeded();
+    await mf.waitForFunction(n=>getComputedStyle(document.querySelector('.sp-grid [data-position="'+n+'"] i')).backgroundImage.includes('blob:'),count-1);
+    assert.ok(await mgr.locator('.sp-cell').count()<=80);
+  }
   if(!before)assert.ok(out.manager.shown<80);
   await mgr.locator('[data-q]').fill('色點479');
   await mgr.locator('[data-id="gif_479"]').click();

@@ -35,6 +35,28 @@ await withAngel(async page=>{
     }
     const small=await sample('sticker-lib?view=builtin'),big=await sample('sticker-lib')
     const flag=big.data.stickers.find(s=>s.id==='f0')
+    const key=big.data.revision
+    const readKnown=revision=>sample('sticker-lib?known='+encodeURIComponent(revision))
+    db.setSetting('test:unrelated',true)
+    await __yuwenLocal.flush()
+    const warm=await readKnown(key)
+    db.setSetting('stickers_off',['f14'])
+    const changed=await readKnown(key)
+    // Imported data can also be written below the application wrapper.
+    db.raw.db.run("UPDATE stickers_ai SET name='新名字' WHERE id='f14'")
+    const direct=await readKnown(changed.data.revision)
+    db.raw.db.run("CREATE TEMP TRIGGER touch_stickers AFTER INSERT ON settings WHEN NEW.key='test:with-trigger' BEGIN UPDATE stickers_ai SET name='觸發更新' WHERE id='f14'; END")
+    db.setSetting('test:with-trigger',true)
+    const triggered=await readKnown(direct.data.revision)
+    db.raw.db.run('DROP TRIGGER touch_stickers')
+    const prior=window.YWIdn
+    let denied
+    try {
+      window.YWIdn={isCurrent:()=>false}
+      const blocked=await readKnown(triggered.data.revision)
+      denied=[blocked.status,!!blocked.data.stickers,!!blocked.data.unchanged]
+    } finally {window.YWIdn=prior}
+    db.setSetting('stickers_off',[])
     const pair=await sample('sticker-cats/lib1',{name:'不能只改一半',cover:'f0'},'PUT')
     const unchanged=db.get("SELECT name FROM sticker_cats WHERE id='lib1'").name
     const ok=await sample('sticker-cats/lib1',{name:'新名稱',cover:'f1'},'PUT')
@@ -50,6 +72,9 @@ await withAngel(async page=>{
     const index=db.all('EXPLAIN QUERY PLAN SELECT id,url FROM stickers_ai WHERE cat_id=? ORDER BY created_at,id LIMIT 1','lib0').map(r=>r.detail)
     return {
       small:[small.count,small.size,small.data.stickers.length],full:[big.count,big.size,big.data.stickers.length],
+      known:[warm.status,warm.size,warm.count,warm.data.unchanged,!!warm.data.stickers,
+        !!key&&warm.data.revision===key,changed.data.revision!==key,changed.data.off?.includes('f14'),
+        direct.data.stickers?.find(s=>s.id==='f14')?.name,triggered.data.stickers?.find(s=>s.id==='f14')?.name,denied],
       samples:small.data.stickers.length<10?small.data.stickers:null,
       cats:big.data.cats,truth,flag,
       pair:[pair.status,unchanged,ok.status,ok.data.name,ok.data.cover,ok.count],
@@ -61,6 +86,8 @@ await withAngel(async page=>{
   const {cats,truth,flag,samples,brand,...summary}=result
   console.log(JSON.stringify(summary))
   assert.deepEqual(cats,truth)
+  assert.ok(summary.known[1]<100)
+  assert.deepEqual(summary.known.slice(2),[0,true,false,true,true,true,'新名字','觸發更新',[409,false,false]])
   assert.deepEqual(summary.pair.slice(0,5),[400,'分類1',200,'新名稱','f1'])
   assert.ok(summary.pair[5]<=5)
   assert.deepEqual(summary.move.slice(1),[498,498,404,498,'/uploads/demo429'])

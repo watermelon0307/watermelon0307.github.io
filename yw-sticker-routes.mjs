@@ -1,7 +1,23 @@
 // 這個模組只提供處理函式。每個已開啟的存檔各自綁定服務，
 // 載入模組本身不會讀取個資、寫入資料庫或呼叫模型。
-export const inputs = "Cb HiA JiA OiA TiA YiA Ze gY qh ywFreq ywHasStickerCat ywNI ywStkStill";
-export function create(A, {Cb, HiA, JiA, OiA, TiA, YiA, Ze, gY, qh, ywFreq, ywHasStickerCat, ywNI, ywStkStill}) {
+export const inputs = "Cb HiA JiA OiA TiA YiA Ze gY qh ywFreq ywHasStickerCat ywNI ywRoleRequest ywStkStill";
+export function create(A, {Cb, HiA, JiA, OiA, TiA, YiA, Ze, gY, qh, ywFreq, ywHasStickerCat, ywNI, ywRoleRequest, ywStkStill}) {
+
+// An opaque validator is local to this save and contains no account or
+// role IDs. Hold no copy of the stickers. Any untracked write or uncertain
+// connection state forces a fresh read, even when the row count is unchanged.
+function libraryRevision() {
+  const db=A.db, raw=db.raw;
+  if (!raw?.db || raw.opening || raw.inTx || db.txDepth ||
+      !globalThis.crypto?.randomUUID) return null;
+  const total=raw.recallCount?.();
+  if (!Number.isSafeInteger(total)) return null;
+  const old=raw.stickerRevision;
+  if (old?.db===raw.db && old.total===total && old.current()) return old.tag;
+  const tag=crypto.randomUUID();
+  raw.stickerRevision={tag,db:raw.db,total,current:ywRoleRequest(A,{})};
+  return tag;
+}
 
 function DvA(e, A, t = [], i = Number.POSITIVE_INFINITY) {
   const n = [], s = [], a = new Set(t.map((g) => g.toLowerCase())), r = e.split(/\r?\n/).map((g) => g.trim()).filter(Boolean);
@@ -311,7 +327,13 @@ function withBody(handle) {
 }
 
   return {
-    get_sticker_lib: c=>c.json(ywStkCat.lib(A)),
+    get_sticker_lib: (c,current)=>{
+      c.header('Cache-Control','private, no-store');
+      if (!current() || globalThis.YWIdn?.isCurrent?.()===false) return stopped(c);
+      const revision=libraryRevision();
+      return c.json(revision && c.req.query('known')===revision ? {unchanged:true,revision} :
+        {...ywStkCat.lib(A),revision});
+    },
     post_sticker_cats: withBody((c,E) => {
         try {
           return c.json(ywStkCat.create(A, E.name));

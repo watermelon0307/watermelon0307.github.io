@@ -4007,15 +4007,28 @@ class FIA {
     if (this.bookReads?.changes!==changes) this.bookReads={changes};
     return this.bookReads;
   }
-  bookWrite(sql,values) {
-    if (!values || !sql || sql.length>512) { this.bookReads=null; return; }
-    const safe=(sql==="INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value" &&
-        typeof values[0]==="string" && !/^(?:world\.studio)|\0/i.test(values[0])) ||
-      this.roomInsert(sql) ||
+  // Track a small allowlist of unrelated writes for both readers. Trigger
+  // writes are excluded from getRowsModified, so total_changes will still
+  // disagree if a trigger changed the stored catalog behind the reader.
+  noteSnapshotWrite(sql,values) {
+    if (!values || !sql || sql.length>512) {
+      this.bookReads=this.stickerRevision=null;
+      return;
+    }
+    const setting=sql==="INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value" &&
+        typeof values[0]==="string" && !values[0].includes("\0");
+    const chat=!setting && (this.roomInsert(sql) ||
       /^UPDATE\s+conversations\s+SET\s+last_(?:message|read)_at\s*=\s*\?(?:\s*,\s*last_read_at\s*=\s*\?)?\s+WHERE\s+id\s*=\s*\?\s*;?\s*$/i.test(sql.trim()) ||
-      /^UPDATE\s+messages\s+SET\s+(?:content|meta|kind)\s*=\s*\?(?:\s*,\s*(?:content|meta|kind)\s*=\s*\?)*\s+WHERE\s+id\s*=\s*\?\s*;?\s*$/i.test(sql.trim());
-    if (safe) this.bookReads.changes+=this.db.getRowsModified();
-    else this.bookReads=null;
+      /^UPDATE\s+messages\s+SET\s+(?:content|meta|kind)\s*=\s*\?(?:\s*,\s*(?:content|meta|kind)\s*=\s*\?)*\s+WHERE\s+id\s*=\s*\?\s*;?\s*$/i.test(sql.trim()));
+    const count=this.db.getRowsModified();
+    if (this.bookReads) {
+      if (chat || (setting && !/^world\.studio/i.test(values[0]))) this.bookReads.changes+=count;
+      else this.bookReads=null;
+    }
+    if (this.stickerRevision) {
+      if (chat || (setting && values[0]!=="stickers_off")) this.stickerRevision.total+=count;
+      else this.stickerRevision=null;
+    }
   }
   // Counts include trigger writes and statements that bypass dirty().
   // Compare only at a recall boundary, never per generated token. A failed
@@ -4126,8 +4139,8 @@ class FIA {
   sqlChanged = true;
   dirty(sql, deviceOnly=false, values=null) {
     ++this.readRevision;
-    if (this.bookReads && !deviceOnly) {
-      try { this.bookWrite(sql,values); } catch { this.bookReads=null; }
+    if ((this.bookReads || this.stickerRevision) && !deviceOnly) {
+      try { this.noteSnapshotWrite(sql,values); } catch { this.bookReads=this.stickerRevision=null; }
     }
     if (!deviceOnly) this.sqlChanged=true;
     if (this.directoryListeners?.size && !this.directoryPending &&
@@ -4272,9 +4285,11 @@ class FIA {
       if (ywActiveProjection?.engine===this.db) ywActiveProjection=null;
     }
     this.bookReads=null;
+    if (this.stickerRevision && this.stickerRevision.total!==this.recallCount()) this.stickerRevision=null;
     ywReleaseReads(this.db);
     const bytes = this.db.export();
     if (this.recallWatch) this.recallWatch.changes=0;
+    if (this.stickerRevision) this.stickerRevision.total=0;
     this.installSearch();
     return bytes;
   }
@@ -40590,7 +40605,7 @@ function ywStickerLibrary(A,open) {
 }
 function ywStickerServices(A) {
   const load=ywClassicLoader(new URL("./yw-sticker-routes.mjs", import.meta.url), module=>{
-    const stickerBindings={Cb, HiA, JiA, OiA, TiA, YiA, Ze, gY, qh, ywFreq, ywHasStickerCat, ywNI, ywStkStill};
+    const stickerBindings={Cb, HiA, JiA, OiA, TiA, YiA, Ze, gY, qh, ywFreq, ywHasStickerCat, ywNI, ywRoleRequest, ywStkStill};
     return ywBindServices(module,A,stickerBindings,"get_sticker_lib post_sticker_cats post_sticker_cats_order put_sticker_cats_id put_sticker_cats_id_changes delete_sticker_cats_id post_sticker_cats_id_assign post_stickers_move post_stickers_warm post_stickers_import put_stickers_id delete_stickers_id get_stickers_off put_stickers_id_off put_stickers_id_changes put_stickers_id_edit post_stickers_describe post_stickers_id_describe get_sticker_freq put_sticker_freq");
   });
   return ywDeferredRoute(A,"表情包",load,c=>ywRoleRequest(A,c.req.raw));

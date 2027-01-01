@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 export async function verifyStickerNames(page,chat,baseline){
+  if(process.env.STICKER_LARGE)
+    return (await import('./sticker-grid.mjs')).verifyStickerGrid(page,chat,Number(process.env.STICKER_LARGE));
   if(process.env.STICKER_CATEGORY==='1')
     return (await import('./sticker-category.mjs')).verifyCategory(page,chat);
   const dir=process.env.STICKER_SHOTS;

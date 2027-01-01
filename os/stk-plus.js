@@ -46,14 +46,24 @@
     // Keep the full logical list for search and category ordering. The host
     // owns its buttons so a scroll never updates the Main React component.
     var ranges=null, mounted=null, nextRange=0;
-    function windowItems(v,tab,q) {
-      if (v.items.length<=160 || !lib.mine.length || !window.IntersectionObserver || !startThumbs) {
+    function windowItems(v,tab,q,mine,tools) {
+      const before=tools || [], after=v.items, rows=mine || [];
+      const count=before.length+rows.length+after.length;
+      if (count<=160 || !lib.mine.length || !window.IntersectionObserver || !startThumbs) {
         ranges=null;
+        if (mine) v.items=before.concat(rows.map(cellOf),after);
         return v;
       }
       if (!ranges || ranges.tab!==tab || ranges.q!==q || ranges.library!==lib ||
-          ranges.stickers!==inst.state.stk || ranges.items.length!==v.items.length) {
-        ranges={rev:++nextRange,items:v.items,tab:tab,q:q,library:lib,stickers:inst.state.stk};
+          ranges.stickers!==inst.state.stk || ranges.count!==count) {
+        // A redraw of an open tray should not allocate a handler set for
+        // each of thousands of stickers. Create only what the window shows.
+        ranges={rev:++nextRange,count,tab,q,library:lib,stickers:inst.state.stk,
+          item(i) {
+            if (i<before.length) return before[i];
+            const index=i-before.length;
+            return index<rows.length ? cellOf(rows[index]) : after[index-rows.length];
+          }};
       }
       v.items=[];
       v.range=ranges.rev;
@@ -73,8 +83,7 @@
       if (!grid || !state || Number(host.dataset.stkRange)!==state.rev ||
           (mounted && mounted.host===host && mounted.state===state)) return;
       unmountGrid();
-      var items=state.items, cols=5, stride=72, pad=3, rowCount=Math.ceil(items.length/cols);
-      var cells=new Map(), start=-1, end=-1;
+      var cols=5, stride=72, rowCount=Math.ceil(state.count/cols);
       host.style.gridRow='span '+rowCount;
       var restore=host.dataset.drawnRange===String(state.rev);
       var top=restore ? grid.scrollTop : 0;
@@ -82,13 +91,10 @@
       host.replaceChildren();
       grid.scrollTop=top;
       function button(i) {
-        var item=items[i], node=document.createElement('button'), icon=document.createElement('i');
+        var item=state.item(i), node=document.createElement('button'), icon=document.createElement('i');
         node.type='button';
         node.className='stkc';
-        node.style.gridColumn=String(i%cols+1);
-        node.style.gridRow=String(Math.floor(i/cols)+1);
         node.setAttribute('aria-label',item.aria);
-        node.setAttribute('data-position',String(i));
         node.onclick=item.go;
         node.onpointerdown=item.down;
         node.onpointerup=node.onpointerleave=node.onpointercancel=item.up;
@@ -99,26 +105,44 @@
         node.appendChild(icon);
         return node;
       }
+      var stop=cellWindow(grid,host,state.count,cols,stride,button,false);
+      mounted={host:host,state:state,stop:function(){ stop(); clearTimeout(lpT); }};
+    }
+
+    // The send tray, manager and cover strip share one scrolling window.
+    // Native scrolling drives it. Only the newly visible buttons are added.
+    function cellWindow(grid,host,count,cols,stride,button,across) {
+      const cells=new Map(), pad=3;
+      let start=-1, end=-1, frame=0, resize, stopped=false;
       function draw(target) {
-        var y=grid.scrollTop, height=grid.clientHeight || 240;
-        var first=typeof target==='number' ? Math.floor(target/cols) : Math.floor(y/stride);
-        var lo=Math.max(0,first-pad)*cols;
-        var hi=Math.min(items.length,(first+Math.ceil(height/stride)+1+pad)*cols);
+        const y=across ? grid.scrollLeft : grid.scrollTop;
+        const span=(across ? grid.clientWidth : grid.clientHeight) || 320;
+        const row=typeof target==='number' ? Math.floor(target/cols) : Math.floor(y/stride);
+        const first=Math.min(Math.ceil(count/cols)-1,Math.max(0,row));
+        const lo=Math.max(0,first-pad)*cols;
+        const hi=Math.min(count,(first+Math.ceil(span/stride)+1+pad)*cols);
         if (lo===start && hi===end) return;
         start=lo; end=hi;
-        cells.forEach(function(node,i){
-          if (i<lo || i>=hi) {
-            if (node===document.activeElement) return;
-            node.remove();
-            cells.delete(i);
+        let next=null;
+        for (const [i,node] of cells) {
+          if (i>=lo && i<hi) continue;
+          if (node===document.activeElement) {
+            if (i>=hi) next=node;
+            continue;
           }
-        });
-        // Preserve DOM order and the existing pointer/focus target in the overlap.
-        var next=null;
-        for (var i=hi-1;i>=lo;i--) {
-          var node=cells.get(i);
+          node.remove();
+          cells.delete(i);
+        }
+        for (let i=hi-1;i>=lo;i--) {
+          let node=cells.get(i);
           if (!node) {
             node=button(i);
+            node.dataset.position=String(i);
+            if (across) node.style.gridColumn=String(i+1);
+            else {
+              node.style.gridColumn=String(i%cols+1);
+              node.style.gridRow=String(Math.floor(i/cols)+1);
+            }
             host.insertBefore(node,next);
             cells.set(i,node);
           }
@@ -126,28 +150,46 @@
         }
       }
       function key(e) {
-        if (!e.target.hasAttribute('data-position')) return;
-        var index=Number(e.target.getAttribute('data-position'));
+        const index=Number(e.target.dataset.position);
         if (!Number.isInteger(index) || e.altKey || e.ctrlKey || e.metaKey) return;
-        var dir={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols,Home:-index,End:items.length-1-index}[e.key];
+        const dir={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols,Home:-index,End:count-1-index}[e.key];
         if (dir==null) return;
         e.preventDefault();
         e.stopPropagation();
-        var pos=Math.min(items.length-1,Math.max(0,index+dir));
+        const pos=Math.min(count-1,Math.max(0,index+dir));
         if (pos<start || pos>=end) draw(pos);
-        var node=cells.get(pos);
+        const node=cells.get(pos);
         node.focus({preventScroll:true});
-        node.scrollIntoView({block:'nearest',behavior:'instant'});
+        node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
       }
-      grid.addEventListener('scroll',draw,{passive:true});
-      host.addEventListener('keydown',key);
-      mounted={host:host,state:state,stop:function(){
-        grid.removeEventListener('scroll',draw);
+      function queue() {
+        if (!frame && !stopped) frame=requestAnimationFrame(function () { frame=0; draw(); });
+      }
+      function suspend() {
+        stopped=true;
+        if (frame) cancelAnimationFrame(frame);
+        frame=0;
+        resize?.disconnect();
+        grid.removeEventListener('scroll',queue);
         host.removeEventListener('keydown',key);
-        clearTimeout(lpT);
+      }
+      function resume() {
+        stopped=false;
+        grid.addEventListener('scroll',queue,{passive:true});
+        host.addEventListener('keydown',key);
+        resize?.observe(grid);
+        draw();
+      }
+      if (window.ResizeObserver) resize=new ResizeObserver(queue);
+      // The tray already unmounts when hidden. A sheet can remain open.
+      let off;
+      if (host.classList.contains('sp-rack')) off=W.onVisibility(on=>on ? resume() : suspend());
+      else resume();
+      return function () {
+        off?.();
+        suspend();
         cells.clear();
-      }};
-      draw();
+      };
     }
 
     var startThumbs=null;
@@ -254,17 +296,19 @@
     // ---------- 表情包庫（後端 stickers_ai；共用的 character_id 是空的） ----------
     // mine：照最近用過排（「我的」分頁）；cats：分類（照玩家排的順序）；每一張有 catId（空的＝未分類）、characterId（空的＝所有角色共用）
     var lib = { mine: [], builtin: {}, off: {}, cats: [], loaded: false, limit: 0, hasCats: false }, loading = null, loadIssue = false;
-    function load(force) {
+    function load(force, compare) {
       if (loading && !force) return loading;
       var cid = anyChar();
       if (!cid || !W.isCurrentProfile()) return Promise.resolve(lib);
       var owner = W.draftOwner();
       var current = function () { return owner === W.draftOwner() && W.isCurrentProfile(); };
+      var known = compare && !loadIssue && lib.loaded && lib.revision;
       loadIssue = false;
       // 新的 /api/sticker-lib 一次拿全部（每個角色的都在）＋分類；舊後端沒有的話照舊只拿共用＋這個角色的，沒有分類
-      var request = W.api('/api/sticker-lib').then(function (d) {
+      var request = W.api('/api/sticker-lib' + (known ? '?known='+encodeURIComponent(known) : '')).then(function (d) {
+        if (known && d?.unchanged===true && d.revision===known) return null;
         if (!d || !Array.isArray(d.stickers)) throw new Error('invalid stickers');
-        return { all: d.stickers, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true, atomicEdit: d.atomicEdit === true, atomicCategory: d.atomicCategory === true };
+        return { all: d.stickers, revision:d.revision, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true, atomicEdit: d.atomicEdit === true, atomicCategory: d.atomicCategory === true };
       }).catch(function (error) {
         // A transport or module failure must not replace the last complete
         // catalog with a single character's list.
@@ -275,15 +319,16 @@
         ]).then(function (r) { var d = r[0] || {}; return { all: (d.shared || []).concat(d.own || []), off: r[1] || [], cats: [], limit: d.limit || 0, hasCats: false }; });
       }).then(function (r) {
         if (request !== loading) return loading || lib;  // 不讓較早的讀取蓋掉剛存好的名字
-        if (!current()) return lib;
+        if (!r || !current()) return lib;
         var mine = [], bi = {};
         r.all.forEach(function (s) { var m = BUILTIN.exec(s.url || ''); if (m) bi[m[1]] = s; else mine.push(s); });
         var off = {}; (r.off || []).forEach(function (id) { off[id] = 1; });
         var rec = lsGet('warmth.stk.mine.rec', []), rank = new Map(), groups = new Map();
         if (Array.isArray(rec)) rec.forEach(function (id, i) { if (!rank.has(id)) rank.set(id,i); });
-        var cats = r.cats.filter(function (c) { return c && c.id; }), lookup = new Map();
+        var cats = r.cats.filter(function (c) { return c && c.id; }), lookup = new Map(), byId = new Map();
         cats.forEach(function (c) { lookup.set(c.id, c); });
         mine.forEach(function (s,i) {
+          byId.set(s.id,s);
           s._k = i;
           if (s.catId && !lookup.has(s.catId)) s.catId = null;
           var key = s.catId || 'none';
@@ -296,7 +341,7 @@
         if (rank.size) mine.sort(function (a,b) {
           return (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9) || a._k - b._k;
         });
-        lib = { mine: mine, builtin: bi, off: off, cats: cats, lookup:lookup, groups:groups, loaded: true, limit: r.limit || 0, hasCats: r.hasCats, atomicEdit: r.atomicEdit, atomicCategory: r.atomicCategory };
+        lib = { mine: mine, builtin: bi, off: off, cats: cats, lookup:lookup, groups:groups, byId:byId, revision:r.revision, loaded: true, limit: r.limit || 0, hasCats: r.hasCats, atomicEdit: r.atomicEdit, atomicCategory: r.atomicCategory };
         bump();
         return lib;
       }).catch(function () {
@@ -397,6 +442,7 @@
     W.onVisibility(function (show) {
       active = show;
       if (!show && syncRead) { needSync = true; syncRead.abort(); }
+      if (show && lib.loaded && (mgr || inst.state.stkOn)) load(false,true);
       scheduleSync(1200);
     });
 
@@ -482,19 +528,19 @@
       v.tabs = base.slice(0, 3).concat(mid, base.slice(3));
       if (q) {
         var hit = lib.mine.filter(function (st) { return (st.name + ' ' + (st.meaning || '') + ' ' + catName(st.catId)).toLowerCase().indexOf(q) >= 0; });
-        if (hit.length) { v.items = hit.map(cellOf).concat(v.items); v.empty = false; }
+        if (hit.length) { v.empty = false; return windowItems(v,tab,q,hit); }
       } else if (tab === 'rec') {
         // 最近：自己上傳的和內建的混在一起，照傳出去的順序
         var seen = {}, L = [];
         lsGet(REC2, []).concat((s.stk && s.stk.rec || []).map(function (id) { return 'b:' + id; })).forEach(function (k) {
           if (seen[k] || L.length >= 40) return; seen[k] = 1;
-          if (k.indexOf('m:') === 0) { var st = lib.mine.find(function (x) { return x.id === k.slice(2); }); if (st) L.push(cellOf(st)); }
+          if (k.indexOf('m:') === 0) { var st = lib.byId?.get(k.slice(2)); if (st) L.push(cellOf(st)); }
           else if (k.indexOf('b:') === 0) { var c = builtinCell(k.slice(2)); if (c) L.push(c); }
         });
         v.items = L; v.empty = !L.length;
       } else if (tab === 'all') {
-        v.items = lib.mine.map(cellOf).concat(v.items);
-        v.empty = !v.items.length;
+        v.empty = !lib.mine.length && !v.items.length;
+        return windowItems(v,tab,q,lib.mine);
       } else if (tab === 'mine' || tab === 'unc' || /^cat:/.test(tab)) {
         var cid = tab === 'mine' ? '' : tab === 'unc' ? 'none' : tab.slice(4), c0 = cid && cid !== 'none' ? catOf(cid) : null;
         var list = cid ? inCat(cid) : lib.mine;
@@ -502,12 +548,13 @@
         if (c0) tools.push(tool('cset', GEAR, '「' + c0.name + '」的設定：改名、封面、給誰用、刪除', function () { catSheet(c0.id); }));
         tools.push(tool('tidy', TIDY, '整理我的表情包' + (cid ? '（' + catName(cid) + '）' : ''), function () { openMgr(cid || 'all'); }));
         if (loadIssue) tools.unshift(tool('retry', TIDY, '重新讀取表情包', function () { if (!loading) load(true); }));
-        v.items = tools.concat(list.map(cellOf));
+        v.items = [];
         v.empty = false;
         if (!list.length) {
           v.empty = true;
           v.emptyT = loadIssue ? '讀取失敗，點第一格重試。' : !lib.loaded ? '讀取中…' : c0 ? '「' + c0.name + '」還沒有表情包：點「＋」一次選很多張上傳到這裡，或到「整理」把表情包搬過來' : cid === 'none' ? '每一張都分好類了' : '還沒有自己的表情包：點「＋」一次選很多張上傳（GIF、PNG、WebP、JPG 都可以），會一直留在這台裝置，角色也會拿來用';
         }
+        return windowItems(v,tab,q,list,tools);
       }
       return windowItems(v,tab,q);
     };
@@ -748,6 +795,9 @@
     function close(el, then) {
       if (!el || el.__closing) return;
       el.__closing = true;
+      el.stopCells?.();
+      el.stopCells=null;
+      if (el.filterTimer) clearTimeout(el.filterTimer);
       el.classList.remove('xp-in'); el.classList.add('xp-out');
       setTimeout(function () { el.remove(); if (then) then(); }, REDUCE ? 10 : 300);
     }
@@ -770,13 +820,49 @@
       };
     }
 
+    // A single spacer keeps native scroll position and the correct extent.
+    // The manager and cover strip use event delegation on the parent sheet.
+    function sheetCells(el,grid,count,html,empty,label,across,reset) {
+      const offset=reset ? 0 : across ? grid.scrollLeft : grid.scrollTop;
+      el.stopCells?.();
+      el.stopCells=null;
+      if (count<=160) {
+        grid.innerHTML=count ? Array.from({length:count},(_,i)=>html(i)).join('') : empty;
+        if (across) grid.scrollLeft=offset;
+        else grid.scrollTop=offset;
+        return;
+      }
+      const cols=across ? 1 : 4;
+      const host=document.createElement('div'), template=document.createElement('template');
+      host.className='sp-rack';
+      host.setAttribute('role','group');
+      host.setAttribute('aria-label',label+'，可用方向鍵移動');
+      // Row height follows text scaling. The icon and padding use 76px.
+      const stride=across ? 64 : Math.ceil(84+1.35*(parseFloat(getComputedStyle(grid).fontSize)||11));
+      if (across) {
+        host.style.width=(stride*count-8)+'px';
+        host.style.gridAutoColumns=(stride-8)+'px';
+      } else {
+        host.style.height=(Math.ceil(count/cols)*stride-8)+'px';
+        host.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
+        host.style.gridAutoRows=(stride-8)+'px';
+      }
+      grid.replaceChildren(host);
+      if (across) grid.scrollLeft=offset;
+      else grid.scrollTop=offset;
+      el.stopCells=cellWindow(grid,host,count,cols,stride,function(i){
+        template.innerHTML=html(i);
+        return template.content.firstElementChild;
+      },across);
+    }
+
     // ---------- 整理我的表情包 ----------
     // mgrCat：看哪個分類（'all' 全部、'none' 未分類、或分類 id）；pickOn：多選模式（選好命名或搬到別的分類）
     var mgr = null, mgrQ = '', mgrCat = 'all', pickOn = false, picked = {};
     function openMgr(cat) {
       if (typeof cat === 'string') mgrCat = cat; else if (!mgr) mgrCat = 'all';
       if (mgr) { paintMgr(); return; }
-      pickOn = false; picked = {};
+      pickOn = false; picked = {}; mgrQ = '';
       inst.setState({ stkOn: false });
       mgr = overlay('xp-sheet sp-mgr', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<div class="sp-hd"><h3>我的表情包</h3><button type="button" class="sp-x" data-x="close" aria-label="關閉">完成</button></div>' +
@@ -813,7 +899,7 @@
         }
         if (x === 'freq') { setFreq(b.getAttribute('data-v')); return; }
         if (x === 'keep') { askKeep(); return; }
-        var id = b.getAttribute('data-id'), st = lib.mine.find(function (s) { return s.id === id; });
+        var id = b.getAttribute('data-id'), st = lib.byId?.get(id);
         if (st && pickOn) {
           if (picked[id]) delete picked[id]; else picked[id] = 1;
           // 勾選時保留原按鈕、焦點、捲動位置和縮圖，不重建整份圖片清單。
@@ -824,8 +910,13 @@
         }
         if (st) editSheet(st);
       });
-      mgr.querySelector('[data-q]').addEventListener('input', function (e) { mgrQ = String(e.target.value || '').trim().toLowerCase(); paintMgr(); });
-      load(true);
+      mgr.querySelector('[data-q]').addEventListener('input', function (e) {
+        mgrQ = String(e.target.value || '').trim().toLowerCase();
+        clearTimeout(mgr.filterTimer);
+        if (lib.mine.length>160) mgr.filterTimer=setTimeout(paintMgr,65);
+        else paintMgr();
+      });
+      load(false,true);
       paintMgr();
       keepNote();
       W.api('/api/sticker-freq').then(function (r) { paintFreq(r && r.freq); }, function () { paintFreq('normal'); });
@@ -843,7 +934,8 @@
     function mgrList() {
       if (mgrCat !== 'all' && mgrCat !== 'none' && !catOf(mgrCat)) mgrCat = 'all';
       var base = mgrCat === 'all' ? lib.mine : inCat(mgrCat);
-      return base.filter(function (s) { return !mgrQ || (s.name + ' ' + (s.meaning || '')).toLowerCase().indexOf(mgrQ) >= 0; });
+      if (!mgrQ) return base;
+      return base.filter(function (s) { return (s.name + ' ' + (s.meaning || '')).toLowerCase().indexOf(mgrQ) >= 0; });
     }
     function chip(v, label, n, src, on) {
       return '<button type="button" role="tab" class="sp-chip' + (src ? ' sp-chip-ic' : '') + '" data-x="mcat" data-v="' + esc(v) + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label + '（' + n + ' 張）') + '">' +
@@ -851,6 +943,7 @@
     }
     function paintMgr() {
       if (!mgr) return;
+      clearTimeout(mgr.filterTimer);
       if (lib.mine.length || lib.cats.length) watchThumbs();
       mgr.querySelector('[data-x="retry"]').hidden = !loadIssue;
       var L = mgrList(), c0 = catOf(mgrCat);
@@ -868,11 +961,16 @@
       cb.innerHTML = '<span>' + esc((mgrCat === 'all' ? '全部的表情包' : catName(mgrCat)) + ' · ' + L.length + ' 張' + (c0 ? whoLabel(c0.id) : '')) + '</span>' +
         (c0 ? '<button type="button" class="sp-link" data-x="cset">設定這包</button>' : '') +
         (lib.hasCats && lib.mine.length ? '<button type="button" class="sp-link" data-x="pick" aria-pressed="' + pickOn + '">' + (pickOn ? '取消選取' : '選取多張') + '</button>' : '');
-      mgr.querySelector('[data-grid]').innerHTML = L.length ? L.map(function (s) {
+      const grid=mgr.querySelector('[data-grid]');
+      const reset=mgr.lastCategory!==mgrCat || mgr.lastSearch!==mgrQ;
+      mgr.lastCategory=mgrCat;
+      mgr.lastSearch=mgrQ;
+      sheetCells(mgr,grid,L.length,function (i) {
+        var s=L[i];
         var sel = pickOn && picked[s.id];
         return '<button type="button" class="sp-cell' + (lib.off[s.id] ? ' sp-off' : '') + (pickOn ? ' sp-pickable' : '') + (sel ? ' sp-picked' : '') + '" data-id="' + esc(s.id) + '"' + (pickOn ? ' aria-pressed="' + (sel ? 'true' : 'false') + '"' : '') + ' aria-label="' + esc(s.name + (s.meaning ? '，' + s.meaning : '') + (lib.off[s.id] ? '，角色不用' : '') + (mgrCat === 'all' && s.catId ? '，分類：' + catName(s.catId) : '')) + '">' +
           thumb(s.url) + '<b>' + esc(s.name) + '</b></button>';
-      }).join('') : '<p class="sp-empty">' + (mgrQ ? '找不到符合的表情包' : c0 ? '這個分類還沒有表情包：按「＋ 上傳到這包」，或在別的分類「選取多張」搬過來' : mgrCat === 'none' ? '每一張都分好類了' : '還沒有表情包，按「＋ 上傳」一次選很多張（GIF、PNG、WebP、JPG 都可以）') + '</p>';
+      },'<p class="sp-empty">' + (mgrQ ? '找不到符合的表情包' : c0 ? '這個分類還沒有表情包：按「＋ 上傳到這包」，或在別的分類「選取多張」搬過來' : mgrCat === 'none' ? '每一張都分好類了' : '還沒有表情包，按「＋ 上傳」一次選很多張（GIF、PNG、WebP、JPG 都可以）') + '</p>', '表情包，共 '+L.length+' 張',false,reset);
       var sb = mgr.querySelector('[data-selbar]'), n = Object.keys(picked).length;
       sb.hidden = !pickOn;
       mgr.querySelector('[data-seln]').textContent = '已選 ' + n + ' 張';
@@ -1091,20 +1189,25 @@
       var c = catOf(id);
       if (!c || catSheetEl) return;
       var L = inCat(id), who = catWho(id), nOff = L.filter(function (s) { return lib.off[s.id]; }).length, cover = c.cover || '';
-      var cov = function () {
-        return '<button type="button" class="sp-cv" data-x="cov" data-v="" aria-pressed="' + (!cover ? 'true' : 'false') + '" aria-label="封面用第一張（預設）"><span>第一張</span></button>' +
-          L.map(function (s) { return '<button type="button" class="sp-cv" data-x="cov" data-v="' + esc(s.id) + '" aria-pressed="' + (cover === s.id ? 'true' : 'false') + '" aria-label="' + esc('用「' + s.name + '」當封面') + '">' + thumb(s.url) + '</button>'; }).join('');
-      };
+      function coverButton(i) {
+        if (i===0) return '<button type="button" class="sp-cv" data-x="cov" data-v="" aria-pressed="' + (!cover ? 'true' : 'false') + '" aria-label="封面用第一張（預設）"><span>第一張</span></button>';
+        const s=L[i-1];
+        return '<button type="button" class="sp-cv" data-x="cov" data-v="' + esc(s.id) + '" aria-pressed="' + (cover === s.id ? 'true' : 'false') + '" aria-label="' + esc('用「' + s.name + '」當封面') + '">' + thumb(s.url) + '</button>';
+      }
       var el = catSheetEl = overlay('xp-sheet sp-cset', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<div class="sp-hd"><h3>分類設定</h3><button type="button" class="sp-x" data-x="close">取消</button></div>' +
         '<label class="xp-field"><span class="sp-lb">名字</span><input data-n maxlength="12" value="' + esc(c.name) + '" autocomplete="off"></label>' +
-        '<div class="sp-lb sp-gap">封面（面板分頁上的小圖）</div><div class="sp-covs" data-covs>' + (L.length ? cov() : '<p class="sp-empty">還沒有表情包，上傳後第一張就是封面</p>') + '</div>' +
+        '<div class="sp-lb sp-gap">封面（面板分頁上的小圖）</div><div class="sp-covs" data-covs>' + (L.length ? '' : '<p class="sp-empty">還沒有表情包，上傳後第一張就是封面</p>') + '</div>' +
         '<label class="xp-field"><span class="sp-lb">給誰用（整包一起改）</span><span class="sp-selwrap"><select data-who aria-label="這包表情包給誰用"><option value="">所有角色共用</option>' + (who === 'mix' ? '<option value="mix" selected>現在每張不一樣（不改）</option>' : '') + '</select></span></label>' +
         '<label class="sp-sw"><span><b>角色也會用這包</b><small>' + (nOff && nOff < L.length ? '現在有 ' + nOff + ' 張角色不用；' : '') + '關掉的話整包只有你自己傳</small></span><input type="checkbox" role="switch" data-on' + (nOff < L.length || !L.length ? ' checked' : '') + '></label>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="left" aria-label="往前排">← 往前</button><button type="button" class="xp-b2" data-x="right" aria-label="往後排">往後 →</button></div>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="up">＋ 上傳到這包</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除分類</button></div>' +
         '<div class="xp-row"><button type="button" class="xp-go" data-x="save">儲存</button></div></div>', '分類設定：' + c.name);
       var sel = el.querySelector('[data-who]'), nIn = el.querySelector('[data-n]'), sw = el.querySelector('[data-on]');
+      if (L.length) {
+        watchThumbs();
+        sheetCells(el,el.querySelector('[data-covs]'),L.length+1,coverButton,'','選擇分類封面',true,true);
+      }
       var owner = W.draftOwner(), atomic = lib.atomicCategory, saving = false;
       var prior = L.map(function (s) { return {id:s.id, characterId:s.characterId || null, off:!!lib.off[s.id]}; });
       var roleEdited = false, offEdited = false, pendingRole;
@@ -1305,7 +1408,9 @@
         '.sp-sub{margin:0 2px;text-align:center;font-size:13px;color:#C9D6F5;font-variant-numeric:tabular-nums}.sp-fail{margin:8px 2px 0;font-size:12px;line-height:18px;color:#FFB3C1}' +
         '.sp-hd{display:flex;align-items:center;gap:8px}.sp-hd h3{flex:1;text-align:left!important;margin:0!important}.sp-x{height:36px;padding:0 14px;border:0;border-radius:18px;font-weight:800;font-size:13.5px;background:rgba(255,255,255,.1)}' +
         '.sp-cnt{margin:6px 2px 0;font-size:12.5px;color:#A9B6D6}.sp-acts{margin-top:10px}' +
-        '.sp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;padding:2px}' +
+        '.sp-mgr .xp-panel{display:flex;flex-direction:column;overscroll-behavior-y:contain}.sp-mgr .xp-panel>*{flex:none;min-width:0}.sp-mgr .xp-panel>.sp-grid{flex-shrink:1;min-height:196px}' +
+        '.sp-rack{grid-column:1/-1;display:grid;flex:none;align-content:start;justify-content:start;gap:8px;overflow-anchor:none}.sp-grid,.sp-covs{overflow-anchor:none}.sp-grid{font-size:11px}.sp-rack .sp-cell{min-width:0}.sp-rack .sp-cell b{line-height:1.35}' +
+        '.sp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;max-height:46vh;overflow-y:auto;overscroll-behavior-y:auto;padding:2px}' +
         '.sp-cell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border:0;border-radius:16px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:transform .15s}' +
         '.sp-cell:active{transform:scale(.94)}.sp-cell i{display:block;width:58px;height:58px;background:center/contain no-repeat}.sp-cell b{max-width:100%;font-size:11px;font-weight:700;color:#D8E2FA;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}' +
         '.sp-cell.sp-off{opacity:.45}.sp-cell.sp-off b::after{content:" ・自用"}.sp-empty{grid-column:1/-1;margin:18px 0;text-align:center;font-size:13px;color:#A9B6D6}' +
