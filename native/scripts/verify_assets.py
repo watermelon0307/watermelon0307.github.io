@@ -1,5 +1,6 @@
 """Check the web resources inside an APK, AAB or IPA before releasing it."""
 import argparse
+import base64
 import gzip
 import hashlib
 import json
@@ -38,6 +39,7 @@ SYNC_SCRIPTS = (
     ('os/mcp-vault.js', True), ('yw-cloud-save.js', True),
 )
 STORE_HEADER = b'window.__YW_STORE_BUILD__ = true;\n'
+RECALL_SCRIPTS = ('yw-mind.js', 'yw-memfile.js', 'yw-chapters.js')
 
 
 class Entry(HTMLParser):
@@ -52,6 +54,9 @@ class Entry(HTMLParser):
         self.launch = False
         self.await_install = False
         self.installer = False
+        self.recall_loader = False
+        self.recall = []
+        self.recall_body = False
         self.body = None
         self.script_count = 0
 
@@ -68,7 +73,11 @@ class Entry(HTMLParser):
         elif tag == 'script' and self.body is not None:
             body = ''.join(self.body)
             self.body = None
-            if self.await_install:
+            if self.recall_body:
+                self.recall_body = False
+                if body:
+                    raise ValueError('記憶腳本標籤內不可有文字')
+            elif self.await_install:
                 if not self.installer or body.strip() != 'installWarmthTags()':
                     raise ValueError('入口應用群組未啟動')
                 self.await_install = False
@@ -78,15 +87,41 @@ class Entry(HTMLParser):
                     raise ValueError('入口身分隔離程式與 yw-idn.js 不一致')
             elif 'const installWarmthTags =' in body and 'document.write(markup.join(""))' in body:
                 self.installer = True
+                self.recall_loader = ('node.dataset.recall' in body and 'node.getAttribute("integrity")' in body)
 
     def close(self):
         super().close()
         if self.await_install or self.launch or self.body is not None:
             raise ValueError('入口腳本或應用群組不完整')
+        if self.recall_loader and (tuple(self.recall) != RECALL_SCRIPTS
+                or tuple(name for name, _, _ in self.scripts if name in RECALL_SCRIPTS) != RECALL_SCRIPTS):
+            raise ValueError('記憶腳本缺漏、重複或載入順序不同')
         if self.inline_account != self.installer:
             raise ValueError('身分或載入順序與入口版本不同')
 
+    def check_recall(self, tag, attrs):
+        # Match the narrow exception in installWarmthTags. Check the actual
+        # script bytes too. A matching archive with a stale pin won't run.
+        name = attrs.get('data-recall')
+        if (not self.recall_loader or tag != 'script' or name not in RECALL_SCRIPTS
+                or set(attrs) != {'src', 'defer', 'integrity', 'data-recall'}):
+            raise ValueError('入口記憶腳本的載入方式不正確')
+        path = self.web / name
+        if not path.is_file():
+            raise ValueError('入口缺少記憶腳本 ' + name)
+        with path.open('rb') as stream:
+            checksum = digest(stream)
+        sri = 'sha256-' + base64.b64encode(bytes.fromhex(checksum)).decode('ascii')
+        src = './' + name
+        if attrs['src'] not in (src, src + '?v=' + checksum[:20]) or attrs['integrity'] != sri:
+            raise ValueError('入口記憶腳本的檔名、版本或完整性不符 ' + name)
+        self.recall.append(name)
+        self.body = []
+        self.recall_body = True
+
     def handle_starttag(self, tag, attrs):
+        if self.launch and len(attrs) != len(dict(attrs)):
+            raise ValueError('入口資源有重複屬性')
         attrs = dict(attrs)
         # A launch group is inert until the immediately following parser
         # script installs it. Never count an arbitrary template as running.
@@ -123,6 +158,9 @@ class Entry(HTMLParser):
             return
         if self.launch:
             allowed = {'src', 'href', 'defer', 'type', 'rel', 'crossorigin', 'data-native-adapter', 'name', 'content'}
+            if 'data-recall' in attrs or 'integrity' in attrs:
+                self.check_recall(tag, attrs)
+                allowed.update(('integrity', 'data-recall'))
             if (set(attrs) - allowed or not re.fullmatch(r'\./(?:[\w-]+/)*[\w.-]+\.(?:m?js|css)(?:\?v=[\w.-]+)?', url or '')
                     or (tag == 'link' and attrs.get('rel') != 'stylesheet')):
                 raise ValueError('啟動程式無法載入入口資源 ' + str(url))

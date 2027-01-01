@@ -1,5 +1,7 @@
 """Run with python3 native/scripts/test_verify_assets.py. Only synthetic archives."""
+import base64
 import gzip
+import hashlib
 import shutil
 import tempfile
 import unittest
@@ -56,6 +58,7 @@ class VerifyAssets(unittest.TestCase):
         startup = entry_assets(web)
         for asset in ('yw-idn.js', 'yw-lock.js', 'index.app.js', 'yw-cloud-save.js', 'os/mcp-vault.js'):
             self.assertIn(asset, startup)
+        self.assertTrue({'yw-mind.js', 'yw-memfile.js', 'yw-chapters.js'} <= startup)
         self.assertFalse([name for name in startup if not (web / name).is_file()])
 
     def use_inline_entry(self):
@@ -68,6 +71,59 @@ class VerifyAssets(unittest.TestCase):
         self.replace_entry(b'<script defer src="./yw-cloud-save.js"></script>',
                            b'<script defer src="./yw-cloud-save.js"></script>'
                            b'</template><script>installWarmthTags()</script>')
+
+    def use_recall_entry(self):
+        self.use_inline_entry()
+        self.replace_entry(b'document.write(markup.join(""))',
+                           b'(node.dataset.recall, node.getAttribute("integrity"), document.write(markup.join("")))')
+        tags = []
+        for name in ('yw-mind.js', 'yw-memfile.js', 'yw-chapters.js'):
+            data = ('// ' + name).encode()
+            (self.web / name).write_bytes(data)
+            self.contents[name] = data
+            digest = hashlib.sha256(data).digest()
+            sri = base64.b64encode(digest).decode()
+            version = '?v=' + digest.hex()[:20] if name == 'yw-mind.js' else ''
+            tags.append((f'<script defer src="./{name}{version}" integrity="sha256-{sri}" '
+                         f'data-recall="{name}"></script>').encode())
+        self.replace_entry(b'</template>', b''.join(tags) + b'</template>')
+        return tags
+
+    def test_pinned_recall_archives(self):
+        self.use_recall_entry()
+        for suffix in PREFIX:
+            with self.subTest(suffix=suffix):
+                self.assertEqual(verify(self.bundle(suffix), self.web), (len(self.contents), 3))
+        name = 'yw-mind.js'
+        self.contents[name] = self.contents[name].replace(b'mind', b'bind')
+        (self.web / name).write_bytes(self.contents[name])
+        with self.assertRaisesRegex(ValueError, '完整性'):
+            verify(self.bundle(), self.web)
+
+    def test_recall_tags_must_be_complete_and_loadable(self):
+        mind, memfile, chapters = self.use_recall_entry()
+        source = self.contents['index.html']
+        for before, after in [
+            (mind, b''), (mind, mind + mind), (memfile + chapters, chapters + memfile),
+            (mind, mind.replace(b'?v=', b'?v=1')),
+            (mind, mind.replace(b'integrity=', b'wrong=')),
+            (mind, mind.replace(b'data-recall=', b'other=')),
+            (mind, mind.replace(b'sha256-', b'sha384-')),
+            (mind, mind.replace(b'defer ', b'')),
+            (mind, mind.replace(b'defer ', b'defer async ')),
+            (mind, mind.replace(b'defer ', b'defer src="./old.js" ')),
+            (mind, mind.replace(b'></script>', b'>inert</script>')),
+            (mind, mind.replace(b'yw-mind.js', b'yw-cloud-save.js')),
+            (mind, mind.replace(b'./yw-mind.js', b'./yw-memfile.js')),
+            (mind, b'<script defer src="./yw-mind.js"></script>'),
+            (mind, mind + b'<script defer src="./yw-mind.js"></script>'),
+            (b'node.dataset.recall', b'node.dataset.other'),
+        ]:
+            with self.subTest(change=after):
+                self.contents['index.html'] = source
+                self.replace_entry(before, after)
+                with self.assertRaises(ValueError):
+                    verify(self.bundle(), self.web)
 
     def test_inline_launcher_archives(self):
         self.use_inline_entry()

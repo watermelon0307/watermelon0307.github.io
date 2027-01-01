@@ -27,7 +27,7 @@ const base='http://127.0.0.1:'+server.address().port
 const browser=await ({chromium,webkit})[browserName].launch({headless:true})
 const intro=JSON.parse(readFileSync('os/first-chat.json','utf8'))
 async function boot(width=390,height=844,locale='zh-Hant',direct=false,reduce=false,dark=false){
-  const ctx=await browser.newContext({viewport:{width,height},locale,hasTouch:width<1000,serviceWorkers:'block',colorScheme:dark?'dark':'light',reducedMotion:reduce?'reduce':'no-preference'})
+  const ctx=await browser.newContext({viewport:{width,height},locale,hasTouch:width<1000||process.env.FIRST_TOUCH==='1',serviceWorkers:'block',colorScheme:dark?'dark':'light',reducedMotion:reduce?'reduce':'no-preference'})
   const errors=[],requests=[]
   await ctx.route('**/*',r=>{const u=r.request().url();if(!u.startsWith(base+'/'))return r.abort();return r.continue()})
   const p=await ctx.newPage()
@@ -178,7 +178,7 @@ async function turn(f,ui,i,slow=false){
     })
     detector.observe(document.getElementById('msglist'),{childList:true,subtree:true})
   },!slow)
-  if(process.env.FIRST_TOUCH==='1'){
+  if(process.env.FIRST_TOUCH==='1'||process.env.FIRST_MOUSE==='1'){
     // On small screens scroll-to-control, keyboard focus and the next
     // physical tap must all agree on where the send button is.
     const send=f.locator('.cr-send')
@@ -196,7 +196,8 @@ async function turn(f,ui,i,slow=false){
       return hittable()
     },i)
     assert.ok(stable,'send button covered at turn '+(i+1))
-    await send.tap()
+    if(process.env.FIRST_TOUCH==='1')await send.tap()
+    else await send.click()
   }else{
     // Synchronous repeats and an attempted DOM edit must never alter the script.
     await f.evaluate(()=>{
@@ -518,7 +519,18 @@ async function motion(){
           const r=btn.getBoundingClientRect()
           return (!r.width&&!r.height)||(r.height>=43.99&&r.width>=43.99&&r.left>=-1&&r.right<=innerWidth+1)
         })
-      },expectBottom)
+      },expectBottom).catch(async error=>{
+        console.warn('CLIPPED',label,await f.evaluate(()=>{
+          const x=document.getElementById('draft'),l=document.getElementById('msglist')
+          return {
+            frame:[innerWidth,innerHeight],
+            draft:[x.scrollHeight,x.clientHeight,x.clientWidth,x.style.height],
+            list:[l.scrollHeight,l.clientHeight,l.scrollTop, l.scrollHeight-l.clientHeight-l.scrollTop],
+            footer:document.documentElement.style.getPropertyValue('--fc-bar')
+          }
+        }))
+        throw error
+      })
       await layout(f,label)
       await shot(p,label)
     }
@@ -526,6 +538,19 @@ async function motion(){
     await p.setViewportSize({width:320,height:588})
     await f.waitForFunction(()=>innerWidth<=320)
     await fit('portrait')
+    // WebKit can report a temporary bottom in between width and height
+    // changes. Alternate phone, tablet and split-view widths repeatedly.
+    for(let i=0;i<18;i++) {
+      const width=[568,320,734,360,598,615][i%6]
+      const height=width>=560?320:568
+      await p.setViewportSize({width,height})
+      await f.waitForFunction(w=>innerWidth===w,width)
+      await f.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))
+      await fit('turn'+i)
+    }
+    await p.setViewportSize({width:320,height:588})
+    await f.waitForFunction(()=>innerWidth<=320)
+    await fit('portrait2')
     // Enlarge just the reading surfaces and the preset. Keep a real
     // narrow shell and a real text area, including the browser's wrap.
     const large=await f.addStyleTag({content:

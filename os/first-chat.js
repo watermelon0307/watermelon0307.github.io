@@ -162,17 +162,25 @@
     function scroll() {
       const list = room('msglist');
       if (!list) return;
+      const width = list.clientWidth, height = list.clientHeight;
+      if (!width || !height) return;
       const top = list.scrollTop;
-      // A queued scroll event can report our earlier position after a
-      // line wrap, a font change or a rotation. Only upward travel unpins.
-      if (list.scrollHeight - top - list.clientHeight < 36) pin = true;
+      // On rotation WebKit can clamp scrollTop to a temporary end before
+      // the lines wrap again. A smaller offset at a new width is not an
+      // upward swipe. A reader who already left the bottom stays unpinned.
+      const reflow = alignedWidth && width !== alignedWidth;
+      if (reflow) {
+        if (pin) follow();
+      } else if (list.scrollHeight - top - height < 36) pin = true;
       else if (top < alignedAt - .5) pin = false;
       else if (pin) follow();
+      alignedWidth = width;
       alignedAt = top;
     }
-    let alignedAt = 0;
+    let alignedAt = 0, alignedWidth = 0;
     function align(list) {
       if (!pin || dead || exiting || document.hidden || !list) return;
+      alignedWidth = list.clientWidth;
       const end = list.scrollHeight - list.clientHeight;
       if (end - list.scrollTop > .5) list.scrollTop = end;
       alignedAt = list.scrollTop;
