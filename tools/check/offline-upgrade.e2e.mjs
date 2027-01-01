@@ -23,6 +23,8 @@ const oldFixture=await (async()=>{
   const files=[];
   if(process.env.OFFLINE_ROLES==='1')files.push('yw-angel.js');
   if(process.env.OFFLINE_PHONE_CLOCKS==='1')files.push(phoneModule);
+  const museum=new Set(['os/memory.js','os/memory-tidy.js','os/memory.css']);
+  if(process.env.OFFLINE_MEMORY_REVIEW==='1'&&!process.env.OFFLINE_MEMORY_COLD)files.push(...museum);
   if(phoneReuse)assert.ok(files.includes(phoneModule));
   const overrides=new Map();
   if(!files.length)return overrides;
@@ -43,7 +45,17 @@ const oldFixture=await (async()=>{
     if(!same)continue;
     const script=Buffer.concat([body,Buffer.from('\n/* previous release */\n')]);
     const edited=worker.replace(pin(body),pin(script));
-    if(worker.includes('const ENTRY_MODULE_FILES ='))assert.notEqual(edited,worker,'missing pin for '+file);
+    if(museum.has(file)){
+      // Give an identical previous asset a different, valid identity.
+      // Otherwise verified reuse would prevent the intended outage.
+      const page='os/Memory.html';
+      const html=(overrides.get(page)||await readFile(resolve(previous,page))).toString();
+      const tag=data=>file.slice(3)+'?v='+JSON.parse(pin(data))[2].slice(0,20);
+      if(html.includes(tag(body))){
+        assert.notEqual(edited,worker,'missing old pin for '+file);
+        overrides.set(page,Buffer.from(html.replace(tag(body),tag(script))));
+      }
+    } else if(worker.includes('const ENTRY_MODULE_FILES ='))assert.notEqual(edited,worker,'missing pin for '+file);
     worker=edited;
     overrides.set(file,script);
   }
@@ -52,8 +64,10 @@ const oldFixture=await (async()=>{
 })();
 const packChecks=process.env.OFFLINE_CATALOG==='1';
 const adapterChecks=process.env.OFFLINE_ADAPTERS==='1';
-const classicFiles=process.env.OFFLINE_CLASSIC==='1' ?
-  JSON.parse(current.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]).map(([path])=>path) : [];
+const classicEntries=process.env.OFFLINE_CLASSIC==='1' ?
+  JSON.parse(current.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]) : [];
+const classicFiles=classicEntries.map(([path])=>path);
+const archivePin=classicEntries.find(([path])=>path==='yw-memory-routes.mjs');
 const art=process.env.OFFLINE_APPLE==='1';
 const styleFiles=JSON.parse(current.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]).map(([path])=>path);
 const styleUsed=art && (await readFile(resolve(previous,'sw.js'),'utf8')).includes('const APPLE_FILES =');
@@ -1677,7 +1691,7 @@ try {
     await checkChat(old);
     pass('更新時編輯工具下載中斷，仍能使用原本的程式和聊天');
   }
-  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-memory-routes.mjs"')){
+  if(archivePin && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(archivePin))){
     await page.goto(base+'/check.html');
     drop='yw-memory-routes.mjs';
     assert.ok(classicFiles.includes(drop));

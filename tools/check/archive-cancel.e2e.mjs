@@ -16,7 +16,10 @@ await withAngel(async page=>{
     window.responses=[];
     window.fetch=async function(path,opts){
       const r=await read.call(this,path,opts);
-      if(String(path).endsWith('/memories/tidy'))responses.push(r.status);
+      if(String(path).endsWith('/memories/tidy')){
+        responses.push(r.status);
+        if(r.ok)window.proposal=await r.clone().json();
+      }
       return r;
     };
     sessionStorage.setItem('warmth.memory.char','reader');
@@ -83,5 +86,16 @@ await withAngel(async page=>{
   await f.locator('[data-mt=skip]').click();
   await closed();
   assert.deepEqual(JSON.parse((await state()).keys),['書房']);
-  console.log('✓ Unreadable proposal permits explicit retry and skipping leaves stored keys intact.');
+  // A stale tab that still has the old preview must not be able to apply it.
+  const refused=await page.evaluate(async()=>{
+    const {planId,items}=window.proposal;
+    const r=await fetch('/api/characters/reader/memories/tidy/apply',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({planId,accept:items.map(item=>item.id)})
+    });
+    return r.status;
+  });
+  assert.equal(refused,400);
+  assert.deepEqual(JSON.parse((await state()).keys),['書房']);
+  console.log('✓ Unreadable proposal permits explicit retry. Dismissed proposal cannot be applied by another viewer.');
 });

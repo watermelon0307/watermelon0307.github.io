@@ -206,7 +206,7 @@ function ywTidyFromAi(C, p) {
   const out = [], mm = (r) => C.mref.get(String(r ?? "").replace(/[\[\]\s]/g, "")) || null, arr = (x) => Array.isArray(x) ? x.slice(0, 6) : [], why = (x) => ywTidyCut(x && x.why, 40);
   for (const x of arr(p.retag)) {
     const m = mm(x && x.ref);
-    m && ywTidyKinds[x.kind] && x.kind !== m.kind && out.push({ type: "tag", mem: m.id, to: x.kind, why: why(x) });
+    m && typeof x.kind==="string" && Object.hasOwn(ywTidyKinds,x.kind) && x.kind !== m.kind && out.push({ type: "tag", mem: m.id, to: x.kind, why: why(x) });
   }
   for (const x of arr(p.keywords)) {
     const m = mm(x && x.ref), ks = [...new Set((Array.isArray(x && x.keys) ? x.keys : []).map((k) => ywTidyCut(k, 8)).filter((k) => k && !(m?.keys || []).includes(k)))].slice(0, 4);
@@ -240,11 +240,32 @@ function ywTidyView(C, items) {
   return out;
 }
 
+// The preview owns its proposal until dismissal or confirmation. Hold
+// only referenced records, never the candidate set or the model request.
+function holdProposal(id, proposal, signal) {
+  if (signal?.aborted) throw new ZE("已停止整理");
+  const lifetime=30*60*1000;
+  for (const old of ywTidyPlans.values())
+    if (proposal.at-old.at>lifetime || proposal.owner!==old.owner || proposal.db!==old.db) old.discard();
+  while (ywTidyPlans.size>=24) ywTidyPlans.values().next().value.discard();
+  function discard() {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort",discard);
+    if (ywTidyPlans.get(id)===proposal) ywTidyPlans.delete(id);
+  }
+  const timer=setTimeout(discard,lifetime);
+  proposal.discard=discard;
+  ywTidyPlans.set(id,proposal);
+  signal?.addEventListener("abort",discard,{once:true});
+}
+function proposalIds(it) {
+  return it.mems || (it.mem ? [it.mem] : []);
+}
 async function ywTidyPlan(e, cid, signal) {
-  const ch = zA(e.db, cid);
+  const ch = zA(e.db,cid,"data");
   if (!ch) throw new ZE("找不到這位角色");
-  const owner=ywSessionOwner(), db=e.db;
-  if (!ywMemoryReady(e,cid)) throw new ZE("存檔已變動，請重新整理");
+  const owner=ywSessionOwner(), db=e.db, lease=ywRoleIdentity(e).lease(cid);
+  if (!lease || !ywMemoryReady(e,cid)) throw new ZE("存檔已變動，請重新整理");
   const C = ywTidyCands(e, cid), B = e.llm.get({ characterId: cid }), mock = !B || B.name === "mock";
   let raw = [];
   if (C.mems.length || C.loops.length) {
@@ -281,12 +302,14 @@ ${[...C.uref].map(([r, u]) => `- [${r}] ${ywTidyCut(u.content, 100)}（${Ye(new 
       }
     }
   }
-  if(owner!==ywSessionOwner()||db!==e.db)throw new ZE("帳號已切換，請重新整理");
+  if(owner!==ywSessionOwner() || !lease.current())throw new ZE("帳號或角色已變更，請重新整理");
   const items = ywTidyView(C, raw), planId = Ze("tp_");
-  for (const [k, v] of ywTidyPlans) e.now().getTime() - v.at > 18e5 && ywTidyPlans.delete(k);
-  while(ywTidyPlans.size>=24)ywTidyPlans.delete(ywTidyPlans.keys().next().value);
-  ywTidyPlans.set(planId, { cid, db, owner, items, at:e.now().getTime(),
-    originals:new Map(C.mems.map(m=>[m.id,m])), loops:new Map(C.loops.map(u=>[u.id,u.content])) });
+  const refs=new Set(items.flatMap(proposalIds));
+  const loops=new Set(items.filter(it=>it.loop).map(it=>it.loop));
+  holdProposal(planId,{cid,db,owner,lease,items,at:e.now().getTime(),
+    originals:new Map(C.mems.filter(m=>refs.has(m.id)).map(m=>[m.id,m])),
+    loops:new Map(C.loops.filter(u=>loops.has(u.id)).map(u=>[u.id,u.content]))
+  },signal);
   return {mock,planId,items};
 }
 
@@ -298,17 +321,29 @@ function ywMergeKeep(list) {
 
 function ywTidyApply(e, cid, planId, accept) {
   const P = ywTidyPlans.get(String(planId || ""));
-  if (!P || P.cid !== cid || P.owner!==ywSessionOwner() || P.db!==e.db || !ywMemoryReady(e,cid) || e.now().getTime()-P.at>18e5)
+  if (!P || P.cid!==cid || P.owner!==ywSessionOwner() || P.db!==e.db)
     throw new ZE("這份建議過期了，重新整理一次");
+  if (!P.lease.current() || !ywMemoryReady(e,cid) || e.now().getTime()-P.at>18e5) {
+    P.discard();
+    throw new ZE("這份建議過期了，重新整理一次");
+  }
   const locks=ywMemLocal(cid).locks || {}, retired=[], replacements=[];
   const enabled=ywMP(e,cid).longTerm;
   const want = new Set(Array.isArray(accept) ? accept.map(String) : []), now = e.now().getTime(), done = [], skipped = [];
-  const live = (id) => {
-    const m=enabled && ywRecallRows(e,cid,[id])[0], before=P.originals.get(id);
-    return m && before && !locks[id] && !ywMemStale(m,before) && JSON.stringify(m.keys)===JSON.stringify(before.keys) ? m : null;
-  };
-  for (const it of P.items) {
-    if (!want.has(it.id)) continue;
+  // Check live visibility inside each transaction. A merge needs a single
+  // authorised read, preserving the proposed order (including its first image).
+  function fresh(m,id) {
+    const before=P.originals.get(id);
+    return m && before && !locks[id] && !ywMemStale(m,before) &&
+      JSON.stringify(m.keys)===JSON.stringify(before.keys) ? m : null;
+  }
+  const live=id=>fresh(enabled && ywRecallRows(e,cid,[id])[0],id);
+  const remaining=new Map();
+  const selected=P.items.filter(it=>want.has(it.id));
+  for (const it of selected) for (const id of proposalIds(it))
+    remaining.set(id,(remaining.get(id)||0)+1);
+  for (const it of selected) {
+    for (const id of proposalIds(it)) remaining.set(id,remaining.get(id)-1);
     try {
       const update=e.db.tx(()=>{
         if (it.type === "tag") {
@@ -320,7 +355,9 @@ function ywTidyApply(e, cid, planId, accept) {
           if (!m) throw 0;
           e.db.run("UPDATE memories SET kwords = ? WHERE id = ?", JSON.stringify([...new Set([...m.keys || [], ...it.keys])].slice(0, 8)), m.id);
         } else if (it.type === "file" || it.type === "merge") {
-          const ms2 = it.mems.map(live);
+          if (!enabled) throw 0;
+          const current=new Map(ywRecallRows(e,cid,it.mems).map(m=>[m.id,m]));
+          const ms2=it.mems.map(id=>fresh(current.get(id),id));
           if (ms2.some((m) => !m)) throw 0;
           const last = [...ms2].sort((a, b) => b.createdAt - a.createdAt)[0], kind = it.type === "file" ? (ms2.every((m) => m.kind === "preference") ? "preference" : "fact") : last.kind;
           const nw = $s(e, cid, { content: it.content, state: it.state || (it.type === "merge" ? last.state : ""), kind, importance: Math.max(...ms2.map((m) => m.importance)), pinned: ms2.some((m) => m.pinned), source: "user", at: last.createdAt, title: it.type === "file" ? it.title : "", ...ywMergeKeep(ms2) });
@@ -340,8 +377,8 @@ function ywTidyApply(e, cid, planId, accept) {
         } else throw 0;
         return null;
       });
-      // The same proposal may contain both keyword and label edits on one row.
-      if (it.mem) {
+      // Only subsequent accepted edits can need the new snapshot.
+      if (it.mem && remaining.get(it.mem)>0) {
         const row=e.db.get("SELECT * FROM memories WHERE id=? AND character_id=?",it.mem,cid);
         if(row)P.originals.set(it.mem,ec(row));
       }
@@ -354,7 +391,7 @@ function ywTidyApply(e, cid, planId, accept) {
       x && console.warn("[tidy]", x && x.message), skipped.push(it.id);
     }
   }
-  ywTidyPlans.delete(String(planId));
+  P.discard();
   if(done.length)ywMemoryChanged(e,cid,retired);
   return {done:done.length,skipped,replacements};
 }

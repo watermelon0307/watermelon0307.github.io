@@ -3398,6 +3398,7 @@ function AS(e, A, force, device, deviceOnly=false) {
 // a restore, a writer handoff or even a newer avatar request.
 let ywFileEpoch=0;
 const ywMediaWrites=new Set(), ywReaderStops=new Set(), ywEventReaders=new Set();
+const ywTidyPlans=new Map();
 function ywStopMediaWrites() {
   ++ywFileEpoch;
   ywDropTerms();
@@ -3407,6 +3408,7 @@ function ywStopMediaWrites() {
   // even while stalled before the first read. Stop the local producer too.
   for (const feed of [...ywEventReaders]) feed.abort();
   for (const ctrl of [...ywReaderStops]) ctrl.abort();
+  for (const plan of ywTidyPlans.values()) plan.discard();
   for (const cancel of ywMediaWrites) cancel();
 }
 function ywMediaFailure(stale=false) {
@@ -14554,7 +14556,7 @@ function ywMemPut(e, A, t, i) {
 // merge 合併同一件事的脈絡、resolve 把舊的「還沒解決」改回已解決（未結事項結案，或記憶標成過去式）。
 // POST /api/characters/:id/memories/tidy → { mock, planId, items }；POST …/tidy/apply { planId, accept:[item id] } → { done, skipped }
 // 建議只放在記憶體裡（ywTidyPlans，30 分鐘），沒按確定什麼都不會改。沒接 AI（示範模式）用固定規則找，同樣的記憶永遠得到同樣的建議。
-const ywTidyPlans = new Map(), ywTidyKinds = { event: "事件", fact: "事實", preference: "喜好", promise: "約定" };
+const ywTidyKinds = { event: "事件", fact: "事實", preference: "喜好", promise: "約定" };
 function ywMemLocal(cid) {
   // This optional device-local lock supplements character and account checks.
   try { return JSON.parse(globalThis.localStorage?.getItem("warmth.mem.meta."+cid)||"{}") || {}; }
@@ -14775,7 +14777,7 @@ function ywMemWriter(e,c,unavailable="本機存檔未就緒，記憶尚未刪除
     const saved=raw.flush().then(()=>true,()=>false);
     const owners=cleanup?.byOwner || new Map();
     for(const cid of new Set([owner,...owners.keys()])) {
-      for(const [key,plan] of ywTidyPlans) if(plan.db===e.db && plan.cid===cid) ywTidyPlans.delete(key);
+      for(const plan of ywTidyPlans.values()) if(plan.db===e.db && plan.cid===cid) plan.discard();
       ywMemoryChanged(e,cid);
     }
     const indexed=(async()=>{
@@ -15067,7 +15069,7 @@ function ywRecallGuard(db, cid) {
 // before applying a response, including template fallbacks and caches.
 const ywMemoryReaders = new WeakMap();
 function ywMemoryReady(e,cid) {
-  return !gF && !ywRestoreTransaction && ywBurstCurrent(e) && !!zA(e.db,cid);
+  return !gF && !ywRestoreTransaction && ywBurstCurrent(e) && !!zA(e.db,cid,"data");
 }
 function ywMemoryReader(e,cid,ctrl=new AbortController()) {
   const db=e.db, owner=ywSessionOwner(), epoch=ywFileEpoch, valid=ywRecallGuard(db,cid);

@@ -82,8 +82,10 @@
     function ready(){
       if (ui!==job || controller.signal.aborted) return false;
       release();
-      return ctx===MM.ctx() && S.cid===cid && !S.revoked && S.owner===owner &&
-        window.WOS.draftOwner()===owner && window.WOS.isCurrentProfile?.()!==false;
+      if (ctx===MM.ctx() && S.cid===cid && !S.revoked && S.owner===owner &&
+          window.WOS.draftOwner()===owner && window.WOS.isCurrentProfile?.()!==false) return true;
+      controller.abort();
+      return false;
     }
     MM.api('/api/characters/' + encodeURIComponent(cid) + '/memories/tidy', { body: {}, signal:controller.signal }).then(function (r) {
       if (!ready()) return;
@@ -100,12 +102,18 @@
       MM.openSheet(html, '整理記憶');
       const review=MM.ctx();
       review.plan=r;
-      review.dispose=()=>{job.plan=null;job.pick={};job.busy=false;};
+      review.dispose=()=>{
+        controller.abort();
+        job.plan=null;
+        job.pick={};
+        job.busy=false;
+      };
       paintFoot();
     }, function (e) {
       if (ready()) fail(e);
     });
     function fail(e) {
+      controller.abort();
       MM.openSheet('<p class="mm-st">整理記憶</p><p class="mt-none">' + esc(e && e.message ? e.message : '沒辦法整理') + '</p><div class="mm-sfoot"><button class="mm-btn" data-m="close">關閉</button><button class="mm-btn pri" data-mt="start">再試一次</button></div>', '整理記憶');
     }
   }
