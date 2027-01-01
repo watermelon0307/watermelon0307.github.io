@@ -38,9 +38,9 @@ try {
   assert.deepEqual(await checked(),['folders','tasks'])
   const anchors=await el('[id]').evaluateAll(elements=>elements.map(x=>x.id))
   assert.equal(new Set(anchors).size,anchors.length)
-  assert.equal(await el('.sheet').count(),41)
+  assert.equal(await el('.sheet').count(),46)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:41},(_,i)=>String(i+1).padStart(2,'0')+' / 41'))
+    Array.from({length:46},(_,i)=>String(i+1).padStart(2,'0')+' / 46'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -224,6 +224,8 @@ try {
     ['repairs',[['repairs',1472]]],
     ['glyphs',[['glyphs',120]]],
     ['film',[['film',28],['card',4]]],
+    ['usage',[['usage',80]]],
+    ['desktop',[['desktop',80]]],
     ['slices',[['slices',768],['stalls',18]]],
     ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
   ]) {
@@ -234,7 +236,7 @@ try {
     await page.evaluate(()=>document.documentElement.style.fontSize='')
     for(const [group,n] of sets) {
       const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
-      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(['repairs','glyphs','film','card'].includes(group)?'-20261231-v11069.csv':group==='livechanges'?'-20261231-v11061.csv':group==='comparison'?'-20261231-v11060.csv':['growth','slices','stalls'].includes(group)?'-20261231-v11058.csv':group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(['usage','desktop'].includes(group)?'-20270101-v11095.csv':['repairs','glyphs','film','card'].includes(group)?'-20261231-v11069.csv':group==='livechanges'?'-20261231-v11061.csv':group==='comparison'?'-20261231-v11060.csv':['growth','slices','stalls'].includes(group)?'-20261231-v11058.csv':group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
       const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
       assert.equal(data.length,n)
       assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
@@ -393,9 +395,36 @@ try {
     }
   }
 
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search','prepare-home','repair-search','mixed-search','memory-view','keepsake'])
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search','prepare-home','repair-search','mixed-search','memory-view','keepsake','call-consent','same-time','mobile-release','asset-count','load-budget'])
   assert.equal(await el('#large-save .guide li').count(),3)
   assert.match(await el('#large-save').innerText(),/匯出備份[\s\S]+請勿清除網站資料[\s\S]+無痕視窗/)
+  // Recalculate each new measurement from the downloadable rows.
+  const versions17=['1.10.84','1.10.94']
+  const byVersion=(v,rows,k)=>rows.filter(row=>row[k]===versions17[v])
+  const q=(rows,k,n)=>rows.map(row=>+row[k]).sort((a,b)=>a-b)[n-1]
+  const cacheTimes=[],homeTimes=[]
+  const cacheMatrix=await matrix('usage',0)
+  const readyMatrix=await matrix('desktop',0)
+  for(let j=0;j<2;j++)for(let v=0;v<2;v++){
+    const rows=byVersion(v,series.usage,1).filter(row=>row[0]===labs[j])
+    assert.equal(rows.length,20)
+    assert.equal(new Set(rows.map(row=>row[2])).size,20)
+    assert.ok(rows.every(row=>+row[4]===128 && +row[5]===131072 && +row[6]===(v?0:128)))
+    const m=halves(rows.map(row=>+row[7]))
+    assert.deepEqual(cacheMatrix[2*j+v],[m,q(rows,7,15),q(rows,7,19)])
+    cacheTimes.push(m)
+    const runs=byVersion(v,series.desktop,0).filter(row=>row[4]===(j?'repeat':'cold'))
+    assert.equal(runs.length,20)
+    assert.equal(new Set(runs.map(row=>[row[1],row[2]].join('-'))).size,20)
+    assert.ok(runs.every(row=>+row[5]>0 && +row[6]>=+row[5] && +row[7]>=+row[6] && +row[11]===(v?1275449:1316503)))
+    assert.deepEqual(readyMatrix[2*j+v],[5,6,7].map(k=>q(runs,k,15)))
+    homeTimes.push(q(runs,5,15))
+  }
+  assert.deepEqual((await el('#asset-count .bar b').allTextContents()).map(Number),cacheTimes)
+  assert.deepEqual((await el('#load-budget .bar b').allTextContents()).map(Number),homeTimes)
+  assert.match(await el('#call-consent').innerText(),/只看不記[\s\S]+重試關閉/)
+  assert.match(await el('#same-time').innerText(),/兩地時間[\s\S]+確認加入私人待辦/)
+  assert.match(await el('#mobile-release').innerText(),/未簽章[\s\S]+網頁版/)
   const diffBars=(await el('#diverge .bar b').allTextContents()).map(Number)
   const expectedDiff=[]
   for (const [i,browser] of labs.entries()){
