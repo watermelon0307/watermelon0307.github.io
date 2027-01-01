@@ -22280,6 +22280,7 @@ function ywReviewContacts(e, id) {
   ywReviewRinging(e,id);
   for (const t of ywBackgroundWriters.get(e.db)?.values()||[]) if (!id || t.id===id) t.current();
   for (const [actor,t] of ywMomentWriters.get(e.db)||[]) if ((!id || actor===id) && !ywMomentAuthor(e,actor)) t.abort();
+  for (const t of ywPlanContacts.get(e.db)?.values()||[]) if (!id || t.id===id) t.current(true);
   const active = ywContacting.get(e.db);
   if (!active) return;
   for (const ticket of active.values()) if (!id || ticket.id === id) ticket.current(true);
@@ -22581,11 +22582,12 @@ async function N1(e, A, t, i, reserved, reject) {
     return ticket.current() ? {outcome:"sent",msgs} : skipped;
   } finally {if (!reserved) ticket.close();}
 }
-async function br(e, A, t, i) {
+async function br(e, A, t, i, ticket) {
   if (!zA(e.db, A)) return [];
   if (i) return (await N1(e, A, i, t)).msgs;
-  const n = await $eA(e, A, t);
-  return await etA(e, A, n), n;
+  const n = await $eA(e, A, t, undefined, ticket);
+  if(!ticket || ticket.current(true)) await etA(e,A,n);
+  return n;
 }
 /* ── 感知叫醒（yw-percept.js、yw-percept-collect.js）────────────────────────────
    心跳（上面的主動訊息）是 TA 到點自己醒；這裡是她的生活有動靜才把 TA 叫醒：
@@ -23423,8 +23425,9 @@ function ywPlanReminder(e, plan) {
   const at = htA(plan, e.now())?.getTime();
   if (Number.isSafeInteger(at)) $t(e, "plan", at, {planId:plan.id}, plan.characterId);
 }
-function J1(e, A) {
-  e.db.run(`UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type = 'plan' AND ${ywPlanJobKey} = ?`, A);
+function J1(e, A, completing=false) {
+  const where=completing ? "status='pending'" : "status IN ('pending','running')";
+  e.db.run(`UPDATE jobs SET status = 'cancelled' WHERE ${where} AND type = 'plan' AND ${ywPlanJobKey} = ?`,A);
   const row = e.db.get("SELECT * FROM plans WHERE id = ?", A);
   if (row?.active) ywPlanReminder(e, sp(row));
 }
@@ -23478,6 +23481,7 @@ function FSA(e, A) {
     J1(e,id);
     return sp(e.db.get("SELECT * FROM plans WHERE id = ?",id));
   });
+  ywStopPlan(e,id);
   ywFlowSource(e,"plans",saved.characterId);
   ywCalendarChanged(e);
   return saved;
@@ -23489,6 +23493,7 @@ function xSA(e, A) {
     e.db.run("DELETE FROM plans WHERE id = ?",A);
     J1(e,A);
   });
+  ywStopPlan(e,A);
   ywFlowSource(e,"plans",old.character_id);
   ywCalendarChanged(e);
 }
@@ -23502,26 +23507,69 @@ async function GSA(e, A) {
   const a = i.doneDates.includes(Ye(s)) || i.repeat !== "daily" ? i.streak + 1 : 1, r = [...i.doneDates, n].slice(-60);
   return e.db.run("UPDATE plans SET streak = ?, done_dates = ? WHERE id = ?", a, JSON.stringify(r), A), ki(e, i.characterId, `對方完成了你在監督的計畫「${i.title}」，已經連續 ${a} 次。用你的性格誇TA（別太長）。`), { ...i, streak: a, doneDates: r };
 }
-async function USA(e, A) {
-  const t = e.db.get("SELECT * FROM plans WHERE id = ?", A);
-  if (!t) return;
-  const i = sp(t);
-  // A job queued on another version or before an edit may still wake.
-  if (!i.active || !ywLifeCalHm(i.time)) return;
-  if (i.kind === "call") {
-    const { startCall: n } = await _i(async () => {
-      const { startCall: s } = await Promise.resolve().then(() => ByA);
-      return { startCall: s };
-    }, void 0, import.meta.url);
-    await n(e, i.characterId, { reason: `監督對方的計畫「${i.title}」，現在是時間了`, kind: "plan" });
-  } else {
-    const { sendProactiveMessage: n } = await _i(async () => {
-      const { sendProactiveMessage: s } = await Promise.resolve().then(() => itA);
-      return { sendProactiveMessage: s };
-    }, void 0, import.meta.url);
-    await n(e, i.characterId, `現在是 ${i.time}，對方的監督計畫「${i.title}」的時間到了。用你的性格督促TA馬上去做，做完記得在 App 打卡`);
-  }
-  Wi(e, i.characterId, "plan", `監督你：${i.title}`), i.repeat === "once" && e.db.run("UPDATE plans SET active = 0 WHERE id = ?", A), J1(e, A);
+// A plan is an explicit request. It is independent of ordinary contact
+// quotas, but it must stop on edit, removal, a change of account or a
+// revoked relationship. Do not cancel in-memory work until the edit commits.
+const ywPlanContacts = new WeakMap();
+function ywStopPlan(e,id) {
+  ywPlanContacts.get(e.db)?.get(id)?.cancel();
+}
+function ywPlanClaim(e,plan,job) {
+  let active=ywPlanContacts.get(e.db);
+  if (!active) ywPlanContacts.set(e.db,active=new Map());
+  const id=plan.id, actor=plan.characterId, db=e.db, owner=ywSessionOwner();
+  const file=ywFileEpoch, epoch=Go(e), ctrl=new AbortController();
+  const owned=()=>db===e.db && owner===ywSessionOwner() && epoch===Go(e) && file===ywFileEpoch &&
+    !gF && !ywRestoreTransaction && ywBurstCurrent(e);
+  const ticket={
+    id:actor, turns:new Set(), signal:ctrl.signal, cancel(){ctrl.abort();},
+    current(review=false) {
+      if(ctrl.signal.aborted || active.get(id)!==ticket)return false;
+      if(!owned()) ticket.cancel();
+      else if(review) {
+        const ch=zA(db,actor,"data");
+        if(!ch || ywRelOff(e,ch,"proactive") ||
+           !db.get("SELECT 1 FROM jobs WHERE id=? AND status='running'",job.id)) ticket.cancel();
+      }
+      return !ctrl.signal.aborted;
+    },
+    close() {
+      if(active.get(id)===ticket) active.delete(id);
+      if(!active.size) ywPlanContacts.delete(db);
+      if(!owned()) return;
+      if(ctrl.signal.aborted)
+        db.run("UPDATE jobs SET status='cancelled' WHERE id=? AND status='running'",job.id);
+      for(const turn of ticket.turns)
+        db.run("DELETE FROM turns WHERE id=? AND NOT EXISTS (SELECT 1 FROM messages WHERE turn_id=?)",turn,turn);
+    }
+  };
+  active.get(id)?.cancel();
+  active.set(id,ticket);
+  return ticket;
+}
+async function USA(e, A, job) {
+  if(typeof A!=="string" || !A || !ywBurstCurrent(e))return;
+  const row=e.db.get("SELECT * FROM plans WHERE id = ?", A);
+  if (!row) return;
+  const i=sp(row);
+  if (!i.active || !ywLifeCalHm(i.time) || job.character_id && job.character_id!==i.characterId) return;
+  const ticket=ywPlanClaim(e,i,job);
+  try {
+    if(!ticket.current(true)) return;
+    if (i.kind==="call") {
+      await Kf(e, i.characterId, {reason:`監督對方的計畫「${i.title}」，現在是時間了`,kind:"plan"});
+    } else {
+      await br(e,i.characterId,`現在是 ${i.time}，對方的監督計畫「${i.title}」的時間到了。用你的性格督促TA馬上去做，做完記得在 App 打卡`,undefined,ticket);
+    }
+    if(!ticket.current(true)) return;
+    e.db.tx(()=>{
+      Wi(e, i.characterId, "plan", `監督你：${i.title}`);
+      if(i.repeat==="once") e.db.run("UPDATE plans SET active = 0 WHERE id = ?",A);
+      J1(e, A, true);
+      // Recover the next occurrence, never both it and this running job.
+      e.db.run("UPDATE jobs SET status='done', last_error=NULL WHERE id=? AND status='running'", job.id);
+    });
+  } finally { ticket.close(); }
 }
 function Vw(e) {
   const A = IiA(e), t = e.db.all("SELECT * FROM period_logs ORDER BY start_date DESC"), i = e.data.tuning.period;
@@ -38283,7 +38331,7 @@ function oGA(e, A = {}) {
     C.character_id && await KS(I, C.character_id);
   }, npc_comment: async (I, C, B) => {
     C.character_id && await CtA(I, a(B.postId), C.character_id, a(B.name));
-  }, plan: async (I, C, B) => USA(I, a(B.planId)), daily: async (I) => {
+  }, plan: async (I, C, B) => USA(I, B?.planId, C), daily: async (I) => {
     await VSA(I);
     for (const C of En(I.db)) YFA(I, C.id);
     await yvA(I), Tx(I);
