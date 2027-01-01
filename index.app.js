@@ -10666,9 +10666,10 @@ ${r}` }, n, a); }, t;
 function ywNoMbti(t) {
   return String(t ?? "").replace(/MBTI（[^）\n]*）、/g, "").replace(/MBTI ?[^。\n]*。/g, "");
 }
+const ywFanMbtiFlag="officials_fan_nombti_v1";
 function ywFanMbtiMig(e) {
-  if (e.db.getSetting("officials_fan_nombti_v1", false)) return 0;
-  e.db.setSetting("officials_fan_nombti_v1", true);
+  if (e.db.getSetting(ywFanMbtiFlag, false)) return 0;
+  e.db.setSetting(ywFanMbtiFlag, true);
   let n = 0;
   for (const o of e.data.officials || []) {
     if (!o || !o.fan) continue;
@@ -10680,9 +10681,10 @@ function ywFanMbtiMig(e) {
   }
   return n;
 }
+const ywSchoolFlag="officials_school_v1";
 function ywSchoolMig(e) {
-  if (e.db.getSetting("officials_school_v1", false)) return 0;
-  e.db.setSetting("officials_school_v1", true);
+  if (e.db.getSetting(ywSchoolFlag, false)) return 0;
+  e.db.setSetting(ywSchoolFlag, true);
   let n = 0;
   for (const id of ["official_load", "official_saken", "official_rinso"]) {
     const i = zA(e.db, id);
@@ -22906,8 +22908,21 @@ function ywSeedRoleLinks(ctx, links) {
   const rows=ctx.db.all("SELECT id FROM characters WHERE id IN (SELECT value FROM json_each(?))",JSON.stringify([...ids]));
   const present=new Set(rows.map(row=>row.id));
   if (present.size>1) {
-    for (const [a,b,forward,reverse] of links) {
-      if (!present.has(a) || !present.has(b) || ctx.db.get("SELECT a FROM relations WHERE a = ? AND b = ?",a,b)) continue;
+    let pending=links.filter(([a,b])=>present.has(a)&&present.has(b));
+    // A large installed library can have hundreds of already populated
+    // pairs. Probe the (a,b) primary key in SQLite without reading any
+    // relationship text. Keep the input order and the small-list path.
+    if (pending.length>=8) {
+      const keys=pending.map(([a,b])=>[a,b]);
+      const missing=ctx.db.all(`SELECT pair.key AS i FROM json_each(?) AS pair
+        WHERE NOT EXISTS (SELECT 1 FROM relations r
+          WHERE r.a=json_extract(pair.value,'$[0]') AND r.b=json_extract(pair.value,'$[1]'))
+        ORDER BY pair.key`,JSON.stringify(keys));
+      pending=missing.map(({i})=>pending[i]);
+    }
+    for (const [a,b,forward,reverse] of pending) {
+      // A previous seed may just have added this direction.
+      if (ctx.db.get("SELECT a FROM relations WHERE a = ? AND b = ?",a,b)) continue;
       // The reverse side may have been customized independently.
       uf(ctx,a,b,forward,reverse,true);
     }
@@ -23100,8 +23115,9 @@ function wosAvaMig(e) {
   return n;
 }
 // 舊版字標或原本沒有頭像的內建角色才同步，不重建人物或覆蓋玩家換過的圖片。
+const ywPortraitFlag="official_portraits_309";
 function ywPortraitMig(e) {
-  const key = "official_portraits_309";
+  const key = ywPortraitFlag;
   if (e.db.getSetting(key, false)) return;
   if (!e.db.get("SELECT 1 FROM characters WHERE kind='official' LIMIT 1")) {
     e.db.setSetting(key,true);
@@ -23130,16 +23146,61 @@ function wosSongMig(e) {
   for (const [s, a, r, g] of ywRosterRelations(e)) (s === t.id || a === t.id) && zA(e.db, s) && zA(e.db, a) && uf(e, s, a, r, g);
   return 1;
 }
+// Only these upgrades are unconditional one-time passes. Require every
+// original receipt to be present and exactly true in THIS database. A
+// missing, partial or noncanonical set falls back to the original guards.
+const ywInitialReceipts=[wx,yx,Dx];
+const ywRoleReceipts=[yx3,yxV,yxDog,wosSongV2,wosAvaV2,
+  ywPortraitFlag,ywSchoolFlag,ywFanMbtiFlag,ywLoadV];
+const ywRosterFlags=JSON.stringify([...ywInitialReceipts,...ywRoleReceipts]);
+const ywVersionFlags=JSON.stringify([ywLoadV6,ywLoadV7,ywLoadV8,ywLoadV9,ywLoadV10,ywLoadV11]);
+function ywStartEmptyRoster(e) {
+  // Never take the shortcut on an imported profile with settings or roles,
+  // even if its seeded_officials flag is missing. No overwrite on conflicts.
+  if (e.db.get("SELECT 1 FROM characters UNION ALL SELECT 1 FROM settings LIMIT 1")) return false;
+  const ids=e.data.officials.filter(o=>!o.library).map(o=>o.id);
+  // These are the same TEXT receipts produced by setSetting after the
+  // unconditional passes. The role-specific version flags are NOT seeded.
+  const values=Object.fromEntries(
+    [...ywInitialReceipts,wosNewOff,"seeded_officials",...ywRoleReceipts]
+      .map(key=>[key,key===wosNewOff?JSON.stringify(ids):"true"])
+  );
+  e.db.run("INSERT INTO settings(key,value) SELECT key,value FROM json_each(?)",JSON.stringify(values));
+  return true;
+}
 function NtA(e) {
   // Finish one-time migrations on the first open. Deferring them until the
   // first restore makes an untouched device look like an offline edit.
-  if (!e.db.getSetting("seeded_officials",false)) {
-    e.db.setSetting(wx, true), e.db.setSetting(yx, true), e.db.setSetting(Dx, true);
+  const seeded=e.db.getSetting("seeded_officials",false);
+  const empty=!seeded && ywStartEmptyRoster(e);
+  if (!seeded && !empty) {
+    for (const key of ywInitialReceipts) e.db.setSetting(key,true);
     // 新帳號一開始沒有任何角色、沒有聊天室：要自己到角色庫「認識 TA」（或自己建立）才有。
     // 內建角色全部記成「已經看過」，之後的啟動才不會被 wosAddOfficials 自動加進來；已經在用的舊帳號不受影響。
     e.db.setSetting(wosNewOff, e.data.officials.filter((A) => !A.library).map((A) => A.id)), e.db.setSetting("seeded_officials", true);
   }
-  BMA(e), BMA3(e), BMAV(e), BMADog(e), EMA(e), QMA(e), wosAddOfficials(e, false), wosSongMig(e), wosAvaMig(e), ywPortraitMig(e), ywSchoolMig(e), ywFanMbtiMig(e), ywLoadMig(e), ywLoadSave(e), ywLoadVerSeed(e), ywLoadMig6(e), ywLoadMig7(e), ywLoadMig8(e), ywLoadMig9(e), ywLoadMig10(e), ywLoadMig11(e), ywNL.mig(e, zA, sc, pa, ea);
+  const current=empty || (seeded && !e.db.get(`SELECT 1 FROM json_each(?) AS flag
+    WHERE NOT EXISTS (SELECT 1 FROM settings s WHERE s.key=flag.value AND s.value='true')
+    LIMIT 1`,ywRosterFlags));
+  if (!current) {
+    BMA(e); BMA3(e); BMAV(e); BMADog(e); EMA(e); QMA(e);
+  }
+  // New releases may add a role or a relationship even on current profiles.
+  wosAddOfficials(e,false);
+  if (!current) {
+    wosSongMig(e); wosAvaMig(e); ywPortraitMig(e); ywSchoolMig(e); ywFanMbtiMig(e); ywLoadMig(e);
+  }
+  // Versions 6–11 are only marked once the specific role is present.
+  // Probe AFTER additions. Let the existing parser report bad flags even
+  // on profiles where the role has not been added yet.
+  if (!empty && e.db.get(`SELECT 1 FROM characters WHERE id='official_load'
+      UNION ALL SELECT 1 FROM settings
+      WHERE key IN (SELECT value FROM json_each(?)) AND NOT json_valid(value)
+      LIMIT 1`,ywVersionFlags)) {
+    ywLoadSave(e); ywLoadVerSeed(e); ywLoadMig6(e); ywLoadMig7(e); ywLoadMig8(e);
+    ywLoadMig9(e); ywLoadMig10(e); ywLoadMig11(e);
+  }
+  ywNL.mig(e,zA,sc,pa,ea);
 }
 const ktA = ["name", "relation", "appearance", "persona", "background", "personality", "speech", "opening", "tags", "likes", "dislikes", "landmines", "secrets", "routine", "neverDo", "economy", "circle"], dMA = ["stranger", "acquaintance", "childhood", "ex", "contract"], xZ = '{"name":"名字","relation":"和對方的關係（一句話）","startRelation":"stranger|acquaintance|childhood|ex|contract","gender":"男|女|其他","age":"成年人的年齡數字（18 以上）","occupation":"職業／身份","appearance":"外貌，一兩句","persona":"性格與為人，兩三句，要有具體的小習慣","background":"背景故事，三四句","personality":{"rational":0-100,"humor":0-100,"empathy":0-100,"clingy":0-100,"candor":0-100},"speech":{"catchphrases":["口頭禪，最多 3 個"],"emojis":["常用表情，最多 4 個"],"length":"short|medium|long","callUser":"怎麼稱呼對方","notes":"標點、語氣詞等說話習慣"},"opening":"第一次傳給對方的訊息，一到三行，像真人傳訊息","birthday":"MM-DD","district":"住在哪一區","tags":{"core":["三個核心特質"],"contrast":"一個反差"},"likes":["喜歡的東西，3–5 個"],"dislikes":["不喜歡的，2–4 個"],"landmines":["雷點，1–3 個"],"secrets":["秘密，剛好 3 個，由淺到深"],"routine":{"wake":"HH:MM","work":"HH:MM","lunch":"HH:MM","off":"HH:MM","sleep":"HH:MM"},"neverDo":["絕不會做的事，最多 3 條"],"economy":{"incomeTier":"收入檔位","spending":"花錢習慣"},"circle":[{"name":"身邊的人的名字","role":"和角色的關係（媽媽、最好的朋友、同事…）","personaLine":"一句話：這個人怎樣、和角色怎麼相處"}],"homeStyle":"喜歡的裝修風格，cyber（賽博霓虹）|cream（奶油）|japanese（日式）|industrial（工業）選一個"}', hMA = (e) => `你是角色設計師，替陪伴聊天 App 設計一個像真人、有血有肉的角色。
 - 角色一定是 18 歲以上的成年人。
