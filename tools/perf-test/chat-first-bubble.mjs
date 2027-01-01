@@ -31,10 +31,13 @@ export async function verifyFirstBubble(frame,baseline) {
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     async function sample(mode,phrase) {
       const row=current={mode,sql:[],delays:[],ids:[],content:[],frames:0,calls:0};
+      // The speaker must match the actual test profile, including speech
+      // settings. A parallel save can force a fresh read during generation.
+      if(mode==='strict')db.run("UPDATE characters SET data=json_set(data,'$.speech.fit','strict') WHERE id=?",id);
       const ch=f.zA(db,id);
       ch.data.alive={...ch.data.alive,recall:0};
       const conv=f.Xn(db,cid);
-      if(mode==='strict')ch.data.speech={...ch.data.speech,fit:'strict'};
+      if(mode==='strict' && ch.data.speech?.fit!=='strict')throw Error('Strict speech was not saved');
       const next=mode==='strict'?'船邊可以看見海豚。':'也帶著一張航海圖。';
       const sent=phrase.slice(0,2);
       function check() {
@@ -63,6 +66,9 @@ export async function verifyFirstBubble(frame,baseline) {
             row.end=now()-row.start;
             return text+'\n';
           }
+          // Exercise the actual identity gate during strict buffering.
+          // A revision of an unrelated character cannot retire this reply.
+          if(mode==='strict')db.run("UPDATE characters SET updated_at=updated_at+1 WHERE id=?","reader_2");
           await delay(mode==='strict'?325:32);
           row.early=row.sql.length;
           text=next;
@@ -81,7 +87,10 @@ export async function verifyFirstBubble(frame,baseline) {
         row.end=now()-row.start;
         return text;
       }});
-      await f.Ul(e,{live:true,conv,character:ch,allowActions:false});
+      try{await f.Ul(e,{live:true,conv,character:ch,allowActions:false});}
+      finally{
+        if(mode==='strict')db.run("UPDATE characters SET data=json_remove(data,'$.speech') WHERE id=?",id);
+      }
       for(let n=0;n<100 && row.frame==null;n++)await delay(20);
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       const metrics=top.WarmthFluid.snapshot();

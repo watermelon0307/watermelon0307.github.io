@@ -21,7 +21,8 @@ import assert from 'node:assert/strict';
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
 const phoneCalendar = read('yw-phone-routes.mjs');
-const src = read('index.app.js'), tpSrc = read('yw-taphone.js'), angelSrc = read('yw-angel.js');
+const host = read('index.app.js'), daily = read('yw-life-routes.mjs');
+const src = host + '\n' + daily, tpSrc = read('yw-taphone.js'), angelSrc = read('yw-angel.js');
 
 /* ---------- 結果 ---------- */
 let pass = 0, fail = 0, where = '';
@@ -85,7 +86,8 @@ const tableRows = (db) => db.raw.prepare("SELECT name FROM sqlite_master WHERE t
 /* ---------- 後端：照名字切出來的函式＋最少的替身 ---------- */
 const SERVER = [
   line('const ywLifeCalSrcs = '), line('const ywLifeCalLabels = '), line('const ywLifeCalMaxDays = '), line('const ywLifeCalIcsQuery = '),
-  'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywLifeCalendar', 'ywLifeCalRoute', 'ywLifeCalIcs', 'ZvA',
+  'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywHistoryLimit', line('const ywSideOf = '), line('const ywMainSql = '),
+  'ywCalendarGates', 'ywCalendarSchedules', 'ywLifeCalendar', 'ywLifeCalRoute', 'ywLifeCalIcs', 'ZvA',
   line('const ywCplDay = '), line('const ywDaysKey = '), 'ywCplDn', 'ywCplDs', 'ywCplToday', 'ywCplYearDay', 'ywCplStart', 'ywCplData', 'ywCplSave', 'ywCplClip',
   'ywDayClean', 'ywDayDate', 'ywDaysRaw', 'ywDaysOwn', 'ywDaysCouple', 'ywDayTitle', 'ywDayNext', 'ywDaysChar', 'ywDaysList', 'ywDayHints', 'ywDaysPut', 'ywDaysInput', 'ywDaysWrite',
   'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'pi', 'QS', 'cu', 'Xw', 'Sv', '_vA', 'htA', 'ViA', 'ywPlanHistory', 'sp', 'ab'
@@ -177,7 +179,7 @@ function build() {
   sched('2026-12-18', 'n1', [{ time: '09:00', activity: 'NPC 的行程', place: '店裡' }]);
   return db;
 }
-const env = (db) => ({ db, now: () => new Date(NOW), llm: { get() { probe.llm++; return { name: 'mock' }; } }, bus: { publish() {} } });
+const env = (db) => ({ db, data:{tuning:{relationship:{infer:{history:[]}}}}, now: () => new Date(NOW), llm: { get() { probe.llm++; return { name: 'mock' }; } }, bus: { publish() {} } });
 const cal = (e, q = {}) => F.ywLifeCalendar(e, q);
 const all = (e, q = {}) => {   // 一頁一頁拿完
   const out = [];
@@ -669,7 +671,9 @@ try {
     const r = res({ from: '2026-12-18', to: '2026-12-18', open: '1', src: 'todo,plan' });
     eq([r.status, r.body.open, r.body.src, r.body.items.map((x) => x.id)], [200, true, ['todo', 'plan'], ['todo:td_a']], 'GET ?from&to&open=1&src=todo,plan：只有還沒做的待辦（那天的計畫打過卡了）');
     eq([res({ char: 'ghost' }).status, res({ from: 'x' }).status], [404, 400], '找不到角色 404、參數錯 400，帶 error');
-    ok(/i\.get\("\/api\/life\/plans", \(c\) => c\.json\(ab\(A\)\)\), i\.get\("\/api\/life\/calendar", \(c\) => ywLifeCalRoute\(A, c\)\)/.test(src), 'GET /api/life/calendar 註冊在 /api/life/plans 旁邊');
+    ok(host.includes('i.get("/api/life/plans", dailyHandler("get_life_plans")), i.get("/api/life/calendar", dailyHandler("get_life_calendar"))')
+       && daily.includes('get_life_plans: (c) => c.json(ab(A))')
+       && daily.includes('get_life_calendar: (c) => ywLifeCalRoute(A, c)'), '行事曆與計畫路由沿用同一份存檔');
     ok(/i\.get\("\/api\/calendar\.ics", \(c\) => \{[\s\S]{0,400}const ics = ywLifeCalIcs\(A\);[\s\S]{0,200}c\.body\(ics, 200, \{ "content-type": "text\/calendar; charset=utf-8" \}\)/.test(src), 'GET /api/calendar.ics 讀 ywLifeCalIcs（就是 API 那一段），讀不到回 503');
     ok(!fn('Cq').includes('toString("base64url")') && /replace\(\/=\+\$\/, ""\)/.test(fn('Cq')), '訂閱網址的鑰匙不用瀏覽器 Buffer 不認得的 base64url（以前 App 裡 GET /api/todos、.ics 都是 500）');
     ok(/c\.req\.path === "\/api\/calendar\.ics" \? E\(\)/.test(src) && /timingSafeEqual\(Buffer\.from\(E\), Buffer\.from\(d\)\)\) return c\.body\("forbidden", 403\)/.test(src), '.ics 照舊用 ?k= 驗證，不對回 403');

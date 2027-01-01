@@ -12,7 +12,7 @@ const KEY = 'warmth.notes', OPEN = 'warmth.notes.open', EMPTY = { v: 2, folders:
 export function host() { try { return parent !== window && parent.WOS?.chizu ? parent : null; } catch { return null; } }
 
 // 讀不懂的格式（還沒轉的舊版、壞掉的資料）回 null：這時候只能看不能寫，免得蓋掉
-function readBook() {
+function readBook(observed) {
   const w = host();
   if (!w || w.WOS.chizu.memoDraft?.current?.() === false) return null;
   try {
@@ -33,6 +33,7 @@ function readBook() {
           (Array.isArray(block.items) && block.items.every(item => item && typeof item === 'object')))))
         return null;
     }
+    observed?.(raw);
     return db;
   } catch { return null; }
 }
@@ -80,23 +81,43 @@ function snapshot(db) {
 
 // 模組註冊時不讀取餘溫的備忘。分割畫面和記憶挑選器共用一次讀取。
 // 透過上一層寫入，這一層會收到 storage；重新聚焦輸入框無須重讀整本。
-let readers = 0, stop;
+let readers = 0, stop, reflectWrite;
 export function watchMemos() {
   const w = host();
   if (!w) return;
   if (++readers === 1) {
     const layer = window.frameElement?.parentElement;
     let changed = true, active = true;
+    // 上層寫入後，storage 可能比重新開啟的讀取更晚抵達。比對當前身分的原文，
+    // 不相信事件內的舊值。只在前景短暫保留同一個字串，絕不寫入訊號或其他儲存區。
+    let recent, timer, until = 0;
+    const current = () => w.WOS.chizu.memoDraft?.current?.() !== false;
+    const forget = () => {
+      clearTimeout(timer);
+      recent = undefined;
+      until = 0;
+    };
+    const remember = raw => {
+      forget();
+      if (!raw || raw.length > 2 * 1024 * 1024 || !active || layer?.hidden || !current()) return;
+      recent = raw;
+      until = performance.now() + 1500;
+      timer = setTimeout(forget, 1500);
+    };
     const update = () => {
-      if (w.WOS.chizu.memoDraft?.current?.() === false) {
+      if (!current()) {
+        forget();
         memos.value = empty();
         changed = true;
-      } else if (changed && active && !layer?.hidden) {
+      } else if (!active || layer?.hidden) {
+        forget();
+      } else if (changed) {
         changed = false;
-        memos.value = snapshot(readBook());
+        memos.value = snapshot(readBook(remember));
       }
     };
     const invalidate = () => {
+      forget();
       changed = true;
       // 背景收到權限或資料異動，先放下舊摘要，重新顯示時只讀一次。
       if (!active || layer?.hidden) {
@@ -104,8 +125,20 @@ export function watchMemos() {
       } else update();
     };
     const retry = () => { if (memos.peek().bad) invalidate(); };
+    reflectWrite = (db, raw) => {
+      if (!active || layer?.hidden || !current()) return invalidate();
+      remember(raw);
+      changed = false;
+      memos.value = snapshot(db);
+    };
     const storage = e => {
-      if (!e.key || e.key.endsWith(KEY) || e.key === 'yowen_session') invalidate();
+      if (!e.key || e.key === 'yowen_session') return invalidate();
+      if (!e.key.endsWith(KEY)) return;
+      if (!changed && active && !layer?.hidden && current() && recent !== undefined &&
+          performance.now() < until && !memos.peek().bad) {
+        try { if (w.localStorage.getItem(KEY) === recent) return; } catch {}
+      }
+      invalidate();
     };
     const resume = e => { if (e.persisted) invalidate(); };
     const observer = layer && new MutationObserver(update);
@@ -120,6 +153,8 @@ export function watchMemos() {
     const dispose = () => {
       if (closed) return;
       closed = true;
+      forget();
+      reflectWrite = undefined;
       observer?.disconnect();
       visible?.();
       leave?.();
@@ -129,7 +164,7 @@ export function watchMemos() {
       removeEventListener('pagehide', hide);
       memos.value = empty();
     };
-    const hide = e => { if (!e.persisted) dispose(); };
+    const hide = e => { forget(); if (!e.persisted) dispose(); };
     addEventListener('pagehide', hide);
     stop = dispose;
   }
@@ -140,8 +175,9 @@ function write(fn) {
   if (host()?.WOS.chizu.memoDraft?.current?.() === false) throw new Error('帳號或身分已切換，請重新開啟芝芝');
   const db = readBook(); if (!db) throw new Error('備忘錄的資料要先整理，請打開備忘錄一次');
   const r = fn(db);
-  try { host().localStorage.setItem(KEY, JSON.stringify(db)); } catch { throw new Error('空間不夠，沒有存進備忘錄'); }
-  if (readers) memos.value = snapshot(db);
+  let raw;
+  try { raw = JSON.stringify(db); host().localStorage.setItem(KEY, raw); } catch { throw new Error('空間不夠，沒有存進備忘錄'); }
+  reflectWrite?.(db, raw);
   return r;
 }
 /** 記一則：第一行是標題，其他是內文 */

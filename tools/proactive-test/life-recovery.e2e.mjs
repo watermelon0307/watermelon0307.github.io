@@ -10,7 +10,7 @@ try {
   assert.equal(source.split(start).length,2);
   await page.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',
     body:source.replace(start,'(window.rhythmLab=e)')+
-      '\nwindow.rhythmProbe={Tx,ywCatchups,zA};'}));
+      '\nwindow.rhythmProbe={Tx,ywCatchups,zA,ywCplToday,ywRoutingRole,ywMP,ywKinName,ywScheduleRoster,ywBlkOn};'}));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     if(window!==top)return;
@@ -31,12 +31,15 @@ try {
     db.setSetting('user',{...db.getSetting('user',{}),autoRhythm:true});
     db.setSetting('yw:initQuiet',{enabled:true,start:'22:00',end:'07:15'});
     db.setSetting('yw:initMode','chatted');
-    const n=48;
+    // Do not let independent, timer-driven invitation checks contaminate
+    // this count. The schedule and recovery code are production code.
+    db.setSetting('couple:invited',{day:p.ywCplToday(e)});
+    const n=48, story='profile text '.repeat(5600);
     const portrait='data:image/webp;base64,'+'X'.repeat(76*1024);
     db.tx(()=>{
       for(let k=0;k<n;k++){
         const id='sample'+k,c='direct'+k;
-        const data={activeness:60,proactiveOff:k%8===1,sandbox:k%8===2,blocked:k%8===3?{at:at-day}:undefined,
+        const data={background:story,voiceSamples:[{record:'sample media'.repeat(90)}],activeness:60,proactiveOff:k%8===1,sandbox:k%8===2,blocked:k%8===3?{at:at-day}:undefined,
           emotion:{off:k%8===4},rel:k%8===5?{pause:{at:at-day,autoResume:false}}:undefined,
           personality:{clingy:.2},persona:'喜歡記錄自然觀察，常常探訪各地的森林與動植物。',likes:['樹']};
         db.run("INSERT INTO characters(id,name,kind,data,avatar,created_at,updated_at) VALUES(?,?,'custom',?,?,?,?)",id,'角色'+k,JSON.stringify(data),portrait,at+k,at);
@@ -47,7 +50,7 @@ try {
     });
     await __yuwenLocal.flush();
     async function measure(boot){
-      const metrics={boot,portraits:0};
+      const metrics={boot,portraits:0,storyReads:0,fields:0,eligibleOnly:true};
       const unhook=[];
       for(const key of ['get','all']){
         const native=db[key];
@@ -55,6 +58,11 @@ try {
           const rows=native.call(this,sql,...args);
           if(sql.includes('characters'))for(const row of key==='all'?rows:[rows]){
             if(row?.avatar===portrait)metrics.portraits++;
+            if(row?.data?.includes?.('profile text ')){
+              metrics.storyReads++;
+              metrics.fields+=row.data.length;
+              if(!row.id || !(Number(row.id.slice(6))%8>=6))metrics.eligibleOnly=false;
+            }
           }
           return rows;
         };
@@ -63,17 +71,44 @@ try {
       try { await p.Tx(e,boot); } finally { for(const undo of unhook)undo(); }
       const state=db.all("SELECT character_id FROM inner_state WHERE character_id LIKE 'sample%' ORDER BY character_id");
       metrics.roles=state.map(row=>row.character_id);
-      if(p.zA(db,'sample7')?.avatar!==portrait)throw Error('visible portrait missing');
+      const full=p.zA(db,'sample7');
+      if(full?.avatar!==portrait||full.data.background!==story)throw Error('visible character missing');
       db.raw.forgetCharacters();
       return metrics;
     }
-    return [await measure(false),await measure(true),await measure(false)];
+    const samples=[await measure(false),await measure(true),await measure(false)];
+    const id='sample7', role=p.zA(db,id), binding={providerId:'test',model:'specified'};
+    const saved=JSON.parse(db.get("SELECT data FROM characters WHERE id=?",id).data);
+    const update=data=>db.run("UPDATE characters SET data=? WHERE id=?",typeof data==='string'?data:JSON.stringify(data),id);
+    update({...saved,model:binding,sandbox:true,familyLock:true,blockedMe:{until:at+day},
+      memoryPrefs:{share:true,sensitive:false,prefs:false,longTerm:true,recallMax:2}});
+    const selected=p.ywRoutingRole(db,id), policy=p.ywMP(e,id);
+    if(p.ywKinName(selected,id)!==role.name || !p.ywBlkOn(e,selected) ||
+        !selected.data.sandbox || selected.data.model?.model!=='specified' ||
+        selected.data.background || selected.data.voiceSamples || p.ywScheduleRoster(e,false,[id]).size)
+      throw Error('routing or scheduler eligibility changed');
+    if(!policy.share || policy.sensitive || policy.prefs || !policy.longTerm || policy.recallMax!==2)
+      throw Error('memory preference changed');
+    update({...saved,memoryPrefs:{share:false,longTerm:false},rel:{restrict:{proactive:false}}});
+    if(p.ywMP(e,id).share || p.ywMP(e,id).longTerm || p.ywScheduleRoster(e,false,[id],true).size)
+      throw Error('authorization survived revocation');
+    for(const data of ['bad','null','[]',{...saved,memoryPrefs:{share:1}}, {...saved,memoryPrefs:[]}]){
+      update(data);
+      const v=p.ywMP(e,id);
+      if(v.longTerm||v.share||v.prefs||!v.sensitive)throw Error('damaged memory preferences');
+    }
+    update(saved);
+    if(p.ywScheduleRoster(e,false,[id],true).size!==1||p.zA(db,id).data.background!==story)
+      throw Error('eligible user did not regain full role');
+    return samples;
   });
   const expected=Array.from({length:48},(_,i)=>i).filter(i=>i%8>=6).map(i=>'sample'+i).sort();
   for(const m of result){
     assert.deepEqual(m.roles,expected);
+    assert.ok(m.eligibleOnly && m.storyReads<=24 && m.storyReads>=12,JSON.stringify(m));
     assert.equal(m.portraits,0,'unrendered portraits crossed the SQLite boundary');
   }
+  console.log('story reads',JSON.stringify(result.map(({storyReads,fields})=>[storyReads,fields])));
   assert.deepEqual(errors,[]);
   console.log('✓ life recovery, contact recovery and reopen kept the same 12 permitted roles and fetched zero portraits');
 }finally{await browser.close();srv.close();}

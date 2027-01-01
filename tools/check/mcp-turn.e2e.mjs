@@ -106,6 +106,17 @@ try {
   const step=fn=>page.evaluate(fn);
   const closed=()=>wait(()=>!YWMcpAgent.busy);
   const ok=text=>console.log('✓ '+text);
+  // Creating the two roles above independently invalidates the desktop's
+  // phone book. Wait for that update, then count *all* roster requests
+  // during the tool turn, including lightweight contact projections.
+  const home=page.frames().find(f=>f.url().includes('/Home.dc.html'));
+  assert.ok(home);
+  await home.waitForFunction(()=>{
+    const book=window.WOS?.instance()?.wosPhone, test=top.toolTest;
+    if (book?.status!=='ready') return false;
+    const ids=new Set([...book.rows.values()].map(ch=>ch.id));
+    return ids.has(test.a.id) && ids.has(test.b.id);
+  });
   await step(()=>{toolTest.mark();});
   await wait(()=>toolTest.actions.length===1 && toolTest.models.length>0);
   const duplicate=await step(()=>{

@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be hint, media, photos, batch, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, oversize, branches, branchUI, search, many, inbox, inboxMany, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be hint, media, photos, batch, access, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, sendRecovery, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, oversize, branches, branchUI, search, many, inbox, inboxMany, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['hint','removals','switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','branches','branchUI','search','many','inbox','inboxMany','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['hint','removals','switcher','access','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','sendRecovery','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','oversize','branches','branchUI','search','many','inbox','inboxMany','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -400,6 +400,9 @@ async function verify(mode) {
     } else if(mode==='styles') {
       await select(frame,1);
       report.styles=await (await import('./chat-style-scope.mjs')).verifyStyles(frame);
+    } else if(mode==='sendRecovery') {
+      await select(frame,1);
+      report.sendRecovery=await (await import('./chat-send-recovery.mjs')).verifySendRecovery(page,frame);
     } else if(mode==='display') {
       await select(frame,1);
       report.display=await (await import('./chat-display.mjs')).verifyDisplay(page,frame);
@@ -435,6 +438,9 @@ async function verify(mode) {
     } else if(mode==='notices') {
       await select(frame,1);
       await (await import('./chat-notices.mjs')).verifyChatNotices(page,frame);
+    } else if(mode==='access') {
+      await select(frame,1);
+      await (await import('./chat-access.mjs')).verifyAccess(page,frame,select);
     } else if(mode==='stickers') {
       await select(frame,1);
       await (await import('./chat-stickers.mjs')).verifyStickerNames(page,frame,baseline);

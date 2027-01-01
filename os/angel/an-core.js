@@ -37,6 +37,13 @@
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
   };
   function pad(n) { return ('0' + n).slice(-2); }
+  AN.timeHTML = function (at,mode) {
+    if (typeof at!=='number' || !Number.isFinite(at) || Math.abs(at)>8640000000000000)
+      return '<span class="an-sub">時間不明</span>';
+    const css=mode==='space'?' class="an-sp-t"':'';
+    return '<time'+css+' datetime="' + new Date(at).toISOString() + '"' + (mode?'':' title="'+AN.full(at)+'"') +
+      '>' + AN.when(at) + '</time>';
+  };
   AN.when = function (t) {
     var d = new Date(t), n = new Date(), m = Math.round((n - d) / 60000);
     if (m < 1) return '剛剛';

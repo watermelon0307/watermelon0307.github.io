@@ -20,7 +20,7 @@
     var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
     var REACTS = ['❤️', '😆', '👍', '😮', '🥺', '‼️'];
     function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    // 沒變就別寫：這幾條橫幅每一、兩秒檢查一次，內容一樣就不要再寫進畫面（寫了瀏覽器就要重算）
+    // 橫幅只在內容有變化時更新，避免重做版面配置。
     function hide(el, v) { v = !!v; if (el.hidden !== v) el.hidden = v; }
     function put(el, html) { if (el.__html !== html) { el.__html = html; el.innerHTML = html; } }
     function live() { return inst.__live || null; }
@@ -287,6 +287,7 @@
     }
     function invalidateRoom() {
       cancelMemoryHint();
+      cancelAccess();
       roomTurn++;
       if (roomReads) {
         var old = roomReads;
@@ -321,6 +322,7 @@
       sheetOwner = next;
       if (previous == null) invalidateRoom();
       else discardRoom();
+      if (barsVisible) watchBars();
     }
     // The DC runtime changes logic.state synchronously and renders later.
     // Invalidate reads and remove the old sheet in the same turn, even if a
@@ -1434,40 +1436,82 @@
       if (k === 'resume' || k === 'readd') { if (!c) return; relPost(c, k === 'resume' ? { resume: true } : { unfriend: false }).then(function (res) { merge(who, c, res); flash(k === 'resume' ? '恢復互動了' : '加回好友了'); }, function (er) { flash('沒有成功：' + er.message); }); return; }
       inst.__blockChar(who, false);
     });
-    var blkSeen = {}, blkAt = {};
+    var barTimer = 0, barsVisible = false, accessRead = null, nextRead = 0;
     function paintBlock() {
-      var s = inst.state || {}, ch = s.view === 'chat' ? chOf(s.who) : null, d = (ch && ch.data) || {}, m = blockedMe(ch);
+      var s = inst.state || {}, ch = s.view === 'chat' ? chOf(s.who) : null, d = (ch && ch.data) || {};
       if (d.blocked) put(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>你已把 ' + esc(ch.name) + ' 拉黑</b>收不到 TA 的訊息，也傳不出去</span><button type="button" data-blk="un">解除拉黑</button>');
       var pz = !d.blocked && ch ? pauseOn(ch) : null;
       if (pz) put(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span><b>暫停互動中</b>' + esc(pz.until ? '還有 ' + dur(pz.until - Date.now()) + '，TA 暫時不會回覆' : 'TA 暫時不會回覆，直到你恢復') + '</span><button type="button" data-blk="resume">恢復</button>');
       else if (!d.blocked && ch && relOf(ch).unfriend) put(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>已刪除好友</b>TA 不會回覆</span><button type="button" data-blk="readd">加回好友</button>');
       hide(blkBar, !(d.blocked || pz || (ch && relOf(ch).unfriend)));
       hide(meBar, true);   // TA 拉黑你時不另外提示（跟一般通訊軟體一樣，傳了才知道）
-      // TA 可能在剛剛那一輪用了 block_user：聊天室開著時，隔一陣子重讀一次 TA 的資料
-      if (ch && Date.now() - (blkAt[ch.id] || 0) > 15000) {
-        blkAt[ch.id] = Date.now();
-        var who = s.who;
-        api('/api/characters/' + encodeURIComponent(ch.id)).then(function (r) {
-          if (!r || !r.data) return;
-          var was = !!blockedMe(chOf(who)); setCh(who, r);
-          if (was !== !!blockedMe(r)) try { inst.setState({}); } catch (er) { /* 略過 */ }
-          paintBlock();
-        }, function () { /* 略過 */ });
+      clearTimeout(barTimer);
+      barTimer = 0;
+      if (!barsVisible || s.view !== 'chat' || !W.isCurrentProfile()) return;
+      const now = performance.now();
+      if (ch && now >= nextRead) {
+        if (accessRead) cancelAccess();
+        readAccess(s.who, ch);
       }
+      // A minute-level countdown can use the poll unless it ends sooner. A
+      // newly opened conversation may not have resolved its character yet.
+      let delay = ch ? Math.max(100, nextRead - now) : convOf(s.who)?.type === 'group' ? 15000 : 1500;
+      if (pz?.until && pz.autoResume !== false) delay = Math.min(delay, Math.max(50, pz.until - Date.now()));
+      barTimer = setTimeout(syncBars, Math.ceil(delay));
     }
-    // 只在前景輪詢。喚回聊天室時立即同步，保留暫停倒數與遠端封鎖變更。
-    var barTimer = 0;
+    function cancelAccess() {
+      nextRead = 0;
+      var old = accessRead;
+      accessRead = null;
+      old?.abort();
+    }
+    function readAccess(who, ch) {
+      const visit = roomTurn, id = ch.id, owner = W.draftOwner(), view = ch.data || {};
+      const {blocked, blockedMe:other, rel} = view;
+      const read = accessRead = new AbortController();
+      nextRead = performance.now() + 15000;
+      api('/api/characters/' + encodeURIComponent(id) + '?view=chat-access', { signal:read.signal }).then(r => {
+        if (accessRead !== read || visit !== roomTurn || !barsVisible || owner !== W.draftOwner() || !W.isCurrentProfile() ||
+            inst.state.view !== 'chat' || inst.state.who !== who || chOf(who) !== ch ||
+            !r?.data || r.id !== id) return;
+        const d = ch.data || {};
+        // A newer local edit wins. A legacy shell can still return the full
+        // character, so merge only access flags, never replace the live role.
+        if (d.blocked !== blocked || d.blockedMe !== other || d.rel !== rel) return;
+        const access = r.data;
+        if (blocked?.at === access.blocked?.at && other?.at === access.blockedMe?.at &&
+            other?.until === access.blockedMe?.until && JSON.stringify(rel) === JSON.stringify(access.rel)) return;
+        const before = !!blockedMe(ch);
+        ch.data = Object.assign({}, d, {
+          blocked: blocked?.at === access.blocked?.at ? blocked : access.blocked,
+          blockedMe: other?.at === access.blockedMe?.at && other?.until === access.blockedMe?.until ? other : access.blockedMe,
+          rel: access.rel
+        });
+        paintBlock();
+        if (before !== !!blockedMe(ch)) inst.setState({});
+      }).catch(function () { /* 等下次輪詢；保留已知的設定 */ }).finally(function () {
+        if (accessRead === read) accessRead = null;
+      });
+    }
+    function refreshAccess(who) {
+      if (inst.state.view !== 'chat' || inst.state.who !== who) return;
+      cancelAccess();
+      paintBlock();
+    }
+    // Stop all three banner checks in the inbox or while covered. Recheck
+    // immediately on resume; the pause countdown still follows wall time.
     function syncBars() { checkBanner(); paintPin(); paintBlock(); }
     function watchBars() {
-      var active = !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered');
-      if (!active) sheet?.searchWarmup?.abort();
-      if (!active && barTimer) { clearInterval(barTimer); barTimer = 0; }
-      if (active && !barTimer) { barTimer = setInterval(syncBars, 1500); syncBars(); }
+      clearTimeout(barTimer);
+      barTimer = 0;
+      cancelAccess();
+      if (!barsVisible) { sheet?.searchWarmup?.abort(); return; }
+      syncBars();
     }
-    ['wos:shown', 'wos:hidden', 'wos:covered', 'wos:uncovered', 'visibilitychange'].forEach(function (event) {
-      document.addEventListener(event, watchBars);
+    W.onVisibility(function (visible) {
+      barsVisible = visible;
+      watchBars();
     });
-    watchBars();
     // 拉黑中不送出（後端也會擋）
     var oSend = inst.send;
     if (typeof oSend === 'function') inst.send = function (override, cmd) {
@@ -1505,12 +1549,12 @@
           b.disabled = true; b.textContent = '傳送中…';
           api('/api/characters/' + encodeURIComponent(ch.id) + '/verify', { body: { text: t } }).then(function (r) {
             closeSheet();
-            if (r && r.accepted) { flash(ch.name + ' 通過了你的朋友驗證'); blkAt[ch.id] = 0; paintBlock(); }
+            if (r && r.accepted) { flash(ch.name + ' 通過了你的朋友驗證'); refreshAccess(who); }
             else flash(r && r.error ? r.error : '已傳送，等' + ch.name + '通過');
           }, function (e) { b.disabled = false; b.textContent = '傳送'; flash(e.message); });
         });
     };
-    inst.__blkRecheck = function (who) { var ch = chOf(who); if (ch) blkAt[ch.id] = 0; paintBlock(); };
+    inst.__blkRecheck = refreshAccess;
 
     // ---------- 搜尋：關鍵字（全部聊天）＋日期 ----------
     function keys() { var L = live(); return L && L.convOf ? Object.keys(L.convOf) : []; }

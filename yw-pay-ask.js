@@ -49,8 +49,8 @@
     return { on: o.on !== false, frozen: o.frozen === true, limit: lim >= 1 && lim <= LIMIT_MAX ? lim : 500, period: o.period === 'day' ? 'day' : 'month',
       face: FACES.indexOf(o.face) >= 0 ? o.face : 'ink', card4: /^\d{4}$/.test(o.card4) ? o.card4 : '' };
   }
-  function cfg(e, id) {
-    var c = tidy(e.db.getSetting(KEY + id, null));
+  function cfg(e, id, cards) {
+    var c = tidy(cards ? cards.get(KEY + id) : e.db.getSetting(KEY + id, null));
     if (!c.card4) { var h = 7; for (var i = 0; i < String(id).length; i++) h = (h * 31 + String(id).charCodeAt(i)) >>> 0; c.card4 = String(1000 + h % 9000); }
     return c;
   }
@@ -62,8 +62,8 @@
     var r = e.db.get("SELECT COALESCE(SUM(amount),0) s FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND status = 'ask' AND src = '' AND expires_at > ?", id, e.now().getTime());
     return Math.round(+(r && r.s) || 0);
   }
-  function today(e, id) {
-    var n = +e.db.get("SELECT COUNT(*) n FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND at >= ?", id, since(e, 'day')).n || 0, s = 0;
+  function today(e, id, dailyCount) {
+    var n = dailyCount ?? (+e.db.get("SELECT COUNT(*) n FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND at >= ?", id, since(e, 'day')).n || 0), s = 0;
     try { s = root.YWShopAgent && root.YWShopAgent.askedToday ? +root.YWShopAgent.askedToday(id) || 0 : 0; } catch (x) { s = 0; }
     return Math.max(n, s);
   }
@@ -222,15 +222,30 @@
   }
 
   // ---------- 卡包頁 ----------
-  function view(e, D) {
+  function view(e, D, visible) {
     sweep(e, D);
-    var minor = !!D.minor(e);
+    var minor = !!D.minor(e), people = visible || D.chars(e);
+    // Display projection only. Each confirmation still checks permission,
+    // daily allowance and balance at the time the user makes the decision.
+    var settings = people.length && D.cardSettings?.(e, people.map(ch => KEY + ch.id));
+    var day = since(e,'day'), month = since(e,'month');
+    var totals = new Map();
+    if (people.length) {
+      var summary = e.db.all(`SELECT char_id,COUNT(*) AS total,
+        SUM(CASE WHEN at>=? THEN 1 ELSE 0 END) AS count_today,
+        SUM(CASE WHEN status='paid' AND done_at>=? THEN amount ELSE 0 END) AS paid_today,
+        SUM(CASE WHEN status='paid' AND done_at>=? THEN amount ELSE 0 END) AS paid_month
+        FROM pay_drafts WHERE kind='request' AND char_id IN (` + people.map(()=>'?').join(',') + ') GROUP BY char_id',
+        day,day,month,...people.map(ch => ch.id));
+      for (var row of summary) totals.set(row.char_id, row);
+    }
     return { minor: minor, perDay: perDay(), limits: LIMITS, limitMax: LIMIT_MAX,
       open: e.db.all("SELECT * FROM pay_drafts WHERE kind = 'request' AND status = 'ask' ORDER BY at DESC LIMIT 20").map(function (r) { return out(e, r, D); }),
-      cards: D.chars(e).map(function (ch) {
-        var c = cfg(e, ch.id), u = used(e, ch.id, c);
-        return { charId: ch.id, charName: ch.name, on: c.on, frozen: c.frozen, limit: c.limit, period: c.period, face: c.face, card4: c.card4, used: u, left: Math.max(0, c.limit - u), today: today(e, ch.id),
-          count: +e.db.get("SELECT COUNT(*) n FROM pay_drafts WHERE kind = 'request' AND char_id = ?", ch.id).n || 0 };
+      cards: people.map(function (ch) {
+        var stats = totals.get(ch.id) || {}, c = cfg(e, ch.id, settings);
+        var u = Math.round(+(c.period === 'day' ? stats.paid_today : stats.paid_month) || 0);
+        return { charId: ch.id, charName: ch.name, on: c.on, frozen: c.frozen, limit: c.limit, period: c.period, face: c.face, card4: c.card4, used: u, left: Math.max(0, c.limit - u), today: today(e, ch.id, +stats.count_today || 0),
+          count: +stats.total || 0 };
       }) };
   }
   function log(e, D, id) { sweep(e, D); return e.db.all("SELECT * FROM pay_drafts WHERE kind = 'request' AND char_id = ? ORDER BY at DESC, rowid DESC LIMIT 60", id).map(function (r) { return out(e, r, D); }); }

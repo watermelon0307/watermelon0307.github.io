@@ -1328,7 +1328,13 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         // older snapshot returns. It was never part of that snapshot.
         const prior = new Set(had.filter(m=>m.srv || !m.operationId).map(m=>m.id));
         const restored = new Set(list.filter(m=>m.operationId).map(m=>m.id));
+        const confirmed=new Set();
         live.forEach(function (m) {
+          if (m.failed && m.operationId && restored.has(m.id)) {
+            confirmFailed(m);
+            confirmed.add(m.operationId);
+          }
+          if (m.deliveryFor && confirmed.has(m.deliveryFor)) return;
           if ((m.sid && ids.has(m.sid)) || (m.operationId && restored.has(m.id))) return;
           if (!prior.has(m.id) || unsaved(m)) list.push(m);
         });
@@ -1721,38 +1727,84 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       var touch = takeTouch(charOf[who] && charOf[who].id);
       if (touch) body.touch = touch;
       if (wh) body.whisper = wh;
-      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
-        if (owner !== W.draftOwner()) return;
-        if (!msg || !msg.id) throw new Error('沒有收到訊息編號');
-        W.confirmMessage(operationId, owner);
+      postLocal(who,conv.id,local,body,owner,false);
+    };
+    // The local event, POST acknowledgement and a refreshed history page
+    // may arrive in any order. Never infer delivery by comparing the text.
+    const retriesByOp = new Map();
+    function confirmFailed(row) {
+      if (row.failOwner!==undefined && !row.failBody?.files)
+        W.confirmMessage(row.operationId,row.failOwner);
+    }
+    function acceptDelivery(who,row,fields) {
+      if (!row.failed) return patchMsg(who,m=>m.id===row.id,fields);
+      // Only remove the notice belonging to this operation, never another
+      // failed send, even when their content and timestamps are identical.
+      confirmFailed(row);
+      const th=Object.assign({},inst.state.threads);
+      const list=th[who].filter(m=>m.deliveryFor!==row.operationId);
+      const at=list.indexOf(row);
+      if (at<0) return;
+      list[at]=Object.assign({},row,fields,{failed:false,failBody:null,failOwner:undefined,failRoom:undefined});
+      th[who]=list;
+      inst.setState({threads:th});
+    }
+    function postLocal(who,room,local,body,owner,retry) {
+      const op=body.operationId;
+      const current=()=>!retiredInbox && owner===W.draftOwner() && W.isCurrentProfile() && convOf[who]?.id===room;
+      function find() {
+        return local && inst.state.threads[who]?.find(m=>m.id===local.id && m.operationId===op);
+      }
+      function delivered(msg,row) {
+        if (!body.files && !row?.failed) W.confirmMessage(op,owner);
         refreshAff(who,msg.id);
         seen(msg.id);
-        // The event often arrives first. Do not rebuild an unchanged thread
-        // for the API acknowledgement of that same local operation.
-        if (local) patchMsg(who, m => m.id === local.id && (m.sid !== msg.id || !m.srv || (msg.meta?.rejected && !m.rejected)),
-          msg.meta?.rejected ? { sid: msg.id, srv: true, rejected: true } : { sid: msg.id, srv: true });
-        if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
-      }).catch(function (e) {
-        if (owner !== W.draftOwner()) return;
-        inst.push(who, [{ from: 'sys', text: '未確認送達，請先核對對話。' + (e && e.message ? e.message : '連線失敗') + '（長按訊息可用原編號重送）', failed: true }]);
-        if (local) patchMsg(who, function (m) { return m.id === local.id; }, { failed: true, failBody: body, failOwner:owner });
+        const rejected=!!msg.meta?.rejected;
+        // The event often arrives first. Keep the existing bubble unchanged.
+        if (row && (row.sid!==msg.id || !row.srv || row.failed || (rejected && !row.rejected)))
+          acceptDelivery(who,row,rejected ? {sid:msg.id,srv:true,rejected:true} : {sid:msg.id,srv:true});
+        if (rejected && inst.__blkRecheck) inst.__blkRecheck(who);
+      }
+      return W.api('/api/conversations/' + encodeURIComponent(room) + '/messages', {body:body}).then(function (msg) {
+        if (!current()) {
+          // The inbox may have been evicted. Only a confirmed receipt may
+          // clear its own recovery copy and only in the same profile.
+          if (msg?.id && !body.files) W.confirmMessage(op,owner);
+          return;
+        }
+        if (!msg?.id) throw new Error('沒有收到訊息編號');
+        delivered(msg,find());
+      }).catch(function (error) {
+        if (!current()) return;
+        const row=find();
+        // Losing the HTTP reply does not undo a committed message event.
+        if (row?.srv && row.sid) {
+          if (!body.files) W.confirmMessage(op,owner);
+          return;
+        }
+        if (retry) throw error;
+        if (!row || row.failed) return;
+        const text=(body.files ? '文件沒有確認送達：' : '未確認送達，請先核對對話。') +
+          (error?.message || '連線失敗') + '（長按訊息可用原編號重送）';
+        inst.msgUpd(who,row.id,{failed:true,failBody:body,failOwner:owner,failRoom:room},
+          [{from:'sys',text,failed:true,deliveryFor:op}]);
       });
-    };
+    }
+    inst.__postLocal = postLocal;
     // 長按選單的「重送」用
     inst.__resend = function (who, localId) {
       var conv = convOf[who], list = (inst.state.threads && inst.state.threads[who]) || [], m = null;
       list.forEach(function (x) { if (x.id === localId) m = x; });
       if (m && m.failBody && m.failBody.pics && inst.__pics) return inst.__pics.resend(who, m);   // 整批照片一起重送
       if (m?.failBody?.kind==='voice' && m.failRoom && inst.__retryVoice)return inst.__retryVoice(who,m);
-      if (!conv || !m || !m.failBody || (m.failOwner !== undefined && m.failOwner !== W.draftOwner())) return Promise.reject(new Error('找不到要重送的訊息'));
-      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: m.failBody }).then(function (msg) {
-        if (m.failOwner !== undefined && m.failOwner !== W.draftOwner()) return;
-        if (!msg || !msg.id) throw new Error('未確認送達，請先核對對話');
-        W.confirmMessage(m.failBody.operationId, m.failOwner);
-        refreshAff(who,msg.id);
-        seen(msg.id);
-        patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, srv: true, failed: false, failBody: null });
-      });
+      if (!conv || !m?.failed || m.srv || !m.operationId || m.failBody?.operationId!==m.operationId ||
+          (m.failRoom && conv.id!==m.failRoom) || !W.isCurrentProfile() ||
+          (m.failOwner!==undefined && m.failOwner!==W.draftOwner())) return Promise.reject(new Error('找不到要重送的訊息'));
+      const op=m.operationId;
+      if (retriesByOp.has(op)) return retriesByOp.get(op);
+      const flight=postLocal(who,conv.id,m,m.failBody,m.failOwner,true).finally(()=>retriesByOp.delete(op));
+      retriesByOp.set(op,flight);
+      return flight;
     };
     // 表情包：畫面照樣顯示圖片，同時把「傳了什麼表情」告訴後端，TA 會用自己的方式回應
     var origStk = inst.stkSend;
@@ -1857,6 +1909,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (!key && (ev.roomType==='group' || inst.__inboxGroups?.some(g=>g.id===m.conversationId))) refreshGroups();
         if (key && m.sender==='user') refreshAff(key,m.id);
         if (!key || seenSid.has(m.id) || inst.state.threads[key]?.some(x=>x.sid===m.id)) return;
+        var transfer = m.sender === 'user' && m.meta?.action?.type === 'transfer' && m.meta.action.transferId;
+        if (transfer) {
+          var look = inst.__transferLook?.(transfer);
+          if (look) localMapPut('skin', m.id, look);
+        }
         var mm = mapMsg(m);
         seen(m.id);
         if (!mm) return;
@@ -1865,7 +1922,9 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           var th = (inst.state.threads[key] || []), dup = null, kind = m.kind;
           // Identical strings can be separate sends. Use the operation ID
           // across the whole thread; retain the heuristic for older events.
-          if ((kind === 'text' || kind === 'voice') && mm.operationId) {
+          if (transfer) {
+            // The committed server message is the only bubble for this receipt.
+          } else if ((kind === 'text' || kind === 'voice') && mm.operationId) {
             dup = th.find(x=>x.from==='me' && !x.srv && !x.sidLock && x.operationId===mm.operationId);
           } else if (kind === 'image' && inst.__pics && (dup = inst.__pics.match(th, mm))) {
             // 一整批照片照順序對，不能從最後一張往回猜
@@ -1876,10 +1935,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           }
           if (dup) {
             var patch = { sid: m.id, srv: true };
-            if (kind==='voice' && dup.operationId) {
-              patch.failed=false;
-              patch.failBody=null;
-              if (dup.failOwner!==undefined)W.confirmMessage(dup.operationId,dup.failOwner);
+            if ((kind==='text' || kind==='voice') && dup.operationId && mm.operationId===dup.operationId) {
+              if (mm.rejected) patch.rejected=true;
+              acceptDelivery(key,dup,patch);
+              return;
             }
             if (kind === 'sticker') { patch.stkId = dup.stkId || dup.sid; if (patch.stkId) localMapPut('stk', m.id, patch.stkId); }
             if (mm.type === 'rp' || mm.type === 'tf') { if (dup.skin) localMapPut('skin', m.id, { skin: dup.skin, mimg: dup.mimg || '' }); patch.st = mm.st === 'got' || mm.st === 'back' ? mm.st : dup.st; }

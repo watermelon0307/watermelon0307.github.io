@@ -296,7 +296,9 @@ try {
     const rawGet=db.get;
     let checks=0;
     db.get=function(sql,...args){
-      if(/SELECT data FROM characters WHERE id = \?/i.test(sql))checks++;
+      // Count the SQLite lookup regardless of whether its projection
+      // omits portraits and large narrative fields. Only count this role.
+      if(args[0]===cid && /\bFROM\s+characters(?:\s+r)?\s+WHERE\s+(?:r\.)?id\s*=\s*\?/i.test(sql))checks++;
       return rawGet.call(this,sql,...args);
     };
     try {

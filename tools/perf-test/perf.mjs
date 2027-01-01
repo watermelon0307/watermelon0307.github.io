@@ -29,13 +29,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const engine = process.env.PERF_BROWSER || (process.env.CHECK_WEBKIT==='1' ? 'webkit' : 'chromium');
 const wk = engine==='webkit';
 if (!['webkit','chromium'].includes(engine)) throw Error('Unknown PERF_BROWSER');
-// Startup, mail and schedule checks use only the live page. Chromium
+// Startup, ANGEL.NET, mail and schedule use only the live page. Chromium
 // remains required for CDP traces, CPU emulation and sweep profiles.
 if (wk && (process.env.PERF_SWEEP || process.env.PERF_ONLY==='startup' && process.env.START_DIAGNOSTICS ||
-    !['stream','stream-load','group','memory','park','inbox','startup','mail','schedule'].includes(process.env.PERF_ONLY)))
+    !['stream','stream-load','group','memory','park','inbox','startup','mail','schedule','angel'].includes(process.env.PERF_ONLY)))
   throw Error('This performance scenario needs Chromium');
-if (wk && ['mail','schedule'].includes(process.env.PERF_ONLY) && Number(process.env.PERF_CPU||1)!==1)
-  throw Error('Use PERF_CPU=1 for WebKit mail and schedule checks.');
+if (wk && ['mail','schedule','angel'].includes(process.env.PERF_ONLY) && Number(process.env.PERF_CPU||1)!==1)
+  throw Error('Use PERF_CPU=1 for WebKit mail, schedule and ANGEL.NET checks.');
 if (wk && process.env.PERF_ONLY==='stream-load' && (process.env.FLOW_TOUCH==='1' || Number(process.env.PERF_CPU||1)!==1))
   throw Error('WebKit cannot emulate CDP touch or CPU throttling. Use the wheel without a CPU limit.');
 async function loadPlaywright() {

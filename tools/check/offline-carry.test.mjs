@@ -79,9 +79,26 @@ try{
   const geometry='os/abyss-scene.js';
   assert.deepEqual(opening.map(row=>row[0]).sort(),[geometry,...['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs')]);
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
+  const threads=JSON.parse(source.match(/^const ANGEL_THREAD_FILES = (\[.*\]);$/m)[1]);
+  const wallet=JSON.parse(source.match(/^const WALLET_FILES = (\[.*\]);$/m)[1]);
+  assert.deepEqual(wallet.map(row=>row[0]),['os/Pay.html','os/pay.css','os/pay-ask.js','os/pay.js']);
+  const walletHtml=await readFile(new URL('os/Pay.html',root),'utf8');
+  for(const [name,size,hash] of wallet){
+    const bytes=await readFile(new URL(name,root));
+    assert.equal(bytes.length,size,name);
+    assert.equal(sha(bytes),hash,name);
+    if(name!=='os/Pay.html') assert.ok(walletHtml.includes('"'+name.slice(3)+'?v='+hash.slice(0,20)+'"'),name);
+  }
+  const threadPaths=threads.map(([path])=>path.split('?')[0]);
+  assert.deepEqual(threadPaths,['os/Angel.html','os/angel/an-core.js','os/angel/an-feed.js','os/angel/an-people.js','os/angel/an-space.js']);
+  for (const [url,size,digest] of threads) {
+    const bytes=await readFile(new URL(url,root));
+    assert.equal(bytes.length,size,url);
+    assert.equal(sha(bytes),digest,url);
+  }
   const templates=templateApps.map(app=>'os/'+app+'.dc.html');
   assert.ok(templates.length>=17 && new Set(templates).size===templates.length);
-  for(const path of [script,'tools/check/offline-entry-set.mjs','os/Abyss.html','intro/index.html',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...lesson.slice(1),...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
+  for(const path of [...wallet.map(row=>row[0]),...threadPaths,script,'tools/check/offline-entry-set.mjs','os/Abyss.html','intro/index.html',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...lessons,...chunks,...opening,...hall,...lesson.slice(1),...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);

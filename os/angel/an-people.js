@@ -451,7 +451,7 @@
       var head = '<div class="an-sec"><h2>公共事件</h2><small>世界事件與你發起的活動</small><button type="button" class="an-link" data-a="newevent">發起活動</button></div>';
       if (!list.length) { el.innerHTML = head + AN.empty('還沒有事件', '你發起活動時，事件會出現在這裡，城市新聞會報導，相關的角色會在動態裡提起。', '<button type="button" class="an-btn sm" data-a="newevent">發起活動</button>'); return; }
       el.innerHTML = head + '<div class="an-list">' + list.map(function (e) {
-        return '<article class="an-post"'+worldData(e)+'><div class="an-who"><b>' + esc(e.title) + '</b><time datetime="' + new Date(e.at).toISOString() + '">' + AN.when(e.at) + '</time></div>' +
+        return '<article class="an-post"'+worldData(e)+'><div class="an-who"><b>' + esc(e.title) + '</b>' + AN.timeHTML(e.at,true) + '</div>' +
           '<div class="an-sub">' + esc(e.srcLabel) + '</div>' + (e.body ? '<div class="an-txt">' + esc(e.body) + '</div>' : '') +
           worldHTML(e) +
           (e.actors.length ? '<div class="an-meta"><span class="an-faces" aria-hidden="true">' + e.actors.slice(0, 5).map(function (a) { return AN.av(a, 24); }).join('') + '</span><span>' + e.actors.map(function (a) { return esc(a.id === 'me' ? '你' : a.name); }).join('、') + '</span></div>' : '') +

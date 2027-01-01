@@ -1770,8 +1770,18 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", action/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261221slots/.test(html) && /angel\/angel\.css\?v=20261230sora/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
     const worker=fs.readFileSync(path.join(t.root,'sw.js'),'utf8');
+    // Check the files the visitor actually receives, including same-size updates.
+    const pins=JSON.parse(worker.match(/^const ANGEL_THREAD_FILES = (\[.*\]);/m)?.[1]||'[]');
+    const matches=['Angel.html','angel/an-core.js','angel/an-people.js','angel/an-space.js','angel/an-feed.js'].every(file=>{
+      const tags=pins.filter(([url])=>url.split('?')[0]==='os/'+file);
+      if(tags.length!==1)return false;
+      const [[url,length,digest]]=tags;
+      if(file!=='Angel.html' && (!/\?v=[a-zA-Z0-9_-]+$/.test(url)||!html.includes('src="'+url.slice(3)+'"')))return false;
+      const bytes=fs.readFileSync(path.join(t.root,'os',file));
+      return bytes.length===length && require('node:crypto').createHash('sha256').update(bytes).digest('hex')===digest;
+    });
+    t.ok(matches && /angel\/angel\.css\?v=20261230sora/.test(html), '核對人物、主頁、貼文、共用程式的版本網址和離線內容');
     const angelAssets=[...html.matchAll(/(?:href|src)="(angel\/[^"?]+\.(?:js|css)\?v=[^"]+)"/g)].map(m=>'os/'+m[1]);
     t.ok(angelAssets.length>=10&&angelAssets.every(p=>worker.includes(JSON.stringify(p))),'Angel.html 的每個版本化腳本和樣式都使用與離線快取相同的網址');
     t.ok(angelAssets.includes('os/angel/an-fm.js?v=20261221dial')&&worker.includes('"os/air/album-list.mjs"')&&worker.includes('"os/angel/special.mjs"')&&worker.includes('"os/angel/ensemble.mjs"')&&worker.includes('"os/angel/partners.mjs"')&&worker.includes('"os/angel/relay.mjs"')&&worker.includes('"os/angel/relay-engine.mjs"')&&worker.includes('"os/angel/playlist.mjs"')&&worker.includes('"os/air/story.mjs"')&&worker.includes('"os/air/offline-story.mjs"')&&worker.includes('"os/air/original.mjs"')&&!worker.includes('"os/air/weather.mp3"')&&worker.includes('"os/air/letters.mjs"')&&!worker.includes('"os/air/letters.mp3"'),'特輯更新同時提供播放器與獨立編輯器');

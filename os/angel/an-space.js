@@ -114,7 +114,7 @@
   }
 
   // ---------- 區塊：我的收藏、我加入的社群、我的活動、最近互動 ----------
-  function tm(t) { return '<time class="an-sp-t" datetime="' + new Date(t).toISOString() + '">' + AN.when(t) + '</time>'; }
+  function tm(t) { return AN.timeHTML(t,'space'); }
   function favRow(p) {
     var a = p.author || {};
     return '<button type="button" class="an-row an-sp-row" data-a="open" data-id="' + esc(p.id) + '">' + AN.av(a, 32) + '<span class="an-rm"><b>' + esc(a.id === 'me' ? '你' : a.name) + AN.badge(a) + '</b><small>' +

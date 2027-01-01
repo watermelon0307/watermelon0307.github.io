@@ -185,6 +185,8 @@ node tools/check/vn-draft.e2e.mjs # 切換私聊與群聊、取消聽寫、換�
 node tools/check/angel-events.test.mjs # 社團日期、時長、參與、關係、權限與讀取次數
 node tools/check/angel-events-guard.e2e.mjs # 交易中斷、撤回、恢復與背景邀約判斷
 node tools/check/agenda.test.mjs # 行事曆更新的時限、帳號與可見範圍
+node tools/check/life-budget.e2e.mjs # 今日摘要、生日與紀念日只讀取需要的角色欄位
+node tools/check/calendar-batch.e2e.mjs # 129 個角色、47,085 筆歷史資料、權限撤回及查詢計畫
 node tools/check/agenda.e2e.mjs # 工作空間、社團、本週、群聊與重新進入
 ANGEL_DESKTOP=1 node tools/check/agenda.e2e.mjs # 桌面視窗重跑
 node tools/check/angel-world.test.mjs # 章節、分支、授權、千人上限與回滾

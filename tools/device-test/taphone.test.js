@@ -266,7 +266,8 @@ module.exports = async function (t) {
   // 所以這幾段直接跑 yw-phone-routes.mjs 裡的 ywTpCalendar（路由就是它）＋真的 ywLifeCalendar，資料庫用 index.app.js 的資料表結構（ECA＋QCA 遷移）
   const HOST = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
   const PHONE = fs.readFileSync(path.join(t.root, 'yw-phone-routes.mjs'), 'utf8');
-  const APP = HOST + '\n' + PHONE;
+  const DAILY = fs.readFileSync(path.join(t.root,'yw-life-routes.mjs'),'utf8');
+  const APP = [HOST,PHONE,DAILY].join('\n');
   const cut = (name) => {
     const a = APP.indexOf('\nfunction ' + name + '(');
     if (a < 0) throw new Error('找不到 function ' + name);
@@ -283,7 +284,7 @@ module.exports = async function (t) {
     cutLine('const Fx = '), cutLine('const ywLifeShareKey = '),
     cutLine('const ywLifeCalSrcs = '), cutLine('const ywLifeCalLabels = '), cutLine('const ywLifeCalMaxDays = '), cutLine('const ywLifeCalIcsQuery = '),
     cutLine('const ywCplDay = '), cutLine('const ywDaysKey = '), cutLine('const ywSideOf = '), cutLine('const ywMainSql = ')
-  ].concat(['ywMainRow', 'ywTpCalendar', 'ac', 'ZNA', 'Mg', '_1', 'pi', 'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywLifeCalendar',
+  ].concat(['ywMainRow', 'ywTpCalendar', 'ac', 'ZNA', 'Mg', '_1', 'pi', 'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywCalendarGates', 'ywCalendarSchedules', 'ywLifeCalendar',
     'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'QS', 'cu',
     'ywCplDn', 'ywCplDs', 'ywCplToday', 'ywCplYearDay', 'ywCplClip', 'ywDayClean', 'ywDayDate', 'ywDaysRaw', 'ywDaysOwn', 'ywDaysCouple', 'ywDayTitle', 'ywDayNext', 'ywDaysChar', 'ywDaysList'].map(cut)).join('\n');
   // 其他的用最少的替身：角色、使用者資料、關係階段、養成門檻（ba）、日記解鎖（cnA）、情侶空間、約會地點

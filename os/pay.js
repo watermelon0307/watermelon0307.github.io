@@ -43,19 +43,143 @@
     try { return new URL(u, window.top.location.href).href; } catch (e) { return ''; }
   }
   function charOf(id) { return ((S.d && S.d.chars) || []).filter(function (c) { return c.id === id; })[0] || null; }
-  function avatar(c, name) { var u = c && pic(c.avatar); return '<span class="py-av">' + (u ? '<img src="' + esc(u) + '" alt="">' : esc(Array.from(String(name || (c && c.name) || '?'))[0])) + '</span>'; }
+  function avatar(c, name) {
+    return '<span class="py-av" data-pay-face="' + esc(c.id) + '">' + esc(Array.from(String(name || c.name || '?'))[0]) + '</span>';
+  }
+  var stopFaces, repeatedRevision = false;
+  function releaseFaces() {
+    if (stopFaces) { stopFaces(); stopFaces = null; }
+  }
+  function mountFaces() {
+    if (!front || !ownPage() || !S.d || S.tab !== 'me' || S.sub || stopFaces) return;
+    var list = Array.from(view.querySelectorAll('[data-pay-face]'));
+    if (!list.length) return;
+    var snapshot = S.d, records = new Map(snapshot.chars.map(c => [c.id, c]));
+    var visible = new Set(), pending = new Set(), active, observer, frame, stopped = false;
+    function current() { return !stopped && front && ownPage() && S.d === snapshot; }
+    function reset(el) {
+      var c = records.get(el.dataset.payFace);
+      el.textContent = Array.from(String(c?.name || '?'))[0];
+    }
+    function paint(el, source) {
+      if (!current() || !visible.has(el) || !el.isConnected || !source) return;
+      var local = W.portraitImage(source), url = local ? '' : pic(source);
+      if (local) el.innerHTML = local;
+      else if (url) {
+        var img = document.createElement('img');
+        img.decoding = 'async'; img.alt = ''; img.referrerPolicy = 'no-referrer';
+        img.onerror = function () { if (img.parentNode === el) reset(el); };
+        img.src = url;
+        el.replaceChildren(img);
+      }
+    }
+    function drain() {
+      if (!current() || active || !pending.size) return;
+      var batch = Array.from(pending).slice(0, 12);
+      var params = new URLSearchParams({ view: 'friend-cards', since: snapshot.avatarRevision });
+      for (var el of batch) { pending.delete(el); params.append('avatar', el.dataset.payFace); }
+      var request = active = new AbortController();
+      W.api('/api/characters?' + params, { signal: request.signal }).then(function (rows) {
+        if (!current() || request.signal.aborted) return;
+        var faces = new Map(rows.map(c => [c.id, c.avatar]));
+        for (var item of batch) if (!pending.has(item)) paint(item, faces.get(item.dataset.payFace));
+        repeatedRevision = false;
+      }).catch(function (err) {
+        if (!current() || request.signal.aborted || err?.status !== 409 || repeatedRevision) return;
+        // A newer profile revision invalidates this whole batch. Retry the
+        // current list once, keeping the initials on any further failure.
+        repeatedRevision = true;
+        releaseFaces();
+        load();
+      }).finally(function () {
+        if (request === active) active = null;
+        if (current()) drain();
+      });
+    }
+    function mark(el, show) {
+      if (visible.has(el) === show) return;
+      if (!show) { visible.delete(el); pending.delete(el); reset(el); return; }
+      visible.add(el);
+      if (snapshot.avatarRevision) pending.add(el);
+      else paint(el, records.get(el.dataset.payFace)?.avatar);
+    }
+    function scan() {
+      frame = 0;
+      if (!current()) return;
+      var area = view.getBoundingClientRect();
+      var shown = list.map(el => { var box = el.getBoundingClientRect(); return box.bottom >= area.top - 64 && box.top <= area.bottom + 64; });
+      list.forEach((el,i) => mark(el,shown[i]));
+      drain();
+    }
+    function queue() { if (!frame) frame = requestAnimationFrame(scan); }
+    stopFaces = function () {
+      stopped = true; observer?.disconnect(); active?.abort();
+      cancelAnimationFrame(frame);
+      view.removeEventListener('scroll',queue); window.removeEventListener('resize',queue);
+      visible.forEach(reset); visible.clear(); pending.clear();
+    };
+    if (window.IntersectionObserver) {
+      observer = new IntersectionObserver(function (entries) {
+        if (!current()) return;
+        entries.forEach(row => mark(row.target, row.isIntersecting));
+        drain();
+      }, {root:view,rootMargin:'64px 0px'});
+      list.forEach(el => observer.observe(el));
+    } else {
+      view.addEventListener('scroll',queue,{passive:true});
+      window.addEventListener('resize',queue); queue();
+    }
+  }
   function idName() {
     try { var a = window.YWIdn && YWIdn.active && YWIdn.active(); if (a && (a.name || a.nick)) return a.name || a.nick; } catch (e) { /* 略過 */ }
     var p = S.d && S.d.profile; if (p && p.holder) return p.holder;
     try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se && se.nick) return se.nick; } catch (e) { /* 略過 */ }
     return '我';
   }
-  function api(path, body, method) { return W.api(path, body === undefined && !method ? undefined : { method: method || 'POST', body: body === undefined ? {} : body }); }
-  function load() {
-    return api('/api/pay').then(function (d) { S.d = d; S.err = ''; render(); return d; })
-      .catch(function (e) { S.err = e && e.message === 'offline' ? '請從 WARMTH OS 裡打開餘溫錢包' : '讀不到錢包：' + (e && e.message || ''); render(); });
+  function api(path, body, method) {
+    if (body === undefined && !method) return W.api(path);
+    if (path.startsWith('/api/pay/') && !path.includes('?')) path += '?view=summary';
+    return W.api(path, { method: method || 'POST', body: body === undefined ? {} : body });
   }
-  function apply(p) { return p.then(function (d) { if (d && d.profile) S.d = d; render(); return d; }); }
+  var pageOwner = W.draftOwner(), front = false, dirty = true, read, rT = 0;
+  function ownPage() { return W.isCurrentProfile() && W.draftOwner() === pageOwner; }
+  function stopRead() {
+    clearTimeout(rT); rT = 0;
+    if (read) { read.controller.abort(); read = null; }
+  }
+  function refreshSoon() {
+    dirty = true;
+    if (!front || !wrap.hidden || !ownPage() || read) return;
+    clearTimeout(rT);
+    rT = setTimeout(load, 400);
+  }
+  function load() {
+    clearTimeout(rT); rT = 0;
+    if (!front || !ownPage()) { dirty = true; return Promise.resolve(); }
+    if (read) { dirty = true; return read.done; }
+    dirty = false;
+    var task = read = {controller:new AbortController()};
+    task.done = W.api('/api/pay?view=summary', { signal:task.controller.signal }).then(function (d) {
+      if (read !== task || !front || !ownPage()) return;
+      if (!d?.profile || !Array.isArray(d.chars)) throw new Error('未取得最新資料');
+      S.d = d; S.err = ''; if (ledgerPage || S.st) refreshLedger(); render(); return d;
+    }).catch(function (e) {
+      if (read !== task || !front || !ownPage()) return;
+      S.err = e && e.message === 'offline' ? '請從 WARMTH OS 裡打開餘溫錢包' : '讀不到錢包，請再試一次。';
+      render();
+    }).finally(function () {
+      if (read !== task) return;
+      read = null;
+      if (dirty) refreshSoon();
+    });
+    return task.done;
+  }
+  function apply(p) { return p.then(function (d) {
+    if (!ownPage()) return d;
+    if (d && d.profile) { stopRead(); S.d = d; S.err = ''; }
+    if (front) render(); else dirty = true;
+    return d;
+  }); }
   function fail(e) { toast(e && e.message ? e.message : '沒有成功'); }
 
   // ---------- 卡面 ----------
@@ -83,13 +207,15 @@
 
   // ---------- 畫面 ----------
   function render() {
+    releaseFaces();
     Array.prototype.forEach.call(root.querySelectorAll('.py-tabs [data-t]'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-t') === S.tab && !S.sub)); });
-    if (S.err) { view.innerHTML = '<p class="py-load">' + esc(S.err) + '</p>'; return; }
+    if (S.err) { view.innerHTML = '<p class="py-load">' + esc(S.err) + ' <button type="button" data-a="retry-wallet">重試</button></p>'; return; }
     if (!S.d) return;
     var h = S.sub === 'ledger' ? ledgerHtml() : S.tab === 'cards' ? cardsHtml() : S.tab === 'assets' ? assetsHtml() : S.tab === 'me' ? meHtml() : walletHtml();
     view.innerHTML = '<div class="py-enter">' + h + '</div>';
+    mountFaces();
     if (S.tab === 'assets' && !S.sub && !S.mk) loadMarket();
-    if (S.sub === 'ledger' && S.rng === 'month' && !S.mtx) loadMonth();
+    ensureLedger();
   }
   function head(t) { return '<div class="py-h1"><b>' + esc(t) + '</b><span class="py-who"><i aria-hidden="true"></i>' + esc(idName()) + '</span></div>'; }
 
@@ -130,7 +256,7 @@
     return h;
   }
   function txRow(t) {
-    var c = catColor(t.cat), sub = (t.src === 'card' ? (t.note || '副卡支付') : t.cat) + '・' + when(t.at) + (t.img ? '・附單據' : '') + (t.refunded ? '・已退款' : '');
+    var c = catColor(t.cat), sub = (t.src === 'card' ? (t.note || '副卡支付') : t.cat) + '・' + when(t.at) + (t.img || t.hasImage ? '・附單據' : '') + (t.refunded ? '・已退款' : '');
     return '<button type="button" class="py-tx" data-a="tx" data-id="' + esc(t.id) + '"><span class="ic" style="background:' + c + '22;color:' + c + '">' + esc(Array.from(t.cat)[0]) + '</span><span class="tx"><b>' + esc(t.title) + '</b><small>' + esc(sub) + '</small></span><em class="' + (t.amount > 0 ? 'in' : '') + '">' + esc(money(t.amount, true)) + '</em></button>';
   }
 
@@ -196,20 +322,88 @@
 
   // ---------- 記帳 ----------
   function curMonth() { if (!S.month) S.month = S.d.month.key; return S.month; }
-  function loadMonth() { var m = curMonth(); api('/api/pay/tx?month=' + m).then(function (r) { if (r.month === curMonth()) { S.mtx = r.tx; if (S.sub === 'ledger') render(); } }).catch(fail); }
+  // Only the visible profile may complete a read. Keep one page, never a
+  // second copy of the month's raw ledger or any unopened receipt images.
+  var ledgerJob, ledgerPage, ledgerIssue, ledgerRetry, anchor = '', receiptJob;
+  function stopLedger() {
+    if (ledgerJob) { ledgerJob.abort(); ledgerJob = null; }
+  }
+  function clearLedger() {
+    stopLedger();
+    ledgerIssue = ledgerRetry = ledgerPage = S.mtx = S.st = null;
+    anchor = '';
+  }
+  function changingPeriod() { clearLedger(); view.scrollTop = 0; render(); }
+  function ledgerState() {
+    if (ledgerIssue) return '<div class="py-ledger-status" role="alert">' + esc(ledgerIssue) +
+      ' <button type="button" class="py-link" data-a="retry-ledger">重試</button></div>';
+    return '<p class="py-ledger-status" role="status">讀取中…</p>';
+  }
+  function pagerHtml() {
+    var p = ledgerPage;
+    if (!p) return '';
+    var controls = '';
+    if (p.newer) controls += '<button type="button" data-a="newer">較新的明細</button>';
+    if (p.older) controls += '<button type="button" data-a="older">較早的明細</button>';
+    return '<div class="py-pages">' + (ledgerIssue || ledgerJob ? ledgerState() : '') +
+      (controls ? '<nav class="py-sacts" aria-label="明細換頁">' + controls + '</nav>' : '') + '</div>';
+  }
+  function showPageStart() {
+    var title = view.querySelector('#py-detail');
+    if (title) { title.focus({ preventScroll:true }); title.scrollIntoView({block:'start'}); }
+  }
+  function loadLedger(cursor, jump) {
+    if (ledgerJob || !front || !ownPage() || S.sub !== 'ledger' || S.err || !S.d) return;
+    var task = ledgerJob = new AbortController(), month = curMonth(), range = S.rng;
+    ledgerIssue = ledgerRetry = null;
+    var path = range === 'month' ? '/api/pay/ledger?month=' + month + cursor :
+      '/api/pay/stats?range=' + range + '&at=' + stAnchor();
+    function current() { return task === ledgerJob && front && ownPage() && S.sub === 'ledger'; }
+    var nav = view.querySelector('.py-pages');
+    if (nav) {
+      nav.setAttribute('aria-busy','true');
+      nav.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    }
+    W.api(path, { signal:task.signal }).then(function (r) {
+      if (!current()) return;
+      if (range === 'month') {
+        if (r?.month !== month || !r.summary?.net || !Array.isArray(r.tx)) throw Error();
+        ledgerPage = r; S.mtx = r.tx; anchor = cursor;
+      } else {
+        if (r?.range !== range || !r.total) throw Error();
+        S.st = r;
+      }
+      ledgerJob = null;
+      render();
+      if (jump) showPageStart();
+    }).catch(function (e) {
+      if (!current()) return;
+      ledgerJob = null;
+      var moved = e?.status === 409;
+      ledgerIssue = moved ? '帳目已變更，請重新讀取本月。' : '帳目暫時無法載入。';
+      ledgerRetry = { cursor:moved ? '' : cursor, jump:jump };
+      render();
+      if (jump) view.querySelector('[data-a="retry-ledger"]')?.focus();
+    });
+  }
+  function ensureLedger() {
+    if (S.sub !== 'ledger') { clearLedger(); return; }
+    if (!ledgerIssue && !(S.rng === 'month' ? S.mtx : S.st)) loadLedger(anchor);
+  }
+  function refreshLedger() {
+    if (S.sub !== 'ledger' || !ownPage()) return;
+    stopLedger();
+    if (front) loadLedger(anchor);
+    else { S.mtx = S.st = ledgerPage = null; dirty = true; }
+  }
   function ledgerHtml() {
     var m = curMonth(), ym = m.split('-').map(Number), tx = S.mtx;
     var h = '<div class="py-h1"><b>Ledger.</b><button type="button" class="py-who" data-a="unsub">返回錢包</button></div>';
     h += '<div class="py-seg" role="group" aria-label="統計範圍" style="margin-top:10px">' + [['week', '週'], ['month', '月'], ['year', '年']].map(function (r) { return '<button type="button" data-a="rng" data-v="' + r[0] + '" aria-pressed="' + (S.rng === r[0]) + '">' + r[1] + '</button>'; }).join('') + '</div>';
     if (S.rng !== 'month') return h + statsHtml();
     h += '<div class="py-mnav"><button type="button" data-a="mon" data-v="-1" aria-label="上個月">' + svg(IC.l) + '</button><b>' + ym[0] + ' 年 ' + ym[1] + ' 月</b><button type="button" data-a="mon" data-v="1" aria-label="下個月">' + svg(IC.r) + '</button></div>';
-    if (!tx) return h + '<p class="py-load">讀取中…</p>';
-    var inc = 0, out = 0, by = {}, day = {};
-    tx.forEach(function (t) {
-      if (t.kind === 'pay_init' || t.src === 'card') return;   // 初始資產不算收入；副卡是角色的錢，不算你的支出
-      var k = new Date(t.at).getDate();
-      if (t.amount > 0) inc += t.amount; else { out -= t.amount; by[t.cat] = (by[t.cat] || 0) - t.amount; day[k] = (day[k] || 0) - t.amount; }
-    });
+    if (!tx) return h + ledgerState();
+    var totals = ledgerPage.summary, inc = totals.income, out = totals.expense, by = totals.byCat, day = totals.day;
     h += '<div class="py-box" style="margin-top:12px"><div class="py-mon"><div class="in"><small>本月收入</small><b>' + esc(money(inc, true)) + '</b></div><div class="out"><small>本月支出</small><b>' + esc(money(-out, true)) + '</b></div></div>';
     var cats = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; });
     if (cats.length) h += '<div style="margin-top:12px">' + cats.map(function (c) { return '<div class="py-cbar"><span>' + esc(c) + '</span><span class="tr"><i style="width:' + (by[c] / by[cats[0]] * 100).toFixed(1) + '%;background:' + catColor(c) + '"></i></span><span>' + esc(money(by[c])) + '</span></div>'; }).join('') + '</div>';
@@ -223,12 +417,14 @@
       h += '<span class="d' + (isT ? ' today' : '') + '"><b>' + dd + '</b>' + (day[dd] ? '<em>' + Math.round(day[dd]) + '</em>' : '') + '</span>';
     }
     h += '</div></div></section>';
-    h += '<section class="py-sec"><div class="py-sh"><b>明細</b><span><button type="button" data-a="fixed">固定收支</button> <button type="button" data-a="gen">生活帳單</button> <button type="button" data-a="bill">＋ 記一筆</button></span></div>';
+    h += '<section class="py-sec"><div class="py-sh"><b id="py-detail" tabindex="-1">明細</b><span><button type="button" data-a="fixed">固定收支</button> <button type="button" data-a="gen">生活帳單</button> <button type="button" data-a="bill">＋ 記一筆</button></span></div>';
+    h += '<p class="py-count">全月共 ' + esc(totals.total) + ' 筆' + (totals.total > tx.length ? '・這頁 ' + tx.length + ' 筆' : '') + '</p>';
     if (!tx.length) h += '<div class="py-box py-empty">這個月還沒有紀錄</div>';
     else {
       var groups = [], cur = null;
-      tx.forEach(function (t) { var k = new Date(t.at).toDateString(); if (!cur || cur.k !== k) { cur = { k: k, at: t.at, list: [], sum: 0 }; groups.push(cur); } cur.list.push(t); if (t.kind !== 'pay_init' && t.src !== 'card') cur.sum += t.amount; });
-      h += groups.map(function (g) { var d0 = new Date(g.at); return '<div class="py-day"><span>' + (d0.getMonth() + 1) + '月' + d0.getDate() + '日 週' + '日一二三四五六'.charAt(d0.getDay()) + '</span><span>' + esc(money(g.sum, true)) + '</span></div><div class="py-box" style="padding:2px 16px">' + g.list.map(txRow).join('') + '</div>'; }).join('');
+      tx.forEach(function (t) { var k = new Date(t.at).toDateString(); if (!cur || cur.k !== k) { cur = { k: k, at: t.at, list: [] }; groups.push(cur); } cur.list.push(t); });
+      h += groups.map(function (g) { var d0 = new Date(g.at); return '<div class="py-day"><span>' + (d0.getMonth() + 1) + '月' + d0.getDate() + '日 週' + '日一二三四五六'.charAt(d0.getDay()) + '</span><span>' + esc(money(totals.net[d0.getDate()], true)) + '</span></div><div class="py-box" style="padding:2px 16px">' + g.list.map(txRow).join('') + '</div>'; }).join('');
+      h += pagerHtml();
     }
     h += '</section>';
     return h;
@@ -237,13 +433,13 @@
   // ---------- 週／年統計 ----------
   function pad2(n) { return String(n).padStart(2, '0'); }
   function stAnchor() { var d = new Date(); if (S.rng === 'week') d.setDate(d.getDate() - 7 * S.off); else d = new Date(d.getFullYear() - S.off, 0, 1); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
-  function loadStats() { var k = S.rng + ':' + S.off; api('/api/pay/stats?range=' + S.rng + '&at=' + stAnchor()).then(function (r) { if (S.rng + ':' + S.off === k) { S.st = r; if (S.sub === 'ledger') render(); } }).catch(fail); }
+
   function pct(a, b) { if (!b) return a ? '新增' : '持平'; var v = Math.round((a - b) / b * 100); return v === 0 ? '持平' : (v > 0 ? '多 ' : '少 ') + Math.abs(v) + '%'; }
   function statsHtml() {
     var st = S.st, wk = S.rng === 'week';
     var title = wk ? (function () { var a = new Date(st ? st.from : Date.now()), b = new Date((st ? st.to : Date.now()) - 864e5); return (a.getMonth() + 1) + '/' + a.getDate() + ' – ' + (b.getMonth() + 1) + '/' + b.getDate(); })() : (st ? new Date(st.from).getFullYear() : new Date().getFullYear()) + ' 年';
     var h = '<div class="py-mnav" style="margin-top:12px"><button type="button" data-a="off" data-v="1" aria-label="上一期">' + svg(IC.l) + '</button><b>' + esc(title) + (S.off === 0 ? '（這' + (wk ? '週' : '年') + '）' : '') + '</b><button type="button" data-a="off" data-v="-1" aria-label="下一期"' + (S.off === 0 ? ' disabled style="opacity:.3"' : '') + '>' + svg(IC.r) + '</button></div>';
-    if (!st || st.range !== S.rng) return h + '<p class="py-load">讀取中…</p>';
+    if (!st || st.range !== S.rng) return h + ledgerState();
     var t = st.total, max = 0, i;
     for (i = 0; i < st.n; i++) max = Math.max(max, st.expense[i], st.income[i]);
     h += '<div class="py-box" style="margin-top:12px"><div class="py-mon"><div class="in"><small>收入</small><b>' + esc(money(t.income, true)) + '</b></div><div class="out"><small>支出</small><b>' + esc(money(-t.expense, true)) + '</b></div></div>' +
@@ -293,8 +489,9 @@
   function imgField(img) { return '<div class="py-fld"><span>單據照片（可以不加）</span><div class="py-img">' + (img ? '<img src="' + esc(img) + '" alt="單據照片"><button type="button" data-s="imgdel" class="py-link">移除</button>' : '<label class="py-link" tabindex="0">選一張照片<input type="file" accept="image/*" data-in="file" hidden></label>') + '</div></div>'; }
 
   // ---------- 面板 ----------
-  function close() { wrap.hidden = true; wrap.innerHTML = ''; wrap.onclick = null; }
+  function close() { stopReceipt(); wrap.hidden = true; wrap.innerHTML = ''; wrap.onclick = null; if (dirty) refreshSoon(); }
   function sheet(html, onClick) {
+    stopReceipt();
     wrap.innerHTML = '<div class="py-sheet" role="dialog" aria-modal="true"><div class="py-grab" aria-hidden="true"></div>' + html + '</div>';
     wrap.hidden = false;
     wrap.onclick = function (e) { if (e.target === wrap) return close(); var b = e.target.closest('[data-s]'); if (b && onClick) onClick(b.getAttribute('data-s'), b, e); };
@@ -330,7 +527,7 @@
       else if (k === 'ok') {
         var a = +val(el, 'amt'); if (!(a > 0)) { toast('先填金額'); return; }
         b.disabled = true;
-        apply(api('/api/pay/tx', { amount: a, dir: dir, title: val(el, 'title'), cat: chipVal(el), note: val(el, 'note'), img: S.billImg || undefined })).then(function () { S.billImg = ''; close(); S.mtx = null; toast('記下了'); if (S.sub === 'ledger') loadMonth(); }).catch(function (e) { b.disabled = false; fail(e); });
+        apply(api('/api/pay/tx', { amount: a, dir: dir, title: val(el, 'title'), cat: chipVal(el), note: val(el, 'note'), img: S.billImg || undefined })).then(function () { S.billImg = ''; close(); refreshLedger(); toast('記下了'); }).catch(function (e) { b.disabled = false; fail(e); });
       }
     });
     var fi = el.querySelector('[data-in="file"]');
@@ -338,6 +535,9 @@
   }
   function sendSheet(kind, cid) {
     var rp = kind === 'rp', chars = S.d.chars;
+    // Each confirmation keeps its own key across an uncertain response.
+    var owner = W.draftOwner(), tickets = new Map(), sending = false;
+    function current() { return W.isCurrentProfile() && owner === W.draftOwner(); }
     if (!chars.length) { toast('還沒有角色可以' + (rp ? '發紅包' : '轉帳')); return; }
     cid = cid || chars[0].id;
     var el = sheet('<h3>' + (rp ? '發紅包' : '轉帳') + '</h3><p class="sub">使用目前身分的虛擬錢包・可用 ' + esc(money(S.d.balance)) + '</p>' +
@@ -345,17 +545,39 @@
       (rp ? '<div class="py-rp" aria-hidden="true"></div>' : '') + amtField() +
       '<label class="py-fld"><span>' + (rp ? '祝福語' : '轉帳說明') + '</span><input class="py-in" data-in="note" maxlength="40" placeholder="' + (rp ? '恭喜發財，大吉大利' : '可以不填') + '"></label>' +
       '<div class="py-sacts"><button type="button" data-s="x">取消</button><button type="button" class="go' + (rp ? ' red' : '') + '" data-s="ok">' + (rp ? '塞進紅包' : '轉帳') + '</button></div>' +
-      '<p class="py-note" style="text-align:center">TA 會在聊天裡照自己的個性收下或退回。</p>', function (k, b) {
+      '<p class="py-note" style="text-align:center">' + (rp ? 'TA 會在聊天裡照自己的個性收下或退回。' : '確認後會直接存入 TA 的虛擬錢包。') + '</p>', function (k, b) {
       if (k === 'x') close();
       else if (k === 'who') { cid = b.getAttribute('data-v'); Array.prototype.forEach.call(el.querySelectorAll('[data-s="who"]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }
       else if (k === 'ok') {
+        if (sending || !el.isConnected || !current()) return;
         var a = Math.round(+val(el, 'amt')); if (!(a >= 1)) { toast('金額至少 1'); return; }
-        if (a > S.d.balance) { toast('錢包餘額不夠'); return; }
         var note = val(el, 'note').trim() || (rp ? '恭喜發財，大吉大利' : '');
+        if (a > S.d.balance && (rp || !tickets.has(JSON.stringify([cid, a, note])))) { toast('錢包餘額不夠'); return; }
         b.disabled = true; b.textContent = '送出中…';
-        (rp ? api('/api/characters/' + encodeURIComponent(cid) + '/redpacket', { amount: a, note: note }) : api('/api/life/wallet/transfer', { characterId: cid, amount: a, note: note }))
-          .then(function (r) { close(); var c = charOf(cid); toast(rp ? (r && r.decision === 'return' ? c.name + '把紅包退回來了' : r && r.decision === 'bigger' ? c.name + '收下了，還回了你一個紅包' : '紅包送到了，' + c.name + '收下了') : '已轉帳給 ' + c.name); return load(); })
-          .catch(function (e) { b.disabled = false; b.textContent = rp ? '塞進紅包' : '轉帳'; fail(e); });
+        if (!rp) {
+          var signature = JSON.stringify([cid, a, note]);
+          if (!tickets.has(signature)) tickets.set(signature, W.hostUUID() || crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''));
+          sending = true;
+          var controls = el.querySelectorAll('[data-s="who"],input');
+          controls.forEach(function (x) { x.disabled = true; });
+          api('/api/life/wallet/transfer?view=receipt', { characterId: cid, amount: a, note: note, opId: tickets.get(signature) })
+            .then(function () {
+              if (!current()) return;
+              if (el.isConnected) { close(); toast('已轉帳給 ' + charOf(cid).name); }
+              return load();
+            }, function (e) {
+              if (!el.isConnected || !current()) return;
+              controls.forEach(function (x) { x.disabled = false; });
+              sending = b.disabled = false;
+              b.textContent = '重試轉帳';
+              if (e && e.status && e.status < 500) fail(e);
+              else toast('未確認結果，可在這裡重試同一筆轉帳。');
+            });
+          return;
+        }
+        api('/api/characters/' + encodeURIComponent(cid) + '/redpacket', { amount: a, note: note })
+          .then(function (r) { close(); var c = charOf(cid); toast(r && r.decision === 'return' ? c.name + '把紅包退回來了' : r && r.decision === 'bigger' ? c.name + '收下了，還回了你一個紅包' : '紅包送到了，' + c.name + '收下了'); return load(); })
+          .catch(function (e) { b.disabled = false; b.textContent = '塞進紅包'; fail(e); });
       }
     });
   }
@@ -377,8 +599,34 @@
       }
     });
   }
-  function txSheet(id) {
-    var t = (S.mtx || []).concat(S.d.tx).filter(function (x) { return x.id === id; })[0]; if (!t) return;
+  function stopReceipt() {
+    if (receiptJob) { receiptJob.abort(); receiptJob = null; }
+  }
+  function fetchReceipt(id) {
+    if (!front || !ownPage()) return;
+    var el = sheet('<h3>交易明細</h3><p class="sub" role="status">讀取單據中…</p>' +
+      '<div class="py-sacts"><button type="button" data-s="x">取消</button></div>', close);
+    var task = receiptJob = new AbortController();
+    function active() { return receiptJob === task && front && ownPage() && el.isConnected; }
+    W.api('/api/pay/receipt?id=' + encodeURIComponent(id), {signal:task.signal}).then(function (row) {
+      if (!active()) return;
+      if (row?.id !== id) throw Error();
+      receiptJob = null;
+      txSheet(id, row);
+    }).catch(function () {
+      if (!active()) return;
+      receiptJob = null;
+      sheet('<h3>交易明細</h3><p class="sub" role="alert">暫時無法讀取這張單據。</p>' +
+        '<div class="py-sacts"><button type="button" data-s="x">關閉</button>' +
+        '<button type="button" data-s="retry">重試</button></div>', function (k) {
+          if (k === 'retry') fetchReceipt(id); else close();
+        });
+    });
+  }
+  function txSheet(id, row) {
+    var t = row || (S.mtx || S.d.tx).find(function (x) { return x.id === id; });
+    if (!t) return;
+    if (!row && t.hasImage) return fetchReceipt(id);
     var man = t.src === 'manual';
     var el = sheet('<h3>' + esc(t.title) + '</h3><p class="sub">' + esc(new Date(t.at).toLocaleString('zh-TW')) + (t.charName ? '・' + esc(t.charName) : '') + '</p>' +
       '<div class="py-big" style="text-align:center;margin:10px 0;color:' + (t.amount > 0 ? 'var(--in)' : 'var(--ink)') + '">' + esc(money(t.amount, true)) + '</div>' +
@@ -387,14 +635,14 @@
       (t.src === 'card' ? '<p class="py-note">用' + esc(t.charName || '角色') + '的副卡付的，錢從 TA 的帳戶扣。</p>' : !man ? '<p class="py-note">聊天、紅包、外賣、新霓市自動記的帳不能刪，可以改名稱和分類。</p>' : '') +
       '<div class="py-sacts">' + (man ? '<button type="button" data-s="del" style="color:var(--out)">刪除</button>' : '<button type="button" data-s="x">關閉</button>') + '<button type="button" class="go" data-s="ok">儲存</button></div>', function (k, b) {
       if (k === 'x') close();
-      else if (k === 'imgdel') apply(api('/api/pay/tx/' + encodeURIComponent(id), { img: '' }, 'PUT')).then(function () { S.mtx = null; toast('移除了單據'); if (S.sub === 'ledger') loadMonth(); close(); }).catch(fail);
+      else if (k === 'imgdel') apply(api('/api/pay/tx/' + encodeURIComponent(id), { img: '' }, 'PUT')).then(function () { refreshLedger(); toast('移除了單據'); close(); }).catch(fail);
       else if (k === 'cat') pickChip(el, b);
       else if (k === 'newcat') newCat(el, function () { txSheet(id); });
-      else if (k === 'ok') apply(api('/api/pay/tx/' + encodeURIComponent(id), { title: val(el, 'title'), cat: chipVal(el), note: val(el, 'note') }, 'PUT')).then(function () { close(); S.mtx = null; toast('改好了'); }).catch(fail);
-      else if (k === 'del') { if (!confirm('刪掉這筆帳？金額會退回錢包餘額。')) return; apply(api('/api/pay/tx/' + encodeURIComponent(id), undefined, 'DELETE')).then(function () { close(); S.mtx = null; toast('刪掉了'); }).catch(fail); }
+      else if (k === 'ok') apply(api('/api/pay/tx/' + encodeURIComponent(id), { title: val(el, 'title'), cat: chipVal(el), note: val(el, 'note') }, 'PUT')).then(function () { close(); refreshLedger(); toast('改好了'); }).catch(fail);
+      else if (k === 'del') { if (!confirm('刪掉這筆帳？金額會退回錢包餘額。')) return; apply(api('/api/pay/tx/' + encodeURIComponent(id), undefined, 'DELETE')).then(function () { close(); refreshLedger(); toast('刪掉了'); }).catch(fail); }
     });
     var fi = el.querySelector('[data-in="file"]');
-    if (fi) fi.addEventListener('change', function (ev) { var file = ev.target.files && ev.target.files[0]; if (file) shrinkImg(file, function (u) { apply(api('/api/pay/tx/' + encodeURIComponent(id), { img: u }, 'PUT')).then(function () { S.mtx = null; toast('附上單據了'); if (S.sub === 'ledger') loadMonth(); txSheet(id); }).catch(fail); }); });
+    if (fi) fi.addEventListener('change', function (ev) { var file = ev.target.files && ev.target.files[0]; if (file) shrinkImg(file, function (u) { apply(api('/api/pay/tx/' + encodeURIComponent(id), { img: u }, 'PUT')).then(function () { refreshLedger(); toast('附上單據了'); if (el.isConnected) fetchReceipt(id); }).catch(fail); }); });
   }
   function cardSheet(id) {
     var c = S.d.cards.filter(function (x) { return x.id === id; })[0]; if (!c) return;
@@ -492,19 +740,27 @@
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b || !root.contains(b) || wrap.contains(b)) return;
     var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), v = b.getAttribute('data-v');
-    if (a === 'back') { if (S.sub) { S.sub = ''; render(); } else W.back(); }
+    if (a === 'retry-wallet') { b.disabled = true; load(); }
+    else if (a === 'back') { if (S.sub) { S.sub = ''; render(); } else W.back(); }
     else if (a === 'tab') { S.tab = b.getAttribute('data-t'); S.sub = ''; render(); view.scrollTop = 0; }
     else if (!S.d) return;
     else if (a === 'bill') billSheet('out');
     else if (a === 'send') sendSheet(v);
     else if (a === 'mall') W.go('Gifts.html');
-    else if (a === 'ledger') { S.sub = 'ledger'; S.mtx = null; if (S.rng !== 'month') { S.st = null; loadStats(); } render(); view.scrollTop = 0; }
+    else if (a === 'ledger') { S.sub = 'ledger'; changingPeriod(); }
     else if (a === 'unsub') { S.sub = ''; render(); }
-    else if (a === 'rng') { S.rng = v; S.off = 0; S.st = null; if (v === 'month') S.mtx = null; render(); if (v !== 'month') loadStats(); }
-    else if (a === 'off') { S.off = Math.max(0, S.off + (+v)); S.st = null; render(); loadStats(); }
+    else if (a === 'rng') { S.rng = v; S.off = 0; changingPeriod(); }
+    else if (a === 'off') { S.off = Math.max(0, S.off + (+v)); changingPeriod(); }
+    else if (a === 'retry-ledger' && ledgerRetry) {
+      b.disabled = true;
+      loadLedger(ledgerRetry.cursor, ledgerRetry.jump);
+    }
+    else if ((a === 'older' || a === 'newer') && ledgerPage && ledgerPage[a]) {
+      loadLedger((a === 'older' ? '&before=' : '&after=') + encodeURIComponent(ledgerPage[a]), true);
+    }
     else if (a === 'fixed') fixedSheet();
     else if (a === 'gen') genBills(b);
-    else if (a === 'mon') { var p = curMonth().split('-').map(Number), d = new Date(p[0], p[1] - 1 + (+v), 1); S.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); S.mtx = null; render(); }
+    else if (a === 'mon') { var p = curMonth().split('-').map(Number), d = new Date(p[0], p[1] - 1 + (+v), 1); S.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); changingPeriod(); }
     else if (a === 'claim') { b.disabled = true; api('/api/pay/packets/claim', { id: id }).then(function (r) { toast('已存入錢包 ' + money(r.amount)); return load(); }).catch(function (er) { fail(er); load(); }); }
     else if (a === 'draft') apply(api('/api/pay/drafts/' + encodeURIComponent(id) + '/' + v, {})).then(function () { toast(v === 'ok' ? '記下了' : '忽略了'); }).catch(fail);
     else if (a === 'card') cardSheet(id);
@@ -525,7 +781,26 @@
     else if (a === 'mkreset') { if (confirm('重新開始模擬？持有的基金會清掉，模擬資金回到初始金額。')) api('/api/pay/market/reset', {}).then(function (m) { S.mk = m; render(); toast('重新開始了'); }).catch(fail); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !wrap.hidden) close(); });
-  var rT = 0;   // 聊天裡領了紅包、角色發了卡：後端推事件過來就重讀（合併成一次）
-  if (W.on) try { W.on(function (ev) { if (ev && /^(refresh|message|message_update)$/.test(ev.type) && wrap.hidden) { clearTimeout(rT); rT = setTimeout(load, 400); } }); } catch (e) { /* 略過 */ }
-  load();
+  if (W.on) W.on(function (ev) {
+    // Life catches up one character at a time. A soul tick updates only
+    // the life file and calendar. Wallet operations send their own events.
+    // Ignore unrelated traffic before consulting the active profile.
+    if (!ev) return;
+    if (ev.type === 'refresh') {
+      if (/^soul:/.test(ev.scope)) return;
+    } else {
+      if (ev.type !== 'message' && ev.type !== 'message_update') return;
+      if (ev.message?.kind && ev.message.kind !== 'action') return;
+    }
+    if (ownPage()) refreshSoon();
+  });
+  W.onVisibility(function (on) {
+    front = on;
+    if (!on) {
+      dirty = dirty || !!read;
+      stopRead(); stopLedger(); releaseFaces();
+      if (receiptJob) close();
+    } else if (dirty || !S.d) load();
+    else { mountFaces(); ensureLedger(); if (ledgerPage && view.querySelector('.py-pages[aria-busy]')) render(); }
+  });
 })();

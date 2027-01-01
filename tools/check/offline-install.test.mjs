@@ -19,6 +19,8 @@ const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
 const workspace='os/Workspace.html',angel='os/Angel.html';
+const threadScript='os/angel/an-feed.js?v=20270101thread';
+const threadFiles=[threadScript,'os/angel/an-core.js?v=20270101cards','os/angel/an-space.js?v=20270101cards','os/angel/an-people.js?v=20270101cards'];
 const stage='os/Stage.html',avatar='os/Avatar.html',viewer='os/avatar-stage.html';
 const render2D=['vendor/live2d/live2dcubismcore.min.js','vendor/live2d/pixi.min.js','vendor/live2d/cubism4.min.js'];
 const render3D=['vendor/three-vrm/three-vrm.bundle.min.js'];
@@ -83,6 +85,7 @@ const chatFiles=[
 ];
 const cityTable=['os/travel/places-cn.mjs','os/travel/geo.mjs','os/travel/places.mjs'];   // 自動定位認城市的表：用過才整組留著
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
+const walletDoc='os/Pay.html',walletFiles=[walletDoc,'os/pay.css','os/pay-ask.js','os/pay.js'];
 const tutorial='os/FirstChat.dc.html',lessonFiles=[tutorial,'os/first-chat.js','os/first-chat.css'];
 const sceneCoin='os/scenes/coin.mjs',sceneMap='os/scenes/views.mjs';
 const sceneShared=['os/scenes/runtime.mjs','vendor/three/warmth-r186.mjs'];
@@ -91,6 +94,8 @@ const retained={
   'scene-coin':[sceneCoin],'scene-map':[sceneMap],'scene-both':[sceneMap,sceneCoin],
   'scene-engine-outage':[sceneMap],'scene-runtime-outage':[sceneCoin],
   vitals:[vitals],'vitals-lib':[vitals],'vitals-page':[vitals],
+  wallet:[walletDoc],
+  ...Object.fromEntries(walletFiles.flatMap((file,i)=>[['wallet-offline-'+i,[walletDoc]],['wallet-old-'+i,[walletDoc]]])),
   lesson:[tutorial],'lesson-script':[tutorial],'lesson-style':[tutorial],'lesson-page':[tutorial],
   'lesson-old-script':[tutorial],'lesson-old-style':[tutorial],'lesson-old-page':[tutorial],
   'picker-boards-outage':[],'picker-board-view-outage':[],'picker-widget-labels-outage':[],
@@ -101,6 +106,7 @@ const retained={
   shortcuts:[shortcuts],'shortcuts-shell':[shortcuts],'shortcuts-outage':[shortcuts],
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
   'weather-bottle-outage':[bottle[0]],'weather-worker-outage':[bottle[0]],'weather-home-outage':[],
+  'thread-old-script':[angel],'thread-old-page':[angel],'thread-old-core':[angel],'thread-old-space':[angel],'thread-old-people':[angel],
   angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
   stage:[stage],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer],
   'story-outage':[stage],'stage-outage':[avatar],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
@@ -138,8 +144,10 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  ...Object.fromEntries(walletFiles.flatMap((file,i)=>[['wallet-offline-'+i,file],['wallet-old-'+i,file]])),
   'scene-engine-outage':sceneShared[1],'scene-runtime-outage':sceneShared[0],
   'vitals-lib':vitalLib,'vitals-page':vitals,
+  'thread-old-script':threadScript,'thread-old-page':angel,'thread-old-core':threadFiles[1],'thread-old-space':threadFiles[2],'thread-old-people':threadFiles[3],
   'lesson-script':'os/first-chat.js','lesson-style':'os/first-chat.css','lesson-page':tutorial,
   'lesson-old-script':'os/first-chat.js','lesson-old-style':'os/first-chat.css','lesson-old-page':tutorial,
   'picker-boards-outage':'yw-cloud-boards.mjs','picker-board-view-outage':'yw-cloud-board-view.mjs','picker-widget-labels-outage':'os/shared/widget-labels.mjs',
@@ -169,7 +177,7 @@ const outage={
   'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
   'documents-outage':'os/files.mjs','files-core-outage':'yw-files.js',
   'finder-outage':'os/finder/catalog.mjs','finder-ui-outage':'os/finder/panel.mjs',
-  'people-outage':'os/angel/an-people.js?v=20261217contacts1',
+  'people-outage':'os/angel/an-people.js?v=20270101cards',
   'angel-outage':'os/angel/an-settings.js?v=20261221slots','club-outage':'os/angel/an-club.js?v=20261222myday',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
@@ -192,7 +200,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['scene-coin','scene-map','scene-both','vitals','lesson','museum','groups','link','social','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['wallet','scene-coin','scene-map','scene-both','vitals','lesson','museum','groups','link','social','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 const cityView=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css","yw-city3d-guard.js"];
 function resource(path,content='',headers={}){
   const url=scope+path;
@@ -396,7 +404,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     }
     if(path==='index.html')return resource(path,mode==='mismatch'?'old build':mode==='mismatch-pack'?document.replace(roster,'other.bin'):document);
     if(mode==='versioned-type'&&path.startsWith('os/proactive.js?'))return resource(path,'error page',{'content-type':'text/html'});
-    if((mode==='museum-old'||mode.startsWith('lesson-old-')) && path===outage[mode]){
+    if((mode==='museum-old'||mode.startsWith('thread-old-')||mode.startsWith('wallet-old-')||mode.startsWith('lesson-old-')) && path===outage[mode]){
       const stale=readFileSync(new URL('../../'+path,import.meta.url));
       stale[17]^=1;
       return resource(path,stale);
@@ -419,7 +427,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
-    if(lessonFiles.includes(path) || accountScripts.includes(path) || path==='os/lib/dc-runtime.js' || ['os/memory.js','os/memory-vec.js','os/memory-tidy.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css'].includes(path)){
+    if(path===angel || threadFiles.includes(path) || walletFiles.includes(path) || lessonFiles.includes(path) || accountScripts.includes(path) || path==='os/lib/dc-runtime.js' || ['os/memory.js','os/memory-vec.js','os/memory-tidy.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css'].includes(path)){
       assert.equal(init?.credentials,'omit');
       assert.equal(init?.redirect,'error');
       const bytes=readFileSync(new URL('../../'+path,import.meta.url));
@@ -447,7 +455,11 @@ function fixture(mode,crypto=webcrypto,source=src){
       const apps=retained[mode]||[];
       // A validator only describes a past response. The compiled lesson,
       // like a course, requires verified bytes even for the document.
-      assert.equal(conditional,2+apps.filter(p=>!lessons.includes(p)&&p!==tutorial).length);
+      assert.equal(conditional,2+apps.filter(p=>!lessons.includes(p)&&p!==tutorial&&p!==walletDoc&&p!==angel).length);
+      if(apps.includes(walletDoc))for(const path of walletFiles){
+        const file=stores.get(current).get(scope+path);
+        assert.ok(file && file.status===200,'missing wallet asset '+path);
+      }
       if(apps.includes(tutorial))for(const path of lessonFiles){
         const delivered=stores.get(current).get(scope+path);
         assert.ok(delivered && delivered.status===200,'missing lesson '+path);
@@ -521,6 +533,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/chat-search-worker.js','os/chat-search-index.mjs','os/chat-search.js'])
       assert.ok(REOPEN.includes(scope+file)&&WARM_LIST.includes(scope+file),file+' required for offline chat search');
     assert.ok(REOPEN.includes(scope+'yw-tutorial.js'),'the entry must work on the first offline boot after upgrade');
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===walletDoc)),walletFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===tutorial)),lessonFiles);
     for (const path of lessonFiles) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
     for(const entry of [sceneMap,sceneCoin]) {
@@ -532,7 +545,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,'os/Onboarding.dc.html',games,hub,museum,groups,linkApp,socialApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,walletDoc,'os/Onboarding.dc.html',games,hub,museum,groups,linkApp,socialApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.ok(APP_REOPEN.find(b=>b[0]===groupCall).includes('os/voice-stream.js'),'group calls reopen with the streaming decoder');
     const guide=APP_REOPEN.find(b=>b[0]==='os/Onboarding.dc.html');
     for (const file of guide) {
@@ -694,7 +707,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
         // Resolve only aliases the service worker actually recognises.
         const renderer=scope+'os/lib/dc-runtime.js';
         const parser=url===renderer || url.startsWith(renderer+'?');
-        const exact=(bundle[0]===museum || bundle[0]===tutorial || parser) && t.required.ENTRY_ALIASES.get(url);
+        const exact=(bundle[0]===museum || bundle[0]===tutorial || bundle[0]===walletDoc || parser) && t.required.ENTRY_ALIASES.get(url);
         if (parser && /<x-dc hidden><script type="text\/x-dc-template">/.test(doc)) {
           assert.equal(exact,renderer,bundle[0]+' must pin the current display runtime');
         }
@@ -1165,6 +1178,17 @@ if(stamp!==version){
   console.log('✓ old startup snapshot ignored');
 }else {await testStartup();await testPlayback();await testMoments();await testCity();await testPortraits();}
 
+for (const path of [angel,...threadFiles]) {
+  const t=fixture('thread-reuse',webcrypto);
+  const pages=t.stores.get(ordinary);
+  pages.set(scope+angel,resource(angel,'old'));
+  const bytes=bytesOf(path);
+  pages.set(scope+path,resource(path,bytes));
+  await t.dispatch('install');
+  assert.ok(!t.network.includes(path),'unchanged thread asset requested '+path);
+  const copy=t.stores.get(current).get(scope+path);
+  assert.deepEqual(Buffer.from(await copy.arrayBuffer()),bytes);
+}
 async function testPortraits(){
   const path='avatars/angel-a01.webp',url=scope+path;
   const data=bytesOf(path),type={'content-type':'image/webp'};

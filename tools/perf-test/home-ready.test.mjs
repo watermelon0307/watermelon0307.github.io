@@ -16,7 +16,7 @@ function scenario({ready=false,boot=true,legacy=false}={}) {
   const timers=new Set();
   const document=new EventTarget();
   document.documentElement={classList:{contains:key=>key==='wos-boot'?boot:key==='wos-legacy' && legacy}};
-  const app={epoch:1,current:true,mode:'all',db:{
+  const app={epoch:1,current:true,owner:'a',writable:true,mode:'all',db:{
     all(){
       calls.read++;
       return ['free','disabled','running','pending'].map(id=>({id}));
@@ -26,7 +26,8 @@ function scenario({ready=false,boot=true,legacy=false}={}) {
       if(id==='running' || id==='pending') return {status:id};
     }
   }};
-  const context={document,AbortController,WarmthOS:{homeReady:ready},performance,
+  const context={document,AbortController,
+    ywSessionOwner:()=>app.owner, ywBurstCurrent:e=>e.current && e.writable,WarmthOS:{homeReady:ready},performance,
     console:{error:(...args)=>calls.errors.push(args)},
     setTimeout(fn,ms){
       if(ms===4500){timers.add(fn);return fn;}
@@ -106,18 +107,23 @@ for(const options of [{ready:true},{boot:false},{legacy:true}]){
   s.timeout(); await job; s.open();
   s.waiting(0); s.check();
 }
-for(const signal of ['leave','expired','mode','epoch']){
+for(const signal of ['leave','expired','mode','epoch','owner','writer','store']){
   const s=scenario(), job=s.run();
   if(signal==='leave') { s.leave(); await job; s.waiting(0); }
   if(signal==='expired') s.app.current=false;
   if(signal==='mode') s.app.mode='none';
   if(signal==='epoch') s.app.epoch++;
+  if(signal==='owner') s.app.owner='b';
+  if(signal==='writer') s.app.writable=false;
+  if(signal==='store') s.app.db={...s.app.db};
   s.open(); await job;
   s.waiting(0); s.check(false);
 }
-{
+for(const change of ['epoch','owner','cancel']){
   const s=scenario(), old=s.run();
-  s.app.epoch++;
+  if(change==='epoch')s.app.epoch++;
+  if(change==='owner')s.app.owner='b';
+  if(change==='cancel')s.leave();
   const latest=s.run();
   await old;
   s.waiting(1); s.check(false);

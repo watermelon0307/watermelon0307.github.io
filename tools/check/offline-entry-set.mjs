@@ -32,6 +32,10 @@ export const entryFiles = Object.freeze([
   'yw-role-routes.mjs',
   'yw-editor-routes.mjs',
   'yw-memory-routes.mjs',
+  'yw-life-routes.mjs',
+  'yw-history-routes.mjs',
+  'yw-action-routes.mjs',
+  'yw-sticker-routes.mjs',
   'os/classic/renderer.mjs',
   'os/classic/shell.mjs'
 ]);

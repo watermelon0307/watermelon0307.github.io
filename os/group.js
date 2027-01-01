@@ -364,7 +364,10 @@
       const next = new Map(rows.map(m => [m.id, m]));
       for (const m of fresh) next.set(m.id,m);
       const sent = new Set();
-      for (const m of next.values()) if (m.sender === 'user' && m.meta?.operationId) sent.add(m.meta.operationId);
+      for (const m of next.values()) if (m.sender === 'user' && m.meta?.operationId) {
+        sent.add(m.meta.operationId);
+        if (receipts.size) received(id,m.meta.operationId);
+      }
       for (const m of S.msgs) if (localRow(m) && !sent.has(m.operationId)) next.set(m.id, m);
       const following = STK ? STK.atLatest() : box && box.scrollHeight-box.scrollTop-box.clientHeight < 160;
       const anchor = sync && !following && captureRow(box, next);
@@ -1400,6 +1403,7 @@
     if (!box) return false;
     if (box.value !== text) box.value = text;
     if (S.draft !== text) {
+      retries.delete(S.conv.id);
       S.draft = text;
       drafts.set(S.conv.id, text);
     }
@@ -1416,6 +1420,7 @@
     if (S.draft) autosize($('#gdraft'));
     return loadMsgs().then(function (ok) {
       if (!ok || !active(id) || S.view!=='room') return false;
+      recoverQuote(id);
       repaintMsgs();
       // Looking up a message must not launch an activity or generate a reply.
       if (source!=='find') { scrollEnd(); scheduledActivity(); }
@@ -1423,7 +1428,52 @@
       return true;
     });
   }
-  const retries = new Map();
+  // No polling or extra history reads. Track IDs until the POST, a live
+  // message or a reconnect page confirms the matching group operation.
+  const receipts = new Map(), retries = new Map();
+  function received(id,op) {
+    const ticket=receipts.get(op);
+    if (!ticket || ticket.id!==id || ticket.owner!==W.draftOwner() || !W.isCurrentProfile()) return false;
+    receipts.delete(op);
+    ticket.sent=true;
+    W.confirmMessage(op,ticket.owner);
+    const retry=retries.get(id);
+    if (retry?.operationId!==op) return true;
+    retries.delete(id);
+    // Only a draft restored by this operation belongs to the late receipt.
+    // A deliberate edit (even back to the same text) has a different owner.
+    const here=active(id), input=here && $('#gdraft');
+    if (here && (S.draft!==retry.text || input && input.value!==retry.text)) return true;
+    if (drafts.get(id)!==retry.text) return true;
+    drafts.set(id,'');
+    if (here) {
+      S.draft='';
+      if (input) { input.value=''; autosize(input); }
+      if (retry.quote && S.reply?.id===retry.quote) clearReply();
+    }
+    return true;
+  }
+  function rememberSend(id,op,owner) {
+    const ticket={id,owner,sent:false};
+    receipts.set(op,ticket);
+    // A tab may stay open for days without connectivity. This index is
+    // disposable. Evicting an ID never deletes the underlying recovery copy.
+    if (receipts.size>128) {
+      const first=receipts.keys().next().value, prior=receipts.get(first);
+      if (retries.get(prior.id)?.operationId===first) retries.delete(prior.id);
+      receipts.delete(first);
+    }
+    return ticket;
+  }
+  function recoverQuote(id) {
+    const retry=retries.get(id);
+    if (!retry?.quote || S.reply || retry.owner!==W.draftOwner() || retry.text!==S.draft) return;
+    const source=S.msgs.find(m=>m.id===retry.quote);
+    if (source && !source.meta?.recalled && !source.deletedAt) {
+      S.reply={id:source.id,who:source.sender==='user'?'你':nameOf(source.sender)};
+      syncReply(source);
+    }
+  }
   function send(textOverride) {
     var ta = $('#gdraft'); if (!S.conv) return;
     var id = S.conv.id, typed = typeof textOverride !== 'string';
@@ -1443,18 +1493,22 @@
     }, toast);
     if (command === 'keep') return;
     var owner = W.draftOwner();
-    var retry = retries.get(id);
+    var retry=typed && retries.get(id);
     var operationId = command ? null : retry && retry.owner === owner && retry.text === t && retry.quote === S.reply?.id
       ? retry.operationId : W.beginMessage(t);
     if (!command && !operationId) return;
     if (ta && typed) { ta.value = ''; S.draft = ''; drafts.set(id, ''); autosize(ta); }
     if (command) return;
-    retries.delete(id);
+    if (typed) retries.delete(id);
+    const ticket=rememberSend(id,operationId,owner);
     var body = { text: t, operationId: operationId };
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
     var local = { id: 'local_' + operationId, operationId, sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
     clearReply();
-    S.msgs.push(local); appendLine(local); scrollEnd();
+    const notice=retry && retry.operationId===operationId ? S.msgs.findIndex(m=>m.localNotice && m.operationId===operationId) : -1;
+    if (notice>=0) replaceLine(notice,local);
+    else { S.msgs.push(local); appendLine(local); }
+    scrollEnd();
     // 會主動說話的一位都沒有，也沒有 @ 人：說一聲，不然會以為壞掉了
     var gs = S.conv.settings || {}, listed = function (k, m) { return (gs[k] || []).indexOf(m) >= 0; };
     var able = (S.conv.members || []).filter(function (m) { return !listed('muted', m); });
@@ -1463,20 +1517,22 @@
     // Only prime this room's own chime during the trusted send gesture.
     if (!gs.dnd && toneEnabled(gs.tone)) toneContext();
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }).then(function (msg) {
-      if (msg?.id) W.confirmMessage(operationId, owner);
+      if (!msg?.id) throw Error('沒有收到訊息編號');
+      if (!ticket.sent && !received(id,operationId)) W.confirmMessage(operationId,owner);
       if (!active(id) || owner !== W.draftOwner()) return;
       acknowledge(local,msg);
-    }, function (e) {
-      if (owner !== W.draftOwner()) return;
+    }).catch(function (e) {
+      if (ticket.sent || owner!==W.draftOwner() || !W.isCurrentProfile()) return;
       if (acknowledged(id,operationId)) {
-        W.confirmMessage(operationId,owner);
+        if (!received(id,operationId)) W.confirmMessage(operationId,owner);
         return;
       }
-      if (typed && !drafts.get(id)) {
-        if (!body.quoteId) retries.set(id, {operationId, text:t, owner});
+      if (typed && !drafts.get(id) && !(active(id) && (S.draft || $('#gdraft')?.value))) {
+        retries.set(id,{operationId,text:t,owner,quote:body.quoteId});
         drafts.set(id, t);
         if (active(id)) {
           S.draft = t;
+          recoverQuote(id);
           var input = $('#gdraft');
           if (input) { input.value = t; autosize(input); }
         }
@@ -1961,7 +2017,7 @@
     if (a === 'open') { openGroup(b.getAttribute('data-id')); return; }
     if (a === 'list') { S.view = 'list'; S.conv = null; render(); updateGroups(2); return; }
     if (a === 'send') { send(); return; }
-    if (a === 'unreply') { clearReply(); return; }
+    if (a === 'unreply') { retries.delete(S.conv?.id); clearReply(); return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
     if (a === 'stop') { finishReveal(); api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
     if (a === 'l-filter') { S.lf = b.getAttribute('data-v'); render(); var on = $('[data-g="l-filter"][aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); return; }
@@ -2000,7 +2056,13 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'gdraft') { if (editDraft(t.value)) autosize(t); return; }
+    if (t.id === 'gdraft') {
+      if (t===document.getElementById('gdraft') && S.conv && S.view==='room') {
+        retries.delete(S.conv.id);
+        if (editDraft(t.value)) autosize(t);
+      }
+      return;
+    }
     if (t.matches('[data-in="lq"]')) {
       S.q=t.value.trim();
       if (!composingList && !e.isComposing) filterGroups();
@@ -2066,6 +2128,9 @@
   W.on(function (ev) {
     if (!ev) return;
     var cid = ev.conversationId || (ev.message && ev.message.conversationId);
+    if (receipts.size && ev.type==='message' && ev.message?.sender==='user' &&
+        ev.message.id && cid===ev.message.conversationId && ev.message.meta?.operationId)
+      received(cid,ev.message.meta.operationId);
     if (S.view==='list') {
       if (ev.type==='refresh') {
         if (!ev.scope || ['all','characters','conversations','providers','group_members','core'].includes(ev.scope)) updateGroups(2);
@@ -2158,7 +2223,7 @@
     ++findSeq;
     pending=null;
     cd=null;
-    retries.clear();
+    retries.clear(); receipts.clear();
     S.conv=null;S.chars=[];S.groups=[];S.byId={};S.msgs=[];S.reply=null;S.draft='';
     S.view='retired';
     disconnectBatches();

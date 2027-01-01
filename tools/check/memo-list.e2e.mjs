@@ -135,7 +135,14 @@ try {
   assert.ok(Math.abs(after-before)<=2,'keep the same reading position after an insert');
   await waitRow(middle,true);
   await page.setViewportSize({width:844,height:390});
-  await frame.evaluate(()=>{document.documentElement.style.fontSize='21px';});
+  // Repeated Dynamic Type adjustments must keep the focused note on screen.
+  for (const font of [21,15,23,18,16,22,17,21]) {
+    await frame.evaluate(px=>{document.documentElement.style.fontSize=px+'px';},font);
+    await nextPaint(frame);
+    await waitRow(middle,true);
+    const now=await relative();
+    assert.ok(Math.abs(now-after)<=2,'keep the same reading position at '+font+'px ('+now+' vs '+after+')');
+  }
   await nextPaint(frame);
   await waitRow(middle,true);
   await page.setViewportSize({width:390,height:844});
@@ -213,7 +220,46 @@ try {
   assert.equal(await quick.inputValue(),draft);
   const refreshed=await frame.evaluate(()=>window.memoReads);
   assert.equal(refreshed,hiddenReads+1,'coalesce changes until the list becomes visible');
-  await layer.evaluate(()=>WOS.chizu.open('#/tasks'));
+  // Simulate a delayed browser notification following a foreground refresh.
+  // A later change with exactly the same length must take effect, even if
+  // an older event happens to arrive before the new one.
+  const echo=await frame.evaluate(async()=>{
+    const {memos}=await import('./modules/notes/memo.mjs');
+    const key='warmth.notes', source=parent.localStorage.getItem(key);
+    const before=window.memoReads;
+    const notify=()=>window.dispatchEvent(new StorageEvent('storage',{key,newValue:source}));
+    notify(); notify();
+    const duplicate=window.memoReads-before;
+    const next=source.replace('觀測手帳 0','觀測手冊 0');
+    if(next===source || source.length!==next.length)throw Error('Same-length edit missing');
+    parent.localStorage.setItem(key,next);
+    notify();
+    const changed=memos.peek().list.some(n=>n.title==='觀測手冊 0');
+    const n=window.memoReads;
+    const locked=next.replace('"title":"觀測手冊 0"','"lock":true,"title":"觀測手冊 0"');
+    parent.localStorage.setItem(key,locked);
+    window.dispatchEvent(new StorageEvent('storage',{key,newValue:locked}));
+    return {duplicate,changed,updates:n-before,removed:!memos.peek().list.some(n=>n.id==='memo0'),applied:window.memoReads-n};
+  });
+  console.log('memo confirmation',JSON.stringify(echo));
+  assert.deepEqual(echo,{duplicate:0,changed:true,updates:1,removed:true,applied:1});
+
+  const ownWrite=await frame.evaluate(async()=>{
+    const {memos,addMemo}=await import('./modules/notes/memo.mjs');
+    const key='warmth.notes', before=window.memoReads;
+    const id=addMemo('本機新備忘\n保留最新上鎖狀態');
+    const after=window.memoReads;
+    const snapshot=memos.peek();
+    window.dispatchEvent(new StorageEvent('storage',{key}));
+    const result={
+      fresh:after-before,duplicates:window.memoReads-after,stable:memos.peek()===snapshot,
+      added:snapshot.list.some(n=>n.id===id),removed:!snapshot.list.some(n=>n.id==='memo0')
+    };
+    // Invalidate on logout even during the echo suppression window.
+    window.dispatchEvent(new StorageEvent('storage',{key:'yowen_session'}));
+    return {...result,verified:window.memoReads-after};
+  });
+  assert.deepEqual(ownWrite,{fresh:1,duplicates:0,stable:true,added:true,removed:true,verified:1});  await layer.evaluate(()=>WOS.chizu.open('#/tasks'));
   await frame.waitForFunction(()=>location.hash==='#/tasks' && !document.querySelector('.nt-memo'));
   await nextPaint(frame);
   const background=await frame.evaluate(async()=>{

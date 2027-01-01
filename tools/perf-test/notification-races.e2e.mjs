@@ -44,6 +44,29 @@ async function shell(p,seed) {
   await p.waitForFunction(()=>!!window.notify)
 }
 try {
+  // Recovery must finish before exposing the first snapshot, even if
+  // ordinary debounced writes cannot run in this (background) document.
+  const recovery=await browser.newPage()
+  try {
+    const stall=()=>{
+      const schedule=window.setTimeout
+      window.setTimeout=(fn,ms,...args)=>schedule(fn,ms===120?60000:ms,...args)
+    }
+    await recovery.addInitScript(stall)
+    await shell(recovery,()=>{
+      localStorage.setItem(key,'{broken')
+      localStorage.setItem(key+'.bak','earlier')
+    })
+    assert.deepEqual(await recovery.evaluate(()=>[
+      localStorage.getItem(key+'.bak'),localStorage.getItem(key+'.bak.1'),
+      WarmthNotify.total(),localStorage.getItem(key)!=='{broken' && read().v===1 && read().list.length===0
+    ]),['earlier','{broken',0,true])
+    await shell(recovery,()=>localStorage.setItem(key,JSON.stringify({v:2,list:[]})))
+    await recovery.evaluate(()=>{ WarmthNotify.timer(); dispatchEvent(new Event('pagehide')) })
+    assert.deepEqual(await recovery.evaluate(()=>[read(),localStorage.getItem(key+'.bak.2')]),[{v:2,list:[]},null])
+  } finally { await recovery.close() }
+  console.log('✓ notifications repair damaged data before normal saves run and leave newer formats intact')
+
   await shell(page)
   await page.evaluate(()=>{
     say('older','a')

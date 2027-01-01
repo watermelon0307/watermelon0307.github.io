@@ -53,7 +53,8 @@ await withAngel(async page=>{
     const request=AN.api;
     AN.api=async function(path){
       const result=await request.apply(this,arguments);
-      if(!window.resumeDetail && path==='/api/an/post/'+id){
+      const url=new URL(path,location.href);
+      if(!window.resumeDetail && url.pathname==='/api/an/post/'+id && url.searchParams.get('thread')==='recent'){
         await new Promise(resolve=>window.resumeDetail=resolve);
       }
       return result;

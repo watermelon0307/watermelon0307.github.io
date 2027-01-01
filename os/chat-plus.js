@@ -42,10 +42,13 @@
 
     // 錢的單位：新霓市開著時用虹幣（照匯率換），不然是元；後端的金額一律是元
     var cur = { name: '元', per: 1 };
+    var walletRead = 0;
     function wallet() {
-      return W.api('/api/life/wallet').then(function (w) {
+      var seq = ++walletRead, owner = W.draftOwner();
+      return W.api('/api/life/wallet?view=balance').then(function (w) {
+        if (seq !== walletRead || !W.isCurrentProfile() || owner !== W.draftOwner()) return null;
         var c = w && w.currency;
-        if (c && c.world && c.name) cur = { name: String(c.name), per: Math.max(1, +c.perYuan || 1) };
+        if (c) cur = c.world && c.name ? { name: String(c.name), per: Math.max(1, +c.perYuan || 1) } : { name: '元', per: 1 };
         return w;
       }).catch(function () { return null; });
     }
@@ -1681,7 +1684,7 @@
         if(current?.srv && current.sid) { receipt(current.sid); return; }
         var reason=err?.message || '連線失敗';
         patch({failed:true,failBody:body,failOwner:s.owner,failRoom:s.room},local.failed ? null :
-          [{from:'sys',failed:true,text:'語音沒有確認送達：'+reason+'（長按那則語音可以重送）'}]);
+          [{from:'sys',failed:true,deliveryFor:op,text:'語音沒有確認送達：'+reason+'（長按那則語音可以重送）'}]);
         throw err;
       }).finally(function () {
         voiceJobs.delete(ctrl);
@@ -1865,32 +1868,79 @@
 
     // 發紅包、轉帳：用真的錢包（餘額、扣款、TA 收下或退回都是後端決定）
     var origPayOpen = inst.payOpen, origPayOk = inst.payOk;
+    var paySheet;
+    function sameSheet(sheet) {
+      return sheet && paySheet === sheet && W.isCurrentProfile() && sheet.owner === W.draftOwner() &&
+        inst.state.pay && inst.state.who === sheet.who && chOf(sheet.who)?.id === sheet.id;
+    }
+    inst.__transferLook = function (id) {
+      if (paySheet && paySheet.owner === W.draftOwner() && W.isCurrentProfile()) return paySheet.looks.get(id);
+    };
     inst.payOpen = function (kind) {
+      if (inst.state.pay?.sending) return;
+      var who = inst.state.who;
+      var sheet = paySheet = { who: who, id: chOf(who)?.id, owner: W.draftOwner(), tickets: new Map(), looks: new Map() };
       origPayOpen.call(inst, kind);
+      inst.setState(function (st) { return { pay: Object.assign({}, st.pay, { checking: true, unit: cur.name, per: cur.per }) }; });
       var c = coverFor(inst.state.who, kind, true);
       if (c && c.k) {
         var img = c.k === 'custom' ? (inst.mimgGet ? inst.mimgGet(c.mimg) : '') : '';
         if (c.k !== 'custom' || img) inst.setState(function (st) { return { pay: Object.assign({}, st.pay, { skin: c.k, img: img }) }; });
       }
-      wallet().then(function (w) { if (w && inst.state.pay) inst.setState({ coins: Math.floor((+w.user || 0) * cur.per) }); });
+      wallet().then(function (w) {
+        if (!sameSheet(sheet) || sheet.busy) return;
+        var valid = Number.isFinite(w?.user) && w.user >= 0 && w.currency;
+        inst.setState(function (st) {
+          if (!st.pay || paySheet !== sheet) return {};
+          return { coins: valid ? Math.round(w.user * cur.per * 10) / 10 : 0,
+            pay: Object.assign({}, st.pay, { checking: false, unavailable: !valid, unit: cur.name, per: cur.per }) };
+        });
+      });
     };
     // 發紅包／轉帳那頁的「封面設定」：預設封面、TA 發的封面（原本加號面板的「紅包封面」）
     inst.payCover = function () { var p = inst.state.pay; coverSheet(inst.state.who, p && p.kind === 'tf' ? 'tf' : 'rp'); };
     inst.payOk = function () {
       var s = inst.state, p = s.pay, who = s.who, ch = chOf(who);
-      if (!p || p.ph !== 'confirm') return;
-      if (!ch) return origPayOk.call(inst);
-      var n = +p.amt || 0, rp = p.kind === 'rp', yuan = Math.max(1, Math.round(n / cur.per));
-      if (!(n >= 1)) return;
-      if (n > (s.coins || 0)) { inst.setState({ pay: Object.assign({}, p, { ph: 'form' }) }); flash('錢包的餘額不夠'); return; }
+      var sheet = paySheet;
+      if (!p || p.ph !== 'confirm' || p.sending || p.checking || p.unavailable || sheet?.busy) return;
+      if (!ch && !live()) return origPayOk.call(inst);
+      if (!ch || !sameSheet(sheet)) { inst.setState({ pay: null }); flash('請重新確認轉帳對象'); return; }
+      var n = +p.amt || 0, rp = p.kind === 'rp', yuan = n / p.per;
+      if (!Number.isSafeInteger(yuan) || yuan < 1 || p.per !== cur.per) return;
+      if (n > (s.coins || 0) && (rp || !sheet.tickets.has(JSON.stringify([ch.id, yuan, (p.note || '').trim()])))) { inst.setState({ pay: Object.assign({}, p, { ph: 'form' }) }); flash('錢包的餘額不夠'); return; }
       var note = (p.note || '').trim() || (rp ? '恭喜發財，大吉大利' : '');
       var skin = p.skin || (rp ? 'red' : 'orange'), mimg = '';
       if (skin === 'custom') { mimg = p.img && inst.mimgPut ? inst.mimgPut(p.img) : ''; if (!mimg) skin = rp ? 'red' : 'orange'; }
+      if (!rp) {
+        // A lost response is not proof of failure. Keep this key for explicit
+        // retries of the same details, and never publish an optimistic transfer.
+        var key = JSON.stringify([ch.id, yuan, note]);
+        if (!sheet.tickets.has(key)) sheet.tickets.set(key, W.hostUUID() || crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''));
+        var opId = sheet.tickets.get(key);
+        sheet.looks.set('tx_tf_' + opId, { skin: skin, mimg: mimg });
+        sheet.busy = true;
+        ++walletRead;
+        inst.setState({ pay: Object.assign({}, p, { sending: true }) });
+        W.api('/api/life/wallet/transfer?view=receipt', { body: { characterId: ch.id, amount: yuan, note: note, opId: opId } })
+          .then(function (receipt) {
+            if (!sameSheet(sheet)) return;
+            inst.setState({ pay: Object.assign({}, p, { ph: 'sent', sending: false }), coins: Math.round(receipt.user * cur.per * 10) / 10 });
+            setTimeout(function () {
+              if (sameSheet(sheet) && inst.state.pay.ph === 'sent') inst.setState({ pay: null });
+            }, 1150);
+          }, function (error) {
+            if (!sameSheet(sheet)) return;
+            sheet.busy = false;
+            var uncertain = !error?.status || error.status >= 500;
+            inst.setState({ pay: Object.assign({}, p, { sending: false, retry: uncertain }) });
+            flash(uncertain ? '未確認結果，可在這裡重試同一筆轉帳。' : error.message);
+          });
+        return;
+      }
       inst.setState({ pay: Object.assign({}, p, { ph: 'sent' }), coins: Math.max(0, (s.coins || 0) - n) });
       var add = inst.push(who, [{ from: 'me', type: p.kind, amt: yuan, note: note, st: rp ? 'sent' : 'got', skin: skin, mimg: mimg, live: true }]), local = add && add[0];
       setTimeout(function () { if (inst.state.pay && inst.state.pay.ph === 'sent') inst.setState({ pay: null }); }, 1150);
-      var req = rp ? W.api('/api/characters/' + encodeURIComponent(ch.id) + '/redpacket', { body: { amount: yuan, note: note } })
-        : W.api('/api/life/wallet/transfer', { body: { characterId: ch.id, amount: yuan, note: note } });
+      var req = W.api('/api/characters/' + encodeURIComponent(ch.id) + '/redpacket', { body: { amount: yuan, note: note } });
       req.catch(function (e) {
         if (local) inst.msgUpd(who, local.id, { st: 'back', sidLock: true }, [{ from: 'sys', text: (rp ? '紅包' : '轉帳') + '沒有送出：' + (e && e.message ? e.message : '連線失敗'), icon: p.kind }]);
       });

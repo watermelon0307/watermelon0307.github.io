@@ -46,11 +46,14 @@ export async function verifyDelivery(page,frame,baseline){
   state.alreadyRead=await visible(m.content);
   state.draft=await frame.locator('#draft').inputValue();
   state.sqlRecalled=await page.evaluate(id=>!!JSON.parse(deliveryTest.read(id).meta).recalled,m.id);
-  const voice=await page.evaluate(async()=>{
-    const a=YWVecMemApp;
+  const {voice,otherPreserved}=await page.evaluate(async()=>{
+    const a=YWVecMemApp,source=a.db.raw;
     a.data.tuning.chat.voiceMessageChance=1;
-    return deliveryTest.turn();
+    const other=source.watchRoom('room_8');
+    const voice=await deliveryTest.turn();
+    return {voice,otherPreserved:source.watchRoom('room_8')===other};
   });
+  if(!baseline)assert.equal(otherPreserved,true,'voice conversion should not invalidate an unrelated conversation');
 
   const v=voice.find(v=>v.kind==='voice');
   assert.ok(v);

@@ -164,7 +164,8 @@
     tables.forEach(function (t) { if (!/^an_[a-z0-9_]+$/.test(t)) throw new Error('ANGEL 的資料表要用 an_ 開頭：' + t); });
     var old = stepOf(step.name);
     if (old) { if (old.up !== step.up && old.src !== step.src) throw new Error('ANGEL 遷移步驟重複登記：' + step.name); return old; }   // 同一個檔重載：當作同一步
-    var s = { name: step.name, tables: tables, up: step.up, down: typeof step.down === 'function' ? step.down : null, src: step.src || '' };
+    var s = { name: step.name, tables: tables, up: step.up, present: typeof step.present === 'function' ? step.present : null,
+      down: typeof step.down === 'function' ? step.down : null, src: step.src || '' };
     STEPS.push(s);
     return s;
   }
@@ -172,7 +173,7 @@
     if (ready && ready.get(db) === STEPS.length) return db;
     STEPS.forEach(function (s) {
       var rec = db.getSetting(MIG + s.name, null);
-      if (rec && s.tables.every(function (t) { return hasTable(db, t); })) return;
+      if (rec && s.tables.every(function (t) { return hasTable(db, t); }) && (!s.present || s.present(db))) return;
       s.up(db, HELP);   // 記過但表不見了（例如被手動刪掉）：補建，紀錄不改寫
       if (!rec) db.setSetting(MIG + s.name, { at: Date.now(), tables: s.tables });
     });
@@ -1251,8 +1252,11 @@
   }
   function genLabel(g) { return g === 'ai' ? 'AI 生成' : g === 'sys' ? '依資料整理' : g === 'sample' ? '範例' : ''; }   // sample：舊版社團以前沒有模型時補的範本句（K4b 帶入的）
   function basisText(p) {
-    var b = J(p.basis, {}), f = (b.facts || []).filter(Boolean);
+    var b = J(p.basis, {}), f = Array.isArray(b.facts) ? b.facts.filter(x=>typeof x==='string' && x) : [];
     return f.length ? '根據：' + f.join('；') : '';
+  }
+  function postLikers(db,id) {
+    return db.all("SELECT actor, why FROM an_reacts r WHERE post = ? AND kind = 'like' AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=r.actor AND b.kind='block') ORDER BY created_at DESC LIMIT 30", id);
   }
   function postView(db, p, acc, cnt, deep, related, now) {
     var c = cnt[p.id] || {}, v = {
@@ -1266,7 +1270,7 @@
       v.quote = q && q.kind !== 'story' && canSee(q, related ? related.blocks : blocks(db),db,now,related?.friends) && restrict(p.vis,q.vis) === p.vis ? { id: q.id, vis:q.vis, text: clip(q.text, 120), author: view(acc.get(q.author)), genLabel: genLabel(q.gen), at: Number(q.created_at) } : { gone: true };
     }
     if (p.community) { var cm = related ? related.groups.get(p.community) : db.get('SELECT name FROM an_communities WHERE id = ?', p.community); v.communityName = cm ? cm.name : ''; }
-    if (deep) { v.likers = db.all("SELECT actor, why FROM an_reacts r WHERE post = ? AND kind = 'like' AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=r.actor AND b.kind='block') ORDER BY created_at DESC LIMIT 30", p.id).map(function (r) { return { who: view(acc.get(r.actor)), why: r.why }; }); }
+    if (deep) v.likers=(related?.likers || postLikers(db,p.id)).map(function (r) { return { who: view(acc.get(r.actor)), why: r.why }; });
     return v;
   }
   // The only table names are fixed literals below. Bind all data, including cursor IDs.
@@ -1326,18 +1330,7 @@
     var more = rows.length > lim;
     if (more) rows.pop();
     var last = rows[rows.length-1];
-    var related = {
-      quotes:keyed(db,'an_posts',rows.map(p => p.kind==='quote' && p.ref)),
-      groups:keyed(db,'an_communities',rows.map(p => p.community)),
-      blocks:blocks(db)
-    };
-    if (rows.some(p => p.author === ME)) related.pins = pinSet(db);   // 只有你的貼文才看置頂（讀一次設定）
-    var authors = rows.map(p => p.author);
-    related.quotes.forEach(p => authors.push(p.author));
-    const friendIds = Array.from(new Set(Array.from(related.quotes.values()).filter(q=>q.vis==='friends' && q.author!==ME).map(q=>q.author)));
-    if (friendIds.length) related.friends = new Set(qa(db,"SELECT p.author FROM an_posts p WHERE p.id IN ("+Array.from(related.quotes.keys()).map(()=>'?').join(',')+") AND "+mutual,Array.from(related.quotes.keys())).map(r=>r.author));
-    var acc = keyed(db,'an_accounts',authors), cnt = counts(db,rows.map(p => p.id));
-    var posts = rows.map(p => postView(db,p,acc,cnt,false,related,now));
+    var posts=viewsOf(D,rows,as);
     return { posts:posts, more:more ? Number(last.created_at) : null, moreId:more ? last.id : null };
   }
   function stories(D) {
@@ -1350,13 +1343,81 @@
     });
     return Object.keys(by).map(function (k) { return { who: view(acc.get(k)), items: by[k], last: by[k][by[k].length - 1].at }; }).sort(function (x, y) { return (x.who.id === ME ? -1 : 0) - (y.who.id === ME ? -1 : 0) || y.last - x.last; });
   }
-  function post(D, id) {
-    var db = migrate(D.db), p = db.get('SELECT * FROM an_posts WHERE id = ?', id), b = blocks(db);
-    if (!canSee(p,b,db,D.now())) return null;
-    var acc = accounts(db, true), cnt = counts(db, [id]), v = postView(db, p, acc, cnt, true, null, D.now());
-    v.thread = db.all('SELECT * FROM an_comments WHERE post = ? AND deleted = 0 ORDER BY created_at', id).filter(function (c) { return b[c.author] !== 'block'; }).map(function (c) {
-      return { id: c.id, text: c.text, at: Number(c.created_at), author: view(acc.get(c.author)), gen: c.gen, genLabel: genLabel(c.gen), replyTo: c.reply_to || null, mine: c.author === ME, stance: c.stance || '' };
+  // Counting reactions in a long discussion should not read the body of
+  // each comment. Keep the existing chronological index for paging.
+  addStep({name:'comment_counts',tables:[],src:'yw-angel.js',
+    // Logical restores can include the receipt without SQLite's indexes.
+    present(db){return !!db.get("SELECT 1 FROM sqlite_master WHERE type='index' AND tbl_name='an_comments' AND name='idx_an_comments_active'");},
+    up(db){db.raw.exec("CREATE INDEX IF NOT EXISTS idx_an_comments_active ON an_comments(post,author) WHERE deleted=0");},
+    down(db){db.raw.exec("DROP INDEX IF EXISTS idx_an_comments_active");}
+  });
+  const THREAD_SIZE=30;
+  // Use idx_an_comments_post in either direction. A tie is drained with
+  // a rowid seek before moving to another timestamp. Only a visible comment
+  // id crosses the API, never SQLite row numbers or a hidden author's name.
+  function commentPage(db,id,q) {
+    const forward=q.thread==='newer', edge=q.cursor;
+    const allowed=value=>typeof value==='string' && value.length>0 && value.length<=256;
+    if (!['recent','older','newer','summary'].includes(q.thread) ||
+        (forward || q.thread==='older' ? !allowed(edge) : edge!=null) ||
+        (q.reply!=null && !allowed(q.reply))) return {error:'留言位置無效，請重新開啟貼文。',status:400};
+    const visible=" FROM an_comments c WHERE c.post=? AND c.deleted=0 AND NOT EXISTS "+
+      "(SELECT 1 FROM an_blocks b WHERE b.target=c.author AND b.kind='block')";
+    const dir=forward?' ASC':' DESC', op=forward?'>':'<';
+    const retry={error:'留言有變動，請從最新留言重新查看。',status:409};
+    let rows=[];
+    function take(condition,...args){
+      if (rows.length>THREAD_SIZE) return;
+      const sql="SELECT c.*"+visible+condition+" ORDER BY c.created_at"+dir+",c.rowid"+dir+" LIMIT ?";
+      rows.push(...db.all(sql,id,...args,THREAD_SIZE+1-rows.length));
+    }
+    if (edge) {
+      const pos=db.get("SELECT CAST(c.rowid AS TEXT) AS rid,c.created_at AS at"+visible+" AND c.id=?",id,edge);
+      if (!pos) return retry;
+      take(" AND c.created_at=? AND c.rowid"+op+"?",pos.at,pos.rid);
+      take(" AND c.created_at"+op+"?",pos.at);
+      if (!rows.length) return retry;
+    } else if (q.thread!=='summary') take("");
+    const more=rows.length>THREAD_SIZE;
+    if (more) rows.pop();
+    if (!forward) rows.reverse();
+    // Resolve off-page replies without loading text. Never use a reference
+    // to a deleted/blocked comment or one belonging to another post.
+    const wanted=Array.from(new Set(rows.map(c=>c.reply_to).concat(q.reply).filter(allowed)));
+    const parents=new Map();
+    if (wanted.length) {
+      for (const c of db.all("SELECT c.id,c.author"+visible+" AND c.id IN ("+wanted.map(()=>"?").join(",")+")",id,...wanted))
+        parents.set(c.id,c.author);
+    }
+    return {rows,parents,
+      older:(forward || more) ? rows[0].id : null,
+      newer:(forward ? more : !!edge) ? rows[rows.length-1].id : null};
+  }
+  function post(D, id, q) {
+    var db = migrate(D.db), p = db.get('SELECT * FROM an_posts WHERE id = ?', id), b = blocks(db), now=D.now();
+    if (!canSee(p,b,db,now)) return null;
+    const paged=q && q.thread!=null;
+    const page=paged && commentPage(db,id,q);
+    if (page?.error) return page;
+    // Older clients consume the complete thread. Current readers only
+    // materialize accounts for the card, the active page and its references.
+    const rows=paged ? page.rows : db.all('SELECT * FROM an_comments WHERE post = ? AND deleted = 0 ORDER BY created_at', id)
+      .filter(c=>b[c.author]!=='block');
+    const deep=q?.thread!=='summary';
+    const related={blocks:b,groups:keyed(db,'an_communities',[p.community]),
+      quotes:keyed(db,'an_posts',[p.kind==='quote' && p.ref]),likers:deep?postLikers(db,id):[]};
+    const authors=[p.author,...related.likers.map(r=>r.actor)];
+    related.quotes.forEach(r=>authors.push(r.author));
+    if(paged)authors.push(...rows.map(c=>c.author),...page.parents.values());
+    const acc=paged?keyed(db,'an_accounts',authors):accounts(db,true);
+    const v=postView(db,p,acc,counts(db,[id]),deep,related,now);
+    const parentName=key=>page.parents.has(key)?view(acc.get(page.parents.get(key))).name:null;
+    v.thread=rows.map(c=>{
+      const replyTo=!paged || page.parents.has(c.reply_to)?c.reply_to||null:null;
+      return {id:c.id,text:c.text,at:Number(c.created_at),author:view(acc.get(c.author)),gen:c.gen,genLabel:genLabel(c.gen),
+        replyTo,mine:c.author===ME,stance:c.stance||'',...(paged && replyTo ? {replyName:parentName(replyTo)} : {})};
     });
+    if(paged)v.threadPage={older:page.older,newer:page.newer,target:q.reply?parentName(q.reply):null};
     return v;
   }
   var COMM_ACT = { join: 1, leave: 1, post: 1 };
@@ -1620,6 +1681,24 @@
     return { handle: l.handle, bio: l.bio, handleTaken: !!(l.handle && handleTaken(D.db, l.handle)) };
   }
   function spaceLimits() { return Object.assign({ pins: PIN_MAX, works: WORK_MAX }, SPACE_LIM); }
+  // The space summary only needs memberships and counts. Loading the
+  // entire directory (including avatars and bios) to count active members
+  // also issued two more queries per club, including non-memberships.
+  function joinedClubs(D) {
+    const db=cdb(D);
+    const rows=db.all(`WITH joined AS (
+      SELECT c.id,c.name,c.topic,c.owner,COUNT(*) AS members
+      FROM an_members m JOIN an_communities c ON c.id=m.community
+      JOIN an_accounts a ON a.id=m.account AND a.active=1
+      WHERE m.community IN (SELECT community FROM an_members WHERE account='me')
+      GROUP BY c.id HAVING MAX(m.account='me')=1 AND (c.owner='me' OR COUNT(*)>=2)
+    ), totals AS (
+      SELECT community,COUNT(*) AS posts,MAX(created_at) AS last FROM an_posts
+      WHERE deleted=0 AND community IN (SELECT id FROM joined) GROUP BY community
+    ) SELECT j.*,t.posts,t.last FROM joined j LEFT JOIN totals t ON t.community=j.id ORDER BY j.name`);
+    return rows.map(c=>({id:c.id,name:c.name,topic:c.owner?c.topic:topicName(c.topic),
+      members:Number(c.members),posts:Number(c.posts)||0,last:Number(c.last)||0}));
+  }
   function spaceView(D, part) {
     var db = migrate(D.db);
     // 「我的」首頁只顯示自己的名稱與帳號。不要為了兩個欄位讀取社群、貼文或互動紀錄。
@@ -1634,13 +1713,13 @@
     }
     var a = account(D, ME);
     if (!a) return null;
-    var sp = space(db), c = cfg(db), fv = favs(D), pin = pinned(D, sp);
+    var sp = space(db), c = cfg(db), pin = pinned(D, sp);
     return {
       space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: spaceLimits(), defaultHandle: handleOf(ME),
       pinned: pin.posts, pinsGone: pin.gone,
       // 區塊的內容（一次回齊，手機不用來回）：收藏只有你看得到；最近互動只列 AI 帳號真的按的讚和寫的留言
-      favs: { total: fv.length, items: fv.slice(0, 3), cap: FAV_CAP },
-      comms: communities(D).filter(function (x) { return x.joined; }).map(function (x) { return { id: x.id, name: x.name, topic: x.topic, members: x.members, posts: x.posts, last: x.last }; }),
+      favs: savedPosts(D,3),
+      comms: joinedClubs(D),
       events: myEvents(D),
       recent: { items: recent(D, RECENT_MAX), max: RECENT_MAX, paused: c.freq === 'off', ai: !!c.ai }
     };
@@ -1648,35 +1727,41 @@
   // 置頂的貼文：照存的順序；已經刪除（或不再是你的動態）的不顯示，只回數量讓畫面說明
   // as（訪客預覽）：那位看的人看不到的置頂也不列（同一套 seenBy），hidden 是幾則被藏起來
   function pinned(D, sp, as) {
-    var db = D.db, out = [], gone = 0, hidden = 0;
-    if (!sp.pins.length) return { posts: out, gone: 0, hidden: 0 };
-    var rows = keyed(db, 'an_posts', sp.pins), acc = accounts(db, true), cnt = counts(db, sp.pins), pins = new Set(sp.pins);
-    sp.pins.forEach(function (id) {
-      var r = rows.get(id);
-      if (pinProblem(r)) { gone++; return; }
-      if (as && !seenBy(db, r, as, D.now())) { hidden++; return; }
-      out.push(postView(db, r, acc, cnt, false, { pins: pins, quotes: keyed(db, 'an_posts', [r.kind === 'quote' && r.ref]), groups: keyed(db, 'an_communities', [r.community]), blocks: blocks(db) }, D.now()));
-    });
-    return { posts: out, gone: gone, hidden: hidden };
+    const db=D.db, rows=keyed(db,'an_posts',sp.pins),out=[],now=D.now();
+    let gone=0,hidden=0;
+    for (const id of sp.pins) {
+      const row=rows.get(id);
+      if (pinProblem(row)) gone++;
+      else if (as && !seenBy(db,row,as,now)) hidden++;
+      else out.push(row);
+    }
+    return {posts:viewsOf(D,out,as,new Set(sp.pins)),gone,hidden};
   }
   // 我的活動：你發起的（還在的）和你在名單裡的公共事件
   function myEvents(D) {
-    var db = D.db;
-    return db.all("SELECT * FROM an_events WHERE spread <> 2 AND (src = 'user' OR instr(actors, '\"me\"') > 0) ORDER BY created_at DESC LIMIT 30").map(function (e) {
-      var own = e.src === 'user' && e.ref ? db.get("SELECT id FROM an_posts WHERE id = ? AND author = 'me' AND deleted = 0", e.ref) : null;
-      var np = db.get("SELECT id FROM an_posts WHERE kind = 'news' AND deleted = 0 AND event = ? LIMIT 1", e.id);
-      return { id: e.id, title: e.title, body: clip(e.body, 80), at: Number(e.created_at), src: e.src, srcLabel: e.src === 'user' ? '你發起的活動' : e.src === 'world' ? '世界頻道' : '社群', post: own ? own.id : null, news: np ? np.id : null };
-    });
+    const db=D.db;
+    const rows=db.all("SELECT id,title,body,created_at,src,ref FROM an_events "+
+      "WHERE spread<>2 AND (src='user' OR instr(actors,'\"me\"')>0) ORDER BY created_at DESC LIMIT 30");
+    if (!rows.length) return [];
+    const refs=rows.filter(e=>e.src==='user' && e.ref).map(e=>e.ref);
+    const own=new Set(refs.length ? qa(db,"SELECT id FROM an_posts WHERE author='me' AND deleted=0 AND id IN ("+
+      refs.map(()=>'?').join(',')+")",refs).map(p=>p.id) : []);
+    const items=qa(db,"SELECT event,id,MIN(rowid) FROM an_posts WHERE kind='news' AND deleted=0 AND event IN ("+
+      rows.map(()=>'?').join(',')+") GROUP BY event",rows.map(e=>e.id));
+    const news=new Map();
+    for (const item of items) if(!news.has(item.event)) news.set(item.event,item.id);
+    return rows.map(e=>({id:e.id,title:e.title,body:clip(e.body,80),at:Number(e.created_at),src:e.src,
+      srcLabel:e.src==='user'?'你發起的活動':e.src==='world'?'世界頻道':'社群',
+      post:e.src==='user' && own.has(e.ref)?e.ref:null, news:news.get(e.id) || null}));
   }
   // 最近互動：AI 帳號對你最近 200 則動態真的按的讚、寫的留言（an_reacts／an_comments），新的在前。
   // 不是瀏覽紀錄，也不補任何假的；封鎖的帳號不列。沒有紀錄就是空的。
   var RECENT_MAX = 12, RECENT_POSTS = 200, FAV_CAP = 60;
   function recent(D, lim) {
-    var db = D.db, b = blocks(db), mine = "SELECT id FROM an_posts INDEXED BY idx_an_posts_author WHERE author = 'me' AND deleted = 0 AND kind IN ('post','quote') ORDER BY created_at DESC LIMIT " + RECENT_POSTS;
-    var likes = db.all("SELECT r.post, r.actor AS who, r.why, r.created_at FROM an_reacts r JOIN an_accounts a ON a.id = r.actor WHERE r.kind = 'like' AND r.actor <> 'me' AND a.ai = 1 AND r.post IN (" + mine + ') ORDER BY r.created_at DESC LIMIT ?', lim * 2);
-    var cms = db.all("SELECT c.id, c.post, c.author AS who, c.text, c.gen, c.created_at FROM an_comments c JOIN an_accounts a ON a.id = c.author WHERE c.deleted = 0 AND c.author <> 'me' AND a.ai = 1 AND c.post IN (" + mine + ') ORDER BY c.created_at DESC LIMIT ?', lim * 2);
+    var db = D.db, mine = "SELECT id FROM an_posts INDEXED BY idx_an_posts_author WHERE author = 'me' AND deleted = 0 AND kind IN ('post','quote') ORDER BY created_at DESC LIMIT " + RECENT_POSTS;
+    var likes = db.all("SELECT r.post, r.actor AS who, r.why, r.created_at FROM an_reacts r JOIN an_accounts a ON a.id = r.actor WHERE r.kind = 'like' AND r.actor <> 'me' AND a.ai = 1 AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=r.actor AND b.kind='block') AND r.post IN (" + mine + ') ORDER BY r.created_at DESC LIMIT ?', lim);
+    var cms = db.all("SELECT c.id, c.post, c.author AS who, c.text, c.gen, c.created_at FROM an_comments c JOIN an_accounts a ON a.id = c.author WHERE c.deleted = 0 AND c.author <> 'me' AND a.ai = 1 AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=c.author AND b.kind='block') AND c.post IN (" + mine + ') ORDER BY c.created_at DESC LIMIT ?', lim);
     var rows = likes.map(function (r) { r.kind = 'like'; return r; }).concat(cms.map(function (r) { r.kind = 'comment'; return r; }))
-      .filter(function (r) { return b[r.who] !== 'block'; })
       .sort(function (x, y) { return Number(y.created_at) - Number(x.created_at); }).slice(0, lim);
     var acc = keyed(db, 'an_accounts', rows.map(function (r) { return r.who; })), posts = keyed(db, 'an_posts', rows.map(function (r) { return r.post; }));
     return rows.map(function (r) {
@@ -1718,9 +1803,34 @@
     if (!seenBy(db, row, ME, now)) return { error: '這則貼文你看不到，不能當精選', status: 400, field: 'feat' };
     return null;
   }
-  function viewsOf(D, rows) {   // 依給的順序整理成貼文卡（和動態同一套 postView）
-    var db = D.db, now = D.now(), acc = keyed(db, 'an_accounts', rows.map(function (p) { return p.author; })), cnt = counts(db, rows.map(function (p) { return p.id; }));
-    return rows.map(function (p) { return postView(db, p, acc, cnt, false, null, now); });
+  // One batch per card collection, preserving the caller's order. A
+  // quote has a second author and its own audience, even on a pinned or
+  // featured card. Do not resolve a hidden source's profile for a visitor.
+  function viewsOf(D,rows,as=null,pins=null) {
+    if (!rows.length) return [];
+    const db=D.db,now=D.now(),related={
+      quotes:keyed(db,'an_posts',rows.map(p=>p.kind==='quote' && p.ref)),
+      groups:keyed(db,'an_communities',rows.map(p=>p.community)),
+      blocks:blocks(db)
+    };
+    if (rows.some(p=>p.author===ME)) related.pins=pins || pinSet(db);
+    const {quotes}=related,keys=Array.from(quotes.keys());
+    if (Array.from(quotes.values()).some(q=>q.vis==='friends' && q.author!==ME)) {
+      const mutualAuthors=qa(db,"SELECT p.author FROM an_posts p WHERE p.id IN ("+
+        keys.map(()=>'?').join(',')+") AND "+mutual,keys);
+      related.friends=new Set(mutualAuthors.map(r=>r.author));
+    }
+    // The generic 'friends' preview represents *my* friends. It does not
+    // imply a mutual follow with another author. A named viewer may qualify.
+    const authors=rows.map(p=>p.author);
+    for (const [id,q] of quotes) {
+      if (q.kind==='story' || !canSee(q,related.blocks,db,now,related.friends) ||
+          (as && ((as==='friends' && q.author!==ME && q.vis!=='public') ||
+           !seenBy(db,q,as,now,{blocks:related.blocks})))) quotes.delete(id);
+      else authors.push(q.author);
+    }
+    const acc=keyed(db,'an_accounts',authors),cnt=counts(db,rows.map(p=>p.id));
+    return rows.map(p=>postView(db,p,acc,cnt,false,related,now));
   }
   // 帳號頁（account）用：封面、精選、能不能由你設定、連到生命檔案／TA 的手機／聊天的條件
   function profView(D, a, blocked) {
@@ -1757,12 +1867,20 @@
     if (!c.notify || quietNow(c, D.now())) return;
     D.db.run('INSERT INTO an_notes(id, kind, actor, post, text, read, created_at) VALUES(?,?,?,?,?,0,?)', D.id('an_'), kind, actor || null, postId || null, clip(text, 90), D.now());
   }
-  function favs(D) {
-    var db = migrate(D.db), acc = accounts(db, true), b = blocks(db);
-    var rows = db.all("SELECT p.* FROM an_reacts r JOIN an_posts p ON p.id = r.post WHERE r.actor = 'me' AND r.kind = 'fav' AND p.deleted = 0 ORDER BY r.created_at DESC LIMIT " + FAV_CAP).filter(function (p) { return canSee(p,b,db,D.now()); });
-    var cnt = counts(db, rows.map(function (p) { return p.id; }));
-    return rows.map(function (p) { return postView(db, p, acc, cnt); });
+  function savedPosts(D,limit) {
+    const db=migrate(D.db),now=D.now();
+    // Preserve the old 60-entry window. Check visibility on the small set
+    // of keys before loading bodies, authors, reaction counts or quotes.
+    const keys=db.all("SELECT p.id FROM ("+
+      "SELECT p.id,p.author,p.vis,p.kind,p.expires_at,r.created_at saved FROM an_reacts r "+
+      "JOIN an_posts p ON p.id=r.post WHERE r.actor='me' AND r.kind='fav' AND p.deleted=0 "+
+      "ORDER BY r.created_at DESC LIMIT ?) p WHERE p.author<>'' AND (p.kind<>'story' OR p.expires_at>?) AND "+
+      visible+" AND (p.author='me' OR NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=p.author AND b.kind='block')) "+
+      "ORDER BY p.saved DESC", FAV_CAP, now);
+    const ids=keys.slice(0,limit).map(r=>r.id),rows=keyed(db,'an_posts',ids);
+    return {total:keys.length,items:viewsOf(D,ids.map(id=>rows.get(id))),cap:FAV_CAP};
   }
+  function favs(D) { return savedPosts(D,FAV_CAP).items; }
 
   // ---------- 生成：先把事實收集成「要寫的格子」，一次 tick 最多一次模型呼叫 ----------
   function recentTexts(db, n) {

@@ -79,22 +79,40 @@
     } catch (e) { return init; }
   }
   // 只認網關最後一行 SSE 註解，模型輸出的字串不能當成結算。
-  function pendingSettlement() {
+  var quotaRevision = 0;
+  function changedQuota() {
+    quotaRevision++;
     state.quotaAt = 0;
-    emit('yw-official-settlement-pending', null);
-    window.WarmthOS?.toast?.('費用待確認。請查看用量或交易紀錄。');
   }
-  function watchSettlement(r, account) {
+  function pendingSettlement() {
+    changedQuota();
+    emit('yw-official-settlement-pending', null);
+    try { window.WarmthOS?.toast?.('費用待確認。請查看用量或交易紀錄。'); } catch {}
+  }
+  function reportCoins(rc, coins, revision) {
+    // The amount can be attributed to this request, but the balance
+    // becomes ambiguous if a different receipt arrived in the meantime.
+    if (revision !== walletRevision) coins = null;
+    if ((!rc && coins == null) || !window.YWLen?.paid) return recheckWallet();
+    try { window.YWLen.paid(rc, coins); } catch { recheckWallet(); }
+  }
+  function watchSettlement(r, account, revision) {
     var mode = r.headers.get('x-warmth-settle');
     if (mode === 'pending') { pendingSettlement(); return r; }
     var coins = r.headers.get('x-warmth-rc') != null;
     if (!coins && !mode) return r;
-    state.quotaAt = 0;
+    changedQuota();
     if (!/event-stream/i.test(r.headers.get('content-type') || '')) {
-      if (coins) window.YWLen?.paid?.(+r.headers.get('x-warmth-rc'), r.headers.has('x-warmth-coins') ? +r.headers.get('x-warmth-coins') : null);
+      if (coins) {
+        var cost = r.headers.get('x-warmth-rc'), left = r.headers.get('x-warmth-coins');
+        if (!/^\d+$/.test(cost) || !Number.isSafeInteger(+cost)) pendingSettlement();
+        else reportCoins(+cost, /^\d+$/.test(left) && Number.isSafeInteger(+left) ? +left : null, revision);
+      }
       return r;
     }
-    if (!r.body || !window.TransformStream) return r;
+    if (!r.body || !window.TransformStream) { pendingSettlement(); return r; }
+    var finished = false;
+    function current() { return ownsPage() && owner === checkAccount() && sameSession(account, storedAuth()); }
     var usage = state.usage, owner = quotaOwner, dec = new TextDecoder(), tail = '';
     var held = r.headers.get(coins ? 'x-warmth-rc' : 'x-warmth-cost');
     var ts = new TransformStream({
@@ -103,8 +121,9 @@
         tail = (tail + dec.decode(chunk, { stream: true })).slice(-200);
       },
       flush: function () {
-        if (!ownsPage() || owner !== checkAccount() || !sameSession(account, storedAuth())) return;
-        state.quotaAt = 0;
+        finished = true;
+        if (!current()) return;
+        changedQuota();
         var line = (tail + dec.decode()).trimEnd().split('\n').pop();
         if (line === ': warmth-pending') return pendingSettlement();
         var m = coins ? /^: warmth-rc (\d+)(?: (\d+))?$/.exec(line) : /^: warmth-pts (\d+) (\d+) (day|pack)$/.exec(line);
@@ -113,9 +132,12 @@
             !Number.isSafeInteger(+m[1]) || (m[2] != null && !Number.isSafeInteger(+m[2])) ||
             (coins ? +m[1] > +held : +m[1] + +m[2] !== +held)) return pendingSettlement();
         // 並行回覆可能逆序結束。舊串流不能把另一筆交易的預扣改成自己的實扣。
-        if (usage !== state.usage) return;
+        if (usage !== state.usage) {
+          if (coins) recheckWallet();
+          return;
+        }
         if (coins) {
-          try { window.YWLen?.paid?.(+m[1], m[2] == null ? null : +m[2]); } catch {}
+          reportCoins(+m[1], m[2] == null ? null : +m[2], revision);
         } else if (usage) {
           usage.cost = +m[1]; usage.src = m[3];
           if (usage.src === 'day') usage.used = Math.max(0, usage.used - +m[2]);
@@ -126,7 +148,12 @@
         }
       }
     });
-    return new Response(r.body.pipeThrough(ts), { status: r.status, statusText: r.statusText, headers: r.headers });
+    // No flush on upstream failure or reader cancellation. Observe the
+    // pipe itself without cloning or draining the caller's stream.
+    r.body.pipeTo(ts.writable).catch(function () {
+      if (!finished && current()) pendingSettlement();
+    });
+    return new Response(ts.readable, { status: r.status, statusText: r.statusText, headers: r.headers });
   }
   // 官方語音：App 用佔位金鑰 warmth-official 打 ElevenLabs 時，改送到官方後端（真正的金鑰在後端），身分照樣補上登入憑證
   var EL = 'https://api.elevenlabs.io/';
@@ -166,8 +193,8 @@
       code === 429 ? '語音請求過於頻繁。' : '官方語音暫時無法使用。');
     try { window.WarmthOS?.toast?.(msg + '先用裝置的聲音朗讀。'); } catch {}
   }
-  function watchVoice(r, account) {
-    state.quotaAt = 0;
+  function watchVoice(r, account, revision) {
+    changedQuota();
     if (!r.ok || !r.body) return r;
     const coins = Number(r.headers.get('x-warmth-voice-coins') || NaN);
     const rc = Number(r.headers.get('x-warmth-voice-rc'));
@@ -195,16 +222,16 @@
             controller.enqueue(chunk.value);
             return;
           }
-          stopped = true; state.quotaAt = 0;
+          stopped = true; changedQuota();
           if (bytes && Number.isSafeInteger(rc) && rc>0) {
-            try { window.YWLen?.paid?.(rc,Number.isSafeInteger(coins) ? coins : null); } catch {}
+            reportCoins(rc, Number.isSafeInteger(coins) && coins >= 0 ? coins : null, revision);
           }
           controller.close();
         } catch (e) {
           if (stopped) return;
           stopped = true;
           if (current()) {
-            state.quotaAt = 0;
+            changedQuota();
             emit('yw-official-settlement-pending', {kind:'voice'});
             try { window.WarmthOS?.toast?.('語音已中斷，請在錢包明細確認是否退回。'); } catch {}
           }
@@ -213,7 +240,7 @@
       },
       cancel(reason) {
         stopped = true;
-        if (current()) state.quotaAt = 0;
+        if (current()) changedQuota();
         return reader.cancel(reason);
       }
     });
@@ -286,7 +313,7 @@
     return token().then(function (t) {
       var current = storedAuth();
       if (!sameSession(account, current) || (current.token && current.token !== t)) return sessionChanged();
-      var initial = tune(init), refreshed = false;
+      var initial = tune(init), refreshed = false, sentRevision;
       async function send(ini) {
         checkVisit(ini?.signal || input?.signal);
         var latest = storedAuth();
@@ -298,6 +325,7 @@
         // 保留原始請求的一份可重送內容，同一句的長度、付款選擇及請求編號沿用原值。
         var replayable = !(typeof ReadableStream !== 'undefined' && ini?.body instanceof ReadableStream);
         try {
+          sentRevision = walletRevision;
           var response = await nativeFetch(replayable && request.body ? request.clone() : request);
           if (response.status !== 401 || !t || !replayable) return response;
           checkVisit(request.signal);
@@ -333,9 +361,10 @@
         }
         if (r.headers.has('x-warmth-voice-error')) return r;
         var vc = r.headers.get('x-warmth-voice-coins');
-        if (vc != null && vc !== '') return watchVoice(r, account);
+        if (vc != null && vc !== '') return watchVoice(r, account, sentRevision);
         var used = r.headers.get('x-warmth-used');
         if (used != null) {
+          changedQuota();
           var pk = r.headers.get('x-warmth-pack');
           state.usage = { cat: r.headers.get('x-warmth-cat'), used: +used, limit: +r.headers.get('x-warmth-limit'), cost: +r.headers.get('x-warmth-cost'), src: r.headers.get('x-warmth-src') || 'day', pack: pk == null ? null : +pk, at: Date.now() };
           var fallback = r.headers.get('x-warmth-fallback');
@@ -351,7 +380,7 @@
         if (typeof initial?.body === 'string' && initial.body.includes('flow-paid')) {
           try { if (JSON.parse(initial.body)?.warmth?.k === 'flow-paid') return r; } catch {}
         }
-        if (r.status !== 402) return watchSettlement(r, account);
+        if (r.status !== 402) return watchSettlement(r, account, sentRevision);
         return r.clone().json().then(function (j) {
           var offer = j && j.warmth && j.warmth.pay;
           // 免費額度用完、但可以用虹幣：問使用者；同意就把同一句帶著 pay 重送一次，聊天不中斷
@@ -404,6 +433,7 @@
   // A read started before a receipt must never service a new query.
   // Leave the original promise to its caller, which guards its own view.
   function newWalletRevision() {
+    changedQuota();
     ++walletRevision;
     walletReads = new Map();
   }
@@ -519,14 +549,14 @@
       // the write here, or imply that the previous balance still holds.
       if (ownsPage() && account === checkAccount() &&
           (!error?.status || error.status >= 500 || error.status === 408)) {
-        state.quotaAt = 0;
+        changedQuota();
         emit('yw-official-settlement-pending', null);
         throw new Error('交易結果未確認，請先核對明細。');
       }
       throw error;
     } finally { clearTimeout(timer); }
     if (!ownsPage() || account !== checkAccount()) throw new Error('帳號已變更，請重新查詢。');
-    state.quotaAt = 0;
+    changedQuota();
     // A concurrent receipt makes the order of the two balances unknown.
     // Ask visible views to read again. Never treat a reward as chat usage.
     const amount = result.coins;
@@ -737,7 +767,7 @@
   function quota(force) {
     var owner = checkAccount();
     if (pageAway || !ownsPage()) return Promise.reject(new Error('帳號已變更，請重新查詢額度。'));
-    if (!force && state.quota && validUntil(state.quota, verifiedAt) > Date.now() && Date.now() - state.quotaAt < 30000)
+    if (!force && state.quotaAt && state.quota && validUntil(state.quota, verifiedAt) > Date.now() && Date.now() - state.quotaAt < 30000)
       return Promise.resolve(state.quota);
     if (quotaRequest) return quotaRequest.promise;
     var controller = new AbortController(), resolve, reject;
@@ -760,10 +790,19 @@
       if (timer != null) clearTimeout(timer);
       return true;
     }
-    api('/quota', {signal:controller.signal}).then(function (q) {
+    // A newer reservation or receipt can arrive while JSON is being
+    // parsed. All callers share at most one fresh GET and the original
+    // timeout. Never retry the operation that changed the balance.
+    async function verify(retried) {
+      var revision = quotaRevision;
+      var q = await api('/quota', {signal:controller.signal});
       if (quotaRequest !== read) return;
       if (!q || !Number.isFinite(q.limits?.chat) || !q.used || typeof q.used !== 'object' || Array.isArray(q.used)) throw new Error('官方服務傳回的額度不完整。');
       if (owner !== checkAccount() || !ownsPage()) throw new Error('帳號已變更，請重新查詢額度。');
+      if (revision !== quotaRevision) {
+        if (!retried) return verify(true);
+        throw new Error('額度已更新，請重新核對。');
+      }
       var now = Date.now(), until = validUntil(q, now);
       if (!(until > now)) throw new Error('額度週期已變更，請重新整理。');
       if (!release()) return;
@@ -777,7 +816,8 @@
         } catch { /* 本次仍可使用已確認的額度 */ }
       }
       resolve(q);
-    }).catch(function (error) { if (release()) reject(error); });
+    }
+    verify(false).catch(function (error) { if (release()) reject(error); });
     return read.promise;
   }
   function plans() {

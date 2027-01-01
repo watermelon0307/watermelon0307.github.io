@@ -17,6 +17,8 @@ const story=new Map(await Promise.all(JSON.parse(src.match(/const VN_FILES = (\[
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
 const memory=new Map(await Promise.all(['os/memory.js','os/memory-vec.js','os/memory-tidy.js','os/memory-shore.js','os/memory-3d.js','os/memory-3d-lite.js','os/memory.css']
   .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
+const wallet=new Map(await Promise.all(['os/Pay.html','os/pay-ask.js','os/pay.js','os/pay.css']
+  .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
 const lesson=new Map(await Promise.all(['os/FirstChat.dc.html','os/first-chat.js','os/first-chat.css']
   .map(async path=>[scope+path,await readFile(new URL('../../'+path,import.meta.url))])));
 const runtime=scope+'os/lib/dc-runtime.js';
@@ -65,7 +67,7 @@ function setup(){
   function file(url,headers={}){
     const path=new URL(url).pathname;
     const type=path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':path.endsWith('.wasm')?'application/wasm':'application/javascript';
-    if(url===runtime||chunks.has(url)||accounts.has(url)||memory.has(url)||lesson.has(url)||story.has(url))return tagged(url,url===runtime?renderer:chunks.get(url)||accounts.get(url)||memory.get(url)||lesson.get(url)||story.get(url),200,{'Content-Type':type,
+    if(url===runtime||chunks.has(url)||accounts.has(url)||memory.has(url)||lesson.has(url)||wallet.has(url)||story.has(url))return tagged(url,url===runtime?renderer:chunks.get(url)||accounts.get(url)||memory.get(url)||lesson.get(url)||wallet.get(url)||story.get(url),200,{'Content-Type':type,
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
     if(artwork.has(url))return tagged(url,artwork.get(url),200,{'Content-Type':'image/webp',
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
@@ -166,11 +168,13 @@ function setup(){
   const first=scope+'os/FirstChat.dc.html';
   const lessonHtml=lesson.get(first).toString('utf8');
   assert.ok(!required.includes(first));
-  for(const [base,bytes] of [...memory,...lesson]){
-    if(base===first)continue;
-    const tag=(lesson.has(base)?lessonHtml:memoryHtml).split('="'+base.split('/').pop()+'?v=')[1].split('"')[0];
+  const pay=scope+'os/Pay.html',walletHtml=wallet.get(pay).toString('utf8');
+  assert.ok(!required.includes(pay));
+  for(const [base,bytes] of [...memory,...lesson,...wallet]){
+    if(base===first || base===pay)continue;
+    const tag=(wallet.has(base)?walletHtml:lesson.has(base)?lessonHtml:memoryHtml).split('="'+base.split('/').pop()+'?v=')[1].split('"')[0];
     assert.match(tag,/^[a-f0-9]{20}$/);
-    assert.ok(!required.includes(base),'Opening Home must not force Memory or the lesson');
+    assert.ok(!required.includes(base),'Opening Home must not force an unopened application');
     shell.set(base,t.file(base));
     const n=t.calls.length, alias=base+'?v='+tag;
     assert.deepEqual(Buffer.from(await (await foreground(alias)).arrayBuffer()),bytes);
@@ -209,8 +213,10 @@ function setup(){
   assert.deepEqual([...chunks.keys()],entryFiles.map(path=>scope+path));
   const controls=scope+'os/vn-entry.js';
   for (const path of story.keys()) assert.equal(all.includes(path),path===controls);
-  const pinned=new Set([runtime,scope+roster,...artwork.keys(),...chunks.keys(),...accounts.keys(),controls]);
-  assert.equal(pinned.size,3+artwork.size+entryFiles.length+accountScripts.length);
+  const ask=scope+'os/pay-ask.js';
+  for(const path of wallet.keys())assert.equal(all.includes(path),path===ask);
+  const pinned=new Set([ask,runtime,scope+roster,...artwork.keys(),...chunks.keys(),...accounts.keys(),controls]);
+  assert.equal(pinned.size,4+artwork.size+entryFiles.length+accountScripts.length);
   for(const url of pinned)assert.ok(all.includes(url));
   assert.equal(first,all.length-pinned.size);
   assert.equal(expired,all.length-pinned.size);

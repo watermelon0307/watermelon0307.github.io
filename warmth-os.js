@@ -1614,6 +1614,67 @@
   // 正在切頁時只保留最後一次導覽，結束舊動畫和就緒等待；
   // 由原本的 finally 依序收好焦點、堆疊、歷史和視窗，不跳過清理。
   const transitions = new Set();
+  const transitionEnds = new WeakMap();
+  function finishWindowMotion(a) {
+    try { a.finish(); } catch { try { a.cancel(); } catch {} }
+    transitionEnds.get(a)?.();
+  }
+  // The compositor may have committed the final frame before either the
+  // finish event or Animation.finished is delivered. A stale navigation
+  // lock must not intercept taps on the new window. Observe these finite
+  // shell transitions only. No polling or timers for background effects.
+  function waitWindowMotion(a,duration,shortFade) {
+    const anchor=a.startTime;
+    const snap=shortFade && duration>0 && duration<=100 && Number.isFinite(anchor) &&
+      a.timeline===document.timeline;
+    const due=(Number.isFinite(anchor)?anchor:performance.now())+duration;
+    return new Promise(resolve=>{
+      let timer, released=false;
+      function release(){
+        if (released) return;
+        released=true;
+        clearTimeout(timer);
+        document.removeEventListener("visibilitychange",wake);
+        a.removeEventListener?.("finish",check);
+        a.removeEventListener?.("cancel",check);
+        transitions.delete(a);
+        transitionEnds.delete(a);
+        resolve();
+      }
+      function check(){
+        if (a.playState==="finished" || a.playState==="idle") release();
+        return released;
+      }
+      function wake(){
+        if (document.hidden) return;
+        document.removeEventListener("visibilitychange",wake);
+        inspect();
+      }
+      function inspect(last=false){
+        if (check()) return;
+        if (document.hidden) {
+          document.addEventListener("visibilitychange",wake);
+          return;
+        }
+        // Only the existing committed short fade may snap to its endpoint.
+        // A gesture, pause, rate change or new start time owns its clock.
+        if (snap && !a.pending && a.startTime===anchor && a.playbackRate===1 &&
+            a.playState==="running" && performance.now()>=due) {
+          try { a.finish(); } catch { /* keep waiting for actual completion */ }
+          if (check()) return;
+        }
+        // A long press can hold a moving button for up to 1200 ms. Check
+        // once more after a possible release, never finish a held slide.
+        if (!last) timer=setTimeout(()=>inspect(true),1200+duration);
+      }
+      transitions.add(a);
+      transitionEnds.set(a,check);
+      a.finished.then(release,release);
+      a.addEventListener?.("finish",check);
+      a.addEventListener?.("cancel",check);
+      timer=setTimeout(inspect,Math.max(0,Math.ceil(due-performance.now()))+(snap?2:48));
+    });
+  }
   // Keep a button under the finger until native hit testing has finished.
   // No capture, click synthesis or scroll suppression. Only this transition's
   // own animations are eligible, never an app's media, effects or gestures.
@@ -1692,9 +1753,7 @@
     // A gesture that lost permission cannot commit on a later release,
     // even when motion was re-enabled in the meantime.
     if (motion?.gestures() === false) pendingBack?.();
-    if (motion?.still()) for (const a of transitions) {
-      try { a.finish(); } catch { a.cancel(); }
-    }
+    if (motion?.still()) for (const a of transitions) finishWindowMotion(a);
   });
   window.addEventListener("wos:lock",e=>{
     if (!motion || motion.still() || e.detail?.locked || wins.length!==1) return;
@@ -1729,9 +1788,7 @@
     };
     pendingBack?.();
     pendingTab?.controller.abort();
-    for (const animation of transitions) {
-      try { animation.finish(); } catch { animation.cancel(); }
-    }
+    for (const animation of transitions) finishWindowMotion(animation);
   }
   function frames(el, kf, dur, easing, final, start, resuming = false, shortFade = false) {
     for (const k in final || {}) el.style[k] = final[k];
@@ -1751,32 +1808,8 @@
           : Math.max(start,now-duration*.18);
         try { a.startTime=begin; } catch { /* keep the default pending start */ }
       }
-      if (busy) transitions.add(a);
-      // WebKit can composite the final opacity but delay the finished
-      // callback until another expensive frame. Only a committed automatic
-      // fade has a fixed endpoint and no geometry or gesture to preserve.
-      const anchor=a.startTime;
-      if (shortFade && duration>0 && duration<=100 && Number.isFinite(anchor) &&
-          a.timeline===document.timeline) {
-        return new Promise(resolve=>{
-          let timer;
-          const release=()=>{ clearTimeout(timer); transitions.delete(a); resolve(); };
-          a.finished.then(release,release);
-          const deadline=anchor+duration;
-          timer=setTimeout(()=>{
-            if (document.hidden || !transitions.has(a) || a.pending || a.startTime!==anchor ||
-                a.playbackRate!==1 || a.playState==='paused' || performance.now()<deadline) return;
-            // The resting styles are already on the element. Finish only
-            // this animation. A paused, reversed or replaced one owns its clock.
-            try {
-              if (a.playState==='running') a.finish();
-              if (a.playState==='finished') release();
-            } catch { /* the native promise remains authoritative */ }
-          },Math.ceil(deadline-performance.now())+2);
-        });
-      }
-      const release = () => { transitions.delete(a); };
-      return a.finished.then(release,release);
+      if (busy) return waitWindowMotion(a,duration,shortFade);
+      return a.finished.then(()=>{},()=>{});
     } catch { return Promise.resolve(); }
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
@@ -4369,9 +4402,7 @@
       w.settling.taken=true;
       if (w.settling.under!==under) hideWin(w.settling.under);
     } else w.handedOff=true;
-    for (const a of transitions) {
-      try { a.finish(); } catch { a.cancel(); }
-    }
+    for (const a of transitions) finishWindowMotion(a);
     return {b,bg,opacity,shade};
   }
   function holdContent(w,pose) {

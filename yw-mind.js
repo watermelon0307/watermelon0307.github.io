@@ -275,7 +275,7 @@
         }
         scanTerms(item.text.toLowerCase(),key=>terms.push(encode(key)));
         const salient=new Set();
-        collectSalient(item.body,word=>salient.add(encode(termKey(word))));
+        collectSalient(item.body,key=>salient.add(encode(key)));
         const normal=norm(item.text);
         // Five UTF-16 header units identify the exact text, normalised
         // text, term IDs and body within the text. The remaining units are
@@ -292,7 +292,19 @@
     const wanted = new Map();
     for (const word of query.words) wanted.set(termKey(word), word);
     if (focus) for (const word of focus.words) wanted.set(termKey(word), word);
-    const df = Object.create(null);
+    // Many similar memories match most of the same short prompt. Count
+    // those terms directly in a temporary row-major table instead of
+    // allocating one dictionary per hit. Cap the table at 2 MiB. Tiny
+    // sets, large archives and long queries keep the sparse path.
+    const width=wanted.size;
+    const dense=docs.length>=64 && width>0 && width<=96 && width*docs.length<=524288;
+    const counts=dense ? new Uint32Array(width*docs.length) : null;
+    const df=dense ? new Uint32Array(width+1) : Object.create(null);
+    let base=0;
+    if (dense) {
+      let slot=0;
+      for (const key of wanted.keys()) wanted.set(key,++slot);
+    }
     let length = 0, count, tf;
     const normalize = query.phrases.length || focus?.phrases.length;
     const matches=lookupTerms(docs,wanted,lease);
@@ -333,6 +345,11 @@
     }
     function record(word) {
       if (!word) return;
+      if (counts) {
+        if (!counts[base+word-1]++) df[word]++;
+        tf=base;
+        return;
+      }
       if (!tf) tf = Object.create(null);
       if (!tf[word]) df[word] = (df[word] || 0) + 1;
       tf[word] = (tf[word] || 0) + 1;
@@ -354,24 +371,27 @@
       }
       length += doc.length = count;
       doc.tf = tf;
+      if (counts) base+=width;
     }
-    return {docs, df, avg: length / docs.length || 1};
+    return {docs, df, counts, wanted, avg: length / docs.length || 1};
   }
   // BM25 保留原本文件長度與語料頻率，弱命中仍需片語或三個不同單字佐證。
   function bm25(index, query) {
-    const {docs, df, avg} = index, N = docs.length, k1 = 1.2, b = 0.75;
+    const {docs, df, counts, wanted, avg} = index, N = docs.length, k1 = 1.2, b = 0.75;
     const out = Object.create(null);
     if (!query.words.length || !N) return out;
-    // Absent words cannot contribute. For a long query, visit the few
-    // matches in this row in the original query order to preserve BM25
-    // addition order, including exact ties. A secondary focus may have
-    // its own keywords in the same term-frequency table.
-    const candidates = query.words.length >= 48 ? query.words.filter(w => df[w]) : query.words;
-    const weights = candidates.map(function (w) {
-      const p = df[w] || 0, idf = Math.log(1 + (N - p + 0.5) / (p + 0.5));
-      return [w, (w.length >= 2 ? 2 : 1) * idf];
-    });
-    const positions = weights.length >= 48 ? new Map(weights.map(([w],i)=>[w,i])) : null;
+    // Preserve query order and floating-point operation order, including
+    // ties. Main and focus queries look up their own weights separately.
+    const weights = [];
+    for (const word of query.words) {
+      const key=counts ? wanted.get(termKey(word)) : word;
+      const p=df[key];
+      if (!p) continue;
+      const idf = Math.log(1 + (N - p + 0.5) / (p + 0.5)), pair=word.length>=2;
+      weights.push({key:counts ? key-1 : key, weight:(pair ? 2 : 1)*idf, pair});
+    }
+    if (!weights.length) return out;
+    const positions = !counts && weights.length >= 48 ? new Map(weights.map((item,i)=>[item.key,i])) : null;
     function relevant(tf) {
       const keys = Object.keys(tf);
       if (keys.length * 4 >= weights.length) return weights;
@@ -380,14 +400,16 @@
       return indexes.sort((a,b)=>a-b).map(i=>weights[i]);
     }
     for (const doc of docs) {
-      if (!doc.tf) continue;
+      if (doc.tf==null) continue;
       let score = 0, multi = false, single = 0;
       const den = k1 * (1 - b + b * doc.length / avg);
-      for (const [word, weight] of (positions ? relevant(doc.tf) : weights)) {
-        const freq = doc.tf[word];
+      const list=positions ? relevant(doc.tf) : weights;
+      for (let i=0;i<list.length;i++) {
+        const {key,weight,pair}=list[i];
+        const freq=counts ? counts[doc.tf+key] : doc.tf[key];
         if (!freq) continue;
         score += weight * (freq * (k1 + 1) / (freq + den));
-        if (word.length >= 2) multi = true;
+        if (pair) multi = true;
         else single++;
       }
       if (score > 0 && (multi || single >= 3 || (query.match ? query.match(doc.normal) : query.phrases.some(p=>doc.normal.includes(p)))))
@@ -812,23 +834,38 @@
   var ALIAS = [[/珍奶/g, '珍珠奶茶'], [/男友/g, '男朋友'], [/女友/g, '女朋友'], [/手搖(?!飲)/g, '手搖飲'], [/咖啡廳/g, '咖啡店'], [/貓咪/g, '貓'], [/狗狗/g, '狗']];
   var WEAK = '的了是在也就都和嗎呢吧啊喔哦嗯這那有很要會說又跟把被給她他它我你';
   var GENERIC = { '喜歡': 1, '最喜': 1, '最愛': 1, '超愛': 1, '討厭': 1, '一定': 1, '一次': 1, '每次': 1, '今天': 1, '昨天': 1, '最近': 1, '現在': 1, '已經': 1, '之前': 1, '以前': 1, '上週': 1, '這週': 1, '下週': 1, '明天': 1, '一直': 1, '一個': 1, '真的': 1, '覺得': 1, '還是': 1, '時候': 1, '常常': 1, '特別': 1, '非常': 1, '重要': 1, '很重': 1, '事情': 1 };
+  // Use the same keys in the idle index and on a cold turn. CJK
+  // bigrams occupy two UTF-16 units, so their integer values cannot
+  // collide with the small vocabulary IDs or alphanumeric strings.
+  const aliasNames = new RegExp(ALIAS.map(a => a[0].source).join('|'));
+  const weakChars = new Set(Array.from(WEAK, termKey));
+  const genericPairs = new Set(Object.keys(GENERIC).map(termKey));
   function collectSalient(t, add) {
-    var s = str(t);
-    ALIAS.forEach(function (a) { s = s.replace(a[0], a[1]); });
-    s = s.replace(/對方|（[^）]*）/g, '｜');
-    var runs = s.match(/[㐀-鿿]+/g) || [];
-    runs.forEach(function (w) {
-      for (var j = 0; j < w.length - 1; j++) {
-        var b = w.slice(j, j + 2);
-        if (GENERIC[b] || WEAK.indexOf(b[0]) >= 0 || WEAK.indexOf(b[1]) >= 0) continue;
-        add(b);
+    let s = str(t);
+    if (aliasNames.test(s)) for (const [pattern,replacement] of ALIAS) s=s.replace(pattern,replacement);
+    if (s.includes('（')) {
+      // A pasted note may contain thousands of unmatched opening marks.
+      // Only search the prefix that can still contain a closing mark.
+      const end=s.lastIndexOf('）')+1;
+      if (end) s=s.slice(0,end).replace(/（[^）]*）/g,'｜')+s.slice(end);
+    }
+    if (s.includes('對方')) s=s.replace(/對方/g,'｜');
+    let last=0;
+    for (let i=0;i<s.length;i++) {
+      const c=s.charCodeAt(i);
+      if (c<0x3400 || c>0x9fff || weakChars.has(c)) { last=0; continue; }
+      if (last) {
+        const pair=(last<<16)|c;
+        if (!genericPairs.has(pair)) add(pair);
       }
-    });
-    (s.toLowerCase().match(/[a-z0-9]{3,}/g) || []).forEach(add);
+      last=c;
+    }
+    const latin=s.toLowerCase().match(/[a-z0-9]{3,}/g);
+    if (latin) for (const word of latin) add(word);
   }
   function salient(t) {
-    var out = {};
-    collectSalient(t, function(w) { out[w] = 1; });
+    const out = Object.create(null);
+    collectSalient(t, w => { out[typeof w==='string' ? w : String.fromCharCode(w>>>16,w&65535)] = 1; });
     return Object.keys(out);
   }
   // 同一輪只拆一次候選。只保留已選出的少數幾條，離開函式即釋放。
@@ -851,7 +888,7 @@
         return true;
       }
       const words = new Set();
-      collectSalient(body, word => words.add(lease?.words?.get(termKey(word)) ?? word));
+      collectSalient(body, key => words.add(lease?.words?.get(key) ?? key));
       if (words.size >= 3) {
         for (const other of kept) {
           const need = Math.max(3, Math.ceil(Math.min(words.size, other.size) / 2));

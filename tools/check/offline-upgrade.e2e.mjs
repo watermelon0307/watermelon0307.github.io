@@ -16,6 +16,8 @@ const old='previous-offline-fixture';
 // A verified unchanged entry should be reused without a request. To
 // exercise a failed download even when checking out two matching releases,
 // give just the *old* fixture a different valid script and matching pin.
+const walletCheck=process.env.OFFLINE_WALLET==='1';
+const walletAssets=['os/Pay.html','os/pay.css','os/pay-ask.js','os/pay.js'];
 const phoneModule='yw-phone-routes.mjs';
 const phoneReuse=process.env.OFFLINE_PHONE_REUSE==='1';
 let phoneRequests=0;
@@ -68,6 +70,11 @@ const classicEntries=process.env.OFFLINE_CLASSIC==='1' ?
   JSON.parse(current.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]) : [];
 const classicFiles=classicEntries.map(([path])=>path);
 const archivePin=classicEntries.find(([path])=>path==='yw-memory-routes.mjs');
+const dailyPin=classicEntries.find(([path])=>path==='yw-life-routes.mjs');
+const historyPin=classicEntries.find(([path])=>path==='yw-history-routes.mjs');
+const stickerPin=classicEntries.find(([path])=>path==='yw-sticker-routes.mjs');
+
+const actionPin=classicEntries.find(([path])=>path==='yw-action-routes.mjs');
 const art=process.env.OFFLINE_APPLE==='1';
 const styleFiles=JSON.parse(current.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]).map(([path])=>path);
 const styleUsed=art && (await readFile(resolve(previous,'sw.js'),'utf8')).includes('const APPLE_FILES =');
@@ -130,7 +137,7 @@ if(disconnect)assert.notEqual(process.env.OFFLINE_WARM,'1','requires native offl
 const currentEntry=(await readFile(resolve(root,'index.html'),'utf8')).match(/\.\/index\.app\.js\?v=[a-f0-9]{20}"/)[0];
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
 const message='週日去圖書館，記得帶書。';
-let brokenPlan;
+let brokenPlan,walletBefore;
 const recoverPlan=process.env.OFFLINE_PLAN_RECOVERY==='1';
 const draft='我會帶上讀書筆記。';
 const pass=label=>{report.checks.push(label);console.log('✓',label);};
@@ -763,6 +770,45 @@ async function verifyBootRecovery() {
 }
 const audioChat=process.env.OFFLINE_AUDIO_CHAT==='1'?await import('./offline-audio-chat.mjs'):null;
 const firstChat=process.env.OFFLINE_FIRST_CHAT==='1'?await import('./offline-first-chat.mjs'):null;
+async function openWalletOffline(expected) {
+  if(expected===build){
+    const audit=await auditCache(walletAssets.map(path=>'/'+path));
+    assert.deepEqual(audit.absent,[]);
+    assert.deepEqual(audit.skipped,[]);
+    assert.equal(await page.evaluate(async build=>{
+      for (const name of ['yw-shell-'+build,'yw-pages-'+build]) {
+        if(!(await caches.has(name))) continue;
+        const requests=await (await caches.open(name)).keys();
+        if(requests.some(r=>/^\/api\/(?:pay|life\/wallet)(?:\/|$)/.test(new URL(r.url).pathname))) return false;
+      }
+      return true;
+    },build),true,'wallet data must not be cached');
+  }
+  const read=()=>page.evaluate(()=>{
+    const {data,db}=YWVecMemApp;
+    return {balance:db.getSetting('wallet_user',data.tuning.wallet.userStartBalance),
+      ledger:db.get('SELECT count(*) AS n FROM pay_tx').n,
+      transfers:db.get("SELECT count(*) AS n FROM wallet_tx WHERE kind='transfer'").n};
+  });
+  await page.evaluate(()=>WarmthOS.nav('Pay.html'));
+  const frame=page.frameLocator('.wos-win.top.ready iframe[src*="Pay.html"]').last();
+  const button=frame.locator('.py-acts [data-a="send"][data-v="tf"]');
+  await button.waitFor({timeout:30000});
+  const before=await read();
+  await button.click();
+  await frame.locator('.py-sheet [data-in="amt"]').fill('12');
+  await frame.locator('.py-sheet [data-in="note"]').fill('測試取消');
+  await frame.locator('.py-sheet [data-s="x"]').click();
+  await frame.locator('.py-sheet').waitFor({state:'detached'});
+  assert.deepEqual(await read(),before);
+  await page.waitForFunction(async expected=>{
+    const names=(await caches.keys()).filter(n=>n==='yw-shell-'+expected||n==='yw-pages-'+expected);
+    return (await Promise.all(names.map(name=>caches.match('/os/Pay.html',{cacheName:name,ignoreVary:true})))).some(r=>r?.ok);
+  },expected);
+  await page.evaluate(()=>WarmthOS.home());
+  await page.waitForFunction(()=>WarmthOS.current==='Home');
+  return before;
+}
 async function checkChat(expected) {
   offline=true;
   await setConnection(false);
@@ -1026,8 +1072,16 @@ async function checkChat(expected) {
       }
       if(expected===build)pass('離線更新後保留原行程與上鎖狀態，角色時差含 45 分鐘、前一天及再次開啟時關閉對照');
     }
+    if(walletCheck && expected===build){
+      if(disconnect)assert.equal(srv.listening,false);
+      assert.deepEqual(await openWalletOffline(expected),walletBefore);
+      if(disconnect)assert.equal(srv.listening,false);
+      pass('換版立即離線能開啟角色生活錢包。四個公開資源同版，取消轉帳不改餘額，快取未存帳務回應');
+    }
     if (roleApps && expected===build) {
+      if(disconnect)assert.equal(srv.listening,false);
       report.roleApps=await roleApps.visit(page,build);
+      if(disconnect)assert.equal(srv.listening,false);
       if(process.env.OFFLINE_OUTINGS==='1'){
         const {prepareAngel}=await import('./angel-fixture.mjs');
         const {verifyOutings}=await import('./angel-outings.mjs');
@@ -1582,6 +1636,7 @@ try {
     await boot(old);
   }
   if(phoneClocks)await phoneClocks.prepare(page);
+  if (walletCheck) walletBefore=await openWalletOffline(old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -1690,6 +1745,46 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('更新時編輯工具下載中斷，仍能使用原本的程式和聊天');
+  }
+  if(stickerPin && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(stickerPin))){
+    await page.goto(base+'/check.html');
+    drop='yw-sticker-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing sticker editor must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時貼圖管理程式下載中斷，仍能使用原本的程式和聊天');
+  }
+  if(actionPin && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(actionPin))){
+    await page.goto(base+'/check.html');
+    drop='yw-action-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing chat actions must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時對話互動程式下載中斷，仍能使用原本的程式和聊天');
+  }
+  if(historyPin && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(historyPin))){
+    await page.goto(base+'/check.html');
+    drop='yw-history-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing history tools must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時對話工具程式下載中斷，仍能使用原本的程式和聊天');
+  }
+  if(dailyPin && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(dailyPin))){
+    await page.goto(base+'/check.html');
+    drop='yw-life-routes.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing life services must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時生活工具程式下載中斷，仍能使用原本的程式和聊天');
   }
   if(archivePin && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(archivePin))){
     await page.goto(base+'/check.html');
@@ -1936,9 +2031,9 @@ try {
     assert.deepEqual(await galleryPaths(),previousGallery,'keep every existing cache path after FM interruption at '+drop);
     assert.equal((await shell(build)).files,0);
     offline=true;
-    await context.setOffline(true);
+    await setConnection(false);
     try {await boot(old);await fm.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
+    finally {offline=false;await setConnection(true);}
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，斷網仍可重開舊電台並讀取原節目');
   }
@@ -2203,12 +2298,24 @@ try {
       pass('即時訂閱、聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
     }
   }
+  if(walletCheck){
+    const prior=await readFile(resolve(previous,walletAssets[0]));
+    if(!prior.equals(await readFile(resolve(root,walletAssets[0])))){
+      drop=walletAssets[0];
+      assert.equal(await update(),'redundant','a changed wallet page is required if previously opened');
+      assert.deepEqual((await shell(old)).missing,[]);
+      assert.equal((await shell(build)).files,0);
+      drop='';
+      pass('角色生活錢包頁面更新中斷時保留舊版');
+    }
+  }
   if (roleApps) {
     report.roleInterrupted={};
     for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/dream-store.js','os/dream-sharing.mjs','os/angel/an-settings.js',
         'os/angel/an-club.js','os/angel/an-core.js','os/angel/angel.css',
         'os/proactive.js','yw-taphone.js','yw-angel.js',
-        ...(process.env.OFFLINE_VISITS==='1'?['os/angel/an-feed.js','os/angel/an-main.js','os/workspace.js','os/universe.js','os/market-builtin.js']:[])]) {
+        ...(process.env.OFFLINE_VISITS==='1' || process.env.OFFLINE_THREADS==='1'?['os/angel/an-feed.js']:[]),
+        ...(process.env.OFFLINE_VISITS==='1'?['os/angel/an-main.js','os/workspace.js','os/universe.js','os/market-builtin.js']:[])]) {
       drop=file;
       const state=await update();
       report.roleInterrupted[file]={state,previous:await shell(old)};
@@ -2217,8 +2324,9 @@ try {
       assert.equal((await shell(build)).files,0);
     }
     offline=true;
-    await context.setOffline(true);
+    await setConnection(false);
     try {
+      if (disconnect) assert.equal(srv.listening,false);
       await boot(old);
       const apps=await page.evaluate(async()=>{
         const files=['os/TaPhone.html','os/LifeFile.html','os/Clock.dc.html','os/Dream.html'];
@@ -2230,7 +2338,7 @@ try {
       pass(Object.keys(report.roleInterrupted).length+' 項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
     } finally {
       offline=false;
-      await context.setOffline(false);
+      await setConnection(true);
     }
     await page.goto(base+'/check.html');
   }

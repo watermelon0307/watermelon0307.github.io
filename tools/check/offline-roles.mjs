@@ -8,9 +8,9 @@ const files=[
   "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261230sora2",
   "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs", "os/air/music.mjs",
-  "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
+  "os/angel/an-core.js?v=20270101cards", "os/angel/an-feed.js?v=20270101thread", "os/angel/an-people.js?v=20270101cards",
   "os/angel/an-club.js?v=20261222myday", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/shared/uuid.mjs", "os/angel/an-fm.js?v=20261221dial",
-  "os/angel/an-space.js?v=20261223works", "os/angel/an-works.js", "os/angel/an-works.css", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261230sora",
+  "os/angel/an-space.js?v=20270101cards", "os/angel/an-works.js", "os/angel/an-works.css", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261230sora",
   'yw-angel.js','yw-angel-room.js','yw-angel-social.mjs','os/proactive.js?v=20261217b','os/preferences.js',
   'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
   'os/bridge.js','os/Workspace.html','os/workspace.js','os/workspace.css','os/skin/Workspace.css',
@@ -36,6 +36,51 @@ async function enter(page,path){
   const frame=await (await doc.elementHandle({timeout:22000})).contentFrame();
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
   return frame;
+}
+// Save a private reply in the previous release. Reopen it from the
+// upgraded shell with the browser offline, including its off-page target.
+async function verifyReader(page,social,build){
+  if (!build) await page.evaluate(async()=>{
+    const db=YWVecMemApp.db, at=Date.now()-60000;
+    db.tx(()=>{
+      db.run("INSERT INTO an_accounts(id,kind,name,handle,created_at,updated_at) VALUES('offline_writer','char','木子','writer',?,?)",at,at);
+      db.run("INSERT INTO an_posts(id,author,kind,text,vis,gen,created_at) VALUES('offline_post','me','post','屋頂的貓','private','user',?)",at);
+      db.run(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<37)
+        INSERT INTO an_comments(id,post,author,text,gen,created_at)
+        SELECT 'offline_c'||i,'offline_post','offline_writer','窗邊 '||i,'ai',? FROM seq`,at+1);
+    });
+    await __yuwenLocal.flush();
+  });
+  await social.evaluate(()=>AN.openPost('offline_post'));
+  const input=social.locator('.an-reply textarea'), oldest=social.locator('[data-reply="offline_c1"]');
+  const draft='晚一點牠還會來嗎？';
+  await input.waitFor();
+  if (!build) {
+    const older=social.locator('[data-thread="older"]');
+    if (!await oldest.count() && await older.count()) await older.click();
+    await oldest.click();
+    await input.fill(draft);
+    // Normal desktop navigation flushes the draft, without a test-only write.
+  } else {
+    assert.equal(await page.evaluate(()=>navigator.onLine),process.env.OFFLINE_DROP_TEST==='1');
+    assert.equal(await input.inputValue(),draft);
+    assert.equal(await input.getAttribute('placeholder'),'回覆 木子…');
+    assert.equal(await social.locator('.an-thread .an-c').count(),30);
+    await social.locator('[data-thread="older"]').click();
+    await oldest.waitFor();
+    assert.equal(await social.locator('.an-thread .an-c').count(),7);
+    assert.equal(await input.inputValue(),draft);
+    await social.locator('[data-thread="newer"]').click();
+    await social.locator('[data-reply="offline_c37"]').waitFor();
+    assert.equal(await input.inputValue(),draft);
+    await social.locator('.an-reply [type="submit"]').click();
+    await social.waitForFunction(()=>document.querySelector('.an-reply textarea')?.value==='');
+    const rows=await page.evaluate(text=>YWVecMemApp.db.all("SELECT reply_to FROM an_comments WHERE post='offline_post' AND text=?",text),draft);
+    assert.deepEqual(rows,[{reply_to:'offline_c1'}]);
+    await page.evaluate(()=>__yuwenLocal.flush());
+    console.log('✓ 斷網更新後保留舊版跨頁草稿、雙向翻頁，送出時只寫入一次且回覆對象正確');
+  }
+  await social.evaluate(()=>{AN.closeAside(); AN.closeSheet();});
 }
 export async function visit(page,build=null){
   if (build) await page.waitForFunction(()=>!!window.YWLivingSoul?.snapshot);
@@ -129,6 +174,7 @@ export async function visit(page,build=null){
   }
   const social=await enter(page,'Angel.html');
   await social.waitForFunction(()=>window.AN?.S?.cfg && typeof window.AN.openSettings==='function');
+  if (process.env.OFFLINE_THREADS==='1') await verifyReader(page,social,build);
   if (build) {
     const comparison=await page.evaluate(async()=>{
       const r=await fetch('/api/an/community/offline/slots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({durationMin:60})});

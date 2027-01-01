@@ -147,6 +147,33 @@ for(const name of ['memory.js','memory-vec.js','memory-tidy.js','memory-shore.js
   hallHtml=hallHtml.replace(tag,attr+'="'+name+'?v='+hash.slice(0,20)+'"');
 }
 await generated('os/Memory.html',hallPage,hallHtml);
+// Keep the virtual wallet and its transfer confirmation on one release.
+// Public scripts and CSS only. The journal remains in the active profile.
+const walletPins=/^const WALLET_FILES = \[[^\n]*\];$/gm;
+const walletFiles=[];
+const payDoc=await readFile(new URL('os/Pay.html',root),'utf8');
+let payPage=payDoc;
+for(const name of ['pay.css','pay-ask.js','pay.js']){
+  const bytes=await readFile(new URL('os/'+name,root));
+  assert.ok(bytes.length>0 && bytes.length<256*1024,name);
+  const hash=createHash('sha256').update(bytes).digest('hex');
+  const src=new RegExp('"'+name.replace('.','\\.')+'(?:\\?v=[a-zA-Z0-9._-]{1,96})?"','g');
+  assert.equal(payPage.match(src)?.length,1,'Missing wallet asset '+name);
+  payPage=payPage.replace(src,'"'+name+'?v='+hash.slice(0,20)+'"');
+  walletFiles.push(['os/'+name,bytes.length,hash]);
+}
+walletFiles.unshift(['os/Pay.html',Buffer.byteLength(payPage),createHash('sha256').update(payPage).digest('hex')]);
+await generated('os/Pay.html',payDoc,payPage);
+const forumPins=/^const ANGEL_THREAD_FILES = \[[^\n]*\];$/gm;
+const forumFiles=[];
+const angel=await readFile(new URL('os/Angel.html',root),'utf8');
+const readers=[...angel.matchAll(/src="(angel\/an-(?:core|feed|people|space)\.js\?v=[a-zA-Z0-9.-]+)"/g)].map(m=>'os/'+m[1]);
+assert.equal(new Set(readers.map(p=>p.split('?')[0])).size,4,'Missing ANGEL.NET card reader');
+for (const path of ['os/Angel.html',...readers]) {
+  const body=await readFile(new URL(path,root));
+  assert.ok(body.length>0 && body.length<256*1024,path);
+  forumFiles.push([path,body.length,createHash('sha256').update(body).digest('hex')]);
+}
 const hallPins=/^const MEMORY_VIEW_FILES = \[[^\n]*\];$/gm;
 const worker=new URL('sw.js',root);
 const src=await readFile(worker,'utf8');
@@ -463,6 +490,10 @@ for(const [path,group,count] of [
   ['yw-role-routes.mjs','role',34],
   ['yw-editor-routes.mjs','editor',21],
   ['yw-memory-routes.mjs','archive',24],
+  ['yw-life-routes.mjs','daily',35],
+  ['yw-history-routes.mjs','history',36],
+  ['yw-action-routes.mjs','action',2],
+  ['yw-sticker-routes.mjs','sticker',20],
 ]){
   assert.ok(script.includes('new URL("./'+path+'", import.meta.url)'),path);
   assert.ok(!document.includes('src="./'+path+'"'),path);
@@ -686,6 +717,9 @@ const entryDocument=/^const ENTRY_DOCUMENT = \[[^\n]*\];$/m;
 assert.ok(entryDocument.test(patched),'Missing launch document integrity row');
 assert.equal(patched.match(hallPins)?.length,1);
 assert.equal(patched.match(lessonPins)?.length,1);
+assert.equal(patched.match(walletPins)?.length,1);
+assert.equal(patched.match(forumPins)?.length,1);
+for (const path of readers) assert.ok(patched.includes(JSON.stringify(path)),'ANGEL.NET bundle missing '+path);
 assert.equal(lessonFiles.length,3);
 // The controls are needed on every chat page. The scene, stylesheet and
 // optional packs remain independent of the first-visit warm-up budget.
@@ -697,7 +731,7 @@ for(const path of ['os/vn-entry.js','os/vn-art.js','os/vn.js','os/vn.css','os/vn
 }
 const stagePins=/^const VN_FILES = \[[^\n]*\];$/gm;
 assert.equal(patched.match(stagePins)?.length,1);
-const next=patched.replace(lessonPins,'const FIRST_CHAT_FILES = '+JSON.stringify(lessonFiles)+';').replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+const next=patched.replace(walletPins,'const WALLET_FILES = '+JSON.stringify(walletFiles)+';').replace(forumPins,'const ANGEL_THREAD_FILES = '+JSON.stringify(forumFiles)+';').replace(lessonPins,'const FIRST_CHAT_FILES = '+JSON.stringify(lessonFiles)+';').replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');

@@ -253,49 +253,88 @@
 
     // ---------- 表情包庫（後端 stickers_ai；共用的 character_id 是空的） ----------
     // mine：照最近用過排（「我的」分頁）；cats：分類（照玩家排的順序）；每一張有 catId（空的＝未分類）、characterId（空的＝所有角色共用）
-    var lib = { mine: [], builtin: {}, off: {}, cats: [], loaded: false, limit: 0, hasCats: false }, loading = null;
+    var lib = { mine: [], builtin: {}, off: {}, cats: [], loaded: false, limit: 0, hasCats: false }, loading = null, loadIssue = false;
     function load(force) {
       if (loading && !force) return loading;
       var cid = anyChar();
-      if (!cid) return Promise.resolve(lib);
+      if (!cid || !W.isCurrentProfile()) return Promise.resolve(lib);
+      var owner = W.draftOwner();
+      var current = function () { return owner === W.draftOwner() && W.isCurrentProfile(); };
+      loadIssue = false;
       // 新的 /api/sticker-lib 一次拿全部（每個角色的都在）＋分類；舊後端沒有的話照舊只拿共用＋這個角色的，沒有分類
       var request = W.api('/api/sticker-lib').then(function (d) {
-        if (!d || !Array.isArray(d.stickers)) throw new Error('old');
-        return { all: d.stickers, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true, atomicEdit: d.atomicEdit === true };
-      }).catch(function () {
+        if (!d || !Array.isArray(d.stickers)) throw new Error('invalid stickers');
+        return { all: d.stickers, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true, atomicEdit: d.atomicEdit === true, atomicCategory: d.atomicCategory === true };
+      }).catch(function (error) {
+        // A transport or module failure must not replace the last complete
+        // catalog with a single character's list.
+        if (error?.status !== 404 || !current() || request !== loading) throw error;
         return Promise.all([
           W.api('/api/characters/' + encodeURIComponent(cid) + '/stickers'),
           W.api('/api/stickers/off').catch(function () { return []; })
         ]).then(function (r) { var d = r[0] || {}; return { all: (d.shared || []).concat(d.own || []), off: r[1] || [], cats: [], limit: d.limit || 0, hasCats: false }; });
       }).then(function (r) {
         if (request !== loading) return loading || lib;  // 不讓較早的讀取蓋掉剛存好的名字
+        if (!current()) return lib;
         var mine = [], bi = {};
         r.all.forEach(function (s) { var m = BUILTIN.exec(s.url || ''); if (m) bi[m[1]] = s; else mine.push(s); });
         var off = {}; (r.off || []).forEach(function (id) { off[id] = 1; });
-        var rec = lsGet('warmth.stk.mine.rec', []);
-        mine.forEach(function (s, i) { s._k = i; });
-        mine.sort(function (a, b) { var ia = rec.indexOf(a.id), ib = rec.indexOf(b.id); if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); return a._k - b._k; });
-        var ids = {}; mine.forEach(function (s) { ids[s.id] = 1; });
-        var cats = r.cats.filter(function (c) { return c && c.id; }), cid2 = {};
-        cats.forEach(function (c) { cid2[c.id] = 1; });
-        mine.forEach(function (s) { if (s.catId && !cid2[s.catId]) s.catId = null; });
-        lib = { mine: mine, builtin: bi, off: off, cats: cats, loaded: true, limit: r.limit || 0, hasCats: r.hasCats, atomicEdit: r.atomicEdit };
+        var rec = lsGet('warmth.stk.mine.rec', []), rank = new Map(), groups = new Map();
+        if (Array.isArray(rec)) rec.forEach(function (id, i) { if (!rank.has(id)) rank.set(id,i); });
+        var cats = r.cats.filter(function (c) { return c && c.id; }), lookup = new Map();
+        cats.forEach(function (c) { lookup.set(c.id, c); });
+        mine.forEach(function (s,i) {
+          s._k = i;
+          if (s.catId && !lookup.has(s.catId)) s.catId = null;
+          var key = s.catId || 'none';
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(s);
+        });
+        groups.forEach(function (items) {
+          items.sort(function (a,b) { return (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1); });
+        });
+        if (rank.size) mine.sort(function (a,b) {
+          return (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9) || a._k - b._k;
+        });
+        lib = { mine: mine, builtin: bi, off: off, cats: cats, lookup:lookup, groups:groups, loaded: true, limit: r.limit || 0, hasCats: r.hasCats, atomicEdit: r.atomicEdit, atomicCategory: r.atomicCategory };
         bump();
         return lib;
-      }).catch(function () { return lib; }).then(function (x) { if (loading === request) loading = null; return x; });
+      }).catch(function () {
+        if (request === loading && current()) { loadIssue = true; bump(); }
+        return lib;
+      }).then(function (x) { if (loading === request) loading = null; return x; });
       loading = request;
       return request;
     }
-    function catOf(id) { for (var i = 0; i < lib.cats.length; i++) if (lib.cats[i].id === id) return lib.cats[i]; return null; }
+    function catOf(id) { return lib.lookup?.get(id) || null; }
     // 一個分類裡的表情包：照加進來的順序（第一張＝預設封面）；'none'＝未分類
     function inCat(id) {
-      return lib.mine.filter(function (s) { return id === 'none' ? !s.catId : s.catId === id; })
-        .sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1); });
+      return lib.groups?.get(id) || [];
     }
     function catName(id) { if (!id || id === 'none') return '未分類'; var c = catOf(id); return c ? c.name : '未分類'; }
 
     // 內建表情包也放進角色的表情包庫（照「管理」裡的設定：停用的不放、改過名字的用新名字），角色才會用
-    var syncing = false, syncT = 0, active = false, needSync = true;
+    var syncing = false, syncT = 0, active = false, needSync = true, syncRead;
+    function builtinSnapshot(before, signal) {
+      // Only a complete, newly loaded panel may replace the small read.
+      // A failed or legacy per-character list must not drive deletions.
+      if (loading) return loading.then(function (fresh) {
+        return fresh !== before && fresh.hasCats ? fresh.builtin : null;
+      });
+      return W.api('/api/sticker-lib?view=builtin', {signal:signal}).then(function (data) {
+        if (!data || !Array.isArray(data.stickers) ||
+            (data.view !== 'builtin' && !Array.isArray(data.cats))) return null;
+        var result = Object.create(null);
+        for (var i=0; i<data.stickers.length; ++i) {
+          var row = data.stickers[i];
+          if (!row || !row.id || typeof row.name !== 'string' || typeof row.url !== 'string') return null;
+          var m = BUILTIN.exec(row.url);
+          if (m) result[m[1]] = row;
+          else if (data.view === 'builtin') return null;
+        }
+        return result;
+      });
+    }
     function syncBuiltin() {
       syncT = 0;
       if (syncing || !active || !needSync || !W.isCurrentProfile() || typeof inst.stkAll !== 'function') return;
@@ -304,20 +343,19 @@
       var valid = function () { return active && W.isCurrentProfile() && owner === W.draftOwner() && anyChar() === cid; };
       needSync = false;
       syncing = true;
-      // Join an in-flight panel read. A failed load leaves the last
-      // library visible, but that snapshot must never drive a write.
       var retry = false;
-      load().then(function () {
-        if (!valid() || lib === before || !lib.loaded) { retry = true; return; }
+      var read = syncRead = new AbortController();
+      builtinSnapshot(before,read.signal).then(function (builtin) {
+        if (read.signal.aborted || !valid() || !builtin || needSync) { retry = true; return; }
         var want = {}, add = [], del = [], ren = [];
         inst.stkAll().forEach(function (st) { if (!st.x) want[st.id] = st; });
-        Object.keys(lib.builtin).forEach(function (sid) {
-          var have = lib.builtin[sid], st = want[sid];
+        Object.keys(builtin).forEach(function (sid) {
+          var have = builtin[sid], st = want[sid];
           if (!st) del.push(have.id);
           else if (have.name !== st.n.slice(0, 16)) ren.push([have.id, st]);
         });
         Object.keys(want).forEach(function (sid) {
-          if (lib.builtin[sid]) return;
+          if (builtin[sid]) return;
           var st = want[sid], url = new URL(st.u, location.href).href;
           add.push(st.n.replace(/[|｜\[\]=]/g, ' ').slice(0, 16) + '|' + st.t.join('、').slice(0, 40) + ' ' + url);
         });
@@ -325,8 +363,13 @@
         if (add.length) jobs.push(W.api('/api/stickers/import', { body: { characterId: cid, shared: true, text: add.join('\n') } }).catch(function () { return null; }));
         del.forEach(function (id) { jobs.push(W.api('/api/stickers/' + encodeURIComponent(id), { method: 'DELETE' }).catch(function () { return null; })); });
         ren.forEach(function (x) { jobs.push(W.api('/api/stickers/' + encodeURIComponent(x[0]) + '/edit', { method: 'PUT', body: { name: x[1].n, meaning: x[1].t.join('、') } }).catch(function () { return null; })); });
-        return Promise.all(jobs).then(function () { if (jobs.length && valid()) return load(true); });
+        return Promise.all(jobs).then(function (results) {
+          if (results.some(function (r) { return r == null; })) retry = true;
+          // Keep a closed, never-opened sticker drawer completely cold.
+          if (jobs.length && valid() && (loading || lib.loaded)) return load(true);
+        });
       }).catch(function () { retry = true; }).then(function () {
+        syncRead = null;
         syncing = false;
         // A user edit during the read gets one new pass. On failure wait
         // for reconnect or a new visit instead of spinning offline.
@@ -351,7 +394,11 @@
     function resumeSync() { if (!syncT) scheduleSync(1200); }
     document.addEventListener('wos:chat-roster', resumeSync);
     window.addEventListener('online', resumeSync);
-    W.onVisibility(function (show) { active = show; scheduleSync(1200); });
+    W.onVisibility(function (show) {
+      active = show;
+      if (!show && syncRead) { needSync = true; syncRead.abort(); }
+      scheduleSync(1200);
+    });
 
     // ---------- 傳出去 ----------
     function sendMine(st) {
@@ -415,7 +462,7 @@
       if (!v || !v.on) { ranges=null; return v; }
       if (lib.mine.length || lib.cats.length) watchThumbs();
       var s = inst.state, tab = s.stkTab || 'all', q = (s.stkQ || '').trim().toLowerCase();
-      if (!lib.loaded) load();
+      if (!lib.loaded && !loadIssue) load();
       // 分類被刪掉了：回到「我的」
       if (/^cat:/.test(tab) && lib.loaded && !catOf(tab.slice(4))) tab = 'mine';
       if (tab === 'unc' && lib.loaded && !lib.cats.length) tab = 'mine';
@@ -454,11 +501,12 @@
         var tools = [tool('up', PLUS, c0 ? '上傳表情包到「' + c0.name + '」（可以一次選很多張）' : '上傳表情包（可以一次選很多張）', function () { pick(cid && cid !== 'none' ? cid : null); })];
         if (c0) tools.push(tool('cset', GEAR, '「' + c0.name + '」的設定：改名、封面、給誰用、刪除', function () { catSheet(c0.id); }));
         tools.push(tool('tidy', TIDY, '整理我的表情包' + (cid ? '（' + catName(cid) + '）' : ''), function () { openMgr(cid || 'all'); }));
+        if (loadIssue) tools.unshift(tool('retry', TIDY, '重新讀取表情包', function () { if (!loading) load(true); }));
         v.items = tools.concat(list.map(cellOf));
         v.empty = false;
         if (!list.length) {
           v.empty = true;
-          v.emptyT = !lib.loaded ? '讀取中…' : c0 ? '「' + c0.name + '」還沒有表情包：點「＋」一次選很多張上傳到這裡，或到「整理」把表情包搬過來' : cid === 'none' ? '每一張都分好類了' : '還沒有自己的表情包：點「＋」一次選很多張上傳（GIF、PNG、WebP、JPG 都可以），會一直留在這台裝置，角色也會拿來用';
+          v.emptyT = loadIssue ? '讀取失敗，點第一格重試。' : !lib.loaded ? '讀取中…' : c0 ? '「' + c0.name + '」還沒有表情包：點「＋」一次選很多張上傳到這裡，或到「整理」把表情包搬過來' : cid === 'none' ? '每一張都分好類了' : '還沒有自己的表情包：點「＋」一次選很多張上傳（GIF、PNG、WebP、JPG 都可以），會一直留在這台裝置，角色也會拿來用';
         }
       }
       return windowItems(v,tab,q);
@@ -732,7 +780,7 @@
       inst.setState({ stkOn: false });
       mgr = overlay('xp-sheet sp-mgr', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<div class="sp-hd"><h3>我的表情包</h3><button type="button" class="sp-x" data-x="close" aria-label="關閉">完成</button></div>' +
-        '<p class="sp-cnt" data-cnt></p>' +
+        '<p class="sp-cnt" data-cnt></p><button type="button" class="sp-link" data-x="retry" hidden>讀取失敗，重新讀取表情包</button>' +
         '<div class="xp-row sp-acts"><button type="button" class="xp-go" data-x="up" data-up>＋ 上傳多張</button><button type="button" class="xp-b2" data-x="ai">AI 命名</button></div>' +
         '<div class="sp-cath"><span class="sp-lb">分類</span><button type="button" class="sp-link" data-x="cats">管理分類</button></div>' +
         '<div class="sp-cats" role="tablist" aria-label="表情包分類" data-cats></div>' +
@@ -748,6 +796,7 @@
         if (!b) return;
         var x = b.getAttribute('data-x');
         if (x === 'close') { close(mgr); mgr = null; pickOn = false; picked = {}; return; }
+        if (x === 'retry') { if (!loading) { b.hidden=true; load(true); } return; }
         if (x === 'up') { pick(mgrCat !== 'all' && mgrCat !== 'none' ? mgrCat : null); return; }
         if (x === 'mcat') { mgrCat = b.getAttribute('data-v') || 'all'; picked = {}; paintMgr(); return; }
         if (x === 'newcat') { newCat(function (c) { mgrCat = c.id; paintMgr(); }); return; }
@@ -803,6 +852,7 @@
     function paintMgr() {
       if (!mgr) return;
       if (lib.mine.length || lib.cats.length) watchThumbs();
+      mgr.querySelector('[data-x="retry"]').hidden = !loadIssue;
       var L = mgrList(), c0 = catOf(mgrCat);
       var nOff = lib.mine.filter(function (s) { return lib.off[s.id]; }).length;
       mgr.querySelector('[data-cnt]').textContent = lib.mine.length + ' 張' + (lib.cats.length ? '・' + lib.cats.length + ' 個分類' : '') + (nOff ? '・' + nOff + ' 張角色不用' : '') + '・內建 ' + Object.keys(lib.builtin).length + ' 張也給角色用';
@@ -998,7 +1048,7 @@
     var chars = null, charsP = null;
     function charList() {
       if (chars) return Promise.resolve(chars);
-      if (!charsP) charsP = W.api('/api/characters').then(function (r) { chars = (Array.isArray(r) ? r : (r && r.characters) || []).filter(function (c) { return c && c.id; }).map(function (c) { return { id: String(c.id), name: String(c.name || '角色') }; }); return chars; }, function () { chars = []; setTimeout(function () { chars = null; charsP = null; }, 30000); return chars; });
+      if (!charsP) charsP = W.api('/api/characters?view=labels').then(function (r) { chars = (Array.isArray(r) ? r : (r && r.characters) || []).filter(function (c) { return c && c.id; }).map(function (c) { return { id: String(c.id), name: String(c.name || '角色') }; }); return chars; }, function () { chars = []; setTimeout(function () { chars = null; charsP = null; }, 30000); return chars; });
       return charsP;
     }
     function charName(id) { var c = (chars || []).find(function (x) { return x.id === id; }); return c ? c.name : '某個角色'; }
@@ -1055,12 +1105,38 @@
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="up">＋ 上傳到這包</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除分類</button></div>' +
         '<div class="xp-row"><button type="button" class="xp-go" data-x="save">儲存</button></div></div>', '分類設定：' + c.name);
       var sel = el.querySelector('[data-who]'), nIn = el.querySelector('[data-n]'), sw = el.querySelector('[data-on]');
-      chars = null; charsP = null;   // 每次打開都重新拿一次角色名單（中間可能新增了角色）
+      var owner = W.draftOwner(), atomic = lib.atomicCategory, saving = false;
+      var prior = L.map(function (s) { return {id:s.id, characterId:s.characterId || null, off:!!lib.off[s.id]}; });
+      var roleEdited = false, offEdited = false, pendingRole;
+      function here() { return !el.__closing && el.isConnected && W.isCurrentProfile() && owner === W.draftOwner(); }
+      sel.disabled = true;
+      if (who && who !== 'mix') {
+        pendingRole = document.createElement('option');
+        pendingRole.value = who;
+        pendingRole.textContent = '保留原本的角色';
+        sel.appendChild(pendingRole);
+        pendingRole.selected = true;
+      }
+      sel.addEventListener('change', function () { roleEdited = !sel.disabled; });
+      sw.indeterminate = nOff > 0 && nOff < L.length;
+      sw.addEventListener('change', function () { offEdited = true; });
+      chars = null; charsP = null;
       charList().then(function (cs) {
-        cs.forEach(function (ch) { var o = document.createElement('option'); o.value = ch.id; o.textContent = '只給「' + ch.name + '」'; if (ch.id === who) o.selected = true; sel.appendChild(o); });
+        if (!here()) return;
+        cs.forEach(function (ch) {
+          if (pendingRole && ch.id === who) {
+            pendingRole.textContent = '只給「' + ch.name + '」';
+            return;
+          }
+          var o = document.createElement('option');
+          o.value = ch.id; o.textContent = '只給「' + ch.name + '」';
+          sel.appendChild(o);
+        });
+        sel.disabled = saving || !L.length;
       });
       var end = function () { close(el); catSheetEl = null; };
       el.addEventListener('click', function (e) {
+        if (saving || !here()) return;
         var b = e.target.closest('[data-x]');
         if (!b) return;
         var x = b.getAttribute('data-x');
@@ -1070,20 +1146,51 @@
         if (x === 'up') { end(); pick(id); return; }
         if (x === 'del') { end(); delCat(id); return; }
         if (x === 'save') {
-          var nm = String(nIn.value || '').replace(/\s+/g, ' ').trim(), jobs = [];
+          var nm = String(nIn.value || '').replace(/\s+/g, ' ').trim(), jobs;
           if (!nm) { flash('幫分類取個名字'); nIn.focus(); return; }
-          var patch = {};
-          if (nm !== c.name) patch.name = nm;
-          if (cover !== (c.cover || '')) patch.cover = cover || null;
+          var patch = {}, expected = {}, assign = roleEdited && sel.value !== 'mix' && sel.value !== who && L.length;
+          var toggle = offEdited && prior.some(function (s) { return s.off === sw.checked; });
+          if (nm !== c.name) { patch.name = nm; expected.name = c.name; }
+          if (cover !== (c.cover || '')) { patch.cover = cover || null; expected.cover = c.cover || null; }
+          if (!assign && !toggle && !Object.keys(patch).length) { end(); return; }
           var run = function () {
+            if (!here()) throw new Error('已切換帳號，請重新開啟表情包');
             var J = [];
-            if (sel.value !== 'mix' && sel.value !== who && L.length) J.push(W.api('/api/sticker-cats/' + encodeURIComponent(id) + '/assign', { method: 'POST', body: { characterId: sel.value || null } }));
+            if (assign) J.push(W.api('/api/sticker-cats/' + encodeURIComponent(id) + '/assign', { method: 'POST', body: { characterId: sel.value || null } }));
             var want = sw.checked;
-            L.forEach(function (s) { if (!!lib.off[s.id] === want) J.push(W.api('/api/stickers/' + encodeURIComponent(s.id) + '/off', { method: 'PUT', body: { off: !want } })); });
+            if (toggle) prior.forEach(function (s) { if (s.off === want) J.push(W.api('/api/stickers/' + encodeURIComponent(s.id) + '/off', { method: 'PUT', body: { off: !want } })); });
             return Promise.all(J);
           };
-          jobs = Object.keys(patch).length ? W.api('/api/sticker-cats/' + encodeURIComponent(id), { method: 'PUT', body: patch }).then(run) : run();
-          jobs.then(function () { end(); flash('存好了'); return load(true); }, function (er) { flash(er && er.message ? er.message : '沒有存到'); });
+          function pending(value) {
+            saving = value;
+            el.setAttribute('aria-busy', String(value));
+            el.querySelectorAll('button,input,select').forEach(function (field) { field.disabled = value; });
+            if (!value) sel.disabled = !L.length || !chars;
+            b.textContent = value ? '儲存中…' : '儲存';
+          }
+          pending(true);
+          if (atomic) {
+            if (assign) patch.characterId = sel.value || null;
+            if (toggle) patch.off = !sw.checked;
+            if (assign || toggle) expected.members = prior;
+            jobs = W.api('/api/sticker-cats/' + encodeURIComponent(id) + '/changes', {
+              method:'PUT', body:{changes:patch,expected:expected}
+            }).then(function (r) {
+              if (!r || r.ok !== true) throw new Error('尚未確認分類修改，請重新核對。');
+            });
+          } else {
+            // Old offline shells keep the original API. Only apply explicit field changes.
+            jobs = Object.keys(patch).length ? W.api('/api/sticker-cats/' + encodeURIComponent(id), { method:'PUT', body:patch }).then(run) : run();
+          }
+          jobs.then(function () {
+            if (!here()) return;
+            end(); flash('存好了'); return load(true);
+          }, function (er) {
+            if (!here()) return;
+            pending(false);
+            flash(er && er.message ? er.message : '沒有存到');
+            if (er && (er.status === 404 || er.status === 409)) load(true);
+          });
         }
       });
     }
@@ -1155,12 +1262,28 @@
           return '<button type="button" class="sp-crow sp-cbtn" data-x="to" data-id="' + esc(c.id) + '">' + thumb(c.coverUrl) + '<span><b>' + esc(c.name) + '</b>' + (c.id ? '<small>' + c.count + ' 張</small>' : '') + '</span></button>';
         }).join('') + '</div>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="new">＋ 新分類</button><button type="button" class="xp-go" data-x="close">取消</button></div></div>', '移到分類');
+      var busy = false, owner = W.draftOwner();
+      var here = function () { return W.isCurrentProfile() && owner === W.draftOwner() && el.isConnected && !el.__closing; };
       var go = function (cid, nm) {
+        if (busy || !here()) return;
+        busy = true;
+        el.setAttribute('aria-busy','true');
+        el.querySelectorAll('button').forEach(function (b) { b.disabled=true; });
         W.api('/api/stickers/move', { body: { ids: ids, catId: cid || null } }).then(function (r) {
-          close(el); flash('搬好了：' + ((r && r.moved) || ids.length) + ' 張移到「' + nm + '」');
+          if (!here()) return;
+          if (!r || r.ok !== true || !Number.isSafeInteger(r.moved) || r.moved<0)
+            throw new Error('無法確認移動結果，請重新核對分類。');
+          close(el);
+          flash(r.moved ? '已將 ' + r.moved + ' 張移到「' + nm + '」' : '選取的表情包已不存在。');
           if (then) then();
           return load(true);
-        }, function (er) { flash(er && er.message ? er.message : '沒有搬成'); });
+        }).catch(function (er) {
+          if (!here()) return;
+          busy = false;
+          el.setAttribute('aria-busy','false');
+          el.querySelectorAll('button').forEach(function (b) { b.disabled=false; });
+          flash(er && er.message ? er.message : '沒有搬成');
+        });
       };
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-x]');

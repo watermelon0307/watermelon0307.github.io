@@ -1229,16 +1229,32 @@ function BTA({ resources: e }) {
   return o.jsxs("div", { className: "crisis-card", children: ["你不是一個人。如果現在很難受，可以打給願意聽你說話的人：", o.jsx("div", { className: "chips", style: { marginTop: 8 }, children: e.map((A) => o.jsxs("a", { className: "chip", href: `tel:${A.phone}`, children: [A.name, " ", A.phone] }, A.phone)) })] });
 }
 function ETA({ open: e, onClose: A, characterId: t, name: i }) {
+  const confirmation = M.useRef(null);
+  M.useEffect(() => {
+    const sheet = { tickets: new Map(), busy: false };
+    confirmation.current = e ? sheet : null;
+    I(false);
+    return () => { confirmation.current = null; };
+  }, [e, t]);
   const [n, s] = M.useState("52"), [a, r] = M.useState(""), [g, I] = M.useState(false);
-  return o.jsxs(Ot, { open: e, onClose: A, title: `轉帳給 ${i ?? "TA"}`, children: [o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "虛擬錢包，不會扣真的錢。TA 會收著這筆零用錢，過節時也可能發紅包給你。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "金額" }), o.jsx("input", { className: "input", inputMode: "numeric", value: n, onChange: (C) => s(C.target.value.replace(/\D/g, "")) })] }), o.jsx("div", { className: "chips", style: { marginBottom: 14 }, children: [52, 99, 131, 520, 1314].map((C) => o.jsx("button", { className: "chip", onClick: () => s(String(C)), children: C }, C)) }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "備註" }), o.jsx("input", { className: "input", placeholder: "給你買奶茶", value: a, onChange: (C) => r(C.target.value) })] }), o.jsx("button", { className: "btn primary block", disabled: g || !Number(n), onClick: async () => {
+  return o.jsxs(Ot, { open: e, onClose: A, title: `轉帳給 ${i ?? "TA"}`, children: [o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "虛擬錢包，不會扣真的錢。TA 會收著這筆零用錢，過節時也可能發紅包給你。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "金額" }), o.jsx("input", { className: "input", inputMode: "numeric", value: n, disabled: g, onChange: (C) => s(C.target.value.replace(/\D/g, "")) })] }), o.jsx("div", { className: "chips", style: { marginBottom: 14 }, children: [52, 99, 131, 520, 1314].map((C) => o.jsx("button", { className: "chip", disabled: g, onClick: () => s(String(C)), children: C }, C)) }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "備註" }), o.jsx("input", { className: "input", placeholder: "給你買奶茶", disabled: g, value: a, onChange: (C) => r(C.target.value) })] }), o.jsx("button", { className: "btn primary block", disabled: g || !Number(n), onClick: async () => {
+    const sheet = confirmation.current;
+    if (!sheet || sheet.busy) return;
+    const amount = Number(n), signature = JSON.stringify([t, amount, a]);
+    if (!sheet.tickets.has(signature)) sheet.tickets.set(signature, crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''));
+    sheet.busy = true;
     I(true);
     try {
-      await oA.post("/api/life/wallet/transfer", { characterId: t, amount: Number(n), note: a }), A();
+      await oA.post("/api/life/wallet/transfer?view=receipt", { characterId: t, amount, note: a, opId: sheet.tickets.get(signature) });
     } catch (C) {
-      _A.toast({ title: "轉帳失敗", body: C.message });
+      if (sheet !== confirmation.current) return;
+      sheet.busy = false;
+      I(false);
+      _A.toast({ title: "轉帳未確認", body: C.message || "可在這裡重試同一筆轉帳。" });
+      return;
     }
-    I(false);
-  }, children: "轉帳" })] });
+    if (sheet === confirmation.current) A();
+  }, children: g ? "轉帳中…" : "轉帳" })] });
 }
 function QTA({ open: e, onClose: A, onSend: t }) {
   const [i, n] = M.useState(""), [s, a] = M.useState(null), [r, g] = M.useState(null), [I, C] = M.useState(""), [B, c] = M.useState(""), [E, d] = M.useState(null), [f, m] = M.useState(false);

@@ -255,7 +255,15 @@ try {
   await until(()=>voiceProbe.urls.size===0);
   const memory=await step(async()=>{
     const p=voiceProbe,doc=p.doc,frame=doc.defaultView, played={},native=window.fetch;
-    const read=name=>p.i.__xpVoice.blob({voice:{audio:'/uploads/va_qa_'+name+'.wav'}});
+    // Fetches must be bound to live bubbles in this room. Detached objects
+    // and stale menu snapshots should not initiate a media read.
+    const who=p.i.state.who;
+    const rows=new Map(['first','flaky','large','pending'].map(name=>{
+      const [m]=p.i.push(who,[{from:'me',text:'',voice:{audio:'/uploads/va_qa_'+name+'.wav',sec:1},
+        sid:'m_voice_cache_'+name,srv:true}]);
+      return [name,m];
+    }));
+    const read=name=>p.i.__xpVoice.blob(rows.get(name),who);
     window.fetch=async(url,opts)=>{
       const name=/^\/uploads\/va_qa_(\w+)\.wav$/.exec(String(url))?.[1];
       if (!name)return native(url,opts);
@@ -268,6 +276,11 @@ try {
       return new Response(new Uint8Array(name==='large'?9*1024*1024:2000));
     };
     try{
+      const m=rows.get('first');
+      if (await p.i.__xpVoice.blob(m,'different')!==null ||
+          await p.i.__xpVoice.blob({...m,id:-1},who)!==null ||
+          await p.i.__xpVoice.blob({...m,voice:{audio:'/uploads/va_qa_stale.wav'}},who)!==null ||
+          Object.keys(played).length) throw Error('Detached audio was fetched');
       const [left,right]=await Promise.all([read('first'),read('first')]);
       const first=left===right && left.type==='audio/wav';
       await read('flaky').catch(()=>{});

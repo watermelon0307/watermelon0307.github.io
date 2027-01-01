@@ -57,7 +57,8 @@ try{
       for(let k=0;k<10;k++)good(select(k%5),k%5);
       let reads=0,snapshots=0,decryptions=0;
       db.get=function(sql,...a){
-        if(/SELECT\s+(?:name,\s*)?data FROM characters WHERE id\s*=/i.test(sql))reads++;
+        // Count complete and projected reads of a single character alike.
+        if(/\bFROM\s+characters(?:\s+r)?\s+WHERE\s+(?:r\.)?id\s*=\s*\?/i.test(sql))reads++;
         return original.get.call(this,sql,...a);
       };
       llm.configs=function(){snapshots++;return original.configs.call(this)};
@@ -133,6 +134,36 @@ try{
       const edited=select(1);
       verify(!edited.ywKin&&edited.ywSrc?.providerId===three.id&&edited.model===three.model,'edit character and unlock');
       const old=llm.ywGet0({characterId:roles[1]});
+      if(!beforeChange){
+        const active=()=>llm.ywGet0({characterId:roles[1]});
+        verify(active()===old,'stable client for unchanged settings');
+        // Restoring or syncing the provider table need not pass through
+        // the service editor. Do not rely solely on save() calling reset().
+        const replace=patch=>db.setSetting('providers',db.getSetting('providers',[]).map(
+          row=>row.id===three.id?{...row,...patch}:row));
+        replace({apiKey:llm.box.encrypt('another-fixture-three')});
+        const rotated=active();
+        verify(rotated!==old && rotated===active(),'restored credentials with same suffix');
+        replace({extra:{temperature:0,chat_template_kwargs:{enable_thinking:false}}});
+        const quiet=active();
+        verify(quiet!==rotated && quiet===active(),'sampling options');
+        replace({extra:{temperature:0,chat_template_kwargs:{enable_thinking:true}}});
+        const detailed=active();
+        verify(detailed!==quiet && detailed===active(),'template options');
+        // Distinct field boundaries must not depend on a delimiter.
+        const packed=llm.build(three,'name|part');
+        verify(llm.build({...three,baseUrl:three.baseUrl+'|name'},'part')!==packed,'field separation');
+        verify(!llm.cache,'no enumerable provider cache');
+        llm.reset();
+        const first=llm.build(three,'first'), keep=llm.build(three,'keep');
+        for(let i=0;i<96;i++){
+          llm.build(three,'model-'+i);
+          verify(llm.build(three,'keep')===keep,'recent binding');
+        }
+        verify(llm.build(three,'first')!==first,'unused binding evicted');
+        llm.reset();
+        verify(llm.build(three,'keep')!==keep,'explicit invalidation');
+      }
       llm.save({...three,apiKey:'rotated-fixture-three'});
       verify(llm.ywGet0({characterId:roles[1]})!==old,'key replacement with same suffix');
       llm.remove(three.id);

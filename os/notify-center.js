@@ -84,8 +84,17 @@
         if (Array.isArray(old?.list) && (old.v == null || old.v === 1)) S.list = old.list.filter(valid).slice(0, CAP);
       } catch { /* Preserve the original before saving anything. */ }
     }
-    if (!S.todoAt) { S.todoAt = Date.now(); save(); }
-    scrub();
+    if (damaged) {
+      // Complete recovery before returning the first snapshot. Background
+      // timers and Web Locks can be delayed. flush() verifies a backup and
+      // leaves the source intact on quota failure or a newer schema.
+      S.todoAt = Date.now();
+      scrub(false);
+      save(true);
+    } else {
+      if (!S.todoAt) { S.todoAt = Date.now(); save(); }
+      scrub();
+    }
     return S;
   }
 

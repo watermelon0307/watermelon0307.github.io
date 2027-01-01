@@ -74,7 +74,12 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
     var w = document.createElement('div'); w.className = 'pa-wrap'; w.innerHTML = '<div class="pa-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label) + '" tabindex="-1"></div>';
     var box = w.firstChild, back = document.activeElement;
     cur = { el: w, box: box, back: back, done: done, busy: false, key: function (e) {
-      if (e.key === 'Escape' && !cur.busy) { e.stopPropagation(); shut(); }
+      if (e.key === 'Escape') {
+        e.stopPropagation(); e.preventDefault();
+        if (!cur.busy) shut();
+        else if (cur.closeAfterSave) cur.closeAfterSave();
+        return;
+      }
       if (e.key !== 'Tab') return;
       var f = Array.prototype.filter.call(box.querySelectorAll('button:not([disabled]),a[href],input'), function (x) { return x.offsetParent; }); if (!f.length) return;
       if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === box)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
@@ -174,7 +179,12 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
         .catch(function (e) { if (P === cur) box.innerHTML = '<div class="pa-grab"></div><p class="pa-err" role="alert">' + esc(why(e)) + '</p><div class="pa-acts"><button type="button" data-k="x">關閉</button></div>'; });
     }
     function sw(k, on, t, s) { return '<button type="button" class="pa-sw" role="switch" aria-checked="' + !!on + '" data-k="' + k + '"><span><b>' + t + '</b><small>' + s + '</small></span><i aria-hidden="true"></i></button>'; }
+    // Escape during a profile flush should work with one press. Keep the
+    // settings visible until the change is durable. Never hide a failed save.
+    var requestedClose = false;
+    P.closeAfterSave = function () { requestedClose = true; };
     function draw() {
+      var focused = box.contains(document.activeElement) && document.activeElement;
       var top = box.scrollTop, own = V.limits.indexOf(K.limit) < 0;
       box.innerHTML = '<div class="pa-grab"></div><h3>給' + esc(K.charName) + '的卡</h3><p class="pa-sub">' + (K.period === 'day' ? '今天' : '這個月') + '付了 ' + esc(money(o.sym, K.used)) + '・今天提了 ' + K.today + '／' + V.perDay + ' 次</p><div style="margin-top:14px">' + cardOf(K, o.sym) + '</div>' +
         (err ? '<p class="pa-err" role="alert">' + esc(err) + '</p>' : '') +
@@ -185,15 +195,36 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
         '<p class="pa-h">卡面</p><div class="pa-faces" role="group" aria-label="卡面">' + Object.keys(FACE).map(function (f) { return '<button type="button" data-k="face" data-v="' + f + '" aria-pressed="' + (K.face === f) + '"><i style="background:' + FACE[f].bg + '"></i>' + FACE[f].n + '</button>'; }).join('') + '</div>' +
         '<p class="pa-h">紀錄</p>' + (L.length ? '<ul class="pa-log">' + L.map(function (a) { return '<li><span><b>' + esc(a.title) + '</b><small>' + esc(when(a.doneAt || a.at)) + (a.reason ? '・' + esc(a.reason) : '') + '</small></span><em>' + esc(money(a.real ? '約 ¥' : o.sym, a.amount)) + '<small>' + (a.status === 'self' ? '自己到' + esc(nmOf(a)) + '付的' : ST[a.status] || '') + '</small></em></li>'; }).join('') + '</ul>' : '<p class="pa-none">TA 還沒請你付過</p>') +
         '<div class="pa-acts"><button type="button" data-k="x">關閉</button></div><p class="pa-fine">WARMTH PAY 是模擬餘額，不是真錢。要花真錢的，餘溫只會帶你到官方頁面，由你自己付。</p>';
+      if (focused && !focused.isConnected) {
+        var next = Array.from(box.querySelectorAll('button[data-k]')).find(function (b) {
+          return b.dataset.k === focused.dataset.k && b.dataset.v === focused.dataset.v;
+        });
+        (next || box).focus({ preventScroll:true });
+      }
       box.scrollTop = top;
     }
     function put(b, say) {
       if (P.busy) return; P.busy = true; err = '';
-      api('/api/pay/ask/card/' + encodeURIComponent(id), { method: 'PUT', body: b }).then(function () { if (o.say) o.say(say); }).catch(function (e) { err = '沒有存好：' + (e && e.message || ''); }).then(function () { P.busy = false; var keep = err; return load().then(function () { if (keep) { err = keep; if (P === cur && K) draw(); } }); });
+      box.setAttribute('aria-busy', 'true');
+      api('/api/pay/ask/card/' + encodeURIComponent(id), { method: 'PUT', body: b }).then(function () {
+        if (o.say) o.say(say);
+      }).catch(function (e) {
+        err = '沒有存好：' + (e && e.message || '');
+      }).then(function () {
+        P.busy = false;
+        box.removeAttribute('aria-busy');
+        if (P !== cur) return;
+        if (requestedClose && !err) { shut(); return; }
+        requestedClose = false;
+        var keep = err;
+        return load().then(function () {
+          if (keep && P === cur && K) { err = keep; draw(); }
+        });
+      });
     }
     box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-k]'); if (!b || !K && b.getAttribute('data-k') !== 'x') return; var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
-      if (k === 'x') shut();
+      if (k === 'x') { if (P.busy) P.closeAfterSave(); else shut(); }
       else if (k === 'frozen') put({ frozen: !K.frozen }, K.frozen ? '解凍了' : '凍結了');
       else if (k === 'on') put({ on: !K.on }, K.on ? '收回了' : '可以用了');
       else if (k === 'period') put({ period: v }, '改好了');

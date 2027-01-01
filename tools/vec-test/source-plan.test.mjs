@@ -21,7 +21,13 @@ const raw={
     return result;
   }
 };
-const ctx={raw,QCA:[['unresolved','source_message_id','TEXT']],ec:r=>r,pS:'dream',
+// Start from an older wallet as well. Its kind column must precede
+// creation of the partial request index, even on a second opening.
+const kind=src.match(/\["pay_drafts",\s*"kind",\s*"[^"]+"\]/);
+assert.ok(kind);
+const category=src.match(/\["stickers_ai",\s*"cat_id",\s*"[^"]+"\]/);
+assert.ok(category);
+const ctx={raw,QCA:[['unresolved','source_message_id','TEXT'],JSON.parse(kind[0]),JSON.parse(category[0])],ec:r=>r,pS:'dream',
   ywMP:()=>({longTerm:true}),ywMemoryChanged:(e,id)=>actors.push(id)};
 vm.runInNewContext([
   section('function ywHiddenSourceMeta(', 'class dCA {'),
@@ -40,9 +46,13 @@ try {
     INSERT INTO conversations VALUES('room','direct','["A"]','{}');
     CREATE TABLE messages(id TEXT PRIMARY KEY,conversation_id TEXT,meta TEXT,turn_id TEXT,variant INT,deleted_at INT,created_at INT);
     CREATE TABLE turns(id TEXT PRIMARY KEY,active_variant INT);
+    CREATE TABLE pay_drafts(id TEXT PRIMARY KEY,char_id TEXT,at INTEGER);
+    INSERT INTO pay_drafts VALUES('prior','A',9876);
     CREATE TABLE memories(id TEXT PRIMARY KEY,character_id TEXT,source_message_id TEXT,created_at INT,
       kind TEXT,state TEXT,pinned INT,retracted_at INT,superseded_by TEXT,scope TEXT);
     CREATE INDEX idx_memories_char ON memories(character_id,retracted_at);
+    CREATE TABLE stickers_ai(id TEXT PRIMARY KEY,character_id TEXT,name TEXT NOT NULL,meaning TEXT NOT NULL DEFAULT '',url TEXT NOT NULL,created_at INTEGER NOT NULL);
+    INSERT INTO stickers_ai(id,name,url,created_at) VALUES('original','雲','/cloud.png',1);
     CREATE TABLE rules(id TEXT PRIMARY KEY,character_id TEXT,content TEXT,created_at INT,source TEXT,ooc_room TEXT,ooc_message TEXT);
     CREATE TABLE unresolved(id TEXT PRIMARY KEY,character_id TEXT,content TEXT,created_at INT,due_at INT,closed_at INT);
     WITH RECURSIVE n(k) AS (VALUES(1) UNION ALL SELECT k+1 FROM n WHERE k<20000)
@@ -54,6 +64,14 @@ try {
   `);
   store.migrate();
   store.migrate();
+  assert.equal(db.prepare("SELECT kind FROM pay_drafts WHERE id='prior'").get().kind,'bill');
+  // The original sticker must remain uncategorized after both migrations.
+  assert.equal(db.prepare("SELECT cat_id FROM stickers_ai WHERE id='original'").get().cat_id,null);
+  const categoryPlan=db.prepare("EXPLAIN QUERY PLAN SELECT id FROM stickers_ai WHERE cat_id=? ORDER BY created_at,id").all('pack');
+  assert.ok(categoryPlan.some(row=>row.detail.includes('idx_sticker_category')));
+  assert.ok(!categoryPlan.some(row=>row.detail.includes('TEMP B-TREE')));
+  const lookup=db.prepare("EXPLAIN QUERY PLAN SELECT * FROM pay_drafts WHERE kind='request' AND char_id='A' ORDER BY at DESC").all();
+  assert.ok(lookup.some(row=>row.detail.includes('idx_pay_request_by_char')));
   db.exec("UPDATE unresolved SET source_message_id='s'||created_at");
   db.exec("INSERT INTO memory_inputs SELECT 'm'||created_at,id,conversation_id,created_at,0 FROM messages");
   const result={};

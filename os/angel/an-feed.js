@@ -45,7 +45,7 @@
     if (q.gone) return '<div class="an-quote"><span class="an-hint">原貼文已經不在了</span></div>';
     var tag = ro ? 'div' : 'button';
     return '<' + tag + (ro ? '' : ' type="button"') + ' class="an-quote"' + (ro ? '' : ' data-a="open" data-id="' + esc(q.id) + '"') + ' style="display:block;width:100%">' +
-      '<span class="an-who">' + AN.name(q.author) + '<time datetime="' + new Date(q.at).toISOString() + '">' + AN.when(q.at) + '</time></span>' +
+      '<span class="an-who">' + AN.name(q.author) + AN.timeHTML(q.at,true) + '</span>' +
       '<span class="an-txt" style="display:block;margin-top:4px">' + esc(q.text) + '</span></' + tag + '>';
   }
   AN.VIS = VIS;
@@ -58,7 +58,7 @@
     o = o || {};
     var a = p.author || {}, sub = [], pv = !!o.preview;
     const timeline = !!o.timeline && !pv && !o.full;
-    const time = '<time datetime="' + new Date(p.at).toISOString() + '" title="' + AN.full(p.at) + '">' + AN.when(p.at) + '</time>';
+    const time = AN.timeHTML(p.at);
     if (a.handle) sub.push(esc(a.handle));
     if (p.communityName) sub.push('社群 · ' + esc(p.communityName));
     if (p.mine && p.vis && p.vis !== 'public') sub.push(svg(IC.lock).replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px"') + ' ' + VIS[p.vis]);
@@ -333,31 +333,53 @@
     let initial={};
     try { initial=JSON.parse(replyDrafts.get(id)) || {}; } catch {}
     let replyTo=initial.replyTo || null, sending=false, request=initial.operationId || '', revision=0;
-    function load() {
-      const current=++revision;
+    const path='/api/an/post/'+encodeURIComponent(id);
+    let busy=false, replyName='';
+    const canRead=()=>W.isCurrentProfile?.()!==false;
+    function turn(dir,cursor,label) {
+      if (!cursor) return '';
+      return '<button type="button" class="an-btn ghost sm an-more" data-thread="'+dir+
+        '" data-cursor="'+esc(cursor)+'">'+label+'</button>';
+    }
+    function load(dir='recent',cursor,paging=false) {
+      const current=++revision, requested=replyTo;
+      const args=new URLSearchParams({thread:dir});
+      if (cursor) args.set('cursor',cursor);
+      if (requested) args.set('reply',requested);
+      busy=true;
+      box.setAttribute('aria-busy','true');
+      box.querySelectorAll('[data-thread],[data-reply]').forEach(b=>{b.disabled=true;});
       // A one-use receipt supplies the authorized first read. Refreshes
       // after a reply or an explicit retry still ask for current content.
       const selected=current===1 && firstPost?.id===id && Array.isArray(firstPost.thread) ? firstPost : null;
       firstPost=null;
-      return (selected ? Promise.resolve(selected) : AN.api('/api/an/post/' + encodeURIComponent(id))).then(function (p) {
-        if (!box.isConnected || current!==revision) return;
-        AN.remember([p]);
-        var likers = (p.likers || []).filter(function (l) { return l.who && l.who.id; });
-        const byId=new Map(p.thread.map(c=>[c.id,c]));
+      return (selected ? Promise.resolve(selected) : AN.api(path+'?'+args)).then(function (p) {
+        if (current!==revision || !box.isConnected) return;
+        if (!canRead()) { box.replaceChildren(); return; }
+        if (p?.id!==id || !Array.isArray(p.thread)) throw Error('留言尚未載入，請再試一次。');
+        const {thread,threadPage:page,likers:people,...card}=p;
+        // Keep only the post itself in the feed cache. Comment bodies
+        // and the off-page reply author belong to the open panel.
+        AN.remember([card]);
+        var likers = (people || []).filter(function (l) { return l.who && l.who.id; });
+        const byId=new Map(thread.map(c=>[c.id,c]));
         const editor=box.querySelector('.an-reply');
-        const html=AN.postHTML(p, { full: true }) +
+        const html=AN.postHTML(card, { full: true }) +
           (likers.length ? '<section><div class="an-sec" style="margin-top:4px"><h2>誰按了讚</h2><small>' + likers.length + '</small></div><div class="an-likers">' +
             likers.map(function (l) { return '<div class="an-liker">' + AN.av(l.who, 28) + '<span>' + AN.name(l.who) + '</span>' + (l.why ? '<small>' + esc(l.why) + '</small>' : '') + '</div>'; }).join('') + '</div></section>' : '') +
-          '<section class="an-thread" aria-label="留言"><div class="an-sec" style="margin-top:4px"><h2>留言</h2><small>' + p.thread.length + '</small></div>' +
-          (p.thread.length ? p.thread.map(function (c) {
-            var rt = c.replyTo && byId.get(c.replyTo);
+          '<section class="an-thread" aria-label="留言" tabindex="-1"><div class="an-sec" style="margin-top:4px"><h2>留言</h2><small>' +
+          p.comments + '</small>' + (page?.newer ? '<button class="an-link" type="button" data-thread="recent">回到最新</button>' : '') + '</div>' +
+          turn('older',page?.older,'查看較早留言') +
+          (thread.length ? thread.map(function (c) {
+            var rt = c.replyTo && (c.replyName || byId.get(c.replyTo)?.author.name);
             return '<div class="an-c" data-cid="' + esc(c.id) + '"><button type="button" data-a="profile" data-id="' + esc(c.author.id) + '" aria-label="' + esc(c.author.name) + ' 的個人頁">' + AN.av(c.author, 32) + '</button><div class="an-pm">' +
-              '<div class="an-who">' + AN.name(c.author) + '<time datetime="' + new Date(c.at).toISOString() + '" title="' + AN.full(c.at) + '">' + AN.when(c.at) + '</time></div>' +
-              (rt ? '<div class="an-sub">回覆 ' + esc(rt.author.name) + '</div>' : '') +
+              '<div class="an-who">' + AN.name(c.author) + AN.timeHTML(c.at) + '</div>' +
+              (rt ? '<div class="an-sub">回覆 ' + esc(rt) + '</div>' : '') +
               '<div class="an-txt">' + esc(c.text) + '</div>' +
               '<div class="an-meta">' + (c.genLabel ? '<span class="an-gen">' + esc(c.genLabel) + '</span>' : '') + (c.stance === 'disagree' ? '<span>不同意見</span>' : '') +
               (c.mine ? '' : '<button type="button" class="an-link" data-reply="' + esc(c.id) + '" data-name="' + esc(c.author.name) + '">回覆</button>') + '</div></div></div>';
-          }).join('') : '<p class="an-hint" style="padding:8px 0 4px">還沒有留言。' + (p.mine && p.vis !== 'private' ? '和你熟的角色看到時可能會回。' : '') + '</p>') + '</section>';
+          }).join('') : '<p class="an-hint" style="padding:8px 0 4px">還沒有留言。' + (p.mine && p.vis !== 'private' ? '和你熟的角色看到時可能會回。' : '') + '</p>') +
+          turn('newer',page?.newer,'查看較新留言') + '</section>';
         // Keep the actual editor mounted across a refresh. Replacing an
         // active textarea loses its IME composition, selection and next draft.
         if (editor) {
@@ -378,6 +400,7 @@
           counter.textContent=n>300 ? '超過 '+(n-300)+' 字' : n>=260 ? n+' / 300' : '';
         }
         function target(name) {
+          replyName=replyTo ? name : '';
           meta.querySelector('button')?.remove();
           ta.placeholder=replyTo ? '回覆 '+name+'…' : '寫留言…';
           if (!replyTo) return;
@@ -402,12 +425,29 @@
           replyDrafts.set(id,snap);
           return snap;
         }
-        if (replyTo && !byId.has(replyTo)) {
-          replyTo=null;
-          saveReply(true);
-          AN.toast('原留言已不存在，請重新選擇回覆對象。');
+        if (replyTo && replyTo===requested) {
+          const name=byId.get(replyTo)?.author.name || page?.target;
+          if (name) replyName=name;
+          else if (selected && page?.older) {
+            // A one-use visit receipt knows nothing about the local
+            // draft. Never request its source again for a display name.
+            replyName='先前的留言';
+          } else {
+            replyTo=null;
+            saveReply(true);
+            AN.toast('原留言已不存在，請重新選擇回覆對象。');
+          }
         }
-        target(byId.get(replyTo)?.author.name);
+        target(replyName);
+        if (paging && document.activeElement!==ta) {
+          const section=box.querySelector('.an-thread');
+          section.focus({preventScroll:true});
+          // Only scroll this panel. The sticky composer covers the
+          // bottom of its scrollport and can span several lines.
+          const region=section.getBoundingClientRect();
+          box.scrollTop+=dir==='newer' ? region.top-box.getBoundingClientRect().top-4 :
+            region.bottom-form.getBoundingClientRect().top+8;
+        }
         if (!editor) ta.addEventListener('input', function () {
           saveReply(true);
           updateReply();
@@ -416,18 +456,25 @@
         });
         if (!editor) ta.addEventListener('keydown', function (e) { if (!e.isComposing && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } });
         if (!editor) box.querySelector('.an-reply').addEventListener('submit', function (e) { e.preventDefault(); send(); });
+        box.querySelectorAll('[data-thread]').forEach(b=>{
+          b.onclick=()=>{
+            if (busy || sending || !canRead()) return;
+            load(b.dataset.thread,b.dataset.cursor,true);
+          };
+        });
         box.querySelectorAll('[data-reply]').forEach(function (b) {
           b.addEventListener('click', function () { replyTo = b.getAttribute('data-reply'); saveReply(true); target(b.getAttribute('data-name')); ta.focus(); });
         });
         function send() {
           var text = ta.value.trim();
-          if (!text || sending || Array.from(ta.value).length>300) return;
+          if (!canRead() || !text || sending || Array.from(ta.value).length>300) return;
           const issued=revision;
           sending = true; btn.disabled = true;
           request ||= operation();
           const snapshot=saveReply(false);
           replyDrafts.flush?.();
           AN.api('/api/an/post/' + encodeURIComponent(id) + '/comment', { text, replyTo, operationId:request }).then(function (r) {
+            if (!canRead()) return;
             const same=replyDrafts.get(id)===snapshot;
             if (same) {
               replyDrafts.set(id,''); replyDrafts.flush?.(); initial={};
@@ -440,17 +487,36 @@
             if (!box.isConnected || issued!==revision) return;
             return load().then(function () {
               if (!same || !box.isConnected || ta.value) return;
-              const last=box.querySelector('.an-c:last-of-type');
-              if (last) last.scrollIntoView({block:'nearest',behavior:AN.reduce()?'auto':'smooth'});
+              if (box.querySelector('.an-c')) box.scrollTo({top:box.scrollHeight,behavior:AN.reduce()?'auto':'smooth'});
             });
           }).catch(function (e) { AN.toast('留言尚未確認。'+AN.why(e)); })
             .finally(function () { sending=false; if (ta.isConnected) updateReply(); });
         }
       }).catch(function (e) {
         if (!box.isConnected || current!==revision) return;
-        box.innerHTML = AN.fail(e, 'retry-post');
-        var r = box.querySelector('[data-a="retry-post"]');
-        if (r) r.addEventListener('click', function (ev) { ev.stopPropagation(); box.innerHTML = AN.skel(2); load(); });
+        if (!canRead()) { box.replaceChildren(); return; }
+        const editor=box.querySelector('.an-reply');
+        const denied=e.status===403 || e.status===404;
+        const failed=AN.fail(e,'retry-post')+(e.kind==='offline' ?
+          '<button type="button" class="an-btn ghost an-more" data-a="retry-post">重試</button>' : '');
+        if (editor && !denied) {
+          while (editor.previousSibling) editor.previousSibling.remove();
+          editor.insertAdjacentHTML('beforebegin',failed);
+        } else box.innerHTML=failed;
+        const retry=box.querySelector('[data-a="retry-post"]');
+        if (retry) retry.onclick=ev=>{
+          ev.stopPropagation();
+          if (busy || !canRead()) return;
+          retry.disabled=true;
+          if (denied || e.status===409 || e.status===400) load();
+          else load(dir,cursor,paging);
+        };
+      }).finally(()=>{
+        if (current!==revision) return;
+        busy=false;
+        box.removeAttribute('aria-busy');
+        // A newer sheet can park this panel while the read is in flight.
+        if (!box.isConnected) box.resumeProfile=()=>{box.resumeProfile=null; if(canRead())load();};
       });
     }
     load();
@@ -549,7 +615,7 @@
       if(o.community) sel.disabled=true;
       upd();
     }).catch(missingGroup);
-    if (q && q.partial) AN.api('/api/an/post/' + encodeURIComponent(q.id)).then(function (full) { AN.remember([full]); }).catch(function () { /* 只是預覽 */ });
+    if (q && q.partial) AN.api('/api/an/post/' + encodeURIComponent(q.id)+'?thread=summary').then(function (full) { AN.remember([full]); }).catch(function () { /* 只是預覽 */ });
     send.addEventListener('click', function () {
       var text = ta.value.trim(), title = evT.value.trim();
       if (isEv && !text) text = title;

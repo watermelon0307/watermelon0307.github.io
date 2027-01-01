@@ -12,7 +12,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 
-const src = readFileSync(new URL('../../index.app.js', import.meta.url), 'utf8');
+const src = ['index.app.js','yw-life-routes.mjs'].map(path=>
+  readFileSync(new URL('../../'+path,import.meta.url),'utf8')).join('\n');
 let pass = 0, fail = 0;
 const ok = (c, label, detail) => { if (c) { pass++; console.log('  ✓ ' + label); } else { fail++; console.log('  ✗ ' + label + (detail === undefined ? '' : '\n      實際：' + JSON.stringify(detail))); } };
 function fn(name) {

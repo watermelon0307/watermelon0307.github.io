@@ -176,7 +176,7 @@
     var root = W.root();
     if (!inst || typeof inst.renderVals !== 'function' || inst.__xfile || !root || !W.live) return;
     inst.__xfile = true;
-    var texts = new Map();   // 還沒拿到訊息編號之前，點開卡片用這份
+    var texts = new WeakMap();   // 還沒拿到訊息編號之前，點開卡片用這份
     function X() { return inst.__xmApi; }
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else if (W.toast) W.toast(t); }
     function convOf(who) { var L = inst.__live; return (L && L.convOf && L.convOf[who]) || null; }
@@ -208,14 +208,20 @@
         else if (okId(r.sid)) { body.quoteId = String(r.sid); if (r.part) body.quoteText = String(r.part).slice(0, 300); }
         inst.setState({ replyTo: null });
       }
-      texts.set(op, packed);
+      texts.set(out.files, packed);
       var add = inst.push(who, [out]), local = add && add[0];
       try { var T = window.top; if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
+      if (inst.__postLocal) {
+        inst.__postLocal(who,conv.id,local,body,owner,false).finally(()=>texts.delete(out.files));
+        return;
+      }
+      // A cached chat adapter may predate the shared receipt handler.
       api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
         if (!msg || !msg.id) throw new Error('沒有收到訊息編號');
-        texts.delete(op);
+        texts.delete(out.files);
         if (local) inst.msgUpd(who, local.id, msg.meta && msg.meta.rejected ? { sid: msg.id, srv: true, rejected: true } : { sid: msg.id, srv: true });
       }).catch(function (e) {
+        texts.delete(out.files);
         // 同一個編號重送（長按 → 重送），後端只會收一次
         if (local) inst.msgUpd(who, local.id, { failed: true, failBody: body, failOwner: owner }, [{ from: 'sys', failed: true, text: '文件沒有確認送達：' + ((e && e.message) || '連線失敗') + '（長按那則訊息可以重送）' }]);
       });
@@ -232,7 +238,7 @@
     function openMsg(m) {
       if (!X()) return;
       var url = m.sid ? '/api/messages/' + encodeURIComponent(m.sid) + '/files' : '';
-      view(host(), { copy: X().copyText, load: function () { return url ? api(url) : Promise.resolve({ head: false, files: (texts.get(m.operationId) || (m.failBody && m.failBody.files) || m.files.map(function (f) { return Object.assign({ text: f.head, lost: true }, f); })) }); },
+      view(host(), { copy: X().copyText, load: function () { return url ? api(url) : Promise.resolve({ head: false, files: (texts.get(m.files) || (m.failBody && m.failBody.files) || m.files.map(function (f) { return Object.assign({ text: f.head, lost: true }, f); })) }); },
         setHead: url ? function (on) { return api(url, { method: 'PUT', body: { head: on } }); } : null });
     }
     root.addEventListener('click', function (e) {

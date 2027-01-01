@@ -113,7 +113,12 @@ function MemoRows({ items, open, scroller, query }) {
       if (!frame) frame = requestAnimationFrame(paint);
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    // 重新計算列高會連帶改變父層高度。在下一幀合併尺寸與捲動通知，
+    // 避免在 ResizeObserver 的同一輪中改寫被觀察的大小。
+    const ro = new ResizeObserver(() => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { frame = 0; measure(); });
+    });
     ro.observe(box);
     ro.observe(list.firstElementChild);
     ro.observe(list.parentElement);

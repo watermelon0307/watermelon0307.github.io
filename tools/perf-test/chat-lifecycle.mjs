@@ -30,17 +30,20 @@ export async function emptyInbox(page) {
     if (Object.keys(i.__live.keyOfConv).length)throw Error('Expected empty inbox');
     window.__initial=i;
     const api=WOS.api;
-    window.__assets={offline:true,reads:0,writes:0,early:0};
+    window.__assets={offline:true,reads:0,writes:0,early:0,full:0};
     WOS.api=async function (path,...args) {
       const a=window.__assets;
       if (path==='/api/generation/stop') {
         (a.stops??=[]).push(args[0].body.conversationId);
         await new Promise(resume=>a.releaseStop=resume);
       }
-      if(path==='/api/sticker-lib')a.reads++;
-      if(a.offline && (path==='/api/sticker-lib' || path.endsWith('/stickers'))) {
-        if(path.endsWith('/stickers'))a.fallback=true;
-        throw new Error('offline sticker read');
+      if(path==='/api/sticker-lib?view=builtin') {
+        a.reads++;
+        if(a.offline)throw new Error('offline sticker read');
+      }
+      if(path==='/api/sticker-lib'||path.endsWith('/stickers')) {
+        a.full++;
+        if(a.offline)throw new Error('offline sticker read');
       }
       if(path==='/api/stickers/import') { a.writes++; if(a.offline)a.early++; }
       return api.call(this,path,...args);
@@ -52,9 +55,9 @@ export async function emptyInbox(page) {
 
 export async function lifecycle(page,frame,select) {
   await frame.evaluate(()=>WOS.instance().__live.reload());
-  await frame.waitForFunction(()=>__assets.fallback);
+  await frame.waitForFunction(()=>__assets.reads>0);
   await frame.waitForTimeout(100);
-  assert.deepEqual(await frame.evaluate(()=>[__assets.early,__assets.reads]),[0,1]);
+  assert.deepEqual(await frame.evaluate(()=>[__assets.early,__assets.reads,__assets.full]),[0,1,0]);
   await frame.evaluate(()=>{
     __assets.offline=false;
     for(let i=0;i<8;i++)window.dispatchEvent(new Event('online'));
@@ -62,7 +65,7 @@ export async function lifecycle(page,frame,select) {
   await page.waitForFunction(()=>YWVecMemApp.db.get(
     "SELECT COUNT(*) n FROM stickers_ai WHERE url LIKE '%/assets/stk/%'").n>0,null,{timeout:15000});
   assert.ok(await frame.evaluate(()=>__initial===WOS.instance()));
-  assert.deepEqual(await frame.evaluate(()=>[__assets.early,__assets.writes]),[0,1]);
+  assert.deepEqual(await frame.evaluate(()=>[__assets.early,__assets.writes,__assets.full,__assets.reads]),[0,1,0,2]);
   console.log('PASS first character syncs stickers without reopening the empty inbox');
   await select(frame,1);
   const typing=on=>page.evaluate(on=>YWVecMemApp.bus.publish({

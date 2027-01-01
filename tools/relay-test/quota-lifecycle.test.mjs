@@ -6,6 +6,7 @@ import {getEventListeners} from 'node:events'
 import {setImmediate as tick} from 'node:timers/promises'
 
 const source=readFileSync(new URL('../../yw-official.js',import.meta.url),'utf8')
+const frames=[],charges=[]
 const doc=new EventTarget()
 const events=new EventTarget()
 const timers=new Map(),polls=new Map(),requests=[],wallet=[]
@@ -16,7 +17,11 @@ const deferred=()=>{
   return {finish,fail,promise}
 }
 const env=vm.createContext({
-  crypto:globalThis.crypto,URL,Request,Response,AbortController,Headers,TextDecoder,CustomEvent,
+  crypto:globalThis.crypto,URL,Request,Response,AbortController,Headers,TextDecoder,CustomEvent,TransformStream,ReadableStream,
+  YWLen:{paid(rc,coins){
+    charges.push([rc,coins])
+    events.dispatchEvent(new CustomEvent('yw-len-paid',{detail:{rc,coins}}))
+  }},
   location:new URL('https://warmth.test/'),navigator:{onLine:true},
   document:doc,
   addEventListener:events.addEventListener.bind(events),
@@ -36,6 +41,20 @@ const env=vm.createContext({
   fetch(input){
     if(typeof input==='string')return Promise.resolve(Response.json({ready:false}))
     const route=new URL(input.url).pathname.split('/llm')[1]
+    if(route==='/v1/chat/completions'){
+      assert.equal(input.method,'POST')
+      const mode=new URL(input.url).searchParams.get('test')
+      const headers={'x-warmth-cat':'chat','x-warmth-used':'10','x-warmth-cost':'5','x-warmth-limit':'100'}
+      const frame={}
+      frames.push(frame)
+      if(mode==='plain')return Response.json({ok:true},{headers})
+      if(mode==='coins')headers['x-warmth-rc']='100'
+      else headers['x-warmth-settle']='1'
+      headers['content-type']='text/event-stream'
+      return new Response(new ReadableStream({
+        start(c){frame.ctrl=c},cancel(reason){frame.cancelled=reason}
+      }),{headers})
+    }
     if(['/wallet','/tasks/claim','/code','/spend'].includes(route)){
       assert.equal(input.method,route==='/wallet'?'GET':'POST')
       const entry={...deferred(),route,limit:new URL(input.url).searchParams.get("limit"),body:input.method==='POST'?input.json():null}
@@ -295,3 +314,110 @@ atLimit(ledger(1))
 for (const msg of await Promise.all(delayed)) assert.match(msg,/逾時/)
 assert.ok(![...timers.values()].some(item=>item.ms===20000))
 console.log('PASS 161 mixed readers, receipt boundary, account switch and late body')
+
+{
+// A quota response can predate a newer receipt even if its JSON arrives last.
+// Join the re-read without replaying a single completion or wallet action.
+const chat=async mode=>{
+  const r=await env.fetch(api.base+'/v1/chat/completions?test='+mode,{method:'POST',body:'{}'})
+  const frame=frames.at(-1)
+  frame.finish=tail=>{
+    frame.ctrl.enqueue(new TextEncoder().encode(tail+'\n\n'))
+    frame.ctrl.close()
+    return r.text()
+  }
+  return {r,frame}
+}
+const base=requests.length
+const watchers=Array.from({length:32},()=>api.quota(true))
+const slow=deferred(),prior=membership
+const old=await next(base+1)
+old.finish(Object.assign(new Response(),{json:()=>slow.promise}))
+await tick()
+const day=await chat('day')
+await day.frame.finish(': warmth-pts 2 3 day')
+assert.equal(api.usage.used,7)
+slow.finish(data('obsolete'))
+await tick()
+assert.equal(membership,prior,'older quota body replaced the confirmed membership')
+const late=await next(base+2)
+assert.equal(api.quota(),watchers[0])
+assert.ok(watchers.every(p=>p===watchers[0]))
+late.finish(Response.json({...data('verified'),used:{chat:7}}))
+for(const value of await Promise.all(watchers))assert.equal(value.used.chat,7)
+assert.equal((await api.quota()).used.chat,7)
+assert.equal(requests.length,base+2)
+assert.equal(frames.length,1)
+const verified=membership
+
+// Even headers without an SSE trailer change the validity of the cache.
+await (await chat('plain')).r.text()
+const repeat=observe(api.quota())
+const firstRead=await next(base+3)
+const limit=[...timers].find(([,item])=>item.ms===15000)
+dispatch('yw-official-wallet-updated')
+send(firstRead,'before-purchase')
+const lastRead=await next(base+4)
+assert.ok(timers.has(limit[0]),'the shared 15 s deadline must not restart')
+dispatch('yw-len-paid')
+send(lastRead,'before-receipt')
+assert.match(await repeat,/額度.*更新|重新核對/)
+assert.equal(membership,verified)
+assert.equal(api.tierCached(),'verified')
+assert.equal(requests.length,base+4)
+assert.ok(!timers.has(limit[0]))
+
+const retry=observe(api.quota())
+const timeoutRead=await next(base+5)
+dispatch('yw-official-settlement-pending')
+send(timeoutRead,'interim')
+const timedLate=await next(base+6)
+fire(15000)
+assert.match(await retry,/逾時/)
+assert.ok(timedLate.signal.aborted)
+send(timedLate,'expired')
+await tick()
+assert.equal(membership,verified)
+assert.equal(getEventListeners(events,'beforeunload').length,0)
+console.log('PASS 32 concurrent quota readers, one refresh under one deadline, no replay or stale membership')
+
+// An older chat or a delayed trailer must not roll back a newer total.
+const coins1=await chat('coins'),coins2=await chat('coins')
+await coins2.frame.finish(': warmth-rc 40 920')
+assert.deepEqual(charges.at(-1),[40,920])
+const keys=receipts.length
+await coins1.frame.finish(': warmth-rc 35 955')
+assert.equal(receipts.length,keys+1)
+assert.equal(receipts.at(-1),null)
+assert.deepEqual(charges,[[40,920]])
+const coins3=await chat('coins')
+dispatch('yw-official-wallet-updated')
+await coins3.frame.finish(': warmth-rc 15 905')
+assert.deepEqual(charges.at(-1),[15,null])
+assert.equal(frames.length,5)
+console.log('PASS reverse completion and intervening wallet receipt discard stale totals')
+
+const wasPending=pending
+const stoppedChat=await chat('coins')
+const reader=stoppedChat.r.body.getReader()
+stoppedChat.frame.ctrl.enqueue(new TextEncoder().encode('data: hello\n\n'))
+assert.equal(new TextDecoder().decode((await reader.read()).value),'data: hello\n\n')
+await reader.cancel('stop')
+await tick()
+assert.equal(stoppedChat.frame.cancelled,'stop')
+assert.equal(pending,wasPending+1)
+const brokenChat=await chat('day')
+brokenChat.frame.ctrl.error(new Error('test disconnect'))
+await assert.rejects(brokenChat.r.text(),/test disconnect/)
+await tick()
+assert.equal(pending,wasPending+2)
+const staleChat=await chat('coins')
+account='sixth'
+doc.dispatchEvent(new Event('yowen:authenticated'))
+await staleChat.r.body.cancel()
+await tick()
+assert.equal(pending,wasPending+2)
+assert.equal(charges.length,2)
+assert.equal(frames.length,8)
+console.log('PASS cancel and network failure preserve backpressure, one pending signal, account isolation')
+}
