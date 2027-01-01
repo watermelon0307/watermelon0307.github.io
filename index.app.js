@@ -23415,14 +23415,34 @@ function htA(e, A) {
   }
   return null;
 }
+// A legacy, incomplete payload cannot identify a plan. Leave that row
+// alone instead of failing startup or cancelling another reminder.
+const ywPlanJobKey = `CASE WHEN json_valid(payload) THEN
+  CASE WHEN json_type(payload,'$.planId')='text' THEN json_extract(payload,'$.planId') END END`;
+function ywPlanReminder(e, plan) {
+  const at = htA(plan, e.now())?.getTime();
+  if (Number.isSafeInteger(at)) $t(e, "plan", at, {planId:plan.id}, plan.characterId);
+}
 function J1(e, A) {
-  e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type = 'plan' AND json_extract(payload, '$.planId') = ?", A);
-  const t = e.db.get("SELECT * FROM plans WHERE id = ?", A);
-  if (!t) return;
-  const i = sp(t);
-  if (!i.active) return;
-  const n = htA(i, e.now());
-  if (n && Number.isSafeInteger(n.getTime())) $t(e, "plan", n.getTime(), { planId: A }, i.characterId);
+  e.db.run(`UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type = 'plan' AND ${ywPlanJobKey} = ?`, A);
+  const row = e.db.get("SELECT * FROM plans WHERE id = ?", A);
+  if (row?.active) ywPlanReminder(e, sp(row));
+}
+function ywRecoverPlanJobs(e) {
+  // GxA already returned interrupted jobs to pending. Check the pending set
+  // once, without decoding titles or check-in histories. Exclude NULL keys
+  // so a single unrelated job cannot suppress every missing reminder.
+  const missing = e.db.all(`SELECT id, character_id AS characterId, repeat, time, date, weekday
+    FROM plans WHERE active<>0 AND time<>'' AND id IS NOT NULL AND id<>''
+      AND id NOT IN (
+        SELECT planId FROM (
+          SELECT ${ywPlanJobKey} AS planId FROM jobs WHERE type='plan' AND status='pending'
+        ) WHERE planId IS NOT NULL
+      )
+    ORDER BY active DESC,time`);
+  if (missing.length) e.db.tx(()=>{
+    for (const plan of missing) ywPlanReminder(e,plan);
+  });
 }
 // Local change notification for the device worker. No title, word, definition
 // or worldbook data is copied onto the application event stream.
@@ -38297,7 +38317,7 @@ function oGA(e, A = {}) {
   }
   t.get("SELECT id FROM jobs WHERE type = 'daily' AND status = 'pending'") || T1(n);
   t.get("SELECT id FROM jobs WHERE type = 'outreach_tick' AND status = 'pending'") || $t(n, "outreach_tick", n.now().getTime() + 36e5);
-  for (const I of ab(n)) I.active && !t.get("SELECT id FROM jobs WHERE type = 'plan' AND status = 'pending' AND json_extract(payload, '$.planId') = ?", I.id) && J1(n, I.id);
+  ywRecoverPlanJobs(n);
   return Tx(n,true), { ctx: n, scheduler: g, tts: s };
 }
 var rGA = class {

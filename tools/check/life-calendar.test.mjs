@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
+const phoneCalendar = read('yw-phone-routes.mjs');
 const src = read('index.app.js'), tpSrc = read('yw-taphone.js'), angelSrc = read('yw-angel.js');
 
 /* ---------- 結果 ---------- */
@@ -711,7 +712,10 @@ try {
     eq([w('POST', '', { title: 'x', date: '2026-02-30' }).status, w('POST', '', { title: ' ', date: '2026-02-20' }).status, w('POST', '', { kind: 'birthday', who: 'user', date: '02-20' }).status], [400, 400, 400], '壞日期、沒名字、你的生日沒年份：擋下');
     ok(w('POST', '', { kind: 'birthday', who: 'user', date: '2001-03-04' }).ok && db.getSetting('user', {}).nickname === '你', '改生日不動其他個人資料');
     ok(w('PUT', 'birthday:c1', { date: '12-21' }).ok && F.ywDaysList(e).items.some((x) => x.key === 'birthday:c1' && x.date === '12-21') && /1998-12-21/.test(db.get("SELECT data FROM characters WHERE id='c1'").data), 'TA 的生日改日子時年份留著');
-    ok(!F.ywDaysList(e).items.some((x) => /生理|經期/.test(x.show)) && /!it\.ref\?\.day/.test(src) && /filter\(\(it\) => !it\.ref\?\.couple\)/.test(src), '沒有生理期；自己記的不進 TA 手機的行事曆，情侶空間的不重複');
+    ok(!F.ywDaysList(e).items.some((x) => /生理|經期/.test(x.show)), '個人週期不列入共同的日子');
+    const calendar = fn('ywTpCalendar', phoneCalendar);
+    ok(/!it\.ref\?\.day/.test(calendar), '自己記的日子不進 TA 手機的行事曆');
+    ok(/filter\(\(it\) => !it\.ref\?\.couple\)/.test(calendar), '情侶空間的日子不重複');
   }
 } catch (e) {
   fail++; failed.push('測試中斷：' + (e && e.message));
