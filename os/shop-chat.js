@@ -1,6 +1,6 @@
 /* 聊天 × 角色代購（WARMTH OS · 聊天）
    資料卡（點聊天室上面的頭像）多兩個開關，每位角色分開：
-     - 「讓 TA 幫我代購」（預設開）：你說想要什麼，TA 從餘溫商城幫你挑，你按「買」才扣虹幣
+     - 「讓 TA 幫我代購」（預設開）：你說想要什麼，TA 從餘溫商城幫你挑，你按「買」才扣生活錢包的模擬餘額
      - 「TA 的驚喜代購」（預設開，每天最多問 2 次）：TA 偶爾想買東西送你，一樣要你確認
    確認卡、比對商城、扣款、給 TA 的說明都在外殼的 shop-agent.js（top.YWShopAgent）；這裡只負責開關。
    由 char-plus.js 載入（跟 snoop-chat.js 一樣包一層 renderVals，先後順序不影響）。 */
@@ -27,7 +27,7 @@
       if (!c) return;
       var on = !A.perm(c.id);
       A.setPerm(c.id, on);
-      flash(on ? '好，你說想要什麼，' + (c.name || 'TA') + ' 會從商城幫你挑（你按「買」才扣虹幣）' : '關了：' + (c.name || 'TA') + ' 不會幫你代購');
+      flash(on ? '好，你說想要什麼，' + (c.name || 'TA') + ' 會從商城幫你挑（你按「買」才扣生活錢包的模擬餘額）' : '關了：' + (c.name || 'TA') + ' 不會幫你代購');
       refresh();
     }
     function toggleS(who) {
@@ -51,7 +51,7 @@
           has: !!(ch && A),
           toggle: function () { toggle(who); },
           on: String(on),
-          sub: on ? '開著：你說想要什麼，TA 從餘溫商城幫你挑，跳出確認卡，你按「買」才扣虹幣' : '關了：TA 不會幫你代購，也看不到你的虹幣大概有多少',
+          sub: on ? '開著：你說想要什麼，TA 從餘溫商城幫你挑，跳出確認卡，你按「買」才扣生活錢包的模擬餘額' : '關了：TA 不會幫你代購，也看不到你的模擬元大概有多少',
           bg: on ? ON : OFF, kx: on ? 'translateX(20px)' : 'none',
           stoggle: function () { toggleS(who); },
           son: String(son),

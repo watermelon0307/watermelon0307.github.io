@@ -23,11 +23,11 @@ const raw={
 };
 // Start from an older wallet as well. Its kind column must precede
 // creation of the partial request index, even on a second opening.
-const kind=src.match(/\["pay_drafts",\s*"kind",\s*"[^"]+"\]/);
-assert.ok(kind);
+const wallet=[...src.matchAll(/\["pay_drafts",\s*"[^"]+",\s*"[^"]+"\]/g)].map(m=>JSON.parse(m[0]));
+assert.deepEqual(wallet.map(x=>x[1]),['kind','note','expires_at','done_at','src']);
 const category=src.match(/\["stickers_ai",\s*"cat_id",\s*"[^"]+"\]/);
 assert.ok(category);
-const ctx={raw,QCA:[['unresolved','source_message_id','TEXT'],JSON.parse(kind[0]),JSON.parse(category[0])],ec:r=>r,pS:'dream',
+const ctx={raw,QCA:[['unresolved','source_message_id','TEXT'],...wallet,JSON.parse(category[0])],ec:r=>r,pS:'dream',
   ywMP:()=>({longTerm:true}),ywMemoryChanged:(e,id)=>actors.push(id)};
 vm.runInNewContext([
   section('function ywHiddenSourceMeta(', 'class dCA {'),
@@ -47,8 +47,8 @@ try {
     INSERT INTO conversations VALUES('room','direct','["A"]','{}');
     CREATE TABLE messages(id TEXT PRIMARY KEY,conversation_id TEXT,meta TEXT,turn_id TEXT,variant INT,deleted_at INT,created_at INT);
     CREATE TABLE turns(id TEXT PRIMARY KEY,active_variant INT);
-    CREATE TABLE pay_drafts(id TEXT PRIMARY KEY,char_id TEXT,at INTEGER);
-    INSERT INTO pay_drafts VALUES('prior','A',9876);
+    CREATE TABLE pay_drafts(id TEXT PRIMARY KEY,char_id TEXT,at INTEGER,status TEXT DEFAULT 'pending');
+    INSERT INTO pay_drafts(id,char_id,at) VALUES('prior','A',9876);
     CREATE TABLE memories(id TEXT PRIMARY KEY,character_id TEXT,source_message_id TEXT,created_at INT,
       kind TEXT,state TEXT,pinned INT,retracted_at INT,superseded_by TEXT,scope TEXT);
     CREATE INDEX idx_memories_char ON memories(character_id,retracted_at);

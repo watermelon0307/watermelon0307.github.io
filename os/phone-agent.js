@@ -1129,6 +1129,7 @@
   const WD = ["日", "一", "二", "三", "四", "五", "六"];
   const ckListeners = new Set(), ckMem = {};
   let ckBeat = 0, ckBak = false, ckWarned = false;
+  const ckWake = new WeakMap();
   function ckNorm(a) {
     if (!a || typeof a !== "object") return null;
     const id = Math.floor(Number(a.id)), h = Math.floor(Number(a.h)), m = Math.floor(Number(a.m));
@@ -1417,8 +1418,22 @@
   function alarmTick() {
     if (alarmEl || alarmBusy) return;
     // Both foreground and background use the same per-role pause gate.
-    if (clockFront() && Date.now() - ckBeat < 4000) return;   // 時鐘就在畫面上：它自己響（一樣用 claimDue 拿，不會兩邊都響）
-    const r = claimDue(Date.now());
+    const now=Date.now();
+    if (clockFront()) {
+      if (ckBeat && now>=ckBeat && now-ckBeat<4000) return;
+      // After suspension the shell can wake before the visible Clock's
+      // one-second timer. Let the live foreground owner claim this instant
+      // synchronously. A stopped, covered or unresponsive clock never
+      // acknowledges it, so the shell can still deliver the alarm.
+      ckBeat=0;
+      for (const change of ckListeners) {
+        const wake=ckWake.get(change);
+        if (!wake) continue;
+        try { wake(now); } catch { ckWake.delete(change); }
+        if (ckBeat) return;
+      }
+    }
+    const r = claimDue(now);
     if (r.text) toast(r.text);
     if (r.hit) ringAlarm(r.hit);
   }
@@ -1872,7 +1887,15 @@ label.ywp-row{cursor:pointer}
       front: () => clockFront(),
       /** 時鐘 App 開在畫面上時每秒呼叫：外殼就不搶著響 */
       beat: () => { ckBeat = Date.now(); },
-      on(fn) { if (typeof fn === "function") ckListeners.add(fn); return () => ckListeners.delete(fn); },
+      on(fn,wake) {
+        if (typeof fn!=="function") return ()=>{};
+        ckListeners.add(fn);
+        if (typeof wake==="function") ckWake.set(fn,wake);
+        return ()=>{
+          ckListeners.delete(fn);
+          if (ckWake.delete(fn)) ckBeat=0;
+        };
+      },
       taSet: (id, on) => taSet(String(id), !!on),
       taCancel: (id) => taCancel(String(id)),
     }),

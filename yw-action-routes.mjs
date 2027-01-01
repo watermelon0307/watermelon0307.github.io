@@ -39,10 +39,10 @@ async function ZSA(e, A, t) {
     return;
   }
   if (t.type === "daigou") {
-    // 角色代購（os/shop-agent.js）：你在確認卡按了「買」、/api/life/mall/buy 扣完虹幣之後才會送來。
-    // 聊天留一則系統小字（「沈硯 幫你買了 米白針織外套（−680 虹幣）」），記一筆事件給 TA 的記憶；這裡不碰錢，也不叫 TA 回覆
+    // 角色代購（os/shop-agent.js）：你在確認卡按了「買」、/api/life/mall/buy 扣完生活錢包的模擬餘額後才會送來。
+    // 聊天留一則系統小字（「沈硯 幫你買了 米白針織外套（−680 模擬元）」），記一筆事件給 TA 的記憶；這裡不碰錢，也不叫 TA 回覆
     const gC = i.type === "direct" ? zA(e.db, i.members[0]) : null, gS = String(t.system ?? "").replace(/\s+/g, " ").trim().slice(0, 120), gM = String(t.mem ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-    if (!gC || !gS) return;
+    if (!gC || !gS || (t.agent && t.agent!==gC.id)) return;
     Et(e, { conversationId: A, sender: "system", kind: "system", content: gS });
     try {
       gM && !ywHushRoom(i) && !ywNoMemWhy(e, A) && $s(e, gC.id, { content: gM, state: "", importance: 2, kind: "event", source: "chat" });

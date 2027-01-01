@@ -510,7 +510,7 @@ console.log('cloud-save ok');
 {
   let saved, retries=0, ls={key:'a'};
   const state=vm.createContext({
-    W:{__yuwenLocal:{ok:true,files:new Map(),flush(){},put(){}}},S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,dirty:true,lsSeen:'',
+    W:{__yuwenLocal:{ok:true,files:new Map(),flush(){},put(){}}},S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,lastFileEdit:1,dirty:true,lsSeen:'',
     K_REC:'receipt',lsGet:()=>JSON.stringify(saved),
     setRec:(rev,sig)=>{saved={rev,sig}},rec:()=>saved,lsExport:()=>ls,
     schedule:()=>retries++,set:()=>{},mkErr:code=>Error(code)
@@ -521,7 +521,7 @@ console.log('cloud-save ok');
   const snap={epoch:0,owner:'me',identity:'test',generation:1,lsObj:{key:'a'},sig:'s1'};
   state.acknowledge(snap,1);
   assert.equal(state.dirty,false);
-  state.edits=2;
+  state.lastFileEdit=++state.edits; // A file write after this snapshot.
   state.acknowledge(snap,2);
   assert.equal(state.dirty,true);
   ls={key:'b'};

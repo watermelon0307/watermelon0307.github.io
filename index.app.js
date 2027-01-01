@@ -7326,6 +7326,8 @@ class dCA {
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_role_silent ON characters(id) WHERE "+this.silentRoleSql);
     // Old wallets acquired kind during QCA above. Build only after that migration.
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_pay_request_by_char ON pay_drafts(char_id,at DESC) WHERE kind='request'");
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_pay_request_done ON pay_drafts(char_id,done_at) WHERE kind='request' AND done_at IS NOT NULL");
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_pay_request_open ON pay_drafts(char_id,expires_at) WHERE kind='request' AND status='ask'");
     // Leave old, unattributed feedback intact for the local notebook. Never guess
     // its source by matching text, particularly across forks or after a restore.
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_rules_ooc_room ON rules(character_id,ooc_room,created_at DESC) WHERE source='ooc' AND ooc_message IS NOT NULL");
@@ -28184,7 +28186,7 @@ ${globalThis.YWMemFile?.hint(e, ywMfDeps, t, d) || ""}` : "")).trim() || void 0 
     unresolved: mayRecall ? ywMindLoops(e,i.id) : "", thread: mayRecall ? ywMindThread(e,t.id) : null,
     fixes: mayRecall && !A.crisis ? ywMindFixNote(e,i.id,rows) : "", careHints: t.type === "group" || ywIso ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock, localTime: uNA(e, i.id), facts: c && !ywIso && t.type === "direct" ? QJ(e, i.id) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime(), ywEventBridge(e)) : "") + ywQuoteCtx(e, t, i, d, sources, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !ywIso && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !ywIso && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
-你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis && !contact ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "", { isolated: ywIso, quiet:t.settings?.quiet===true, room: t.id }) : "") + (privateTurn?.text || "") + S + (b?.length ? `
+你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis && !contact ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "", { isolated: ywIso, quiet:t.settings?.quiet===true, room: t.id, sealAt:t.settings?.sealAt },d) : "") + (privateTurn?.text || "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
   if (z && Y.react && J && (J.kind === "text" || J.kind === "voice") && !J.meta.reactions?.[i.id]) {
     const hA = mhA(J.content, O, e.rand);
@@ -28740,7 +28742,7 @@ const ywChDeps={
 // AI 付（yw-pay-ask.js：TA 請你付款、給 TA 的卡）要用到的主程式工具。沒載入那支檔案時一律當作沒有這個功能，聊天照舊。
 const ywPaDeps={
   id:Ze, msg:Et, balance:mi, minor:e=>ywMinorOn(e), sys:(e,id,text)=>ypSys(e,id,text,{icon:"tf"}),
-  charge:(e,v,i)=>dr(e,-v,"pay_ask",{title:i.title,cat:i.cat,char:i.char,memo:i.memo,src:"manual"}),
+  charge:(e,v,i)=>dr(e,-v,"pay_ask",{strictLedger:true,title:i.title,cat:i.cat,char:i.char,memo:i.memo,src:"manual"}),
   edit(e,id,fn){const m=e.db.get("SELECT content, meta FROM messages WHERE id = ?",id);if(!m)return;const meta=st(m.meta,{});meta.action=fn(meta.action??{});pa(e,id,m.content,meta);},
   char:(e,id)=>id?zA(e.db,id):null, chars:e=>e.db.all("SELECT id,name FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, kind = 'official', created_at LIMIT 60"),
   cardSettings(e,keys){
@@ -28900,7 +28902,7 @@ function ywMemoRoom(e, room) {
   const members=st(conv.members,null), cfg=st(conv.settings??"{}",null);
   if(!Array.isArray(members)||members.length!==1||typeof members[0]!=="string"||
     !cfg||typeof cfg!=="object"||Array.isArray(cfg))return {why:"room"};
-  if(cfg.quiet)return {why:cfg.noRecall?"isolated":"quiet"};
+  if(cfg.noRecall || cfg.quiet)return {why:cfg.noRecall?"isolated":"quiet"};
   if(cfg.mode==="novel")return {why:"fiction"};
   const cid=members[0], ch=zA(db,cid), pref=ywMP(e,cid), seal=Number(cfg.sealAt??0);
   if(!ch||!Number.isFinite(seal)||seal<0)return {why:"room"};
@@ -28935,9 +28937,13 @@ function ywSentByCid(e, convId, cid) {
 function ywNoMemWhy(e, convId) {
   const r = e.db.get("SELECT type, settings, members FROM conversations WHERE id = ?", convId);
   if (!r) return "";
-  const s = typeof r.settings == "string" ? r.settings : "";
-  if (s.includes('"quiet":true')) return "quiet";
-  if (r.type === "story" || s.includes('"mode":"novel"')) return "fiction";
+  // Restored and imported JSON can contain whitespace, and older
+  // isolated rooms do not always have a separate quiet flag.
+  let s;
+  try { s=typeof r.settings==="string" ? JSON.parse(r.settings||"{}") : r.settings; }
+  catch { return "quiet"; }
+  if (s?.quiet===true || s?.noRecall===true) return "quiet";
+  if (r.type==="story" || s?.mode==="novel") return "fiction";
   if (r.type === "direct" && r.members) {
     const id=st(r.members,[])?.[0];
     if (id && !ywMP(e,id).longTerm) return "memoryOff";
@@ -34252,6 +34258,38 @@ function ywOldOrderDone(e, A) {
   const a = st(s.meta, {});
   a.action && a.action.status !== "delivered" && pa(e, n, s.content, { ...a, action: { ...a.action, status: "delivered" } });
 }
+// A virtual purchase must not enumerate everyone else's conversations or
+// expose private profiles just to render one confirmation card.
+async function ywMallView(A,c) {
+  const view=c.req.query("view");
+  if (view!=="assistant" && view!=="agent-receipt") return c.json(xFA(A));
+  c.header("Cache-Control","private, no-store");
+  const current=ywRoleRequest(A,c.req.raw);
+  const conflict=()=>c.json({error:"使用身分或存檔已變更，請重新開啟商城。"},409);
+  if (!current()) return conflict();
+  if (view==="agent-receipt") {
+    const id=c.req.query("op");
+    if (!/^assist-[\w-]{1,57}$/.test(id||"")) return c.json({error:"請核對確認單編號。"},400);
+    const row=A.db.get("SELECT data FROM collection WHERE kind='gift_op' AND id=?",id);
+    const receipt=row && st(row.data,null)?.assisted;
+    if (!receipt || receipt.opId!==id) return c.json({error:"尚未找到這張確認單。"},404);
+    // A transaction in memory can still be waiting on IndexedDB.
+    try { await A.db.raw.flush(); }
+    catch { return c.json({error:"還沒存好，請檢查儲存空間。"},503); }
+    if (!current()) return conflict();
+    return c.json({assisted:receipt,balance:mi(A)});
+  }
+  const who=c.req.query("who"), room=c.req.query("room");
+  if (!who || who.length>512 || room?.length>512) return c.json({error:"請核對角色。"},400);
+  const actor=A.db.get("SELECT id,name,avatar FROM characters WHERE id=? AND kind<>'npc'",who);
+  if (!actor) return c.json({error:"找不到這位角色。"},404);
+  // If a request came from a particular branch, never fall back to a
+  // different conversation for the system message or its memory.
+  const direct=room ? A.db.get("SELECT id FROM conversations WHERE type='direct' AND id=? AND members=?",room,JSON.stringify([who]))
+    : ywMainRow(A.db,who);
+  const remember=!!direct && !ywNoMemWhy(A,direct.id);
+  return c.json({actor,conversationId:direct?.id||null,remember});
+}
 function xFA(e) {
   const A = e.data.tuning.living.mall.custom;
   return { categories: e.data.mall.categories, items: e.data.mall.items.map((t) => ({ id: t.id, name: t.name, category: t.category, price: t.price, desc: t.desc, ...t.big ? { big: true } : {}, ...t.homeSlot ? { homeSlot: t.homeSlot } : {} })), balance: mi(e), custom: { maxPrice: A.priceMax, nameMax: A.nameMax, descMax: A.descMax } };
@@ -35362,14 +35400,33 @@ function oGA(e, A = {}) {
     } finally {
       tZ(I, C, B, { crisis: false });
     }
-  }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query, opt) => jFA(I, C) + RvA(I, C) + YvA(I, C) + (opt?.isolated ? "" : oyA(I, C)) + (() => {
-    try {
-      const sensing = opt?.isolated ? "" : globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C, opt) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWClip?.note(I, ywClipDeps, C, query, opt) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query, opt) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
-    } catch {
-      return "";
-    }
-  })(), Vi.afterReply = async (...a10) => {
+  }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query, opt, history) => {
+    // Keep a failed optional app from suppressing another app's constraints.
+    // No message text, operator arguments or vendor errors go into the log.
+    const optional=read=>{
+      try { const value=read();return typeof value==="string" ? value : ""; }
+      catch { return ""; }
+    };
+    const isolated=opt?.isolated===true;
+    const shared=!isolated && C.data?.memoryPrefs?.longTerm!==false;
+    const scope=shared ? opt : {...opt,isolated:true};
+    const sensing=shared && optional(()=>globalThis.YWPercept?.note?.(C.id));
+    return optional(()=>jFA(I,C)) + optional(()=>RvA(I,C)) + optional(()=>YvA(I,C)) +
+      (shared ? optional(()=>oyA(I,C)) : "") + (sensing ? "\n"+sensing : "") +
+      optional(()=>globalThis.YWPhoneAgent?.note(C,scope)) +
+      (shared ? optional(()=>globalThis.WarmthTaMusic?.note?.(C)) + optional(()=>globalThis.YWSnoop?.note(C)) : "") +
+      (isolated ? "" : optional(()=>globalThis.YWShopAgent?.note?.(C,query,{
+        room:opt?.room, remember:shared, quiet:opt?.quiet, items:I.data.mall.items, balance:()=>mi(I),
+        previous:()=>history?.slice(-4,-1).filter(m=>m.sender==="user" || m.sender===C.id)
+          .map(m=>String(m.content||"").slice(-220)).join("\n")||""
+      }))) +
+      optional(()=>globalThis.YWClip?.note(I,ywClipDeps,C,query,scope)) +
+      optional(()=>globalThis.YWPayAsk?.note(I,ywPaDeps,C,scope)) +
+      optional(()=>globalThis.YWMcpAgent?.note?.(C,query,scope)) +
+      (shared ? optional(()=>ywWorkNote(I,C,query)) : "") +
+      (isolated ? "" : optional(()=>globalThis.YWMeituan?.note?.(C))) +
+      (shared ? optional(()=>globalThis.YWCharAlts?.note?.(C)) + optional(()=>ywStepsNote(C.id)) : "");
+  }, Vi.afterReply = async (...a10) => {
     const r10 = await JFA(...a10);
     if (a10[6]?.contact && !a10[6].contact.current()) return r10;
     try {
@@ -38236,266 +38293,60 @@ function ywWorldChanged(ctx,world,force=false) {
   try { ctx.bus?.publish({ type:"refresh",scope:"an:world" }); } catch {}
 }
 function ywAnApp(e) {
-  const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
-  const wrap = (fn) => async (c) => {
-    const N = globalThis.YWAngel;
-    if (!N) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
-    try {
-      const D = ywAnD(A), response = await fn(c, N, D);
-      if (response?.ok && D.current() && (
-        (c.req.method === "POST" && /^\/api\/an\/(event\/[^/]+\/(time|checkin|rsvp)|community\/[^/]+\/(join|edit|archive))$/.test(c.req.path)) ||
-        (c.req.method === "DELETE" && /^\/api\/an\/post\/[^/]+$/.test(c.req.path))
-      )) {
-        ywCalendarChanged(A);
-        // 變更社團、活動或刪文可能讓相遇失去依據。通知只含模組，沒有角色及活動資料。
-        ywContactsChanged(A);
-      } else if (response?.ok && D.current() && c.req.method==="POST" && c.req.path==="/api/an/block")
-        ywContactsChanged(A);
-      return response;
-    } catch (er) {
-      return console.error("[angel2]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
-    }
-  };
-  // Keep chat context, permissions, timelines and the social feed available
-  // even if an optional publishing/club module cannot be loaded.
-  const action = fn => wrap(async (c,N,D) => {
-    const signal=c.req.raw?.signal;
-    const raw=D.db.raw, file=ywFileEpoch;
-    const loaded=N.write || await N.prepareActions?.(signal);
-    if (signal?.aborted) return c.json({error:"已取消社群操作"},499);
-    if (A.db!==D.db || D.db.raw!==raw || file!==ywFileEpoch || gF || ywRestoreTransaction ||
-        !D.current() || globalThis.YWAngel!==N)
-      return c.json({error:"帳號或存檔已變更，請重新開啟社群"},409);
-    if (!loaded) return c.json({error:"社群功能載入失敗，請確認連線後再試"},503);
-    return fn(c,N,D);
+  const A=e.ctx, t=new wU();
+  const load=ywClassicLoader(new URL("./yw-social-routes.mjs", import.meta.url), module=>{
+    // Read these at use time, including after an asynchronous write.
+    const socialState={
+      get epoch(){ return ywFileEpoch; },
+      get restoring(){ return gF || ywRestoreTransaction; },
+      get writable(){ return JE && ywLoadOk; }
+    };
+    const socialBindings={socialState, ywAnD, ywCalendarChanged, ywContactsChanged, ywCrisisKind, ywCrisisRes, ywLifeCalendar, ywRoomEngine, ywV1Club, ywV1List, ywWorldChanged};
+    return ywBindServices(module,A,socialBindings,"get_home post_tick get_feed get_post_id post_post delete_post_id post_post_id_vis post_post_id_react post_post_id_comment get_account_id post_account_id_prof get_people post_follow post_block get_events get_communities get_community_id post_community_id_join post_community post_community_id_edit post_community_id_archive get_v1clubs post_v1clubs_id_import post_community_id_v1undo post_community_id_slots get_event_id post_event_id_time post_event_id_checkin post_event_id_rsvp get_notes post_notes_read get_favs get_space get_space_preview post_space post_space_import post_space_pin get_cfg post_cfg post_world_advance post_world_id_choice get_export");
   });
-  const out = (c, r) => r == null ? c.json({ error: "找不到，可能已經被刪除了" }, 404) : r.error ? c.json({ error: r.error }, r.status || 400) : c.json(r);
-  t.get("/api/an/home", wrap((c, N, D) => c.json(N.home(D, { tab: c.req.query("tab") || "", beforeId:c.req.query("beforeId"), before: Number(c.req.query("before")) || 0 }))));
-  t.post("/api/an/tick", wrap(async (c, N, D) => {
-    const b = await body(c);
-    // Existing opt-ins can schedule a live room on a social tick before
-    // anyone has visited the list. Register the planner before making a
-    // decision. Never trigger a tick merely because the module finished.
-    const result = await N.tick(D, {
-      signal:c.req.raw.signal, force:b.force===true, sync:b.sync===true, syncOnly:b.syncOnly===true,
-      prepareSlots(signal) {
-        if (!globalThis.YWAngelRoom && D.db.getSetting("an:live.cfg",null)?.auto?.on===true)
-          return ywRoomEngine(signal);
-      }
-    });
-    if (c.req.raw.signal?.aborted) return c.json({error:"已取消社群更新"},499);
-    if (!D.current() || globalThis.YWAngel!==N)
-      return c.json({error:"帳號或存檔已變更，請重新開啟社群"},409);
-    if (result.error) return out(c,result);
-    if (result.decisions && D.current())A.bus.publish({type:"refresh",scope:"an:events"});
-    if (result.world && D.current())ywWorldChanged(A,result.world);
-    return c.json(result);
-  }));
-  // 動態、個人頁（author）、社群討論（community）共用游標：before＋beforeId 原樣交給 yw-angel.js 的 cursorOf 驗證，不合格回 400
-  // as（配 author）：用別人的角度看（我的空間的訪客預覽「載入更早的」），規則是 yw-angel.js 的 allows／visFor
-  t.get("/api/an/feed", wrap((c, N, D) => out(c, N.feed(D, { tab: c.req.query("tab") || "", beforeId: c.req.query("beforeId") || "", before: c.req.query("before") || "", author: c.req.query("author") || "", community: c.req.query("community") || "", as: c.req.query("as") || "" }))));
-  t.get("/api/an/post/:id", wrap((c, N, D) => {
-    c.header("Cache-Control","private, no-store");
-    return out(c,N.post(D,c.req.param("id"),{
-      thread:c.req.query("thread"),cursor:c.req.query("cursor"),reply:c.req.query("reply")
-    }));
-  }));
-  // These explicit user actions may be followed immediately by a reload.
-  // Do not announce success before the IndexedDB transaction completes.
-  // The composer and reply drafts keep their operation IDs for retry.
-  const commitActivity = async (c, D, write, render, kind="活動") => {
-    const epoch=ywFileEpoch, raw=D.db.raw;
-    const valid=()=>D.current() && D.db===A.db && raw===D.db.raw &&
-      epoch===ywFileEpoch && !gF && !ywRestoreTransaction;
-    const stale=()=>c.json({error:"存檔或使用身分已變更，請重新開啟"+kind+"確認。"},409);
-    if(!valid())return stale();
-    if(c.req.raw?.signal?.aborted)return c.json({error:"已取消社群操作"},499);
-    if(!JE || !ywLoadOk || raw?.opening || !raw?.key || typeof raw.flush!=="function" || raw.inTx)
-      return c.json({error:"這部裝置目前無法儲存，請先確認網站資料與儲存空間。"},503);
-    const result=D.db.tx(write);
-    if(result && !result.error){
-      try { await raw.flush(); }
-      catch {
-        if(!valid())return stale();
-        return c.json({error:kind+"還沒存好。請先別離開，確認儲存空間後用原內容再試一次。"},507);
-      }
-      if(!valid())return stale();
-    }
-    return render(c,result);
-  };
-  t.post("/api/an/post", action(async (c, N, D) => {
-    const input=await body(c);
-    const render=(c,r)=>{
-      if (r?.event && !r.error && D.current()) ywCalendarChanged(A);
-      return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
-    };
-    return commitActivity(c,D,()=>N.write(D,input),render,input?.event?"活動":"貼文");
-  }));
-  t.delete("/api/an/post/:id", action((c, N, D) => commitActivity(c,D,()=>N.remove(D,c.req.param("id")),out,"刪文變更")));
-  // 改你自己一則貼文的可見範圍（公開／熟人／只有自己）：別人的 403、活動和超過原文的引用 400（yw-angel.js 的 setVis）
-  t.post("/api/an/post/:id/vis", action(async (c, N, D) => {
-    const b = await body(c);
-    return commitActivity(c,D,()=>N.setVis(D,c.req.param("id"),String(b.vis || "")),out,"可見範圍");
-  }));
-  t.post("/api/an/post/:id/react", action(async (c, N, D) => {
-    const b = await body(c);
-    return out(c, D.db.tx(() => N.react(D, c.req.param("id"), b.kind, b.on !== false)));
-  }));
-  t.post("/api/an/post/:id/comment", action(async (c, N, D) => {
-    const b=await body(c);
-    return commitActivity(c,D,()=>N.comment(D,c.req.param("id"),b),(c,r)=>{
-      if (r.error) return out(c,r);
-      const k=ywCrisisKind(b.text);
-      return c.json(k ? { ...r, crisis:k, help:ywCrisisRes(k) } : r);
-    },"留言");
-  }));
-  t.get("/api/an/account/:id", wrap((c, N, D) => out(c, N.account(D, c.req.param("id")))));
-  // 角色主頁（N7）：你的角色的封面和精選（設定 an:prof，yw-angel.js 的 setProf）。不是你的角色 403、rev 不對 409、精選超過 3 則或不是 TA 的貼文 400（附 field）
-  t.post("/api/an/account/:id/prof", action(async (c, N, D) => {
-    const b = await body(c), r = D.db.tx(() => N.setProf(D, c.req.param("id"), b));
-    return r == null ? out(c, r) : r.error ? c.json({ error: r.error, field: r.field || "", rev: r.rev }, r.status || 400) : c.json(r);
-  }));
-  t.get("/api/an/people", action((c, N, D) => c.json({ people: N.people(D) })));
-  t.post("/api/an/follow", action(async (c, N, D) => {
-    const b = await body(c);
-    return commitActivity(c,D,()=>N.follow(D,String(b.target || ""),b.on !== false),out,"追蹤設定");
-  }));
-  t.post("/api/an/block", action(async (c, N, D) => {
-    const b = await body(c);
-    return commitActivity(c,D,()=>N.block(D,String(b.target || ""),String(b.kind || "")),out,"封鎖與靜音設定");
-  }));
-  t.get("/api/an/events", action((c, N, D) => c.json({ events: N.events(D) })));
-  t.get("/api/an/communities", wrap((c, N, D) => c.json({ communities: N.communities(D) })));
-  t.get("/api/an/community/:id", action((c, N, D) => out(c, N.community(D, c.req.param("id"), { before: c.req.query("before") || "", beforeId: c.req.query("beforeId") || "" }))));
-  t.post("/api/an/community/:id/join", action(async (c, N, D) => {
-    const b = await body(c);
-    return out(c, N.join(D, c.req.param("id"), b.on !== false));
-  }));
-  // 你建立的社團（K1，yw-angel.js 的 createClub／editClub／archiveClub）：建立、編輯名稱主題介紹和邀請的角色、封存（不刪）／恢復。
-  // 只收你自己的社團（依資料整理的興趣小組 403）；錯誤附 field，畫面把游標放回那一格；寫入都包在交易裡。
-  const clubOut = (c, r) => r == null ? out(c, r) : r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
-  t.post("/api/an/community", wrap(async (c, N, D) => {
-    const b = await body(c);
-    return clubOut(c, D.db.tx(() => N.createClub(D, b)));
-  }));
-  t.post("/api/an/community/:id/edit", action(async (c, N, D) => {
-    const b = await body(c);
-    return clubOut(c, D.db.tx(() => N.editClub(D, c.req.param("id"), b)));
-  }));
-  t.post("/api/an/community/:id/archive", action(async (c, N, D) => {
-    const b = await body(c);
-    return clubOut(c, D.db.tx(() => N.archiveClub(D, c.req.param("id"), b.on !== false)));
-  }));
-  // 舊版社團搬到新版（K4b，yw-angel.js 的 importV1／undoV1／v1Map；資料怎麼放見那裡）：舊版的 angel_clubs、angel_club_msgs 只讀（ywV1Club），不改不刪。
-  // 清單（你加入或建立的舊版社團、搬到哪裡、舊版後來又多了幾則）、搬（按了才搬；再搬只補新的）、從新版社團頁移除帶入的紀錄（舊版不動）。
-  t.get("/api/an/v1clubs", wrap((c, N, D) => (N.migrate(D.db), c.json(ywV1List(A, N.v1Map(D.db))))));
-  t.post("/api/an/v1clubs/:id/import", action((c, N, D) => {
-    const src = ywV1Club(A, c.req.param("id"));
-    return src ? clubOut(c, D.db.tx(() => N.importV1(D, src))) : c.json({ error: "找不到這個舊版社團" }, 404);
-  }));
-  t.post("/api/an/community/:id/v1undo", action((c, N, D) => clubOut(c, D.db.tx(() => N.undoV1(D, c.req.param("id"))))));
-  // 社團活動（K2，yw-angel.js 的 event／reschedule／rsvp）：讀一個活動（表態、改期版本）、改時間（帶你看到的 ver：落後的 409、同一個時間重送回 duplicate）、
-  // 你的表態（yes／maybe／no）。發起活動走 POST /api/an/post（event＋community＋startsAt）。錯誤附 field 和現在的 ver，寫入都包在交易裡。
-  const evOut = (c, r) => r == null ? c.json({ error: "找不到這個活動，可能已經取消了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "", ver: r.ver ?? null }, r.status || 400) : c.json(r);
-  t.post("/api/an/community/:id/slots", action(async (c, N, D) => {
-    const input=await c.req.json().catch(()=>null);
-    const personal=input?.personal===true;
-    if(!personal)return out(c,N.clubSlots(D,c.req.param("id"),input));
-
-    // Only this foreground request can opt into the calendar. Never
-    // place a calendar reader on the shared actor/simulation bridge.
-    const epoch=ywFileEpoch, signal=c.req.raw.signal;
-    const available=()=>D.current() && !document.hidden && !signal.aborted && epoch===ywFileEpoch &&
-      !gF && !ywRestoreTransaction && typeof globalThis.YWTaskList?.meetingMinutes==="function";
-    const stopped=()=>c.json({error:"目前無法完整比對餘溫行事曆，請重新查詢。"},409);
-    if(!available())return stopped();
-    let availability;
-    try { ({availability}=await import('./os/agenda-availability.mjs')); }
-    catch { return stopped(); }
-    if(!available()||typeof availability!=="function")return stopped();
-    const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-    // Five-minute private capability. Only the candidate starts and
-    // duration enter, and only clash and all-day flags leave this scope.
-    const check=(starts,minutes,except)=>{
-      if(!available()||!zone||zone!==Intl.DateTimeFormat().resolvedOptions().timeZone)return null;
-      const rows=availability(q=>ywLifeCalendar(A,{...q,busyOnly:true}),starts,minutes,except?"event:"+except:null);
-      return available()?rows.map(row=>({busy:row.overlap>0,allDay:row.day>0})):null;
-    };
-    return out(c,N.clubSlots(D,c.req.param("id"),input,check));
-  }));
-  t.get("/api/an/event/:id", action((c, N, D) => evOut(c, N.event(D, c.req.param("id")))));
-  t.post("/api/an/event/:id/time", action(async (c, N, D) => {
-    const b = await body(c);
-    return commitActivity(c,D,()=>N.reschedule(D,c.req.param("id"),b),evOut);
-  }));
-  t.post("/api/an/event/:id/checkin", action(async (c, N, D) => {
-    const b=await body(c);
-    return commitActivity(c,D,()=>N.checkIn(D,c.req.param("id"),b),evOut);
-  }));
-  t.post("/api/an/event/:id/rsvp", action(async (c, N, D) => {
-    const b = await body(c);
-    return commitActivity(c,D,()=>N.rsvp(D,c.req.param("id"),b),evOut);
-  }));
-  t.get("/api/an/notes", action((c, N, D) => c.json({ notes: N.notes(D) })));
-  t.post("/api/an/notes/read", action((c, N, D) => c.json(N.readNotes(D))));
-  t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
-  // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
-  // 還沒打開過 ANGEL.NET 就沒有「我」這個帳號：先整理一次，「我的 › 個人主頁」才讀得到
-  t.get("/api/an/space", wrap((c, N, D) => {
-    const part = c.req.query("view");
-    let view = N.spaceView(D, part);
-    if (!view) {
-      D.db.tx(() => N.sync(D));
-      view = N.spaceView(D, part);
-    }
-    return out(c, view);
-  }));
-  // 訪客預覽（唯讀）：?as=public｜friends｜帳號 id。和角色按讚、留言、聊天時帶的近況同一套可見規則（yw-angel.js 的 spacePreview）
-  t.get("/api/an/space/preview", action((c, N, D) => out(c, N.spacePreview(D, { as: c.req.query("as") || "" }))));
-  t.post("/api/an/space", action(async (c, N, D) => {
-    const b = await body(c), r = D.db.tx(() => N.setSpace(D, b));
-    return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
-  }));
-  // 從舊版 ANGEL.NET 帶入：只有你按了才寫，這裡已經有簡介或帳號名稱時回 409
-  t.post("/api/an/space/import", action(async (c, N, D) => {
-    const b = await body(c);
-    return out(c, D.db.tx(() => N.importLegacy(D, b)));
-  }));
-  // 置頂／取消置頂一則你自己的貼文（最多 3 則，滿了回 409；只能是你的動態或引用）。整份置頂清單、區塊順序走上面的 POST /api/an/space（帶 rev）
-  t.post("/api/an/space/pin", action(async (c, N, D) => {
-    const b = await body(c), r = D.db.tx(() => N.pinPost(D, { post: b.post, on: b.on !== false, rev: typeof b.rev === "number" ? b.rev : undefined }));
-    return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
-  }));
-  t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
-  t.post("/api/an/cfg", wrap(async (c, N, D) => {
-    const p=await body(c);
-    if(!D.current())return c.json({error:"請重新開啟目前帳號的設定"},409);
-    N.migrate(D.db);
-    const settings=N.setCfg(D.db,p,D.now());
-    if (p && (Object.hasOwn(p,"world") || Object.hasOwn(p,"worldActors") || (settings.world && Object.hasOwn(p,"freq")))) {
-      let step;
-      // 開關已落地。若暫時沒有空間寫入新篇章，下次前景排程可以重試，不復原已撤回的同意。
-      try { if(settings.world && N.advanceWorld)step=D.db.tx(()=>N.advanceWorld(D)); }
-      catch(err) { console.warn("[world] update deferred",err?.name); }
-      if(D.current())ywWorldChanged(A,step,true);
-    } else if(p && ["freq","participate","quiet"].some(key=>Object.hasOwn(p,key)) && D.current())ywContactsChanged(A);
-    return c.json(settings);
-  }));
-  t.post("/api/an/world/advance", wrap((c,N,D)=>{
-    if(!D.current() || !N.advanceWorld)return c.json({error:"請重新整理事件"},409);
-    N.migrate(D.db);
-    const step=D.db.tx(()=>N.advanceWorld(D));
-    if(D.current())ywWorldChanged(A,step);
-    return c.json(step);
-  }));
-  t.post("/api/an/world/:id/choice",wrap(async(c,N,D)=>{
-    const p=await body(c);
-    if(!D.current() || !N.chooseWorld)return c.json({error:"請重新整理事件"},409);
-    const result=D.db.tx(()=>N.chooseWorld(D,c.req.param("id"),p));
-    if(result && !result.error && !result.duplicate && D.current())ywWorldChanged(A,{joined:true},true);
-    return out(c,result);
-  }));
-  t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));
+  const socialHandler=ywDeferredRoute(A,"ANGEL.NET",load);
+  t.get("/api/an/home", socialHandler("get_home"));
+  t.post("/api/an/tick", socialHandler("post_tick"));
+  t.get("/api/an/feed", socialHandler("get_feed"));
+  t.get("/api/an/post/:id", socialHandler("get_post_id"));
+  t.post("/api/an/post", socialHandler("post_post"));
+  t.delete("/api/an/post/:id", socialHandler("delete_post_id"));
+  t.post("/api/an/post/:id/vis", socialHandler("post_post_id_vis"));
+  t.post("/api/an/post/:id/react", socialHandler("post_post_id_react"));
+  t.post("/api/an/post/:id/comment", socialHandler("post_post_id_comment"));
+  t.get("/api/an/account/:id", socialHandler("get_account_id"));
+  t.post("/api/an/account/:id/prof", socialHandler("post_account_id_prof"));
+  t.get("/api/an/people", socialHandler("get_people"));
+  t.post("/api/an/follow", socialHandler("post_follow"));
+  t.post("/api/an/block", socialHandler("post_block"));
+  t.get("/api/an/events", socialHandler("get_events"));
+  t.get("/api/an/communities", socialHandler("get_communities"));
+  t.get("/api/an/community/:id", socialHandler("get_community_id"));
+  t.post("/api/an/community/:id/join", socialHandler("post_community_id_join"));
+  t.post("/api/an/community", socialHandler("post_community"));
+  t.post("/api/an/community/:id/edit", socialHandler("post_community_id_edit"));
+  t.post("/api/an/community/:id/archive", socialHandler("post_community_id_archive"));
+  t.get("/api/an/v1clubs", socialHandler("get_v1clubs"));
+  t.post("/api/an/v1clubs/:id/import", socialHandler("post_v1clubs_id_import"));
+  t.post("/api/an/community/:id/v1undo", socialHandler("post_community_id_v1undo"));
+  t.post("/api/an/community/:id/slots", socialHandler("post_community_id_slots"));
+  t.get("/api/an/event/:id", socialHandler("get_event_id"));
+  t.post("/api/an/event/:id/time", socialHandler("post_event_id_time"));
+  t.post("/api/an/event/:id/checkin", socialHandler("post_event_id_checkin"));
+  t.post("/api/an/event/:id/rsvp", socialHandler("post_event_id_rsvp"));
+  t.get("/api/an/notes", socialHandler("get_notes"));
+  t.post("/api/an/notes/read", socialHandler("post_notes_read"));
+  t.get("/api/an/favs", socialHandler("get_favs"));
+  t.get("/api/an/space", socialHandler("get_space"));
+  t.get("/api/an/space/preview", socialHandler("get_space_preview"));
+  t.post("/api/an/space", socialHandler("post_space"));
+  t.post("/api/an/space/import", socialHandler("post_space_import"));
+  t.post("/api/an/space/pin", socialHandler("post_space_pin"));
+  t.get("/api/an/cfg", socialHandler("get_cfg"));
+  t.post("/api/an/cfg", socialHandler("post_cfg"));
+  t.post("/api/an/world/advance", socialHandler("post_world_advance"));
+  t.post("/api/an/world/:id/choice", socialHandler("post_world_id_choice"));
+  t.get("/api/an/export", socialHandler("get_export"));
   return t;
 }
 /* ANGEL.NET 2 房間（直播、電台、深夜故事、讀書會、聊天室共用）：/api/an/rooms…
@@ -38576,231 +38427,71 @@ function ywRoomEngine(signal) {
   });
 }
 function ywAnRoomApp(e) {
-  const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
-  const wrap = (fn) => async (c) => {
-    const signal=c.req.raw?.signal;
-    let R=globalThis.YWAngelRoom;
-    if (!R && globalThis.YWAngel) {
-      const db=A.db, epoch=Go(A), owner=ywSessionOwner();
-      R=await ywRoomEngine(signal);
-      if (db!==A.db || epoch!==Go(A) || owner!==ywSessionOwner() || !ywBurstCurrent(A))
-        return c.json({ error: "帳號或存檔已變更，請重新開啟房間" }, 409);
-    }
-    if (signal?.aborted) return c.json({ error: "已取消載入房間" }, 499);
-    if (!globalThis.YWAngel || !R) return c.json({ error: "無法載入 ANGEL.NET 房間，請確認網路後再試" }, 503);
-    try {
-      const D = ywAnD(A), response = await fn(c, R, D);
-      if (c.req.method === "POST" && response?.ok && /^\/api\/an\/(bookclub|books\/[^/]+\/(plan|progress))$/.test(c.req.path) && D.current()) ywCalendarChanged(A);
-      return response;
-    } catch (er) {
-      return console.error("[angel-room]", er), c.json({ error: "ANGEL.NET 的房間暫時出了點問題，等一下再試" }, 500);
-    }
-  };
-  const out = (c, r) => r == null ? c.json({ error: "找不到這個房間，可能已經關掉或刪除了" }, 404) : r.error ? c.json({ error: r.error }, r.status || 400) : c.json(r);
-  const pub = (id) => { try { A.bus?.publish({ type: "refresh", scope: "an-room", id }); } catch { /* 略過 */ } };
-  const q = (c, k) => c.req.query(k) || "";
-  t.get("/api/an/rooms", wrap((c, R, D) => out(c, R.list(D, { kind: q(c, "kind"), state: q(c, "state"), before: q(c, "before"), beforeId: q(c, "beforeId"), limit: Number(q(c, "limit")) || 0 }))));
-  t.post("/api/an/rooms", wrap(async (c, R, D) => {
-    const b = await body(c), r = D.db.tx(() => R.create(D, { kind: b.kind, title: b.title, host: b.host, community: b.community, topic: b.topic }));
-    return r.error || pub(r.id), out(c, r);
-  }));
-  t.get("/api/an/rooms/:id", wrap((c, R, D) => out(c, R.get(D, c.req.param("id"), { before: q(c, "before"), beforeId: q(c, "beforeId"), after: q(c, "after"), afterId: q(c, "afterId"), limit: Number(q(c, "limit")) || 0 }))));
-  t.post("/api/an/rooms/:id/join", wrap((c, R, D) => out(c, D.db.tx(() => R.join(D, c.req.param("id"), "me")))));
-  t.post("/api/an/rooms/:id/leave", wrap((c, R, D) => out(c, D.db.tx(() => R.leave(D, c.req.param("id"), "me")))));
-  // 畫面送來的發言一律是你（author 'me'、gen 'user'）；角色的發言只能由之後的生成功能在後端交給 R.say
-  t.post("/api/an/rooms/:id/msgs", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.say(D, id, { text: b.text, operationId: b.operationId }));
-    if (!r || r.error) return out(c, r);
-    return pub(id), c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
-  }));
-  t.post("/api/an/rooms/:id/mute", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.mute(D, id, String(b.target || ""), b.on !== false));
-    return r && !r.error && pub(id), out(c, r);
-  }));
-  t.post("/api/an/rooms/:id/report", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return out(c, D.db.tx(() => R.report(D, c.req.param("id"), String(b.msg || ""), b.reason, b.on !== false)));
-  }));
-  t.get("/api/an/rooms/:id/reports", wrap((c, R, D) => out(c, R.reports(D, c.req.param("id")))));
-  t.post("/api/an/rooms/:id/close", wrap((c, R, D) => {
-    const id = c.req.param("id"), r = D.db.tx(() => R.close(D, id));
-    return r && !r.error && pub(id), out(c, r);
-  }));
-  t.delete("/api/an/rooms/:id", wrap((c, R, D) => {
-    const id = c.req.param("id"), r = D.db.tx(() => R.remove(D, id));
-    return r && !r.error && pub(id), out(c, r);
-  }));
-  // 直播的內容（yw-angel-room.js 的 liveStep／liveStatus）：後端不會自己跑，畫面來叫才往下。
-  //   GET  /api/an/rooms/:id/live：這一場、今天用了幾次、用哪個模型（route，同 /api/ai/design）、自動段落什麼時候能再叫、現在為什麼不說話（不呼叫模型）
-  //   POST /api/an/rooms/:id/live { by:'auto'|'reply', msg?, visible, typing?, force? }：auto 只在畫面看得見（visible:true）時叫；reply 在你說了話之後叫。
-  //   GET／POST /api/an/live/cfg { dayCap, auto:{on,cap}, stage:{voice,avatar} }：直播每天最多用幾次模型（0＝不寫直播內容）；RL3 的依作息開播與舞台（都預設關）。
-  const live = (D) => (D.llmFor = (id) => ywAnLiveLlm(A, id), D);
-  const reviewedBand = D=>{
-    D.scoreFor=id=>ywAnLiveLlm(A,id,true);
-    return D;
-  };
-  t.get("/api/an/live/cfg", wrap((c, R, D) => c.json(R.liveCfg(D))));
-  t.post("/api/an/live/cfg", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return out(c, D.db.tx(() => R.setLiveCfg(D, { dayCap: b.dayCap, auto: b.auto, stage: b.stage })));   // RL3：角色依作息自己開播（預設關）、舞台的聲音和形象
-  }));
-  t.get("/api/an/rooms/:id/live", wrap((c, R, D) => out(c, R.liveStatus(live(D), c.req.param("id")))));
-  t.post("/api/an/rooms/:id/live", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id");
-    const r = await R.liveStep(live(D), id, { by: b.by === "reply" ? "reply" : "auto", msg: typeof b.msg === "string" ? b.msg : "", visible: b.visible === true, typing: b.typing === true, force: b.force === true, signal: c.req.raw.signal });
-    return r && !r.error && r.made && pub(id), out(c, r);
-  }));
-  // 電台（F1，yw-angel-room.js 的 fm*）：節目只在你按「播一集」時寫（一次一個模型呼叫，主持人自己的模型，計費 YWAngel.BILL_K）；後端不會自己開播。
-  //   GET  /api/an/rooms/:id/fm ?before&beforeId&deleted=1：節目單、歌單、今天用了幾次、現在能不能播一集（不呼叫模型）
-  //   POST /api/an/rooms/:id/fm { ask?, force? }：播一集；POST /api/an/rooms/:id/fm/picks { song:{ ncm, title, artist }, on }：電台的歌單（只收網易雲的歌）
-  //   DELETE /api/an/fm/shows/:sid（軟刪除）、POST /api/an/fm/shows/:sid/restore（復原）、POST /api/an/fm/shows/:sid/played；GET／POST /api/an/fm/cfg { dayCap }
-  const fm = (D) => (live(D), D.songsFor = (id) => ywAnFmSongs(A, id), D);
-  const outShow = (c, r) => r == null ? c.json({ error: "找不到這一集，可能電台已經刪除了" }, 404) : out(c, r);
-  t.get("/api/an/fm/cfg", wrap((c, R, D) => c.json(R.fmCfg(D))));
-  t.post("/api/an/fm/cfg", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return out(c, D.db.tx(() => R.setFmCfg(D, { dayCap: b.dayCap })));
-  }));
-  t.get("/api/an/rooms/:id/fm", wrap((c, R, D) => out(c, R.fmStatus(fm(D), c.req.param("id"), { before: q(c, "before"), beforeId: q(c, "beforeId"), deleted: q(c, "deleted"), limit: Number(q(c, "limit")) || 0 }))));
-  // Personal FM library. Same local identity and SQLite transaction as the shows.
-  t.get("/api/an/fm/story/:edition", wrap((c,R,D) => out(c, R.fmNarratedMarks(D,undefined,c.req.param("edition")))));
-  t.post("/api/an/fm/story/:edition", wrap(async (c,R,D) => {
-    const value=await body(c), edition=c.req.param("edition");
-    return out(c,D.db.tx(()=>R.fmNarratedMarks(D,value??null,edition)));
-  }));
-  t.post("/api/an/fm/shelf", wrap(async (c,R,D) => out(c, R.fmShelf(D, await body(c)))));
-  t.get("/api/an/fm/album", wrap((c,R,D) => out(c, R.fmAlbum(D))));
-  t.post("/api/an/fm/album", wrap(async (c,R,D) => {
-    const value = await body(c);
-    return out(c, D.db.tx(() => R.fmAlbum(D, value)));
-  }));
-  t.get("/api/an/rooms/:id/fm/studio", wrap((c, R, D) => out(c, R.fmStudio(D, c.req.param("id")))));
-  t.post("/api/an/rooms/:id/fm/studio", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id");
-    const result = D.db.tx(() => R.fmStudio(D, id, b));
-    if (result?.episode && !result.repeated && D.current()) pub(id);
-    return out(c, result);
-  }));
-  t.get("/api/an/rooms/:id/fm/library", wrap((c, R, D) => out(c, R.fmLibrary(D, c.req.param("id")))));
-  t.post("/api/an/rooms/:id/fm/library", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return out(c, D.db.tx(() => R.fmLibrary(D, c.req.param("id"), b)));
-  }));
-  t.post("/api/an/rooms/:id/fm/lineup", wrap(async (c, R, D) =>
-    out(c, R.fmLineup(D,c.req.param("id"),await body(c)))));
-  t.get("/api/an/rooms/:id/fm/recording/:sid", wrap((c, R, D) => outShow(c, R.fmRecording(D, c.req.param("id"), c.req.param("sid")))));
-  t.get("/api/an/rooms/:id/fm/episode/:sid", wrap((c, R, D) => outShow(c, R.fmEpisode(D, c.req.param("id"), c.req.param("sid")))));
-  t.post("/api/an/rooms/:id/fm/search", wrap(async (c, R, D) => out(c, R.fmSearch(D, c.req.param("id"), await body(c)))));
-  t.post("/api/an/rooms/:id/fm", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id");
-    const r = await R.fmAir(fm(D), id, { ask: typeof b.ask === "string" ? b.ask.slice(0, 200) : "", force: b.force === true, signal: c.req.raw.signal });
-    if (r && !r.error && r.crisis) r.help = ywCrisisRes(r.crisis);
-    return r && !r.error && r.made && pub(id), out(c, r);
-  }));
-  // Only the shared LLM service is needed here. The special never requests
-  // the private listening catalogue used by the ordinary radio format.
-  // Only a confirmed relay turn can invoke one character's model.
-  t.get("/api/an/rooms/:id/fm/relay",wrap(async (c,R,D)=>
-    out(c,await R.fmRelay(reviewedBand(D),c.req.param("id"),undefined,c.req.raw.signal))));
-  t.post("/api/an/rooms/:id/fm/relay",wrap(async (c,R,D)=>{
-    const id=c.req.param("id"),b=await body(c);
-    const result=await R.fmRelay(reviewedBand(D),id,b??null,c.req.raw.signal);
-    if(result?.made&&!result.repeated&&D.current())pub(id);
-    if(result?.crisis)result.help=ywCrisisRes(result.crisis);
-    return out(c,result);
-  }));
-  t.get("/api/an/rooms/:id/fm/special", wrap(async (c,R,D) =>
-    out(c,await R.fmSpecial(live(D),c.req.param("id")))));
-  t.post("/api/an/rooms/:id/fm/special", wrap(async (c,R,D) => {
-    const id=c.req.param("id"), p=await body(c);
-    const result=await R.fmSpecial(live(D),id,p,c.req.raw.signal);
-    if(result?.crisis)result.help=ywCrisisRes(result.crisis);
-    if(result?.made&&D.current())pub(id);
-    return out(c,result);
-  }));
-  t.post("/api/an/rooms/:id/fm/picks", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.fmPick(D, id, { song: b.song, on: b.on !== false }));
-    return r && !r.error && pub(id), out(c, r);
-  }));
-  t.delete("/api/an/fm/shows/:sid", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), true)))));
-  t.post("/api/an/fm/shows/:sid/restore", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), false)))));
-  t.post("/api/an/fm/shows/:sid/played", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmPlayed(D, c.req.param("sid"))))));
-  // 深夜故事（F2，yw-angel-room.js 的 fmStory）：POST /api/an/rooms/:id/fm/story { theme?, len:'s'|'m'|'l', force? }：主持人用自己的模型寫一個睡前故事，
-  //   存成這個電台的一集（basis.kind 'story'）；一次一個模型呼叫，和電台共用每天上限、計費 YWAngel.BILL_K。你離開（請求取消）就不存。
-  t.post("/api/an/rooms/:id/fm/story", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id");
-    const r = await R.fmStory(fm(D), id, { theme: typeof b.theme === "string" ? b.theme.slice(0, 200) : "", len: typeof b.len === "string" ? b.len : "", force: b.force === true, signal: c.req.raw.signal });
-    if (r && !r.error && r.crisis) r.help = ywCrisisRes(r.crisis);
-    return r && !r.error && r.made && pub(id), out(c, r);
-  }));
-  // 音樂房（F3，yw-angel-room.js 的 band*）：在電台裡和 2～4 位你的角色一起聽歌單裡的網易雲歌曲。只有畫面看得見、歌真的在放時才往下，
-  //   一次一位角色、用 TA 自己的模型說一句（計費 YWAngel.BILL_K）；結束時每位角色各寫一筆一起聽的紀錄（ywListenLogDo，和 /api/listen/log 同一個）。
-  //   GET  /api/an/rooms/:id/band：這一段、你可以選的角色、歌單、今天用了幾次（不呼叫模型、不寫資料）｜POST …/band { cast }：開始一起聽
-  //   POST …/band/step { song:{ncm}, pos, dur, visible, only?, force? }｜POST …/band/end { song?, pos? }｜GET／POST /api/an/band/cfg { dayCap }
-  const band = (D) => (fm(D), D.listenLog = (cid, E) => { const d = zA(A.db, cid); return d ? ywListenLogDo(A, d, E) : { ok: false }; }, reviewedBand(D));
-  t.get("/api/an/band/cfg", wrap((c, R, D) => c.json(R.bandCfg(D))));
-  t.post("/api/an/band/cfg", wrap(async (c, R, D) => { const b = await body(c); return out(c, D.db.tx(() => R.setBandCfg(D, { dayCap: b.dayCap }))); }));
-  t.get("/api/an/rooms/:id/band", wrap((c, R, D) => out(c, R.bandStatus(band(D), c.req.param("id")))));
-  t.get("/api/an/rooms/:id/band/partners",wrap((c,R,D)=>
-    out(c,R.bandPartners(reviewedBand(D),c.req.param("id")))));
-  t.post("/api/an/rooms/:id/band/partners",wrap(async (c,R,D)=>{
-    const id=c.req.param("id"),p=await body(c);
-    return out(c,D.db.tx(()=>R.bandPartners(reviewedBand(D),id,p??null)));
-  }));
-  t.post("/api/an/rooms/:id/band/original",wrap(async (c,R,D)=>{
-    const id=c.req.param("id"),p=await body(c);
-    const result=D.db.tx(()=>R.bandOriginal(reviewedBand(live(D)),id,p));
-    if(result?.started&&D.current())pub(id);
-    return out(c,result);
-  }));
-  t.post("/api/an/rooms/:id/band", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.bandStart(band(D), id, { cast: b.cast }));
-    return r && !r.error && pub(id), out(c, r);
-  }));
-  t.post("/api/an/rooms/:id/band/step", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id");
-    const r = await R.bandStep(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm,score:b.song.score } : null, ref:b.ref, permit:b.permit, pos: b.pos, dur: b.dur, visible: b.visible === true, only: b.only === "heard" ? "heard" : "", force: b.force === true, signal: c.req.raw.signal });
-    return r && !r.error && r.made && pub(id), out(c, r);
-  }));
-  t.post("/api/an/rooms/:id/band/end", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.bandEnd(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm,score:b.song.score } : null, ref:b.ref, pos: b.pos }));
-    return r && !r.error && pub(id), out(c, r);
-  }));
-  // 讀書會（K3，yw-angel-room.js 的「讀書會」一段）：書只來自你在一起看書（os/Read.html）按「帶到讀書會」帶過來的那一本；沒有匯入的書不能建立讀書會。
-  //   GET  /api/an/books?community=：你的書（不含全文）｜POST /api/an/books { title, author?, text, ref }：從一起看書帶過來（同一份文字回 duplicate）
-  //   GET  /api/an/books/:id?text=1：書、章節（未開始／討論中／已討論、討論則數）、排程、你的進度；text=1 才帶全文（一起看書打開伺服器那一份時用）
-  //   POST /api/an/bookclub { book, name, about?, members, start, every, operationId? }：建立讀書會（K1 的社團＋排程）
-  //   POST /api/an/books/:id/plan { start, every }｜/progress { pos } 或 { done, on }｜/room { no }：打開那一章的討論室（kind 'book'）
-  //   GET／POST /api/an/rooms/:id/book { by:'ask'|'reply', msg?, force? }：成員的心得（只有你按了或說了話才呼叫模型；計費 YWAngel.BILL_K，用量標籤 angel_book）
-  const bookOut = (c, r) => r == null ? c.json({ error: "找不到這本書，可能已經不在了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
-  t.get("/api/an/books", wrap((c, R, D) => c.json(R.books(D, { community: q(c, "community") }))));
-  t.post("/api/an/books", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return bookOut(c, D.db.tx(() => R.importBook(D, { title: b.title, author: b.author, text: b.text, ref: b.ref })));
-  }));
-  t.get("/api/an/books/:id", wrap((c, R, D) => bookOut(c, R.book(D, c.req.param("id"), q(c, "text") === "1"))));
-  t.post("/api/an/bookclub", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return bookOut(c, D.db.tx(() => R.createBookClub(D, { book: b.book, name: b.name, about: b.about, members: b.members, start: b.start, every: b.every, operationId: b.operationId })));
-  }));
-  t.post("/api/an/books/:id/plan", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return bookOut(c, D.db.tx(() => R.setPlan(D, c.req.param("id"), { start: b.start, every: b.every })));
-  }));
-  t.post("/api/an/books/:id/progress", wrap(async (c, R, D) => {
-    const b = await body(c);
-    return bookOut(c, D.db.tx(() => R.setProgress(D, c.req.param("id"), { pos: b.pos, done: b.done, on: b.on })));
-  }));
-  t.post("/api/an/books/:id/room", wrap(async (c, R, D) => {
-    const b = await body(c), r = D.db.tx(() => R.openChapter(D, c.req.param("id"), Number(b.no)));
-    return r && !r.error && pub(r.id), bookOut(c, r);
-  }));
-  t.get("/api/an/rooms/:id/book", wrap((c, R, D) => out(c, R.bookStatus(live(D), c.req.param("id")))));
-  t.post("/api/an/rooms/:id/book", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id");
-    const r = await R.bookStep(live(D), id, { by: b.by === "reply" ? "reply" : "ask", msg: typeof b.msg === "string" ? b.msg : "", force: b.force === true, signal: c.req.raw.signal });
-    return r && !r.error && r.made && pub(id), out(c, r);
-  }));
+  const A=e.ctx, t=new wU();
+  const load=ywClassicLoader(new URL("./yw-room-routes.mjs", import.meta.url), module=>{
+    const roomBindings={Go, ywAnD, ywAnFmSongs, ywAnLiveLlm, ywBurstCurrent, ywCalendarChanged, ywCrisisRes, ywListenLogDo, ywRoomEngine, ywSessionOwner, zA};
+    return ywBindServices(module,A,roomBindings,"get_rooms post_rooms get_rooms_id post_rooms_id_join post_rooms_id_leave post_rooms_id_msgs post_rooms_id_mute post_rooms_id_report get_rooms_id_reports post_rooms_id_close delete_rooms_id get_live_cfg post_live_cfg get_rooms_id_live post_rooms_id_live get_fm_cfg post_fm_cfg get_rooms_id_fm get_fm_story_edition post_fm_story_edition post_fm_shelf get_fm_album post_fm_album get_rooms_id_fm_studio post_rooms_id_fm_studio get_rooms_id_fm_library post_rooms_id_fm_library post_rooms_id_fm_lineup get_rooms_id_fm_recording_sid get_rooms_id_fm_episode_sid post_rooms_id_fm_search post_rooms_id_fm get_rooms_id_fm_relay post_rooms_id_fm_relay get_rooms_id_fm_special post_rooms_id_fm_special post_rooms_id_fm_picks delete_fm_shows_sid post_fm_shows_sid_restore post_fm_shows_sid_played post_rooms_id_fm_story get_band_cfg post_band_cfg get_rooms_id_band get_rooms_id_band_partners post_rooms_id_band_partners post_rooms_id_band_original post_rooms_id_band post_rooms_id_band_step post_rooms_id_band_end get_books post_books get_books_id post_bookclub post_books_id_plan post_books_id_progress post_books_id_room get_rooms_id_book post_rooms_id_book");
+  });
+  const roomHandler=ywDeferredRoute(A,"ANGEL.NET 房間",load);
+  t.get("/api/an/rooms", roomHandler("get_rooms"));
+  t.post("/api/an/rooms", roomHandler("post_rooms"));
+  t.get("/api/an/rooms/:id", roomHandler("get_rooms_id"));
+  t.post("/api/an/rooms/:id/join", roomHandler("post_rooms_id_join"));
+  t.post("/api/an/rooms/:id/leave", roomHandler("post_rooms_id_leave"));
+  t.post("/api/an/rooms/:id/msgs", roomHandler("post_rooms_id_msgs"));
+  t.post("/api/an/rooms/:id/mute", roomHandler("post_rooms_id_mute"));
+  t.post("/api/an/rooms/:id/report", roomHandler("post_rooms_id_report"));
+  t.get("/api/an/rooms/:id/reports", roomHandler("get_rooms_id_reports"));
+  t.post("/api/an/rooms/:id/close", roomHandler("post_rooms_id_close"));
+  t.delete("/api/an/rooms/:id", roomHandler("delete_rooms_id"));
+  t.get("/api/an/live/cfg", roomHandler("get_live_cfg"));
+  t.post("/api/an/live/cfg", roomHandler("post_live_cfg"));
+  t.get("/api/an/rooms/:id/live", roomHandler("get_rooms_id_live"));
+  t.post("/api/an/rooms/:id/live", roomHandler("post_rooms_id_live"));
+  t.get("/api/an/fm/cfg", roomHandler("get_fm_cfg"));
+  t.post("/api/an/fm/cfg", roomHandler("post_fm_cfg"));
+  t.get("/api/an/rooms/:id/fm", roomHandler("get_rooms_id_fm"));
+  t.get("/api/an/fm/story/:edition", roomHandler("get_fm_story_edition"));
+  t.post("/api/an/fm/story/:edition", roomHandler("post_fm_story_edition"));
+  t.post("/api/an/fm/shelf", roomHandler("post_fm_shelf"));
+  t.get("/api/an/fm/album", roomHandler("get_fm_album"));
+  t.post("/api/an/fm/album", roomHandler("post_fm_album"));
+  t.get("/api/an/rooms/:id/fm/studio", roomHandler("get_rooms_id_fm_studio"));
+  t.post("/api/an/rooms/:id/fm/studio", roomHandler("post_rooms_id_fm_studio"));
+  t.get("/api/an/rooms/:id/fm/library", roomHandler("get_rooms_id_fm_library"));
+  t.post("/api/an/rooms/:id/fm/library", roomHandler("post_rooms_id_fm_library"));
+  t.post("/api/an/rooms/:id/fm/lineup", roomHandler("post_rooms_id_fm_lineup"));
+  t.get("/api/an/rooms/:id/fm/recording/:sid", roomHandler("get_rooms_id_fm_recording_sid"));
+  t.get("/api/an/rooms/:id/fm/episode/:sid", roomHandler("get_rooms_id_fm_episode_sid"));
+  t.post("/api/an/rooms/:id/fm/search", roomHandler("post_rooms_id_fm_search"));
+  t.post("/api/an/rooms/:id/fm", roomHandler("post_rooms_id_fm"));
+  t.get("/api/an/rooms/:id/fm/relay", roomHandler("get_rooms_id_fm_relay"));
+  t.post("/api/an/rooms/:id/fm/relay", roomHandler("post_rooms_id_fm_relay"));
+  t.get("/api/an/rooms/:id/fm/special", roomHandler("get_rooms_id_fm_special"));
+  t.post("/api/an/rooms/:id/fm/special", roomHandler("post_rooms_id_fm_special"));
+  t.post("/api/an/rooms/:id/fm/picks", roomHandler("post_rooms_id_fm_picks"));
+  t.delete("/api/an/fm/shows/:sid", roomHandler("delete_fm_shows_sid"));
+  t.post("/api/an/fm/shows/:sid/restore", roomHandler("post_fm_shows_sid_restore"));
+  t.post("/api/an/fm/shows/:sid/played", roomHandler("post_fm_shows_sid_played"));
+  t.post("/api/an/rooms/:id/fm/story", roomHandler("post_rooms_id_fm_story"));
+  t.get("/api/an/band/cfg", roomHandler("get_band_cfg"));
+  t.post("/api/an/band/cfg", roomHandler("post_band_cfg"));
+  t.get("/api/an/rooms/:id/band", roomHandler("get_rooms_id_band"));
+  t.get("/api/an/rooms/:id/band/partners", roomHandler("get_rooms_id_band_partners"));
+  t.post("/api/an/rooms/:id/band/partners", roomHandler("post_rooms_id_band_partners"));
+  t.post("/api/an/rooms/:id/band/original", roomHandler("post_rooms_id_band_original"));
+  t.post("/api/an/rooms/:id/band", roomHandler("post_rooms_id_band"));
+  t.post("/api/an/rooms/:id/band/step", roomHandler("post_rooms_id_band_step"));
+  t.post("/api/an/rooms/:id/band/end", roomHandler("post_rooms_id_band_end"));
+  t.get("/api/an/books", roomHandler("get_books"));
+  t.post("/api/an/books", roomHandler("post_books"));
+  t.get("/api/an/books/:id", roomHandler("get_books_id"));
+  t.post("/api/an/bookclub", roomHandler("post_bookclub"));
+  t.post("/api/an/books/:id/plan", roomHandler("post_books_id_plan"));
+  t.post("/api/an/books/:id/progress", roomHandler("post_books_id_progress"));
+  t.post("/api/an/books/:id/room", roomHandler("post_books_id_room"));
+  t.get("/api/an/rooms/:id/book", roomHandler("get_rooms_id_book"));
+  t.post("/api/an/rooms/:id/book", roomHandler("post_rooms_id_book"));
   return t;
 }
 /* ===================== ANGEL.NET 2 結束 ===================== */
@@ -40627,7 +40318,7 @@ function ywChatWallet(A,full) {
 // 行事曆、日記與生活小工具在打開時才載入。桌面的日程彙整與到期提醒沿用本機服務。
 function ywDailyServices(A,r) {
   const load=ywClassicLoader(new URL("./yw-life-routes.mjs", import.meta.url), module=>{
-    const dailyBindings={D7, DY, DnA, En, Et, IiA, J1, K1, Rt, US, Wi, Y1, YW_LIVE_CAT, YW_LIVE_GIFTS, YW_OP_KEEP, Ye, ZS, Ze, Zf, _SA, bY, bnA, d7, dr, hr, htA, iM, ki, mi, ot, ou, r, rm, ru, sc, sp, st, y7, ynA, ypBrief, ypTxOut, ywCalendarChanged, ywCancelTodoResponses, ywCplData, ywCplLive, ywCplSave, ywCplToday, ywCycleHints, ywCycleShare, ywDayClean, ywDayDate, ywDayNext, ywDayTitle, ywDaysChar, ywDaysCouple, ywDaysKey, ywDaysMax, ywDaysOwn, ywDaysRaw, ywFlowSource, ywLifeCalendar, ywLifeShare, ywLifeShareKey, ywLifeShareKinds, ywPlanContacts, ywRelOf, ywRoleIdentity, ywRoleRequest, ywValidPlan, zA};
+    const dailyBindings={D7, DY, DnA, En, Et, HSA, IiA, J1, K1, Rt, US, Wi, Y1, YW_LIVE_CAT, YW_LIVE_GIFTS, YW_OP_KEEP, Ye, ZS, Ze, Zf, _SA, bY, bnA, d7, dr, hr, htA, iM, ki, mi, ot, ou, r, rm, ru, sc, sp, st, y7, ynA, ypBrief, ypTxOut, ywCalendarChanged, ywCancelTodoResponses, ywCplData, ywCplLive, ywCplSave, ywCplToday, ywCycleHints, ywCycleShare, ywDayClean, ywDayDate, ywDayNext, ywDayTitle, ywDaysChar, ywDaysCouple, ywDaysKey, ywDaysMax, ywDaysOwn, ywDaysRaw, ywFlowSource, ywLifeCalendar, ywLifeShare, ywLifeShareKey, ywLifeShareKinds, ywPlanContacts, ywRelOf, ywRoleIdentity, ywRoleRequest, ywValidPlan, zA};
     return ywBindServices(module,A,dailyBindings,"get_life_today post_life_daily_draw post_life_daily_complete get_life_journal put_life_journal_date get_life_link_plans get_life_plans get_life_calendar get_life_days post_life_days put_life_days_key delete_life_days_key get_life_share put_life_share post_life_plans delete_life_plans_id post_life_plans_id_done get_life_period get_life_cycle_preview post_life_period delete_life_period_id post_life_trackers get_life_wallet get_pay_ledger get_pay_receipt post_life_wallet_transfer get_life_plant post_life_plant_water post_life_vocab_quiz post_life_wardrobe_pick put_life_wardrobe_id post_life_mall_buy get_life_gift_live post_life_gift_live get_life_inventory");
   });
   return ywDeferredRoute(A,"生活工具",load);
@@ -40671,7 +40362,7 @@ function zUA(e) {
   const serviceHandler=ywClassicServices(e.ctx);
   const phoneHandler=ywPhoneHandlers(e.ctx);
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
-  const ywPaRoute=c=>globalThis.YWPayAsk?globalThis.YWPayAsk.handle(e.ctx,c,ywPaDeps):c.json({error:"付款單的功能沒有載入，重新打開餘溫再試。沒有扣款"},503);
+  const ywPaRoute=c=>globalThis.YWPayAsk?globalThis.YWPayAsk.handle(e.ctx,c,ywPaDeps,ywRoleRequest(e.ctx,c.req.raw)):c.json({error:"付款單的功能沒有載入，重新打開餘溫再試。沒有扣款"},503);
   const ywChRoute=c=>globalThis.YWChapters?globalThis.YWChapters.handle(e.ctx,c,ywChDeps):c.json({error:"章節功能沒有載入，重新打開餘溫再試"},503);
   const ywClipRoute=c=>globalThis.YWClip?globalThis.YWClip.handle(e.ctx,c,ywClipDeps):c.json({error:"拍影片的功能沒有載入，重新打開餘溫再試"},503);
   const ywMfRoute=c=>globalThis.YWMemFile?globalThis.YWMemFile.handle(e.ctx,c,ywMfDeps):c.json({error:"記憶檔案沒有載入，重新打開餘溫再試"},503);
@@ -42184,6 +41875,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   i.get("/api/ai/design", editorHandler("get_ai_design")), i.post("/api/ai/design", editorHandler("post_ai_design")), /* 內容分級：夢境、病嬌模式、聊天話題、關係頁、代購開始前問一次。只用 App 既有的判斷（ywToneOk、ywMinorOn），不另開後門。
      上面的 /api/ai/design 帶 len（minimal／daily／detailed／immersive／story／novel；夢境 os/dream.js 每句也帶）＝照聊天長度計價：用餘溫官方時算一則一對一聊天（warmth.k＝chat），虹幣照那個長度收，字數上限也照那個長度給 */
   i.get("/api/theater/gate", (c) => {
+    if (c.req.query("view")==="minor") return c.json({minor:ywMinorOn(A)});
     const ywU = ot(A.db), ywMn = ywMinorOn(A), ywIds = String(c.req.query("ids") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
     return c.json({ minor: ywMn, adult: ywU.adult === true, user: { name: String(ywU.nickname || ywU.name || "").slice(0, 20), gender: String(ywU.gender || "").slice(0, 10), about: String(ywU.about || "").slice(0, 200) }, chars: ywIds.map((id) => { const ch = zA(A.db, id); return ch ? { id: ch.id, romance: !ywMn && ywToneOk(A, ch), kin: !!ywKinOn(ch) } : null; }).filter(Boolean) });
   }), i.post("/api/user/generate", async (c) => {
@@ -42219,7 +41911,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       if (d instanceof hr) return c.json({ error: d.message }, d.status);
       throw d;
     }
-  }), i.get("/api/life/mall", (c) => c.json(xFA(A))), i.post("/api/life/mall/buy", dailyHandler("post_life_mall_buy")), i.get("/api/life/gift-live", dailyHandler("get_life_gift_live")), i.post("/api/life/gift-live", dailyHandler("post_life_gift_live")), i.get("/api/life/inventory", dailyHandler("get_life_inventory")), i.get("/api/characters/:id/stickers", roleHandler("get_role_stickers")), i.post("/api/characters/:id/stickers", roleHandler("post_role_stickers")), /* 表情包分類（os/stk-plus.js 的分頁）：整個表情包庫、建立／改名／封面／排序／刪除分類、搬表情包、整包給某個角色 */
+  }), i.get("/api/life/mall", (c) => ywMallView(A,c)), i.post("/api/life/mall/buy", dailyHandler("post_life_mall_buy")), i.get("/api/life/gift-live", dailyHandler("get_life_gift_live")), i.post("/api/life/gift-live", dailyHandler("post_life_gift_live")), i.get("/api/life/inventory", dailyHandler("get_life_inventory")), i.get("/api/characters/:id/stickers", roleHandler("get_role_stickers")), i.post("/api/characters/:id/stickers", roleHandler("post_role_stickers")), /* 表情包分類（os/stk-plus.js 的分頁）：整個表情包庫、建立／改名／封面／排序／刪除分類、搬表情包、整包給某個角色 */
   i.get("/api/sticker-lib", ywStickerLibrary(A,stickerHandler("get_sticker_lib"))),
   i.post("/api/sticker-cats", stickerHandler("post_sticker_cats")),
   i.post("/api/sticker-cats/order", stickerHandler("post_sticker_cats_order")),

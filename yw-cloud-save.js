@@ -863,20 +863,21 @@
   // A local commit can outlive its page and its debounce timer. A matching
   // remote version proves only what we last downloaded or uploaded, not
   // that this tab has compared the current device files with that version.
-  let compared=null, edits=0;
+  let compared=null, edits=0, lastFileEdit=0;
   function alreadyCompared(){
     return compared && compared.epoch===sessionEpoch && compared.owner===S.uid &&
       compared.identity===scope() && compared.receipt===lsGet(K_REC);
   }
-  function changed(ms) {
+  function changed(ms, file=false) {
     edits++;
+    if (file) lastFileEdit=edits;
     const notify = !dirty && isOn() && S.state === 'idle';
     dirty = true;
     if (notify) set('idle');
     schedule(ms);
   }
   W.__yuwenDirty = function (p) {
-    if (!p || !String(p).includes('/tts/')) changed(8000);
+    if (!p || !String(p).includes('/tts/')) changed(8000,true);
   };
   // 其他分頁和同源 App 的設定修改也算。排除同步自身的紀錄，避免再次觸發。
   W.addEventListener('storage', function (event) {
@@ -906,7 +907,11 @@
       snap.receipt = lsGet(K_REC);
     }
     lsSeen = settingsSignature(lsExport());
-    dirty = snap.generation !== edits || lsSeen !== settingsSignature(snap.lsObj);
+    // Storage events from the home frame can arrive after lsExport has
+    // already captured their values. Keep edits monotonic for restore and
+    // conflict guards. Only the receipt can compare portable settings by
+    // content. A newer file write always needs another snapshot.
+    dirty = lastFileEdit > snap.generation || lsSeen !== settingsSignature(snap.lsObj);
     // Retain only the confirmed receipt, never the file map or settings.
     compared={epoch:snap.epoch,owner:snap.owner,identity:snap.identity,receipt:snap.receipt};
     if (dirty) schedule(4000);

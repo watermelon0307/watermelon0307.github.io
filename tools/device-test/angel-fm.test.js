@@ -9,6 +9,7 @@ const path = require('path');
 const vm = require('vm');
 
 module.exports = async function (t) {
+  const roomRoutes = require('./angel-routes')(t.root, 'room');
   let Sqlite = null;
   try { Sqlite = require('node:sqlite'); } catch (e) { Sqlite = null; }
   if (!Sqlite || !Sqlite.DatabaseSync) { t.section('ANGEL FM（這版 Node 沒有 node:sqlite，略過）'); t.ok(true, '略過'); return; }
@@ -398,8 +399,8 @@ module.exports = async function (t) {
     const b = app.indexOf('function ywAnRoomApp('), end = app.indexOf('/* ===================== ANGEL.NET 2 結束');
     const blk = app.slice(b, end);
     for (const r of ['t.get("/api/an/fm/cfg"', 't.post("/api/an/fm/cfg"', 't.get("/api/an/rooms/:id/fm"', 't.post("/api/an/rooms/:id/fm"', 't.post("/api/an/rooms/:id/fm/picks"', 't.delete("/api/an/fm/shows/:sid"', 't.post("/api/an/fm/shows/:sid/restore"', 't.post("/api/an/fm/shows/:sid/played"']) t.ok(blk.includes(r), '路由 ' + r);
-    t.ok(/const fm = \(D\) => \(live\(D\), D\.songsFor = \(id\) => ywAnFmSongs\(A, id\), D\)/.test(blk), '電台用和直播同一條模型的路（ywAnLiveLlm），候選歌由 ywAnFmSongs 給');
-    t.ok(blk.includes('signal: c.req.raw.signal') && /R\.fmAir\(fm\(D\), id, \{ ask: /.test(blk), '你離開時請求取消會傳下去');
+    t.ok(/const fm = \(D\) => \(live\(D\), D\.songsFor = \(id\) => ywAnFmSongs\(A, id\), D\)/.test(roomRoutes.source), '電台用和直播同一條模型的路（ywAnLiveLlm），候選歌由 ywAnFmSongs 給');
+    t.ok(roomRoutes.post('rooms/:id/fm').includes('signal: c.req.raw.signal') && /R\.fmAir\(fm\(D\), id, \{ ask: /.test(roomRoutes.post('rooms/:id/fm')), '你離開時請求取消會傳下去');
     const fs0 = app.slice(app.indexOf('function ywAnFmSongs('), b);
     t.ok(fs0.length > 200 && /d\.src === "ai"/.test(fs0) && /listenHist/.test(fs0) && !/\.llm\b|Rt\(|INSERT|UPDATE/.test(fs0), 'ywAnFmSongs 只讀：一起聽聽過的、TA 手機裡模型真的寫成的歌單；不叫模型、不建聊天室、不寫資料');
     t.ok(/SyA\.angel_fm = "ANGEL FM 電台"/.test(app), '用量頁有「ANGEL FM 電台」的名稱');
@@ -504,7 +505,7 @@ module.exports = async function (t) {
   {
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
     const blk = app.slice(app.indexOf('function ywAnRoomApp('), app.indexOf('/* ===================== ANGEL.NET 2 結束'));
-    t.ok(blk.includes('t.post("/api/an/rooms/:id/fm/story"') && /R\.fmStory\(fm\(D\), id, \{ theme: /.test(blk) && /fmStory[\s\S]{0,400}signal: c\.req\.raw\.signal/.test(blk), '路由 POST /api/an/rooms/:id/fm/story：同電台的模型路、請求取消傳下去');
+    t.ok(blk.includes('t.post("/api/an/rooms/:id/fm/story"') && /R\.fmStory\(fm\(D\), id, \{ theme: /.test(roomRoutes.post('rooms/:id/fm/story')) && /fmStory[\s\S]{0,400}signal: c\.req\.raw\.signal/.test(roomRoutes.post('rooms/:id/fm/story')), '路由 POST /api/an/rooms/:id/fm/story：同電台的模型路、請求取消傳下去');
     const story = roomSrc.slice(roomSrc.indexOf('// 深夜故事（F2）'), roomSrc.indexOf('讀書會（K3）：書目') > 0 ? roomSrc.indexOf('讀書會（K3）：書目') : undefined);   // 讀書會（K3）接在後面，切到它為止
     t.ok(story.length > 2000 && !/Math\.random|templates|say\(D, /.test(story) && !/[他她]/.test((story.match(/'[^'\n]*'/g) || []).join('')), '故事這一段：沒有範本、沒有亂數、文字沒有他／她');
     t.ok(!/\.age\b|年齡|未成年/.test(story.replace(/年齡為條件的門檻/g, '')), '沒有新增任何以角色年齡為條件的門檻');
@@ -859,8 +860,8 @@ module.exports = async function (t) {
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
     const blk = app.slice(app.indexOf('function ywAnRoomApp('), app.indexOf('/* ===================== ANGEL.NET 2 結束'));
     for (const r of ['t.get("/api/an/band/cfg"', 't.post("/api/an/band/cfg"', 't.get("/api/an/rooms/:id/band"', 't.post("/api/an/rooms/:id/band"', 't.post("/api/an/rooms/:id/band/step"', 't.post("/api/an/rooms/:id/band/end"']) t.ok(blk.includes(r), '路由 ' + r);
-    t.ok(/const band = \(D\) => \(fm\(D\), D\.listenLog = /.test(blk) && /ywListenLogDo\(A, d, E\)/.test(blk), '音樂房用電台同一條模型的路（每位角色 D.llmFor），結束時走 ywListenLogDo');
-    const sr = blk.slice(blk.indexOf('t.post("/api/an/rooms/:id/band/step"'), blk.indexOf('t.post("/api/an/rooms/:id/band/end"'));
+    t.ok(/const band = \(D\) => \(fm\(D\), D\.listenLog = /.test(roomRoutes.source) && /ywListenLogDo\(A, d, E\)/.test(roomRoutes.source), '音樂房用電台同一條模型的路（每位角色 D.llmFor），結束時走 ywListenLogDo');
+    const sr = roomRoutes.post('rooms/:id/band/step');
     t.ok(/R\.bandStep\(band\(D\), id, \{/.test(sr) && /signal: c\.req\.raw\.signal/.test(sr), '你離開時請求取消會傳下去');
     const lr = app.slice(app.indexOf('i.post("/api/listen/log"'), app.indexOf('i.post("/api/characters/:id/block-write"'));
     t.ok(/return c\.json\(ywListenLogDo\(A, d, E\)\)/.test(lr) && lr.length < 600, '/api/listen/log 改成呼叫 ywListenLogDo（同一套寫法，一起聽照舊）');

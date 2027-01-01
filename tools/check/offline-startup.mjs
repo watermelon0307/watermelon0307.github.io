@@ -18,6 +18,7 @@ const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","y
 const playback='yw-voice-out.js';
 const sound=['yw-voice-api.js','yw-stt.js','yw-audio.js'];
 const inbox=['os/wx.js','os/wx.css','os/wx-manage.js','os/friends.js'];
+const checkout="os/shop-agent.js";
 const panel=['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'];
 const identitySheet='yowen-id.css';
 const identityClient='yowen-supabase.js';
@@ -26,7 +27,7 @@ const stale=mode==='stale';
 const changed=stale?[outdated,panel[0]]:[];
 export const unavailable=stale?panel[0]:null;
 export function oldVersion(path,bytes){
-  return (changed.includes(path) || stale && path===identitySheet || mode==='voice' && (path===playback||path===sound[0]||path==='yw-stt.js'||path==='yw-audio.js') ||
+  return (changed.includes(path) || stale && (path===identitySheet || path===checkout) || mode==='voice' && (path===playback||path===sound[0]||path==='yw-stt.js'||path==='yw-audio.js') ||
     mode==='inbox' && ['os/stk-plus.js','os/douyin-together.js','os/emoji.js','os/emoji-art.js'].includes(path) ||
     mode==='inbox' && inbox.includes(path) && path.endsWith('.js'))?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
 }
@@ -145,8 +146,15 @@ export async function prepare(page,open,old,files){
       }
     }
     return out;
-  },{old,paths:[identitySheet,identityClient,playback,...sound,...inbox,...city,pet,...viewers]});
+  },{old,paths:[identitySheet,identityClient,playback,...sound,...inbox,...city,pet,...viewers,...cached,checkout]});
   for(const path of [identityClient,playback,...sound,...inbox])assert.match(previous[path],/^[0-9a-f]{64}$/);
+  // A previously opened role card can receive one changed extension.
+  // Use the hashes of the actual old responses, not a fixed transfer list.
+  const replacePanel=cached.filter(path=>previous[path]!==files.hashes[path]);
+  for(const path of cached)assert.match(previous[path],/^[0-9a-f]{64}$/,path);
+  if(stale && cached.includes(unavailable))assert.ok(replacePanel.includes(unavailable));
+  assert.match(previous[checkout],/^[0-9a-f]{64}$/);
+  const replaceCheckout=previous[checkout]!==files.hashes[checkout];
   const replaceIdentity=previous[identitySheet]!==files.hashes[identitySheet];
   if(stale)assert.ok(replaceIdentity);
   // Compare with the bytes the old login screen actually cached.
@@ -169,7 +177,7 @@ export async function prepare(page,open,old,files){
     assert.ok(replaceSound.includes('yw-audio.js'));
   }
   if(mode==='inbox')assert.equal(replaceInbox.filter(path=>path.endsWith('.js')).length,3);
-  return {mode,cached,files:known.length,replaceIdentity,replaceClient,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
+  return {mode,cached,replacePanel,replaceCheckout,files:known.length,replaceIdentity,replaceClient,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
 }
 export function requests(log,files,before){
   // If the full topic library was used, yw-hans.js is a required request
@@ -178,7 +186,8 @@ export function requests(log,files,before){
   if(!files.roomVisited)assert.ok(!log.some(r=>r.name===probe),'unvisited room started a GPU download');
   assert.ok(!log.some(r=>files.unusedPanel.includes(r.name)),'unopened panel downloaded');
   const hits=log.filter(r=>files.paths.includes(r.name));
-  const wanted=panel.filter(path=>!before.cached.includes(path)||path===unavailable);
+  const wanted=panel.filter(path=>!before.cached.includes(path)||before.replacePanel.includes(path));
+  if(before.replaceCheckout)wanted.push(checkout);
   if(topics)wanted.push('yw-hans.js');
   if(before.replaceIdentity)wanted.push(identitySheet);
   if(before.replaceClient)wanted.push(identityClient);
@@ -200,7 +209,7 @@ export function requests(log,files,before){
       assert.match(files.hashes[hit.name],/^[a-f0-9]{64}$/,hit.name);
       assert.equal(hit.revalidated,'"'+files.hashes[hit.name]+'"',hit.name);
     }
-    else if(hit.name===identitySheet || hit.name===identityClient || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200,hit.name);
+    else if(hit.name===checkout || hit.name===identitySheet || hit.name===identityClient || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200,hit.name);
     else assert.ok([200,304].includes(hit.status));
   }
   return hits;
@@ -248,6 +257,7 @@ export async function verify(chat,files,audit,online=false){
   assert.equal(await chat.evaluate(()=>typeof window.top.YWSTT?.dictate),'function');
   const report=await audit(files.paths.map(path=>'/'+path));
   assert.equal(report.hashes['/'+identityClient],files.hashes[identityClient]);
+  assert.equal(report.hashes['/'+checkout],files.hashes[checkout]);
   assert.deepEqual(report.skipped,[]);
   assert.deepEqual(report.absent.slice().sort(),[...changed,...files.added].map(path=>'/'+path).sort());
   assert.equal(Object.keys(report.hashes).length,files.paths.length-changed.length-files.added.length);

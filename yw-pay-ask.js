@@ -77,7 +77,7 @@
   function row(e, id) { return e.db.get("SELECT * FROM pay_drafts WHERE id = ? AND kind = 'request'", String(id == null ? '' : id)); }
   function mark(e, D, r, status) {
     if (!r.msg_id) return;
-    try { D.edit(e, r.msg_id, function (a) { return Object.assign({}, a, { status: status }); }); } catch (x) { /* 訊息可能已經刪掉，付款單照樣算數 */ }
+    try { D.edit(e, r.msg_id, function (a) { return a?.type==='payreq' && a.askId===r.id ? Object.assign({},a,{status:status}) : a; }); } catch (x) { /* 訊息可能已經刪掉，付款單照樣算數 */ }
   }
   /** 過期的付款單收起來。沒有扣款，也不叫 TA 出來講話 */
   function sweep(e, D) {
@@ -102,7 +102,7 @@
     if (!(v >= 1)) return bad('金額要大於 0');
     if (v > LIMIT_MAX) return bad('金額太大了');
     sweep(e, D);
-    var same = e.db.get("SELECT * FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND status = 'ask' AND title = ?", ch.id, title);
+    var same = e.db.get("SELECT * FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND status = 'ask' AND title = ? AND expires_at > ?", ch.id, title, now);
     if (same) return { ok: true, again: true, id: same.id };
     if (e.db.get("SELECT id FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND status = 'no' AND title = ? AND done_at > ?", ch.id, title, now - NOMORE)) return bad('這件事對方最近說過不付了，別再提');
     var max = perDay();
@@ -135,16 +135,47 @@
   function fromText(e, D, conv, ch, text) { var o = parse(text); return o ? ask(e, D, conv, ch, o) : null; }
 
   /** 給 TA 看的說明（每輪一小段）。不能用的時候只留一句，或什麼都不說 */
+  // The spending cap covers the whole card. Its titles, however, may
+  // only come from live, visible source actions in this conversation.
+  function visible(e, ch, o, open, now) {
+    const seal=Number(o?.sealAt??0);
+    if(!o?.room || !Number.isSafeInteger(seal) || seal<0)return [];
+    const state=open ? "d.status='ask' AND d.expires_at>?" :
+      "d.status IN ('paid','no','self') AND d.done_at>?";
+    const order=open ? 'd.at' : 'd.done_at';
+    return e.db.all(`SELECT d.title,d.amount,d.status FROM pay_drafts d CROSS JOIN messages m
+      WHERE d.kind='request' AND d.char_id=? AND ${state}
+        AND m.id=d.msg_id AND m.kind='action' AND m.sender=d.char_id AND m.conversation_id=?
+        AND m.deleted_at IS NULL AND m.created_at>?
+        AND (m.turn_id IS NULL OR EXISTS(SELECT 1 FROM turns t
+          WHERE t.id=m.turn_id AND t.conversation_id=m.conversation_id AND t.active_variant=m.variant))
+        AND CASE WHEN json_valid(m.meta) THEN
+          json_extract(m.meta,'$.action.type')='payreq' AND json_extract(m.meta,'$.action.askId')=d.id
+          AND coalesce(json_extract(m.meta,'$.hidden'),0)=0 AND coalesce(json_extract(m.meta,'$.error'),0)=0
+          AND coalesce(json_extract(m.meta,'$.rejected'),0)=0 AND coalesce(json_extract(m.meta,'$.recalled'),0)=0
+          AND coalesce(json_extract(m.meta,'$.noMem'),0)=0 END
+      ORDER BY ${order} DESC,d.rowid DESC LIMIT 3`,ch.id,open?now:now-2*864e5,o.room,seal);
+  }
   function note(e, D, ch, o) {
-    var c = cfg(e, ch.id);
-    if (D.minor(e) || !c.on || c.frozen) return '';
-    var max = perDay(), n = Math.max(0, max - today(e, ch.id)), left = Math.max(0, c.limit - used(e, ch.id, c) - waiting(e, ch.id));
-    var open = e.db.all("SELECT title, amount FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND status = 'ask' AND expires_at > ? ORDER BY at DESC LIMIT 3", ch.id, e.now().getTime());
-    var done = e.db.all("SELECT title, amount, status FROM pay_drafts WHERE kind = 'request' AND char_id = ? AND status IN ('paid','no','self') AND done_at > ? ORDER BY done_at DESC LIMIT 3", ch.id, e.now().getTime() - 2 * 864e5);
+    if (o?.isolated || D.minor(e)) return '';
+    var c=cfg(e,ch.id);
+    if (!c.on || c.frozen) return '';
+    const now=e.now().getTime();
+    // A single SQLite round trip for all three totals. Each subquery
+    // uses its own date range instead of scanning the character archive.
+    const totals=e.db.get(`SELECT
+      (SELECT COUNT(*) FROM pay_drafts WHERE kind='request' AND char_id=? AND at>=?) AS today,
+      (SELECT coalesce(sum(amount),0) FROM pay_drafts
+        WHERE kind='request' AND char_id=? AND status='paid' AND done_at>=?) AS paid,
+      (SELECT coalesce(sum(amount),0) FROM pay_drafts
+        WHERE kind='request' AND char_id=? AND status='ask' AND src='' AND expires_at>?) AS waiting`,
+      ch.id,since(e,'day'),ch.id,since(e,c.period),ch.id,now);
+    const n=Math.max(0,perDay()-today(e,ch.id,totals.today));
+    const left=Math.max(0,c.limit-Math.round(totals.paid)-Math.round(totals.waiting));
+    const open=visible(e,ch,o,true,now),done=visible(e,ch,o,false,now);
     var say = function (r) { return '「' + line(r.title, 24) + '」' + Math.round(+r.amount) + ' 元'; };
     var t = '';
-    if (n > 0 && left > 0) t = '【請對方付】一起吃飯、訂位，或你真的想要某樣東西時，可以請對方付（wallet_request_pay 工具；沒有工具就在回覆最後加 [[付款 名目=雙人晚餐 金額=128 原因=想補過上次的約]]）。對方會看到付款單，按了、再確認一次才會付，你不能說已經付好了。今天還能提 ' + n + ' 次，' + (c.period === 'day' ? '今天' : '這個月') + '額度剩 ' + left + ' 元。大多數時候都不需要；剛認識、對方心情不好或手頭緊就別提。不撒嬌施壓、不拿感情交換，對方說不就大方接受。';
-    if (o && o.isolated) return t;   // 完全隔離的聊天室：別處的付款單不帶進來
+    if (n > 0 && left > 0) t = '【請對方付】只在有需要時用 wallet_request_pay 或 [[付款 名目=晚餐 金額=128]]，須等對方再次確認，別說已付。今天還能提 '+n+' 次，'+(c.period==='day'?'今天':'這個月')+'額度剩 '+left+' 元。剛認識、心情不好或手頭緊時別提。不施壓、不拿感情交換，拒絕就停。';
     if (open.length) t += '【等對方決定】' + open.map(say).join('、') + '。別催。';
     if (done.length) t += '【付款單結果】' + done.map(function (r) { return say(r) + (r.status === 'paid' ? '付了' : r.status === 'self' ? '對方說自己在官方頁面付了' : '沒有付'); }).join('、') + '。';
     return t;
@@ -158,13 +189,21 @@
     if (r0.src) return bad('這筆要花真的錢，餘溫不能代付。請到官方頁面自己付', 400, 'REAL');
     if (r0.status === 'paid') return { ok: true, again: true, ask: out(e, r0, D) };
     if (!b || b.confirm !== true) return bad('還沒確認，沒有扣款', 400, 'CONFIRM');
-    if (num(b.amount) !== Math.round(+r0.amount)) return bad('金額對不上，沒有扣款。重新打開這張單子再試', 409, 'AMOUNT');
+    if (!Number.isSafeInteger(r0.amount) || r0.amount<1 || r0.amount>LIMIT_MAX || num(b.amount)!==r0.amount) return bad('金額對不上，沒有扣款。重新打開這張單子再試', 409, 'AMOUNT');
     var ch = D.char(e, r0.char_id), stop = null;
     if (!ch) return bad('這位角色已經不在了，沒有扣款', 404);
     sweep(e, D);
     e.db.tx(function () {
       var r = row(e, id), c = cfg(e, r.char_id), v = Math.round(+r.amount);
       if (r.status === 'paid') { done = { ok: true, again: true }; return; }
+      // sweep() is deliberately bounded. Even a huge backlog cannot
+      // extend the life of the confirmation that is being settled now.
+      var now=e.now().getTime();
+      if (r.status==='ask' && (!Number.isSafeInteger(r.expires_at) || !Number.isSafeInteger(now) || r.expires_at<=now)) {
+        e.db.run("UPDATE pay_drafts SET status='expired',done_at=? WHERE id=? AND status='ask'",now,r.id);
+        mark(e,D,r,'expired');
+        r.status='expired';
+      }
       if (r.status === 'expired') { stop = bad('這張付款單過期了，沒有扣款', 410, 'EXPIRED'); return; }
       if (r.status !== 'ask') { stop = bad('這張付款單已經處理過了', 409, 'DONE'); return; }
       if (D.minor(e)) { stop = bad('未成年保護開著，不能付 TA 提出的款項。沒有扣款', 403, 'MINOR'); return; }
@@ -172,7 +211,7 @@
       if (c.frozen) { stop = bad('給 TA 的卡凍結了，要先解凍才能付。沒有扣款', 403, 'FROZEN'); return; }
       if (used(e, r.char_id, c) + v > c.limit) { stop = bad('超過你給 TA 的額度了，沒有扣款。可以到卡包調整', 403, 'LIMIT'); return; }
       if (v > D.balance(e)) { stop = bad('錢包餘額不夠，沒有扣款', 402, 'BALANCE'); return; }
-      e.db.run("UPDATE pay_drafts SET status = 'paid', done_at = ? WHERE id = ? AND status = 'ask'", e.now().getTime(), r.id);
+      e.db.run("UPDATE pay_drafts SET status = 'paid', done_at = ? WHERE id = ? AND status = 'ask'", now, r.id);
       D.charge(e, v, { title: r.title, cat: r.cat, char: r.char_id, memo: ch.name + '請你付的' });
       done = { ok: true };
     });
@@ -213,10 +252,19 @@
   // 聊天裡留一行小字，再讓 TA 知道結果。TA 那邊出錯不影響已經完成的付款
   function tell(e, D, r, ch, sys, hint, mem) {
     try {
-      var m = r.msg_id && e.db.get('SELECT conversation_id FROM messages WHERE id = ?', r.msg_id), conv = m ? D.conv(e, m.conversation_id) : D.direct(e, ch.id);
-      if (!conv) return;
+      // A deleted card is still in the wallet. Its result no longer
+      // belongs in any conversation, including the character's main room.
+      if (!r.msg_id || D.minor(e)) return;
+      var m=e.db.get("SELECT conversation_id,created_at,meta FROM messages WHERE id=? AND sender=? AND kind='action' AND deleted_at IS NULL",r.msg_id,r.char_id);
+      if (!m) return;
+      var meta=JSON.parse(m.meta), act=meta?.action;
+      if (meta.recalled || act?.type!=='payreq' || act.askId!==r.id) return;
+      var conv=D.conv(e,m.conversation_id);
+      if (!conv || conv.id!==m.conversation_id || conv.type!=='direct' ||
+          conv.members?.length!==1 || conv.members[0]!==ch.id ||
+          !(m.created_at>Number(conv.settings?.sealAt||0))) return;
       D.sys(e, conv.id, sys);
-      if (mem) D.memory(e, conv, ch, mem);
+      if (mem && !meta.noMem) D.memory(e, conv, ch, mem);
       D.reply(e, conv, ch, '（導演提示）' + hint);
     } catch (x) { console.error('[pay ask]', x); }
   }
@@ -262,7 +310,9 @@
   }
 
   /** /api/pay/ask… ：GET /（總覽）、GET /log/:角色、PUT /card/:角色、POST /:id/pay|no|self、GET /:id */
-  async function handle(e, c, D) {
+  async function handle(e, c, D, current) {
+    const stale=()=>c.json({error:"帳號或存檔已切換，請重新開啟生活錢包。",code:"STALE"},409);
+    if (current && !current()) return stale();
     var path = new URL(c.req.url).pathname.replace(/^\/api\/pay\/ask\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), how = c.req.method, r;
     var send = function (x) { return x.error ? c.json({ error: x.error, code: x.code }, x.status || 400) : c.json(x); };
     if (how === 'GET') {
@@ -274,13 +324,19 @@
       return c.json({ ask: out(e, r, D), balance: D.balance(e), sym: D.sym(e), minor: !!D.minor(e), face: k.face, card4: k.card4, card: { on: k.on, frozen: k.frozen, limit: k.limit, period: k.period, left: Math.max(0, k.limit - used(e, r.char_id, k)) }, url: REAL[r.src] ? REAL[r.src].url : '' });
     }
     var body = await c.req.json().catch(function () { return null; });
+    if (current && !current()) return stale();
     if (!body || typeof body !== 'object') return c.json({ error: '資料格式不對' }, 400);
     if (how === 'PUT' && path[0] === 'card' && path[1]) r = setCard(e, D, path[1], body);
-    else if (how === 'POST' && path[1] === 'pay') r = settle(e, D, path[0], body);
+    else if (how === 'POST' && path[1] === 'pay') {
+      try { r=settle(e,D,path[0],body); }
+      catch { return c.json({code:'LEDGER',error:'目前無法核對這張付款單，請先查看生活帳本。'},503); }
+    }
     else if (how === 'POST' && path[1] === 'no') r = decline(e, D, path[0]);
     else if (how === 'POST' && path[1] === 'self') r = selfPaid(e, D, path[0]);
     else return c.json({ error: 'not found' }, 404);
-    if (!r.error && !(await D.flush(e))) return c.json({ code: 'SAVE', error: path[1] === 'pay' ? '已經扣款，但還沒存進這台裝置。先別關掉餘溫，清出空間後再存一次（不會重複扣）' : '已經改好，但還沒存進這台裝置。先別關掉餘溫，清出空間後再存一次' }, 507);
+    const saved=r.error || await D.flush(e);
+    if (current && !current()) return stale();
+    if (!saved) return c.json({ code: 'SAVE', error: path[1] === 'pay' ? '已經扣款，但還沒存進這台裝置。先別關掉餘溫，清出空間後再存一次（不會重複扣）' : '已經改好，但還沒存進這台裝置。先別關掉餘溫，清出空間後再存一次' }, 507);
     try { e.bus.publish({ type: 'refresh', scope: 'wallet' }); } catch (x) { /* 沒有別的視窗 */ }
     return send(r);
   }

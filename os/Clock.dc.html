@@ -361,7 +361,11 @@ class Component extends DCLogic {
       // elapsed time once instead of replaying every missed second.
       const C = this.ckApi();
       if (C) {
-        try { this.offCk = C.on(() => this.syncAlarms()); } catch { this.offCk = null; }
+        try {
+          this.offCk=C.on(()=>this.syncAlarms(), now=>{
+            if (this.clockVisible && this.clockAttached && !document.hidden && this.inFront(C)) this.onTick(now);
+          });
+        } catch { this.offCk=null; }
         this.syncAlarms();
       }
       if (this.seenClock) this.onTick();
@@ -442,8 +446,8 @@ class Component extends DCLogic {
     if (h.contains('wos-parked') || h.contains('wos-covered')) return false;
     try { return !!C.front(); } catch (e) { return false; }
   }
-  ringOf(h) {
-    const tok = (this.ringSeq = (this.ringSeq || 0) + 1), t0 = Date.now();
+  ringOf(h,t0=Date.now()) {
+    const tok = (this.ringSeq = (this.ringSeq || 0) + 1);
     if (h.kind === 'ta') return { kind: 'alarm', ta: true, src: h, who: 'sys', by: h.by || '', name: h.name || '', label: h.label || '鬧鐘', snz: true, snd: '', tok, t0 };
     return { kind: 'alarm', src: h, id: h.id, who: h.who, label: h.label || '鬧鐘', snz: h.snz, snd: h.snd, tok, t0 };
   }
@@ -465,8 +469,8 @@ class Component extends DCLogic {
     this.sndTok = 0;
     if (r && r.kind === 'alarm') this.setState({ ring: null, kx: 0, kdrag: false });
   }
-  onTick() {
-    const now = Date.now(), d = new Date(now), s = this.state;
+  onTick(now=Date.now()) {
+    const d = new Date(now), s = this.state;
     const patch = { now };
     const C = this.ckApi();
     if (C) {
@@ -478,7 +482,7 @@ class Component extends DCLogic {
           let r = null;
           try { r = C.claim(now); } catch (e) { r = null; }
           if (r && r.text) this.flash(r.text);
-          if (r && r.hit) { patch.ring = this.ringOf(r.hit); patch.kx = 0; }
+          if (r && r.hit) { patch.ring = this.ringOf(r.hit,now); patch.kx = 0; }
         }
       }
     } else if (!s.ring) {

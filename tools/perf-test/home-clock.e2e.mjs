@@ -131,7 +131,19 @@ async function alarmCase(browser,base,viewport,shots,full) {
 
   // 5) Clock in front: the Clock app rings it itself and the shell stays quiet; snooze makes a one-off alarm.
   frame=await openClock();
-  await jump(at(1,7,30,1));
+  // Resume after suspension with the shell scheduled first. A fast-forward
+  // alone makes this order depend on the browser's frame timer scheduling.
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+3000);
+  await page.clock.setSystemTime(at(1,7,30,1));
+  const wake=await page.evaluate(()=>{
+    const front=YWPhoneAgent.clock.front();
+    YWPhoneAgent.tick();
+    YWPhoneAgent.tick();
+    return {front,now:Date.now()};
+  });
+  assert.deepEqual(wake,{front:true,now:at(1,7,30,1)});
+  assert.equal((await store()).fired[daily],at(1,7,30));
+  await page.clock.resume();
   await frame.waitForFunction(()=>WOS.instance().state.ring?.kind==='alarm',null,{timeout:8000});
   out.ring=await frame.evaluate(()=>{ const r=WOS.instance().renderVals().rg; return {title:r.title,name:r.name,snz:r.snzTxt}; });
   assert.equal(out.ring.title,'起床');

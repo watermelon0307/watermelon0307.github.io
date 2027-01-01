@@ -11,7 +11,17 @@ await withDevices(async open=>{
   let release,entered
   const gate=new Promise(resolve=>{release=resolve})
   const firstRead=new Promise(resolve=>{entered=resolve})
+  let delayed=false
   const intercept=async(_route,path)=>{
+    if(path==='/rest/v1/rpc/warmth_save_commit'&&!delayed){
+      // The shell can receive an iframe's notification after this value
+      // was captured. Only delay the notification, not the physical write.
+      delayed=await a.page.evaluate(()=>{
+        const key='warmth.receipt.delaytest',newValue=localStorage.getItem(key)
+        window.dispatchEvent(new StorageEvent('storage',{key,newValue,storageArea:localStorage}))
+        return newValue==='written'
+      })
+    }
     if(path==='/rest/v1/rpc/warmth_save_list'){
       entered()
       await gate
@@ -28,6 +38,7 @@ await withDevices(async open=>{
   await a.page.exposeFunction('releaseInitialCheck',release)
   const hits=method=>a.requests.filter(r=>r.path.includes('/rpc/warmth_save_'+method)).length
   const first=await a.page.evaluate(async()=>{
+    localStorage.setItem('warmth.receipt.delaytest','written')
     const local=__yuwenLocal,normal=local.flush,mark=window.__yuwenDirty
     let called=0
     window.__yuwenDirty=function(file){++called;return mark(file)}
@@ -48,6 +59,7 @@ await withDevices(async open=>{
     localStorage.setItem('warmth.notice.seen','["receipt-test"]')
     return {called,state,rev:cloud?.rev,at:Date.now()}
   })
+  assert.ok(delayed)
   assert.ok(first.called>0)
   assert.equal(first.state,'idle')
   assert.equal(first.rev,1)

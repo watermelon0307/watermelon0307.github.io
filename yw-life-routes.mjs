@@ -1,7 +1,7 @@
 // 這個模組只提供處理函式。每個已開啟的存檔各自綁定服務，
 // 載入模組本身不會讀取個資、寫入資料庫或呼叫模型。
-export const inputs = "D7 DY DnA En Et IiA J1 K1 Rt US Wi Y1 YW_LIVE_CAT YW_LIVE_GIFTS YW_OP_KEEP Ye ZS Ze Zf _SA bY bnA d7 dr hr htA iM ki mi ot ou r rm ru sc sp st y7 ynA ypBrief ypTxOut ywCalendarChanged ywCancelTodoResponses ywCplData ywCplLive ywCplSave ywCplToday ywCycleHints ywCycleShare ywDayClean ywDayDate ywDayNext ywDayTitle ywDaysChar ywDaysCouple ywDaysKey ywDaysMax ywDaysOwn ywDaysRaw ywFlowSource ywLifeCalendar ywLifeShare ywLifeShareKey ywLifeShareKinds ywPlanContacts ywRelOf ywRoleIdentity ywRoleRequest ywValidPlan zA";
-export function create(A, {D7, DY, DnA, En, Et, IiA, J1, K1, Rt, US, Wi, Y1, YW_LIVE_CAT, YW_LIVE_GIFTS, YW_OP_KEEP, Ye, ZS, Ze, Zf, _SA, bY, bnA, d7, dr, hr, htA, iM, ki, mi, ot, ou, r, rm, ru, sc, sp, st, y7, ynA, ypBrief, ypTxOut, ywCalendarChanged, ywCancelTodoResponses, ywCplData, ywCplLive, ywCplSave, ywCplToday, ywCycleHints, ywCycleShare, ywDayClean, ywDayDate, ywDayNext, ywDayTitle, ywDaysChar, ywDaysCouple, ywDaysKey, ywDaysMax, ywDaysOwn, ywDaysRaw, ywFlowSource, ywLifeCalendar, ywLifeShare, ywLifeShareKey, ywLifeShareKinds, ywPlanContacts, ywRelOf, ywRoleIdentity, ywRoleRequest, ywValidPlan, zA}) {
+export const inputs = "D7 DY DnA En Et HSA IiA J1 K1 Rt US Wi Y1 YW_LIVE_CAT YW_LIVE_GIFTS YW_OP_KEEP Ye ZS Ze Zf _SA bY bnA d7 dr hr htA iM ki mi ot ou r rm ru sc sp st y7 ynA ypBrief ypTxOut ywCalendarChanged ywCancelTodoResponses ywCplData ywCplLive ywCplSave ywCplToday ywCycleHints ywCycleShare ywDayClean ywDayDate ywDayNext ywDayTitle ywDaysChar ywDaysCouple ywDaysKey ywDaysMax ywDaysOwn ywDaysRaw ywFlowSource ywLifeCalendar ywLifeShare ywLifeShareKey ywLifeShareKinds ywPlanContacts ywRelOf ywRoleIdentity ywRoleRequest ywValidPlan zA";
+export function create(A, {D7, DY, DnA, En, Et, HSA, IiA, J1, K1, Rt, US, Wi, Y1, YW_LIVE_CAT, YW_LIVE_GIFTS, YW_OP_KEEP, Ye, ZS, Ze, Zf, _SA, bY, bnA, d7, dr, hr, htA, iM, ki, mi, ot, ou, r, rm, ru, sc, sp, st, y7, ynA, ypBrief, ypTxOut, ywCalendarChanged, ywCancelTodoResponses, ywCplData, ywCplLive, ywCplSave, ywCplToday, ywCycleHints, ywCycleShare, ywDayClean, ywDayDate, ywDayNext, ywDayTitle, ywDaysChar, ywDaysCouple, ywDaysKey, ywDaysMax, ywDaysOwn, ywDaysRaw, ywFlowSource, ywLifeCalendar, ywLifeShare, ywLifeShareKey, ywLifeShareKinds, ywPlanContacts, ywRelOf, ywRoleIdentity, ywRoleRequest, ywValidPlan, zA}) {
 
 function sb(e) {
   const A = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'task' AND ref = ''", Ye(e.now())), t = A ? st(A.data, { taskId: null, characterId: null, done: false }) : { taskId: null, characterId: null, done: false };
@@ -518,13 +518,19 @@ function GFA(e) {
   return e.db.all("SELECT * FROM inventory ORDER BY created_at DESC, rowid DESC LIMIT 300").map((A) => DnA(e, A));
 }
 
-function ywOnce(e, op, run) {
+function ywOnce(e, op, run, order = null) {
   if (op === void 0 || op === null || op === "") return e.db.tx(run);
   const id = String(op), now = e.now().getTime();
   if (!/^[\w-]{8,64}$/.test(id)) throw new hr(400, "這次操作沒有送成功，重新打開再試一次");
   return e.db.tx(() => {
     const had = e.db.get("SELECT data FROM collection WHERE kind = 'gift_op' AND id = ?", id);
-    if (had) return { ...st(had.data, {}), balance: mi(e), again: true };
+    if (had) {
+      const saved=st(had.data,null);
+      if (!saved || (saved.assisted || order) && (!saved.assisted || !order ||
+          Object.keys(order).some(k=>saved.assisted[k]!==order[k])))
+        throw new hr(409,"這張確認單已有不同的交易，請先查看生活帳本。");
+      return { ...saved, balance:mi(e), again:true };
+    }
     const r = run();
     e.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES('gift_op', ?, ?, ?)", id, JSON.stringify(r), now);
     e.db.run("DELETE FROM collection WHERE kind = 'gift_op' AND created_at < ?", now - YW_OP_KEEP);
@@ -569,6 +575,53 @@ function ywLiveGive(e, body) {
   return r;
 }
 
+/* ---------- 衣櫃：服飾買給自己的，照餘溫衣間（yw-closet.js）的做法也收進衣櫃 ---------- */
+function wardCat(name) {
+  const n = String(name || "");
+  if (/外套|大衣|夾克|開衫/.test(n)) return "外套";
+  if (/洋裝|連身/.test(n)) return "洋裝";
+  if (/褲|裙/.test(n)) return "下身";
+  if (/鞋|拖鞋|靴/.test(n)) return "鞋子";
+  if (/衣|衫|毛衣|針織|T恤|帽T/.test(n)) return "上衣";
+  return "配件";
+}
+
+function ywAgentOrder(e,t) {
+  const {agent,quantity,unit}=t.assisted||{};
+  if (typeof t.opId!=="string" || !/^assist-[\w-]{1,57}$/.test(t.opId) || typeof agent!=="string" || !agent || agent.length>512 ||
+      typeof t.itemId!=="string" || !t.itemId || t.itemId.length>256 || t.custom!=null ||
+      !Number.isSafeInteger(quantity) || quantity<1 || quantity>5 ||
+      (t.to!=="me" && (t.to!==agent || quantity!==1)) || !Number.isSafeInteger(unit) || unit<=0 ||
+      !Number.isSafeInteger(unit*quantity))
+    throw new hr(400,"確認單無效，請關閉卡片。");
+  const order={opId:t.opId,agent,itemId:t.itemId,to:t.to,quantity,unit};
+  const later=[];
+  const result=ywOnce(e,t.opId,()=>{
+    // Recheck the original confirmation after module loading and body
+    // parsing. This path can run only while its owner is still approving.
+    const spent=globalThis.YWShopAgent?.approving?.(t,e.db.getSetting("shop:spent",null));
+    if (!spent || !Number.isSafeInteger(spent.d) || !Number.isSafeInteger(spent.m) ||
+        !e.db.get("SELECT 1 FROM characters WHERE id=? AND kind<>'npc'",agent))
+      throw new hr(403,"角色或代購授權已變更。");
+    const item=iM(e.data.mall,t.itemId);
+    if (!item || item.price!==unit) throw new hr(409,"商品或價格有變動，請重新確認。");
+    if (mi(e)<unit*quantity) throw new hr(400,"生活餘額不足。");
+    let last;
+    for(let i=0;i<quantity;i++) {
+      last=ywMallBuy(e,t,later);
+      if(t.to==="me" && item.category==="服飾") HSA(e,"wardrobe",{
+        name:item.name,category:wardCat(item.name),color:"",style:"日常",season:"四季",source:"mall",itemId:item.id
+      });
+    }
+    // Include the cap counter in the same transaction, even if the caller
+    // closes the tab as soon as the confirmation leaves the screen.
+    e.db.setSetting("shop:spent",spent);
+    return {...last,assisted:order};
+  },order);
+  later.forEach(f=>f());
+  return result;
+}
+
 function UFA(e, A) {
   const later = [], r = ywOnce(e, A?.opId, () => ywMallBuy(e, A, later));
   later.forEach((f) => f());
@@ -589,7 +642,7 @@ function ywMallBuy(e, A, later) {
     r = { ...B.item, price: B.price };
   }
   const g = (typeof t.note == "string" ? t.note : "").trim().slice(0, i.noteMax);
-  dr(e, -r.price, "b9_mall", { ref: r.id, note: r.name });
+  dr(e, -r.price, "b9_mall", { ref: r.id, note: r.name, strictLedger:t.assisted!=null });
   const I = ynA(e, r.id, "user", s ? s.id : "user", g, { name: r.name, category: r.category, price: r.price, ...r.image ? { image: r.image } : {}, ...r.homeSlot ? { homeSlot: r.homeSlot } : {}, ...r.custom ? { custom: true } : {} });
   let C = 0;
   if (s) {
@@ -713,9 +766,16 @@ function write(handle, mode = "json") {
       const n10 = { ...structuredClone(g10), ...E, id: d };
       return _SA(A, "wardrobe", d), A.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES(?,?,?,?)", "wardrobe", d, JSON.stringify(n10), A.now().getTime()), c.json({ ok: true, id: d });
     }),
-    post_life_mall_buy: write((c, E) => {
+    post_life_mall_buy: write(async (c, E) => {
       try {
-        return c.json(UFA(A, E));
+        if (!Object.hasOwn(E,"assisted")) return c.json(UFA(A,E));
+        const current=ywRoleRequest(A,c.req.raw), raw=A.db.raw;
+        if (!current() || !raw?.key || raw.opening || raw.inTx || typeof raw.flush!=="function")
+          return c.json({error:"目前無法儲存交易，請稍後再試。"},503);
+        const result=ywAgentOrder(A,E);
+        await raw.flush();
+        if (!current()) return c.json({error:"使用身分或存檔已變更。"},409);
+        return c.json(result);
       } catch (d) {
         if (d instanceof hr) return c.json({ error: d.message }, d.status);
         throw d;

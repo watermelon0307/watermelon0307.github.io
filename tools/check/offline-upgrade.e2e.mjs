@@ -73,6 +73,7 @@ const archivePin=classicEntries.find(([path])=>path==='yw-memory-routes.mjs');
 const dailyPin=classicEntries.find(([path])=>path==='yw-life-routes.mjs');
 const historyPin=classicEntries.find(([path])=>path==='yw-history-routes.mjs');
 const stickerPin=classicEntries.find(([path])=>path==='yw-sticker-routes.mjs');
+const angelServices=classicEntries.filter(([path])=>/^yw-(?:social|room)-routes\.mjs$/.test(path));
 
 const actionPin=classicEntries.find(([path])=>path==='yw-action-routes.mjs');
 const art=process.env.OFFLINE_APPLE==='1';
@@ -1749,6 +1750,17 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('更新時編輯工具下載中斷，仍能使用原本的程式和聊天');
+  }
+  for (const entry of angelServices) {
+    if ((await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(entry))) continue;
+    await page.goto(base+'/check.html');
+    drop=entry[0];
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing '+drop+' must not replace an offline release');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('更新時 ANGEL.NET 服務下載中斷，仍能使用原本的程式和聊天 '+drop);
   }
   if(stickerPin && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes(JSON.stringify(stickerPin))){
     await page.goto(base+'/check.html');

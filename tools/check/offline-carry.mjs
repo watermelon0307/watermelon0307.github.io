@@ -501,6 +501,8 @@ for(const [path,group,count] of [
   ['yw-history-routes.mjs','history',35],
   ['yw-action-routes.mjs','action',2],
   ['yw-sticker-routes.mjs','sticker',20],
+  ['yw-social-routes.mjs','social',42],
+  ['yw-room-routes.mjs','room',59],
 ]){
   assert.ok(script.includes('new URL("./'+path+'", import.meta.url)'),path);
   assert.ok(!document.includes('src="./'+path+'"'),path);

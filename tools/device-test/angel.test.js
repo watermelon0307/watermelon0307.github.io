@@ -5,6 +5,8 @@ const readBuiltin = require('../check/builtin-json.cjs');
 const path = require('path');
 
 module.exports = async function (t) {
+  const socialRoutes = require('./angel-routes')(t.root, 'social');
+  const roomRoutes = require('./angel-routes')(t.root, 'room');
   let Sqlite = null;
   try { Sqlite = require('node:sqlite'); } catch (e) { Sqlite = null; }
   if (!Sqlite || !Sqlite.DatabaseSync) { t.section('ANGEL.NET 2（這版 Node 沒有 node:sqlite，略過）'); t.ok(true, '略過'); return; }
@@ -1636,7 +1638,7 @@ module.exports = async function (t) {
     t.ok(ip > 0 && ic > ip && ib > ic, 'an-club.js 排在 an-people.js 後面、an-main.js 前面');
     t.ok(/\/api\/an\/community'/.test(src) && /\/edit'/.test(src) && /\/archive'/.test(src), '建立、編輯、封存都打真的路由');
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
-    t.ok(/t\.post\("\/api\/an\/community", wrap/.test(app) && /\/api\/an\/community\/:id\/edit"/.test(app) && /\/api\/an\/community\/:id\/archive"/.test(app) && /N\.createClub\(D, b\)\)/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
+    t.ok(/^wrap\(/.test(socialRoutes.post('community')) && /\/api\/an\/community\/:id\/edit"/.test(app) && /\/api\/an\/community\/:id\/archive"/.test(app) && /N\.createClub\(D, b\)\)/.test(socialRoutes.post('community')), 'index.app.js 有三條路由，寫入包在交易裡');
   }
 
   t.section('匯出與回滾：只動 an_* 和 an:*');
@@ -1768,7 +1770,7 @@ module.exports = async function (t) {
     t.ok(/'LifeFile\.html\?c='/.test(src) && /'warmth\.life\.char'/.test(src), '「生命檔案」打開 LifeFile.html（sessionStorage 和 ?c= 都帶角色）');
     t.ok(/'TaPhone\.html\?c='/.test(src) && /'warmth\.taphone\.char'/.test(src) && !/\/phone'/.test(src), '「TA 的手機」只打開 TaPhone.html，鎖不鎖由那一頁照原本的規則決定（這裡不讀手機內容）');
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
-    t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", action/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
+    t.ok(/\/prof'/.test(src) && /^action\(/.test(socialRoutes.post('account/:id/prof')) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(socialRoutes.post('account/:id/prof')), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
     const worker=fs.readFileSync(path.join(t.root,'sw.js'),'utf8');
     // Check the files the visitor actually receives, including same-size updates.
@@ -2050,10 +2052,10 @@ module.exports = async function (t) {
     t.ok(/label: '活動'/.test(src) && /\/api\/an\/event\/' \+ encodeURIComponent\(e\.id\) \+ '\/rsvp'/.test(src) && /'\/time'/.test(src) && /startsAt: at/.test(src), '社團頁有「活動」分頁，表態、改時間、發起都打真的路由');
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
-    const commit = app.slice(app.indexOf('const commitActivity = async'), app.indexOf('t.post("/api/an/post", action'));
+    const commit = socialRoutes.source.slice(socialRoutes.source.indexOf('const commitActivity = async'),socialRoutes.source.indexOf('    post_post:'));
     t.ok(/const result=D\.db\.tx\(write\);[\s\S]*await raw\.flush\(\);[\s\S]*return render\(c,result\);/.test(commit), '活動寫入先執行交易，等儲存完成才回應');
-    t.ok(/t\.post\("\/api\/an\/event\/:id\/time", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
-    t.ok(/t\.post\("\/api\/an\/event\/:id\/checkin", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.checkIn/.test(app) && /commitActivity\(c,D,\(\)=>N\.write\(D,input\),render,input\?\.event/.test(app), '發起活動和報到也要完成交易和儲存');
+    t.ok(/^action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.reschedule/.test(socialRoutes.post('event/:id/time')) && /^action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.rsvp/.test(socialRoutes.post('event/:id/rsvp')) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
+    t.ok(/^action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.checkIn/.test(socialRoutes.post('event/:id/checkin')) && /commitActivity\(c,D,\(\)=>N\.write\(D,input\),render,input\?\.event/.test(socialRoutes.post('post')), '發起活動和報到也要完成交易和儲存');
     t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261230sora/.test(html), '活動分頁載入有出席功能的版本');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
@@ -2263,9 +2265,9 @@ module.exports = async function (t) {
     t.ok(/還沒有可以讀的書/.test(k3) && !/data-save[^]*還沒有可以讀的書/.test(k3.slice(k3.indexOf('if (!free.length)'), k3.indexOf('var sel ='))), '沒有書時表單只說怎麼帶，沒有建立鍵');
     t.ok(/st\.ctl\.abort\(\)/.test(k3) && /wos:hidden/.test(k3) && /visibilitychange/.test(k3) && !/setInterval/.test(k3), '討論室離開、切到背景就取消請求；沒有 setInterval');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-lv-chipb \{[^}]*min-height: 44px/.test(css) && /\.an-cl-b\.an-btn[^{]*\{[^}]*height: 44px/.test(css) && /data-clubsend\][^{]*\{ min-height:44px/.test(rd), '按鈕 44px（排程天數、請成員聊聊、章節按鈕、一起看書的兩顆）');
-    for (const r of ['t.post("/api/an/books"', 't.post("/api/an/bookclub"', 't.post("/api/an/books/:id/plan"', 't.post("/api/an/books/:id/progress"', 't.post("/api/an/books/:id/room"'])
-      t.ok(new RegExp(r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', wrap\\(async[\\s\\S]{0,200}D\\.db\\.tx\\(').test(app), '路由包在交易裡：' + r);
-    t.ok(/t\.post\("\/api\/an\/rooms\/:id\/book"[\s\S]{0,300}signal: c\.req\.raw\.signal/.test(app) && /angel_book: "ANGEL\.NET 讀書會"/.test(app), '請成員聊聊的請求取消會傳下去；用量頁有「ANGEL.NET 讀書會」');
+    for (const r of ['books','bookclub','books/:id/plan','books/:id/progress','books/:id/room'])
+      t.ok(/^wrap\(async[\s\S]{0,200}D\.db\.tx\(/.test(roomRoutes.post(r)), '路由包在交易裡：' + r);
+    t.ok(/^[\s\S]{0,300}signal: c\.req\.raw\.signal/.test(roomRoutes.post('rooms/:id/book')) && /angel_book: "ANGEL\.NET 讀書會"/.test(app), '請成員聊聊的請求取消會傳下去；用量頁有「ANGEL.NET 讀書會」');
     t.ok((rk3.match(/say\(D, /g) || []).length === 1 && /gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(rk3) && !/Math\.random|templates/.test(rk3), '讀書會只有一個寫入點（gen=ai＋basis），沒有範本句和亂數');
     t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261230sora/.test(html), '讀書會頁載入新版社團程式與既有樣式');
   }
@@ -2451,7 +2453,7 @@ module.exports = async function (t) {
       const app = src, club = fs.readFileSync(path.join(t.root, 'os/angel/an-club.js'), 'utf8');
       const classic = fs.readFileSync(path.join(t.root, 'os/classic/social.mjs'), 'utf8');
       const strs = (s) => (s.match(/'[^'\n]*'/g) || []).join('') + (s.match(/"[^"\n]*"/g) || []).join('') + (s.match(/`[^`\n]*`/g) || []).join('');
-      t.ok(/t\.post\("\/api\/an\/v1clubs\/:id\/import"[\s\S]{0,200}D\.db\.tx\(\(\) => N\.importV1/.test(app) && /t\.post\("\/api\/an\/community\/:id\/v1undo", action\(\(c, N, D\) => clubOut\(c, D\.db\.tx\(\(\) => N\.undoV1/.test(app) && /t\.get\("\/api\/an\/v1clubs"/.test(app), '三條新路由，寫入包在交易裡');
+      t.ok(/^[\s\S]{0,200}D\.db\.tx\(\(\) => N\.importV1/.test(socialRoutes.post('v1clubs/:id/import')) && /^action\(\(c, N, D\) => clubOut\(c, D\.db\.tx\(\(\) => N\.undoV1/.test(socialRoutes.post('community/:id/v1undo')) && /t\.get\("\/api\/an\/v1clubs"/.test(app), '三條新路由，寫入包在交易裡');
       t.ok(app.includes('i.get("/api/angel/clubs", serviceHandler("get_angel_clubs"))') &&
         app.includes('get_angel_clubs: (c) => c.json(mg(A))') &&
         app.includes('i.get("/api/angel/clubs/:id", serviceHandler("get_angel_clubs_id"))') &&

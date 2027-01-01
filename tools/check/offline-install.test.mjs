@@ -261,6 +261,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(mode==='checkout-disconnected' && path==='index.html')self.navigator.onLine=false;
     if((path==='os/tutorial.json'||path==='yowen-id.css'||path==='icons/icon-96.png') && init?.credentials==='omit'){
       assert.equal(init.redirect,'error');
       const type=path.endsWith('.css')?'text/css':path.endsWith('.png')?'image/png':'application/json';
@@ -380,6 +381,16 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='playback-wrong-url')return resource(path+'?stale=1',data);
       if(mode==='playback-vary')return resource(path,data,{vary:'Cookie'});
       if(mode==='playback-redirect')return Object.defineProperty(startupFile(path),'redirected',{value:true});
+      return startupFile(path);
+    }
+    if(mode.startsWith('checkout-') && path==='os/shop-agent.js'){
+      requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
+      assert.equal(init.cache,'no-cache');
+      if(mode==='checkout-dropped')return new Response('unavailable',{status:503});
+      if(mode==='checkout-old')return resource(path,Buffer.alloc(bytesOf(path).length));
+      if(mode==='checkout-private')return resource(path,bytesOf(path),{'Cache-Control':'private'});
+      if(mode==='checkout-vary')return resource(path,bytesOf(path),{Vary:'Cookie'});
+      if(mode==='checkout-html')return resource(path,bytesOf(path),{'content-type':'text/html'});
       return startupFile(path);
     }
     if(mode.startsWith('profile-')&&['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'].includes(path)){
@@ -1583,6 +1594,24 @@ async function testStartup(){
       assert.deepEqual(t.network.filter(p=>p===path),[path]);
     }
     console.log('✓ fail closed on a mixed or private account or display module',path);
+  }
+  // Do not release a new approval script using stale or private bytes.
+  // A broken optional transfer must not discard the rest of the upgrade.
+  for(const scenario of ['same','updated','unseen','old','private','vary','dropped','html','save-data','disconnected','never-shared']){
+    const restricted=['save-data','disconnected'].includes(scenario);
+    const t=fixture(scenario==='save-data'?scenario:'checkout-'+scenario,webcrypto);
+    const path='os/shop-agent.js',bucket=t.stores.get(t.previous);
+    if(scenario!=='unseen')bucket.set(scope+path,scenario==='same'?startupFile(path):
+      resource(path,'previous',scenario==='never-shared'?{'Cache-Control':'private'}:{}));
+    if(scenario==='save-data'){
+      await assert.rejects(t.dispatch('install'),/Offline update deferred/);
+      assert.equal(t.network.length,0);
+      assert.ok(t.stores.get(t.previous).has(scope+path));
+      continue;
+    }
+    const fetchNew=!restricted&&!['same','unseen','never-shared'].includes(scenario);
+    await checkStartup(t,['same','updated'].includes(scenario)?[path]:[],fetchNew?[path]:[]);
+    console.log('✓ cached purchase confirmation',scenario);
   }
   // The older worker never warmed these three scripts by itself. Reuse
   // previously requested copies and fill gaps only after verifying the parent.

@@ -10,9 +10,11 @@ const last=code.indexOf('  function onErr(',first)
 assert(first>0 && last>first)
 function fixture(){
   const events=[],timers=new Map(),settings={a:'v1'}
-  let identity='A',clock=1
+  let identity='A',clock=1,storage
+  const listen=(name,callback)=>{if(name==='storage')storage=callback}
   const ctx=vm.createContext({
-    W:{addEventListener(){},__yuwenLocal:{ok:true,files:new Map(),flush(){},put(){}}},S:{uid:'me',state:'idle'},comparison:null,sessionEpoch:0,
+    isShared:()=>false,EXCL:/^internal$/,WORKSPACE:'desk',
+    W:{addEventListener:listen,__yuwenLocal:{ok:true,files:new Map(),flush(){},put(){}}},S:{uid:'me',state:'idle'},comparison:null,sessionEpoch:0,
     K_REC:'receipt',lsGet:()=>null,lsExport:()=>({...settings}),lsSeen:'',
     set(){},overlay(){},onErr(e){throw e},scope:()=>identity,isOn:()=>true,
     heldForReview:()=>false,assertSession(epoch){assert.equal(epoch,ctx.sessionEpoch)},
@@ -27,6 +29,7 @@ function fixture(){
     this.state=()=>({dirty,firstDirty,again})
   `,ctx)
   return {
+    storage:key=>storage({key}),
     ctx,events,timers,settings,change:()=>ctx.W.__yuwenDirty('sqlite:fixture'),
     switch(){identity='B';ctx.sessionEpoch++},
     async fire(delay){
@@ -39,6 +42,27 @@ function fixture(){
     }
   }
 }
+
+test('A delayed storage notification for settings already in the upload needs no second request',async()=>{
+  for(const kind of ['same','reverted','newer','deleted','cleared','file','file-first']){
+    const t=fixture()
+    t.change()
+    t.settings['warmth.home.widgets']='ready'
+    const snap=t.ctx.snapshot()
+    if(kind==='file-first')t.change()
+    if(kind==='reverted'||kind==='newer')t.settings.a='v2'
+    if(kind==='deleted'||kind==='cleared')delete t.settings.a
+    t.storage(kind==='cleared'?null:'warmth.home.widgets')
+    if(kind==='reverted'){t.settings.a='v1';t.storage('a')}
+    if(kind==='file')t.change()
+    assert.ok(t.ctx.snapshot().generation>snap.generation,'the restore guard still observes storage events')
+    t.ctx.acknowledge(snap)
+    const pending=!['same','reverted'].includes(kind)
+    assert.equal(t.ctx.state().dirty,pending,kind)
+    await t.fire(4000)
+    assert.deepEqual(t.events,pending?['edit']:[],kind)
+  }
+})
 
 test('After local replacement a late cloud acknowledgement cannot discard a queued edit',()=>{
   const t=fixture()

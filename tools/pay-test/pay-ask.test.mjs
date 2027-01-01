@@ -24,7 +24,7 @@ compare.close();
 let T=new Date(2026,11,10,12).getTime(), seq=0;
 function world(o={}){
   const raw=new DatabaseSync(':memory:'), set={}, out={sys:[],reply:[],mem:[],charge:0}; let depth=0;
-  raw.exec(old+'CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, content TEXT, meta TEXT)');
+  raw.exec(old+'CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, content TEXT, meta TEXT, sender TEXT, kind TEXT, created_at INTEGER, deleted_at INTEGER, turn_id TEXT, variant INTEGER DEFAULT 0);CREATE TABLE turns(id TEXT PRIMARY KEY,conversation_id TEXT,active_variant INTEGER)');
   raw.exec("INSERT INTO pay_drafts(id,at,amount,cat,title) VALUES('draft_old',1,35,'餐飲','早餐')");   // 舊版留下的記帳單
   for(const [c,t] of cols) raw.exec(`ALTER TABLE pay_drafts ADD COLUMN ${c} ${t}`);
   assert.deepEqual(raw.prepare('PRAGMA table_info(pay_drafts)').all(),freshColumns);
@@ -32,8 +32,8 @@ function world(o={}){
     getSetting:(k,d)=>k in set?JSON.parse(set[k]):d,setSetting:(k,v)=>{set[k]=JSON.stringify(v);},
     tx(f){const n='s'+depth++,keep={...set};raw.exec('SAVEPOINT '+n);try{const r=f();raw.exec('RELEASE '+n);return r;}catch(x){raw.exec(`ROLLBACK TO ${n};RELEASE ${n}`);for(const k in set)delete set[k];Object.assign(set,keep);throw x;}finally{depth--;}}};
   db.setSetting('bal',o.balance??1000);
-  const e={db,now:()=>new Date(T),bus:{publish(){}}}, chars={a:{id:'a',name:'沈硯'},b:{id:'b',name:'小雨'}}, conv={id:'c1',type:'direct',settings:{}};
-  const D={id:p=>p+(++seq),msg:(e,m)=>{const id='m'+(++seq);db.run('INSERT INTO messages VALUES(?,?,?,?)',id,m.conversationId,m.content,JSON.stringify(m.meta));return {id};},
+  const e={db,now:()=>new Date(T),bus:{publish(){}}}, chars={a:{id:'a',name:'沈硯'},b:{id:'b',name:'小雨'}}, conv={id:'c1',type:'direct',members:['a'],settings:{}};
+  const D={id:p=>p+(++seq),msg:(e,m)=>{const id='m'+(++seq);db.run('INSERT INTO messages(id,conversation_id,content,meta,sender,kind,created_at) VALUES(?,?,?,?,?,?,?)',id,m.conversationId,m.content,JSON.stringify(m.meta),m.sender,m.kind,T);return {id};},
     edit:(e,id,f)=>{const m=JSON.parse(db.get('SELECT meta FROM messages WHERE id=?',id).meta);m.action=f(m.action);db.run('UPDATE messages SET meta=? WHERE id=?',JSON.stringify(m),id);},
     balance:()=>db.getSetting('bal'),charge:(e,v)=>{out.charge++;if(o.boom)throw new Error('disk');db.setSetting('bal',db.getSetting('bal')-v);},minor:()=>!!o.minor,
     sys:(e,c,t)=>out.sys.push(t),memory:(e,c,h,t)=>out.mem.push(t),reply:(e,c,h,t)=>out.reply.push(t),char:(e,id)=>chars[id],chars:()=>Object.values(chars),conv:()=>conv,direct:()=>conv,cat:()=>'餐飲',sym:()=>'¥',flush:async()=>!o.full};
@@ -104,7 +104,7 @@ ok('文字標記：名目、金額、原因；缺一樣就不算；內容不能�
 });
 ok('完全隔離的聊天室：別處的付款單和結果不帶進提示詞',()=>{
   const w=world(),id=w.ask().id; w.ask({title:'電影票',amount:80}); w.pay(id);
-  assert.match(A.note(w.e,w.D,w.chars.a),/付款單結果】「雙人晚餐」/); assert.doesNotMatch(A.note(w.e,w.D,w.chars.a,{isolated:true}),/雙人晚餐」|電影票/);
+  assert.doesNotMatch(A.note(w.e,w.D,w.chars.a),/雙人晚餐|電影票/); assert.match(A.note(w.e,w.D,w.chars.a,{room:'c1'}),/付款單結果】「雙人晚餐」/); assert.doesNotMatch(A.note(w.e,w.D,w.chars.a,{isolated:true}),/雙人晚餐」|電影票/);
 });
 ok('卡的設定只收認得的值',()=>{
   const w=world(); for(const b of [{limit:0},{limit:1e9},{limit:'x'},{period:'year'},{face:'x'},{on:1},{frozen:'yes'}]) assert.ok(A.setCard(w.e,w.D,'a',b).error,JSON.stringify(b)); assert.ok(A.setCard(w.e,w.D,'zz',{on:true}).error);
@@ -120,6 +120,119 @@ ok('卡的設定只收認得的值',()=>{
   r=await call(w,'POST','/api/pay/ask/draft_old/pay',{confirm:true,amount:35}); assert.equal(r.s,404,'記帳單不能從這裡付');
   const f=world({full:true}),i2=f.ask().id; r=await call(f,'POST',`/api/pay/ask/${i2}/pay`,{confirm:true,amount:128}); assert.equal(r.s,507); assert.match(r.v.error,/不會重複扣/); n++;
 }
+ok('過期的模擬付款單超過一批，指定的這張仍要即時拒絕',()=>{
+  const w=world();
+  w.db.run(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<101)
+    INSERT INTO pay_drafts(id,at,amount,cat,title,char_id,status,kind,expires_at)
+    SELECT 'late_'||i,?+i,1,'文具','鉛筆','b','ask','request',?+i FROM n`,T-1000,T+20);
+  const id=w.ask().id;
+  T+=864e5+1000;
+  const result=w.pay(id);
+  console.log('expired target',JSON.stringify([result.code||result.ok,w.bal(),w.out.charge,w.act(id).status]));
+  assert.equal(result.code,'EXPIRED');
+  assert.equal(w.bal(),1000);
+  assert.equal(w.out.charge,0);
+  assert.equal(w.act(id).status,'expired');
+  assert.deepEqual(w.out.reply,[]);
+});
+
+ok('損壞的單據不反向加款，刪掉的付款單不寫入主線',()=>{
+  for(const v of [0,-128,1.5,1e12]){
+    const w=world(),id=w.ask().id;
+    w.db.run('UPDATE pay_drafts SET amount=? WHERE id=?',v,id);
+    assert.equal(w.pay(id,{confirm:true,amount:v}).code,'AMOUNT');
+    assert.equal(w.out.charge,0);
+    assert.equal(w.bal(),1000);
+  }
+  for(const k of ['deleted','swapped','recalled','isolated-room','sealed']){
+    const w=world(),id=w.ask().id;
+    if(k==='deleted')w.db.run('UPDATE messages SET deleted_at=?',T);
+    if(k==='swapped')w.db.run("UPDATE messages SET meta=json_set(meta,'$.action.askId','other')");
+    if(k==='recalled')w.db.run("UPDATE messages SET meta=json_set(meta,'$.recalled',1)");
+    if(k==='isolated-room')w.conv.members=['b'];
+    if(k==='sealed')w.conv.settings.sealAt=T;
+    assert.ok(A.decline(w.e,w.D,id).ok,k);
+    assert.deepEqual([w.out.sys,w.out.mem,w.out.reply],[[],[],[]],k);
+    if(k==='swapped')assert.equal(w.act(id).status,'ask');
+  }
+});
+{
+  const w=world(),id=w.ask().id;let current=true;
+  const pay=(switchOnRead)=>A.handle(w.e,{req:{url:'https://example.invalid/api/pay/ask/'+id+'/pay',method:'POST',
+    json:async()=>{if(switchOnRead)current=false;return {confirm:true,amount:128};}},json:(v,s=200)=>({s,v})},w.D,()=>current);
+  const before=await pay(true);
+  assert.deepEqual([before.s,before.v.code,w.bal(),w.out.charge],[409,'STALE',1000,0]);
+  current=true;
+  w.D.flush=async()=>{current=false;return true;};
+  const after=await pay(false);
+  assert.deepEqual([after.s,after.v.code,w.bal(),w.out.charge],[409,'STALE',872,1]);
+  assert.ok(!after.v.ask && !after.v.balance);
+  current=true;
+  w.D.flush=async()=>true;
+  const again=await pay(false);
+  assert.deepEqual([again.s,again.v.again,w.bal(),w.out.charge],[200,true,872,1]);
+  n++;
+}
+ok('歷史付款單只查本分頁的可見來源，整體額度照算',()=>{
+  const w=world();
+  // Exercise the same post-migration indexes as the real local wallet.
+  const indexes=[...app.matchAll(/this\.raw\.exec\("(CREATE INDEX IF NOT EXISTS idx_pay_request[^"]+)"\)/g)].map(m=>m[1]);
+  for(const sql of indexes)w.db.run(sql);
+  // A large archive is intentionally older than both the budget period
+  // and the two-day prompt window. It cannot require a linear scan.
+  w.db.run(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<50000)
+    INSERT INTO pay_drafts(id,at,amount,cat,title,char_id,status,kind,expires_at,done_at)
+    SELECT 'archive_'||i,?-i,3,'文具','舊鉛筆','a',CASE WHEN i%2=0 THEN 'paid' ELSE 'no' END,'request',?-i,?-i FROM n`,T-62*864e5,T-61*864e5,T-61*864e5);
+  const id=w.ask({title:'自用繪本'}).id;
+  assert.ok(w.pay(id).ok);
+  const other=w.ask({title:'其他分頁剪貼簿',amount:40}).id;
+  w.db.run("UPDATE messages SET conversation_id='opposite' WHERE id=(SELECT msg_id FROM pay_drafts WHERE id=?)",other);
+  const queries=[];
+  for(const k of ['get','all']){
+    const orig=w.db[k];
+    w.db[k]=(sql,...params)=>{
+      if(/pay_drafts/i.test(sql))queries.push([sql,params]);
+      return orig(sql,...params);
+    };
+  }
+  const hint=(opts={})=>A.note(w.e,w.D,w.chars.a,{room:'c1',...opts});
+  const times=[];
+  for(let i=0;i<13;i++){
+    queries.length=0;
+    const start=performance.now();
+    hint();
+    times.push(performance.now()-start);
+  }
+  const count=queries.length;
+  const plans=queries.map(([q,args])=>w.db.all('EXPLAIN QUERY PLAN '+q,...args).map(r=>r.detail));
+  const current=hint(),branch=hint({room:'opposite'});
+  queries.length=0;
+  const isolated=hint({isolated:true});
+  console.log('archived requests',JSON.stringify({rows:50000,reads:count,isolated:queries.length,
+    median:+times.sort((a,b)=>a-b)[6].toFixed(2),cross:current.includes('其他分頁剪貼簿'),plans}));
+  if(process.env.STATE_BASELINE==='1')return;
+  assert.ok(count<=3);
+  assert.equal(queries.length,0);
+  assert.equal(isolated,'');
+  assert.match(current,/自用繪本/);
+  assert.doesNotMatch(current,/其他分頁剪貼簿/);
+  assert.match(branch,/其他分頁剪貼簿/);
+  assert.doesNotMatch(branch,/自用繪本/);
+  assert.doesNotMatch(hint({sealAt:T}),/自用繪本/);
+  assert.match(hint({quiet:true}),/自用繪本/);
+  assert.ok(plans.flat().some(s=>s.includes('idx_pay_request_done')));
+  assert.ok(plans.flat().some(s=>s.includes('idx_pay_request_open')));
+  assert.ok(!plans.flat().some(s=>/SCAN (d|pay_drafts|m|messages)/.test(s)));
+  const where=" WHERE id=(SELECT msg_id FROM pay_drafts WHERE id=?)";
+  w.db.run("UPDATE messages SET meta=json_set(meta,'$.noMem',1)"+where,id);
+  assert.doesNotMatch(hint(),/自用繪本/);
+  w.db.run("UPDATE messages SET meta='{bad'"+where,id);
+  assert.doesNotMatch(hint(),/自用繪本/);
+  w.db.run("UPDATE messages SET deleted_at=?"+where,T,other);
+  assert.doesNotMatch(hint({room:'opposite'}),/其他分頁剪貼簿/);
+  assert.equal(w.bal(),872);
+});
+
 // 主程式真的有接上
 assert.match(app,/YWPayAsk\?\.tool\(e, ywPaDeps, conv, A\)/); assert.match(app,/YWPayAsk\?\.fromText\(e, ywPaDeps, A, t, i\)/); assert.match(app,/"wallet_request_pay" \|\| !A\.crisis/);
 // 角色編輯器按需載入。核對入口、已綁定的刪除處理器和實際清理函式。
