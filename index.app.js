@@ -22067,13 +22067,12 @@ function ywRecoveryHours(db,now,pass) {
   Object.assign(pass,{db:raw,revision,offset,from:t,until,learned});
   return learned;
 }
-function zE(e,pass) {
-  const A = ot(e.db);
-  if (A.autoRhythm !== false) {
+function zE(e,pass,user=ot(e.db)) {
+  if (user.autoRhythm !== false) {
     const n=ywRecoveryHours(e.db,e.now(),pass);
     if (n) return { start: oZ(n.sleep, 30), end: oZ(n.wake, -15), rhythm: n, source: "learned" };
   }
-  return { start: A.sleepStart, end: A.sleepEnd, rhythm: null, source: "manual" };
+  return { start: user.sleepStart, end: user.sleepEnd, rhythm: null, source: "manual" };
 }
 function eSA(e) {
   const { start: A, end: t } = zE(e), i = e.now(), n = (s, a) => {
@@ -43495,7 +43494,9 @@ function zUA(e) {
       return c.json(ywClassicCatalogs(A));
     }),
     i.get("/api/bootstrap", (c) => {
-    const E=zE(A), d=ot(A.db);
+    // Read the profile once. It can include the owner's full inline portrait.
+    // Keep this snapshot local to the synchronous bootstrap request.
+    const d=ot(A.db), E=zE(A,undefined,d);
     // The OS can finish onboarding while this first read is in flight.
     // An opted-in shell waits for the lists before entering any classic tab.
     const thin=c.req.query("view")==="desktop" && c.req.query("catalogs")==="defer";

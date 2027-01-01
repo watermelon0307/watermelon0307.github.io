@@ -59,9 +59,30 @@ try{
       if(!res.ok||!res.headers.get('Cache-Control')?.includes('no-store'))throw Error(path+' '+res.status)
       return res.json()
     }
-    const full=await selected('bootstrap')
-    const old=await selected('bootstrap?view=desktop')
-    const tiny=await selected('bootstrap?view=desktop&catalogs=defer')
+    const db=YWVecMemApp.db
+    const profileReads=[]
+    const bootstrap=async path=>{
+      const get=db.getSetting
+      let count=0
+      db.getSetting=function(key,...args){
+        if(key==='user')count++
+        return get.call(this,key,...args)
+      }
+      try { return await selected(path) }
+      finally { db.getSetting=get; profileReads.push(count) }
+    }
+    const full=await bootstrap('bootstrap')
+    const old=await bootstrap('bootstrap?view=desktop')
+    const tiny=await bootstrap('bootstrap?view=desktop&catalogs=defer')
+    const prefs=db.getSetting('user')
+    let updated
+    try{
+      const avatar='data:image/webp;base64,'+'A'.repeat(900000)
+      db.setSetting('user',{...prefs,autoRhythm:false,avatar,name:'月澄'})
+      const changed=await bootstrap('bootstrap?view=desktop&catalogs=defer')
+      updated=changed.user.name==='月澄' && changed.user.avatar===avatar &&
+        changed.user.autoRhythm===false && changed.rhythm===null
+    }finally{db.setSetting('user',prefs)}
     const view=await selected('home/catalogs')
     const expected=JSON.stringify(keys.map(k=>full[k]))
     const hidden=boot()?.catalogsDeferred===true && keys.every(k=>!Object.hasOwn(boot(),k))
@@ -90,12 +111,13 @@ try{
       const restored=!boot().listsDeferred && !boot().catalogsDeferred && Array.isArray(boot().conversations) &&
         Array.isArray(boot().characters) && snapshot()===expected
       await app.readLists()
-      return {old:pack(old),tiny:pack(tiny),hidden,before,projected,recoverable,restored,reads}
+      return {old:pack(old),tiny:pack(tiny),hidden,before,projected,recoverable,restored,reads,profileReads,updated}
     } finally { window.fetch=original }
   })
   console.log('bootstrap',JSON.stringify(api))
   assert.ok(api.before&&api.hidden&&api.projected&&api.tiny<api.old)
-  assert.ok(api.recoverable&&api.restored)
+  assert.ok(api.recoverable&&api.restored&&api.updated)
+  assert.deepEqual(api.profileReads,[1,1,1,1],'one fresh profile for each bootstrap')
   assert.equal(api.reads,2,'one rejected batch and one coalesced retry, even on later list refresh')
   const proof=await page.evaluate(()=>{
     const {read,create}=__dataCheck

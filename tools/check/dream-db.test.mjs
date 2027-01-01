@@ -46,7 +46,8 @@ function mkLS(init) {
 }
 // ---------- 一個身分的資料庫（node:sqlite）＋ index.app.js 的 ywDreamStore ----------
 const EXPORT_TABLES = ['characters', 'relations', 'conversations', 'messages', 'turns', 'memories', 'rules', 'unresolved', 'plans', 'posts', 'comments', 'journal', 'stickers', 'period_logs', 'trackers', 'wallet_tx', 'collection', 'relationship', 'char_state', 'inner_state', 'footprints', 'user_facts', 'lore', 'stickers_ai', 'ai_photos', 'letters', 'quotes', 'npc_state', 'sticker_cats'];
-const BLOCK = section(app, '// ---------- 夢境的存檔搬進資料庫：dl_lines、dl_msgs', '\nfunction zUA(e) {');
+// 只執行資料庫與存取器。後方的分享路由和應用載入器屬於瀏覽器模組。
+const BLOCK = section(app, '// ---------- 夢境的存檔搬進資料庫：dl_lines、dl_msgs', '\nasync function ywDreamSharing(');
 const ROUTES = section(app, '  // 夢境的存檔（dl_lines、dl_msgs，見 ywDreamStore）', '  i.put("/api/world-studio"');
 const EXPORT = section(app, 'i.get("/api/export", (c) => {', '}), i.get("/api/events"') + '})';
 function mkDB() {
