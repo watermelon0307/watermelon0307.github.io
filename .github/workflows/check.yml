@@ -80,7 +80,10 @@ jobs:
           node tools/chat-files-test/doc-read.test.mjs
           node tools/travel-test/travel.test.mjs
           node tools/music-test/unit.mjs
-          node tools/call-test/order.test.mjs
+          for test in tools/call-test/*.test.mjs
+          do
+            node "$test"
+          done
       - name: 一起刷抖音：從 MCP 工具結果挑影片、給 TA 的清單、卡片
         run: node tools/douyin-test/douyin.test.mjs
       - name: 聊天錯誤提示、同步與記憶隱私
@@ -152,6 +155,20 @@ jobs:
           node tools/chizu-test/wallet-offline.e2e.mjs
           node tools/chizu-test/wallet-updates.e2e.mjs
           node tools/chizu-test/portable.mjs
+      - name: 角色通話、語言切換、插話與連線恢復
+        run: |
+          # 以本機瀏覽器與模擬的服務事件驗證，不使用金鑰或實體裝置。
+          node tools/call-test/pack.e2e.mjs
+          node tools/call-test/locales.e2e.mjs
+          node tools/call-test/answer.e2e.mjs
+          node tools/call-test/device-end.e2e.mjs
+          node tools/call-test/songbook.e2e.mjs
+          node tools/call-test/take.e2e.mjs
+          node tools/call-test/transcript-queue.e2e.mjs
+          node tools/call-test/socket.e2e.mjs
+          node tools/call-test/scribe.e2e.mjs
+          node tools/call-test/moss.e2e.mjs
+          node tools/call-test/rhythm.e2e.mjs
       - name: 本地 PostgreSQL 並行扣點與跨裝置版本
         run: |
           export PG_BIN="$(pg_config --bindir)"
