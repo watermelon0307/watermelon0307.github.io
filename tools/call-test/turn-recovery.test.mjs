@@ -245,4 +245,75 @@ for(const text of [question,"我今天想去……","我還沒說完","我在想
   assert.doesNotMatch(prompt,/車站|明天/);
   f.close();
 }
+
+// A packet counter is cumulative. Sampling every two packets, or slow
+// arrival during a pause, must not keep the receiver stuck on a weak link.
+{
+  const {c,close}=fixture("webrtc");
+  let good=94,bad=6,source=12;
+  const report=()=>new Map([[0,{type:"inbound-rtp",kind:"audio",ssrc:source,
+    packetsReceived:good,packetsLost:bad,jitter:.011}]]);
+  c.receiver={jitterBufferTarget:null};
+  c.pc={getStats:async()=>report(),close(){}};
+  c.sense.prefs.adapt=true;
+  await c.quality();
+  assert.equal(c.link.weak,true);
+  assert.equal(c.receiver.jitterBufferTarget,65);
+  for(let i=0;i<5;i++){
+    good+=2;
+    await c.quality();
+    assert.equal(c.link.weak,i<4,"accumulate sparse received packets");
+  }
+  assert.equal(c.receiver.jitterBufferTarget,null);
+  // Cover sparse negative and positive changes. A delayed packet can
+  // decrement packetsLost. It must not manufacture a new loss on recovery.
+  good+=3;bad--;await c.quality();
+  good+=7;await c.quality();
+  assert.equal(c.link.loss,0);
+  good+=9;bad+=1;await c.quality();
+  assert.equal(c.link.loss,10);
+  assert.equal(c.link.weak,true);
+  // A new inbound RTP stream or reset cannot inherit the old buffer.
+  source++;good+=80;bad=0;await c.quality();
+  assert.equal(c.link,null);
+  assert.equal(c.receiver.jitterBufferTarget,null);
+  good+=10;await c.quality();assert.equal(c.link.weak,false);
+  good=1;await c.quality();assert.equal(c.link,null);
+  good+=10;await c.quality();assert.equal(c.link.weak,false);
+  const old=c.link;
+  let resolveOld;
+  c.pc.getStats=()=>new Promise(done=>resolveOld=done);
+  const pending=c.quality();
+  c.pc={getStats:async()=>report(),close(){}};
+  good+=100;bad+=80;resolveOld(report());await pending;
+  assert.equal(c.link,old,"ignore a late result from the previous connection");
+  close();
+}
+// Probe sooner at start and on a weak link. Return to a slower cadence
+// after recovery, and stop monitoring entirely when adaptation is disabled.
+{
+  const {c,close}=fixture("webrtc"),settle=()=>new Promise(setImmediate);
+  let calls=0,slow;
+  const stat=()=>new Map([[0,{type:"inbound-rtp",kind:"audio",packetsReceived:calls*50,
+    packetsLost:3,jitter:.012}]]);
+  c.sense.prefs.adapt=true;
+  c.pc={getStats:async()=>{calls++;return stat();},close(){}};
+  c.watchQuality(true);
+  tick(999);assert.equal(calls,0);
+  tick(1);await settle();assert.equal(calls,1);assert.equal(c.link.weak,true);
+  tick(1000);await settle();assert.equal(calls,2);assert.equal(c.link.weak,false);
+  tick(3499);await settle();assert.equal(calls,2);
+  tick(1);await settle();assert.equal(calls,3);
+  c.pc.getStats=()=>new Promise(done=>{calls++;slow=done});
+  tick(3500);await settle();assert.equal(calls,4);
+  c.sense.prefs.adapt=false;c.configure();
+  slow(stat());await settle();
+  assert.equal(c.link,null);
+  tick(7500);assert.equal(calls,4);
+  c.sense.prefs.adapt=true;
+  c.pc.getStats=async()=>{calls++;return stat()};
+  c.configure();tick(1000);await settle();assert.equal(calls,5);
+  close();assert.equal(calls,5);
+}
+console.log("✓ Accumulate sparse WebRTC samples, release weak-link buffering and ignore stale connections.");
 console.log("✓ Recover exactly one interrupted question after brief noise. Respect opt-out, stale and reordered turns.");

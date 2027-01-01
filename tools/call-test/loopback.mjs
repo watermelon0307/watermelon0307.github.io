@@ -58,21 +58,24 @@ export async function loopback(page) {
     async exercise(until) {
       busy=true;
       assert.ok(count.every(v=>v>10));
-      const start=await page.evaluate(async()=>{
+      // Optional run without manual sampling: only the production
+      // timer can arm the warning or release the playout buffer.
+      const automatic=process.env.RTC_IMPAIR_AUTO==="1";
+      const start=await page.evaluate(async automatic=>{
         const meter=async()=>{
           const stats=Array.from((await p.client.pc.getStats()).values());
           const s=stats.find(x=>x.type==="inbound-rtp"&&(x.kind||x.mediaType)==="audio");
           return {bytes:s?.bytesReceived||0,rx:s?.packetsReceived||0,lost:s?.packetsLost||0};
         };
         p.networkMeter=meter;
-        p.net={requests:p.requests,access:p.access,device:p.device,channel:p.dc,pc:p.client.pc};
-        await p.client.quality();
+        p.net={automatic,requests:p.requests,access:p.access,device:p.device,channel:p.dc,pc:p.client.pc};
+        if(!automatic)await p.client.quality();
         const result=await meter();p.net.rx0=result.rx;return result;
-      });
+      },automatic);
       weak=true;
       await until(async()=>{
         if((await p.networkMeter()).rx-p.net.rx0<130)return false;
-        await p.client.quality();
+        if(!p.net.automatic)await p.client.quality();
         return !!p.client.link?.weak;
       });
       const peak=await page.evaluate(()=>p.client.link);
@@ -120,13 +123,16 @@ export async function loopback(page) {
       assert.ok(lag.every(v=>v>50)&&loss.every(v=>v>0));
       await page.evaluate(()=>p.clearAt=performance.now());
       await until(async()=>{
-        if(performance.now()-p.clearAt<1800)return false;
-        await p.client.quality();
+        if(!p.net.automatic) {
+          if(performance.now()-p.clearAt<1800)return false;
+          await p.client.quality();
+        }
         return p.client.link?.weak===false;
       });
       const cleared=await page.evaluate(()=>{
         const n=p.net;
-        return {same:n.pc===p.client.pc&&n.device===p.device&&n.channel===p.dc&&n.access===p.access&&n.requests===p.requests,
+        return {automatic:n.automatic,observedAfterMs:Math.round(performance.now()-p.clearAt),
+          same:n.pc===p.client.pc&&n.device===p.device&&n.channel===p.dc&&n.access===p.access&&n.requests===p.requests,
           link:p.client.link};
       });
       assert.ok(cleared.same);

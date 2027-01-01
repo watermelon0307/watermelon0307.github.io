@@ -369,9 +369,7 @@
       const row=this.capture;
       if(!row?.local||row.stopped||row.final)return;
       if(row.ducked&&!["feedback","noise","other","background"].includes(this.liveKind)) {
-        // Actual words can interrupt on the first interim transcript.
-        // Without words a sneeze may yield a very confident half-second
-        // of apparent speech. Delay irreversible cancellation, not silence.
+        // Interim words interrupt. For a possible sneeze, duck now and defer cancellation.
         if(meter.voiced>=720&&meter.confirmed)this.takeFloor(row);
         else if(this.dip) {
           const awaitText=this.output?.graph&&meter.voiced>=180&&meter.confirmed;
@@ -415,10 +413,7 @@
       if(this.capture!==row&&this.capture?.ducked)return;
       this.dip=false;this.syncVolume();
     }
-    // Live deltas can arrive before input_audio_buffer.committed. Keep
-    // provisional text out of the context and associate completions by
-    // item_id only. Commit ACKs are ordered on the data channel. Final
-    // transcription events for different items need not be ordered.
+    // Track deltas by item_id outside context. Commit ACKs are FIFO, ASR finals can reorder.
     provisional(e) {
       const id=e.item_id;
       if(!id||this.socket||this.muted||this.ignored.has(id)||(!this.userSpeaking&&!this.unsynced.length))return;
@@ -486,8 +481,7 @@
         dc.onopen=()=>this.ready();
         dc.onclose=()=>this.fail("disconnected");
         dc.onerror=()=>this.fail("network");
-        // Offer generation is local and runs concurrently with permission.
-        // No billing or audio transmission while the browser prompt is open.
+        // Prepare local SDP during permission. No traffic or billing yet.
         const offer=pc.createOffer().then(v=>v,()=>null);
         const stream=this.local||await this.acquire(this.device);
         if (this.closed) return closeTracks(stream);
@@ -516,10 +510,8 @@
         if (!this.closed) this.fail(e?.name==="NotAllowedError"?"permission":this.local?"network":"device");
       }
     }
-    // The provider limits each Realtime session to one hour. Rotate only
-    // at an idle boundary, never on language changes or halfway through a
-    // turn. Keep the physical track, settings, voice, language router and
-    // last completed text turns. Do not retry an interrupted generation.
+    // Rotate before the hour only at idle. Keep the track, settings, voice,
+    // router and recent text. Never retry an interrupted reply.
     scheduleRenewal(session) {
       const expiry=Number(session?.expires_at)*1000;
       const ms=Number.isFinite(expiry)&&expiry>Date.now()?expiry-Date.now():3600000;
@@ -559,7 +551,7 @@
     }
     dropLink() {
       this.displayId="";
-      clearTimeout(this.timer);clearTimeout(this.renew);clearInterval(this.poll);clearInterval(this.netTimer);
+      clearTimeout(this.timer);clearTimeout(this.renew);clearInterval(this.poll);this.stopQuality();
       if (this.channel) {
         this.channel.onopen=this.channel.onclose=this.channel.onerror=this.channel.onmessage=null;
         this.channel.close();this.channel=null;
@@ -587,11 +579,10 @@
       }
       this.setMute(this.muted);
       this.poll=setInterval(()=>this.levels(),20);
-      if(!this.socket)this.netTimer=setInterval(()=>this.quality(),3500);
+      this.watchQuality(true);
     }
     reconnectText() {
-      // Only the utterances completed since opt-in on this connection
-      // may supplement the standard six. Never include notes or pixels.
+      // Extend the last six only with this connection's opt-in text. No notes or pixels.
       if(!this.sense?.prefs?.resumeTopics||this.topics.length<=6)return this.recent;
       const last=this.recent.filter(r=>r.who==="user").slice(-2).map(r=>r.text).join(" ");
       const prior=R().earlier(this.topics,this.topics.length-6,last);
@@ -625,12 +616,10 @@
       this.syncVolume();this.notify(this);
     }
     syncVolume() {
-      // After several unclear onsets, reserve the remaining FIFO for
-      // scheduler jitter. A real interim word can still cut this answer.
+      // Reserve FIFO for jitter after false starts. Words can still interrupt.
       if(this.dip&&this.output?.graph&&this.response?.queuedMs>=1450)this.dip=false;
       this.outputMuted=!!(this.silent || !this.playing || this.recover || this.dip || this.closed);
-      // For direct Web Audio playback the raw muted element keeps
-      // inbound RTP running on browsers that require an attached stream.
+      // Some browsers need the muted stream attached for RTP during Web Audio.
       this.remote.muted=this.output?.direct||this.outputMuted;
       const active=this.playing&&!this.closed&&!this.recover?this.response:null;
       if(this.output?.graph)this.output.sync(active,this.outputMuted,!!this.dip);
@@ -646,8 +635,7 @@
       const now=performance.now();
       const input=(this.muted||this.recover)?0:this.input?.level()||0, out=this.output?.level()||0;
       this.inLevel=input;this.outLevel=this.outputMuted?0:out;
-      // Audio onset is measured at the local renderer, never at text,
-      // server response.created or opening an empty incoming media track.
+      // Measure onset at the renderer. An open track can still be silent.
       if (this.outLevel>.006 && this.measure && this.endVoice!=null) {
         if (now>this.endVoice && now-this.endVoice<30000) R().note("native",now-this.endVoice);
         this.measure=false;
@@ -657,14 +645,12 @@
       if(this.output?.graph&&this.dip&&row?.ducked&&!this.userSpeaking&&now-this.lastSpeechAt>=420)
         this.restoreFloor(row,true);
       if(this.socket&&this.dip&&row?.ducked&&!row.acknowledging) {
-        // A long active turn lets go of the old answer even if the
-        // provider hasn't transcribed it yet. A short, already stopped
-        // turn can await its transcript without stalling indefinitely.
+        // Release for sustained speech even before ASR. Give a brief
+        // completed utterance bounded time for a final transcript.
         if(this.userSpeaking&&now-row.start>=720)this.takeFloor(row);
         else if(!this.userSpeaking&&now-this.lastSpeechAt>=1100)this.restoreFloor(row,true);
       }
-      // A provisional cue cannot keep the output muted if
-      // speech is never confirmed, even in loud continuous noise.
+      // Limit provisional muting even in continuous noise.
       if(this.dip&&!this.capture?.ducked&&now-this.dippedAt>220){
         this.dip=false;this.syncVolume();
       }
@@ -679,8 +665,7 @@
       this.music?.unduck();
       this.resetEndpoint();this.userSpeaking=false;
       this.send({type:"input_audio_buffer.clear"});
-      // Keep the order of pending commit acknowledgements. Late results
-      // for discarded audio are removed by bindCommit, not reused.
+      // Keep ACK order. bindCommit discards late results for cancelled audio.
       if(this.capture&&!this.inputOrder.includes(this.capture))this.finish(this.capture,"");
       this.capture=null;this.sense?.pause();
     }
@@ -703,28 +688,41 @@
       if (this.playing) this.state("speaking");
       else this.idle();
     }
-    // Read audio timing and packet counters only. No ICE address, source
-    // label, raw audio or transport report is stored or persisted.
+    // Only recent audio counters and timing stay in memory. Never store ICE details.
     tunePlayout(target) {
       const receiver=this.receiver;
       if (!receiver||this.buffer===target) return;
-      // Keep native congestion control and adaptive Opus in charge.
-      // jitterBufferTarget is an optional best-effort hint in milliseconds.
+      // Optional hint in ms. The browser still controls adaptive Opus playout.
       try {
         if ("jitterBufferTarget" in receiver) {
           receiver.jitterBufferTarget=target;this.buffer=target;
         }
       } catch {}
     }
+    stopQuality() {
+      clearTimeout(this.netTimer);this.netTimer=0;
+      this.probing=this.counts=this.link=null;
+      this.tunePlayout(null);
+    }
+    watchQuality(soon=false) {
+      clearTimeout(this.netTimer);this.netTimer=0;
+      const pc=this.pc;
+      if(this.socket||!pc?.getStats||!this.connected||this.closed||!this.sense?.prefs.adapt)return;
+      // Recheck weak links soon to release added buffering promptly.
+      const timer=this.netTimer=setTimeout(async()=>{
+        if(timer!==this.netTimer||pc!==this.pc)return;
+        await this.quality();
+        if(timer===this.netTimer&&pc===this.pc)this.watchQuality();
+      },soon||this.link?.weak?1000:3500);
+    }
     async quality() {
-      if (!this.connected||this.closed||this.probing||!this.pc?.getStats||this.recover) return;
-      if (!this.sense?.prefs.adapt) {
-        this.tunePlayout(null);this.link=this.counts=null;return;
-      }
-      this.probing=true;
+      if (!this.sense?.prefs.adapt) {this.stopQuality();return;}
+      const pc=this.pc;
+      if (!this.connected||this.closed||this.probing||!pc?.getStats||this.recover) return;
+      const probe=this.probing={};
       try {
-        const reports=await this.pc.getStats();
-        if (this.closed||this.recover||!this.sense?.prefs.adapt) return;
+        const reports=await pc.getStats();
+        if (this.probing!==probe||pc!==this.pc||!this.connected||this.closed||this.recover||!this.sense?.prefs.adapt) return;
         let incoming,trip;
         for (const s of reports.values()) {
           if(s.type==="inbound-rtp"&&(s.kind||s.mediaType)==="audio") incoming=s;
@@ -732,9 +730,14 @@
         }
         if (!incoming||!Number.isFinite(incoming.packetsReceived)) return;
         const good=incoming.packetsReceived,bad=incoming.packetsLost||0;
+        const source=incoming.ssrc??incoming.id;
         const recent=good-(this.counts?.good||0),lost=Math.max(0,bad-(this.counts?.bad||0));
-        this.counts={good,bad};
-        if (recent<0||recent+lost<10) return;
+        if(recent<0||(this.counts&&this.counts.source!==source)){
+          this.counts={good,bad,source};this.link=null;this.tunePlayout(null);return;
+        }
+        // Accumulate sparse traffic across polls until the window is usable.
+        if (recent+lost<10) return;
+        this.counts={good,bad,source};
         const pct=Math.round(1000*lost/(recent+lost))/10;
         const jitter=Math.max(0,Math.round(1000*(incoming.jitter||0)));
         const rtt=Number.isFinite(trip)?Math.round(1000*trip):null;
@@ -742,7 +745,7 @@
         this.link={rtt,jitter,loss:pct,weak};
         this.tunePlayout(weak?Math.min(165,Math.max(65,2*jitter+20)):null);
       } catch { /* Optional WebRTC stats must never interrupt a call. */ }
-      finally { this.probing=false; }
+      finally { if(this.probing===probe)this.probing=null; }
     }
     network(status) {
       if (this.closed) return;
@@ -827,8 +830,7 @@
       if (this.dip && automatic) R().note("barge",this.duckMs);
       this.dip=false;this.syncVolume();
       if (!current && !speaking) return false;
-      // The provider sees the RTP queue, not a local pause. If playback
-      // was held, explicitly exclude its unheard tail from model context.
+      // Exclude the unheard tail after a local pause. The provider only sees RTP.
       if (!automatic) {
         if (current && !current.done) this.send({type:"response.cancel",response_id:current.id});
         if(!this.socket){
@@ -863,15 +865,13 @@
       if (!this.connected || this.closed || !text || this.recover) return false;
       this.interrupt();this.cutBeforeStart=false;
       if (this.sense) {
-        // A typed turn owns the floor even if a noise has just opened
-        // a speech segment. Otherwise grant() silently drops the reply.
+        // Typed turns must supersede noise onsets or grant() can drop the reply.
         if(this.userSpeaking||this.endpoint?.burst||this.endpoint?.on)this.releaseInput();
         this.cancelPending();this.sense.commit(text,{},true);
       }
       const content=[{type:"input_text",text}];
       if (screen) {
-        // Separate one-turn image from text so we can remove pixels from
-        // the provider's active conversation without losing the question.
+        // Keep the image separate so it can be removed without losing the question.
         const image={type:"input_image",image_url:"data:image/jpeg;base64,"+screen.data};
         const id="item_WarmthScreen"+String(this.typedN+1);
         if(!this.send({type:"conversation.item.create",item:{id,type:"message",role:"user",content:[image]}}))return false;
@@ -902,10 +902,10 @@
       if(!this.sense?.prefs?.resumeTopics)this.topics.length=0;
       if (!this.connected||this.closed||!this.sense) return;
       this.clearCaption();
-      if (!this.sense.prefs.adapt) {this.link=this.counts=null;this.tunePlayout(null);}
+      if (!this.sense.prefs.adapt) this.stopQuality();
+      else if(!this.netTimer) this.watchQuality(true);
       const opts=config(this.ch,this.safety,this.sense.prefs,this.engine);
-      // Input and instructions may change mid-call. A Realtime output
-      // voice is immutable once it has already spoken.
+      // Realtime voice locks on first use. Input and instructions stay mutable.
       this.send({type:"session.update",session:{
         type:"realtime",audio:{input:opts.audio.input},instructions:opts.instructions,
         reasoning:opts.reasoning,max_output_tokens:opts.max_output_tokens
@@ -972,8 +972,7 @@
     queue(row) {
       if (!row||row.final||this.inputOrder.includes(row)) return;
       this.inputOrder.push(row);
-      // Out-of-order final events are normal. Missing results should neither
-      // block all following turns nor resurrect a clip minutes later.
+      // Expire missing finals without blocking later turns or resurrecting old audio.
       row.deadline=setTimeout(()=>{
         if (this.closed||row.final) return;
         if (this.capture===row&&this.userSpeaking || row.local&&!row.committed) return this.fail("timeout");
@@ -1027,8 +1026,7 @@
           if (row.committed||row.ready) this.remove(row.id);
           this.finish(row,"");
         } else {
-          // Preserve the original audio items at the provider, but store a
-          // single merged user turn locally after the last clause arrives.
+          // Merge clauses into one local turn. Leave provider audio items intact.
           const part={id:row.id,text};
           if(plan.action==="reply")part.release={meta,at:performance.now(),wait:plan.wait};
           this.fragments.push(part);
@@ -1241,8 +1239,7 @@
         }
         const localCut=e.manual||this.socket;
         if (localCut&&barge()&&this.playing) {
-          // Duck immediately. A short acknowledgement can release the
-          // duck without ending and reenqueuing the current response.
+          // Duck now. Brief feedback can unmute without replaying the answer.
           capture.ducked=true;
           if(!this.dip) {
             this.dip=true;this.dippedAt=performance.now();
@@ -1392,7 +1389,7 @@
     close() {
       if (this.closed) return;
       this.clearDisplay();this.closed=true;this.music=null;this.clearCaption(false);
-      clearTimeout(this.timer);clearTimeout(this.recover);clearInterval(this.poll);clearInterval(this.netTimer);
+      clearTimeout(this.timer);clearTimeout(this.recover);clearInterval(this.poll);
       clearTimeout(this.releaseGate);clearTimeout(this.pendingGrant);
       clearTimeout(this.boundaryTimer);
       this.inputOrder.forEach(row=>clearTimeout(row.deadline));
@@ -1403,8 +1400,7 @@
       closeTracks(this.local);this.local=null;
       this.input?.close();this.dropLink();
       this.recent=[];this.topics=[];this.ac?.close()?.catch(()=>{});
-      // Unfinished responses and missing ASR results are never promoted to
-      // completed turns. Release queued final rows in their original order.
+      // Drain final rows in order. Never complete a partial answer or missing ASR.
       for (const row of this.order) if (!row.final) { row.text="";row.final=true; }
       this.flush();this.inputs.clear();this.outputs.clear();this.ignored.clear();
       this.tools.clear();this.response=this.capture=this.store=this.memory=null;

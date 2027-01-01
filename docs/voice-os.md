@@ -89,6 +89,10 @@ Scribe 可選用「專屬辨識詞」。到「音色 → 專屬發音」為該�
 * 「語音初判」和「粵語聽辨」為選用的本機聲學輔助。前者只更新提示，後者只在有足夠線索時協助區分書面字詞相近的華語和粵語。若想試更多語言，可在「語言」下載約 41.5 MB 的[擴充語音初判包](../tools/call-vad/dialect/LANGUAGES.md)。它只提供即時提示，不會增加轉錄或音色支援。輸入文字可比對更多方言用詞。沒有藉口音猜測籍貫、族群或身分。不同來源同時說話、背景說話、咳嗽與獨白仍可能誤判。
 * 選擇保留角色音色時，若已知語言與音色不相容，會顯示字幕並提示。在「角色聲音」可按角色設定語速、語調、停頓、用詞與專屬發音。語氣表現和母語口音取決於合成服務。只取得轉錄時不會聲稱聽出發音對錯。
 
+## 網路恢復與播放緩衝
+
+開啟弱網適配時，WebRTC 接通約一秒後先檢查網路。穩定時約每 3.5 秒檢查一次，偵測到網路不穩後約每秒重看。收音停頓或封包零星到達時，會累積至少十個音訊封包再判斷。恢復後撤回額外的緩衝建議，由瀏覽器調節播放。實際緩衝仍由裝置決定。換線或關掉適配時會忽略舊連線晚到的統計結果。
+
 ## 接續長通話
 
 「精簡長通話」預設開啟。角色語音每次請求模型時，優先帶入近期發言。極速、自然和細緻模式依序保留最近約 42、90 和 114 句，分別設 5,200、9,000 和 12,000 個 UTF-16 單位的預算。至少保留最後兩句，不從句子中間裁掉。另在本次通話中按問題字詞和少量跨語言關鍵字選擇最多三組較早的問答，合計不超過 2,300 個單位。較早片段不選含照片的問答。關閉角色記憶時，只保留最近部分。一般短通話不受影響。特殊安全狀態沿用完整處理。
@@ -181,6 +185,8 @@ node tools/call-test/device-end.e2e.mjs
 node tools/call-test/transcript-queue.e2e.mjs
 node tools/call-test/socket.e2e.mjs
 node tools/call-test/scribe.e2e.mjs
+RTC_FIREFOX=1 RTC_IMPAIR=1 node tools/call-test/webrtc.e2e.mjs
+RTC_FIREFOX=1 RTC_IMPAIR=1 RTC_IMPAIR_AUTO=1 node tools/call-test/webrtc.e2e.mjs
 RTC_FIREFOX=1 RTC_STALL_RECOVERY=1 RTC_SOAK_MINUTES=120 node tools/call-test/webrtc.e2e.mjs
 ```
 
