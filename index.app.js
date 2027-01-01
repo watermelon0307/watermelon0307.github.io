@@ -45576,10 +45576,10 @@ const ywEngineSize=659806;
 const ywEngineHash="0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73";
 // The catalog and SQLite have independent deadlines. Each adopts its
 // own one-shot request, never a provider retry, a credential or a private save.
-function ywBootEngine() {
-  return ywBootAsset(K0,ywEngineSize,ywEngineHash,"engine");
+function ywBootEngine(offer) {
+  return ywBootAsset(K0,ywEngineSize,ywEngineHash,"engine",offer);
 }
-async function ywBootAsset(path,size,hash,kind) {
+async function ywBootAsset(path,size,hash,kind,offer) {
   const canVerify=!!globalThis.crypto?.subtle;
   let denied=false;
   const verify=async(response,signal,cached=false)=>{
@@ -45617,7 +45617,7 @@ async function ywBootAsset(path,size,hash,kind) {
     return verify(hit,signal,true);
   }
   for (let retry=0; ; retry++) {
-    const first = !retry && window.__ywTakeBoot?.(path);
+    const first = !retry && (offer?.job ?? window.__ywTakeBoot?.(path));
     const ctrl=first ? first.ctrl : new AbortController();
     const load=async()=>{
       const response=retry ? await fetch(path+"?recover-"+kind+"="+hash.slice(0,16),{
@@ -45629,8 +45629,12 @@ async function ywBootAsset(path,size,hash,kind) {
     };
     try { return await qoA(load(),retry?10000:22000); }
     catch (error) {
+      const abandoned=offer && ctrl.signal.aborted;
       ctrl.abort();
-      if (retry || denied || !canVerify || !/^https?:$/.test(location.protocol)) throw error;
+      if (retry || denied || !canVerify || abandoned || !/^https?:$/.test(location.protocol)) throw error;
+      // The page might already belong to another writer. Do not look
+      // through caches or start a second download until this one wins.
+      if (offer && await offer.claim!=="ok") throw error;
       const local=new AbortController();
       try {
         const bytes=await qoA(fromShell(local.signal),2200);
@@ -45651,7 +45655,12 @@ async function hKA() {
   if (window.wosStylesReady && !await window.wosStylesReady) return;
   ywStartupStage("lock");
   const e = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
-  const writer=await EKA().catch(error=>{ clearTimeout(e); throw error; });
+  // Only the already requested, public engine may overlap the lock.
+  // No session, database, key or model is opened by this read.
+  const claim=EKA();
+  const job=K0==="./yw-sqlite.wasm" && window.__ywTakeBoot?.engineOffer?.();
+  const engineRead=job && ywBootEngine({job,claim}).then(bytes=>({bytes}),error=>({error}));
+  const writer=await claim.catch(error=>{ clearTimeout(e); throw error; });
   if (writer === "busy") return clearTimeout(e), window.dispatchEvent(new Event("warmth:startup-blocked")), wG("餘溫已經在另一個分頁開著了。<br>請關掉這頁，回到那個分頁。"), void (() => {
     try {
       ywLock.busy();
@@ -45670,7 +45679,12 @@ async function hKA() {
   );
   // Engine compilation depends only on the release, not on the private
   // save. Wait for the complete profile read before attaching any database.
-  const engineLoad=qoA(dKA().then(bytes=>bIA({wasmBinary:bytes.buffer, useOldExtensionFunctions:false})),40000)
+  if (job) window.__ywTakeBoot?.(K0); // Complete the same hand-off as the older shell.
+  const verified=engineRead ? engineRead.then(result=>{
+    if (result.error) throw result.error;
+    return result.bytes;
+  }) : dKA();
+  const engineLoad=qoA(verified.then(bytes=>bIA({wasmBinary:bytes.buffer, useOldExtensionFunctions:false})),40000)
     .then(engine=>({engine}),error=>({error}));
   ywStartupStage("save");
   clearTimeout(e);   // 讀存檔有自己的提示：資料多的時候要等，不能 15 秒就說「打不開」
