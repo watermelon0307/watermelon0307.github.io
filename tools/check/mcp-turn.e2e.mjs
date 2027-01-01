@@ -72,7 +72,17 @@ try {
         await new Promise(resolve=>{test.held[part]=()=>{delete test.held[part];resolve();};});
       }
       if (test.monitor && /^\/api\/(characters|conversations)(?:\?.*)?$/.test(url))test.full.push(url);
-      const res=await request(path,init);
+      // A pre-upgrade sender used to include the rejected arguments
+      // and a nonempty follow-up prompt. Exercise the real local route.
+      let delivered=init;
+      if(action && test.legacy){
+        test.legacy=false;
+        const old=JSON.parse(init.body);
+        old.text='legacy_declined_call';
+        Object.assign(old.ops[0],{hide:false,a:{value:'legacy_declined_args'},r:'legacy_declined_result'});
+        delivered={...init,body:JSON.stringify(old)};
+      }
+      const res=await request(path,delivered);
       if(action || memory)(action?test.actions:test.memory).push({url,body:JSON.parse(init.body),status:res.status});
       return res;
     };
@@ -228,6 +238,8 @@ try {
   });
   await wait(()=>toolTest.actions.length>=4);
   assert.deepEqual(await step(()=>[YWMcpAgent.busy,toolTest.words(),toolTest.actions[3].body.ops[0].st]),[false,0,'blocked']);
+  assert.deepEqual(await step(()=>toolTest.actions.slice(2,4).map(a=>[a.status,a.body.text])),[[200,''],[200,'']]);
+  assert.equal(await step(()=>toolTest.models.length),1,'blocked tools must not trigger a chat reply');
   ok('完全隔離不取用記憶，只看不記的對話不能由工具寫入');
 
   await step(()=>{toolTest.settings({quiet:false});toolTest.reset();toolTest.mark('a','add');});
@@ -236,7 +248,8 @@ try {
   assert.deepEqual(await step(()=>[toolTest.words(),toolTest.memory[1].status,toolTest.actions[4].status]),[1,200,200]);
   // Wait until the previous reply has reached the model before holding a
   // separate turn. Simulate an adapter returning bytes even after abort.
-  await wait(()=>toolTest.models.length>=4);
+  await wait(()=>toolTest.models.length>=2);
+  assert.equal(await step(()=>toolTest.models.length),2,'only two successful tool results');
   await step(()=>{toolTest.reset();toolTest.pause='model';toolTest.mark();});
   await wait(()=>!!toolTest.held.model);
   assert.ok(await step(()=>{
@@ -250,6 +263,77 @@ try {
   await step(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
   assert.equal(await step(()=>YWVecMemApp.db.get("SELECT count(*) n FROM messages WHERE content LIKE '%過期回覆%'").n),0);
   ok('權限撤回傳遞到模型串流，遲來的內容不會寫回對話');
+
+  // Failed and refused operations record the outcome locally. They must
+  // not spend a model turn (including for a follow-up on a prior result).
+  const previous=await step(()=>[toolTest.actions.length,toolTest.models.length]);
+  await step(()=>{toolTest.legacy=true;});
+  await step(()=>{toolTest.reset();toolTest.mark('a','add');});
+  await card.waitFor();
+  const approve=card.locator('[data-a="yes"]'),reject=card.locator('[data-a="no"]');
+  await reject.focus();
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await approve.evaluate(el=>document.activeElement===el),true);
+  await page.keyboard.press('Tab');
+  assert.equal(await reject.evaluate(el=>document.activeElement===el),true);
+  const retired=await reject.evaluate(no=>{
+    const el=no.closest('.ywm-sheet');
+    no.click();
+    return !el.isConnected || el.inert && !el.hasAttribute('role') &&
+      !el.contains(document.activeElement) && el.getAttribute('aria-hidden')==='true';
+  });
+  assert.equal(retired,true);
+  await wait(n=>toolTest.actions.length>n,previous[0]);
+  await wait(()=>!document.querySelector('#ywm-root,#ywm-css'));
+  assert.deepEqual(await step(()=>{
+    const t=toolTest,{body,status}=t.actions.at(-1);
+    return [body.ops[0].st,body.text,status,t.memory.length,t.models.length];
+  }),['denied','',200,2,previous[1]]);
+
+  assert.equal(await step(()=>toolTest.legacy),false);
+  assert.equal(await step(()=>YWVecMemApp.db.get("SELECT COUNT(*) n FROM messages WHERE instr(content,'legacy_declined_') OR instr(meta,'legacy_declined_')").n),0);
+  // Exercise both error transport shapes without touching a real tool.
+  await step(()=>{
+    const t=toolTest, old=WMCP.MEM.run;
+    t.restore=()=>{WMCP.MEM.run=old;};
+    WMCP.MEM.run=async function(name,args,...rest) {
+      if(t.inject==='throw')throw Error('fixture_service_failure');
+      if(t.inject==='error'||args.query==='未完成查詢')return {ok:false,text:'fixture_service_failure'};
+      return old.call(this,name,args,...rest);
+    };
+    t.inject='throw';t.reset();t.mark();
+  });
+  await wait(n=>toolTest.actions.length>n,previous[0]+1);
+  await step(()=>{toolTest.inject='error';toolTest.reset();toolTest.mark();});
+  await wait(n=>toolTest.actions.length>n,previous[0]+2);
+  const unsuccessful=await step(()=>toolTest.actions.slice(-2).map(a=>[
+    a.status,a.body.ops[0].st,a.body.text,a.body.ops[0].hide,JSON.stringify(a.body).includes('薄荷'),
+    JSON.stringify(a.body).includes('fixture_service_failure')
+  ]));
+  for(const row of unsuccessful)assert.deepEqual(row,[200,'fail','',true,false,false]);
+  assert.equal(await step(()=>toolTest.models.length),previous[1]);
+  ok('取消、權限不符與失敗都沒有模型續答，拒絕後立即解除對話框焦點');
+
+  await step(()=>{
+    const t=toolTest, {id:sender,conv:conversationId}=t.a;
+    t.inject='';t.reset();
+    YWMcpAgent.note(sender,'請回憶薄荷',{room:conversationId});
+    deliveryTest.Et(YWVecMemApp,{conversationId,sender,kind:'text',content:
+      '找一下。[[工具 伺服器=餘溫記憶 名稱=memory.search 參數={"query":"薄荷"}]] '+
+      '[[工具 伺服器=餘溫記憶 名稱=memory.search 參數={"query":"未完成查詢"}]]'});
+  });
+  // A one-use grant covers the first search only.
+  await card.waitFor();
+  assert.match(await card.locator('.ywm-pre').innerText(),/未完成查詢/);
+  await approve.click();
+  await wait(([a,n])=>toolTest.actions.length>=a+4 && toolTest.models.length>=n+1,previous);
+  const partial=await step(()=>{
+    const t=toolTest, {body}=t.actions.at(-1);t.restore();
+    return [body.ops.map(x=>x.st),body.text.includes('薄荷'),body.text.includes('fixture_service_failure'),
+      t.models.at(-1).includes('fixture_service_failure'),t.models.length];
+  });
+  assert.deepEqual(partial,[['done','fail'],true,false,false,previous[1]+1]);
+  ok('兩個工具中只有成功的結果會交給模型，角色只回覆一次');
 
   const denied=await step(()=>{
     const t=toolTest,db=YWVecMemApp.db,now=Date.now();
