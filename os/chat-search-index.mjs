@@ -40,20 +40,22 @@ function deferWorker(owner,timeout=false) {
 const paused=owner=>(retryAt.get(owner)||0)>performance.now();
 async function waitForWorker(index,promise,signal) {
   if (signal?.aborted) return null;
-  let cancel,timer,seen=index.received;
+  let cancel,timer;
   const interrupted = new Promise(done => {
     cancel = () => done(null);
     signal?.addEventListener('abort',cancel,{once:true});
     function check() {
       if (signal?.aborted || index.closed) return cancel();
-      if (index.pending.size && seen===index.received) {
+      // SQLite and a busy UI can spend most of an interval preparing
+      // the first batch. Only time silence while the worker has work.
+      const elapsed=index.pending.size ? performance.now()-index.lastProgress : 0;
+      if (elapsed>=1200) {
         index.failWorker(true);
         return cancel();
       }
-      seen=index.received;
-      timer=setTimeout(check,1200);
+      timer=setTimeout(check,Math.ceil(1200-elapsed));
     }
-    timer=setTimeout(check,1200);
+    check();
   });
   try { return await Promise.race([promise,interrupted]); }
   finally {
@@ -433,6 +435,7 @@ class ThreadIndex extends SearchTail {
     this.worker.onmessage = ({data}) => {
       const task = this.pending.get(data?.id);
       if (task) {
+        this.lastProgress=performance.now();
         this.received=(this.received||0)+1;
         task(data.value);
         if (this.retiring) this.retireAfterAnswer();
@@ -508,6 +511,7 @@ class ThreadIndex extends SearchTail {
     return new Promise(resolve => {
       const id = ++this.next;
       const timeout = setTimeout(() => this.failWorker(true), 5000);
+      if (!this.pending.size) this.lastProgress=performance.now();
       this.pending.set(id, value => {
         this.pending.delete(id);
         clearTimeout(timeout); resolve(value);
