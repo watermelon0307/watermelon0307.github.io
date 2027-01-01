@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11108-voice";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11109-voice";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -769,8 +769,8 @@ const CALL_COPIES = [
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",25518,"32cdb49d72003a67cb1b4b18e89dc39f11b7e72becea3fb9913e8095f6fba16a"],
-  ["os/call-rhythm.js",20245,"ffe6a2c2f9a16e81e1ead6a59311d21b51fa71afbd5c4586065f5684f6d93b7f"],
-  ["os/call-sense.js",58036,"7345310e407a9ae3c0c92f7b746c75f1939a45dc41d70a99544135b0b0f0415a"],
+  ["os/call-rhythm.js",20945,"db93c8dbad12da111cacb501fd1c45d14699f0f0977eebe78f537209905b40a6"],
+  ["os/call-sense.js",56965,"5ff2a12787a62c91ff28e43b08802929b68b8c581435aa30f75cb4445fbac2c4"],
   ["os/call-language.js",49774,"b1913a59f5f35f1f5d85efc086b15a138f12d11bafaf42773e207f0fdfc50bc0"],
   ["os/call-stream.js",17334,"a2ecc65c6ff2ba8486a2327043c289197cfb8bc72a44727dc54a0bdb8b27e93d"],
   ["os/call-capture.js",6207,"af610160fd745eb584fe122c50a1adabf5d2e1b8bb35169767b489a66525aad5"],
@@ -790,7 +790,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68431,"3d1913af247048b805ebc7d4dca67036bca8f36f2fa3d0ad5d374a9eb1dbcf0b"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11108-voice";
+const STARTUP_VERSION = "2027-01-01-v11109-voice";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -817,7 +817,7 @@ const STARTUP_COPIES = [
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",102992,"8ef616d6712f424400252b085c4f3545e94f11c72c83f3592743256f9d7bcd82"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
-  ["yw-stt.js",98063,"81749ea3453129d26647e62d4c76b1c2817a176c8dfb58053243662dc61131d5"],
+  ["yw-stt.js",100000,"5fbb304a9acb399689fd5c4d9064327f49267eb8540b2846c13e19634f695cc5"],
   ["yw-voice-api.js",32897,"053972c1a1f249c13eb7d08e5c0156e3e7621575fae3a0f20365ede6aa75710c"],
   ["yw-voice-out.js",61710,"5b8172d566070321f37e9b447cd2579e1992f54fe201e045784f7828001e85d6"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
@@ -913,7 +913,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103582,"a99b2aa5ad371a585ca94be4fcd4fe1a7b9f8f8b9d70f9f0e5bb4c8dd86f373f"];
+const ENTRY_DOCUMENT = ["index.html",103582,"5e877786369b208b1a15b6fe183765dfa53b133154ae86002f74748688533c4c"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;

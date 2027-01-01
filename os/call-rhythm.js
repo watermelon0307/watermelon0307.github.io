@@ -62,7 +62,7 @@
     for (const k of ["pitch","pause","emotion","filler"]) p[k]=Math.round(range(raw[k],0,100,p[k]));
     if (Object.hasOwn(styles,raw.style)) p.style=raw.style;
     if (Object.hasOwn(lengths,raw.length)) p.length=raw.length;
-    // Terms stay data. Never use as instructions or regexes.
+    // Terms are literal data.
     const seen=new Set();
     p.words=String(raw.words||"").slice(0,800).normalize("NFC").split(/\r?\n/).map(v=>v.trim())
       .filter(v=>{
@@ -80,7 +80,7 @@
     if (!d.length) return text;
     const lookup=new Map(d);
     const words=d.map(([k])=>k.replace(/\./g,"\\.")).join("|");
-    // Skip controls, captions and partial word matches.
+    // Only whole words in speech.
     return text.replace(new RegExp("\\[[^\\]]*\\]|〔[^〕]*〕|(?<![a-zA-Z0-9])(?:"+words+")(?![a-zA-Z0-9])","gu"),m=>lookup.get(m)||m);
   }
   const key=id=>"warmth.local.call.dna."+encodeURIComponent(id);
@@ -91,10 +91,10 @@
   function save(id,v) { return !!id && write(key(id),v==null?null:JSON.stringify(validate(v))); }
 
   const noise=/^(?:[\[(（【]?(?:咳[咳嗽]*|雜音|杂音|環境音|靜音|静音|音樂|無聲|拍手|無法辨識|[a-z ]*(?:noise|cough|coughing|silence|inaudible)|咳払い)[\])）】]?)$/i;
-  const stop=/^(?:(?:欸|誒|诶|等等|先|請|请|你|等)[ ,，]*)?(?:停|先停一下|停一下|停下來|停下来|不要講了|別說了|别说了|暫停|暂停|等我一下|等一下|等等|等一等|稍等|等下|我還沒說完|我还没说完|我還沒講完|我还没讲完|讓我說完|让我说完|先聽我說|先听我说|我想一下|讓我想想|让我想想|ちょっと待って|まだ話してる|待って|please wait|wait|hold on|one moment|stop|pause|let me finish|i['’]?m not done)$/i;
-  const more=/^(?:好[了啊]?[,，]?\s*|請|请|你)?(?:繼續(?:說|講|吧)?|继续(?:说|讲|吧)?|接著說|接着说|換你說|换你说|你說|你说|說吧|说吧|続けて|どうぞ|go on|carry on|continue|resume|your turn)$/i;
-  const thinking=/(?:^嗯+$|^呃+$|^那個$|^那个$|^唔+$|我想想|我想一下|讓我想一想|让我想一想|我先想一下|^えっと|^あの[ーぉ]*$|ちょっと考え|^u+h+$|^u+m+$|^h+m+$|let me think|give me a second)$/i;
-  const dangling=/(?:然[後后]呢?|我是想|本來想說|本来想说|我想[說说]|想問一下|想问一下|有一[個个]|因[為为]|所以|可是|不過|但是|如果|還有|还有|要是|っていうか|それで|だから|というのは|(?:^|\s)(?:well|and|so|but|because|if|i (?:was|am) (?:going|trying) to))$/i;
+  const stop=/^(?:(?:[欸誒诶先請请你]|等等?)[ ,，]*)?(?:停|先?停一下|停下[來来]|不要[講讲]了|[別别][說说]了|[暫暂]停|等我?一下|等一?等|稍等|等下|我[還还][沒没][說说講讲]完|[讓让]我(?:[說说]完|想想)|先[聽听]我[說说]|我想一下|ちょっと待って|まだ話してる|待って|please wait|wait|hold on|one moment|stop|pause|let me finish|i['’]?m not done)$/i;
+  const more=/^(?:好[了啊]?[,，]?\s*|[請请你])?(?:[繼继][續续][說说講讲吧]?|(?:接[著着]|[換换]?你)[說说]|[說说]吧|続けて|どうぞ|go on|carry on|continue|resume|your turn)$/i;
+  const thinking=/(?:^[嗯呃唔]+|^那[個个]|(?:^|[^幫帮替])我想(?:想|一下)|[讓让]我想一想|我先想一下|^えっと|^あの[ーぉ]*$|ちょっと考え|^u+h+|^[uh]+m+|let me think|give me a second)$/i;
+  const dangling=/(?:然[後后]呢?|我是想|本[來来]想[說说]|我想[說说]|想[問问]一下|有一[個个]|因[為为]|所以|可是|不過|但是|如果|[還还]有|要是|っていうか|それで|だから|というのは|(?:^|\s)(?:well|and|so|but|because|if|i (?:was|am) (?:going|trying) to))$/i;
   function classify(input) {
     const text=String(input||"").trim().replace(/[。，、,!?！？.…～\s]+$/u,"").trim();
     const t=text.replace(/^(?:嗯+|呃+|唔+|欸+|uh+|um+)[，,….、\s]+/i,"");
@@ -117,7 +117,7 @@
     const goal=Math.round(base*(.64+pause/155));
     return Math.max(0,goal-Math.min(Math.max(0,quiet),browser ? goal : 1000));
   }
-  // Count TTS wait toward rests. No rest at packet boundaries.
+  // Count TTS time. Ignore packet cuts.
   function ending(text) {
     const tail=text.slice(-24).replace(/[」』"'”’）)\s]+$/u,"");
     return /[?？؟]$/.test(tail)?"ask":/[!！]$/.test(tail)?"bright":
@@ -129,10 +129,11 @@
     const rest=base*(text.length<7?.8:1)*(p.pause/55)**.8*modes[m].gap/p.speed;
     return Math.max(0,Math.round(rest-ms));
   }
-  // Fixed cues only. Never interpolate a transcript into instructions.
+  // Fixed cues only. No user text in instructions.
   const cues={
     slower:"放慢一點，清楚咬字，在意思轉折時留一拍。",
     faster:"直接講重點，語速輕快，保留必要的停頓。",
+    casual:"用平常聊天的口氣，順著話題接一句。讓重音跟著意思走，別解釋你要怎麼調整語氣。",
     repair:"只接更正的地方，沿用新資訊。有疑問只問那一點。",
     share:"挑一個具體細節，簡短回應對方。別代替對方發言，也別急著分析或給建議。",
     cheer:"用輕快的口吻恭喜對方，別把對方的成果說成自己的。",
@@ -142,13 +143,17 @@
   function scene(text) {
     const s=String(text||"").slice(-320).replace(/「[^」]*」|“[^”]*”|"[^"]*"/g,"");
     if(/翻譯|翻译|怎[麼么][說说]|translate|訳して/i.test(s))return "";
-    const pace=s.replace(/[\s。，,!?！？]+$/u,"").trim().replace(/([講讲說说])[話话]/gu,"$1");
-    if(/(?:不要|[別别])[說说講讲](?:太|那[麼么])快/u.test(pace))return "slower";
+    const pace=s.replace(/[\s.。，,!?！？]+$/u,"").trim().replace(/[講讲说]/gu,"說").replace(/說[話话]/gu,"說");
+    if(/^(?:[他她我][們们]?(?:的|自己)?|.+[他她])(?:說|[語语]速)/u.test(pace)&&/[快慢]/u.test(pace))return "";
+    if(/(?:不要|[別别])說[的得]?(?:太|[這这那][麼么])快/u.test(pace))return "slower";
     if(!/不要|不用|[別别]|(?:don't|don’t|not)\b/i.test(pace)){
       if(/^(?:[請请]|你?可以|能不能)?(?:再|稍微)?慢[一點点些]+[嗎吗喔吧]?$/u.test(pace)||
-         /(?:[講讲說说]|[語语]速)(?:得?太快|(?:再|稍微|放|可不可以)?慢[一點点些])|慢[點点][說说講讲]|慢慢[講讲說说]|(?:speak|talk) (?:a bit |more )?slow|^(?:please )?slow down|ゆっくり[と ]?話|천천히 말/i.test(pace))return "slower";
-      if(/[說说講讲](?:再|稍微)?快[一點点些]|[語语]速(?:太慢|快[一點点些])|快[點点][說说講讲]|(?:speak|talk) (?:a bit )?faster|早く話|빨리 말/i.test(pace))return "faster";
+         /(?:說|[語语]速)(?:[得的]?太快|(?:再|稍微|放|可不可以)?慢[一點点些])|慢(?:一?[點点]|慢)說|(?:speak|talk) (?:a bit |more )?slow|^(?:please )?slow down|ゆっくり[と ]?話|천천히 말/i.test(pace))return "slower";
+      if(/(?:說|[語语]速)(?:[得的]?太慢|(?:再|稍微)?快[一點点些])|快一?[點点]說|(?:speak|talk) (?:a bit )?faster|早く話|빨리 말/i.test(pace))return "faster";
     }
+    const plain=pace.replace(/可不可以|能不能|可以/gu,"可");
+    if(/^(?:[請请]|麻[煩烦])?(?:你[的]?)?可?(?:[語语][氣气]|[聲声]音|[說聊用])?(?:[得的]|方面|[聽听]起[來来])?可?(?:(?:有[點点]|好|太|[別别]|不[用要])(?:再|太|[這这那][麼么])?(?:僵硬|生硬|正式|[機机]械|像(?:在[唸念]稿|客服|[機机]器人))|(?:再|稍微)?(?:自然|口[語语]|[輕轻][鬆松])一?[點点些](?:的[語语][氣气])?)[了嗎吗喔吧啦]?$/u.test(plain)||
+       /^(?:(?:please |can you )?(?:speak|talk|sound) (?:a (?:bit|little) )?(?:more (?:natural|casual)(?:ly)?|less (?:formal|robotic))|you sound (?:so |too )?robotic|(?:もっと|もう少し)?自然に話して(?:ください)?|(?:좀 더 )?자연스럽게 말해 ?줘)$/iu.test(plain))return "casual";
     if(/[講讲說说][錯错]|我[的]?意思是|不[對对][，,]|i meant|じゃなくて|말고/i.test(s))return "repair";
     if(/講.{0,5}故事|讲.{0,5}故事|tell .{0,12}story|物語を/i.test(s))return "story";
     if(/[？?؟]\s*$|怎[麼么]|[幫帮]我|建議|建议|how (?:to|do)|どうすれ/i.test(s))return "answer";
@@ -169,7 +174,7 @@
       (p.emotion<35?"表達含蓄。":p.emotion>75?"貼合語境讓語氣有變化，別誇張。":"")+
       "只說角色自己的回應，直接回答問題或說個具體想法。不要覆述對方的話。像朋友聊天，句子有長有短，重點說慢些，句尾自然收住。省略客服套話、條列和例行追問。沒聽清只問關鍵處，不編造經歷、畫面或對方的情緒。";
   }
-  // Shape each breath gently. Explicit mood takes precedence.
+  // Explicit mood wins.
   function delivery(text,prev,{p,act},marked=false) {
     const end=ending(text), first=!prev;
     const linked=!first&&["link","run"].includes(ending(prev));
@@ -179,18 +184,19 @@
     const pace=act==="slower"?-.10:act==="faster"?.07:0;
     const step=precise?-6:end==="trail"?-7:end==="bright"?4:end==="ask"?-2:
       end==="link"?3:linked?-2:first&&text.length<10?2:text.length>20?-1:0;
-    // A request for detail often settles lower than a yes/no check.
+    // Wh-questions often fall.
     const wh=end==="ask"&&/(?:哪[裡里個个邊边兒儿]|什[麼么]|為何|怎[麼么樣样]|幾點|几[点點]|多少|誰|谁|どこ|どうして|なぜ|いつ|어디|왜|누구|^(?:what|where|why|how|who|when|which)\b)/iu.test(text)&&!/[嗎吗]/.test(text);
     const pitch=end==="ask"?(wh?-1:4):end==="bright"?4:end==="trail"?-3:end==="link"?2:
       end==="fall"?(first?-1:-3):0;
-    const tone=first&&!marked&&!precise&&scale?(act==="cheer"?1:act==="share"?-1:0):0;
+    const expressive=!marked&&!precise&&scale>0, casual=expressive&&act==="casual";
+    const tone=casual?(first?.6:-.8):first&&expressive?(act==="cheer"?1:act==="share"?-1:0):0;
     const rate=Math.round(100+100*pace+scale*(step+style+3*tone))/100;
     const lift=1+(pitch+tone*scale)*p.pitch/10000*(marked?.45:1);
     const cue=precise?"Enunciate the numbers.":end==="trail"?"Let the voice trail off.":
       wh?"Let the question settle.":end==="ask"?"A gentle lift, no exaggeration.":end==="bright"?"Light, lively emphasis.":
       end==="link"||end==="run"?"Carry through into the next thought.":
       linked?"Continue the same breath, then settle.":"Ease into the ending.";
-    const focus=tone<0?"gentle, give it space. ":tone>0?"bright, understated. ":"stress the new detail. ";
+    const focus=casual?"relaxed, vary the stress. ":tone<0?"gentle, give it space. ":tone>0?"bright, understated. ":"stress the new detail. ";
     return {rate,lift,guide:scale&&!marked?"Conversational, "+focus+cue:""};
   }
   function profile(id,text,task) {
@@ -198,7 +204,7 @@
     const act=["interpret","travel","pronunciation","beginner","immersion"].includes(task)?"":scene(text);
     return {p,m,act,settings:modes[m],prompt:rules(p,m)+(cues[act]||"")};
   }
-  // Recall completed turns in this call only, including cross-language topics.
+  // Completed turns from this call only.
   const topics=[
     /貓|猫|ねこ|ネコ|고양이|\bcats?\b/u,
     /狗|小犬|いぬ|イヌ|강아지|\bdogs?\b/u,
@@ -231,7 +237,7 @@
       const user=list[i],reply=list[i+1];
       if(user?.who!=="user"||reply?.who!=="char"||!user.text||!reply.text||
         user.shots?.length||reply.shots?.length||user.text.length+reply.text.length>units)continue;
-      // Keep a little of the opening even if there is no lexical match.
+      // Always keep some opening context.
       let rank=i<=2?1:0;
       if(terms.length||matches.length){
         const a=user.text.toLowerCase(),b=reply.text.toLowerCase();
@@ -252,7 +258,7 @@
     }
     return indices.sort((a,b)=>a-b).flatMap(i=>[list[i],list[i+1]]);
   }
-  // Count UTF-16 units. Keep turns whole and mark gaps in the copy.
+  // Whole turns, UTF-16 budget.
   function callWindow(lines,query,speed=resolve(mode(),query),recall=true) {
     const [count,budget]=speed==="flash"?[42,5200]:speed==="studio"?[114,12000]:[90,9000];
     let edge=lines.length,remaining=budget;
@@ -266,7 +272,7 @@
     const prior=recall?earlier(lines,edge,query):[];
     return {rows:prior.concat(lines.slice(edge)),prior:prior.length};
   }
-  // Per-account, in-memory measurements. Separate clocks, typed turns and sample counts.
+  // Volatile per-account metrics, keyed by clock and input.
   const samples=new Map();
   function note(name,ms) {
     if (!["spoken","native","typed","barge","caption","firstToken","turnWait","synthesis","reconnect"].includes(name) ||
@@ -284,7 +290,7 @@
     }
     return result;
   }
-  // One measured turn. Merge missing spans. Times stay local.
+  // One turn. Times stay local.
   function latency(t) {
     if(!t||![t.speechEnd,t.sttBack,t.sent,t.audio1].every(Number.isFinite)||
         t.sttBack<t.speechEnd||t.sent<t.sttBack||t.audio1<t.sent||

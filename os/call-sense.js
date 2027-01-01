@@ -52,8 +52,7 @@
     const saved=read(key);
     if (saved) return sanitize(saved);
     const p={...defaults};
-    // An explicit language preference from the main settings remains in
-    // effect until the caller chooses a separate policy for calls.
+    // Main language preference applies until a call-specific override.
     try {
       const chosen=window.WarmthLanguages?.locale("reply");
       if (chosen) { p.mode="fixed"; p.target=chosen; }
@@ -75,8 +74,7 @@
   function notify(event,detail) {
     try { document.dispatchEvent(new CustomEvent(event,{detail:Object.freeze(detail)})); } catch {}
   }
-  // Learning is opt-in, bounded and numerical. Never write a transcript,
-  // wake phrase collected from speech, pitch trace, raw sample or person id.
+  // Opt-in learning stores only bounded numbers. No text, identity or audio.
   function history() {
     const out={};
     if (!current()||!read(key)?.learn) return out;
@@ -106,8 +104,7 @@
     write(metrics,data);
   }
   const units=t=>(String(t||"").match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{Script=Latin}\p{M}]+|\p{N}+/gu)||[]).length;
-  // Prepare only when an authorized call is actually delivering frames.
-  // A missing or delayed worker must never block the acoustic fallback.
+  // Start on authorized frames. Never block the acoustic fallback.
   const source=typeof document!=="undefined"&&document.currentScript?.src;
   const vadURL=source&&new URL("./call-vad-worker.js",source);
   class LocalActivity {
@@ -148,8 +145,7 @@
           this.ack=m.seq;
           if(m.seq>=50){this.stalls=0;this.delay=1000;}
           if(Number.isFinite(m.score)&&this.seq-m.seq<5) {
-            // Message dispatch can be delayed by page work. Freshness
-            // depends on the input frame, not when its result arrived.
+            // Date each score by its input frame, even after delayed delivery.
             this.score=m.score;this.at=this.sent[m.seq%6];
           }
         };
@@ -179,8 +175,7 @@
       }
       if(!this.worker&&!this.closed)this.open();
       if(!this.ready)return null;
-      // Do not put new samples behind a reset which the worker has not
-      // acknowledged yet. A wedged worker falls back to the energy gate.
+      // Use the energy gate until the worker acknowledges reset.
       if(this.resetUntil) {
         if(performance.now()>this.resetUntil)this.cooldown();
         return null;
@@ -197,13 +192,10 @@
         return direct;
       }
       if(this.capture){this.reset();return null;}
-      // Never accumulate more than 6 frames (120 ms) behind the audio
-      // clock, even on a backgrounded or thermally constrained device.
+      // Bound the queue to 6 frames (120 ms) on the audio clock.
       if(this.seq-this.ack>=6){
         this.reset();
-        // A short main-thread stall can deliver a burst of frames while
-        // the worker is healthy. Acknowledgement proves it can still run.
-        // Only an unacknowledged reset above warrants a restart.
+        // Input may burst after a main-thread stall. Restart only on a missed reset ACK.
         this.stalls=Math.min(255,this.stalls+1);
         return null;
       }
@@ -225,8 +217,7 @@
       }catch{this.close();}
     }
     cooldown() {
-      // A busy tab may recover. Only fresh, authorized microphone frames
-      // can trigger a new attempt. No timer may reopen a muted input.
+      // Retry only on fresh authorized frames. A timer must never unmute.
       this.close();
       this.retryAt=performance.now()+this.delay;
       this.delay=Math.min(30000,this.delay*2);
@@ -243,9 +234,7 @@
       }
     }
   }
-  // Reversible overlap detection. Keep short scalar bit masks, never
-  // a microphone frame. This may lower playback while the worker catches
-  // up. It cannot commit audio, change the turn or cancel a response.
+  // Scalar masks only. This reversible duck cannot commit, cancel or switch turns.
   class Overlap {
     constructor(){this.reset();}
     reset(){this.rms=this.shape=this.periodic=this.broad=this.lock=0;}
@@ -266,20 +255,16 @@
       this.shape=((this.shape<<1)|Number(voiced))&15;
       const pitched=voiced&&frame(samples,rate,probability==null).voice;
       this.periodic=((this.periodic<<1)|Number(pitched))&15;
-      // Leading consonants can be unpitched and have much more high
-      // frequency energy. Require a full 80 ms and a neural speech cue.
+      // Unpitched consonants need 80 ms and a neural speech cue.
       const possible=rms>=minimum*.5&&hz>=50&&hz<7100&&crest>1.55&&crest<6.2;
       this.broad=((this.broad<<1)|Number(possible))&15;
       return this.offer(probability);
     }
-    // Match a delayed speech score to the previous four 20 ms frames
-    // without asking for another duck or extending the cooldown.
+    // Match late scores to four 20 ms frames without retriggering or extending cooldown.
     get recent(){return this.lock>=36;}
-    // Keep the cue until a reversible duck ends, even if the first
-    // vowel was softer than the energy gate for several frames.
+    // Latch through this duck, even for a quiet first vowel.
     get pendingVoice(){return this.lock>=29;}
-    // A score may arrive before the next microphone frame. Reconsider
-    // only the most recent shape, without advancing the speech clock.
+    // A late score can recheck the last frame without advancing the clock.
     offer(probability) {
       // Raise the threshold for a faint hum without discarding frames.
       if(this.lock||probability!=null&&probability<(this.rms<.018?.60:.42))return 0;
@@ -295,9 +280,7 @@
       return ms;
     }
   }
-  // Secondary path for a quiet voice in a quiet room. Keep a scalar
-  // estimate across pauses, never the samples themselves. Stay conservative
-  // until we have heard a noise floor below the normal microphone gate.
+  // Use the quiet path only below the normal noise floor. Keep scalars across pauses.
   class QuietGate {
     constructor() {this.activity=new LocalActivity();this.overlap=new Overlap();this.reset();}
     reset() {
@@ -336,12 +319,9 @@
     }
     suspend(){this.close();this.activity=new LocalActivity();this.reset();}
     get yue(){return this.activity.yue===true;}
-    // A brief gap between scores is not evidence of a new speaker.
-    // Keep the acoustic pre-roll, but do not turn a negative result
-    // into a positive one just because the worker skipped a frame.
+    // Missing scores preserve acoustic pre-roll, never override a negative result.
     get pending(){return this.missing>=1&&this.missing<=6;}
-    // The socket provider owns endpointing. It can use the language
-    // path independently, without a second local turn detector.
+    // Socket owns endpointing and can still use local language detection.
     observe(samples,rate,active,playing,useModel,capture,prefs,session,local=true) {
       if(local&&prefs?.turnAudio&&prefs.semantic){
         if(!this.turnOwner)this.start("turn","open");
@@ -386,8 +366,7 @@
         this.floor+=(noise-this.floor)*(noise<this.floor?.25:.045);
       }
       if(rms>0.012||rms<Math.max(active?.00017:.00027,this.floor*(active?1.85:3.4)))return false;
-      // Adjacent-sample correlation after subsampling rejects low-level
-      // hiss and taps. A nearly constant pure tone has too little crest.
+      // Correlation rejects hiss and taps. Low crest rejects a pure tone.
       const stride=Math.max(1,Math.floor(rate/16000)),n=samples.length;
       let a=0,d=0,peak=0,last=0,z=0;
       for(let i=0;i<n;i+=stride) {
@@ -401,8 +380,7 @@
       return h>=50&&h<3000&&d<a*(active?1.32:.9)&&crest>a*2.45&&crest<a*42;
     }
   }
-  // Short-lived scalar cues from a caller-owned mono frame. Downsample
-  // into a scratch buffer. No fingerprinting or speaker classification.
+  // Ephemeral mono cues only, no fingerprinting or speaker classification.
   function frame(samples,rate=16000,strict=false) {
     const stride=Math.max(1,Math.floor(rate/8000)),hz=rate/stride;
     const n=Math.min(Math.floor(samples.length/stride),Math.ceil(hz*.04));
@@ -431,9 +409,7 @@
       const r=xy/Math.sqrt(x2*y2+1e-14)-lag*.00055;
       if(r>best) { best=r;period=lag; }
     }
-    // A slow rumble can have its greatest correlation at the shortest
-    // searched lag. In the absence of a VAD score require a real peak
-    // above the correlation about half a period earlier.
+    // Without VAD, reject rumble by comparing the peak with the lag half a period earlier.
     if(strict&&period) {
       const lag=Math.round(period*.55);
       let xy=0,x2=0,y2=0;
@@ -470,40 +446,39 @@
   const nonverbal=/^(?:[([【<*]?\s*(?:阿嚏|哈啾|打噴嚏|打喷嚏|[噴喷]嚏|咳+[嗽咳]*|清喉嚨|清嗓子|呼吸聲?|呼吸声|[嘆叹]氣(?:聲)?|[嘆叹]气(?:声)?|[笑風雨]聲|[笑风雨]声|打哈欠|哼唱|哼歌|[鍵键]盤聲|键盘声|敲擊聲|音樂|音乐|無法辨識|[雜杂]音|無聲|[靜静]音|cough(?:ing|s)?|sneez(?:e|es|ing)|laugh(?:ter|ing|s)?|sigh(?:s|ing)?|breath(?:e|ing)?|throat clearing|applause|silent|silence|noise|inaudible|hum(?:ming)?|typing|music|blank_audio|no speech|くしゃみ|咳払い|咳き込み|기침)\s*[)\]】>*]?)$/u;
   const back=/^(?:(?:嗯+|恩+|啊+|喔+|哦+|唔+|是[啊的呀喔嗎]?|好[喔的啊]?|對[啊呀喔的]?|对[啊呀哦的]?|沒錯|原來如此|原來係咁|係呀|按呢喔|嗯哼|哦哦|hm+|うん+|はい|ええ|なるほど|そう(?:だね|なんだ|ですね)|へえ|응|네|맞아|그렇구나|아|mm+|mm[- ]?hm+|uh[- ]?huh|yes|yup|yeah|right|i see|ok(?:ay)?|aha|oui|ah bon|ja|claro|ajá)[ ,，、.。…]*){1,4}$/u;
   const thinking=/^(?:嗯+|唔+|呃+|噢+|那[個个]|[啊咦]+|我(?:正|[還还])?在想|我思考一下|(?:嗯+|那[個个]|這個嘛|好[啦啊]?|欸|對了)?[,、 ]*(?:先?[讓让]|你?等)?我[得先要]?想(?:一想|一下下?|想)看?[喔哦]?|等我諗下|still thinking|give me a (?:moment|second)(?: to think)?|let me think for a (?:sec(?:ond)?|moment)|umm*|hmm*|uh+|well|let me think|あの[ぉー]*|え[えー]?っ?と(?:ね|あの)?|なんていうか|そのね|考え中|もう(?:少し|ちょっと)時間が必要(?:です)?|(?:もう少し|ちょっと|少し)?考え(?:させて|たい)|그러니까 말이야|뭐라고 해야 하지|그게|음+|글쎄|잠시 생각할게|euh+|ähm+|a ver)$/u;
-  const fragment=/(?:想[問问說说講讲]的是|(?:我的)?意思(?:是[說说]?|不是)|比方[說说]|^(?:[該该]?怎[麼么][說说講讲]呢|就是[說说]呢|how (?:should i put (?:it|this)|do i say this)|(?:actually )?i meant|先是|我在想[說说]|這個喔|我問你喔|欸那個我想|等等我想到一個|我還有(?:一件事想說|一句|補充))|[應应][該该]是|我主要是想|然[後后]我就|原本以[為为]|跟你[說说]|我就想|想要的是|要不然我[們们]|我是在想要不要|我話都未|諗住|想問[吓下]|頭先想講|つまり|それは|言いたいのは|하고 싶은 말은|然[後后](?:呢|就(?:是)?)?|就是|我是[想說说]|我(?:今天)?[本原][來来]想[說说講讲]?|我今天想|我想[問问說说講讲]|有一[個个]|如果|(?:^|[去問问在是到])那[個个]|因[為为]|所以|比如[說说]?|比如|不過|不过|可是|但是|還有|还有|要是|[想打要準准計计]去|想要|想吃|想[買买]|[打預预]算|準備|准备|應該要|应该要|[關关][於于]|關鍵是|问题是|問題是|[還还]是那[個个]|他[說说]|[對对跟和]我[說说]|我[覺觉]得|提到|另一[個个]|剛剛[講說]|刚刚[讲说]|我諗住|仲有|我欲去|それで|だから|っていうか|けれど(?:も)?|それから|えっと|があるんだけど|と言うのは|というのは|그러니까|그리고|그래서|그런데|(?:^|\s)(?:and|so|or|but|because|if|when i|i was going to(?: say)?|first of all|it['’]s just that|let['’]s see|i was (?:about to|thinking about)|i wanted to ask you|what i (?:meant was|was trying to say is)|(?:i|we) could|the reason is|it depends on|i want to|i['’]?m trying to|i think that|the thing is|for example|what i mean is|et puis|parce que|mais|weil|aber|porque|pero|entonces))$/u;
+  const fragment=/(?:想(?:[跟和對对]你)?[問问說说講讲]的是|(?:我的)?意思(?:是[說说]?|不是)|比方[說说]|^(?:[該该]?怎[麼么][說说講讲]呢|就是[說说]呢|how (?:should i put (?:it|this)|do i say this)|(?:actually )?i meant|先是|我在想[說说]|這個喔|我問你喔|欸那個我想|等等我想到一個|我還有(?:一件事想說|一句|補充))|[應应][該该]是|我主要是想|然[後后]我就|原本以[為为]|跟你[說说]|我就想|想要的是|要不然我[們们]|我是在想要不要|我話都未|諗住|想問[吓下]|頭先想講|つまり|それは|言いたいのは|하고 싶은 말은|然[後后](?:呢|就(?:是)?)?|就是|我是[想說说]|我(?:今天)?[本原][來来]想[說说講讲]?|我今天想|我想[問问說说講讲]|有一[個个]|如果|(?:^|[去問问在是到])那[個个]|因[為为]|所以|比如[說说]?|比如|不過|不过|可是|但是|還有|还有|要是|[想打要準准計计]去|想要|想吃|想[買买]|[打預预]算|準備|准备|應該要|应该要|[關关][於于]|關鍵是|问题是|問題是|[還还]是那[個个]|他[說说]|[對对跟和]我[說说]|我[覺觉]得|提到|另一[個个]|剛剛[講說]|刚刚[讲说]|我諗住|仲有|我欲去|それで|だから|っていうか|けれど(?:も)?|それから|えっと|があるんだけど|と言うのは|というのは|그러니까|그리고|그래서|그런데|(?:^|\s)(?:and|so|or|but|because|if|when i|i was going to(?: say)?|first of all|it['’]s just that|let['’]s see|i was (?:about to|thinking about)|i wanted to ask you|what i (?:meant was|was trying to say is)|(?:i|we) could|the reason is|it depends on|i want to|i['’]?m trying to|i think that|the thing is|for example|what i mean is|et puis|parce que|mais|weil|aber|porque|pero|entonces))$/u;
   const reject=/^(?:算了[,， ]*)?(?:先不用(?:了|回答了?|回[覆复]了?)?|不用了|唔使[喇啦]|[別别]做了|取消(?:吧|[剛刚]才的(?:操作|指令)?)?|不要了|不用回答了|不用回[覆复]了|先不要|やめて|やっぱりいい|취소해|never mind|nevermind|cancel(?: that)?|forget it|don't do that)$/u;
   const repair=/(?:[啊欸哎哦]?不[對对]|不是[，,、 ]|不是.{1,16}[，, ]是|更正|我(?:[剛刚]剛?|刚刚|方才|剛才)?[講讲說说][錯错]|[錯错]了[,， ]|其實是|我[剛刚]?[說说講讲]反了|(?:等等|等一下|不[對对])[,、 ]*我是(?:[說说]|指)|いや[、,]|じゃなくて|違う|訂正|아니[ ,]|아니라|i meant|i mean[, ]|no,|actually,|sorry,? i meant)/u;
   const someone=/^(?:(?:欸|喂|誒|诶|hey|hi|喔)[,，、 ]*)?(?:[爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒]([爸媽妈爹娘姐哥弟妹叔嬸婆爺奶兒])?|老師|老师|同學|同学|老闆|老板|阿姨|同事|小朋友|大家|mom|mum|mother|dad|daddy|papa|guys|siri|alexa|google|お母さん|お父さん|先生|엄마|아빠)(?:[，、,!\s]|我[等就馬马]|先|ちょっと)/u;
   const self=/^(?:奇怪|咦|唉|糟糕|怪了|我的天)[,，\s]*(?:我[的]?.{1,14}(?:放[到在]?[哪那]|放[哪那]|在哪|跑[哪那]|怎麼又|忘[了哪那]|不見)|怎[麼么]又)|^我(?:的)?(?:手機|手机|鑰匙|钥匙|錢包|钱包).{0,6}(?:放[到在]?哪|跑哪|在哪).*(?:去[了啦]|去的|了呢)$|^where did i (?:put|leave) (?:my|the) |^(?:あれ|おかしい)[、 ]/u;
   const question=/(?:[對对]不[對对]|[為为][什甚][么麼]|怎[麼么].{1,4}才好|怎[麼么][開开]|有[沒没]有空|可唔可以.{1,12}|係唔係.{0,10}|嗎|吗|怎[樣样]|怎[麼么](?:[樣样辦办用]|做)|[覺觉]得呢|怎[樣样]呢|好[嘛嗎吗]|\bhow about you|にする|ですか|ますか|どう思う|どうしよう|どうかな|どうする|いいかな|でしょうか|食飽未|點[呀算]|有冇|[咩㗎]|어때|할까|나요|까요|니)$/u;
-  // A complete command or a few consistent short clauses. A quote,
-  // condition or new request in the same utterance keeps its meaning.
-  const wait=/^(?:(?:你?(?:可不)?可以|麻煩你?|請你?|你)?先?(?:等(?:等我?|下|一[等下]|會[兒儿]?|我一下[下子]?|我(?:把(?:這段|話))?說完(?:再(?:回答?我?|說))?|一?陣先?)|[給给]我(?:[幾几兩两]|一[點点])[秒分][鐘钟]?|稍[等候](?:一下)?|暫?停(?:一下|下來|一停)?|讓我(?:把話)?說完|聽我說完?|我?(?:話?都?|都話)還沒有?說完[了咧吶呐]?|我還在說|我還有話要說|(?:別|不要)(?:再?說話?了?|插話|搶話|接話|打斷我|(?:急著?)?回[答覆]?我?)|安靜(?:一下)?)(?:好(?:不?好|嗎)|[嗎呢耶欸啊呀哦喔啦吧])?|(?:wait|h(?:old (?:on|up)|ang on))(?: a (?:bit|sec(?:ond)?|minute|moment))?|(?:just )?(?:one|a) (?:sec(?:ond)?|moment)|stop(?: talking)?|pause|let me finish(?: first)?|i(?:['’]?m| am) (?:not (?:done|finished)(?: yet)?|still (?:talking|speaking))|don['’]t (?:interrupt(?: me)?|cut me off)|(?:[ちじ]ょっと|ちょい|少し)?待って(?:ね|ください|ほしい|待って)?|まだ(?:話の途中だ?|話してる(?:んだけど)?|(?:話し)?終わってない)よ?|最後まで聞いて|ストップ|止めて|(?:잠깐|잠시)(?:만요?)?|(?:잠[깐시]만(?:요)? *)?기다려(?:요| ?줘| ?주세요)?|내 말 좀 들어 ?봐|멈춰|(?:잠깐만요? *)?아직 (?:말 )?안 끝났어(?:요)?|attends?|arrête|espera|warte|咪住|[等俾]我說埋先啦?|未說完呀?|等我諗一諗先|等一下仔|等我說完先|我?仲未說完呀?|唔好打斷我|ちょい待ち|잠시만요?|attends? (?:un peu|une seconde)|je n['’]ai pas fini|laisse-moi finir|espera (?:un momento|un segundo)|no he terminado|espere? (?:um pouco|um momento)|warte (?:mal|kurz)|ich bin noch nicht fertig|lass mich ausreden|aspetta(?: un attimo)?|non ho finito|wacht even|tunggu(?: sebentar| dulu)?|(?:chờ|đợi) một chút|รอก่อน|เดี๋ยวก่อน|انتظر(?: لحظة)?|لم أنته|(?:ज़रा )?रुको|подожди(?: минутку)?|(?:bir dakika )?bekle)$/u;
-  const resume=/^(?:(?:沒事|現在|[那請])?(?:你?(?:可以)?(?:接著(?:剛才的)?說(?:下去)?|繼續(?:[說聊]|剛剛的話題)?|答我)了?|你?可以(?:說|回答|接話)了?|我?說完[了啦]|換你說?了?|你說完?|說吧)[吧啦啊喔]?|go (?:on|ahead)(?: now| then)?|resume|continue|carry on|keep going|your turn(?: now)?|i(?:['’]?m| am) (?:done|finished)|you can (?:go on|continue|keep going|talk now)|(?:どうぞ)?(?:続けて(?:ください)?|話して)|続き(?:は|お願い|を(?:話して|聞かせて))?|どうぞ|계속(?: ?말해 ?줘|해|해 ?줘|하세요)?|이제 말해도 돼|vas-y|contin[uú]a|weiter|說落去|繼續說落去|換你說矣|說完喇|你說埋啦|続けてもいいよ|話を続けて|계속해 주세요|tu peux continuer|reprends|puedes continuar|sigue hablando|pode continuar|du kannst weitersprechen|mach weiter|puoi continuare|ga (?:door|verder)|silakan lanjut|nói tiếp đi|พูดต่อได้เลย|تابع|أكمل|आगे बोलो|продолжай(?:те)?|devam et)$/u;
+  // Require complete, consistent commands. Preserve quotes, conditions and new requests.
+  const wait=/^(?:(?:你?(?:可不)?可以|(?:麻煩|拜託|請)你?|你)?先?(?:等(?:等我?|下|一[等下]下?了?|會[兒儿]?|我一下[下子]?|我(?:把(?:這段|話))?說完(?:再(?:回答?我?|說))?|一?陣先?)|[給给]我(?:[幾几兩两]|一[點点])[秒分][鐘钟]?|稍[等候](?:一下)?|暫?停(?:一下|下來|一停)?|(?:(?:讓|聽)我先?(?:把(?:話|這(?:句|段|件事|段話)))?說完|聽我說)|我?(?:話?都?|都話)還沒有?說完[了咧吶呐]?|我還在說話?|我(?:這邊)?還(?:有(?:話要說|一句)|要補充)|(?:別|不要)(?:急著?)?(?:再?說話?了?|插[話嘴]|搶話|接話|打斷我|回[答覆]?我?)|安靜(?:一下)?)(?:好(?:不?好|嗎)|[嗎呢耶欸啊呀哦喔啦吧])?|(?:wait|h(?:old (?:on|up)|ang on))(?: a (?:bit|sec(?:ond)?|minute|moment))?|(?:just )?(?:one|a) (?:sec(?:ond)?|moment)|stop(?: talking)?|pause|let me finish(?: first)?|i(?:['’]?m| am) (?:not (?:done|finished)(?: yet)?|still (?:talking|speaking))|don['’]t (?:interrupt(?: me)?|cut me off)|(?:[ちじ]ょっと|ちょい|少し)?待って(?:ね|ください|ほしい|待って)?|まだ(?:話の途中だ?|話してる(?:んだけど)?|(?:話し)?終わってない)よ?|最後まで聞いて|ストップ|止めて|(?:잠깐|잠시)(?:만요?)?|(?:잠[깐시]만(?:요)? *)?기다려(?:요| ?줘| ?주세요)?|내 말 좀 들어 ?봐|멈춰|(?:잠깐만요? *)?아직 (?:말 )?안 끝났어(?:요)?|attends?|arrête|espera|warte|咪住|[等俾]我說埋先啦?|未說完呀?|等我諗一諗先|等一下仔|等我說完先|我?仲未說完呀?|唔好打斷我|ちょい待ち|잠시만요?|attends? (?:un peu|une seconde)|je n['’]ai pas fini|laisse-moi finir|espera (?:un momento|un segundo)|no he terminado|espere? (?:um pouco|um momento)|warte (?:mal|kurz)|ich bin noch nicht fertig|lass mich ausreden|aspetta(?: un attimo)?|non ho finito|wacht even|tunggu(?: sebentar| dulu)?|(?:chờ|đợi) một chút|รอก่อน|เดี๋ยวก่อน|انتظر(?: لحظة)?|لم أنته|(?:ज़रा )?रुको|подожди(?: минутку)?|(?:bir dakika )?bekle)$/u;
+  const resume=/^(?:(?:現在|[那請])?(?:你?(?:現在)?(?:可以)?(?:接著(?:剛[才剛]的(?:話題)?)?說(?:下去)?|繼續(?:說(?:下去)?|聊|剛[才剛]的話題)?|答我)了?|你?(?:現在)?可以(?:說|回答|回我|接話)了?|(?:我都?)?說完[了啦]|(?:[該換]|[輪轮]到?)你(?:接著)?(?:說(?:看看)?)?了?|你說完?|說吧)[吧啦啊喔囉]?|go (?:on|ahead)(?: now| then)?|resume|continue|carry on|keep going|your turn(?: now)?|i(?:['’]?m| am) (?:done|finished)|you can (?:go on|continue|keep going|talk now)|(?:どうぞ)?(?:続けて(?:ください)?|話して)|続き(?:は|お願い|を(?:話して|聞かせて))?|どうぞ|계속(?: ?말해 ?줘|해|해 ?줘|하세요)?|이제 말해도 돼|vas-y|contin[uú]a|weiter|說落去|繼續說落去|換你說矣|說完喇|你說埋啦|続けてもいいよ|話を続けて|계속해 주세요|tu peux continuer|reprends|puedes continuar|sigue hablando|pode continuar|du kannst weitersprechen|mach weiter|puoi continuare|ga (?:door|verder)|silakan lanjut|nói tiếp đi|พูดต่อได้เลย|تابع|أكمل|आगे बोलो|продолжай(?:те)?|devam et)$/u;
   const reflect=/^(?:我諗緊|予我想一下|先讓我想一想|생각 좀 할게요|let me think about it|laisse-moi réfléchir|déjame pensar|deixa eu pensar|lass mich nachdenken|fammi pensare|even denken|biar saya pikir dulu|để tôi nghĩ đã|ขอคิดก่อน|دعني أفكر|मुझे सोचने दो|дай подумать|bir düşüneyim)$/u;
   const nod=/^(?:(?:喔+|啊|嗯+)[ ,，、]*)?(?:對[啦耶]|原來是這樣[啊呀]?|這樣啊|知道了|なるほどね|got it|i get it|係[喇囉]|嘿啊|맞아요|je vois|ya veo|entendi|verstehe|capisco|inderdaad|betul|đúng rồi|อืม|صحيح|अच्छा|ага|anladım)$/u;
-  // Normalize only short controls. Never modify the text of the turn.
-  const forms="讲講说话还没换续继暂听让别断吗来请会这着抢刚静现";
+  // Normalize controls only.
+  const forms="讲講说话还没换续继暂听让别断吗来请会这着抢刚静现该边托烦补";
   const variants=new RegExp("["+forms+"]","gu");
-  const traditional=c=>"說說說話還沒換續繼暫聽讓別斷嗎來請會這著搶剛靜現"[forms.indexOf(c)];
+  const traditional=c=>"說說說話還沒換續繼暫聽讓別斷嗎來請會這著搶剛靜現該邊託煩補"[forms.indexOf(c)];
   function control(body,ctx){
     if(reject.test(body))return "cancel";
     if(ctx.speaking&&!ctx.expectAnswer&&/^(?:欸?你(?:又|剛剛|刚刚)?(?:[搶抢][話话]|打[斷断]我)了|not yet(?:,? please)?)$/u.test(body))return "thinking";
     if(ctx.paused&&/^(?:好了|可以了|我[說说講讲]好了|いいよ|i(?:['’]?m| am) ready now|what were you saying)$/u.test(body))return "resume";
-    const parts=body.replace(/^(?:就這樣|就这样|もういいよ|いいよ|じゃあ|えっと|no (?=wait\b))[、,\s]*/u,"")
-      .replace(/^(我[說说講讲]完[了啦])(?=[換换你請请接繼继])/u,"$1,")
+    const parts=body.replace(/^(?:就[這这][樣样]|[沒没]事了?|可以了|你[剛刚]{1,2}[講讲說说]到一半|もういいよ|いいよ|じゃあ|えっと|no (?=wait\b))[、,\s]*/u,"")
+      .replace(/^(我[說说講讲](?:完[了啦]|好了))(?=[換换你請请接繼继該该])/u,"$1,")
       .split(/[,、!。]+\s*/u);
     if(parts.length>4)return;
     let cue;
     for(const part of parts){
       let s=part.trim().replace(/^(?:好[啊啦了]?|那就?|ok(?:ay)? |please |can you |could you |うん|はい|응 |네 )/u,"").replace(/ please$/u,"");
-      if(/^(?:|可以了|不好意思|[不唔][對对]|嗯+|欸+|啊+|yeah|hey|oh|no|please|ok(?:ay)?|응)$/u.test(s))continue;
+      if(/^(?:|我[講讲說说]好了|可以了|不好意思|[不唔][對对]|嗯+|欸+|[喂唉哎]|啊+|yeah|hey|oh|no|please|ok(?:ay)?|응)$/u.test(s))continue;
       if(cue==="stop"&&thinking.test(s))continue;
-      s=s.replace(/^(?:(?:[啊喔欸喂哎誒诶嗯]|不[對对]|yeah |okay |hey |oh )[.… ]*){1,2}/u,"");
+      s=s.replace(/^(?:(?:[啊喔欸喂唉哎誒诶嗯]|不[對对]|yeah |okay |hey |oh )[.… ]*){1,2}/u,"");
       const key=s.replace(variants,traditional);
       let one=wait.test(key)?"stop":resume.test(key)?"resume":"";
       if(!one){
-        // ASR can fuse two commands. Require a full match on each side.
+        // Match both joined commands in full.
         const pair=key.match(/^(?:等[等下]|等一下|停一下|別急|wait |hold on |待って)[啦喔]?(.+)$/u);
         if(pair&&(/^(?:我還沒說|我還有(?:一句|補充))$/u.test(pair[1])||wait.test(pair[1]))||key.endsWith("等下")&&wait.test(key.slice(0,-2)))one="stop";
       }
@@ -514,17 +489,20 @@
   }
   function intent(raw,p,ctx={},meta={}) {
     const t=L()?.compactSpeech?.(raw)?.trim()??String(raw||"").trim(),s=norm(t);
-    const small=s.length<100, lead=s.replace(/^(?:嗯+|唔+|欸+|呃+|あの|えっと|음+|uh+|um+)[,\s…、.]+/iu,"");
+    const small=s.length<100, lead=s.replace(/^(?:嗯+|唔+|欸+|呃+|那[個个]|あの|えっと|음+|uh+|um+)[,\s…、.]+/iu,"");
     if (!s||!/\p{L}|\p{N}/u.test(s)||meta.echo===true) return "noise";
     if (p.nonverbal&&(meta.nonverbal||small&&nonverbal.test(s))) return "noise";
     if (p.background&&(meta.background||meta.media||background.test(s))) return "background";
     const body=L()?.addressedBody?.(s,ctx.role?.name||ctx.role?.data?.name,p.wake)??s;
     const addressed=body!==s;
+    // 爸 as 8 only in short asides about leaving.
+    if(p.address&&!addressed&&!ctx.afterQuestion&&!ctx.expectAnswer&&meta.localModel&&
+       /^[8八]{1,2}[,、 ]?我(?:等一下|[馬马]上|[現现]在|待[會会])就?(?:[過过]去|[來来]|回[來来家]|下[樓楼]|去吃[飯饭])[哦喔啦]?$/.test(s)&&!/[?？]/u.test(t))return "other";
     if (p.address&&!addressed&&(meta.addressed===false||someone.test(s)||self.test(s))) return "other";
     const cue=small&&control(meta.localModel?body.replace(/^[ia] *(?=先[暫暂停等])/u,""):body,ctx);
     if(cue)return cue;
-    // Only the interjection is uncertain. The hand-off itself must be intact.
-    if(ctx.paused&&meta.localModel&&/^好[呀喇辣拉][,、 ]?[換换]你[說说講讲]了$/u.test(body))return "resume";
+    // Require an intact hand-off after the filler.
+    if(ctx.paused&&meta.localModel&&/^好[呀喇辣拉勒嘞樂乐][,、 ]?[換换]你[說说講讲]了?$/u.test(body))return "resume";
     if(meta.localModel&&p.semantic&&!meta.continues&&!ctx.paused&&!ctx.expectAnswer&&
        !(p.wake&&!addressed&&!ctx.engaged)&&
        (meta.holdHint==="stop"||meta.holdHint==="thinking"))return meta.holdHint;
@@ -532,15 +510,15 @@
     const ack=!asking&&body.length<32&&(back.test(body)||nod.test(body));
     if(ctx.speaking&&ack&&!addressed)return "feedback";
     if (p.wake&&!addressed&&!ctx.engaged) return "other";
-    // Honor direct answers to safety checks without overriding silence.
+    // Honor direct answers to safety checks.
     if (ctx.expectAnswer&&!ctx.paused&&ack
       &&!ctx.speaking&&!meta.continues&&!p.silent&&!(meta.confidence<.32)) return "complete";
-    // Sound can veto only an isolated turn. Strong words and direct answers win.
+    // Audio veto only on isolated turns.
     const clearWord=meta.localModel===true&&s.length<=6&&meta.wordPeak>=.9&&meta.languageConfidence>=.9;
     if(p.soundAudio&&p.nonverbal&&meta.turnHint?.sound?.noise===true&&!addressed&&!clearWord&&
        !ctx.expectAnswer&&!ctx.afterQuestion&&!meta.continues&&!repair.test(s)&&
        !question.test(s)&&!/[?？؟]/.test(t))return "noise";
-    // A weak guess over a breath is insufficient. Controls take priority.
+    // Discount breath noise after controls.
     if(p.nonverbal&&!addressed&&meta.localModel&&meta.voicedMs>0&&!ctx.expectAnswer){
       const brief=meta.voicedMs<550&&!ctx.afterQuestion;
       // Keep short answers to audible questions.
@@ -552,9 +530,13 @@
            !(ctx.afterQuestion&&ack&&meta.wordPeak>=.9))return "noise";
       }
     }
+    if(p.semantic&&small&&/^(?:(?:嗯+|那[個个]|欸)[,、 ]*)?(?:(?:我(?:(?:正|[還还])?在想|想想|想一下)[,、 ]*我?[該该要]?|[該该])怎[麼么][說说講讲](?:才好)?呢?|怎[麼么][說说講讲]呢)$/u.test(body))return "thinking";
     if (p.semantic&&!asking&&small&&(thinking.test(lead)||reflect.test(body)||addressed&&thinking.test(body))) return "thinking";
-    // Fused interjection before a complete request for thinking time.
-    if(meta.localModel&&p.semantic&&!asking&&/^[你那啊嗯欸](?:(?![不別别讓让要說说])\p{sc=Han})?我想(?:一下下|想看)$/u.test(body))return "thinking";
+    // Fused filler or repeated syllable.
+    if(meta.localModel&&p.semantic&&!asking&&/^(?:[你那啊嗯欸](?:(?![不別别讓让要說说幫帮替])\p{sc=Han})?我想(?:一下下|想看)|我想一下[, ]?我)$/u.test(body))return "thinking";
+    // Filler and a loanword, outside a direct answer.
+    if(p.semantic&&meta.localModel&&!asking&&!ctx.expectAnswer&&!ctx.afterQuestion&&!addressed&&
+       /^えっと[,、 ]?[\p{sc=Katakana}ー]{1,9}$/u.test(s))return "thinking";
     const correcting=p.repair&&repair.test(s);
     if (meta.continues) return "open";
     if (ctx.paused&&!addressed) {
@@ -579,15 +561,19 @@
     return ask?"question":"complete";
   }
 
-  // Short conditions and corrections get a beat to continue.
-  function lead(text){
-    if(text.length>64)return false;
+  // Grace from the acoustic edge.
+  function leadMs(text,ctx){
+    if(text.length>64)return 0;
     const t=norm(L()?.compactSpeech?.(text)??text);
-    return /^(?:不是[^,，。是]{1,6}|唔係.{1,5}|.{1,8}じゃなくて|.{1,8}아니라|not [a-z '-]{2,14})$/u.test(t)||
+    if(/^(?:欸|啊)?我?(?:[剛刚][剛刚才]?)?[講讲說说][錯错][了啦嘞]?$/u.test(t))return 780;
+    // First step or tentative plan.
+    if(!ctx.afterQuestion&&!ctx.expectAnswer&&/^(?:我[們们]?先[去回做吃看買买坐搭]|(?:今天|明天|晚[點点]|[這这下][個个]?[週周]末?)我[們们]?(?:想|打算|[準准][備备])去)[^,，。再了]{0,8}[^,，。了吧啦喔哦啊呀]$/u.test(t))return 760;
+    return /(?:到一半|^(?:可是|不[過过]|但是|因[為为])我(?:[還还也都]|真的)?(?:不知道|不[確确]定|不清楚))$/u.test(t)||
+      /^(?:(?:[這这那上下]次|其[實实]|今天|[剛刚]才|我)?不是[^,，。是]{1,6}|唔係.{1,5}|.{1,8}じゃなくて|.{1,8}아니라|not [a-z '-]{2,14})$/u.test(t)||
       /^(?:(?:如果|要是|假[如設设])[^,，。]{1,12}|if [a-z '-]{1,28})$/u.test(t)&&
-      !/(?:就|那[麼么]|再|那我|然[後后]|\bthen\b)/u.test(t);
+      !/(?:就|那[麼么]|再|那我|然[後后]|\bthen\b)/u.test(t)?980:0;
   }
-  // Isolated dates and times need a similar grace period.
+  // Isolated dates and times.
   function timeLead(text) {
     if (text.length>64) return false;
     const s=norm(text);
@@ -595,7 +581,7 @@
       /^(?:on |in )?(?:january|february|march|april|may|june|july|august|september|october|november|december) (?:\d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?|\d{4})$|^(?:at )?\d{1,2}(?::\d{2}\s*(?:[ap]\.?m)?|\s*[ap]\.?m)$/u.test(s);
   }
 
-  // Credit VAD/ASR time. Silence alone never ends a turn.
+  // Silence alone never ends a turn.
   function decide(text,meta={},ctx={},prefs=defaults) {
     const p=prefs;
     const kind=intent(text,p,ctx,meta);
@@ -639,10 +625,7 @@
     const phrase=meta.voicedMs>0?clamp((2200-meta.voicedMs)/1000,0,1):0;
     const spacing=kind==="complete"&&p.patience&&ctx.clauses>=2&&ctx.spacing>=350
       ?Math.min(1450,ctx.spacing+320)*phrase*(m==="flash"?.7:1):0;
-    // A chunk recognizer often adds a full stop to *each* slice of a
-    // list. Already on the second short clause, reuse the observed
-    // within-turn gap. On a single clause require a rising tail or a
-    // break inside the phrase. The decoder usually consumes this budget.
+    // Allow for list items when ASR punctuates each one.
     let carry=0;
     if (meta.localModel&&kind==="complete"&&p.patience&&p.semantic&&
         !ctx.speaking&&!ctx.expectAnswer&&!ctx.afterQuestion&&meta.voicedMs>0&&
@@ -654,25 +637,22 @@
       const time=!ctx.clauses&&timeLead(text)?Math.min(1400,770+meta.voicedMs*.17):0;
       carry=Math.min(1650,Math.max(list,lingering,time)*(m==="flash"?.7:1)*a);
     }
-    // In isolation the Japanese topic marker は can be punctuated as
-    // a question by the recognizer. It is often followed by a predicate.
-    // Give the speaker one beat, then allow a genuine short question.
+    // ASR can hear は as a question. Allow a beat for the predicate.
     const topic=p.semantic&&p.patience&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<1100
       &&/^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー々]{1,8}は$/u.test(norm(L()?.compactSpeech?.(text)??text));
     // Model hints can only lengthen a statement's grace period.
     const uncertain=p.patience&&kind==="complete"&&acousticEnd!=null&&acousticEnd<.2
       ?Math.min(1250,(910-1600*acousticEnd)*a):0;
-    // All budgets start at the acoustic edge and include transcription.
+    // Include transcription in all budgets.
     const beat=kind==="complete"&&!meta.continues&&p.semantic&&p.patience&&p.prosody&&p.nonverbal&&
       meta.turnHint?.continuing===true?Math.min(740,480*a):0;
-    const bridge=!isQuestion&&p.semantic&&p.patience&&meta.semanticEnd!==true&&lead(text)?980*Math.max(.76,a):0;
+    const bridge=!isQuestion&&p.semantic&&p.patience&&meta.semanticEnd!==true?leadMs(text,ctx)*Math.max(.76,a):0;
     const goal=Math.round(Math.max(bridge,carry,beat,uncertain,topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
     const wait=Math.round(clamp(goal-age,0,2200));
     return {...policy,action:"reply",wait};
   }
 
-  // Optional on-device language detector. Only use a model which is
-  // already available. It is called in parallel and cannot delay a reply.
+  // Use only a ready local language detector, in parallel.
   function localModel(session) {
     if (!window.LanguageDetector?.availability || !session.prefs.detect || session.simulate) return;
     Promise.resolve().then(()=>window.LanguageDetector.availability()).then(status=>{
@@ -684,9 +664,7 @@
       else session.model=model;
     }).catch(()=>{});
   }
-  // Wait until the user actually speaks. Fetch the same public asset for
-  // all locales, never the transcript. An in-flight download is optional:
-  // preview, commitment and ASR never wait for it or replay an older turn.
+  // On speech fetch one locale-independent asset, never text. No waiting or reprocessing.
   let textEngine;
   function primeText(call){
     if(!source||call.simulate||call.model||call.closed||!call.prefs.detect||call.triedText||
@@ -718,8 +696,7 @@
     });
   }
   function snapshot(result,router,status) {
-    // Semantic text and voice features are intentionally private to this
-    // call. Listeners can redraw badges using only these fields.
+    // Expose badge fields only. Keep speech features and text private.
     return {
       speech_active:!!status.active,speech_completed:!!status.complete,
       primary_language:result?.primary||router.primary,previous_language:result?.previous||router.primary,
@@ -770,8 +747,7 @@
       this.partialAt=-Infinity;this.previewed=false;
     }
     acousticPreview(code,wide=false) {
-      // A display-only cue. Do not touch conversation history, an
-      // explicit language lock, the current turn's router or reply.
+      // Badge only. Never switch the router, language lock or history here.
       const p=this.prefs;
       if(this.closed||!this.active||this.previewed||this.partialAt!==-Infinity||
          !p.previewAudio||!p.detect||p.listen||!p.nonverbal||(!p.dialect&&code==="yue-HK"))return;
@@ -835,8 +811,7 @@
       const kind=intent(text,this.prefs,{role:this.role,paused:this.paused,...ctx});
       this.previewed=true;
       if (["noise","other","background","feedback"].includes(kind)) return kind;
-      // Classify interruptions for every chunk, debounce the more expensive
-      // language scoring and preview events. Never commit here.
+      // Check every chunk for interruptions. Throttle language previews, never commit.
       const now=Date.now();
       if (now-this.partialAt>=115) {
         this.partialAt=now;
@@ -862,8 +837,7 @@
         this.emit("speech.paused",null,v.kind);
         return v;
       }
-      // Ephemeral to an uncommitted turn. Silence, noise and excluded
-      // speakers do not count. No learning or persistent history here.
+      // Only this pending turn. Exclude noise, other speakers and silence.
       if(Number.isFinite(info.startAt)&&Number.isFinite(info.endAt)&&info.startAt<info.endAt&&
          (v.action==="reply"||v.kind==="open"||v.kind==="held")) {
         this.currentGaps={count:(rhythm?.count||0)+1,spacing,end:info.endAt};
@@ -875,9 +849,7 @@
       if (["open","held"].includes(v.kind)) this.fragments++;
       if (v.kind==="repair") this.corrected=true;
       if (ctx.speaking&&v.action!=="clarify") this.interrupt(v.kind);
-      // Some recorders cut a turn across multiple ASR results. One short
-      // tail must not replace a well-supported acoustic language for the
-      // whole turn, particularly when Cantonese is transcribed as Hanzi.
+      // Across ASR chunks preserve earlier strong evidence, e.g. Cantonese in Hanzi.
       if(info.localModel&&info.language&&info.languageConfidence>=.9&&info.voicedMs>=1400&&
           (v.action==="reply"||v.kind==="open"||v.kind==="held")&&
           (!this.chunkCue||info.voicedMs>=this.chunkCue.ms)) {
@@ -899,8 +871,7 @@
         info.languageConfidence=cue.prob;
       }else if(!typed&&cue&&info.localModel&&cue.language===info.language&&cue.ms>info.voicedMs&&
                info.voicedMs>0&&cue.prob>info.languageConfidence) {
-        // Two agreeing sections of one utterance. A quieter final
-        // clause contributes in proportion to its length, not 100%.
+        // Weight agreeing cues by duration, including quiet tails.
         info.languageConfidence=(cue.prob*cue.ms+info.languageConfidence*info.voicedMs)/(cue.ms+info.voicedMs);
       }
       const d=this.router.commit(text,this.meta(text,info));

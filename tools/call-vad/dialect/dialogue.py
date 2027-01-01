@@ -159,6 +159,94 @@ exchange = [
     ("zh", "你有沒有想推薦的電影？"),
 ]
 
+# Continuous colloquial Mandarin. |number| inserts silence in ms.
+colloquial = [
+    ("zh", "我剛到家，今天真的超累的。"),
+    ("zh", "你平常怎麼放鬆？"),
+    ("-", "我今天本來想說"),
+    ("zh", "去散個步，你要一起嗎？"),
+    ("-", "然後、然後就是"),
+    ("zh", "我發現那家店已經搬走了。"),
+    ("-", "你先聽我說完。"),
+    ("-", "昨天來找我的其實是我同學。"),
+    ("zh", "好了，換你講。"),
+    ("zh", "等一下我們去吃麵。"),
+    ("-", "嗯，讓我想一想。"),
+    ("zh", "啊，我想到了！"),
+    ("zh", "剛剛說錯了，|360|是禮拜天下午兩點半。"),
+    ("zh", "不是喔，|470|其實是下禮拜。"),
+    ("zh", "我等一下就回來，英文要怎麼講？"),
+    ("-", "先不要回我。"),
+    ("-", "我要補充一下剛剛那件事。"),
+    ("zh", "我講完了，你可以回答了。"),
+    ("zh", "今天趕報告趕到一半，|600|電腦突然關機了。"),
+    ("zh", "你覺得我該怎麼辦？"),
+    ("zh", "可以不要講那麼快嗎？"),
+    ("zh", "你可以說得自然一點嗎？"),
+    ("-", "欸，先等一下啦。"),
+    ("-", "我這邊有點吵。"),
+    ("zh", "沒事了，你繼續。"),
+    ("zh", "可是我不知道，|470|該從哪裡講起。"),
+    ("-", "爸，我馬上過去。"),
+    ("zh", "你剛才講到哪裡了？"),
+    ("-", "我還沒講完啦。"),
+    ("-", "我想說的是他也會晚點到。"),
+    ("zh", "現在換你說了。"),
+    ("zh", "聽到他說先不要回答，我傻眼了。"),
+    ("zh", "我們那天去喝咖啡吧。"),
+    ("-", "我在想，該怎麼說呢。"),
+    ("zh", "我其實不太喜歡人太多的地方。"),
+    ("zh", "這次不是我的問題，|370|是他記錯時間。"),
+    ("zh", "事情做完了，真的好開心！"),
+    ("zh", "今天有什麼有趣的事嗎？"),
+    ("zh", "等一下再做也沒關係。"),
+    ("zh", "就先聊到這裡吧。"),
+]
+
+# Conversational Mandarin, including spoken feedback on the voice.
+followup = [
+    ("zh", "你可以用輕鬆一點的語氣嗎？"),
+    ("zh", "我剛剛把桌子整理好了。"),
+    ("zh", "昨天熬夜，今天開會差點睡着。"),
+    ("-", "我想一下喔。"),
+    ("zh", "你覺得下午要不要去走走？"),
+    ("-", "先聽我講完。"),
+    ("-", "今天還有另外兩件事。"),
+    ("zh", "現在你可以講了。"),
+    ("zh", "我才剛出門就遇到大雨。"),
+    ("zh", "今天出門到一半，|570|發現鑰匙還在桌上。"),
+    ("zh", "音樂會改到星期幾？"),
+    ("zh", "我剛講錯了，|460|音樂會是今天晚上才對。"),
+    ("zh", "不要說得那麼快。"),
+    ("zh", "你說得太快了，我有點跟不上。"),
+    ("zh", "你可以再說慢一點嗎？"),
+    ("-", "我想跟你說的是"),
+    ("zh", "每次看到這張照片我都會想起那天。"),
+    ("zh", "我現在真的有點煩。"),
+    ("zh", "我想放鬆一下。"),
+    ("zh", "我不知道為什麼大家都不喜歡那部電影。"),
+    ("zh", "我們先去吃午餐，|480|再去逛書店，你覺得呢？"),
+    ("zh", "我畫完了，終於完成了！"),
+    ("-", "給我幾秒鐘。"),
+    ("-", "我要找一下筆記本。"),
+    ("zh", "我說完了。"),
+    ("zh", "語氣可不可以自然一點？"),
+    ("zh", "如果下午放晴，|560|要去河邊嗎？"),
+    ("zh", "你剛講的笑話也太冷了吧。"),
+    ("-", "我在想要怎麼說。"),
+    ("zh", "其實啊，我今天不是故意遲到的。"),
+    ("zh", "我先回家換衣服，你先幫我想想。"),
+    ("-", "媽，我馬上就來。"),
+    ("zh", "我們剛才聊到什麼？"),
+    ("zh", "等一下我去買個麵包。"),
+    ("zh", "下次能不能快一點講完？"),
+    ("-", "這個，我想一下。"),
+    ("zh", "不然來學幾個日文單字好了。"),
+    ("zh", "這週末我想去海邊，|420|不知道天氣怎麼樣。"),
+    ("zh", "你聲音聽起來有點僵硬。"),
+    ("zh", "最後我還想再問一個小問題。"),
+]
+
 shas = {
     "af_heart.bin": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
     "jf_alpha.bin": "56b479360aad9f367aeb8cef908f9201cf48b4555e488c5f4590c9dfcd978bb6",
@@ -176,6 +264,8 @@ ap.add_argument(
 )
 select = ap.add_mutually_exclusive_group()
 select.add_argument("--exchange", action="store_true", help="Use the pause and release set.")
+select.add_argument("--followup", action="store_true", help="Use the conversational follow-up set.")
+select.add_argument("--colloquial", action="store_true", help="Use the Taiwanese Mandarin set.")
 select.add_argument("--conversation", action="store_true", help="Use the colloquial turn-taking set.")
 ap.add_argument(
     "--unmodified-zhe", action="store_true",
@@ -194,6 +284,12 @@ elif args.unmodified_zhe:
 elif args.conversation:
     assert len(conversation) == len(cases)
     cases = conversation
+elif args.colloquial:
+    assert len(colloquial) == len(cases)
+    cases = colloquial
+elif args.followup:
+    assert len(followup) == len(cases)
+    cases = followup
 if not (0.75 <= args.tempo <= 1.25):
     ap.error("Choose a tempo from 0.75 to 1.25.")
 if args.output.exists() and any(args.output.iterdir()):

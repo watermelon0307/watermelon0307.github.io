@@ -342,3 +342,113 @@ for(const args of [
 ])assert.notEqual(kind(...args),"stop",JSON.stringify(args));
 assert.equal(kind({},{engaged:true},{wake:"小川"}),"stop");
 console.log("✓ "+checked+" conversational cases plus quoted controls, direct replies, local uncertainty and safe turn exchanges");
+
+// Keep pauses local to the exact request. A quoted phrase or a transition to
+// a different task must neither suspend the call nor release an existing hold.
+for(const [pause,resume] of [
+  ["等一下下，我還在說話。","我講好了，換你。"],
+  ["你先聽我把話說完。","你繼續講下去。"],
+  ["你先聽我把這段講完。","沒事了，你繼續。"],
+  ["先讓我把這句說完。","没事了你继续。"],
+  ["拜託先讓我講完。","你接著剛剛的話題說吧。"],
+  ["等我一下，我還要補充。","好了，你現在可以講了。"],
+  ["你可以先不要急著接話嗎？","可以了你繼續。"],
+  ["可以不要插嘴嗎？","我都說完了。"],
+  ["我還在說話呢。","換你接著說。"],
+  ["哎先等一下了。","現在輪到你說了。"],
+  ["等我一下，我還要補充。","我講完了，該你說了。"]
+]){
+  const call=new voice.Session({},{simulate:true});
+  assert.equal(call.plan(pause,local,{speaking:true}).kind,"stop",pause);
+  assert.equal(call.plan("我這邊有點吵。",local).kind,"held",pause);
+  assert.equal(call.plan(resume,local).kind,"resume",resume);
+  assert.equal(call.plan("明天幾點見？",local).action,"reply");
+  call.close();
+}
+for(const text of ["你可以等一下再說嗎？","你先聽我說，這題怎麼寫？","我還在講電話",
+  "我還沒講完就被同事打斷了。","你可以不要講那麼快嗎？","先停一下這個影片。","等一下我們再去吃麵。",
+  "先不要回我剛才那封信。","他說先讓我講完。","他說沒事了，你繼續。","我說完了就回家。","換你來講個笑話。",
+  "你可以繼續說日文嗎？","我想一下班就去健身。","我在想該怎麼跟他說呢？","這句日文該怎麼講呢？"]){
+  assert.equal(voice.decide(text,local).action,"reply",text);
+  assert.notEqual(voice.decide(text,local,{paused:true}).kind,"resume",text);
+}
+for(const text of ["我在想，該怎麼說呢。","那個，我在想。","嗯，怎麼講呢。","我還在想要怎麼說。","我正在想該怎麼講呢。"])
+  assert.equal(voice.decide(text,local).kind,"thinking",text);
+for(const text of ["我講錯了。","我剛剛說錯了。","我刚讲错了。"]){
+  for(const src of [local,{...local,localModel:false}]){
+    const plan=voice.decide(text,src,{quiet:400});
+    assert.equal(plan.kind,"repair",text);
+    assert.ok(plan.wait>=250&&plan.wait<=430,text);
+    assert.equal(voice.decide(text,src,{quiet:840}).wait,0,text);
+  }
+}
+for(const text of ["這次不是我的問題。","其實不是今天。","今天趕報告趕到一半。","剛剛說錯了。","可是我不知道。","但是我還不確定。"]){
+  assert.ok(voice.decide(text,local,{quiet:450}).wait>=300,text);
+  assert.equal(voice.decide(text,local,{quiet:1200}).wait,0,text);
+}
+for(const text of ["這次不是我的問題，是他弄錯了。","這次不是我的問題嗎？","今天趕完報告了。","剛剛說錯了，是禮拜六。","可是我不知道該怎麼做。","我今天只有做到一半而已。"])
+  assert.equal(voice.decide(text,local,{quiet:490}).wait,0,text);
+for(const text of ["8，我馬上過去。","八，我现在就回来。"]){
+  assert.equal(voice.decide(text,local).kind,"other",text);
+  assert.equal(voice.decide(text,local,{afterQuestion:true}).action,"reply",text);
+  assert.equal(voice.decide(text,{...local,localModel:false}).action,"reply",text);
+}
+for(const text of ["8 我等一下去嗎？","8 點我會過去。","8，我馬上過去，你也來嗎？","我要選 8。"])
+  assert.equal(voice.decide(text,local).action,"reply",text);
+for(const text of ["えっと、カフェラテ。","えっとショッピング。"]){
+  const source={...local,language:"ja"};
+  assert.equal(voice.decide(text,source).kind,"thinking",text);
+  assert.equal(voice.decide(text,source,{afterQuestion:true}).action,"reply",text);
+}
+assert.equal(voice.decide("えっと、カフェラテ？",local).action,"reply");
+for(const text of ["幫我想一下。","我先回家換衣服，你先幫我想想。","你替我想想。","你幫我想想看。","帮我想一下。"]){
+  assert.equal(voice.decide(text,local).action,"reply",text);
+  assert.equal(voice.decide(text,local,{paused:true}).kind,"held",text);
+}
+for(const text of ["我想跟你說的是。","我想對你講的是","我想和你说的是。"]){
+  assert.equal(voice.decide(text,local).kind,"open",text);
+  assert.equal(voice.decide(text+"週五再見。",local).action,"reply",text);
+}
+assert.equal(voice.decide("我想一下我。",local).kind,"thinking");
+assert.equal(voice.decide("我想一下我能做什麼？",local).action,"reply");
+for(const text of ["我們先去吃午餐。","我先做報告。","這週末我想去海邊。","今天我打算去書店。"]){
+  assert.ok(voice.decide(text,local,{quiet:420}).wait>200,text);
+  assert.equal(voice.decide(text,local,{quiet:420,afterQuestion:true}).wait,0,text);
+  assert.equal(voice.decide(text,local,{quiet:820}).wait,0,text);
+}
+for(const text of ["我先去吃飯了。","我們先去吃午餐，再去逛書店。","今天我打算去看電影，你呢？","這週末我想去海邊啊！"]){
+  assert.equal(voice.decide(text,local,{quiet:420}).wait,0,text);
+}
+console.log("✓ Pauses, direct handoffs, asides and edits across a break");
+
+{
+  const {slowerCheck,recheckHandoff}=runInNewContext(stt.slice(stt.indexOf("  function slowerCheck("),
+    stt.indexOf("  function cleanFinal("))+";({slowerCheck,recheckHandoff})",c);
+  const input=Int16Array.of(-32000,-10000,10000,0,32000,30000,-31000,-300,300,600,0,0);
+  const slower=slowerCheck(input);
+  assert.ok(slower.length>input.length-1);
+  assert.equal(slower[0],input[0]);
+  assert.equal(slower[1],-12200);
+  assert.equal(input[1],-10000);
+  const original=Object.freeze({...local,text:"现在话你说了。"});
+  const confirmed=Object.freeze({...local,text:"現在換你說了。"});
+  let queries=0;
+  const verify=async()=>{queries++;return confirmed};
+  for(const other of [{nonverbal:true},{language:"ja"},{localModel:false},{holdHint:"stop"},{languageConfidence:.8},
+    {text:"先別換你說"},{text:"現在是不是換你說了？"},{text:"現在話你說了嗎？"},{text:"他說現在話你說了。"},
+    {text:"現在不准你說了"},{text:"現在話我說了。"},{text:"我還在說話。"},{text:"現在換你說了。"}])
+    assert.notEqual(await recheckHandoff({...original,...other},verify,()=>true),confirmed);
+  assert.equal(await recheckHandoff(original,verify,()=>false),original);
+  assert.equal(queries,0);
+  assert.equal(await recheckHandoff(original,verify,()=>true),confirmed);
+  assert.equal(queries,1);
+  assert.equal(await recheckHandoff(original,async()=>{throw Error("unavailable")},()=>true),original);
+  let live=true;
+  assert.equal(await recheckHandoff(original,async()=>{live=false;return confirmed},()=>live),original);
+  for(const other of [{nonverbal:true},{languageConfidence:.8},{language:"en"},{localModel:false},{text:"現在換你說了嗎"},
+    {text:"等我把話說完"},{text:"現在換你說"},{text:"現在換你說了嗎？"},{text:"我只是在說現在換你說了"}]){
+    const after=await recheckHandoff(original,async()=>({...confirmed,...other}),()=>true);
+    assert.equal(after,original);
+  }
+}
+console.log("✓ Check a damaged handoff only on the same live turn with independent local confirmation");

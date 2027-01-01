@@ -544,6 +544,35 @@
     }
     return hint;
   }
+  // A paused turn can contain a clear address but a damaged hand-off
+  // verb. Recheck only that short local recording. The new, unbiased,
+  // language-specific decode must independently hear the full command.
+  function slowerCheck(samples) {
+    // At most 3.2 s. Move phonemes relative to the recognizer's frame
+    // boundaries. Never alter input level, mic rate or playback.
+    const slower=new Int16Array(Math.floor((samples.length-1)/.9));
+    for(let i=0;i<slower.length;i++){
+      const t=i*.9,j=Math.floor(t);
+      slower[i]=Math.round(samples[j]+(samples[j+1]-samples[j])*(t-j));
+    }
+    return slower;
+  }
+  function handoffText(r) {
+    if(!r?.localModel||r.nonverbal||r.holdHint||typeof r.text!=="string"||r.language!=="zh"||
+       !(r.languageConfidence>=.9))return "";
+    return r.text.trim().replace(/[。.!！]$/u,"").replace(/[现话换说講讲]/gu,
+      c=>({"现":"現","话":"話","换":"換","说":"說","講":"說","讲":"說"})[c]);
+  }
+  async function recheckHandoff(r,recognize,current) {
+    const first=handoffText(r);
+    const hit=first.match(/^((?:現在|好了?|那)[,，、 ]?)[話唤喚](你說[了吧啦]?)$/u);
+    if(!hit||!current())return r;
+    try{
+      const heard=await recognize();
+      if(current()&&handoffText(heard)===hit[1]+"換"+hit[2])return heard;
+    }catch{} // A failed check cannot release a pause.
+    return r;
+  }
   function cleanFinal(t, voicedMs, sense) {
     t = String(t || '').replace(/[（(\[【][^）)\]】]{0,14}[）)\]】]/g, '').replace(/\s+/g, ' ').trim();
     var core = t.replace(/[\s，。、,.!?！？…~～—\-：:；;「」『』"'“”]/g, '');
@@ -827,6 +856,7 @@
       probe={id:utterance,lastVoice,language,terms,result};
     }
     function send(frames, total, voicedMs, endWall, info={},prepared=null) {
+      const turn=utterance;
       pending++;
       var blob = pack ? null : wavBlob(frames, total);
       var run = function () {
@@ -836,7 +866,13 @@
           const language=opts.sense.listening(false);
           const terms=opts.terms?.();
           const reusable=!!prepared&&prepared.language===language&&String(prepared.terms)===String(terms);
-          const work=reusable?prepared.result:device.decode(pcm(frames,total),language,terms,pauseReview(total));
+          let work=reusable?prepared.result:device.decode(pcm(frames,total),language,terms,pauseReview(total));
+          if(call&&opts.sense.paused&&opts.sense.prefs.semantic&&(!language||language==="auto")&&
+             !info.continues&&total<=3200*16&&!shortChunks&&!device.slow){
+            const current=()=>!signal.aborted&&stamp===session&&opened&&!muted&&!stopped&&turn===utterance&&
+              opts.sense.paused&&opts.sense.prefs.semantic&&!device.busy&&opts.sense.listening(false)===language;
+            work=work.then(r=>recheckHandoff(r,()=>device.decode(slowerCheck(pcm(frames,total)),"zh"),current));
+          }
           return work.then(function (result) {
             if(reusable)info.earlyDecode=true;
             if(result.holdHint)info.holdHint=result.holdHint;

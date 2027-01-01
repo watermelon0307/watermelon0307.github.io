@@ -138,12 +138,32 @@ console.log('✓ 3-language turn control, mode resolution, profile isolation, pr
     assert.ok(result.prompt.includes("AI")&&!result.prompt.includes(s));
     assert.equal(r.profile("A",s,"interpret").act,"");
   }
-  for(const s of ["慢一點。","可以慢點嗎？","你說得太快了","你講話太快了","可以不要說那麼快嗎","你說話可不可以慢一些","語速放慢一些","Slow down, please.","Speak more slowly!","你可不可以講稍微慢一點？","Talk more slowly.","ゆっくりと話して","천천히 말해 주세요."])
+  for(const s of ["不要說得那麼快。","你说的太快了，我有点跟不上。","不要讲得这么快。","慢一點。","可以慢點嗎？","你說得太快了","你講話太快了","可以不要說那麼快嗎","你說話可不可以慢一些","語速放慢一些","Slow down, please.","Speak more slowly!","你可不可以講稍微慢一點？","Talk more slowly.","ゆっくりと話して","천천히 말해 주세요."])
     assert.equal(r.profile("A",s).act,"slower",s);
-  for(const s of ["語速太慢了","講再快一些。","Talk faster, please.","Speak a bit faster","もう少し早く話して","빨리 말해 줘."])
+  for(const s of ["下次能不能快一點講完？","你说的太慢了。","語速太慢了","講再快一些。","Talk faster, please.","Speak a bit faster","もう少し早く話して","빨리 말해 줘."])
     assert.equal(r.profile("A",s).act,"faster",s);
-  for(const s of ["我會開慢一點。","你不要說慢一點","他跑得太快了","不用慢慢講","Don’t speak slowly."])
+  for(const s of ["我會開慢一點。","你不要說慢一點","他跑得太快了","不用慢慢講","Don’t speak slowly.","我講話太快了。","他說的太慢了。"])
     assert.equal(r.profile("A",s).act,"",s);
+  for(const ask of [
+    "你可以用輕鬆一點的語氣嗎？","语气可不可以自然一点？","聲音方面不要太僵硬。",
+    "你聲音聽起來有點僵硬。","Can you sound a little less formal?", "Talk more casually.",
+    "語氣自然一點。","你聲音太僵硬了。","不要像在唸稿。","你可以講話自然一點嗎？",
+    "可以說得自然一點嗎？","你说话好机械。","你的声音听起来有点生硬。","不用那麼正式。",
+    "Can you talk more naturally?", "You sound robotic.", "もっと自然に話して。","좀 더 자연스럽게 말해 줘."
+  ]){
+    const relaxed=r.profile("A",ask);
+    assert.equal(relaxed.act,"casual",ask);
+    assert.ok(!relaxed.prompt.includes(ask));
+    assert.equal(r.profile("A",ask,"interpret").act,"");
+    assert.match(say("那就去海邊吧。","",relaxed).guide,/relaxed/);
+    assert.ok(say("那就去海邊吧。","",relaxed).rate>say("那就去海邊吧。","要不要去走走？",relaxed).rate);
+    assert.deepEqual(say("是 13:20。","",relaxed),say("是 13:20。"));
+    assert.deepEqual(say("你好！","",relaxed,true),say("你好！","",plain,true));
+    assert.deepEqual(say("好喔。","",{...quiet,act:"casual"}),say("好喔。","",quiet));
+  }
+  for(const text of ["你覺得她說得太快了嗎","她說話有點生硬。","這段文章太正式。","不要講得太自然。","我想寫得自然一點。",
+    "自然一點這句話怎麼翻譯？","他說「你講話好機械」","Is it true you sound robotic?","もっと自然に話しての意味は？"])
+    assert.notEqual(r.profile("A",text).act,"casual",text);
   assert.equal(r.profile("A","翻譯「我好累」").act,"");
   assert.equal(r.profile("A","「講慢一點」是什麼意思？").act,"answer");
   assert.ok(say("好。","",r.profile("A","講慢一點。")).rate<say("好。","",r.profile("A","講快一點。")).rate);

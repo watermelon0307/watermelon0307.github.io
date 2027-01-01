@@ -210,6 +210,18 @@ node "$D/report-device.mjs" exchange.log exchange/turns.json
 
 Chromium 本機調校時，修正讀音後的一輪有 39/40 段符合預期，包含 18/18 段等待。日語「いいよ、続けて」曾被聽成「引いよ続けて」，因而保持等待。語音模型輸出會隨分幀和播放裝置改變。此處的結果適合追蹤回歸，無法估計使用者實際通話的準確率。
 
+### 台灣華語的口語停頓
+
+第四組使用中文合成聲音朗讀台灣常見的說法。依序測試 40 段，13 段應該保持安靜，27 段各應回覆一次。包括「先讓我講完」、對家人說話、在句中停頓再補充，以及同一句話中的轉折。每段檢查接話次數與語言，無法代替真人口音、逐字正確率或音色自然度評測。這組也用於調校。
+
+```bash
+python3 "$D/dialogue.py" --colloquial --assets "$KOKORO" --output colloquial
+DIALOGUE=1 node "$D/evaluate-device.mjs" "$PACK" colloquial > colloquial.log
+node "$D/report-device.mjs" colloquial.log colloquial/turns.json
+```
+
+使用 `--followup --tempo 1.06` 可以重播另外 40 段，包含「幫我想想」與「我想想」的區別，還有「說得太快」、「語氣輕鬆些」的口語要求。預期 9 段安靜、31 段各答一次。這批也用於修正發現的誤判。自動報表只計回覆時機和語言，另用 `node tools/call-test/rhythm.test.mjs` 驗證不同文字如何影響實際語速、音高與口吻。
+
 ### 量到播放器的第一個非靜音訊號
 
 `CALL_LOCAL_MODEL` 是可選的**離線測試夾具**，只接受上一節的合成對話。使用 [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775)（Qwen Team，Apache 2.0）及 [eSpeak NG](https://github.com/espeak-ng/espeak-ng)（GPLv3+）。兩者由測試者另行準備，不會打包至餘溫、傳送至瀏覽器或替換角色設定。模型檔、產生的音訊與逐字稿請留在專案外。

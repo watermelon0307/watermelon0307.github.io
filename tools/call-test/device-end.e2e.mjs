@@ -17,11 +17,15 @@ try{
         get busy(){return busy>0;},
         close(){p.closed=true;},
         async decode(pcm,lang){
-          if(signal.aborted||lang!=="auto")throw Error("stale decode");
+          if(signal.aborted||lang!=="auto"&&!(lang==="zh"&&p.testHandoff))throw Error("stale decode");
           const n=p.work.push(pcm.length/16);
           busy++;
           await new Promise(r=>setTimeout(r,p.cost));
           busy--;
+          if(p.testHandoff){
+            if(lang==="zh"&&p.testHandoff==="failure")throw Error("unavailable");
+            return {text:lang==="auto"?"现在话你说了。":"現在換你說了。",localModel:true,language:"zh",languageConfidence:.98};
+          }
           return {text:"片段"+n,language:"zh",languageConfidence:.98};
         }
       };
@@ -45,8 +49,9 @@ try{
       const silence=ac.createConstantSource();
       silence.offset.value=0;silence.connect(t.output);silence.start();
       await ac.resume();
+      t.sense={prefs:{nonverbal:!!window.missingTest,semantic:true},listening:()=>"auto"};
       t.job=YWSTT.listen((text,info)=>t.final.push([text,!!info.earlyDecode,!!info.continues]),()=>{},true,{
-        callEnd:()=>500,sense:{prefs:{nonverbal:!!window.missingTest},listening:()=>"auto"},pack:true,
+        callEnd:()=>500,sense:t.sense,pack:true,
         status:(state,error)=>{if(error)t.errors.push(error);if(state==="speaking")t.live=true;}
       });
       t.sequence=intervals=>{
@@ -103,6 +108,27 @@ try{
   await page.evaluate(()=>closeTest());
   await page.waitForTimeout(680);
   assert.deepEqual(await page.evaluate(()=>fixture.final),[]);
+  for(const mode of ["paused","listening","failure","disabled","abort"]){
+    await ready(false,mode==="abort"?260:15);
+    await page.evaluate(mode=>{
+      fixture.testHandoff=mode;
+      fixture.sense.paused=mode!=="listening";
+      fixture.sense.prefs.semantic=mode!=="disabled";
+      fixture.sequence([[0,.81]]);
+    },mode);
+    if(mode==="abort"){
+      await page.waitForFunction(()=>fixture.work.length===2);
+      await page.evaluate(()=>closeTest());
+      await page.waitForTimeout(300);
+      assert.deepEqual(await page.evaluate(()=>fixture.final),[]);
+      continue;
+    }
+    const result=await end(1);
+    assert.equal(result.ticks,mode==="listening"||mode==="disabled"?1:2,mode);
+    assert.equal(result.final.length,1,mode);
+    assert.equal(result.final[0][0],mode==="paused"?"現在換你說了。":"现在话你说了。",mode);
+  }
+  console.log("✓ Independent short recheck is paused-only, local, cancellable and silent on failure");
   // Non-speech can be loud for seconds. A missed detector message in
   // the middle of it is not an onset. A real outage must still recover.
   await page.evaluate(()=>{
