@@ -479,7 +479,7 @@
       entry.controller.abort();
     });
   }
-  document.addEventListener('yw:owner-leaving', function () { forgetProfiles(); });
+  document.addEventListener('yw:owner-leaving', function () { abortFiles(); forgetProfiles(); });
   function loadProfile(st, signal) {
     if (signal && signal.aborted) return Promise.reject(cancelled());
     var key = st.profile, cached = profiles.get(key);
@@ -537,28 +537,122 @@
   function verURL(st, profile, path) { return st.base + path + '?v=' + encodeURIComponent(profile.version || '0'); }
   /** 抓一個檔：先看快取，沒有才下載（一塊一塊讀，回報進度）。expect＝清單上的位元組數：對不上就不存、當成載入失敗
       （Wi-Fi 登入頁、錯誤頁也會回 200；快取裡大小不對的舊檔丟掉重抓）。 */
+  var fileLoads = new Map(), preloads = new Set();
+  function abortFiles(group) {
+    preloads.forEach(function (p) { if (!group || group === p.group) p.controller.abort(); });
+    fileLoads.forEach(function (entry) {
+      if (group && group !== entry.group) return;
+      entry.users.forEach(function (u) { u.cancel(); });
+    });
+  }
+  // A shared request belongs to its subscribers, not to the first
+  // window. Each gets current progress, and may cancel independently.
   function fetchFile(url, group, onChunk, signal, expect) {
-    return Store.get(url).then(function (hit) {
-      ensureActive(signal);
-      if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true };
-      return (hit ? Store.del([url]) : Promise.resolve()).then(function () { return stageFetch(url, signal); }).then(function (res) {
-        if (!res.ok) throw L2DError('missing', 'HTTP ' + res.status + ' ' + url.replace(/\?.*$/, '').split('/').pop());
-        var type = res.headers.get('content-type') || '';
-        if (!res.body || !res.body.getReader) return res.blob().then(function (b) { onChunk(b.size); return b; });
-        var reader = res.body.getReader(), chunks = [];
-        function pump() {
-          return reader.read().then(function (r) {
-            if (r.done) return new Blob(chunks, { type: type });
-            chunks.push(r.value); onChunk(r.value.length);
-            return pump();
-          });
+    if (signal && signal.aborted) return Promise.reject(cancelled());
+    var key = JSON.stringify([url, group, expect]), slot = fileLoads.get(key);
+    if (!slot) {
+      slot = { group: group, users: new Set(), loaded: 0, controller: new AbortController() };
+      fileLoads.set(key, slot);
+      var progress = function (bytes) {
+        slot.loaded += bytes;
+        slot.users.forEach(function (u) { u.report(bytes); });
+      };
+      var finish = function (method, value) {
+        if (fileLoads.get(key) === slot) fileLoads.delete(key);
+        slot.users.forEach(function (u) { u[method](value); });
+      };
+      readFile(url, group, progress, slot.controller.signal, expect).then(
+        function (value) { finish('accept', value); },
+        function (error) { finish('fail', error); }
+      );
+    }
+    return new Promise(function (resolve, reject) {
+      function leave(fn, value) {
+        if (!slot.users.delete(user)) return;
+        if (signal) signal.removeEventListener('abort', user.cancel);
+        if (!slot.users.size && fileLoads.get(key) === slot) {
+          fileLoads.delete(key);
+          slot.controller.abort();
         }
-        return pump();
-      }).then(function (blob) {
+        fn(value);
+      }
+      var user = {
+        report: function (n) { try { onChunk(n); } catch (e) { leave(reject, e); } },
+        cancel: function () { leave(reject, cancelled()); },
+        accept: function (value) { leave(resolve, value); },
+        fail: function (e) { leave(reject, e); }
+      };
+      slot.users.add(user);
+      if (signal) signal.addEventListener('abort', user.cancel, { once: true });
+      if (slot.loaded) user.report(slot.loaded);
+    });
+  }
+  // Different app frames do not share the JavaScript map. Lock only a
+  // missing versioned file, then recheck its cache. Keep model paths out
+  // of the origin's lock list. Never replay a failed network operation.
+  async function exclusiveFile(url, signal, fn) {
+    var started = false;
+    try {
+      var locks = root.navigator.locks;
+      if (locks && locks.request && root.crypto && root.crypto.subtle) {
+        var code = await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(url));
         ensureActive(signal);
-        if (expect && blob.size !== expect) throw L2DError('load', '下載到的檔案不對（' + url.replace(/\?.*$/, '').split('/').pop() + '：' + blob.size + '／' + expect + ' 位元組）。可能是這個網路要先登入，或網站正在更新。');
-        return Store.put(url, blob, group).then(function () { ensureActive(signal); return { blob: blob, cached: false }; });
-      });
+        var name = CACHE_NAME + ':part:' + Array.from(new Uint8Array(code)).join('.');
+        return await locks.request(name, { signal: signal }, function () {
+          started = true;
+          return fn(true);
+        });
+      }
+    } catch (e) {
+      if (started || signal.aborted) throw e;
+    }
+    return fn(false);
+  }
+  async function readFile(url, group, onChunk, signal, expect) {
+    var hit = await Store.get(url);
+    ensureActive(signal);
+    if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true, saved: true };
+    return exclusiveFile(url, signal, async function (check) {
+      if (check) hit = await Store.get(url);
+      ensureActive(signal);
+      if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true, saved: true };
+      if (hit) await Store.del([url]);
+      ensureActive(signal);
+      var res = await stageFetch(url, signal), blob, file = url.split('?')[0].split('/').pop();
+      if (!res.ok) throw L2DError('missing', 'HTTP ' + res.status + ' ' + file);
+      if (!res.body || !res.body.getReader) {
+        blob = await res.blob();
+        ensureActive(signal);
+        onChunk(blob.size);
+      } else {
+        var reader = res.body.getReader(), chunks = [], received = 0;
+        function stop() { reader.cancel().catch(function () {}); }
+        signal.addEventListener('abort', stop, { once: true });
+        try {
+          for (;;) {
+            if (signal.aborted) { stop(); throw cancelled(); }
+            var part = await reader.read();
+            ensureActive(signal);
+            if (part.done) break;
+            received += part.value.byteLength;
+            if (expect && received > expect) {
+              stop();
+              throw L2DError('load', '下載超過預期大小：' + file);
+            }
+            chunks.push(part.value);
+            onChunk(part.value.byteLength);
+          }
+          blob = new Blob(chunks, { type: res.headers.get('content-type') || '' });
+        } finally {
+          signal.removeEventListener('abort', stop);
+          reader.releaseLock();
+        }
+      }
+      ensureActive(signal);
+      if (expect && blob.size !== expect) throw L2DError('load', '下載到的檔案不對（' + file + '：' + blob.size + '／' + expect + ' 位元組）。可能是這個網路要先登入，或網站正在更新。');
+      var saved = await Store.put(url, blob, group);
+      ensureActive(signal);
+      return { blob: blob, cached: false, saved: saved };
     });
   }
   /** 靜態圖也存起來（離線重新整理時 <img> 讀不到網路）：存在 poster 網址＋?p=<sha>，換圖時鍵就換了 */
@@ -586,7 +680,7 @@
   }
   /** 把一個等級需要的檔案全部備好。回傳 { map: 路徑→Blob, total, fromCache }。 */
   function fetchAll(st, profile, tier, onProgress, signal) {
-    var list = planFiles(profile, tier), total = 0, loaded = 0, net = 0, fromCache = 0, map = {};
+    var list = planFiles(profile, tier), total = 0, loaded = 0, net = 0, fromCache = 0, map = {}, saved = true;
     list.forEach(function (f) { total += f.bytes; });
     function report(file) { if (onProgress) onProgress({ loaded: Math.min(loaded, total || loaded), total: total, net: net, file: file, fromCache: fromCache, files: list.length }); }
     // 舊版本的檔案（同一個模型、版本不同）先清掉
@@ -600,6 +694,8 @@
       chain = chain.then(function () {
         var got = 0;
         return fetchFile(verURL(st, profile, f.path), st.base, function (n) { got += n; loaded += n; net += n; report(f.path); }, signal, f.bytes).then(function (r) {
+          ensureActive(signal);
+          if (!r.saved) saved = false;
           if (r.cached) { fromCache++; loaded += f.bytes; }
           else if (f.bytes && got !== f.bytes) loaded += f.bytes - got;      // 伺服器壓過或沒有長度：對齊到清單的大小
           map[f.path] = r.blob; report(f.path);
@@ -607,7 +703,7 @@
       });
     });
     chain = chain.then(function () { ensureActive(signal); return cachePoster(st, profile, signal); });     // 小檔，跟在模型後面
-    return chain.then(function () { ensureActive(signal); return { map: map, total: total, net: net, fromCache: fromCache, files: list.length }; });
+    return chain.then(function () { ensureActive(signal); return { map: map, total: total, net: net, fromCache: fromCache, files: list.length, saved: saved }; });
   }
 
   // ───────── 函式庫這一層（要換函式庫只動這裡）─────────
@@ -2176,10 +2272,27 @@
     /** 模型的設定檔（拷貝：改了不影響引擎；引擎用的那一份是凍結的） */
     profile: function (stage) { var s = normStage(stage); return s ? loadProfile(s).then(clone) : Promise.reject(new Error('not live2d')); },
     /** 只把模型檔案下載進快取（不建模型、不需要 Core）。onProgress({ loaded, total, file }) */
-    preload: function (stage, o) {
+    preload: async function (stage, o) {
       var s = normStage(stage); o = o || {};
-      if (!s) return Promise.reject(new Error('not live2d'));
-      return loadProfile(s, o.signal).then(function (p) { ensureActive(o.signal); var q = o.quality && p.textures.tiers[o.quality] ? o.quality : (p.textures.default || 'std'); return fetchAll(s, p, q, o.onProgress, o.signal); }).then(function () { /* 完成 */ });
+      if (!s) throw new Error('not live2d');
+      ensureActive(o.signal);
+      var job = { group: s.base, controller: new AbortController() };
+      function stop() { job.controller.abort(); }
+      var signal = job.controller.signal;
+      preloads.add(job);
+      if (o.signal) o.signal.addEventListener('abort', stop, { once: true });
+      try {
+        var p = await loadProfile(s, signal);
+        ensureActive(signal);
+        var q = o.quality && p.textures.tiers[o.quality] ? o.quality : (p.textures.default || 'std');
+        var result = await fetchAll(s, p, q, o.onProgress, signal);
+        var ready = result.saved && await Store.present(s.profile);
+        ensureActive(signal);
+        if (!ready) throw L2DError('cache', '模型未能完整儲存，請檢查可用空間再試。');
+      } finally {
+        preloads.delete(job);
+        if (o.signal) o.signal.removeEventListener('abort', stop);
+      }
     },
     cache: {
       /** 省略 stage 時查全部。錯誤的選取範圍不可降級成全部。 */
@@ -2199,6 +2312,7 @@
       clear: async function (stage) {
         var s = normStage(stage);
         if (stage !== undefined && !s) throw new TypeError('無法辨識角色模型');
+        abortFiles(s && s.base);
         forgetProfiles(s && s.profile);
         return Store.clear(s ? s.base : undefined);
       }
