@@ -1,5 +1,6 @@
 // Keep both entry buttons tappable before account restoration. A delayed
-// vendor response must not swallow the first silent tap or move its target.
+// provider adapter must not swallow the first silent tap or move its target.
+// The independent SDK hold is covered by entry-dependency.e2e.mjs.
 import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
@@ -49,13 +50,13 @@ async function verify(lang,tap){
   const desired=tap?'/docs/warmth-recore.html':'//invalid.example';
   let release,started=false;
   const wait=new Promise(done=>{release=done;});
-  const vendor='**/vendor/supabase-js.*.js';
+  const adapter='**/yowen-supabase.js';
   const delay=async route=>{
     started=true;
     await wait;
     return route.fallback();
   };
-  await page.route(vendor,delay);
+  await page.route(adapter,delay);
   let early;
   try{
     await page.setViewportSize({width:390,height:844});
@@ -74,7 +75,7 @@ async function verify(lang,tap){
     release();
   }
   await page.waitForLoadState('domcontentloaded');
-  await page.unroute(vendor,delay);
+  await page.unroute(adapter,delay);
   await page.waitForSelector('#gate > .yw-lang',{state:'attached'});
   const result=await page.evaluate(()=>{
     const intro=window.WARMTH_INTRO;

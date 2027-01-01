@@ -1141,7 +1141,6 @@ html.official #app[data-state=gate] #gear { visibility: visible; z-index: 46; }
      ?demo＝看原型完整的流程（本機示範登入、AI 連結與桌面）；?settings＝打開開場設定；?next＝進入後回到哪一頁（只接受站內路徑）。 -->
 <script src="../yowen-auth-config.js"></script>
 <script src="../yw-visit.js" defer></script>
-<script src="../vendor/supabase-js.2.119.2.js"></script>
 <script src="../yowen-supabase.js"></script>
 <script src="auth-more.js?v=20261228fit" defer></script><!-- 密碼登入、忘記密碼、記住郵箱、登入過期的提示（正式模式） -->
 <script src="../yw-hans.js"></script>
@@ -1171,8 +1170,15 @@ html.official #app[data-state=gate] #gear { visibility: visible; z-index: 46; }
   var native = !!window.Capacitor && /^(capacitor|ionic):|^https?:\/\/localhost/i.test(location.origin);
   var REDIRECT = (native && cfg.siteUrl ? String(cfg.siteUrl).replace(/\/+$/, '') + '/intro/' : location.origin + location.pathname) + '?next=' + encodeURIComponent(NEXT);
   try {
-    if (!window.YowenSupabaseAuth || !window.supabase || !window.supabase.createClient) throw new Error('library');
-    provider = window.YowenSupabaseAuth.create(Object.assign({}, cfg, { createClient: window.supabase.createClient, redirectTo: REDIRECT, storageKey: SB_KEY }));
+    // Create the provider synchronously, not the SDK. Login links can
+    // start restoration immediately, other visits share the deferred
+    // subscription's request without holding the entrance behind it.
+    if (!window.YowenSupabaseAuth) throw new Error('library');
+    provider = window.YowenSupabaseAuth.create(Object.assign({}, cfg, {
+      createClient: undefined, redirectTo: REDIRECT, storageKey: SB_KEY,
+      supabaseJsUrl: '../vendor/supabase-js.2.119.2.js',
+      libraryIntegrity: 'sha256-iBavBNmRXbuhiC1vhPC0AtxAJoBjpj2cZtJPUvNxwmM='
+    }));
   } catch (e) { providerErr = e; }
   function need() {
     if (!provider) throw new Error(providerErr && providerErr.message && providerErr.message !== 'library' ? providerErr.message : '登入元件沒有載入完成，請檢查網路後重新整理。');
@@ -1217,14 +1223,9 @@ html.official #app[data-state=gate] #gear { visibility: visible; z-index: 46; }
   // 點了信裡的登入連結（不是輸入驗證碼）：換到登入狀態後重新整理，直接到「歡迎回來」
   if (q.get('code') && provider) { provider.restore().then(function (a) { if (a && !a.offline) location.replace(location.pathname + '?next=' + encodeURIComponent(NEXT)); }, function () {}); }
 
-  // ---- 先把 WARMTH OS 抓進快取：開場播著、輸入信箱的時候順便載，銜接時等比較少
-  var warmed = false;
-  function warm() {
-    if (warmed || !window.fetch) return; warmed = true;
-    var list = ['', 'warmth-os.js', 'warmth-os.css', 'os/island.js', 'os/island.css', 'os/pet.js'];
-    if (dream) list.push('os/Abyss.html', 'os/abyss-bridge.js');
-    list.forEach(function (p, i) { setTimeout(function () { try { fetch(NEXT + p, { credentials: 'same-origin' }).catch(function () {}); } catch (e) {} }, 400 * i); });
-  }
+  // The installer below already schedules verified shell downloads.
+  // NEXT can point to a document with a query. Use it only for navigation,
+  // never as a path prefix or a speculative authenticated request.
 
   // ---- 銜接 WARMTH OS：淡到這個主題的夜色，OS 的開機畫面是同一個顏色，接著淡出夢境桌面
   var gone = false;
@@ -1247,7 +1248,6 @@ html.official #app[data-state=gate] #gear { visibility: visible; z-index: 46; }
     var skipped = false;
     new MutationObserver(function () {
       var st = app.dataset.state;
-      if (st === 'auth' || st === 'login' || st === 'welcome') warm();
       // 夢境桌面：名字填好（api）或已經是「歡迎回來」就銜接，歡迎卡和穿越在 OS 裡播（按「進入餘溫」時音樂也會接上）
       if (dream && (st === 'welcome' || st === 'api')) { go('welcome'); return; }
       // 餘溫原色：AI 在 OS 裡設定，跳過「連結 AI」直接進入（穿越播完再銜接）

@@ -195,9 +195,22 @@
         script.src = clean(configuration.supabaseJsUrl) || DEFAULT_LIBRARY_URL;
         script.async = true;
         script.dataset.yowenSupabase = "2.119.2";
-        script.onload = resolve;
-        script.onerror = () => { script.remove(); reject(kindError("library", "登入元件沒有載入完成，請檢查網路後再試。")); };
-        document.head.appendChild(script);
+        if (configuration.libraryIntegrity) script.integrity = configuration.libraryIntegrity;
+        // Cover the script download as well as client fetches. A failed
+        // attempt releases clientPromise so an explicit retry can recover.
+        const timer = setTimeout(() => finish(false), REQUEST_MS);
+        function finish(ok) {
+          clearTimeout(timer);
+          script.onload = script.onerror = null;
+          if (ok && typeof window.supabase?.createClient === "function") resolve();
+          else {
+            script.remove();
+            reject(kindError("library", "登入元件沒有載入完成，請檢查網路後再試。"));
+          }
+        }
+        script.onload = () => finish(true);
+        script.onerror = () => finish(false);
+        try { document.head.appendChild(script); } catch { finish(false); }
       });
       if (typeof window.supabase?.createClient !== "function") throw kindError("library", "登入元件沒有載入完成，請重新整理再試。");
       return window.supabase.createClient;
