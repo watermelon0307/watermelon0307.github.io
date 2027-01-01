@@ -24,6 +24,63 @@ try{
   await page.frameLocator('iframe[src*="Voice.html"]').last().locator('#main [data-act=go-call]').waitFor()
   const frame=page.frames().find(f=>f.url().includes('/os/Voice.html'))
   await frame.waitForFunction(()=>window.YWVoicePick && !document.hidden)
+  const key='warmth.local.call.memory'
+  const saved=()=>page.evaluate(k=>localStorage.getItem(k),key)
+  await frame.locator('#main [data-act=go-call]').click()
+  const toggle=frame.locator('#subMain [data-sw=mem]')
+  await toggle.waitFor()
+  assert.equal(await toggle.isChecked(),false)
+  await page.evaluate(k=>{
+    const p=Storage.prototype, get=p.getItem, set=p.setItem, del=p.removeItem
+    window.memFailure='silent'
+    p.setItem=function(key,value) {
+      if(this===localStorage && key===k && window.memFailure==='silent')return
+      return set.call(this,key,value)
+    }
+    p.removeItem=function(key) {
+      if(this===localStorage && key===k && window.memFailure==='quota')throw new DOMException('Full','QuotaExceededError')
+      return del.call(this,key)
+    }
+    p.getItem=function(key) {
+      if(this===localStorage && key===k && window.memFailure==='blocked')throw new DOMException('Unavailable','SecurityError')
+      return get.call(this,key)
+    }
+    window.restoreMemoryFixture=()=>{p.getItem=get;p.setItem=set;p.removeItem=del}
+  },key)
+  const hint=frame.locator('#callMemWarning')
+  await toggle.click()
+  assert.equal(await toggle.isChecked(),false,'a silently ignored opt-in cannot appear saved')
+  assert.match(await hint.textContent(),/無法確認/)
+  assert.equal(await saved(),null)
+  await page.evaluate(()=>{window.memFailure=''})
+  await toggle.click()
+  assert.equal(await toggle.isChecked(),true)
+  assert.equal(await saved(),'on')
+  await page.evaluate(()=>{window.memFailure='quota'})
+  await toggle.click()
+  assert.equal(await toggle.isChecked(),false)
+  assert.equal(await saved(),'on','storage failed to remove the old value')
+  assert.equal(await page.evaluate(()=>WarmthCallContext.memoryPreference().on),false)
+  assert.match(await hint.textContent(),/重試關閉/)
+  await frame.locator('[data-act=up]').click()
+  await frame.locator('#sub').waitFor({state:'hidden'})
+  await frame.locator('#main [data-act=go-call]').click()
+  await hint.locator('[data-act=mem-retry]').waitFor()
+  assert.equal(await toggle.isChecked(),false,'reopening the pane cannot revive old consent')
+  await page.evaluate(()=>{window.memFailure=''})
+  await hint.locator('[data-act=mem-retry]').click()
+  assert.equal(await saved(),null)
+  assert.equal(await hint.textContent(),'')
+  await page.evaluate(()=>{window.memFailure='blocked'})
+  assert.equal(await page.evaluate(()=>WarmthCallContext.memoryPreference().on),false)
+  await page.evaluate(()=>restoreMemoryFixture())
+  await page.evaluate(k=>localStorage.setItem(k,'on'),key)
+  await frame.waitForFunction(()=>document.querySelector('[data-sw=mem]')?.checked===true)
+  await page.evaluate(k=>localStorage.removeItem(k),key)
+  await frame.waitForFunction(()=>document.querySelector('[data-sw=mem]')?.checked===false)
+  await frame.locator('[data-act=up]').click()
+  await frame.locator('#sub').waitFor({state:'hidden'})
+  console.log('✓ 通話記憶預設關閉，開啟失敗、關閉暫停、離開再試及同帳號設定變更已核對')
   const report=await frame.evaluate(async()=>{
     const wait=t=>new Promise(r=>setTimeout(r,t))
     const ready=async check=>{

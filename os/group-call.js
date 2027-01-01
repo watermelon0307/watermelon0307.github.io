@@ -45,7 +45,7 @@
   const members = () => (G?.members || []).filter(id => chars[id]?.available);
   const speakers = () => members().filter(id => !has('muted', id));
   const private_ = () => {
-    try { return cfg().quiet === true || localStorage.getItem('warmth.local.call.memory')!=='on'; }
+    try { return cfg().quiet === true || cfg().noRecall === true || TOP.WarmthCallContext?.memoryPreference?.().on!==true; }
     catch { return true; }
   };
   const face = (id, cls = '') => { const c = id === 'user' ? me : chars[id]; return `<span class="gc-face ${cls}">${c?.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc([...String(c?.name || '？')][0])}</span>`; };

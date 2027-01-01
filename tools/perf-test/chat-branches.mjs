@@ -49,6 +49,18 @@ export async function verifyBranches(page,baseline) {
       'incomplete',cid,'user','舊備份不完整',t+1,'{');
     check((await create('incomplete')).status===404,'invalid JSON must not be a branch pivot');
     const start=counts();
+    if (!baseline) {
+      // Lock the disposable fixture before dispatch, then restore it. A
+      // denied request must not write even if it requests an inbox row.
+      const agent=window.YWPhoneAgent;
+      try {
+        window.YWPhoneAgent={locked:true};
+        const denied=await request('conversations/'+cid+'/branches',{
+          messageId:'note_601',title:'授權失效',inboxRow:true});
+        check(denied.status===409 && !denied.data.inboxRow &&
+          JSON.stringify(counts())===JSON.stringify(start),'locked account saved a branch');
+      } finally { window.YWPhoneAgent=agent; }
+    }
     const original=text('note_601'), prior=db.run;
     // Simulate a storage failure after the copy has begun. Both writes
     // and the pre-edit backup must disappear, even with a savepoint.
@@ -99,6 +111,7 @@ export async function verifyBranches(page,baseline) {
     const rows=await create('note_601');
     check(rows.status===200 && rows.data.count===594,'invalid copy boundary '+rows.status+' / '+rows.data.count);
     checkRoom(rows.data.id,'note_601',594);
+    check(!Object.hasOwn(rows.data,'inboxRow'),'receipt unexpectedly included a private preview');
     const get=(id,off)=>db.get(`SELECT content FROM messages WHERE conversation_id=?
       ORDER BY created_at,rowid LIMIT 1 OFFSET ?`,id,off)?.content;
     check(get(rows.data.id,0)===text('note_1') && get(rows.data.id,1)===text('note_8') &&

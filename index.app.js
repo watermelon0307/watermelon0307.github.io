@@ -19747,7 +19747,7 @@ function ywCallNoteAccess(e,id,cid) {
   const pair=ywRtcAllowed(e,id,cid);
   if(!pair)return;
   const main=ywMainRow(e.db,cid,"id,settings");
-  const enabled=!!main&&st(main.settings,{})?.noRecall!==true&&!ywNoMemWhy(e,main.id)&&ywMP(e,cid).longTerm;
+  const enabled=ywCallRoomAllowsMemory(main)&&!ywNoMemWhy(e,main.id)&&ywMP(e,cid).longTerm;
   return {...pair,enabled};
 }
 function ywCallNotes(e,cid,key) {
@@ -19773,13 +19773,66 @@ function ywAddCallNote(c,e,body) {
     return c.json({id:note.id});
   } catch {return c.json({error:"無法寫入這則通話記憶。"},400);}
 }
+// One device/profile-scoped consent for individual and group calls. A
+// failed opt-out takes effect immediately in this page, including an
+// already active call. Keep the block across reloads when possible.
+const ywPausedCallMemory=new WeakSet();
+function ywCallMemoryPreference(e,want) {
+  const key="warmth.local.call.memory",pending=key+".paused";
+  const change=typeof want==="boolean";
+  let temporary=ywPausedCallMemory.has(e),verifyEnable=false;
+  try {
+    if(globalThis.YWIdn?.isCurrent?.()===false)return {on:false,saved:false,temporary:false};
+    const tab=globalThis.sessionStorage;
+    temporary=temporary||tab?.getItem(pending)==="1";
+    if(want===false){
+      temporary=true;
+      ywPausedCallMemory.add(e);
+    }
+    if(globalThis.ywLock?.writable?.()===false)throw Error();
+    const store=globalThis.localStorage;
+    if(!store)throw Error();
+    if(change) {
+      if(want){
+        // Do not create a new grant if we cannot even read this profile.
+        store.getItem(key);
+        store.setItem(key,"on");
+        verifyEnable=true;
+      }
+      else store.removeItem(key);
+    }
+    const on=store.getItem(key)==="on";
+    verifyEnable=false;
+    if(change){
+      if(on!==want)throw Error();
+      if(temporary){
+        tab?.removeItem(pending);
+        if(tab?.getItem(pending)==="1")throw Error();
+        ywPausedCallMemory.delete(e);
+        temporary=false;
+      }
+    }
+    return {on:on&&!temporary,saved:!temporary,temporary};
+  } catch {
+    if(want===false||temporary||verifyEnable){
+      ywPausedCallMemory.add(e);
+      temporary=true;
+      try {globalThis.sessionStorage?.setItem(pending,"1");} catch {}
+    }
+    return {on:false,saved:false,temporary};
+  }
+}
+function ywCallRoomAllowsMemory(row) {
+  const settings=st(row?.settings,null);
+  return !!settings&&typeof settings==="object"&&!Array.isArray(settings)&&
+    !settings.quiet&&!settings.noRecall&&settings.mode!=="novel";
+}
 function ywAutoCallNote(e,call,conv,lines,duration) {
   // A storage restriction or a rejected note must not break hangup.
   try {
-    if(!lines.length || globalThis.YWIdn?.isCurrent?.()===false ||
-       globalThis.localStorage?.getItem("warmth.local.call.memory")!=="on" ||
-       ywNoMemWhy(e,conv.id) || conv.settings?.noRecall ||
-       st(ywMainRow(e.db,call.characterId,"settings")?.settings,{})?.noRecall)return;
+    if(!lines.length || !ywCallMemoryPreference(e).on ||
+       ywNoMemWhy(e,conv.id) || conv.settings?.quiet || conv.settings?.noRecall ||
+       !ywCallRoomAllowsMemory(ywMainRow(e.db,call.characterId,"settings")))return;
     const cid=call.characterId, content=lines.join("」「");
     if(ywPMSecret(content)!==content||ywSensHold(e,cid,content))return;
     const text="你們通了 "+cv(duration)+" 的電話。"+(ot(e.db).nickname||"對方")+"說了：「"+content.slice(0,200)+"」";
@@ -19790,11 +19843,11 @@ function ywAutoCallNote(e,call,conv,lines,duration) {
 }
 function ywInstallCallContext(e,service) {
   globalThis.WarmthCallContext=Object.freeze({
+    memoryPreference(want) {return ywCallMemoryPreference(e,want);},
     notes(id,cid) {
       const pair=ywCallNoteAccess(e,id,cid);
       if(!pair)return;
-      let auto=false;
-      try{auto=globalThis.localStorage?.getItem("warmth.local.call.memory")==="on";}catch{}
+      const auto=ywCallMemoryPreference(e).on;
       const rows=pair.enabled?ywCallNotes(e,cid):[];
       const last=pair.call.transcript.findLast(x=>x.who==="user"&&typeof x.text==="string"&&x.text.trim()&&!x.shots);
       return {name:pair.char.name,enabled:pair.enabled,auto:pair.enabled&&auto,rows,
@@ -34235,7 +34288,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
     !xm2.fwd && !xm2.more && i==="text" && globalThis.WarmthAgent?.accept(a.members[0],t);
   const ywFlowCmd = xm2?.composer && a.type==="direct" && !r && !ywMn && !n && !tc2 && !wh2 && !xm2.fwd && !xm2.more && i==="text" &&
     /^\/(?:工作流|執行流程|建立流程)\s+\S/.test(t) && typeof globalThis.YWMcpAgent?.runFlow==="function";
-  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...(ywFlowCmd || ywAgentCmd) ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.call ? ywGcMeta(e, xm2.call) : {}, ...xm2?.more ?? {} }, ywPk = n && xm2?.batch?.length ? xm2.batch : null, ywGrp = ywPk && ywPk.length > 1 ? { id: Ze("g_"), n: ywPk.length } : null, ywPm = (x, k) => ({ ...x.ocr ? { ocr: x.ocr } : {}, ...x.video ? { video: x.video } : {}, ...x.album ? { album: x.album } : {}, ...ywGrp ? { grp: { id: ywGrp.id, i: k + 1, n: ywGrp.n } } : {} });
+  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...(ywFlowCmd || ywAgentCmd) ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.call ? ywGcMeta(e, xm2.call, A) : {}, ...xm2?.more ?? {} }, ywPk = n && xm2?.batch?.length ? xm2.batch : null, ywGrp = ywPk && ywPk.length > 1 ? { id: Ze("g_"), n: ywPk.length } : null, ywPm = (x, k) => ({ ...x.ocr ? { ocr: x.ocr } : {}, ...x.video ? { video: x.video } : {}, ...x.album ? { album: x.album } : {}, ...ywGrp ? { grp: { id: ywGrp.id, i: k + 1, n: ywGrp.n } } : {} });
   // 一次傳好幾張：前面幾張各自成一則，最後一張帶著說的話、引用和操作編號；下面只跑一次回覆
   const finalMessage = n ? { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...ywPk ? ywPm(ywPk.at(-1), ywPk.length - 1) : {}, ...I } } : { conversationId: A, sender: "user", content: xm2?.body ?? t.slice(0, 4e3), kind: i, meta: I };
   let ywPre = [], C;
@@ -35150,7 +35203,18 @@ function ywPick(e, A, actors, text, roster, mode, options) {
 
 const ywGroupQueues=new WeakMap();
 // 群通話裡的每一句：標上是哪一通；「記住你說過的話」關著時不納入記憶（和一對一通話同一個開關）
-const ywGcMeta=(e,call)=>({gcall:call.id,...globalThis.localStorage?.getItem("warmth.local.call.memory")!=="on"?{noMem:+e.now()}:{}});
+function ywGcMeta(e,call,roomId) {
+  const meta={gcall:call.id};
+  try {
+    // A group can go private during a reply. Check the current settings
+    // instead of the generation's old copy. No lookup without opt-in.
+    if(roomId && ywCallMemoryPreference(e).on) {
+      const row=e.db.get("SELECT type,settings FROM conversations WHERE id=?",roomId);
+      if(row?.type==="group"&&ywCallRoomAllowsMemory(row))return meta;
+    }
+  }catch{}
+  return {...meta,noMem:+e.now()||1};
+}
 // 聯機群只讀角色卡的公開人設和性格強弱。私人稱呼、關係與說話範例
 // 必須由邀請者在本群的角色卡中選擇後，才可當作群聊的補充。
 function ywGuestTone(data) {
@@ -37011,7 +37075,7 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
       if(!value||seen(id,value))return;
       const slot=ywNL.gk(last,id,s,value);
       const m=Et(e,{conversationId:A.id,sender:id,content:value,turnId:turn,variant,
-        meta:{...(s.sub?{sub:s.sub}:{}),...(partial?{partial:true}:{}),...(mode==="shared"?{}:{speakerOrder:mode}),...(call?ywGcMeta(e,call):{})}});
+        meta:{...(s.sub?{sub:s.sub}:{}),...(partial?{partial:true}:{}),...(mode==="shared"?{}:{speakerOrder:mode}),...(call?ywGcMeta(e,call,A.id):{})}});
       spoke.add(id);slot.msg=m;messages.push(m);lines++;lineCount++;
       if(options.opening&&cfg.speakMode==="turns")ywConvSet(e,A.id,{turnIdx:1});
     });
@@ -46125,7 +46189,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({error:"只能比較同一原對話的分支"},400);
     return c.json(ywCompareBranches(A.db,left,right));
   }), i.post("/api/conversations/:id/branches", async c => {
-    const {messageId,title}=await c.req.json();
+    const current=ywRoleRequest(A,c.req.raw);
+    const {messageId,title,inboxRow}=await c.req.json();
+    c.header("Cache-Control","private, no-store");
+    if (!current() || globalThis.YWIdn?.isCurrent?.()===false || window.YWPhoneAgent?.locked)
+      return c.json({error:"請重新確認目前的帳號和對話"},409);
     const source=Xn(A.db,c.req.param("id"),'route');
     const name=typeof title==="string"?title.trim():"";
     if(source?.type!=="direct"||!name||name.length>48||typeof messageId!=="string")
@@ -46134,7 +46202,14 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       const rows=ywBranchRows(A.db,source,messageId,'copy');
       if(!rows)return c.json({error:"找不到可用的分支起點"},404);
       const id=ywSaveBranch(A,source,rows,messageId,name);
-      return c.json({id,count:rows.ids.length});
+      // The copy has committed. A preview failure must never look like
+      // a failed write. Older callers still receive just the receipt.
+      const receipt={id,count:rows.ids.length};
+      if (inboxRow===true && current() && globalThis.YWIdn?.isCurrent?.()!==false && !window.YWPhoneAgent?.locked) {
+        try { receipt.inboxRow=oJ(A.db,{id},null,true); }
+        catch { /* The reader can refresh the inbox without copying again. */ }
+      }
+      return c.json(receipt);
     } catch {
       return c.json({error:"無法完整儲存分支，請重試。"},500);
     }

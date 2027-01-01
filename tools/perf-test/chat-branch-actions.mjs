@@ -133,7 +133,11 @@ export async function checkBranchActions(page,frame,baseline) {
   await frame.waitForFunction(()=>WOS.instance().state.draft==='改天再聊');
   await frame.evaluate(repeatAfterReceipt=>{
     const inst=WOS.instance(),api=WOS.api,live=inst.__live;
-    const p=window.saves={requests:0,returns:0,reloads:0,hops:0,alerts:[]};
+    const p=window.saves={requests:0,returns:0,reloads:0,hops:0,alerts:[],reads:[]};
+    const save=live.saveBranch;
+    live.saveBranch=function(...args){
+      return p.task=save.apply(this,args);
+    };
     p.hold=()=>{p.gate=new Promise(r=>{p.resume=r})};
     inst.flash=t=>{
       p.alerts.push(t);
@@ -164,19 +168,40 @@ export async function checkBranchActions(page,frame,baseline) {
       inst.__xmRun('branch',null,who,m,m.sid,m.text,live.charOf[who]);
     };
     const reload=live.reload;
-    live.reload=async()=>{
+    live.reload=async(...args)=>{
       p.reloads++;
       if(p.reloadError)throw Error('fixture roster error');
-      return reload.call(live);
+      return reload.call(live,...args);
     };
     WOS.api=async function(path,opts){
-      if(!path.endsWith('/branches'))return api.call(this,path,opts);
+      if(!path.endsWith('/branches')){
+        const result=await api.call(this,path,opts);
+        const stale=p.stale;
+        if(stale && !stale.waiting && (stale.mode==='roster' ? path==='/api/conversations?latest=1' :
+            /^\/api\/conversations\/room_1\/messages\?limit=60/.test(path))){
+          stale.waiting=true;
+          stale.signal=opts?.signal;
+          await new Promise(resolve=>stale.release=resolve);
+          // Simulate a local provider which resolved before abort. The
+          // old result must also fail the reader's own visibility check.
+          stale.returned=true;
+        }
+        if(p.trace && /^(?:\/api\/characters\?view=inbox|\/api\/conversations\?latest=|\/api\/conversations\/[^/]+\/messages\?)/.test(path))
+          p.reads.push([path.split('?')[0],new TextEncoder().encode(JSON.stringify(result)).length]);
+        return result;
+      }
       if (!p.requests) p.pivot=opts.body.messageId;
       ++p.requests;
       try {
         if(p.saveError)throw Error('fixture write failed');
         const result=await api.call(this,path,opts);
         p.saved=result.id;
+        p.row=result.inboxRow;
+        if(p.reloadError||p.stale?.mode==='messages')delete result.inboxRow;
+        if(p.stale?.mode==='roster' && result.inboxRow){
+          result.inboxRow.settings.branchOf='other-room';
+          result.inboxRow.title='不應該出現的分支';
+        }
         await p.gate;
         return result;
       }finally{++p.returns;}
@@ -196,13 +221,60 @@ export async function checkBranchActions(page,frame,baseline) {
     assert.equal(rapid,1);
     assert.equal(before.length,1);
   }
-  await frame.evaluate(()=>saves.resume());
+  if(!baseline){
+    await frame.evaluate(async()=>{
+      const list=document.querySelector('#msglist'),i=WOS.instance();
+      list.dispatchEvent(new WheelEvent('wheel',{deltaY:-380,bubbles:true}));
+      list.scrollTop-=380;
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      if(WOS.chatScroll.state().stick || WOS.chatScroll.state().gap<280)throw Error('not reading earlier messages');
+      const b=list.getBoundingClientRect();
+      const cell=[...list.querySelectorAll('[data-xmid]')].find(c=>{
+        const rect=c.getBoundingClientRect();
+        // The first branch creates a tab strip above the list. Measure
+        // where the actual text is on screen, away from either edge.
+        return rect.top>b.top+b.height/3 && rect.bottom<b.bottom-2;
+      });
+      if(!cell)throw Error('no visible message to anchor');
+      saves.position={gap:WOS.chatScroll.state().gap,node:cell.dataset.xmid,
+        y:cell.getBoundingClientRect().top,who:i.state.who,
+        list:i.state.threads[i.state.who]};
+    });
+  }
+  await frame.evaluate(()=>{saves.trace=true;saves.resume();});
   await frame.waitForFunction(()=>saves.returns===saves.requests &&
     !!WOS.instance().__live.keyOfConv[saves.saved]);
   assert.equal(await draft.inputValue(),'改天再聊');
   if (!baseline) {
     await frame.waitForFunction(()=>saves.second!=null);
     assert.equal(await frame.evaluate(()=>saves.second),1,'double tap arrived immediately after receipt');
+    const trace=await frame.evaluate(()=>{
+      const s=saves,inst=WOS.instance(),live=inst.__live,slot=live.keyOfConv[s.saved];
+      s.trace=false;
+      return {requests:s.reads.length,bytes:s.reads.reduce((n,v)=>n+v[1],0),reloads:s.reloads,
+        matches:inst.ORDER.filter(x=>x===slot).length,
+        source:live.convOf[slot].settings.branchOf,
+        preview:inst.state.threads[slot]?.[0]?.sid,
+        receipt:s.row?.latest?.id,readonly:inst.__viewingConv()};
+    });
+    console.log('Branch save after receipt',trace);
+    assert.equal(trace.matches,1);
+    assert.equal(trace.source,'room_1');
+    assert.equal(trace.readonly,'room_1');
+    assert.deepEqual([trace.requests,trace.bytes,trace.reloads],[0,0,0]);
+    assert.ok(trace.preview && trace.preview===trace.receipt);
+    const offset=await frame.evaluate(async()=>{
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      const box=document.querySelector('#msglist'),p=saves.position,i=WOS.instance();
+      const cell=box.querySelector('[data-xmid="'+p.node+'"]');
+      if(!cell || p.who!==i.state.who || p.list!==i.state.threads[p.who])return null;
+      const b=box.getBoundingClientRect(),r=cell.getBoundingClientRect();
+      const after=WOS.chatScroll.state();
+      return {y:r.top-p.y,visible:r.top>=b.top && r.bottom<=b.bottom,
+        reading:!after.stick && Math.abs(after.gap-p.gap)<2};
+    });
+    console.log('Read position',offset);
+    assert.ok(offset?.visible && offset.reading && Math.abs(offset.y)<2,'branch displaced the active reader by '+offset?.y);
   }
   await frame.evaluate(()=>{
     const p=saves;p.hold();p.saved=null;
@@ -257,14 +329,52 @@ export async function checkBranchActions(page,frame,baseline) {
     const before=p.reloads, alerts=p.alerts.length;
     dispatchEvent(new Event('wos:park'));
     p.resume();
-    await new Promise(resolve=>setTimeout(resolve,40));
-    const ok=p.reloads===before && p.alerts.length===alerts && p.requests===p.returns;
+    await p.task;
+    const result={reloads:p.reloads-before,alerts:p.alerts.slice(alerts),pending:p.requests-p.returns};
     dispatchEvent(new Event('wos:unpark'));
-    return ok;
+    return result;
   });
-  assert.ok(covered,'a parked reader should not reload or toast');
+  assert.deepEqual(covered,{reloads:0,alerts:[],pending:0},'a parked reader should not reload or toast');
   await frame.waitForFunction(()=>!!WOS.instance().__live.keyOfConv[saves.saved]);
   assert.equal(await frame.evaluate(()=>WOS.instance().__viewingConv()),'room_1');
+  for (const mode of ['roster','messages']) {
+    const initial=await frame.evaluate(mode=>{
+      const p=saves;
+      p.gate=null;p.saved=null;p.stale={mode};p.events=0;p.testMode=mode;
+      p.watch=()=>{ p.events++; };
+      document.addEventListener('wos:chat-roster',p.watch);
+      p.branch('重讀至一半 '+mode);
+      return {reloads:p.reloads,hops:p.hops};
+    },mode);
+    await frame.waitForFunction(()=>saves.stale?.release!=null);
+    const pending=await frame.evaluate(async()=>{
+      const p=saves,i=WOS.instance(),roster=p.events,alerts=p.alerts.length,t=p.stale;
+      const records=i.state.threads[i.state.who];
+      dispatchEvent(new Event('wos:park'));
+      const stopped=t.signal?.aborted;
+      // A delayed provider cannot keep the save button locked once hidden.
+      await p.task;
+      t.release();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      const result={stopped,returned:t.returned,events:p.events-roster,
+        alerts:p.alerts.slice(alerts),unchanged:records===i.state.threads[i.state.who],
+        reloads:p.reloads,hops:p.hops};
+      p.stale=null;p.events=0;
+      dispatchEvent(new Event('wos:unpark'));
+      return result;
+    });
+    console.log('Branch refresh interrupted at '+mode,pending);
+    assert.deepEqual(pending,{stopped:true,returned:true,events:0,alerts:[],unchanged:true,
+      reloads:initial.reloads+1,hops:initial.hops},mode);
+    await frame.waitForFunction(()=>{
+      const p=saves, i=WOS.instance(), key=i.__live.keyOfConv[p.saved];
+      return p.events>0 && key && i.__live.convOf[key].title==='重讀至一半 '+(p.testMode||'') &&
+        i.__threadLoaded(i.state.who);
+    });
+    await frame.evaluate(()=>document.removeEventListener('wos:chat-roster',saves.watch));
+    assert.equal(await frame.evaluate(()=>WOS.instance().__viewingConv()),'room_1');
+    assert.equal(await draft.inputValue(),'改天再聊');
+  }
   await frame.evaluate(()=>{
     saves.hold();saves.saved=null;
     saves.branch('其他帳號不可見');
@@ -275,7 +385,7 @@ export async function checkBranchActions(page,frame,baseline) {
     top.document.dispatchEvent(new CustomEvent('yowen:authenticated',{detail:{id:'new_reader'}}));
     const before=p.reloads,alerts=p.alerts.length;
     p.resume();
-    await new Promise(resolve=>setTimeout(resolve,40));
+    await p.task;
     return p.reloads===before && p.alerts.length===alerts && p.hops===1 && p.requests===p.returns;
   });
   assert.ok(retired,'retired account received old room updates');

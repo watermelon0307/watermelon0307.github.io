@@ -77,6 +77,7 @@ try {
 
   assert.equal(memories.length,0,'a previous device default never grants memory consent');
   context.localStorage={getItem:key=>key==='warmth.local.call.memory'?'on':null};
+  e.db.run("INSERT INTO conversations(id,settings,type,members) VALUES('chat','{}','direct','[\"c\"]')");
   add(e,'consented');
   const consented=calls.say(e,'consented','記得這個測試');
   last('consented').resolve('好');

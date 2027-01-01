@@ -931,6 +931,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     function stateWith(keys) {
       // Copy each state table once per refresh, not once per conversation.
       const s = inst.state;
+      const affinity=new Map();
       const patch = { npc: {...s.npc}, unread: {...s.unread}, aff: {...s.aff}, alog: {...s.alog},
         listens: {...s.listens}, today: {...s.today} };
       keys.forEach(function (k) {
@@ -940,10 +941,12 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         patch.listens[k] ??= 0;
         if (patch.today[k]===undefined) patch.today[k]=0;
         // 好感度：設計稿給「沈硯／江逾白／顧聞舟」的假分數（376…）和假紀錄不能拿來用——換成這台裝置真的記下的（沒有就是 0）
-        var rec = getAff(charOf[k]?.id);
+        const actor=charOf[k]?.id;
+        if (!affinity.has(actor)) affinity.set(actor,getAff(actor));
+        var rec=affinity.get(actor);
         if (rec || !affSeeded[k]) {
           patch.aff[k] = rec ? rec.p : 0;
-          patch.alog[k] = rec && Array.isArray(rec.log) ? rec.log : (affSeeded[k] ? patch.alog[k] : []);
+          patch.alog[k] = rec && Array.isArray(rec.log) ? rec.log.slice() : (affSeeded[k] ? patch.alog[k] : []);
         }
         if (!affSeeded[k]) patch.listens[k] = 0;
         affSeeded[k] = true;
@@ -1009,7 +1012,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       },0);
     }
-    let inboxRoster = null, rosterTimer = 0, rosterDirty = false, retiredInbox = false;
+    let inboxRoster = null, rosterTimer = 0, rosterDirty = false, retiredInbox = false, passiveRoster;
     let branchStage = 0, lastQuickSave=null, lastQuickTimer;
     let groupsTimer, groupsRead, groupsDirty=false, groupsLoading=false, preempted=false;
     W.onVisibility(on=>{
@@ -1020,6 +1023,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         lastQuickSave=null;
         groupsDirty=true;
         cancelGroups();
+        if (stopPassiveRoster()) rosterDirty=true;
       }
       affVisible=on;
       if (!on) { clearTimeout(rosterTimer); rosterTimer = 0; }
@@ -1036,6 +1040,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     });
     W.onOwnerChange(()=>{
       retiredInbox = true;
+      stopPassiveRoster();
       inboxRoster = null;
       clearTimeout(rosterTimer);
       rosterTimer = 0;
@@ -1146,13 +1151,15 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       }
       return [];
     }
-    function loadThread(key) {
+    function loadThread(key, options) {
+      const signal=options?.signal;
+      if (signal?.aborted) return Promise.resolve();
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
       var token = threadRound[key] = {conv:conv,status:''};
       const read = beginHistoryRead(conv);
       function status(value) {
-        if (threadRound[key] !== token || convOf[key] !== conv || token.status===value) return;
+        if (signal?.aborted || threadRound[key] !== token || convOf[key] !== conv || token.status===value) return;
         token.status=value;
         if (inst.state.who === key && inst.state.view === 'chat') inst.setState({});
       }
@@ -1161,15 +1168,16 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
       var had = (inst.state.threads && inst.state.threads[key]) || [];
       var have = Object.create(null), deep = had.length > 60 ? firstServer(had) : null, deepTs = deep?.ts;
-      return token.ready = visiblePage(key,conv,token,read,60,null).then(function (rows) {
+      return token.ready = visiblePage(key,conv,token,read,60,null,signal).then(function (rows) {
         if (!Array.isArray(rows)) throw new Error('訊息資料格式錯誤');
         var pages = 0;
         rows.forEach(function (m) { if (m) have[m.id] = true; });
         function more() {
-          if (threadRound[key] !== token || convOf[key] !== conv) return [];
+          if (signal?.aborted || threadRound[key] !== token || convOf[key] !== conv) return [];
           var first = rows.length ? Number(rows[0].createdAt) : NaN;
           if (deepTs == null || !Number.isFinite(first) || first < deepTs || have[deep.sid] || pages++ >= 40) return rows;
-          return W.api(base + '?limit=100' + cursor(first, rows[0].id)).then(function (r2) {
+          return W.api(base + '?limit=100' + cursor(first, rows[0].id),options).then(function (r2) {
+            if (signal?.aborted) return [];
             if (!Array.isArray(r2)) throw new Error('歷史訊息格式錯誤');
             r2 = r2.filter(function (m) { return m && !have[m.id]; });
             if (!r2.length) return rows;
@@ -1180,7 +1188,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
         return more();
       }).then(function (rows) {
-        if (threadRound[key] !== token || convOf[key] !== conv) return;
+        if (signal?.aborted || threadRound[key] !== token || convOf[key] !== conv) return;
         var live = inst.state.threads[key] || [];
         if (deepTs != null && rows.length > 60) {   // 一頁 100 則會多載一些：只留到原本那麼深（最新 60 則一定留），列表上方才不會多出一截把畫面往下推
           var cut = rows.length - 60;
@@ -1207,12 +1215,14 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       }).then(function () {
         clearTimeout(indicator);
         read.finish();
+        if (signal?.aborted) { token.status=''; return; }
         token.done = true;
         status('');
         if (threadRound[key] === token && inst.state.who === key && inst.state.view === 'chat' && !(inst.state.threads[key] || []).length) inst.setState({});
       },function (error) {
         clearTimeout(indicator);
         read.finish();
+        if (signal?.aborted) { token.status=''; return; }
         status('failed');
         throw error;
       });
@@ -1376,6 +1386,17 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       },180);
     }
+    // Only auto-refresh and the optional post-save fallback have this
+    // lifetime. The initial load and deep links own independent promises.
+    function stopPassiveRoster() {
+      if (!passiveRoster) return false;
+      const request=passiveRoster;
+      passiveRoster=null;
+      ++loadRound;
+      groupsLoading=false;
+      request.abort();
+      return true;
+    }
     // Only coalesce notifications. A user-requested reload, including one
     // for a new deep link, always starts immediately and owns its promise.
     function queueInbox() {
@@ -1385,13 +1406,18 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       rosterTimer = setTimeout(() => {
         rosterTimer = 0;
         if (!affVisible || retiredInbox || !rosterDirty || !W.isCurrentProfile()) return;
-        load().catch(() => {
+        load(true).catch(() => {
           if (affVisible && !retiredInbox && W.isCurrentProfile()) W.toast('暫時無法更新聊天列表，請稍後再試');
         });
       }, 48);
     }
-    function load() {
+    function load(passive=false) {
       if (retiredInbox || !W.isCurrentProfile()) return Promise.resolve();
+      if (passive && !affVisible) { rosterDirty=true; return Promise.resolve(false); }
+      stopPassiveRoster();
+      const request=passive ? new AbortController() : null;
+      const options=request ? {signal:request.signal} : undefined;
+      passiveRoster=request;
       clearTimeout(rosterTimer);
       rosterTimer = 0;
       rosterDirty = false;
@@ -1401,7 +1427,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       groupsDirty=false;
       const previousRoster=inboxRoster;
       const path='/api/characters?view=inbox'+(previousRoster ? '&since='+encodeURIComponent(previousRoster.revision) : '');
-      return Promise.all([W.api(path), W.api('/api/conversations?latest=1')]).then(function (r) {
+      const work=Promise.all([W.api(path,options), W.api('/api/conversations?latest=1',options)]).then(function (r) {
         if (round !== loadRound || retiredInbox || !W.isCurrentProfile()) return;
         const result=r[0];
         const roster=result?.unchanged && previousRoster && result.revision===previousRoster.revision ? previousRoster : result;
@@ -1478,14 +1504,24 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         inst.setState(patch);
         document.dispatchEvent(new Event('wos:chat-roster'));
         if (active) { checkedAff.delete(convOf[active].id); refreshAff(active); }
-        return Promise.allSettled(Array.from(wanted,loadThread)).then(function () {
-          if (round===loadRound) { orderKeys(); W.refresh(); }
+        return Promise.allSettled(Array.from(wanted,key=>loadThread(key,options))).then(function () {
+          if (round===loadRound && !retiredInbox && W.isCurrentProfile()) { orderKeys(); W.refresh(); }
         });
       }).finally(()=>{
         if (round===loadRound) {
+          passiveRoster=null;
           groupsLoading=false;
           if (groupsDirty) refreshGroups();
         }
+      });
+      if (!request) return work;
+      // A local provider may ignore abort. Release the branch operation
+      // immediately. loadRound and the per-thread signal guard late data.
+      return new Promise((resolve,reject)=>{
+        const stop=()=>resolve(false);
+        if (request.signal.aborted) stop();
+        else request.signal.addEventListener('abort',stop,{once:true});
+        work.then(resolve,reject).finally(()=>request.signal.removeEventListener('abort',stop));
       });
     }
 
@@ -1836,10 +1872,36 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       return !!m?.sid && m.from!=='sys' && !m.recalled && !m.failed && !m.rejected &&
         !m.branchBlocked && (!m.srvKind || m.srvKind==='text');
     }
+    // Only accept the row for this precise write. A roster update, older
+    // API or changed contact falls back to a fresh read, never another POST.
+    function addBranchRow(who,source,round,result) {
+      const row=result?.inboxRow, ch=charOf[who], rel=ch?.data?.rel;
+      if (!row || !ch || !result.id || row.id!==result.id || row.type!=='direct' ||
+          row.settings?.branchOf!==source.id || row.members?.length!==1 || row.members[0]!==ch.id ||
+          !Object.hasOwn(row,'latest') || !row.latest?.id || row.latest.conversationId!==row.id ||
+          rel?.hidden || rel?.unfriend || convOf[who]!==source || keyOfConv[row.id] ||
+          round!==loadRound || groupsLoading || rosterDirty) return false;
+      const key='branch_'+row.id, last=mapMsg(row.latest);
+      if (!last || convOf[key]) return false;
+      ensureSlot(key,ch,inst.ORDER.length);
+      inst.CH[key].name=ch.name+' · '+row.title;
+      inst.CH[key].pic=publicPortrait(ch.avatar);
+      convOf[key]=row;
+      charOf[key]=ch;
+      keyOfConv[row.id]=key;
+      const patch=stateWith([key]);
+      patch.unread[key]=rel?.mute ? 0 : Number(row.unread) || 0;
+      patch.threads={...inst.state.threads,[key]:withIds([last],[])};
+      patch.seq=Math.max(inst.state.seq || 0,seq+1);
+      orderKeys();
+      inst.setState(patch);
+      document.dispatchEvent(new Event('wos:chat-roster'));
+      return true;
+    }
     const branchWrites=new Set();
     async function saveBranch(who, messageId, title, open) {
-      const id=convOf[who]?.id;
-      if (!id || !messageId || retiredInbox || !W.isCurrentProfile() || inst.__viewingConv()!==id) return;
+      const source=convOf[who],id=source?.id,round=loadRound;
+      if (!id || !messageId || retiredInbox || !affVisible || !W.isCurrentProfile() || inst.__viewingConv()!==id) return;
       const announce=text=>typeof inst.flash==='function' ? inst.flash(text) : W.toast(text);
       if (branchWrites.has(id)) { announce('這段對話正在儲存中'); return; }
       const step=inst.__xmApi?.roomTurn(), stage=branchStage;
@@ -1859,13 +1921,14 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       try {
         announce('正在儲存分支…');
         const result=await W.api('/api/conversations/'+encodeURIComponent(id)+'/branches',
-          {method:'POST',body:{title,messageId}});
+          {method:'POST',body:{title,messageId,inboxRow:true}});
         saved=true;
         if (retiredInbox || !W.isCurrentProfile()) return;
-        if (!affVisible) { queueInbox(); return; }
+        if (!here()) { queueInbox(); return; }
         // The write has committed. A read error must not invite a second copy.
         try {
-          await inst.__live.reload();
+          if (!addBranchRow(who,source,round,result) &&
+              await inst.__live.reload({passive:true})===false) return;
           if (!here()) return;
           if (open && !inst.__xmApi?.sheet() && !inst.__openConv(result.id)) {
             announce('分支已儲存，請重新整理清單');
@@ -1887,7 +1950,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       }
     }
-    inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, canBranch, saveBranch, reload: function () { return load(); } };
+    inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, canBranch, saveBranch, reload: function (opts) { return load(opts?.passive===true); } };
     // 親情線的角色（data.familyLock，例如大肥魚）：聊天室頂端好感度的等級名稱用親情版；原本那組的「心動／摯愛」是戀愛向
     var LV_LOVE = inst.LV, LV_KIN = ['初識', '熟悉', '親近', '信任', '依賴', '家人'];
     try {

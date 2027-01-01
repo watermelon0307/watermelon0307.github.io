@@ -1269,14 +1269,50 @@
   // 通話
   // ============================================================
   function byeVal() { var v = lsGet('yw_call_bye'); return v === 'off' || v === '7' || v === '15' || v === '30' ? v : ''; }
+  function callMemory(want) {
+    try {
+      if (sameProfile()) {
+        var status=TOP.WarmthCallContext?.memoryPreference?.(want);
+        if (status) return status;
+      }
+    } catch {}
+    return {on:false,saved:false};
+  }
+  function memoryStatus(status) {
+    if (status.saved) return '';
+    if (status.temporary) return valRow('mem-retry','此分頁已暫停自動記憶','重試關閉','關閉設定尚未儲存，請在離開前重試。');
+    return '<div class="vblock"><p class="hint">無法確認設定，目前暫停自動記憶。請檢查此分頁的儲存權限後重試。</p></div>';
+  }
+  function syncCallMemory(want) {
+    var input=$('#subMain [data-sw=mem]'), warning=$('#callMemWarning');
+    if (!input || !warning || cur()!=='call') return;
+    var status=callMemory(want);
+    input.checked=status.on;
+    var hint=memoryStatus(status);
+    if (hint!==warning.innerHTML) warning.innerHTML=hint;
+    if (want===false && !status.temporary && status.saved && document.activeElement===document.body) input.focus({preventScroll:true});
+  }
+  // Surface role defaults in the language picker link. The live caption
+  // and translation choices still belong to the shared call panel.
+  function roleSubtitles() {
+    var who=[];
+    try {
+      for (var c of state.chars) {
+        if (TOP.ywNL?.of(c)?.subs) who.push(c.name);
+        if (who.length===4) break;
+      }
+    } catch {}
+    return who.length ? '外語角色的字幕設定用在'+who.slice(0,3).join('、')+(who.length>3?'等角色':'')+'，通話時可另選顯示方式。' : '';
+  }
   function callHTML() {
+    var memory=callMemory();
     var idle = lsGet('yw_call_idle') === 'on';
     var prefs=window.WarmthVoiceSense.settings(),rhythm=window.WarmthRhythm;
     var names=rhythm.engines;
     return sec('智慧通話') + '<div class="gc">' +
       valRow('wcp-call','語音引擎',names[rhythm.engine()],rhythm.modes[rhythm.mode()].name+'模式')+
       valRow('wcp-sense','智慧聆聽',({fast:"快速",natural:"自然",patient:"耐心"})[prefs.sensitivity],'語意斷句、停頓與防搶話')+
-      valRow('wcp-language','語言與字幕',window.WarmthPolyglot.modes[prefs.mode][0])+
+      valRow('wcp-language','語言與字幕',window.WarmthPolyglot.modes[prefs.mode][0],roleSubtitles())+
       valRow('wcp-voice','角色聲音','Voice DNA')+
       valRow('wcp-music','原創演唱','Singing Voice DNA')+
       valRow('wcp-preview','聆聽預覽','文字測試')+'</div>' +
@@ -1292,7 +1328,8 @@
       '<div class="vblock' + (idle ? '' : ' off') + '" id="paceBlock"><div class="lab"><span>找話說的頻率</span></div>' + seg('pace', [['', '少一點'], ['more', '多一點']], lsGet('yw_call_idle_pace') === 'more' ? 'more' : '') + '</div>' +
       valRow('bye', '安靜多久後道別', nameIn(BYES, byeVal(), '10 分鐘'), 'TA 說完再見的 3 秒內，出聲或點一下就不會掛') +
       '</div>' + sec('掛斷之後') + '<div class="gc">' +
-      swRow('mem', '記住你說過的話', '把這通電話裡你說的重點記進 TA 的記憶', lsGet('warmth.local.call.memory') === 'on') +
+      swRow('mem', '記住你說過的話', '允許通話內容加入角色記憶。只看不記與完全隔離仍然有效。', memory.on) +
+      '<div id="callMemWarning" role="status">'+memoryStatus(memory)+'</div>' +
       '</div>';
   }
 
@@ -1612,6 +1649,7 @@
     if (a === 'retry-role' && ed) { startEdit(ed.c.id); renderSub(false); return; }
     if (a === 'char') { var c0 = charOf(t.closest('.vc')?.dataset.id); if (c0) push('c:' + c0.id); return; }
     if (a === 'go-call') { push('call'); return; }
+    if (a === 'mem-retry') { syncCallMemory(false); return; }
     if (a === 'go-mic') { push('mic'); return; }
     if (a === 'go-ring') { push('ring'); return; }
     if (a === 'go-sing') { push('sing'); return; }
@@ -1808,7 +1846,7 @@
       if (k === 'danmu') lsSet('yw_call_danmu', on ? '' : 'off');
       if (k === 'l2d') lsSet('yw_call_l2d', on ? '' : 'off');
       if (k === 'idle') { lsSet('yw_call_idle', on ? 'on' : 'off'); var pb = $('#paceBlock'); if (pb) pb.classList.toggle('off', !on); }
-      if (k === 'mem') lsSet('warmth.local.call.memory', on ? 'on' : '');
+      if (k === 'mem') syncCallMemory(on);
       if (k === 'kt') lsSet('yw_asr_keyterms', on ? 'on' : '');
       return;
     }
@@ -1879,6 +1917,7 @@
     voiceActive=active;
     if (!active) { pauseVoice(); return; }
     if (!sameProfile()) return;
+    if (cur()==='call') syncCallMemory();
     if (!cur() && !castObserver) observeCast($('#main'));
     if (cur()==='ring') { ring.custom=RG()?.custom?.cached||[]; renderRing(); }
     refresh();
@@ -1900,6 +1939,9 @@
       else if (r.slice(0, 2) === 'c:' && was !== JSON.stringify(state.keys) && !playing && !(at && at.matches('input,textarea'))) renderSub(false);
     }, function () { fresh = null; });
   }
+  window.addEventListener('storage', function (event) {
+    if (voiceActive && cur()==='call' && (!event.key || event.key==='warmth.local.call.memory')) syncCallMemory();
+  }, {signal:voiceLife.signal});
   window.addEventListener('wos:discard', expireVoices);
   if (W?.onVisibility) W.onVisibility(visibleVoice);
   else {

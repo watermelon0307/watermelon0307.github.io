@@ -20,7 +20,7 @@ const ctx={
   ywCrOn:()=>false,ywRelOf:()=>({voice:allowed}),ywLatestCall:()=>active,
   fetch:async(...args)=>{calls.push(args);return new Response('v=0\r\nm=audio 9');}
 };
-const create=vm.runInNewContext(code+'\nywRtcAnswer',ctx);
+const {create,live}=vm.runInNewContext(code+'\n({create:ywRtcAnswer,live:ywScribeTicket})',ctx);
 const offer='v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
 let sdp=offer;
 const cfg={openaiBaseUrl:'https://api.openai.com/v1/',openaiKey:'fixture-key'};
@@ -81,7 +81,6 @@ for (const toggle of ['mic','consent','settings']) {
   state.micOn=allowed=true;provider='socket';
 }
 state.engine=provider='webrtc';sdp=offer;
-const live=vm.runInNewContext(code+'\nywScribeTicket',ctx);
 const start=()=>live(c,{},{keys:()=>cfg});
 state.engine=provider="scribe";
 cfg.elevenlabsKey="warmth-official";
