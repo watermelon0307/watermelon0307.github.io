@@ -2263,7 +2263,8 @@ try {
   log('upgrade');
   assert.equal(active,'activated');
   if(adapterChecks) {
-    const files=[...pages,...modules,'os/adapters.js','os/Main.dc.html','os/Settings.dc.html'];
+    const files=[...pages,...modules,'os/adapters.js','os/Main.dc.html','os/Settings.dc.html',
+      'os/letter-box.js','os/skin/Letters.css'];
     assert.deepEqual((await shell(build,files)).missing,[]);
     const check=await auditCache(files.map(p=>'/'+p));
     assert.deepEqual(check.absent,[]);

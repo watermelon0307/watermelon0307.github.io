@@ -13,6 +13,196 @@
     if (text!=null) n.textContent=text;
     return n;
   }
+  // Only the visible portion of the address book owns DOM. Keep the
+  // scroll container and focus stable across pointer, IME and key events.
+  function recipientList(picker,search,list,{current,select,describe}) {
+    const body=node('div','mail-rows'), empty=node('p','mail-empty','沒有符合的角色');
+    const rendered=new Map();
+    let source, items=[], query, height=56, active=-1, frame, composing=false, dirty=false;
+    let previous;
+    list.id='mail-options';
+    list.setAttribute('role','listbox');
+    list.setAttribute('aria-labelledby','mail-recipients');
+    list.tabIndex=0;
+    search.setAttribute('aria-controls',list.id);
+    list.append(body);
+    empty.setAttribute('role','status');
+    list.after(empty);
+    function choose(index) {
+      const row=items[index];
+      if (!picker.open || !row || dirty || composing) return;
+      select(row);
+    }
+    function draw() {
+      if (!items.length || !picker.open) return;
+      // Safari can report a negative or overshooting scrollTop during bounce.
+      const viewport=list.clientHeight;
+      const top=Math.max(0,Math.min(list.scrollTop,items.length*height-viewport));
+      const first=Math.floor(top/height);
+      const last=Math.min(items.length,Math.ceil((top+viewport)/height));
+      const start=Math.max(0,first-4), end=Math.min(items.length,last+4);
+      if(active<first || active>=last)active=Math.min(first,items.length-1);
+      if(previous && previous.start===start && previous.end===end && previous.active===active && previous.height===height)return;
+      previous={start,end,active,height};
+      for (const [i,b] of rendered) {
+        if (i>=start && i<end) continue;
+        rendered.delete(i);
+        b.remove();
+      }
+      // Keep the accessibility tree in the same order even on reverse scroll.
+      let next=null;
+      for(let i=end-1;i>=start;i--){
+        let b=rendered.get(i);
+        if(!b){
+          const ch=items[i], style=describe(ch);
+          b=node('button','mail-contact');
+          b.id='mail-option-'+i;
+          b.tabIndex=-1;
+          b.setAttribute('role','option');
+          b.setAttribute('aria-setsize',String(items.length));
+          b.setAttribute('aria-posinset',String(i+1));
+          b.setAttribute('aria-label',ch.name);
+          b.setAttribute('aria-selected',String(ch.k===current()));
+          const badge=node('span','mail-initial',style.mark);
+          badge.setAttribute('aria-hidden','true');
+          badge.style.backgroundColor=style.color;
+          badge.style.color=style.ink;
+          b.append(badge,node('span','mail-name',ch.name));
+          b.title=ch.name;
+          b.onclick=()=>{if (items[i]===ch && rendered.get(i)===b) choose(i)};
+          rendered.set(i,b);
+          body.insertBefore(b,next);
+        }
+        if(b.style.height!==height+'px'){
+          b.style.top=(i*height)+'px';
+          b.style.height=height+'px';
+        }
+        b.classList.toggle('mail-active',i===active);
+        next=b;
+      }
+      if(rendered.has(active))list.setAttribute('aria-activedescendant',rendered.get(active).id);
+      else list.removeAttribute('aria-activedescendant');
+    }
+    function reset() {
+      previous=null;
+      list.removeAttribute('aria-activedescendant');
+      body.replaceChildren();
+      rendered.clear();
+    }
+    function update() {
+      frame=0;
+      if(!picker.open || !source)return;
+      if(dirty&&!composing){
+        dirty=false;
+        const text=search.value.trim().normalize('NFKC').toLowerCase();
+        if(query!==text){
+          query=text;
+          items=[];
+          for(const ch of source.values()){
+            if(text && !(ch.search??=String(ch.name).normalize('NFKC').toLowerCase()).includes(text))continue;
+            items.push(ch);
+          }
+          reset();
+          list.scrollTop=0;
+          active=items.length?0:-1;
+          list.hidden=!items.length;
+          empty.hidden=!!items.length;
+        }
+      }
+      if(!items.length)return;
+      const total=items.length*height+'px';
+      if(body.style.height!==total)body.style.height=total;
+      draw();
+    }
+    function queue(){
+      if(!frame && picker.open)frame=requestAnimationFrame(update);
+    }
+    function measure(){
+      const value=Math.max(56,Math.ceil(parseFloat(getComputedStyle(list).fontSize)*2.7+16));
+      if(Number.isFinite(value) && value!==height){
+        const y=list.scrollTop/height;
+        height=value;
+        body.style.height=items.length*height+'px';
+        list.scrollTop=y*height;
+      }
+    }
+    const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(()=>{
+      if(picker.open){measure();queue();}
+    }):null;
+    function move(index) {
+      if(!items.length)return;
+      active=Math.max(0,Math.min(items.length-1,index));
+      const y=active*height, top=list.scrollTop, bottom=top+list.clientHeight;
+      if(y<top)list.scrollTop=y;
+      else if(y+height>bottom)list.scrollTop=y+height-list.clientHeight;
+      draw();
+      list.focus({preventScroll:true});
+    }
+    function keydown(e){
+      if(composing || e.isComposing || e.keyCode===229 || e.altKey || e.ctrlKey || e.metaKey)return;
+      const atSearch=e.target===search;
+      if(atSearch && !['ArrowDown','ArrowUp'].includes(e.key))return;
+      if(dirty){
+        cancelAnimationFrame(frame);
+        update();
+      }
+      if(!items.length)return;
+      const page=Math.max(1,Math.floor(list.clientHeight/height));
+      const target={Home:0,End:items.length-1,ArrowDown:atSearch?0:active+1,
+        ArrowUp:atSearch?items.length-1:active-1,PageDown:active+page,PageUp:active-page};
+      if(Object.hasOwn(target,e.key)){
+        e.preventDefault();
+        move(target[e.key]);
+      }else if(!atSearch && (e.key==='Enter'||e.key===' ')){
+        e.preventDefault();
+        if(!e.repeat)choose(active);
+      }
+    }
+    search.addEventListener('keydown',keydown);
+    list.addEventListener('keydown',keydown);
+    list.addEventListener('scroll',queue,{passive:true});
+    search.addEventListener('compositionstart',()=>{composing=true});
+    search.addEventListener('compositionend',()=>{composing=false;dirty=true;queue()});
+    search.addEventListener('input',()=>{dirty=true;queue()});
+    function clear(){
+      cancelAnimationFrame(frame);
+      frame=0;
+      resize?.disconnect();
+      reset();
+      source=query=undefined;
+      items=[];
+      dirty=composing=false;
+      search.value='';
+      body.style.height='';
+    }
+    picker.addEventListener('close',()=>{if(!picker.open)clear()});
+    return {
+      clear,
+      show(contacts,message) {
+        if(!picker.open){
+          clear();
+          picker.showModal();
+          search.focus({preventScroll:true});
+          resize?.observe(list);
+        }
+        source=contacts;
+        query=undefined;
+        list.setAttribute('aria-busy',String(!source && !message));
+        empty.textContent=message||(source?'沒有符合的角色':'正在更新收件人…');
+        if(!source){
+          reset();
+          items=[];
+          empty.hidden=false;
+          list.hidden=true;
+          return;
+        }
+        dirty=true;
+        measure();
+        cancelAnimationFrame(frame);
+        update();
+      }
+    };
+  }
   function mount(inst,W,{status,write,demoSafe,hashHue,hsl,lastChar}) {
     const root=W.root(), rack=document.getElementById('rack');
     const confirm=document.getElementById('lt3d')?.previousElementSibling;
@@ -43,7 +233,17 @@
     root.append(nav,saved);
     status.setAttribute('aria-live','polite');
     const samples=['yan','bai','zhou'].map(k=>inst.WHO[k]||{});
-    const roles=Object.create(null);
+    // The design document enumerates all keys. A role's colors and
+    // monogram are needed only for a visible envelope or recipient.
+    const cards=Object.create(null);
+    function display(key) {
+      const i=cards[key];
+      if(typeof i!=='number')return i;
+      const {name}=contacts.get(key), h=hashHue(name);
+      return cards[key]={...samples[i%samples.length],name,mark:lastChar(name),
+        color:hsl(h,32,58),ink:hsl(h,40,14),set:i%inst.SETS.length,place:'收件地址'};
+    }
+    const roles=typeof Proxy==='function'?new Proxy(cards,{get:(_,k)=>display(k)}):cards;
     inst.WHO=demoSafe(roles,{name:'已移除',mark:'?',color:'#8A92B0',ink:'#fff',set:0,place:''});
     let retired=false, contacts=null, roster=0, loadedRoster=-1, pending=true, error='', seq=5000, pageNumber=1;
     let current={filter:'all'}, cursors={}, request=null, reading=null, unread=0, reloadTimer, clock;
@@ -77,10 +277,10 @@
       for (const k of Object.keys(roles)) delete roles[k];
       contacts=new Map();
       list.forEach((ch,i)=>{
-        const k=key(ch.id), h=hashHue(ch.name);
-        contacts.set(k,{...ch,k,search:String(ch.name).normalize('NFKC').toLowerCase()});
-        roles[k]={...samples[i%samples.length],name:ch.name,mark:lastChar(ch.name),
-          color:hsl(h,32,58),ink:hsl(h,40,14),set:i%inst.SETS.length,place:'收件地址'};
+        const k=key(ch.id);
+        contacts.set(k,{id:ch.id,name:ch.name,k});
+        cards[k]=i;
+        if(roles===cards)display(k);
       });
     }
     function header(row,prev) {
@@ -241,7 +441,6 @@
       if (live() && !reading && !mutation && !request) tap.call(inst,id,index);
     };
 
-    // 不在每個畫面產生所有收件人的按鈕。展開後再搜尋和逐批列出。
     const picker=node('dialog','mail-picker');
     const title=node('h2','','選擇收件人'), search=node('input','mail-search'), list=node('div','mail-contacts');
     const close=node('button','mail-close','取消');
@@ -253,41 +452,52 @@
     close.onclick=()=>picker.close();
     picker.append(title,search,list,close);
     document.body.append(picker);
-    function renderMatches() {
-      const q=search.value.trim().normalize('NFKC').toLowerCase();
-      const matches=[...contacts.values()].filter(c=>c.search.includes(q));
-      let pos=0;
-      list.replaceChildren();
-      const more=node('button','mail-more','顯示更多');
-      function batch() {
-        more.remove();
-        for (const ch of matches.slice(pos,pos+28)) {
-          const b=node('button','mail-contact');
-          b.setAttribute('aria-pressed',String(ch.k===inst.state.to));
-          const badge=node('span','mail-initial',roles[ch.k].mark);
-          badge.style.backgroundColor=roles[ch.k].color;
-          badge.style.color=roles[ch.k].ink;
-          b.append(badge,node('span','',ch.name));
-          b.onclick=()=>{
-            if (live() && inst.state.view==='write' && contacts.has(ch.k)) inst.setState({to:ch.k});
-            picker.close();
-          };
-          list.append(b);
-        }
-        pos+=28;
-        if (pos<matches.length) list.append(more);
+    const recipients=recipientList(picker,search,list,{
+      current:()=>inst.state.to,
+      describe:ch=>roles[ch.k],
+      select(ch){
+        if(live() && inst.state.view==='write' && loadedRoster===roster && contacts?.get(ch.k)===ch)inst.setState({to:ch.k});
+        picker.close();
       }
-      more.onclick=batch;
-      if (matches.length) batch();
-      else list.append(node('p','','沒有符合的角色'));
+    });
+    let lookup, refreshFrame;
+    function stopLookup() {
+      cancelAnimationFrame(refreshFrame);
+      refreshFrame=0;
+      lookup?.abort();
     }
-    search.oninput=renderMatches;
-    function chooseRole() {
-      if (!live() || inst.state.view!=='write' || !contacts?.size) return;
-      search.value='';
-      renderMatches();
-      picker.showModal();
-      search.focus();
+    picker.addEventListener('close',()=>{if(!picker.open)stopLookup()});
+    // One refresh can invalidate many individual names in a single frame.
+    // Block stale clicks immediately, then read only the latest directory.
+    function refreshPicker(){
+      if(!picker.open || refreshFrame)return;
+      lookup?.abort();
+      recipients.show(null);
+      refreshFrame=requestAnimationFrame(()=>{
+        refreshFrame=0;
+        if(picker.open)void chooseRole();
+      });
+    }
+    async function chooseRole() {
+      if(!visible() || inst.state.view!=='write')return;
+      lookup?.abort();
+      if(contacts && loadedRoster===roster)return recipients.show(contacts);
+      const revision=roster, ctrl=lookup=new AbortController();
+      recipients.show(null);
+      const valid=()=>!ctrl.signal.aborted && revision===roster && picker.open &&
+        visible() && inst.state.view==='write';
+      try{
+        const list=await W.api('/api/characters?view=contacts',{signal:ctrl.signal});
+        if(!valid())return;
+        if(!Array.isArray(list))throw Error('收件人名單無法讀取');
+        const selected=inst.state.to, prior=contacts?.get(selected)?.name;
+        bindContacts(list);
+        loadedRoster=revision;
+        if(contacts.get(selected)?.name!==prior)inst.setState({to:selected});
+        recipients.show(contacts);
+      }catch{
+        if(valid())recipients.show(null,'無法更新收件人，請關閉後重試。');
+      }finally{if(lookup===ctrl)lookup=null}
     }
     function favorite(l) {
       return act('正在保存…',async()=>{
@@ -392,6 +602,11 @@
       if (!text?.trim()) { W.toast('請先寫信'); return; }
       if (maxBody && Array.from(text.trim()).length>maxBody) { W.toast('信件最多 '+maxBody+' 字，請縮短內容'); return; }
       if (importing) { W.toast('照片正在處理'); return; }
+      if (!contacts?.has(data?.to??inst.state.to)) {
+        W.toast('收件人已移除，請重新選擇');
+        if (inst.state.view==='write') void chooseRole();
+        return;
+      }
       if (still()) { inst.stop(); inst.setState({...data,view:'seal',step:5}); }
       else oldSeal(data);
     };
@@ -562,13 +777,21 @@
       const scope=String(ev.scope||'all');
       const rosterChanged=/^(all$|characters?($|:))/.test(scope);
       if (!rosterChanged && !scope.startsWith('letters:')) return;
-      if (rosterChanged) roster++;
+      if(rosterChanged){
+        roster++;
+        refreshPicker();
+      }
       pending=true;
       schedule();
       if (inst.state.view==='track') void syncTrack();
     });
     function background() {
       if (!visible()) {
+        if(picker.open){
+          stopLookup();
+          picker.close();
+          recipients.clear();
+        }
         if (request || reading) pending=true;
         stopLoading();
         tracking?.abort();
@@ -587,6 +810,8 @@
       inst.timers.length=0;
       if (inst.raf3) cancelAnimationFrame(inst.raf3);
       inst.L3=null;
+      stopLookup();
+      recipients.clear();
       picker.remove();nav.remove();saved.remove();status.remove();
       for (const k of Object.keys(roles)) delete roles[k];
       inst.setState({view:'list',letters:[],photo:null,cfm:null,draft:'',sel:null,readId:null,

@@ -113,7 +113,7 @@ html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] .lsnow::before { back
 }
 .mail-page { min-width:52px; min-height:42px; font-size:13px; border-radius:22px; font-weight:600; color:inherit }
 .mail-page:disabled { opacity:.42 }
-.mail-page:active:not(:disabled), .mail-contact:active, .mail-more:active { background:var(--wk-surface-2,#ffffff22) }
+.mail-page:active:not(:disabled), .mail-contact:active { background:var(--wk-surface-2,#ffffff22) }
 .mail-label { min-width:54px; text-align:center; color:var(--wk-ink-2,#c2ceeb); font-size:12px; font-variant-numeric:tabular-nums }
 .mail-state { position:absolute; top:40%; left:50%; transform:translateX(-50%); padding:15px 18px; font-size:14px; width:max-content; max-width:88%; border-radius:20px }
 .mail-state:not(:disabled) { cursor:pointer; background:var(--wk-btn,#30486a); color:var(--wk-btn-ink,#fff) }
@@ -122,11 +122,14 @@ html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] .lsnow::before { back
 .mail-picker::backdrop { background:var(--wk-scrim,#060a234a) }
 .mail-picker h2 { font:600 18px var(--wk-serif,serif); margin:0 }
 .mail-search, .mail-close { color:inherit; border:0; min-height:44px; background:var(--wk-surface-2,#fff1); border-radius:14px; padding:0 12px; font-size:16px }
-.mail-contacts { overflow:auto; overscroll-behavior:contain; min-height:64px; max-height:46dvh }
-.mail-contact,.mail-more { display:flex; width:100%; border-radius:14px; align-items:center; gap:11px; padding:8px; min-height:48px; font-size:15px; text-align:left; cursor:pointer; color:inherit; overflow-wrap:anywhere }
-.mail-contact[aria-pressed="true"] { background:var(--wk-surface-2,#ffffff22); font-weight:700 }
+.mail-contacts { overflow:auto; overflow-anchor:none; overscroll-behavior:contain; min-height:64px; max-height:46dvh; font-size:15px }
+.mail-rows { position:relative }
+.mail-contact { display:flex; position:absolute; inset-inline-start:0; width:100%; box-sizing:border-box; border-radius:14px; align-items:center; gap:11px; padding:8px; font:inherit; text-align:start; cursor:pointer; color:inherit }
+.mail-contact[aria-selected="true"] { background:var(--wk-surface-2,#ffffff22); font-weight:700 }
+.mail-name { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3; overflow:hidden; overflow-wrap:anywhere }
 .mail-initial { flex:none; border-radius:50%; width:34px; height:34px; display:grid; place-items:center }
-.mail-contact:focus-visible, .mail-page:focus-visible, .mail-picker :focus-visible { outline:2px solid var(--wk-acc,#86a0fc); outline-offset:-2px }
+.mail-empty { text-align:center; margin:8px 0 }
+.mail-contacts:focus-visible .mail-active, .mail-page:focus-visible, .mail-picker :focus-visible { outline:2px solid var(--wk-acc,#86a0fc); outline-offset:-2px }
 [data-sc-name="Letters"] button[aria-label^="更換收件人"] { width:130px!important; font-size:14px!important; padding-inline:10px!important; text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
 .mail-saved {
   position:absolute; left:64px; top:11px; line-height:42px; min-width:78px; border-radius:24px;
