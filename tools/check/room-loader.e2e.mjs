@@ -106,10 +106,14 @@ try {
     db.setSetting('an:live.cfg',{auto:{on:false}});
     const off=await tick(),before=!!window.YWAngelRoom;
     db.setSetting('an:live.cfg',{auto:{on:true}});
+    const original=db.getSetting('an:cfg',{});
+    db.setSetting('an:cfg',{...original,freq:'off'});
+    const paused=await tick(),loadedWhenPaused=!!window.YWAngelRoom;
+    db.setSetting('an:cfg',original);
     const on=await tick(),registered=!!YWAngel.slotKind('live_open');
-    return {off,before,on,registered,count:db.get('SELECT count(*) n FROM an_rooms').n};
+    return {off,before,paused,loadedWhenPaused,on,registered,count:db.get('SELECT count(*) n FROM an_rooms').n};
   });
-  assert.deepEqual(planner,{off:200,before:false,on:200,registered:true,count:1});
+  assert.deepEqual(planner,{off:200,before:false,paused:200,loadedWhenPaused:false,on:200,registered:true,count:1});
   assert.equal(loads,4);
   assert.deepEqual(errors,[]);
   console.log('Room schema, deferred import, retry, account change, cancellation and persisted room verified.');

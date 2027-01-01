@@ -1982,16 +1982,30 @@
     if (busy) busy.add(db);
     try {
       if (!s.syncAt || now - s.syncAt > 10 * 6e4 || o.sync || db.getSetting('an:castDirty',false)) { sync(D); s.syncAt = now; }   // 下面最後寫回狀態時才不會蓋回舊的時間
-      if (o.syncOnly) { res.synced = true; return res; }   // 第一次打開：只整理帳號，不寫內容（很快，畫面先出來）
-      // K2：你自己活動的開始前提醒（你的行程，跟「你設的提醒」一樣，生成暫停時照送；關了通知、安靜時段 eventReminders 自己先不送）
-      evtCols(db); res.reminded = eventReminders(D);
-      // Reminders belong to the calendar. They still work when optional
-      // planning code is unavailable, and do not start a model or a room.
       const inactive = () => {
         if (c.freq === 'off' || (D.canGenerate && !D.canGenerate())) { res.paused = true; return true; }
         if (quietNow(c, now)) { res.quiet = true; return true; }
         return false;
       };
+      if (o.syncOnly) {
+        // Re-register an opted-in room planner on return, even when no
+        // content is requested. Never generate activity in this pass.
+        res.synced = true;
+        if (inactive()) return res;
+        const raw = db.raw, planner = o.prepareSlots?.(o.signal);
+        if (planner) {
+          const ready = await planner;
+          if (o.signal?.aborted || D.db !== db || db.raw !== raw || !current(D))
+            return Object.assign(res,{cancelled:true});
+          if (!ready && !inactive())
+            return Object.assign(res,{error:'無法載入房間排程，請確認網路後再試',status:503});
+        }
+        return res;
+      }
+      // K2：你自己活動的開始前提醒（你的行程，跟「你設的提醒」一樣，生成暫停時照送；關了通知、安靜時段 eventReminders 自己先不送）
+      evtCols(db); res.reminded = eventReminders(D);
+      // Reminders belong to the calendar. They still work when optional
+      // planning code is unavailable, and do not start a model or a room.
       if (inactive()) return res;
       const tickDB = db.raw, planner = o.prepareSlots?.(o.signal);
       if (planner || !activity) {

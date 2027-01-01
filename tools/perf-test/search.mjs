@@ -243,6 +243,22 @@ export async function verifySearchDrawer(p,frame,cid) {
   });
   assert.equal(match.text,'第46則');
   assert.equal(match.id,'perf_46');
+  // A nested panel sends a document cover with no window park. The
+  // warm index was used, so retain it, but not any visible matches.
+  const covered=await frame.evaluate(()=>{
+    const el=WOS.instance().__xmApi.sheet(), node=document.documentElement;
+    node.classList.add('wos-covered');
+    try {
+      document.dispatchEvent(new CustomEvent('wos:covered'));
+      el.querySelector('[data-xm="go"]').click();
+      return {input:el.querySelector('[data-in="q"]').value, visible:!!el.querySelector('[data-xm="hit"]'),
+        running:!!el.searchRequest};
+    } finally {
+      node.classList.remove('wos-covered');
+      document.dispatchEvent(new CustomEvent('wos:uncovered'));
+    }
+  });
+  assert.deepEqual(covered,{input:'第46則',visible:false,running:false});
   await close();
   assert.equal(await p.evaluate(()=>YWVecMemApp.db.raw.chatIndex?.conversation),cid);
   await p.evaluate(()=>YWVecMemApp.db.raw.chatIndex.close());

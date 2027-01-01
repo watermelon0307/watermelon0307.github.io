@@ -314,6 +314,10 @@
       sheet.querySelector('.xm-results')?.replaceChildren();
     }
     for (const type of ['wos:park','wos:cover','pagehide']) window.addEventListener(type,pauseSearch);
+    // Nested chat panels also cover their parent without parking the
+    // window. Listen to its document event, even on older cached bridges.
+    document.addEventListener('wos:covered',pauseSearch);
+    document.addEventListener('wos:hidden',pauseSearch);
     var sheetOwner = inst.state.view === 'chat' ? inst.state.who : null;
     function syncSheetOwner() {
       var next = inst.state.view === 'chat' ? inst.state.who : null;
@@ -1505,7 +1509,7 @@
       clearTimeout(barTimer);
       barTimer = 0;
       cancelAccess();
-      if (!barsVisible) { sheet?.searchWarmup?.abort(); return; }
+      if (!barsVisible) { pauseSearch(); return; }
       syncBars();
     }
     W.onVisibility(function (visible) {
@@ -1626,7 +1630,8 @@
     var KINDS = [['', '全部'], ['text', '文字'], ['image', '圖片'], ['voice', '語音'], ['sticker', '表情'], ['money', '紅包轉帳'], ['quote', '引用過的'], ['link', '連結']];
     function nameOfKey(k) { var c = chOf(k); return (c && c.name) || 'TA'; }
     function doSearch() {
-      if (!sheet || W.isCurrentProfile?.() === false) return;
+      if (!sheet || W.isCurrentProfile?.() === false || document.hidden ||
+          document.documentElement.matches('.wos-parked,.wos-covered')) return;
       sheet.autoSearch = false;
       var q = String(sheet.querySelector('[data-in="q"]').value || '').trim(), d = sheet.querySelector('[data-in="d"]').value, box = sheet.querySelector('.xm-results');
       var kb = sheet.querySelector('[data-xm="kind"][aria-pressed="true"]'), kind = kb ? kb.getAttribute('data-v') : '';
