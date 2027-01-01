@@ -2672,7 +2672,19 @@ class Component extends DCLogic {
       this._barSide=null
     }
   }
+  // Consumers of WHO (phone, calls and music) and CTN (message and
+  // custom boards). Opening the weather-only desktop needs none of them.
+  needsPhoneBook() {
+    const s=this.state;
+    if (s.phone || s.call || s.contact || s.np?.with || s.csD?.home?.length) return true;
+    if (this._phoneWidgets!==s.wl) {
+      this._phoneWidgets=s.wl;
+      this._usesContacts=s.wl.some(w=>w.k==='status' || w.k==='mood' || w.k==='sms');
+    }
+    return this._usesContacts;
+  }
   componentDidUpdate() {
+    this.wosPhone?.sync?.();
     this.syncIconWindow();
     this.syncEditBar();
     this.widgetTypefaces();
@@ -2785,7 +2797,10 @@ class Component extends DCLogic {
       this.setState({ call: null, missed: this.state.phone ? this.state.missed : this.state.missed + 1 });
     });
   }
-  waitCall = () => { if (this.state.call) return; this.flash('好，等他打來…'); const ks = Object.keys(this.WHO); if (!ks.length) { this.flash('還沒有可以打給你的角色'); return; } this.later(1600, () => this.incoming(ks[this.state.outN % ks.length])); };
+  waitCall = () => { if (this.state.call) return;
+    if (this.wosPhone?.status==='loading') return this.flash('正在讀取聯絡人');
+    if (this.wosPhone?.status==='error') { this.wosPhone.retry(); return this.flash('重新讀取聯絡人'); }
+    this.flash('好，等他打來…'); const ks = Object.keys(this.WHO); if (!ks.length) { this.flash('還沒有可以打給你的角色'); return; } this.later(1600, () => this.incoming(ks[this.state.outN % ks.length])); };
   accept = () => { const x = this.state.call; if (x && x.phase === 'ring') this.setState({ call: Object.assign({}, x, { phase: 'live' }), secs: 0 }); };
   decline = () => {
     const x = this.state.call;

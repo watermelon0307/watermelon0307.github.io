@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11132-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11133-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -800,7 +800,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",67766,"0f9361693b40db4075ec3c4292b26fa2cbb6d80bcc635d263bfc08b3f925fa34"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11132-recore";
+const STARTUP_VERSION = "2027-01-01-v11133-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -923,7 +923,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103864,"d3fc3df3355a6c7e2564ab8661971eaf28911c81b4f15a5107fb2231568c7849"];
+const ENTRY_DOCUMENT = ["index.html",103864,"9381f7d3d065745f7b6cc1f9fd376401ed5ffd3f5759a6b9fb6d673c0e155f9c"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1006,7 +1006,7 @@ const REOPEN = [
 const PATCH_FILES = [
   ["index.app.js",3239395,"373cfaf36e07d8ecf02375465f513488fb6b5c57d844e3c8ee7ad78da069f990"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
-  ["os/Home.dc.html",415565,"67cb6c504a8ee6d8756e1a114f5854a343ee3908879f6c9f6462ea8a98067067"],
+  ["os/Home.dc.html",416269,"b68ed898e4ffa59aa8d95fbaf3f37956657b37f8af8b2518af4cfeab6e883111"],
   ["os/Main.dc.html",484163,"61a19d71e3dce97a85d9c5e5c83a7d43a0179b40a176ba9141523d618fe1ca0f"],
   ["index.app.css",122475,"a88cb8e80de2e120589641058a14421fa91993b062f26e84e67fb90d79722a9d"],
   ["index.classic.css",261497,"1e6d78f0482be7751249c4320ce11487901d2297b00960a692b6c271d392c048"],
@@ -1030,7 +1030,7 @@ const PATCH_FILES = [
   ["os/chat-styles.css",94268,"b4e8ba909f9990da1f06ad4bb1820a13e7bf4bf2718a80fc28b4778846db9e24"],
   ["os/chat-taisho.js",93444,"fc8a7a96cd21c370b3c0c62ecfe35c3b0b223645562138f32223717adb1f0bdb"],
   ["os/adapt/settings.js",30465,"bbfbe2b4d1cf3befb3e87044fce601eb879961adce9e29eb1fef9ef1e6c03f8e"],
-  ["os/adapters.js",60427,"b7ffaccd329a5c60b5cc64ee6fbf36f801d1ce38d7202929b6aa89f7dbec5627"],
+  ["os/adapters.js",60796,"56b7b1f759e1887f9aab26fcd5f7b395b828a7f00ddecc83cde214f47f2f84bb"],
   ["os/agenda-availability.mjs",6254,"58970162a86516bd09cb38cd4f33eb389de7f512e9f1b980303953d8a7b85eb1"],
   ["os/agenda-browser.mjs",9706,"c91f726ad6487e957817e14dfbfa218622aba3ba0819d84b8e02d63ca655e601"],
   ["os/agenda-export.mjs",6183,"5000a3a8d278ee2745f343f7a07d5e8dd959719cdf07bb49f3868f1a2730722f"],
@@ -1107,7 +1107,7 @@ const PATCH_FILES = [
   ["os/group-turns.mjs",15880,"e840f7117c449d7e8520ad498f2c7c81640aba3239018a20e9adf6eb0d8357aa"],
   ["os/home-chat.js",16576,"eee912560d48ee11c013e6374cb1d9f2d260bae7d86729c8d1c9268d30af185e"],
   ["os/home-library.js",63854,"ce4ab4952b8f393abb1e34c4d63f2ff915c194cce9c9515872a6fbd46b751509"],
-  ["os/home-sticky.js",30035,"5633223808fca6c8fbae1928acee512fc9b0ff1ee3588ee26e3196b4dedc21e1"],
+  ["os/home-sticky.js",30424,"d8287279e6b9fab8432bd200a1dba9ab4f17a870d23909110ff682b5dd31fb34"],
   ["os/icons.js",81297,"ccf0c03d5eb14a9e9fd53966557ddedb959f679cc49952448cfce4daec200782"],
   ["os/ime/ime.js",63034,"7978727aeafe8eff466b07c88083ff55be7a19d3fb940550c0756f702fc979b8"],
   ["os/island-skins.js",19826,"e0e31ba9936737b86146ff520214a66097c3a89df8a638d913175719d0b764dd"],

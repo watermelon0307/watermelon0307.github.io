@@ -136,7 +136,8 @@
     if (!W.live || !inst || !inst.WHO || inst.__demoChars) return;
     inst.__demoChars = true;
     const templates=inst.WHO, book=inst.wosPhone={
-      rows:new Map(), status:'loading', retry:load, revision:0
+      rows:new Map(), status:'loading', retry:load, revision:0, sync,
+      canDial:()=>valid() && visible && !pending && !active && book.status==='ready'
     };
     let active=null, stopped=false, pending=true, visible=false, timer=null;
     const owner=W.draftOwner?.();
@@ -150,6 +151,15 @@
       pending=true;
       read.abort();
     }
+    // Older cached Home scenes lack the update hook, so keep their
+    // eager behaviour until the matching template has been activated.
+    function wanted() { return visible && (inst.needsPhoneBook?.() ?? true); }
+    function sync() {
+      if (stopped) return;
+      if (!wanted()) {
+        if (timer || active) cancel();
+      } else if (pending && !timer && !active) load();
+    }
     function refresh() {
       if (!valid()) return;
       pending=true;
@@ -157,7 +167,7 @@
       cancel();
       // Coalesce notifications without letting a busy roster delay the
       // first read indefinitely. No polling or retry timer behind another app.
-      if (visible) timer=setTimeout(load,32);
+      if (wanted()) timer=setTimeout(load,32);
     }
     function unchanged(list) {
       if (book.status!=='ready' || book.rows.size!==list.length) return false;
@@ -211,12 +221,15 @@
       book.status=status;
       book.revision++;
       inst.WHO=people;
+      // SMS previews are memoized by their stored text. A changed contact
+      // also invalidates the label, even when that text has not changed.
+      if (status==='ready' && inst._extInputs?.delete('warmth.msg')) inst._readWidgets?.();
       inst.setState({rec});
     }
     async function load() {
       if (!valid()) return;
       cancel();
-      if (!visible) { pending=true; return; }
+      if (!wanted()) { pending=true; return; }
       pending=false;
       const ctrl=active=new AbortController();
       if (book.status==='error') { book.status='loading'; W.refresh(); }
@@ -249,8 +262,7 @@
     inst.setState({rec:(inst.state.rec || []).filter(r=>r.id>5),missed:0});
     function visibleChanged(show) {
       visible=show;
-      if (!show) cancel();
-      else if (pending) load();
+      sync();
     }
     if (W.onVisibility) W.onVisibility(visibleChanged);
     else visibleChanged(true);

@@ -56,6 +56,21 @@ try {
     .catch(async e=>{console.log(errors,await page.evaluate(()=>[location.pathname,!!window.WarmthOS?.homeReady,window.WarmthOS?.visible,phoneQueries,document.body.innerText.slice(0,65)]));throw e;});
   const frame=page.frames().find(f=>f.url().includes('/Home.dc.html'));
   const wait=fn=>frame.waitForFunction(fn,null,{timeout:12000});
+  await wait(()=>!!window.WOS?.instance()?.wosPhone);
+  const initial=await frame.evaluate(()=>Object.keys(WOS.instance().WHO).length);
+  if (!baseline) {
+    // A weather-only desktop has no use for contact data. Even a burst
+    // of role changes just invalidates the view until a consumer opens.
+    await page.evaluate(()=>{
+      for(let i=0;i<16;i++) YWVecMemApp.bus.publish({type:'refresh',scope:'characters:phone_'+i});
+    });
+    await page.waitForTimeout(160);
+    assert.equal(initial,0);
+    assert.equal(await frame.locator('#dc-root [data-wk-capsule="ph-tabs"]').count(),0);
+    assert.equal(await page.evaluate(()=>phoneQueries.phone||0),0);
+    assert.equal(await frame.locator('#dc-root [data-home-contacts]').count(),0);
+    await frame.evaluate(()=>WOS.instance().setState({phone:true,tab:'recent'}));
+  }
   await wait(()=>Object.keys(WOS.instance()?.WHO||{}).length>=499);
   await frame.evaluate(()=>{
     const api=WOS.api,inst=WOS.instance();
@@ -76,8 +91,8 @@ try {
     contacts:await frame.evaluate(()=>Object.keys(WOS.instance().WHO).length)};
   console.log(JSON.stringify(result));
   if(!baseline) {
-    assert.equal(await frame.locator('#dc-root [data-home-contacts]').count(),0);
-    assert.equal(await frame.locator('#dc-root [data-wk-capsule="ph-tabs"]').count(),0);
+    assert.equal(await frame.locator('#dc-root [data-home-contacts]').count(),1);
+    assert.equal(await frame.locator('#dc-root [data-wk-capsule="ph-tabs"]').count(),1);
     assert.equal(await frame.locator('#dc-root #cvroot').count(),1);
     // A stream of character events while the dialer is covered should not
     // cause a projected read and 500 slot rebuilds per event.
@@ -185,7 +200,15 @@ try {
     assert.equal(await list.evaluate(el=>el.scrollTop),result.scroll.top);
     await closePhone();
     await wait(()=>!document.querySelector('#dc-root [data-home-contacts]')&&!WOS.instance().phoneList);
+    const prior=await frame.evaluate(()=>phoneProbe.roster.reads);
+    await page.evaluate(()=>{
+      for(let i=0;i<16;i++) YWVecMemApp.bus.publish({type:'refresh',scope:'characters:phone_'+i});
+    });
+    await page.waitForTimeout(150);
+    assert.equal(await frame.evaluate(()=>phoneProbe.roster.reads),prior);
     await reopen();
+    await frame.waitForFunction(n=>phoneProbe.roster.reads===n+1 && phoneProbe.roster.answers===n+1,prior);
+    assert.equal(await frame.evaluate(()=>phoneProbe.roster.reads),prior+1);
     await wait(()=>document.querySelector('#dc-root [data-phone-index="499"]'));
     assert.equal(await list.evaluate(el=>el.scrollTop),result.scroll.top);
     await field.fill('同名角色');
@@ -219,6 +242,11 @@ try {
     const refresh=()=>page.evaluate(()=>YWVecMemApp.bus.publish({type:'refresh',scope:'characters'}));
     await refresh();
     await wait(()=>!!phoneProbe.release);
+    assert.equal(await frame.evaluate(()=>{
+      const i=WOS.instance();
+      i.dialOut(i.state.contact);
+      return !!i.state.call;
+    }),false,'cannot dial a stale contact while the refresh is pending');
     await page.evaluate(()=>{
       const {db,bus}=YWVecMemApp;
       db.run("DELETE FROM characters WHERE id='aa012345678901'");

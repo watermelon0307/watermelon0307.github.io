@@ -335,6 +335,12 @@
       // 響鈴畫面用電話 App 原本的「正在撥號」；響完才接到真通話
       inst.dialOut = function (k, num, video) {
         if (retired || W.isCurrentProfile?.()===false) return;
+        // A stale list can remain visible while it refreshes. Never route
+        // a call by a slot from before a delete, rename or profile change.
+        if (k && W.homePhone && inst.wosPhone?.canDial?.()===false) {
+          W.toast(inst.wosPhone.status==='error'?'請先重新載入聯絡人':'聯絡人更新中，請稍後再撥');
+          return;
+        }
         var ch = k && (W.homePhone ? inst.wosPhone?.rows.get(k) : realChar[k]);
         if (k && W.homePhone && !ch) { W.toast('請重新選擇聯絡人'); return; }
         if (!ch) return origDial.call(inst, k, num, video);

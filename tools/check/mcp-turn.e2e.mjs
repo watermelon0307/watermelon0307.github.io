@@ -111,6 +111,8 @@ try {
   // during the tool turn, including lightweight contact projections.
   const home=page.frames().find(f=>f.url().includes('/Home.dc.html'));
   assert.ok(home);
+  await home.waitForFunction(()=>!!window.WOS?.instance()?.wosPhone);
+  await home.evaluate(()=>WOS.instance().setState({phone:true}));
   await home.waitForFunction(()=>{
     const book=window.WOS?.instance()?.wosPhone, test=top.toolTest;
     if (book?.status!=='ready') return false;

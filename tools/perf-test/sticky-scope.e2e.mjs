@@ -54,6 +54,11 @@ try{
       if(path==='/api/providers')return {active:{provider:'local-test'}};
       if(path==='/api/ai/design')window.lastNote=opts.body.homeNote;
       if(path.startsWith('/api/characters')||path==='/api/couple')noteReads.push(path);
+      if(path==='/api/couple' && window.pauseLookup) {
+        const rows=await window.pauseLookup;
+        window.lookupDone=true;
+        return rows;
+      }
       if(window.holdRead && path.startsWith('/api/characters/note-a')) {
         window.held=true;
         await window.holdRead;
@@ -72,6 +77,24 @@ try{
   assert.ok(JSON.stringify(projection).length<1024);
   assert.equal(projection.data.privateNote,undefined);
   await setting('yw:pauseAll',{at:Date.now(),prev:{}});
+  // A default desktop with no designated writer may not enumerate contacts.
+  await frame.evaluate(()=>{noteReads.length=0; noteStart('auto');});
+  await frame.waitForFunction(()=>noteReads.includes('/api/couple'));
+  await frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.deepEqual(await frame.evaluate(()=>noteReads),['/api/couple']);
+  // Even a late reply from the host must not trigger a roster read after
+  // the selection has changed or the note has been switched off.
+  await frame.evaluate(()=>{
+    noteReads.length=0;
+    window.pauseLookup=new Promise(resolve=>{ window.finishLookup=resolve; });
+    noteStart('auto');
+  });
+  await frame.waitForFunction(()=>noteReads.includes('/api/couple'));
+  await frame.evaluate(()=>{noteStart('off');finishLookup([{characterId:'note-a'}]);});
+  await frame.waitForFunction(()=>window.lookupDone);
+  assert.deepEqual(await frame.evaluate(()=>noteReads),['/api/couple']);
+  await frame.evaluate(()=>{delete window.pauseLookup;noteReads.length=0;});
+  assert.equal(await count(),0);
   await begin();
   await frame.waitForFunction(()=>noteReads.some(path=>path.startsWith('/api/characters')));
   await page.waitForTimeout(240);

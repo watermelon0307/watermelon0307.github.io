@@ -85,11 +85,22 @@
       return { chars: chars, lover: lover };
     });
   }
-  function writerOf(P) {
-    var who = read().who || 'auto';
-    if (who === 'off') return null;
-    if (who !== 'auto') { var c = P.chars.filter(function (x) { return x.id === who; })[0]; if (c) return c; }
-    return P.lover;
+  async function label(id) {
+    const rows = await W.api('/api/characters?view=labels&onlyId='+encodeURIComponent(id));
+    return rows.find(c=>c.id===id && c.name);
+  }
+  // Automatic lookup should not open the entire contact picker. Only look
+  // up an identity already returned by the current profile's space list.
+  async function autoWriter(current) {
+    const spaces = await W.api('/api/couple');
+    if (!Array.isArray(spaces)) throw new Error('讀不到便利貼設定');
+    for (const space of spaces) {
+      if (!current()) return null;
+      if (typeof space?.characterId !== 'string' || !space.characterId) continue;
+      const person = await label(space.characterId);
+      if (person) return person;
+    }
+    return null;
   }
 
   // ---------- 寫一張 ----------
@@ -320,12 +331,10 @@
         var seq = ++loadSeq, choice = read().who;
         if (choice === 'off') { writer = null; draw(); return; }
         var named = typeof choice === 'string' && choice && choice !== 'auto';
-        var source = named
-          ? W.api('/api/characters?view=labels&onlyId='+encodeURIComponent(choice))
-            .then(function (rows) { return rows.find(c=>c.id===choice && c.name); })
-          : people().then(writerOf);
+        const current = () => seq === loadSeq && foreground() && read().who === choice;
+        var source = named ? label(choice) : autoWriter(current);
         return source.then(function (next) {
-          if (seq !== loadSeq || !foreground() || read().who !== choice) return;
+          if (!current()) return;
           // Keep the identity of a writer whose request is already in flight.
           if (!writer || !next || writer.id !== next.id || writer.name !== next.name) {
             writer = next;

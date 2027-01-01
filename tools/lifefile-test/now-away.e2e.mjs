@@ -328,7 +328,10 @@ async function run(w, h, full) {
   if (full) { await mm.evaluate(() => { const s = [...document.querySelectorAll('.mm-paper')].find((x) => /此刻的 TA（模擬）/.test(x.textContent)); s.scrollIntoView({ block: 'center' }); }); await shot(p, tag + '-memory-now'); }
 
   // 主畫面「TA 的近況」：同一個欄位
+  await p.evaluate(()=>WarmthOS.home());
   const hf = await waitFrame(p, 'Home.dc.html');
+  await hf.waitForFunction(()=>!!window.WOS?.instance()?.wosPhone);
+  await hf.evaluate(()=>WOS.instance().setState({phone:true}));
   const hk = await until(() => hf.evaluate((id) => { const I = WOS.instance(), R = I && I.wosPhone && I.wosPhone.rows; if (!R) return null; for (const [k, c] of R) if (c && c.id === id) return k; return null; }, A.id), '主畫面認得林知夏', 20000);
   await p.evaluate((k) => localStorage.setItem('warmth.home.widgets', JSON.stringify({ v: 1, seq: 30, list: [{ id: 'w2', k: 'status', sz: 'm', p: 0, c: { who: k } }] })), hk);
   await boot(p);
