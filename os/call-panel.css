@@ -289,7 +289,8 @@ dialog.wcp.is-language>:not(.wcp-grip,.wcp-languages){display:none}
 .wcp-languages>label{margin:2px 15px;display:flex;align-items:center;position:relative;color:var(--mute)}
 .wcp-languages>label svg{position:absolute;left:15px;pointer-events:none}
 dialog.wcp .wcp-languages input[type=search]{padding-inline:42px 13px;border-radius:16px;background:var(--card)}
-.wcp-languages .wcp-block .wcp-row{gap:10px;min-height:52px;content-visibility:auto;contain-intrinsic-height:auto 52px}
+/* 用 min-height 保留整列高度，避免尚未顯示的列重複計入上下內距和分隔線。 */
+.wcp-languages .wcp-block .wcp-row{gap:10px;min-height:52px;content-visibility:auto;contain-intrinsic-height:auto 0px}
 .wcp-languages .wcp-row b{flex:1;text-align:start;overflow-wrap:anywhere}
 .wcp-languages [aria-pressed=true],.wcp-languages .wcp-row[aria-pressed=true] b{color:var(--primary)}
 .wcp-languages .wcp-empty{text-align:center;padding:24px}

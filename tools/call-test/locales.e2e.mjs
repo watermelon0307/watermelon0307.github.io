@@ -46,6 +46,19 @@ try{
   }
   await pick("listen");await choose("");
   await pick("target");
+  // The intrinsic height applies to the content box. The row's padding
+  // and divider must not be added to its minimum height a second time.
+  const heights=await l('[data-language="hak-TW"]').evaluate(button=>{
+    const row=button.cloneNode(true);
+    row.style.contentVisibility="hidden";
+    button.parentElement.append(row);
+    const reserved=row.offsetHeight;
+    row.style.contentVisibility="visible";
+    const rendered=row.offsetHeight;
+    row.remove();
+    return {reserved,rendered};
+  });
+  assert.equal(heights.reserved,heights.rendered,"A language row shifted on first render");
   for(const [width,height] of [[320,568],[390,844],[844,390],[568,320],[1240,850]]){
     await page.setViewportSize({width,height});
     await page.waitForTimeout(80);
