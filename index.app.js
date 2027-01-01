@@ -33610,7 +33610,7 @@ function onA(e, A) {
     CH?.told(e,CH.lines(e,ywChDeps,room));
   }
   ywSourceChanged(e,room,null,retired);
-  e.bus.publish({type:"messages_removed",conversationId:room,ids});
+  e.bus.publish({type:"messages_removed",conversationId:room,ids,deleted:true});
   return ids;
 }
 function ywRemovalCount(db,expected) {
@@ -33667,7 +33667,7 @@ function ywWipeConv(e, A, b) {
     return changed;
   });
   ywSourceChanged(e,t,null,retired);
-  e.bus.publish({type:"messages_removed",conversationId:A,ids});
+  e.bus.publish({type:"messages_removed",conversationId:A,ids,deleted:true});
   return {ok:true,removed:ids.length,forgot:[...retired.values()].reduce((n,rows)=>n+rows.length,0)};
 }
 async function jx(e, A) {
@@ -33717,12 +33717,12 @@ async function jx(e, A) {
     e.db.setSetting(key,{count:Math.max(0,cursor.count-prior.count),since:next==null?through:Math.min(through,next-1)});
   });
   ywSourceChanged(e,live);
-  e.bus.publish({type:"messages_removed",conversationId:A,ids});
+  e.bus.publish({type:"messages_removed",conversationId:A,ids,deleted:true});
   return i;
 }
 function pY(e, A) {
   const t = e.db.get("SELECT conversation_id FROM messages WHERE id = ?", A);
-  t && (e.db.run("UPDATE messages SET deleted_at = ? WHERE id = ?", e.now().getTime(), A), ywSourceChanged(e,t.conversation_id,A), e.bus.publish({ type: "messages_removed", conversationId: t.conversation_id, ids: [A] }));
+  t && (e.db.run("UPDATE messages SET deleted_at = ? WHERE id = ?", e.now().getTime(), A), ywSourceChanged(e,t.conversation_id,A), e.bus.publish({ type: "messages_removed", conversationId: t.conversation_id, ids: [A], deleted: true }));
 }
 function rnA(e, A, t) {
   if (!t || A.sender === "user" || A.sender === "system") return;
@@ -40615,8 +40615,8 @@ function ywDailyServices(A,r) {
 function ywHistoryServices(A) {
   const load=ywClassicLoader(new URL("./yw-history-routes.mjs", import.meta.url), module=>{
     const readFileEpoch=()=>ywFileEpoch, readStore=()=>JE, canSave=()=>ywLoadOk;
-    const historyBindings={$s, E$, Lo, Xn, Ye, ZE, Ze, canSave, dY, ea, ec, jx, ms, nnA, oJ, onA, osA, ot, pY, pa, readFileEpoch, readStore, rnA, rsA, snA, st, ywBlkMsg, ywBranchRoot, ywBranchRows, ywBurstCurrent, ywChDeps, ywChatDayCounts, ywConfirmRemoval, ywConvSet, ywDropChannel, ywExcerptText, ywFdContent, ywFdRead, ywHiddenSourceMeta, ywHistoryPending, ywHistoryPlan, ywMemExtra, ywMemModes, ywMemTags, ywMemWriter, ywMemoDisplayName, ywMemoDrafts, ywMemoKinds, ywMemoLine, ywMemoRangeMax, ywMemoRoom, ywMemoSafeText, ywMemoSql, ywMemoSys, ywMemoWhy, ywMemoryChanged, ywMemoryReader, ywMemoryReady, ywPM, ywPrivateReader, ywQText, ywQuoteGone, ywRawMsg, ywRecallGuard, ywRecentForReader, ywRemovalChecks, ywRemovalState, ywRoleRequest, ywRoomBusy, ywRoomFail, ywRoomReply, ywSeal, ywSealDrop, ywSearchFold, ywSearchMessages, ywSessionOwner, ywSlotAfter, ywSourceChanged, ywTalkKinds, ywTalkSql, ywVaRe, ywVoiceMember, ywWhOf, ywYieldForInput, zA};
-    return ywBindServices(module,A,historyBindings,"post_messages_id_subtitle get_conversations_id_excerpts post_conversations_id_branches post_conversations_id_channels get_conversations_id_channel get_conversations_id_removal post_conversations_id_move post_messages_id_unmove get_conversations_id_quotes post_messages_id_quote post_conversations_id_history post_messages_id_choice post_conversations_id_clear post_conversations_id_wipe get_conversations_id_variants post_messages_id_rollback put_messages_id post_messages_id_recall get_messages_id post_messages_id_flag post_conversations_id_memorize get_conversations_id_memo_range post_messages_id_seal post_conversations_id_unseal post_conversations_id_insert post_messages_id_mem_mark get_conversations_id_days post_messages_id_remember post_messages_id_react delete_messages_id post_messages_id_keep post_messages_id_ooc get_messages_id_files put_messages_id_files get_messages_id_transcript put_messages_id_transcript");
+    const historyBindings={$s, E$, Lo, Xn, Ye, ZE, Ze, canSave, dY, ea, ec, jx, ms, nnA, oJ, onA, osA, ot, pa, readFileEpoch, readStore, rnA, rsA, snA, st, ywBlkMsg, ywBranchRoot, ywBranchRows, ywBurstCurrent, ywChDeps, ywChatDayCounts, ywConfirmRemoval, ywConvSet, ywDropChannel, ywExcerptText, ywFdContent, ywFdRead, ywHiddenSourceMeta, ywHistoryPending, ywHistoryPlan, ywMemExtra, ywMemModes, ywMemTags, ywMemWriter, ywMemoDisplayName, ywMemoDrafts, ywMemoKinds, ywMemoLine, ywMemoRangeMax, ywMemoRoom, ywMemoSafeText, ywMemoSql, ywMemoSys, ywMemoWhy, ywMemoryChanged, ywMemoryReader, ywMemoryReady, ywPM, ywPrivateReader, ywQText, ywQuoteGone, ywRawMsg, ywRecallGuard, ywRecentForReader, ywRemovalChecks, ywRemovalState, ywRoleRequest, ywRoomBusy, ywRoomFail, ywRoomReply, ywSeal, ywSealDrop, ywSearchFold, ywSearchMessages, ywSessionOwner, ywSlotAfter, ywSourceChanged, ywTalkKinds, ywTalkSql, ywVaRe, ywVoiceMember, ywWhOf, ywYieldForInput, zA};
+    return ywBindServices(module,A,historyBindings,"post_messages_id_subtitle get_conversations_id_excerpts post_conversations_id_branches post_conversations_id_channels get_conversations_id_channel get_conversations_id_removal post_conversations_id_move post_messages_id_unmove get_conversations_id_quotes post_messages_id_quote post_conversations_id_history post_messages_id_choice post_conversations_id_clear post_conversations_id_wipe get_conversations_id_variants post_messages_id_rollback put_messages_id post_messages_id_recall get_messages_id post_messages_id_flag post_conversations_id_memorize get_conversations_id_memo_range post_messages_id_seal post_conversations_id_unseal post_conversations_id_insert post_messages_id_mem_mark get_conversations_id_days post_messages_id_remember post_messages_id_react post_messages_id_keep post_messages_id_ooc get_messages_id_files put_messages_id_files get_messages_id_transcript put_messages_id_transcript");
   });
   return ywDeferredRoute(A,"對話工具",load);
 }
@@ -40669,7 +40669,15 @@ function zUA(e) {
   const historyHandler=ywHistoryServices(A);
   const actionHandler=ywActionServices(A);
   const stickerHandler=ywStickerServices(A);
-  A.bus.subscribe((ev) => { ev.type === "messages_removed" && ywUpSweep(A); });   // 訊息刪了，沒人用的文件文字和錄音一起清
+  A.bus.subscribe(ev=>{
+    if (ev.type!=="messages_removed") return;
+    // The shell receives events asynchronously. A pagehide or reconnect can
+    // follow the DELETE response before the shell has seen this withdrawal.
+    try {
+      if ((ev.deleted===true || ev.purged===true) && globalThis.YWVecMemApp===A)
+        globalThis.YWChatSync?.withdraw?.(ev.conversationId,ev.ids);
+    } finally { ywUpSweep(A); }
+  });   // 訊息刪了，沒人用的文件文字和錄音一起清
   i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywCoreApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywAnRoomApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
@@ -41592,7 +41600,18 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/conversations/:id/variants", historyHandler("get_conversations_id_variants")), i.get("/api/turns/:id", (c) => {   // 有好幾個版本的那幾輪（聊天室在 TA 的回覆下方畫「‹ 2/3 ›」，chat-more.js）
     const E = A.db.get("SELECT active_variant, variant_count FROM turns WHERE id = ?", c.req.param("id"));
     return c.json(E ? { active: E.active_variant, count: E.variant_count } : { active: 0, count: 1 });
-  }), i.post("/api/messages/:id/rollback", historyHandler("post_messages_id_rollback")), i.put("/api/messages/:id", historyHandler("put_messages_id")), i.post("/api/messages/:id/recall", historyHandler("post_messages_id_recall")), i.get("/api/messages/:id", historyHandler("get_messages_id")), i.post("/api/messages/:id/flag", historyHandler("post_messages_id_flag")), i.post("/api/clip/:id", ywClipRoute), i.all("/api/memfile", ywMfRoute), i.all("/api/memfile/*", ywMfRoute), i.all("/api/conversations/:id/chapters", ywChRoute), i.all("/api/conversations/:id/chapters/*", ywChRoute), i.post("/api/conversations/:id/memorize", historyHandler("post_conversations_id_memorize")), i.get("/api/conversations/:id/memo-range", historyHandler("get_conversations_id_memo_range")), i.post("/api/messages/:id/seal", historyHandler("post_messages_id_seal")), i.post("/api/conversations/:id/unseal", historyHandler("post_conversations_id_unseal")), i.post("/api/conversations/:id/insert", historyHandler("post_conversations_id_insert")), i.post("/api/messages/:id/mem-mark", historyHandler("post_messages_id_mem_mark")), i.get("/api/conversations/:id/days", historyHandler("get_conversations_id_days")), i.post("/api/messages/:id/remember", historyHandler("post_messages_id_remember")), i.post("/api/messages/:id/react", historyHandler("post_messages_id_react")), i.get("/api/music/search", async (c) => c.json(await stA(A, c.req.query("q") ?? "", 8))), i.delete("/api/messages/:id", historyHandler("delete_messages_id")), i.post("/api/calls", async (c) => {
+  }), i.post("/api/messages/:id/rollback", historyHandler("post_messages_id_rollback")), i.put("/api/messages/:id", historyHandler("put_messages_id")), i.post("/api/messages/:id/recall", historyHandler("post_messages_id_recall")), i.get("/api/messages/:id", historyHandler("get_messages_id")), i.post("/api/messages/:id/flag", historyHandler("post_messages_id_flag")), i.post("/api/clip/:id", ywClipRoute), i.all("/api/memfile", ywMfRoute), i.all("/api/memfile/*", ywMfRoute), i.all("/api/conversations/:id/chapters", ywChRoute), i.all("/api/conversations/:id/chapters/*", ywChRoute), i.post("/api/conversations/:id/memorize", historyHandler("post_conversations_id_memorize")), i.get("/api/conversations/:id/memo-range", historyHandler("get_conversations_id_memo_range")), i.post("/api/messages/:id/seal", historyHandler("post_messages_id_seal")), i.post("/api/conversations/:id/unseal", historyHandler("post_conversations_id_unseal")), i.post("/api/conversations/:id/insert", historyHandler("post_conversations_id_insert")), i.post("/api/messages/:id/mem-mark", historyHandler("post_messages_id_mem_mark")), i.get("/api/conversations/:id/days", historyHandler("get_conversations_id_days")), i.post("/api/messages/:id/remember", historyHandler("post_messages_id_remember")), i.post("/api/messages/:id/react", historyHandler("post_messages_id_react")), i.get("/api/music/search", async (c) => c.json(await stA(A, c.req.query("q") ?? "", 8))), i.delete("/api/messages/:id", c=>{
+    // A local deletion cannot depend on a first-time tools download:
+    // the unsent copy must be withdrawn even if the network just dropped.
+    if (c.req.raw.signal?.aborted) return c.json({error:"已停止刪除訊息"},499);
+    if (globalThis.YWIdn?.isCurrent?.()===false || globalThis.ywLock?.writable?.()===false ||
+        (globalThis.YWVecMemApp && globalThis.YWVecMemApp.db!==A.db))
+      return c.json({error:"帳號或存檔已切換，請重新開啟對話。"},409);
+    const id=c.req.param("id");
+    pY(A,id);
+    ywQuoteGone(A,id,"deleted");
+    return c.json({ok:true});
+  }), i.post("/api/calls", async (c) => {
     const E = await c.req.json().catch(() => ({ characterId: "" }));
     if (!E?.characterId || !zA(A.db, E.characterId)) return c.json({ error: "not found" }, 404);
     { const rs = ywRelOf(A, zA(A.db, E.characterId)); if (!rs.voice) return c.json({ error: rs.blocked ? "你已經把 TA 拉黑了" : rs.blockedMe ? "對方現在不想接你的電話" : rs.paused ? "你們現在暫停互動中" : rs.unfriend ? "你們已經不是好友了" : "你限制了 TA 的通話" }, 403); }

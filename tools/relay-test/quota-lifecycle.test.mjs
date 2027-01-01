@@ -421,3 +421,32 @@ assert.equal(charges.length,2)
 assert.equal(frames.length,8)
 console.log('PASS cancel and network failure preserve backpressure, one pending signal, account isolation')
 }
+
+// A scheduled poll may already have been queued by the browser. Hold all
+// speculative reads even across an online/visibility change in the guide.
+{
+  const count=requests.length
+  const due=polls.get(600000)
+  assert.equal(typeof due,'function')
+  env.WarmthOS={current:'FirstChat'}
+  dispatch('wos:front')
+  assert.equal(polls.size,0)
+  due()
+  dispatch('offline')
+  dispatch('online')
+  env.WarmthOS.current='Onboarding'
+  dispatch('wos:front')
+  doc.dispatchEvent(new Event('visibilitychange'))
+  await tick()
+  assert.equal(requests.length,count)
+  assert.equal(polls.size,0)
+  env.WarmthOS.current='Home'
+  dispatch('wos:front')
+  dispatch('wos:front')
+  const refreshed=await next(count+1)
+  send(refreshed,'sixth')
+  await tick()
+  assert.equal(polls.size,2)
+  assert.equal(requests.length,count+1)
+  console.log('PASS offline lessons pause scheduled checks and resume once on exit')
+}

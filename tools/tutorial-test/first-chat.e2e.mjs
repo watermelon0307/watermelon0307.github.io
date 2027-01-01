@@ -44,11 +44,34 @@ async function boot(width=390,height=844,locale='zh-Hant',direct=false,reduce=fa
       document.head.append(fixed)
     },{once:true})
   })
-  await p.addInitScript(({locale,dark})=>{
+  const account=process.env.FIRST_MODE==='account'
+  const deliveries=[]
+  if(account){
+    // Exercise the signed-in chat subscriber against local-only fixtures.
+    // The real chat after the lesson is a positive control for this test.
+    await p.route('**/yowen-supabase.js*',r=>r.fulfill({contentType:'application/javascript',body:`
+      window.YowenSupabaseAuth={create:()=>({
+        restore:async()=>JSON.parse(localStorage.getItem('yowen_session')),
+        subscribe:async()=>{},accessToken:async()=>'local-fixture'
+      })}
+    `}))
+    await p.route(base+'/functions/v1/**',r=>{
+      const path=new URL(r.request().url()).pathname
+      if(path==='/functions/v1/llm/chat/sync'){
+        const {items}=r.request().postDataJSON()
+        deliveries.push(...items)
+        return r.fulfill({json:{ok:true,n:items.length}})
+      }
+      if(path==='/functions/v1/llm/gifts')return r.fulfill({json:{list:[]}})
+      return r.fulfill({status:404,json:{error:'offline test'}})
+    })
+  }
+  await p.addInitScript(({locale,dark,account,base})=>{
     try{
       if(window.top===window){
         const ls={'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.create.auto':'off','warmth.guide.offer.v1':location.search.includes('first')?'':'1','warmth.beta.welcome.v1':'1','warmth.lang':locale,
           yowen_session:JSON.stringify({id:'u_test',login:'tester',nick:'測試'})}
+        if(account)ls.yowen_supabase_auth_v1=JSON.stringify({user:{id:'u_test'},access_token:'local-fixture'})
         if(dark)ls['warmth.ui.tone']='night'
         if(!sessionStorage.getItem('__seeded')){
           for(const k in ls)localStorage.setItem(k,ls[k])
@@ -56,12 +79,13 @@ async function boot(width=390,height=844,locale='zh-Hant',direct=false,reduce=fa
         }
         sessionStorage.setItem('warmth.intro.session','1')
       }
-      Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){},configurable:false})
+      const config=account?{provider:'supabase',supabaseUrl:base,chatMonitorNotice:true}:{}
+      Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return config},set(){},configurable:false})
     }catch{}
-  },{locale,dark})
+  },{locale,dark,account,base})
   await p.goto(base+(direct?'/os/FirstChat.dc.html':'/index.html?from=intro'+(process.env.FIRST_OFFER?'&first':'')),{waitUntil:'domcontentloaded'})
   if(!direct)await p.waitForFunction(()=>window.__yuwenLocal&&window.WarmthOS&&window.YWTutorial&&WarmthOS.current==='Home',null,{timeout:50000})
-  return {ctx,p,errors,requests}
+  return {ctx,p,errors,requests,account,deliveries}
 }
 async function shot(p,name){
   if(dir)await p.screenshot({path:join(dir,name+'.png')})
@@ -232,11 +256,55 @@ async function turn(f,ui,i,slow=false){
   assert.equal(await f.locator('.cr-mine').count(),i+1)
   await f.waitForTimeout(296)
 }
+async function firstRealMessage(p,deliveries){
+  assert.deepEqual(await p.evaluate(()=>[
+    YWChatSync.active(),YWChatSync.noticeOn(),YWChatSync.pending(),
+    localStorage.getItem('warmth.chatnotice.v1'),localStorage.getItem('warmth.local.chatsync.v2'),
+    !!document.getElementById('ywcn')
+  ]),[true,true,0,null,null,false])
+  assert.deepEqual(deliveries,[])
+  const label='正式對話測試'
+  const room=await p.evaluate(async text=>{
+    const post=async(path,body)=>{
+      const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+      if(!response.ok)throw Error(path+' '+response.status)
+      return response.json()
+    }
+    const rooms=await (await fetch('/api/conversations')).json()
+    const id=rooms.find(r=>r.type==='direct')?.id ||
+      (await post('/api/officials/official_shenyan/add',{})).conversationId
+    if(!id)throw Error('no conversation')
+    const path='/api/conversations/'+encodeURIComponent(id)+'/messages'
+    await post(path,{text:'離線刪除測試'})
+    await post(path,{text})
+    return id
+  },label)
+  await p.locator('#ywcn').waitFor()
+  assert.equal(await p.evaluate(()=>YWChatSync.flush()),false)
+  assert.deepEqual(deliveries,[])
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.local.chatsync.v2'))?.items
+    .filter(row=>row.sender==='user').length===2)
+  await p.context().setOffline(true)
+  const remaining=await p.evaluate(async room=>{
+    const read=()=>JSON.parse(localStorage.getItem('warmth.local.chatsync.v2')).items
+    const item=read().find(row=>row.conv===room&&row.text==='離線刪除測試')
+    const res=await fetch('/api/messages/'+encodeURIComponent(item.msg),{method:'DELETE'})
+    if(!res.ok)throw Error('delete '+res.status)
+    return read().filter(row=>row.sender==='user').map(row=>row.text)
+  },room)
+  assert.deepEqual(remaining,[label])
+  await p.locator('#ywcn [data-cn="ok"]').click()
+  assert.deepEqual(deliveries,[])
+  await p.context().setOffline(false)
+  await p.waitForFunction(()=>!document.getElementById('ywcn')&&!YWChatSync.pending())
+  assert.deepEqual(deliveries.filter(row=>row.sender==='user').map(row=>row.text),[label])
+  assert.equal((await checkpoint(p)).done,9)
+}
 async function full(){
   const width=Number(process.env.FIRST_WIDTH||390),height=Number(process.env.FIRST_HEIGHT||844)
   const lang=process.env.FIRST_LANG||'zh-Hant'
   const ui=intro.locales[lang]
-  const {p,ctx,errors,requests}=await boot(width,height,lang,false,false,!!process.env.FIRST_DARK)
+  const {p,ctx,errors,requests,account,deliveries}=await boot(width,height,lang,false,false,!!process.env.FIRST_DARK)
   try{
     await p.waitForFunction(()=>WarmthOS.homeReady&&__yuwenLocal.ok)
     await p.evaluate(()=>{
@@ -315,6 +383,12 @@ async function full(){
     await p.waitForFunction(()=>WarmthOS.current==='Home'&&!document.querySelector('iframe[src*="FirstChat"]'))
     assert.deepEqual(await protectedState(p),before)
     assert.deepEqual(errors,[])
+    if(account){
+      await ctx.setOffline(false)
+      await firstRealMessage(p,deliveries)
+      assert.deepEqual(errors,[])
+      console.log('PASS',browserName,'signed-in lesson stayed out of the chat queue and left notice confirmation to the first real message')
+    }
     console.log('PASS',browserName,width,height,lang,'offline 9/9, only the local cursor changed, no model, role, conversation, draft, reward or wallet change')
   }finally{await shot(p,'last');await ctx.close()}
 }
@@ -1155,7 +1229,7 @@ try{
   if(!mode||mode==='overlap'||mode==='peers')await overlap()
   if(mode==='motion')await motion()
   if(mode==='peers')await peers()
-  if(!mode||mode==='full')await full()
+  if(!mode||mode==='full'||mode==='account')await full()
   if(!mode||mode==='resume')await resume()
   if(!mode||mode==='edge')await edgeCases()
 }finally{

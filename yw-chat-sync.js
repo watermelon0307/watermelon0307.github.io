@@ -210,6 +210,12 @@
   }
   function messageKey(room,id) { return JSON.stringify([room,id]); }
   function onEvent(ev) {
+    // The same event also hides an older variant, moves a conversation or
+    // seals a chapter. Discard only rows explicitly deleted by the database.
+    if (ev?.type==='messages_removed' && (ev.deleted===true || ev.purged===true)) {
+      withdraw(ev.conversationId,ev.ids);
+      return;
+    }
     // Preview tokens, typing and UI events never need login storage.
     if (!ev || (ev.type !== 'message' && ev.type !== 'message_update') || !ev.message) return;
     var msg=ev.message, kind=String(msg.kind || 'text');
@@ -354,19 +360,37 @@
   });
 
   // 使用者刪除一段聊天：還在這台裝置排隊、沒送出的那段訊息一起丟掉（已經送到伺服器的營運備份不在這裡處理，照告知的天數保留）
-  function drop(conv) {
+  function withdraw(conv,ids) {
+    return (Q.length || pending.size) && Array.isArray(ids) && ids.length ? discard(conv,ids) : 0;
+  }
+  function drop(conv) { return discard(conv,null); }
+  function discard(conv,ids) {
     if (!conv || !current()) return 0;
-    var n=Q.length, removed=0;
-    for (var entry of pending) if (entry[1].conversationId===conv) {
+    var n=Q.length, removed=0, selected;
+    if (ids) {
+      // Keep working memory proportional to the two bounded queues. Even
+      // clearing a six-figure history does not build a six-figure Set here.
+      var candidates=new Set();
+      for (var row of Q) if (row.conv===conv) candidates.add(row.msg);
+      for (var msg of pending.values()) if (msg.conversationId===conv) candidates.add(msg.id);
+      if (!candidates.size) return 0;
+      selected=new Set();
+      for (var id of ids) if (candidates.has(id)) {
+        selected.add(id);
+        if (selected.size===candidates.size) break;
+      }
+      if (!selected.size) return 0;
+    }
+    for (var entry of pending) if (entry[1].conversationId===conv && (!selected || selected.has(entry[1].id))) {
       pending.delete(entry[0]);
       removed++;
     }
-    Q=Q.filter(function (x) { return x.conv!==conv; });
+    Q=Q.filter(function (x) { return x.conv!==conv || (selected && !selected.has(x.msg)); });
     if (!Q.length && !pending.size) backoff=0;
     if (Q.length!==n) keep();
     return n-Q.length+removed;
   }
   // 這台現在會不會送備份：有設定後端、而且登入了（刪除確認框用來決定要不要寫那一句說明）
   function active() { return !!base() && current(); }
-  W.YWChatSync = { notice: NOTICE, noticeOn: noticeOn, flush: flush, report: report, pending: function () { return current()?Q.length+pending.size:0; }, showNotice: showNotice, drop: drop, active: active };
+  W.YWChatSync = { notice: NOTICE, noticeOn: noticeOn, flush: flush, report: report, pending: function () { return current()?Q.length+pending.size:0; }, showNotice: showNotice, drop: drop, withdraw: withdraw, active: active };
 })();

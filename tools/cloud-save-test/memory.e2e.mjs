@@ -39,6 +39,8 @@ async function seed(p){
     localStorage.setItem('warmth.ocr',JSON.stringify({key:'device-A-only',lang:'zh'}));
     localStorage.setItem('warmth.connect.perms',JSON.stringify({tool:'must-stay-local'}));
     localStorage.setItem('yw.localDraft.books','unsubmitted-note');
+    localStorage.setItem('warmth.chatnotice.v1','notice-on-device-A');
+    localStorage.setItem('warmth.local.first-chat',JSON.stringify({done:3,attempt:'lesson-on-device-A'}));
     await __yuwenLocal.flush();
   },dates);
 }
@@ -57,7 +59,8 @@ const state=p=>p.evaluate(()=>{
     versions:db.get("SELECT count(*) n FROM memories WHERE character_id='reader' AND kind='promise'").n,
     summary:study.ywMindThread(a,'books'),daily:study.ywPMEpisodes(a,'books'),
     rev:JSON.parse(localStorage.getItem('warmth.cloud.sync')||'{}').rev,
-    shared:localStorage.getItem('warmth.connect.perms')||localStorage.getItem('yw.localDraft.books')||
+    shared:localStorage.getItem('warmth.chatnotice.v1')||localStorage.getItem('warmth.local.first-chat')||
+      localStorage.getItem('warmth.connect.perms')||localStorage.getItem('yw.localDraft.books')||
       JSON.parse(localStorage.getItem('warmth.ocr')||'{}').key||null
   };
 });
@@ -172,7 +175,7 @@ async function scenario(divergent){
     const ls=server.meta.manifest.ls;
     const blob=server.blobs.get(ls.h+(ls.z?'.gz':''));
     const settings=(ls.z?gunzipSync(blob):blob).toString();
-    assert.doesNotMatch(settings,/device-A-only|must-stay-local|unsubmitted-note/);
+    assert.doesNotMatch(settings,/device-A-only|must-stay-local|unsubmitted-note|notice-on-device-A|lesson-on-device-A/);
     assert.equal(await sync(b.page),'wait');
     await chooseCloud(b);
     const initial=await state(b.page);

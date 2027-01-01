@@ -387,4 +387,68 @@ for(const stage of ['token','post','post-throw','abort','refresh']){
   assert.equal(w.sent,1);
   assert.deepEqual(w.alarms(),[]);
 }
+// Only committed deletions can discard unsent records. UI variant switches,
+// sealing a chapter and moving a message between channels are not deletions.
+const remove=(w,conv,ids,flags)=>w.publish({type:'messages_removed',conversationId:conv,ids,...flags});
+for(const flags of [{deleted:true},{purged:true}]){
+  const w=boot(2),q=w.YWChatSync;
+  const delivered=[];
+  let labels;
+  w.navigator={onLine:false};
+  w.listeners.offline();
+  w.fetch=(url,options)=>{
+    if(url.startsWith('/api/'))return new Promise(r=>labels=()=>r({ok:false}));
+    delivered.push(...JSON.parse(options.body).items);
+    return Promise.resolve({ok:true});
+  };
+  function stage(id,conv){
+    w.publish({type:'message_update',message:{id,conversationId:conv,sender:'user',content:'draft'}});
+  }
+  stage('0','0');stage('0','other');stage('z','0');
+  for(const visual of [{},{sealAt:123},{movedTo:'other'},{purged:1},{deleted:'yes'}])
+    remove(w,'0',['0'],visual);
+  for(const bad of [undefined,null,'0',[],[null],['unknown']])remove(w,'0',bad,flags);
+  assert.equal(q.pending(),5);
+  assert.equal(w.writes,0);
+  const ids=Array.from({length:100000},(_,i)=>String(i));
+  remove(w,'0',ids,flags);
+  assert.equal(q.pending(),3);
+  assert.equal(w.writes,1);
+  remove(w,'0',ids,flags);
+  assert.equal(w.writes,1);
+  labels();await drain();
+  assert.equal(q.pending(),3);
+  assert.deepEqual(w.saved.map(i=>[i.conv,i.msg]),[['1','1'],['other','0'],['0','z']]);
+  assert.deepEqual(w.alarms(),[]);
+  w.navigator.onLine=true;
+  w.listeners.online();await drain();
+  assert.deepEqual(delivered.map(i=>[i.conv,i.msg]),[['1','1'],['other','0'],['0','z']]);
+  assert.equal(q.pending(),0);
+}
+for(const stage of ['token','failure','stale','retry-local']){
+  const w=boot(1), q=w.YWChatSync;
+  let finish;
+  w.YowenID.accessToken=()=>stage==='token'?new Promise(resolve=>finish=()=>resolve('test')):'test';
+  w.fetch=()=>new Promise(resolve=>finish=()=>resolve({ok:false,status:503}));
+  const sending=q.flush();await drain();
+  if(stage==='stale')w.account='ownerB';
+  const save=w.localStorage.setItem;
+  if(stage==='retry-local')w.localStorage.setItem=()=>{throw Error('temporarily unavailable');};
+  remove(w,'0',['0'],{deleted:true});
+  finish();await drain();
+  assert.equal(await sending,false);
+  if(stage==='stale'){
+    assert.equal(w.writes,0);
+    w.account='ownerA';
+    assert.equal(q.pending(),1);
+    continue;
+  }
+  if(stage==='retry-local'){
+    w.localStorage.setItem=save;
+    w.listeners.online();await drain();
+  }
+  assert.deepEqual(w.saved,[]);
+  assert.equal(q.pending(),0);
+  assert.deepEqual(w.alarms(),[]);
+}
 console.log('chat queue ok');

@@ -498,13 +498,14 @@ for(const [path,group,count] of [
   ['yw-editor-routes.mjs','editor',21],
   ['yw-memory-routes.mjs','archive',24],
   ['yw-life-routes.mjs','daily',35],
-  ['yw-history-routes.mjs','history',36],
+  ['yw-history-routes.mjs','history',35],
   ['yw-action-routes.mjs','action',2],
   ['yw-sticker-routes.mjs','sticker',20],
 ]){
   assert.ok(script.includes('new URL("./'+path+'", import.meta.url)'),path);
   assert.ok(!document.includes('src="./'+path+'"'),path);
   const source=await readFile(new URL(path,root),'utf8');
+  if(group==='history')assert.ok(script.includes('i.delete("/api/messages/:id", c=>{'),'offline deletion does not need the history module');
   const bindings=script.match(new RegExp('const '+group+'Bindings=\\{([^}]+)\\};'))?.[1]?.split(', ');
   assert.ok(bindings?.length,path);
   assert.deepEqual(bindings,[...new Set(bindings)].sort(),path);

@@ -443,6 +443,19 @@ console.log('cloud-save ok');
 }
 
 {
+  // Acknowledging the safety notice and advancing a tutorial are device-local actions.
+  // Restoring an older backup must neither auto-confirm nor clear a local decision.
+  const privateKeys = ['warmth.chatnotice.v1','warmth.local.chatsync.v2','warmth.local.first-chat'];
+  for (const seed of [{}, Object.fromEntries(privateKeys.map(k=>[k,'local']))]) {
+    const device = make(seed);
+    assert.deepEqual({...device.lsExport()},{});
+    device.lsApply({...Object.fromEntries(privateKeys.map(k=>[k,'foreign'])),'warmth.theme':'blue'});
+    assert.deepEqual(Object.fromEntries(device.store),{...seed,'warmth.theme':'blue'});
+    device.lsApply({});
+    assert.deepEqual(Object.fromEntries(device.store),seed);
+  }
+}
+{
   const keys = ['yw.localDraft."a".yw.tabDraft.abc','yw.localDraft."a".enabled',
     'warmth.os.resume.v1.a','warmth.os.desktop.v1.a','warmth.chat.look.character.c'];
   const d = make(Object.fromEntries(keys.map(k=>[k,'private'])));

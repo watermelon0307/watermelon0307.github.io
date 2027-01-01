@@ -652,7 +652,7 @@
     else reportStatus(disconnected());
   }
   function resumeStatus() {
-    if (!probeOnReturn || pageAway || leavingBoot || document.hidden || navigator.onLine === false) return;
+    if (!probeOnReturn || pageAway || leavingBoot || document.hidden || navigator.onLine === false || localLesson()) return;
     // This is the public GET only. Never replay a generation or a write.
     status();
   }
@@ -916,8 +916,12 @@
   }
   // Only the foreground account needs speculative health, provider and
   // membership checks. Manual actions keep their own deadlines and guards.
+  function localLesson() {
+    var page=window.WarmthOS?.current;
+    return page==='FirstChat' || page==='Onboarding';
+  }
   function foregroundAccount() {
-    if (!BASE || pageAway || leavingBoot || document.hidden || navigator.onLine === false || !ownsPage()) return false;
+    if (!BASE || pageAway || leavingBoot || document.hidden || navigator.onLine === false || localLesson() || !ownsPage()) return false;
     const owner = storedAuth();
     if (!owner.token) return false;
     const id = window.YowenID;
@@ -952,6 +956,17 @@
   }
   function scheduleSetup() { setupDue = true; return runChecks(); }
   if (BASE) {
+    // The offline guide never needs a provider, health probe or quota poll.
+    // Preserve already due work and resume it once, after the guide exits.
+    var lessonPaused=localLesson();
+    window.addEventListener('wos:front',function () {
+      var pause=localLesson();
+      if (pause===lessonPaused) return;
+      lessonPaused=pause;
+      if (pause) { pauseChecks(); return; }
+      resumeStatus();
+      runChecks();
+    });
     window.addEventListener('pagehide', pauseChecks);
     window.addEventListener('offline', pauseChecks);
     window.addEventListener('pageshow', runChecks);
