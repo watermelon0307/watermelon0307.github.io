@@ -1,6 +1,7 @@
 // 真實 Worker 與離線快取。用固定的合成筆跡驅動輸入法，不用系統辨識或外部服務。
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {waitForRead} from './wait-for-read.mjs';
 import {localBrowser, goOffline, disconnectOrigin} from './browser-fixture.mjs';
 import L from '../device-test/ime-lib.js';
 
@@ -11,9 +12,8 @@ const hooked=ime.replace(marker,
   '  IME.test={ensure,hwRecognize,hwKey,hwPick,hwUndo,hwClear,hwAuto,resetAll,hwBind}; return IME;');
 const requests=[],errors=[];
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{
-  // CacheStorage for the on-demand dictionary must survive the page
-  // being unloaded. Use a fresh, disposable profile for WebKit.
-  serviceWorkers:'allow', persistentWebKit:true,
+  // Run both an ephemeral tab and a fresh temporary browser profile.
+  serviceWorkers:'allow', persistentWebKit:process.env.IME_PROFILE==='1',
   serve(req,res,path){
     requests.push(path);
     if(path==='hand-fixture.html'){
@@ -133,7 +133,7 @@ try{
     stale:true,words:[expected[0][0],expected[1][0],expected[2][0],expected[4][1]],reset:true,last:expected[5]});
   console.log('✓ 連續改寫、復原、清除、停筆、空白、換行與選字只採用最新筆跡');
   const must=['/hand-fixture.html','/os/ime/ime.js','/os/ime/hw.js','/os/ime/hw-worker.js','/os/ime/data/hw.bin?v=1'];
-  await page.waitForFunction(async urls=>(await Promise.all(urls.map(u=>caches.match(u)))).every(Boolean),must,{timeout:12000});
+  await waitForRead(page,async urls=>(await Promise.all(urls.map(u=>caches.match(u)))).every(Boolean),must,{timeout:12000});
   // Chromium uses its offline flag. On WebKit shut the HTTP origin
   // down and prove a network-only request fails under the real worker.
   await goOffline({page,context,srv});

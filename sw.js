@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11082-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11083-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -789,7 +789,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68257,"31c8627913a22f7645f369f20e0cc4ae59db83ab17472de8a8b322773fefded2"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11082-recore";
+const STARTUP_VERSION = "2027-01-01-v11083-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -912,7 +912,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103583,"2b8d53178990ec5874bf711ec399f33d258aac0e17be4efdc9309f7f2fb2ec37"];
+const ENTRY_DOCUMENT = ["index.html",103583,"cc4594b024ac7bc67d9573edfc0b82daeddc33b167253eccd8a06a945f65a980"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1098,7 +1098,7 @@ const PATCH_FILES = [
   ["os/home-library.js",63854,"ce4ab4952b8f393abb1e34c4d63f2ff915c194cce9c9515872a6fbd46b751509"],
   ["os/home-sticky.js",30035,"5633223808fca6c8fbae1928acee512fc9b0ff1ee3588ee26e3196b4dedc21e1"],
   ["os/icons.js",81297,"ccf0c03d5eb14a9e9fd53966557ddedb959f679cc49952448cfce4daec200782"],
-  ["os/ime/ime.js",59779,"2ecee82f1a46367cf9fb295c4a22f746d1f3d8d5cd2cf1c1923af1487fd6c707"],
+  ["os/ime/ime.js",60757,"78028e72216d88425af54423c9991d7ff8815ea2916f84e9b2a05dda02d24ddc"],
   ["os/island-skins.js",19826,"e0e31ba9936737b86146ff520214a66097c3a89df8a638d913175719d0b764dd"],
   ["os/island.css",28836,"ba0ced076d3d2dc3923144d649702c46b9e2b10ffd97edb3ad3498c0f0734aff"],
   ["os/island.js",77740,"5e0ff8ac2f5cd4aa750d3c58614aa9a87ec14d8fcc0077f9251f798eb5c71fe9"],
@@ -2484,6 +2484,14 @@ self.addEventListener("fetch", (event) => {
   // 舊捷徑或離線快取不能重新啟動已下架的展演頁。私人分鏡和歷史檔案仍保留。
   if (/^os\/(?:Festival\.html(?:[?#]|$)|festival\/)/.test(url.href.slice(SCOPE.length))) {
     event.respondWith(Promise.resolve(new Response('此應用已移除', {status:410,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}})));
+    return;
+  }
+  // IME opens its own cache before fetching a missing public dictionary.
+  // Refresh the worker's list of cache names. Otherwise ephemeral WebKit
+  // can discard a page-created cache when the last client reloads.
+  // No dictionary bytes pass through this handler or enter the shell.
+  if (url.href.startsWith(SCOPE + "os/ime/data/") && url.pathname.endsWith(".bin")) {
+    event.waitUntil(caches.keys().catch(() => {}));
     return;
   }
   // Bluu. manages its own cache, including large dictionaries and optional 3D media.

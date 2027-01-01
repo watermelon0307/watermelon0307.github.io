@@ -28,7 +28,7 @@
     en: { id: 'en', name: 'English', space: 'English', key: 'EN', about: '英文、數字、符號' }
   };
   IME.ORDER = ['zhuyin', 'pinyin', 'hand', 'ja', 'ko', 'en'];
-  IME.DATA_VER = { zh: '1', 'zh-bi': '1', ja: '1', hw: '1' };   // 資料檔改了就加一（網址帶 ?v=，舊的那份會從快取刪掉）
+  IME.DATA_VER = { zh: '1', 'zh-bi': '1', ja: '1', hw: '1' };   // 資料檔改了就加一（網址帶 ?v=，快取保留上一版）
   /* App 的語言：存過的 → 瀏覽器的語言 → 繁體中文（和 os/i18n.js 同一套判斷）。
      只有一點不同：沒存過語言、瀏覽器又是英文時當成繁體中文——這個 App 的畫面本來就以繁體中文為主，
      手機設成英文的中文使用者很多；真的選了 English 介面（存過 en）才只給 English。 */
@@ -151,26 +151,53 @@
       doc.head.appendChild(el);
     }));
   };
+  // 驗過整份內容再替換快取。連線錯誤、下載中斷或錯送其他字庫，
+  // 都不能讓舊視窗失去離線用的資料。v 是檔案格式，與網址的詞庫修訂號分開。
+  function readDictionary(name, response) {
+    if (response.status !== 200) throw new Error('HTTP ' + response.status);
+    return response.arrayBuffer().then(function (ab) {
+      return IME.gunzip(new Uint8Array(ab));
+    }).then(function (raw) {
+      var data = IME.unpack(raw);
+      if (data.meta.kind !== name || data.meta.v !== 1) throw new Error('輸入法資料檔不符');
+      return data;
+    });
+  }
+  function saveDictionary(cache, url, copy, version) {
+    return cache.put(url, copy).then(function () { return cache.keys(); }).then(function (keys) {
+      // 保留上一版供回退。舊分頁晚完成下載時，不得清掉新版。
+      var base = url.split('?')[0] + '?v=';
+      var older = keys.filter(function (k) {
+        var v = k.url.slice(base.length);
+        return k.url.indexOf(base) === 0 && /^\d+$/.test(v) && Number(v) < Number(version);
+      }).sort(function (a, b) {
+        return Number(b.url.slice(base.length)) - Number(a.url.slice(base.length));
+      });
+      return Promise.all(older.slice(1).map(function (k) { return cache.delete(k); }));
+    });
+  }
   IME.fetchData = function (name) {
     if (datas[name]) return datas[name];
-    var url = IME.base + 'data/' + name + '.bin?v=' + (IME.DATA_VER[name] || '1');
+    var version = IME.DATA_VER[name] || '1', url = IME.base + 'data/' + name + '.bin?v=' + version;
     var open = function () { try { return root.caches && root.caches.open ? root.caches.open(IME.CACHE).catch(function () { return null; }) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } };
     var job = open().then(function (cache) {
-      var hit = cache ? cache.match(url).catch(function () { return null; }) : Promise.resolve(null), saved = Promise.resolve();
-      return hit.then(function (res) {
-        if (res) return res.arrayBuffer();
-        return root.fetch(url, { credentials: 'same-origin' }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          if (cache) {   // 存起來（離線也能用），順便把同一個檔案的舊版本刪掉
-            var copy = r.clone();
-            saved = cache.put(url, copy).then(function () { return cache.keys(); }).then(function (ks) { ks.forEach(function (k) { if (k.url !== url && k.url.split('?')[0] === url.split('?')[0]) cache.delete(k); }); }).catch(function () { /* 空間不夠：下次再下載 */ });
-          }
-          return r.arrayBuffer();
+      function download(repair) {
+        var options = {credentials:'same-origin'};
+        if (repair) options.cache = 'reload';
+        return root.fetch(url, options).then(function (res) {
+          var copy = cache && res.status === 200 ? res.clone() : null;
+          return readDictionary(name, res).then(function (data) {
+            if (copy) saveDictionary(cache, url, copy, version).catch(function () { /* 空間不夠仍可輸入 */ });
+            return data;
+          });
         });
-      }).then(function (ab) { return IME.gunzip(new Uint8Array(ab)); }).then(function (raw) { return IME.unpack(raw); }).catch(function (e) {
-        /* 拿到的那份打不開（下載到一半、被換成別的內容）：存起來的也刪掉，下次重新下載，不要一直卡在壞的那份 */
-        if (cache) saved.then(function () { return cache.delete(url); }).catch(function () { /* 略過 */ });
-        throw e;
+      }
+      if (!cache) return download(false);
+      return cache.match(url).catch(function () { return null; }).then(function (hit) {
+        if (!hit) return download(false);
+        // 同一個進行中的請求只修復一次，失敗交給原本的重試按鈕。
+        return Promise.resolve().then(function () { return readDictionary(name, hit); })
+          .catch(function () { return download(true); });
       });
     });
     datas[name] = job;
