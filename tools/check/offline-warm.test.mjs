@@ -232,6 +232,60 @@ for (const kind of ['verified','ordinary','expire','clock','new-release','change
   assert.equal(t.calls.length,kind==='verified'||kind==='page'?0:1,kind);
 }
 console.log('✓ only an exact public copy defers a normal reopen for ten minutes');
+// A real foreground conditional request can renew a stale copy in this
+// worker, without changing its body or inheriting a background warm-up.
+{
+  const start=Date.parse('2026-12-16T14:00:00Z');
+  const good='"public-v1"';
+  const policy={'Cache-Control':'max-age=600',Vary:'Accept-Encoding'};
+  const headers={...policy,Date:new Date(start).toUTCString(),ETag:good};
+  const invalid=[
+    ['absent tag',{ETag:''}],['unrelated tag',{ETag:'"new"'}],['weak tag',{ETag:'W/'+good}],
+    ['unknown variant',{Vary:'X-Profile'}],['cookie variant',{Vary:'Cookie'}],
+    ['no-store',{'Cache-Control':'max-age=600, no-store'}],['no-cache',{Pragma:'no-cache'}],
+    ['private',{'Cache-Control':'private, max-age=600'}],['short',{'Cache-Control':'max-age=10'}],
+    ['age too high',{Age:'600'}],['invalid age',{Age:'4.5'}],['clock skew',{Date:new Date(start+5000).toUTCString()}],
+    ['missing time',{Date:''}],['stale',{Date:new Date(start-600000).toUTCString()}]
+  ];
+  async function fixture(path='index.app.css',extra={},responseHeaders={},status=304){
+    const t=setup(),url=scope+path;
+    const running=t.boot([url]);
+    running.shell.set(url,t.file(url,{...policy,...extra}));
+    t.options.response=key=>t.tagged(key,null,status,{...headers,...responseHeaders});
+    await running.foreground(url);
+    assert.equal(t.calls.length,1);
+    return {t,url,running};
+  }
+  for(const [why,bad] of invalid){
+    const {t,url,running}=await fixture(undefined,{},bad);
+    await running.foreground(url);
+    assert.equal(t.calls.length,2,why);
+  }
+  for(const [kind,patch] of [
+    ['changed tag',{ETag:'"brand-new"'}],['body length',{'Content-Length':'12'}],
+    ['new owner variant',{Vary:'X-Profile'}],['mandatory',{'Cache-Control':'must-revalidate, max-age=600'}]
+  ]){
+    const {t,url,running}=await fixture();
+    running.shell.set(url,t.file(url,{...policy,...patch}));
+    await running.foreground(url);
+    assert.equal(t.calls.length,2,kind);
+  }
+  for(const kind of ['expired','valid','worker restarted','clock','newer','reload','no-cache','server error','not in shell','html']){
+    const path=kind==='not in shell'?'not-pinned.js':kind==='html'?'os/Home.dc.html':'index.app.css';
+    const {t,url,running}=await fixture(path,{}, {Age:'593'},kind==='server error'?503:304);
+    t.tick(kind==='expired'?7000:kind==='clock'?-1:6999);
+    if(kind==='newer')running.newer();
+    const worker=kind==='worker restarted'?t.boot([url]):running;
+    await worker.foreground(url,['no-cache','reload'].includes(kind)?kind:'default');
+    assert.equal(t.calls.length,kind==='valid'?1:2,kind);
+    if(kind==='valid'){
+      t.tick(1);
+      await worker.foreground(url);
+      assert.equal(t.calls.length,2,'reading the file must not extend the deadline');
+    }
+  }
+  console.log('✓ only a matching 304 on public static files renews in-memory freshness within the server lifetime');
+}
 // Every case starts with a new worker. Checks must apply only to the exact
 // public representation and time window that earned them.
 for(const mode of ['tag','date']){

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11079-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11080-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -789,7 +789,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68257,"31c8627913a22f7645f369f20e0cc4ae59db83ab17472de8a8b322773fefded2"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11079-recore";
+const STARTUP_VERSION = "2027-01-01-v11080-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -912,7 +912,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103583,"bbebd6965539bb87fd3bcfa8540c29a2ea51de9dc52d0c9e01ebf88b24c04dc5"];
+const ENTRY_DOCUMENT = ["index.html",103583,"25e87e060d6b5c6c901244d17fb1040b756a004641065cef5ce119649b650628"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -2258,12 +2258,51 @@ async function retryAsset(req,url,first) {
   finally { clearTimeout(timer);req.signal?.removeEventListener("abort",cancel); }
 }
 // 有存過先向伺服器核對，沒變或暫時連不上就用存的那份。
+// Cache Storage does not merge a 304's new Date/Age into the old 200.
+// Remember only successful foreground checks for this release's public
+// scripts, styles and database engine. No extra body copy or disk write.
+// The known paths bound the map. A worker restart discards the hints.
+const checkedAssets=new Map();
+const ordinaryAsset=req=>req.cache==="default" &&
+  !req.headers?.has("if-none-match") && !req.headers?.has("if-modified-since") &&
+  !req.headers?.has("cache-control") && !req.headers?.has("pragma");
+function publicCheck(url,res) {
+  return res?.type==="basic" && !res.redirected && res.url===url &&
+    !res.headers.has("Content-Range") && variesByEncoding(res) && patchPolicy(res);
+}
+function cacheIdentity(hit) {
+  return JSON.stringify(["ETag","Last-Modified","Date","Content-Length","Content-Type","Content-Encoding"]
+    .map(name=>hit.headers.get(name)));
+}
+function rememberCheck(url,hit,res,when) {
+  if (res.status!==304 || !hit || when!==newAt || updating() ||
+      VERSION!==STARTUP_VERSION || self.registration.waiting || self.registration.installing ||
+      !IN_SHELL.has(url) || !/\.(?:m?js|css|wasm)$/i.test(url) ||
+      !(PATCH_PINS.has(url) || STARTUP_COPIES.some(([path])=>url===SCOPE+path)) ||
+      !publicCheck(url,hit) || !publicCheck(url,res)) return;
+  const tag=cond(hit)["If-None-Match"];
+  if (!tag || tag.length>256 || tag.startsWith("W/") || tag!==res.headers.get("ETag")) return;
+  const age=res.headers.get("Age")??"0";
+  const now=Date.now(), elapsed=now-Date.parse(res.headers.get("Date")||"");
+  if (!/^\d+$/.test(age) || !(elapsed>=0 && elapsed<FRESH_MS)) return;
+  const left=FRESH_MS-Math.max(elapsed,Number(age)*1000);
+  if (left>0) checkedAssets.set(url,{at:now,until:now+left,identity:cacheIdentity(hit)});
+}
+function checkedAsset(url,hit) {
+  const info=checkedAssets.get(url);
+  if (!info) return false;
+  const now=Date.now();
+  if (now>=info.at && now<info.until && !self.registration.waiting && !self.registration.installing &&
+      publicCheck(url,hit) && cacheIdentity(hit)===info.identity) return true;
+  checkedAssets.delete(url);
+  return false;
+}
 async function viaNet(event, url, req, hit) {
   // A successful foreground fetch can prove that the origin is back
   // before the browser emits 'online' (e.g. the Wi-Fi stayed connected).
   // A still-fresh HTTP cache hit, a redirect or a late response started
   // before the failure must not end a newer outage's short grace period.
-  const down=linkDownAt, epoch=linkEpoch;
+  const down=linkDownAt, epoch=linkEpoch, when=newAt;
   const conditional=hit && (req.cache==="default" || req.cache==="no-cache");
   const pin=EXACT_PUBLIC.get(url);
   const guarded=!!pin && (pin[0]===LAKE_PATH || PROFILE_ENTRY.includes(pin[0]) || MEMORY_VIEW_FILES.includes(pin) || VN_FILES.includes(pin) || DC_RUNTIME_PINS.includes(pin));
@@ -2279,6 +2318,7 @@ async function viaNet(event, url, req, hit) {
         /(?:^|,)\s*(?:no-cache|no-store|max-age\s*=\s*0)\s*(?:,|$)/i.test(res.headers.get("Cache-Control")||""))) {
     onlineAgain();
   }
+  if (conditional && res.status===304 && ordinaryAsset(req)) rememberCheck(url,hit,res,when);
   if (hit && (res.status === 304 || res.status >= 500 || res.status===200 && !validBody(url,res))) return hit;
   if (!hit && (res.status===502 || res.status===503 || res.status===504)) {
     const recovered=await retryAsset(req,url,res);
@@ -2341,7 +2381,7 @@ async function page(event, req, url) {
       if (res.status === 304 || res.status >= 500) return asDoc(hit, 0, same);   // 沒變；或伺服器暫時出錯：用上次那份
       if (res.redirected || res.type !== "basic") return fetch(req);
       if (res.status===200 && !validBody(key,res)) return asDoc(hit,0,same);
-      if (res.status === 200) newAt = Date.now();   // 頁面有新版：接下來的 js／css 也都重問
+      if (res.status === 200) { newAt = Date.now(); checkedAssets.clear(); }   // 頁面有新版：接下來的 js／css 也都重問
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
       res = await fetch(req);
       if (res.type !== "basic") return res;   // 轉址之類：原樣交回
@@ -2373,8 +2413,10 @@ async function asset(event, req, url) {
     const other=await reopenFromShell(key) || await pairedAsset(key);
     if (other) return other;
   }
-  if (hit && (offline || useLocal(key,req) || req.cache==="default" && fresh(hit,FRESH_MS) && !updating() ||
-      await recentPatch(key,hit,req))) return hit;
+  const ordinary=ordinaryAsset(req);
+  if (!hit || !ordinary) checkedAssets.delete(key);
+  if (hit && (offline || useLocal(key,req) || ordinary && (
+      !updating() && (fresh(hit,FRESH_MS) || checkedAsset(key,hit)) || await recentPatch(key,hit,req)))) return hit;
   try {
     return await viaNet(event,key,req,hit);
   } catch (err) {
