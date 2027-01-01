@@ -234,6 +234,9 @@ export async function install(signal,progress,files=speechFiles,retest=false){
       const cache=await caches.open(cacheName);
       await cache.put(key("ready"),new Response(version,{headers:{"X-Voice-Pace":slow?"slow":"normal"}}));
       if(signal.aborted)throw closed();
+      // Announce the local cache once, without a model name, asset
+      // path, transcript, microphone state or any recording.
+      if(!retest)try{navigator.serviceWorker?.controller?.postMessage({type:"yw-local-pack"});}catch{}
       // Reuse the exact instance that validated the download.
       const slot=pool(files);
       if(slot.occupied||variant&&slow)w.terminate();

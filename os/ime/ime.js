@@ -309,10 +309,31 @@
       st.sk = sk;
       if (st.menu) { st.menu = false; paint(comp); }
       if (key.k === 'globe') {
-        var g = st.globe = { long: false };
+        if (st.globe || (e && (e.isPrimary === false || e.button > 0))) return;
+        var g = st.globe = { long: false, id: e && e.pointerId };
+        var done = function (event) {
+          if (event && event.pointerId != null && g.id != null && event.pointerId !== g.id) return;
+          root.removeEventListener('pointerup', done, true);
+          root.removeEventListener('pointercancel', done, true);
+          root.removeEventListener('blur', done);
+          root.removeEventListener('pagehide', done);
+          root.removeEventListener('wos:cover', done);
+          doc.removeEventListener('yw:owner-leaving', done);
+          clearTimeout(g.t);
+          if (st.globe !== g) return;
+          if (event && event.type === 'pointerup') return globeUp(comp);
+          // Losing the gesture is not a tap or a language change.
+          comp._kbDn = st.globe = null;
+          if (st.menu) { st.menu = false; paint(comp); }
+        };
+        g.cancel = done;
         g.t = setTimeout(function () { g.long = true; st.menu = true; st.more = false; tick(comp, 'fn'); paint(comp); }, 420);
-        var done = function () { root.removeEventListener('pointerup', done, true); root.removeEventListener('pointercancel', done, true); globeUp(comp); };
-        root.addEventListener('pointerup', done, true); root.addEventListener('pointercancel', done, true);
+        root.addEventListener('pointerup', done, true);
+        root.addEventListener('pointercancel', done, true);
+        root.addEventListener('blur', done);
+        root.addEventListener('pagehide', done);
+        root.addEventListener('wos:cover', done);
+        doc.addEventListener('yw:owner-leaving', done);
         st.swallow = true; try { o.kbDown.call(comp, key, gx, gy, sk, e); } finally { st.swallow = false; }
         return;
       }
@@ -387,6 +408,7 @@
   };
   var resetAll = function (comp) {
     var st = comp.__ime, k;
+    if (st.globe) st.globe.cancel();
     for (k in st.engines) { try { if (st.engines[k].reset) st.engines[k].reset(); } catch (e) { /* 略過 */ } }
     st.res = null; st.inline = ''; st.more = false; st.menu = false; hwClear(comp, false); st.hw.last = null; st.hw.pred = [];
   };
@@ -421,17 +443,39 @@
      下載不到、檔案壞了、跟詞庫對不上 → 什麼都不做，照舊只看詞頻；打字從頭到尾不等它。
      下載失敗（例如剛好離線）之後，下次鍵盤重畫時再試，隔 20 秒以上、最多 3 次；檔案本身不能用就不再試。 */
   IME.BI_RETRY_MS = 20000;
-  var bi = { job: null, fails: 0, next: 0, off: false };
+  var bi = { job: null, fails: 0, next: 0, off: false, wakeAfter: 0 };
+  // Reopening after a real reconnection should not require reloading
+  // the whole app. A network event only arms the next Chinese keyboard
+  // draw. It cannot fetch anything in a hidden window or bypass backoff
+  // repeatedly on flapping Wi-Fi.
+  function armBigram() {
+    if (!bi.fails || bi.job || !bi.next) return;
+    var now = Date.now();
+    bi.fails = Math.min(bi.fails, 2);
+    bi.off = false;
+    if (now >= bi.wakeAfter) {
+      bi.next = 0;
+      bi.wakeAfter = now + Math.max(20000, IME.BI_RETRY_MS);
+    } else bi.next = Math.max(bi.next, bi.wakeAfter);
+  }
   var whenIdle = function (fn) { try { if (root.requestIdleCallback) root.requestIdleCallback(fn, { timeout: 1500 }); else root.setTimeout(fn, 60); } catch (e) { /* 略過 */ } };
   var loadBigram = function (lex) {
     if (!lex || lex.bi || bi.job || bi.off || !lex.setBigram || Date.now() < bi.next) return;
     bi.job = IME.fetchData('zh-bi').then(function (d) {
       bi.job = null;
+      bi.fails = 0;
+      if (root.removeEventListener) root.removeEventListener('online', armBigram);
       if (!lex.setBigram(d)) { bi.off = true; return; }
       /* 「游標前是哪個詞」要用的索引在背景建：一次只做幾毫秒就讓出去，免得卡在使用者的按鍵上（建好之前先當作不知道前面是什麼） */
       var warm = function () { try { if (!lex.biWarm(8)) whenIdle(warm); } catch (e) { /* 建不起來：就一直當作不知道 */ } };
       warm();
-    }).catch(function () { bi.job = null; bi.fails++; bi.next = Date.now() + IME.BI_RETRY_MS; if (bi.fails >= 3) bi.off = true; });
+    }).catch(function () {
+      bi.job = null;
+      bi.fails++;
+      bi.next = Date.now() + IME.BI_RETRY_MS;
+      if (bi.fails >= 3) bi.off = true;
+      if (root.addEventListener) root.addEventListener('online', armBigram);
+    });
   };
   IME.bigramState = function () { var b = IME._lex && IME._lex.bi; return b ? (b.txt ? 'on' : 'warming') : bi.job ? 'loading' : bi.off ? 'off' : bi.fails ? 'retry' : 'none'; };   // 測試與除錯用
   /* 準備某個輸入法（第一次用到才下載） */
@@ -482,7 +526,8 @@
   var post = function (comp, v, app, opts) {
     var st = comp.__ime, ime = cfgOf(comp), want = ime.cur, m = eff(comp), M = IME.METHODS[m], multi = ime.on.length > 1, i;
     if (v.on && want !== 'en' && !st.err[want]) ensure(comp, want);   // 失敗過就不自己一直重試：等使用者按「重試」或重新選這個輸入法
-    if (v.on && IME._lex && !IME._lex.bi && !bi.job && !bi.off && bi.fails) loadBigram(IME._lex);   // 上下文詞組上次沒下載到：再試
+    if (v.on && bi.fails && !bi.off && !bi.job && !doc.hidden &&
+        (want === 'zhuyin' || want === 'pinyin' || want === 'hand')) loadBigram(IME._lex);
     syncOpts(comp);
     var eng = st.engines[m], res = st.res, hint = m === 'zhuyin' && eng && eng.spaceHint ? eng.spaceHint() : '';
     var padKeys = [], globe = null;
@@ -694,8 +739,9 @@
     var st = comp.__ime, hw = st.hw, scale = function () { var r = pad.getBoundingClientRect(); return { r: r, k: r.width ? pad.clientWidth / r.width : 1 }; };
     var pt = function (e) { var s = scale(); return [(e.clientX - s.r.left) * s.k, (e.clientY - s.r.top) * s.k]; };
     pad.addEventListener('pointerdown', function (e) {
-      if (eff(comp) !== 'hand') return;
+      if (eff(comp) !== 'hand' || hw.cur || e.button > 0) return;
       e.preventDefault(); e.stopPropagation();
+      if (hw.pending) hw.pending.commit = false;
       try { pad.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
       clearTimeout(hw.timer);
       if (hw.last) { hw.last = null; hw.pred = []; }   // 開始寫下一個字：上一個字定下來
@@ -714,7 +760,17 @@
       hwRecognize(comp);
       clearTimeout(hw.timer); hw.timer = setTimeout(function () { hwAuto(comp); }, cfgOf(comp).pause);
     };
-    pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+    // A system gesture or a second finger must never commit half a
+    // stroke. Keep the completed strokes ready for a deliberate choice.
+    function interrupt(e) {
+      if (!hw.cur || e.pointerId !== hw.pid) return;
+      clearTimeout(hw.timer);
+      hw.cur = hw.pid = null;
+      hwRedraw(comp);
+    }
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', interrupt);
+    pad.addEventListener('lostpointercapture', interrupt);
   };
   var hwCancel = function (hw) {
     hw.stamp = (hw.stamp || 0) + 1;

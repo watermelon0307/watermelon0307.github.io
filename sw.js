@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11084-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11085-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -780,7 +780,7 @@ const CALL_COPIES = [
   ["os/call-lid.wasm",129626,"30ac4d74d24775f8fe14c916bce2282f903a6d39e7616205a5269b7178b59007"],
   ["os/call-end.wasm",21042,"332fd53b05f03ca622c3aec66d4ffee1db73e0b2bc175802707cd2f286e22281"],
   ["os/call-text.wasm",153863,"03e689ea116aadc1b1d10a74c2cb05402a26a51738ee1f1b7b8938b15a13deff"],
-  ["os/call-pack.mjs",16451,"cc1e0d49fb1e4cfc8a47e6c17677d1d6bf80d1c58c77aff97269faf098a0de22"],
+  ["os/call-pack.mjs",16684,"e121c4d5a072f56d7c60302844f2533a67ccd22ec55b1b11de16a6491d22b0af"],
   ["os/call-pack-worker.mjs",16559,"0b4637951939cb76182b51ad83526fdd4e0b9923c933ee560e6d670c27810d39"],
   ["vendor/ort/ort.wasm.min.mjs",53725,"c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234"],
   ["vendor/ort/ort-wasm-simd-threaded.mjs",24738,"30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"],
@@ -789,7 +789,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68257,"31c8627913a22f7645f369f20e0cc4ae59db83ab17472de8a8b322773fefded2"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11084-recore";
+const STARTUP_VERSION = "2027-01-01-v11085-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -912,7 +912,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103583,"8cdd24f8ab052901f85164e9467b77a95fbf618acd4d1b1864ec36ec4dc728e7"];
+const ENTRY_DOCUMENT = ["index.html",103583,"84a43c7791d0d8923b0500655e6a239d9ed3d8228514eb88c33977e083435696"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1098,7 +1098,7 @@ const PATCH_FILES = [
   ["os/home-library.js",63854,"ce4ab4952b8f393abb1e34c4d63f2ff915c194cce9c9515872a6fbd46b751509"],
   ["os/home-sticky.js",30035,"5633223808fca6c8fbae1928acee512fc9b0ff1ee3588ee26e3196b4dedc21e1"],
   ["os/icons.js",81297,"ccf0c03d5eb14a9e9fd53966557ddedb959f679cc49952448cfce4daec200782"],
-  ["os/ime/ime.js",60757,"78028e72216d88425af54423c9991d7ff8815ea2916f84e9b2a05dda02d24ddc"],
+  ["os/ime/ime.js",63034,"7978727aeafe8eff466b07c88083ff55be7a19d3fb940550c0756f702fc979b8"],
   ["os/island-skins.js",19826,"e0e31ba9936737b86146ff520214a66097c3a89df8a638d913175719d0b764dd"],
   ["os/island.css",28836,"ba0ced076d3d2dc3923144d649702c46b9e2b10ffd97edb3ad3498c0f0734aff"],
   ["os/island.js",77740,"5e0ff8ac2f5cd4aa750d3c58614aa9a87ec14d8fcc0077f9251f798eb5c71fe9"],
@@ -1812,6 +1812,14 @@ async function prepareGuestFiles(files) {
 }
 self.addEventListener("message", (event) => {
   const d = event.data;
+  // A window or dedicated worker opened a new local-only cache. Keep
+  // the service worker's list of cache names current while it is alive.
+  // Otherwise ephemeral WebKit may drop those caches with the last tab.
+  // Never read, copy or create the entries, or request persistent storage.
+  if (d?.type === "yw-local-pack" && event.source?.type === "window" && event.source.url?.startsWith(SCOPE)) {
+    event.waitUntil(caches.keys().catch(() => {}));
+    return;
+  }
   if (d?.type === "yw-online" && event.source?.type === "window" && event.source.url?.startsWith(SCOPE)) {
     onlineAgain();
     return;
@@ -2475,7 +2483,8 @@ async function cover(event, req) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET" || req.cache === "no-store" || (req.headers && req.headers.has("range"))) return;   // 音樂、影片的分段下載不經過這裡
+  if (req.method !== "GET" || req.cache === "no-store" || req.headers?.has("range") ||
+      /(?:^|,)\s*no-store\s*(?:,|$)/i.test(req.headers?.get?.("Cache-Control") || "")) return;   // 音樂、影片的分段下載不經過這裡
   let url;
   try { url = new URL(req.url); } catch { return; }
   if (credentialed(req,url)) return;

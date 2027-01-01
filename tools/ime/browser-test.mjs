@@ -66,7 +66,7 @@ async function open(o) {
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   // 範本裡還沒填值的 {{…}} 會讓瀏覽器抱怨 SVG 屬性（各頁本來就有，和輸入法無關）、被擋掉的請求也會記一筆：這兩種不算
   p.on('console', (m) => { if (m.type() === 'error' && !/attribute [\w-]+: Expected .*\{\{|Failed to load resource|ERR_INTERNET_DISCONNECTED|ERR_FAILED|blocked by CORS policy/.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 240)); });
-  const ls = Object.assign({ 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) }, o.ls || {});
+  const ls = Object.assign({ 'warmth.intro.v3': '1', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1', 'warmth.create.auto': 'off', 'warmth.studio.hint.v1': '1', 'warmth.intro.seen': '1', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) }, o.ls || {});
   // 只在這個分頁第一次載入時放進去（重新整理不會把使用者後來改的設定蓋回去）
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   if (o.before) await o.before(ctx, p);
@@ -89,7 +89,10 @@ async function page(p, name) {
 }
 async function messages(p) {
   const fr = await page(p, 'Messages.dc.html');
-  await fr.getByRole('button', { name: /[顧顾][聞闻]舟/ }).first().click();
+  // New profiles have no demo friends. This built-in local conversation
+  // is present across locales and can hold the same unsent IME draft.
+  await fr.waitForFunction(() => window.WOS?.instance()?.state.data?.convs?.otp);
+  await fr.evaluate(() => WOS.instance().open('otp'));
   await sleep(900);
   await fr.evaluate(() => WarmthIME._comp.focusComposer());
   await fr.locator('#kbroot').waitFor({ timeout: 8000 });
@@ -112,7 +115,15 @@ const ready = (fr, id) => fr.waitForFunction((id) => { const st = WarmthIME._com
 const biState = (fr) => fr.evaluate(() => WarmthIME.bigramState());
 const wipe = (fr) => fr.evaluate(() => { const c = WarmthIME._comp; WarmthIME.select(c, c.state.kbc.ime.cur); c.kbPut('', 0); });   // 放棄組到一半的字、清空輸入框（不送出，所以也不會被「學習」記下來）
 const biOn = (fr) => fr.waitForFunction(() => WarmthIME.bigramState() === 'on', null, { timeout: 30000 });   // 上下文詞組（zh-bi.bin）在背景掛好了
-const longGlobe = async (fr) => { await tap(fr, 'globe', { delay: 650 }); await sleep(250); };
+const longGlobe = async (fr) => {
+  // Wait for the menu while the pointer is actually down. Under load,
+  // an automation-side click delay can finish before a frame runs.
+  const mouse = fr.page().mouse;
+  await keyLoc(fr,'globe').hover();
+  await mouse.down();
+  try { await fr.locator('#kbroot .kime-menu button').first().waitFor({ timeout: 5000 }); }
+  finally { await mouse.up(); }
+};
 const menuPick = async (fr, text) => { await fr.locator('#kbroot .kime-menu button', { hasText: text }).first().click(); await sleep(350); };
 async function use(fr, id) {   // 測試用：直接把六個輸入法都打開並切到 id
   await fr.evaluate((id) => { const c = WarmthIME._comp, ime = c.state.kbc.ime; c.kbCfg({ ime: Object.assign({}, ime, { on: ['zhuyin', 'pinyin', 'hand', 'ja', 'ko', 'en'], cur: id }) }); WarmthIME.select(c, id); }, id);
@@ -181,7 +192,17 @@ SUITES.messages = async () => {
   await shot(p, '03-handwriting-written', 0);
   await sleep(1100);
   eq(await draft(fr), '我想你，今天天氣很好你好嗎', '手寫：停筆一下自動送出第一候選');
-  await write(p, fr, '我', 12); await sleep(120); await tap(fr, 'hwundo'); await sleep(120); await tap(fr, 'hwclr'); await sleep(150);
+  // The preceding assertion exercises the normal auto-commit delay.
+  // Give the two distinct undo/clear gestures the longest supported
+  // pause so a busy browser cannot auto-commit before the first tap.
+  const pause = (await cfg(fr)).pause;
+  const setPause = ms => fr.evaluate(value => {
+    const c = WarmthIME._comp;
+    c.kbCfg({ ime: { ...c.state.kbc.ime, pause: value } });
+  }, ms);
+  await setPause(2000);
+  await write(p, fr, '我', 12); await tap(fr, 'hwundo'); await tap(fr, 'hwclr');
+  await setPause(pause); await sleep(150);
   eq([(await bar(fr)).cands.filter((x) => x === '我').length, await draft(fr)], [0, '我想你，今天天氣很好你好嗎'], '手寫：復原一筆、清除 → 板子清空，不送出任何字');
   await tap(fr, '。'); await sleep(100);
   eq((await draft(fr)).slice(-1), '。', '手寫：標點鍵');
@@ -370,7 +391,10 @@ SUITES.bigram = async () => {
     let mode = 'fail', hits = 0;
     const { ctx, p, errs } = await open({ before: (ctx) => ctx.route('**/ime/data/zh-bi.bin*', (r) => { hits++; return mode === 'fail' ? r.abort('failed') : r.continue(); }) });
     const fr = await messages(p);
-    await fr.evaluate(() => { WarmthIME.BI_RETRY_MS = 0; });
+    // Exercise one transient failure, not the separate three-failure
+    // circuit breaker. A zero delay used to burn all attempts on the
+    // first few keys, before the test actually restored the connection.
+    await fr.evaluate(() => { WarmthIME.BI_RETRY_MS = 60000; });
     await use(fr, 'pinyin');
     await fr.waitForFunction(() => WarmthIME.bigramState() !== 'none' && WarmthIME.bigramState() !== 'loading', null, { timeout: 15000 });
     eq(await biState(fr), 'retry', '下載失敗：記下來，之後再試');
@@ -379,10 +403,18 @@ SUITES.bigram = async () => {
     eq(b.cands[0], '他再睡覺', '沒有上下文詞組：拼音照樣能打（只看詞頻的結果）');
     ok(!b.msg, '候選列沒有錯誤訊息（這個檔是加分用的，沒有也不吵使用者）', b.msg);
     await wipe(fr);
-    ok(['retry', 'off', 'loading'].includes(await biState(fr)), '還連不上：繼續當作沒有');
+    eq(await biState(fr), 'retry', '重試冷卻中：繼續當作沒有');
+    eq(hits, 1, '冷卻期間不因按鍵連發請求');
     mode = 'ok';
     const before = hits;
-    await type(fr, [...'ni']); await tap(fr, 'space');   // 隨便按幾個鍵：鍵盤重畫時會再試一次
+    // Move the test frame's wall clock past the backoff without
+    // changing the delay on the request that is about to succeed.
+    await fr.evaluate(() => {
+      window.beforeBackoff = Date.now;
+      Date.now = () => window.beforeBackoff() + WarmthIME.BI_RETRY_MS + 1;
+    });
+    try { await type(fr, [...'ni']); await tap(fr, 'space'); }
+    finally { await fr.evaluate(() => { Date.now = window.beforeBackoff; delete window.beforeBackoff; }); }
     let on = true; try { await biOn(fr); } catch (e) { on = false; }
     ok(on && hits > before, '連得上之後自己重新下載、掛上去（不用使用者按什麼）', await biState(fr));
     await wipe(fr);

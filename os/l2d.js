@@ -255,7 +255,16 @@
     }
     function detect() {
       if (backend) return Promise.resolve(backend);
-      var tryCache = (root.caches && root.caches.open) ? root.caches.open(CACHE_NAME).then(function (c) { cacheP = Promise.resolve(c); return 'cache'; }) : Promise.reject();
+      // Reading the property itself can throw in a storage-restricted webview.
+      var tryCache = Promise.resolve().then(function () {
+        return root.caches.open(CACHE_NAME);
+      }).then(function (c) {
+        // Only once per store. The service worker need not know which
+        // profile or model was opened to notice the local CacheStorage.
+        if (!cacheP) try { root.navigator.serviceWorker?.controller?.postMessage({type:'yw-local-pack'}); } catch (_) {}
+        cacheP = Promise.resolve(c);
+        return 'cache';
+      });
       return tryCache.catch(function () {
         if (!root.indexedDB) throw 0;
         return openDB().then(function () { return 'idb'; });
@@ -347,8 +356,16 @@
   var PROFILE_LIMIT = 16, PROFILE_TTL = 15 * 60 * 1000;
   function cancelled() { return new DOMException('已停止載入模型', 'AbortError'); }
   function ensureActive(signal) { if (signal && signal.aborted) throw cancelled(); }
+  // The bounded stage store owns these responses. Do not leave another
+  // copy in the app shell after clearing a stage. Some browser/worker
+  // combinations report only the header, even for a no-store request.
+  function stageFetch(url, signal) {
+    var init = { cache: 'no-store', signal: signal };
+    if (new URL(url, SITE).origin === root.location.origin) init.headers = { 'Cache-Control': 'no-store' };
+    return fetch(url, init);
+  }
   function readProfile(st, signal) {
-    return fetch(st.profile, { cache: 'no-cache', signal: signal }).then(function (r) {
+    return stageFetch(st.profile, signal).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.text();
     }).then(function (txt) {
@@ -437,7 +454,7 @@
     return Store.get(url).then(function (hit) {
       ensureActive(signal);
       if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true };
-      return (hit ? Store.del([url]) : Promise.resolve()).then(function () { return fetch(url, signal ? { signal: signal } : undefined); }).then(function (res) {
+      return (hit ? Store.del([url]) : Promise.resolve()).then(function () { return stageFetch(url, signal); }).then(function (res) {
         if (!res.ok) throw L2DError('missing', 'HTTP ' + res.status + ' ' + url.replace(/\?.*$/, '').split('/').pop());
         var type = res.headers.get('content-type') || '';
         if (!res.body || !res.body.getReader) return res.blob().then(function (b) { onChunk(b.size); return b; });

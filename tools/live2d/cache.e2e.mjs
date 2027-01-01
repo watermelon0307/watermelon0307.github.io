@@ -8,11 +8,12 @@ const errors=[],summary={};
 try {
   page.on('pageerror',err=>errors.push(err.message));
   await page.route(base+'/__cache.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><main></main>'}));
-  for(const backend of ['cache','idb','none']){
+  for(const backend of ['cache','idb','denied','none']){
     await page.goto(base+'/__cache.html');
     await page.evaluate(kind=>{
       localStorage.removeItem('warmth.l2d.cache');
-      if(kind!=='cache') Object.defineProperty(window,'caches',{value:undefined});
+      if(kind==='denied')Object.defineProperty(window,'caches',{get(){throw new DOMException('blocked','SecurityError');}});
+      else if(kind!=='cache') Object.defineProperty(window,'caches',{value:undefined});
       if(kind==='none') Object.defineProperty(window,'indexedDB',{value:undefined});
       window.network={reads:0,online:true};
       window.fetch=async url=>{
@@ -43,7 +44,7 @@ try {
       return {backend:first.backend,files:[first.files,remaining.files,last.files],reads,isolated:accessed[0]!==accessed[2],
         offline,cleared,maxFiles:first.maxFiles,maxBytes:first.maxBytes};
     });
-    assert.deepEqual(stats,{backend,files:backend==='none'?[0,0,0]:[2,1,0],reads:2,isolated:true,
+    assert.deepEqual(stats,{backend:backend==='denied'?'idb':backend,files:backend==='none'?[0,0,0]:[2,1,0],reads:2,isolated:true,
       offline:backend!=='none',cleared:false,maxFiles:1024,maxBytes:128*1024*1024});
     summary[backend]=stats;
     if(backend==='idb'){
