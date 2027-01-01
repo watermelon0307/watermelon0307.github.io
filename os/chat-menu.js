@@ -286,6 +286,7 @@
       return roomReads.signal;
     }
     function invalidateRoom() {
+      cancelMemoryHint();
       roomTurn++;
       if (roomReads) {
         var old = roomReads;
@@ -1764,22 +1765,46 @@
     root.addEventListener('pointerup', swEnd, true);
     root.addEventListener('pointercancel', swEnd, true);
     root.addEventListener('lostpointercapture', swEnd, true);
-    // 第一次進聊天室：提示一下可以右滑
-    var memHinted = false, hintTimer;
-    try { memHinted = localStorage.getItem('warmth.mem.hint') === '1'; } catch (e) { /* 略過 */ }
+    // Require one uninterrupted foreground visit. A hidden hint must not
+    // consume the first-use flag, even if the same room is restored later.
+    var memHinted = false, hintTimer, stopHint;
+    function sawHint() {
+      try { if (localStorage.getItem('warmth.mem.hint') === '1') memHinted = true; } catch (e) { /* session only */ }
+      return memHinted;
+    }
+    function cancelMemoryHint() {
+      var stop = stopHint;
+      stopHint = null;
+      stop?.();
+      clearTimeout(hintTimer);
+      hintTimer = null;
+    }
+    function offerMemoryHint() {
+      if (memHinted || stopHint || inst.state.view !== 'chat' || sawHint() || !W.onVisibility) return;
+      var visit = roomTurn;
+      stopHint = W.onVisibility(function (visible) {
+        clearTimeout(hintTimer);
+        hintTimer = null;
+        if (!visible) return;
+        var timer = hintTimer = setTimeout(function () {
+          if (timer !== hintTimer || visit !== roomTurn) return;
+          cancelMemoryHint();
+          var s = inst.state;
+          if (document.hidden || hintCovered(s) || s.call || s.toast?.on || W.isCurrentProfile?.() === false ||
+              window.WarmthMotion?.gestures() === false || sawHint()) return;
+          flash(memoryHint);
+          memHinted = true;
+          try { localStorage.setItem('warmth.mem.hint', '1'); } catch (e) { /* session only */ }
+        }, 1600);
+      });
+    }
     var prevOpen = inst.openChat;
     inst.openChat = function () {
       var r = prevOpen.apply(this, arguments);
-      if (!memHinted) {
-        clearTimeout(hintTimer);
-        hintTimer = setTimeout(function () {
-          if (hintCovered(inst.state) || inst.state.toast?.on || W.isCurrentProfile?.() === false) return;
-          memHinted = true;
-          try { localStorage.setItem('warmth.mem.hint', '1'); } catch (e) { /* 略過 */ }
-          flash(memoryHint);
-        }, 1600);
-      }
+      offerMemoryHint();
       return r;
     };
+    // The menu is loaded on demand, often after the first chat has opened.
+    offerMemoryHint();
   });
 })();
