@@ -176,6 +176,19 @@ try {
       r.resolved=probes===2&&p.model.length===count+1&&p.model.at(-1).text==='我想買一盒。是藍色的。';
       delete YWSTT.voice;
       C.interrupt();
+      // The same pause can yield one transcript or two. At 334 ms
+      // from the edge the second onset is still below the VAD threshold.
+      const paired=p.model.length;
+      p.talk();p.listen();
+      p.finish('今天除了画画。',{endAt:Date.now()-334,voicedMs:1500,localModel:true,language:'zh'});
+      await wait(125);
+      if (p.model.length!==paired) throw Error("Sent a standalone first clause before the next onset");
+      p.talk();p.listen();
+      p.finish('还想去看展览。',{endAt:Date.now()-352,voicedMs:1560,localModel:true,language:'zh'});
+      await p.until(()=>p.live);
+      if(p.model.length!==paired+1||p.model.at(-1).text!=='今天除了画画。还想去看展览。')
+        throw Error("A paired utterance should be sent exactly once with both clauses");
+      C.interrupt();
       // A provisional pause is reversible. A partial alone may not latch
       // silent mode or erase a spoken phrase. A final stop still wins.
       const partialStart=p.model.length;

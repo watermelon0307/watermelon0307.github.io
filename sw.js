@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11115-voice";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11116-voice";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -773,7 +773,7 @@ const CALL_COPIES = [
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",25623,"18f0b7be17a1b4a93eb558ecaea5acd93b3f07788e0c04581ce8a821bdaf8de9"],
   ["os/call-rhythm.js",20945,"db93c8dbad12da111cacb501fd1c45d14699f0f0977eebe78f537209905b40a6"],
-  ["os/call-sense.js",56965,"5ff2a12787a62c91ff28e43b08802929b68b8c581435aa30f75cb4445fbac2c4"],
+  ["os/call-sense.js",57736,"9443ef18db3ae04964ebbfbc73e6b2899eff583a18cfd08d9b19e8e6015908fa"],
   ["os/call-language.js",49774,"b1913a59f5f35f1f5d85efc086b15a138f12d11bafaf42773e207f0fdfc50bc0"],
   ["os/call-stream.js",17334,"a2ecc65c6ff2ba8486a2327043c289197cfb8bc72a44727dc54a0bdb8b27e93d"],
   ["os/call-capture.js",6207,"af610160fd745eb584fe122c50a1adabf5d2e1b8bb35169767b489a66525aad5"],
@@ -793,7 +793,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",67766,"0f9361693b40db4075ec3c4292b26fa2cbb6d80bcc635d263bfc08b3f925fa34"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11115-voice";
+const STARTUP_VERSION = "2027-01-01-v11116-voice";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -916,7 +916,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103582,"b4cf997735ed7758735c4c5c91bb3ca0e0529f2dba117fbecacb2de48539fe10"];
+const ENTRY_DOCUMENT = ["index.html",103582,"f87dbda7c6b895c184f75074ed4d820bb9dc894e754d35f029a6867db2015204"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;

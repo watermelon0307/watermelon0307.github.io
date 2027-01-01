@@ -419,6 +419,49 @@ for(const text of ["我們先去吃午餐。","我先做報告。","這週末我
 for(const text of ["我先去吃飯了。","我們先去吃午餐，再去逛書店。","今天我打算去看電影，你呢？","這週末我想去海邊啊！"]){
   assert.equal(voice.decide(text,local,{quiet:420}).wait,0,text);
 }
+// Fast device recognition can finish between a lead-in and the next
+// onset. ASR very often places a period at that acoustic boundary.
+assert.equal(voice.decide("今天除了學日語，",local).action,"hold");
+for (const text of ["今天除了画画。","我除了看電影之外。","除了咖啡以外。","今天除了學日語。",
+                    "我 們 這 週 除 了 上 課。","她不但會彈琴。","他不仅会画画。","雖然外面在下雨。","這次雖然很忙。"]){
+  for(const mode of ["flash","natural","studio"]){
+    const ctx={quiet:334,mode};
+    const plan=voice.decide(text,{...local,voicedMs:1500},ctx);
+    assert.equal(plan.action,"reply",text);
+    assert.ok(plan.wait>=300 && plan.wait<=580,text+" got "+plan.wait);
+    assert.equal(voice.decide(text,local,{quiet:1200,mode}).wait,0,text);
+    assert.equal(voice.decide(text,{...local,semanticEnd:true},{quiet:450,mode}).wait,0,text);
+    assert.equal(voice.decide(text,local,{quiet:460,mode},{...voice.defaults,patience:false}).wait,0,text);
+  }
+  assert.equal(voice.decide(text,local,{paused:true}).kind,"held",text);
+}
+for(const text of ["今天除了畫畫，還想去看展覽。","今天除了画画还想去看展览。","除了畫畫我也會游泳。",
+                   "除了我大家都到了。","除了她沒別人了。","除了日文以外有其他選項嗎？","除了畫畫呢？",
+                   "我刪除了照片。","他解除了封鎖。","我排除了這個可能。","我不但會唱而且會跳。",
+                   "雖然下雨但是我會去。","雖然很累我還是想試。","雖然我晚到了，可是沒遲到。","他說除了故事還要圖。"]){
+  assert.equal(voice.decide(text,local,{quiet:390}).wait,0,text);
+}
+{
+  function follow(start,end,prosody={pitch:-.56,energy:-.4},gap=320) {
+    const s=new voice.Session({},{simulate:true});
+    const frame=(text,startAt,extra={})=>s.plan(text,{...local,startAt,endAt:startAt+1500,voicedMs:1500,...extra},{quiet:345});
+    frame(start,1000);
+    return frame(end,2500+gap,{prosody}).wait;
+  }
+  // A known closing clause should not inherit the full wait for a list.
+  for(const [a,b] of [["今天除了畫畫。","還想去看展覽。"],["除了寫作業。","我也想去散步。"],
+                      ["他不但會彈琴。","而且還會畫畫。"],["雖然下雨。","但我還是想出門。"]]){
+    const w=follow(a,b);
+    assert.ok(w>=170&&w<=260,a+b+" got "+w);
+    assert.ok(follow(a,b,undefined,625)>w+120,b);
+    assert.ok(follow(a,b,{pitch:.55,energy:.35})>w+240,b);
+  }
+  for(const [a,b] of [["第一件事。","還想去看展覽。"],["除了我。","還有你的朋友。"],
+                      ["除了音樂。","但是我想去散步。"],["雖然在下雨。","還想去看展覽。"],
+                      ["除了我。","天氣看起來不錯。"]]){
+    assert.ok(follow(a,b)>475,a+b);
+  }
+}
 console.log("✓ Pauses, direct handoffs, asides and edits across a break");
 
 {

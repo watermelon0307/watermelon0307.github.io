@@ -429,6 +429,9 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     await page.evaluate(k=>localStorage.setItem(k,'{壞掉'),KEY);
     await page.goto(env.base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await ready(page);
+    // The shell can be ready before the deferred, lock-serialized write.
+    // Check the original backup as soon as the primary entry changes.
+    await page.waitForFunction(k=>localStorage.getItem(k)!=='{壞掉',KEY,{timeout:5000});
     assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.bak'),KEY),'{壞掉');
     assert.deepEqual((await stored(page)).list,[]);
     await say(page,'nc_m9','nc_cv_sun','nc_sun','只屬於第一個帳號');
