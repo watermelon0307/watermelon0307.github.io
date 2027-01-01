@@ -113,9 +113,9 @@ console.log(JSON.stringify({original:bytes(full),compact:bytes(trimmed),messages
   const hints=app.indexOf("function ywCallRules(");
   const end=app.indexOf("function ywCallClean(",hints);
   assert.ok(hints>0&&end>hints);
-  let mode="auto",safety=false;
+  let mode="auto",safety=false,delivery;
   Object.assign(scope,{ywCrOn:()=>safety,ywCrCall:()=>"safety",ywSnapMay:()=>false,
-    YWCall:{policy:()=>({mode,locale:"zh-TW",prompt:""})}});
+    YWCall:{policy:()=>({mode,locale:"zh-TW",prompt:"",delivery})}});
   const rules=runInNewContext(app.slice(hints,end)+"\nywCallRules",scope);
   const transcript=[role("我懂，星期二？"),user("沒錯。"),role("我懂，要去動物園嗎？")];
   const build=t=>rules({now:()=>new Date()},{id:"role",data:{}},{night:false},{id:"call",transcript},t);
@@ -125,6 +125,8 @@ console.log(JSON.stringify({original:bytes(full),compact:bytes(trimmed),messages
   assert.doesNotMatch(build(""),/連著問/);
   assert.match(build("慢一點。"),/放慢一點/);
   assert.doesNotMatch(build("「慢一點」怎麼說？"),/放慢一點/);
+  delivery=scope.YWTurn.voiceRequest("接下來慢一點。");
+  assert.match(build("去看雨。"),/放慢一點/);
   mode="interpret";
   assert.doesNotMatch(build("慢一點。"),/放慢一點|相同開場|連著問/);
   mode="auto";safety=true;

@@ -175,20 +175,21 @@
       "只說角色自己的回應，直接回答問題或說個具體想法。不要覆述對方的話。像朋友聊天，句子有長有短，重點說慢些，句尾自然收住。省略客服套話、條列和例行追問。沒聽清只問關鍵處，不編造經歷、畫面或對方的情緒。";
   }
   // Explicit mood wins.
-  function delivery(text,prev,{p,act},marked=false) {
+  function delivery(text,prev,{p,act,call},marked=false) {
     const end=ending(text), first=!prev;
     const linked=!first&&["link","run"].includes(ending(prev));
     const precise=/\d(?:\s*[:.,/-]\d|\d{2})/.test(text);
     const scale=p.emotion/100*(marked?.35:1);
     const style=({light:2,playful:2,soft:-2,calm:-2})[p.style]||0;
-    const pace=act==="slower"?-.10:act==="faster"?.07:0;
+    const speed=call?.pace||act;
+    const pace=speed==="slower"?-.10:speed==="faster"?.07:0;
     const step=precise?-6:end==="trail"?-7:end==="bright"?4:end==="ask"?-2:
       end==="link"?3:linked?-2:first&&text.length<10?2:text.length>20?-1:0;
     // Wh-questions often fall.
     const wh=end==="ask"&&/(?:哪[裡里個个邊边兒儿]|什[麼么]|為何|怎[麼么樣样]|幾點|几[点點]|多少|誰|谁|どこ|どうして|なぜ|いつ|어디|왜|누구|^(?:what|where|why|how|who|when|which)\b)/iu.test(text)&&!/[嗎吗]/.test(text);
     const pitch=end==="ask"?(wh?-1:4):end==="bright"?4:end==="trail"?-3:end==="link"?2:
       end==="fall"?(first?-1:-3):0;
-    const expressive=!marked&&!precise&&scale>0, casual=expressive&&act==="casual";
+    const expressive=!marked&&!precise&&scale>0, casual=expressive&&(act==="casual"||call?.casual&&(!act||act==="answer"));
     const tone=casual?(first?.6:-.8):first&&expressive?(act==="cheer"?1:act==="share"?-1:0):0;
     const rate=Math.round(100+100*pace+scale*(step+style+3*tone))/100;
     const lift=1+(pitch+tone*scale)*p.pitch/10000*(marked?.45:1);
@@ -199,10 +200,11 @@
     const focus=casual?"relaxed, vary the stress. ":tone<0?"gentle, give it space. ":tone>0?"bright, understated. ":"stress the new detail. ";
     return {rate,lift,guide:scale&&!marked?"Conversational, "+focus+cue:""};
   }
-  function profile(id,text,task) {
+  function profile(id,text,task,preference) {
     const p=dna(id), m=resolve(mode(),text);
     const act=["interpret","travel","pronunciation","beginner","immersion"].includes(task)?"":scene(text);
-    return {p,m,act,settings:modes[m],prompt:rules(p,m)+(cues[act]||"")};
+    const call=window.YWTurn?.direction?.(task,preference,act,cues);
+    return {p,m,act,call,settings:modes[m],prompt:rules(p,m)+(cues[act]||"")+(call?.prompt||"")};
   }
   // Completed turns from this call only.
   const topics=[

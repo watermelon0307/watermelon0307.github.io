@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-01-v11143-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-01-v11144-voice";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -779,8 +779,8 @@ const CALL_COPIES = [
   ["os/call-review.mjs",11269,"7f3225e7db9e1e907e253a05fb934d7108e33e4a49f10c1b20b651dd422ff16b"],
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",25623,"18f0b7be17a1b4a93eb558ecaea5acd93b3f07788e0c04581ce8a821bdaf8de9"],
-  ["os/call-rhythm.js",20945,"db93c8dbad12da111cacb501fd1c45d14699f0f0977eebe78f537209905b40a6"],
-  ["os/call-sense.js",57736,"9443ef18db3ae04964ebbfbc73e6b2899eff583a18cfd08d9b19e8e6015908fa"],
+  ["os/call-rhythm.js",21131,"37b26c658b7de14ceec2af1899070eaf1f3a70295c5d48e79ce3339ba3ed1cd3"],
+  ["os/call-sense.js",58146,"3dac6f6394eb48ad3126798fd570b5b358aa4bf545bc6cca046dac356e015129"],
   ["os/call-language.js",49774,"b1913a59f5f35f1f5d85efc086b15a138f12d11bafaf42773e207f0fdfc50bc0"],
   ["os/call-stream.js",17334,"a2ecc65c6ff2ba8486a2327043c289197cfb8bc72a44727dc54a0bdb8b27e93d"],
   ["os/call-capture.js",6207,"af610160fd745eb584fe122c50a1adabf5d2e1b8bb35169767b489a66525aad5"],
@@ -798,9 +798,9 @@ const CALL_COPIES = [
   ["os/call-screen.mjs",7584,"c78c895c94a42a98cef286278dc09459ce7f2faeaf992f9092783d1199acdbfc"],
   ["os/call-notes.mjs",7848,"3ea3f64563d69b693f7076405ddb93cd01fc0b4b55c5c6b1aee0ba13d717d637"],
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
-  ["os/call-webrtc.js",67766,"0f9361693b40db4075ec3c4292b26fa2cbb6d80bcc635d263bfc08b3f925fa34"]
+  ["os/call-webrtc.js",67357,"72def29264ac9f81b7d833e7fd34ecec694aacb3d2533534aceed799edbb5338"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-01-v11143-recore";
+const STARTUP_VERSION = "2027-01-01-v11144-voice";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -819,8 +819,8 @@ const STARTUP_COPIES = [
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
   ["yw-call-monitor.css",35213,"5e0af636a3fdd5dda9dbcb27c57dff9378a5643adb670765278e1b00c70bc512"],
-  ["yw-call-monitor.js",161287,"f76c2655fd6f7278f6ace91c7ec332c870a73c231d2888d264fa508df00181b9"],
-  ["yw-call-turn.js",25740,"27594bc29c9ffc47191e7795ecb147f7f21b802f099936b02224a10c3ad583b5"],
+  ["yw-call-monitor.js",161494,"dcd6e57039de0615895fdf5f09319e11c57f8f75ac565b008de24b5cf74cd7b4"],
+  ["yw-call-turn.js",32929,"f7e12e11abfa03f98aab779941c5c63acec5383336c8ba7c929ce27a2b158e41"],
   ["yw-say.js",33676,"c045b838bee8ed2e59354658e1f8b52bf516799c298199f2aaac1b82c5db568c"],
   ["yw-call-extras.css",8268,"fab65f5448c6a82fd39adec0fc5cdfa64c3f6129c70ad200f8bd60ac81ab0942"],
   ["yw-call-extras.js",29323,"41c3886e00d0a8cbb7fa46e25455d89571e09543f80ac0aab774cb587f63bce5"],
@@ -923,7 +923,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103864,"e4cd31f66e9f808e6878074bb14017e4db44382b97706251b5a5aebb02977922"];
+const ENTRY_DOCUMENT = ["index.html",103863,"9980434ff3df05975bc3ea22d3df2600f8929cab029587e1eb76c65ea8b3163e"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1004,7 +1004,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3217923,"789b3b6f704431a7406ac9ee252d5f00f4839685de6ea5d5e1948ff6f85cd5b0"],
+  ["index.app.js",3217946,"0b880b98cbc93eb850b3c83103ecdd7f86a33369c88d2d077dfa4151970fe656"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",416269,"b68ed898e4ffa59aa8d95fbaf3f37956657b37f8af8b2518af4cfeab6e883111"],
   ["os/Main.dc.html",484163,"dc67f1e7ffe0cf002ebfafef16fbccfd141f9d752ea7d1bf792e88771cf19484"],

@@ -303,6 +303,30 @@ try {
     assert.deepEqual(edges.map(x=>x.early),["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","","","","Have a nice day.”","It is 1.25 metres.","Visit example.org today.","可以啊，","","",""]);
     assert.deepEqual(edges.slice(4,7).map(x=>x.full),["Hello Dr.","It is 1.","See https://test."]);
     for(const edge of edges)if(edge.early)assert.equal(edge.full,edge.early);
+    // Once the second sentence is complete it can enter TTS before
+    // another SSE event. A tentative number, address or quote cannot.
+    const later=await page.evaluate(async()=>{
+      const first="我查到了。";
+      const run=async (head,tail)=>{
+        const out=[],s=YWCall.splitter(x=>out.push(x));
+        s.feed(first+head);
+        await new Promise(r=>setTimeout(r,230));
+        const early=out.slice();
+        s.feed(tail);s.end();
+        return [early,out];
+      };
+      const a=await run("散步吧！","你覺得呢？");
+      const b=await run("Let's go."," Sure!");
+      const c=await run("時間是 11:","35。");
+      const d=await run("金額是 1.","25 元。");
+      const e=await run("Try Dr."," Finch.");
+      const f=await run("See https://example.","org now.");
+      const g=await run("明日、","一緒に帰ろう。");
+      const h=await run("Bonjour !","");
+      return [a,b,c,d,e,f,g,h].map(([early,all])=>[early.length,all.slice(1).join("")]);
+    });
+    assert.deepEqual(later,[[2,"散步吧！你覺得呢？"],[2,"Let's go.Sure!"],[1,"時間是 11:35。"],
+      [1,"金額是 1.25 元。"],[1,"Try Dr. Finch."],[1,"See https://example.org now."],[1,"明日、一緒に帰ろう。"],[2,"Bonjour !"]]);
     const text=await page.evaluate(async()=>{
       const C=YWCall;
       const cases=["Vraiment? Ça marche!","안녕하세요! 괜찮으세요?","聽到了嗎？聽到了。","الطقس جميل؟ نعم!"];
@@ -390,6 +414,30 @@ try {
     const [gentle,plain,cheer,slow]=context;
     assert.ok(cheer.rate>plain.rate&&plain.rate>gentle.rate&&gentle.rate>slow.rate,JSON.stringify(context));
     assert.ok(cheer.pitch>plain.pitch&&plain.pitch>gentle.pitch,JSON.stringify(context));
+    // A spoken direction may last until hangup, or just for one answer.
+    const carried=await page.evaluate(async()=>{
+      const C=YWCall,d="今天發生什麼事？",rates=[];
+      p.respond=()=>new Response('data: '+JSON.stringify({d})+'\n\ndata: {"done":1}\n\n',
+        {headers:{"content-type":"text/event-stream"}});
+      try {
+        for(const batch of [["接下來都講慢一點。","我今天搭車。","講快一點。","我今天搭車。",
+            "恢復原本的說話方式。","我今天搭車。","這通都慢一點。"],["我今天搭車。"]]){
+          C.toggleMic(p.x);
+          for(const text of batch){
+            p.live=null;p.say(text);
+            await p.until(()=>p.live);
+            rates.push(p.live.rate);
+            p.live.onend();
+            await p.until(()=>C.state.phase==="idle");
+          }
+          C.stop();
+        }
+      }finally{C.stop();p.respond=null;}
+      return rates;
+    });
+    assert.deepEqual(carried.slice(0,2),[slow.rate,slow.rate]);
+    assert.ok(carried[2]>plain.rate);
+    assert.deepEqual(carried.slice(3),[slow.rate,plain.rate,plain.rate,slow.rate,plain.rate]);
     // Only split an unpunctuated breath after a real connector lands.
     const bridged=await page.evaluate(()=>{
       const parts=(...fragments)=>{

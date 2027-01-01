@@ -495,3 +495,96 @@ console.log("✓ Pauses, direct handoffs, asides and edits across a break");
   }
 }
 console.log("✓ Check a damaged handoff only on the same live turn with independent local confirmation");
+
+runInNewContext(readFileSync(new URL("../../yw-call-turn.js",import.meta.url),"utf8"),c);
+// Shorten only the list part of the grace after a local topic + predicate.
+{
+  function closing(head,tail,ending={},gap=380){
+    const session=new voice.Session({},{simulate:true});
+    const piece=(text,startAt,config={})=>session.plan(text,{...local,startAt,endAt:startAt+1300,voicedMs:1300,
+      prosody:{pitch:-.45,energy:-.45},...config},{quiet:360});
+    piece(head,1000);
+    return piece(tail,2300+gap,ending);
+  }
+  for(const [a,b] of [
+    ["明日の予定は？","旅行です。"],["駅についた時。","みんなが待っていた。"],
+    ["제가 좋아하는 색은.","보라색이에요."],["昨天吃完飯之後。","我們就去散步了。"],
+    ["我最近有點。","不太習慣這個天氣。"]
+  ]){
+    assert.equal(closing(a,b).wait,200,a+b);
+    assert.ok(closing(a,b,{},635).wait>=420,a+b);
+    assert.ok(closing(a,b,{prosody:{pitch:.58,energy:.5}}).wait>530,a+b);
+  }
+  for(const [a,b] of [
+    ["明日の予定は？","東京と大阪。"],["こんばんは。","大丈夫です。"],
+    ["제가 좋아하는 영화는.","가족과 함께."],["昨天吃完飯之後。","花園的下午茶。"],
+    ["我最近有點。","不知道要怎麼。"],["第一件事情。","我們都走回家了。"]
+  ])assert.ok(closing(a,b).wait>480,a+b);
+}
+// Local ASR often inserts a period between a topic and its predicate.
+{
+  const thought=(text,info={},ctx={},prefs={})=>voice.decide(text,{
+    localModel:true,voicedMs:2140,prosody:{pitch:-.4,energy:-.35},...info
+  },{quiet:500,...ctx},{...voice.defaults,...prefs});
+  const pitch={prosody:{pitch:.5,energy:-.25}};
+  for(const [text,info={}] of [
+    ['我今天有點。'],['我今天有一点。'],['每次等公車的時候。'],
+    ['今朝電話したときは。'],['友達が帰った時。'],['今日のお昼は。'],['내가 고른 색은.'],['제가 좋아하는 영화는.'],
+    ["Someone who's learning to ski.",pitch],['People who walk to work.',pitch]
+  ]){
+    const normal=thought(text,info);
+    assert.equal(normal.action,'reply',text);
+    assert.ok(normal.wait>=330&&normal.wait<=600,text+' '+normal.wait);
+    assert.ok(thought(text,info,{mode:'flash'}).wait<normal.wait,text);
+    assert.equal(thought(text,info,{quiet:1700}).wait,0,text);
+    for(const ctx of [{afterQuestion:true},{expectAnswer:true}])assert.equal(thought(text,info,ctx).wait,0,text);
+    for(const overrides of [{patience:false},{semantic:false}])assert.equal(thought(text,info,{},overrides).wait,0,text);
+    for(const more of [{localModel:false},{semanticEnd:true}])assert.equal(thought(text,{...info,...more}).wait,0,text);
+    assert.equal(thought(text,{...info,turnHint:{score:.95}},{},{turnAudio:true}).wait,0,text);
+    assert.equal(thought(text,info,{paused:true}).action,'hold',text);
+  }
+  for(const text of ['我今天有點累。','我出門的時候下雨了。','這是我的時間。','那是什麼時候？',
+      '明日の予定は？','今日は休みです。','今朝電話したとき彼はいなかった。','明天怎麼樣？',
+      '제가 고른 색은 빨간색입니다.','오늘은 어때?','People who travel learn a lot.','Who was at the door?']){
+    assert.equal(thought(text).wait,0,text);
+  }
+  for(const text of ['こんにちは。','こんばん は！','みなさんこんばんは。']){
+    for(const voicedMs of [840,1630])assert.equal(thought(text,{voicedMs}).wait,0,text);
+  }
+  assert.ok(thought('きょうは。',{voicedMs:740}).wait>=330);
+  for(const text of ['来週 の 予定 は？','家族の好きな色は？']){
+    const info={voicedMs:1400};
+    assert.equal(thought(text,info).wait,450);
+    assert.equal(thought(text,info,{quiet:1000}).wait,0);
+    for(const ctx of [{afterQuestion:true},{expectAnswer:true},{clauses:1}])assert.equal(thought(text,info,ctx).wait,0);
+    for(const more of [{prosody:{pitch:.23,energy:-.4}},{prosody:{pitch:-.36,energy:.1}},{semanticEnd:true}])
+      assert.equal(thought(text,{...info,...more}).wait,0);
+    for(const disabled of [{prosody:false},{patience:false},{semantic:false}])
+      assert.equal(thought(text,info,{},disabled).wait,0);
+    assert.equal(thought(text,{...info,turnHint:{score:.91}},{},{turnAudio:true}).wait,0);
+  }
+  assert.equal(thought('People who like hiking.',pitch,{}, {prosody:false}).wait,0);
+  assert.equal(thought('Everyone who likes music.',{},{}).wait,0);
+  for(const text of ['On September.', 'On May.', 'バナナや。']){
+    assert.ok(thought(text).wait>=810,text);
+    assert.equal(thought(text,{},{quiet:1500}).wait,0);
+    assert.equal(thought(text,{},{afterQuestion:true}).wait,0);
+    assert.equal(thought(text,{},{expectAnswer:true}).wait,0);
+    assert.equal(thought(text,{semanticEnd:true}).wait,0);
+  }
+  for(const text of ['In September.','Monday.','On May 4 we open.','今日は休みや。','隣の部屋。','バナナやリンゴ。','我喜歡山與海。','咖啡與下午茶。']){
+    assert.equal(thought(text).wait,0,text);
+  }
+  assert.ok(thought('レモンや。',{},{clauses:1}).wait>=810);
+  assert.ok(thought('문을 열어 두고.',{},{clauses:2}).wait>400);
+  assert.equal(thought('이건 내 책은.',{},{clauses:2}).wait,0);
+  assert.ok(thought('原則上可以。').wait>300);
+  assert.equal(thought('可以。').wait,0);
+  const held={voicedMs:3250,prosody:{pitch:.03,energy:.54}};
+  assert.ok(thought('提到周末的安排。',held).wait>=300);
+  assert.equal(thought('提到周末的安排。',held,{},{prosody:false}).wait,0);
+  assert.equal(thought('提到周末的安排。',{...held,semanticEnd:true}).wait,0);
+  assert.equal(thought('今天去公園嗎？',held).wait,0);
+  assert.ok(thought('咖啡與下午茶。',{prosody:{pitch:-.1,energy:.07}}).wait>400);
+  assert.equal(thought('我喜歡山與海。',{prosody:{pitch:-.1,energy:.07}}).wait,0);
+}

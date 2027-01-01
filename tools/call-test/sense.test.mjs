@@ -52,6 +52,82 @@ assert.equal(prefs.previewAudio,false);
   assert.equal(storage.size,0);
   events.length=0;
 }
+// Only explicit instructions last beyond one committed utterance.
+{
+  runInNewContext(readFileSync(new URL('../../yw-call-turn.js',import.meta.url),'utf8'),c);
+  runInNewContext(readFileSync(new URL('../../os/call-webrtc.js',import.meta.url),'utf8'),c);
+  const rhythm=c.WarmthRhythm;
+  const read=(s,mode="auto")=>rhythm.profile("demo",s,mode,trial.policy().delivery);
+  const say=profile=>rhythm.delivery("那去看看吧。","",profile);
+  const ch={id:"demo"},trial=new V.Session(ch,{prefs});
+  const normal=say(read("平常。"));
+  for(const text of ["講得自然一點。","他說「接下來講慢一點」","接下來講慢一點怎麼翻譯？",
+      "接下來我會慢一點說。","這通不需要講快一點。","From now on, please say something else.",
+      "接下來講自然一點，再問我一次。","接下來不要慢一點。"]) {
+    trial.commit(text);
+    assert.equal(trial.policy().delivery,undefined,text);
+  }
+  const request=(text,prior=null)=>c.YWTurn.voiceRequest(text,prior,"auto",true);
+  for(const text of ["這痛都講自然一點。","这痛都讲自然1点。","你可以這通都講自然一點嗎？"])
+    assert.equal(request(text).casual,true,text);
+  for(const text of ["這痛有一點難受","這痛都講自然一點怎麼翻譯？","這通他說慢一點。",
+      "「接下來都講自然一點」","今天有點慢。","降快一點。"])
+    assert.equal(request(text),null,text);
+  trial.commit("这痛都讲自然一点。",{localModel:true},true);
+  assert.equal(trial.policy().delivery,undefined);
+  const slower=request("從現在開始都說慢1點");
+  const override=request("降快一点。",slower);
+  assert.equal(slower.pace,"slower");
+  assert.equal(override.pace,"slower");
+  assert.equal(override.once,"faster");
+  assert.equal(c.YWTurn.voiceRequest("降快一点。",slower,"auto"),slower);
+  assert.match(rhythm.profile("demo","降快一点。","auto",override).prompt,/快/);
+  assert.deepEqual(request("下一句呢？",override),slower);
+  trial.plan("接下來慢一點。");
+  assert.equal(trial.policy().delivery,undefined);
+  trial.commit("這通都講自然一點。");
+  trial.commit("接下來，請你慢一點。");
+  trial.commit("What do you think?");
+  const delivery=trial.policy().delivery;
+  assert.equal(JSON.stringify(delivery),'{"casual":true,"pace":"slower"}');
+  assert.ok(Object.isFrozen(delivery));
+  const rtc=(safety="",mode="auto")=>c.WarmthRTC.config(ch,safety,prefs,"webrtc","一起吃飯。",mode,delivery).instructions;
+  assert.match(rtc(),/放慢一點/);
+  assert.match(rtc(),/平常聊天/);
+  assert.doesNotMatch(rtc("優先處理安全"),/平常聊天|放慢一點/);
+  assert.doesNotMatch(rtc("","interpret"),/平常聊天|放慢一點/);
+  const carried=read("說說看。");
+  assert.match(say(carried).guide,/relaxed/);
+  assert.ok(say(carried).rate<normal.rate);
+  assert.match(say(read("今天好累。")).guide,/gentle/);
+  assert.deepEqual(say(read("換個話題。","interpret")),normal);
+  trial.commit("請講快一點。");
+  assert.ok(say(read("請講快一點。")).rate>normal.rate);
+  assert.ok(say(read("下一句。")).rate<normal.rate);
+  trial.commit("恢復原本的語速");
+  assert.equal(trial.policy().delivery.casual,true);
+  assert.equal(trial.policy().delivery.pace,undefined);
+  trial.commit("From now on, speak faster.");
+  trial.commit("恢復原本的語氣");
+  assert.equal(trial.policy().delivery.casual,undefined);
+  assert.equal(trial.policy().delivery.pace,"faster");
+  trial.commit("恢復原本的說話方式");
+  assert.equal(trial.policy().delivery,undefined);
+  trial.commit("これからゆっくり話してください。");
+  assert.equal(trial.policy().delivery.pace,"slower");
+  trial.commit("지금부터 자연스럽게 말해 줘.");
+  assert.equal(trial.policy().delivery.casual,true);
+  trial.close();
+  assert.equal(trial.delivery,null);
+  const second=new V.Session(ch,{prefs});
+  assert.equal(second.policy().delivery,undefined);
+  second.close();
+  for(const mode of ["interpret","travel","immersion","polite","pronunciation","beginner"])
+    assert.equal(c.YWTurn.voiceRequest("接下來慢一點。",null,mode),null);
+  assert.equal(storage.size,0);
+  assert.ok(!JSON.stringify(events).includes("接下來"));
+  events.length=0;
+}
 {
   const clip={localModel:true,voicedMs:520},last={quiet:600};
   const continuation=V.decide("今日は？",clip,last);

@@ -18433,7 +18433,7 @@ function ywCallRules(e, i, o10, C, input) {
   const translated=lang ? lang.locale!==lang.caption && !!lang.caption : !!ywNL.code(i);
   const inline=translated&&lang?.caption==="zh-TW"&&!lang.localCaptions&&!ywNL.deviceCaptions?.();
   const Y = globalThis.YWTurn, k = ywCrOn(e, C), mn = C && C.ywMinor ? (delete C.ywMinor, ywMinorNote(1)) : "";
-  return (Y ? "\n\n" + Y.callRules({ zh: lang?inline:translated&&!ywNL.deviceCaptions?.(), voice: k ? null : i.data.voice, ...k ? { sing: false } : {}, night: typeof o10?.night == "boolean" ? o10.night : Y.isNight(e.now()) }) : "") + (k ? "\n\n" + ywCrCall(k) : globalThis.WarmthRhythm ? "\n\n"+WarmthRhythm.profile(i.id,input,lang?.mode).prompt : "") +
+  return (Y ? "\n\n" + Y.callRules({ zh: lang?inline:translated&&!ywNL.deviceCaptions?.(), voice: k ? null : i.data.voice, ...k ? { sing: false } : {}, night: typeof o10?.night == "boolean" ? o10.night : Y.isNight(e.now()) }) : "") + (k ? "\n\n" + ywCrCall(k) : globalThis.WarmthRhythm ? "\n\n"+WarmthRhythm.profile(i.id,input,lang?.mode,mn?null:lang?.delivery).prompt : "") +
     (k || mn || !input ? "" : Y?.cadence?.(C?.transcript,lang?.mode) || "") +
     (lang ? "\n\n"+lang.prompt+(inline?" 每一行原文後另加 [[zh 繁體中文字幕]]，只讀原文。":" 不輸出字幕標記。"):"") + (C && !k && ywSnapMay(e, C) ? YW_SNAP_RULE : "") + mn;
 }

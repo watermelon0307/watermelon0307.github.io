@@ -218,6 +218,104 @@
   var ZH_SUBS = '上面說不要寫的標記，不包括字幕 [[zh …]]：照「說話語言」那一段，每一句原文後面都要附 [[zh 中文字幕]]（只用這個寫法，不要用括號附中文）。';
   var NIGHT = '現在是深夜：聲音放輕，句子更短，停頓多一點，結尾往下落；氣氛安靜的時候，換了話題也不要突然亮起來。';
   /** 接在角色人設後面的通話規則（語氣標記依這個角色實際的聲音決定）。o.zh：只說原文、要附中文字幕的角色 */
+  const greetingKana=/(?:こんにちは|こんばんは)$/u;
+  // A recognizer-added ? alone cannot settle a Japanese topic fragment.
+  // Past 1.1 seconds, require a short first phrase with both energy and
+  // pitch tapering. Do not penalise greetings or clear rising questions.
+  function trailingTopic(s,ms,pitch,energy,clauses) {
+    if(greetingKana.test(s)||!/^[\p{sc=Han}\p{sc=Katakana}\p{sc=Hiragana}ー々]{1,14}は$/u.test(s))return false;
+    return ms<1100&&s.length<=9||!clauses&&ms<1650&&pitch<-.18&&energy<-.22;
+  }
+  // Pass a relation, never the prior utterance, across a local pause.
+  function topicType(s) {
+    if(/^\p{sc=Han}{2,24}(?:的[時时]候|[之以][後后])$/u.test(s))return "time";
+    if(/^\p{sc=Han}{2,24}有一?[點点]$/u.test(s))return "degree";
+    if(/^[가-힣 ]{2,40}[가-힣][은는]$/u.test(s))return "ko";
+    if(!greetingKana.test(s)&&/^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー々]{3,32}(?:は|とき|時に|[ただ]時)$/u.test(s))
+      return "ja";
+  }
+  // Keep the full list grace for nouns and unfinished predicates. A clearly
+  // closed pair still leaves room for the speaker's own spacing plus a beat.
+  function predicate(key,t) {
+    if(key==="ja")return /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー々]{1,30}(?:です|ます|でした|ました|だった|かった|ていた|ている|ないよ|ないんだ|だよ|だね)$/u.test(t);
+    if(key==="ko")return /^[가-힣 ]{2,42}(?:입니다|습니다|예요|이에요|였어요|았어요|었어요)$/u.test(t);
+    if(!/^\p{sc=Han}{5,32}$/u.test(t))return false;
+    if(key==="degree")return /^(?:不[太敢想知會会確确懂習习]|[擔担]心|想要|感[覺觉]|[覺觉]得)/u.test(t)&&
+      !/(?:和|跟|因[為为]|所以|就是|然[後后]|或者|如果|我想|怎[麼么]|有[點点])$/u.test(t);
+    if(key==="time")return /^(?:[我你他她][們们]?)(?:常常?|有時|都|就|想|先|便|也|去|再|會|会)/u.test(t)&&
+      /(?:[了吧喔啦哦耶啊的]|(?:[去看吃做走找玩回買买聽听])\p{sc=Han}{2,6})$/u.test(t);
+    return false;
+  }
+  // A fast device decoder may finish before the second onset. These are
+  // finite budgets from the acoustic edge, including the time spent in ASR.
+  function topicLead(s,rising,energy,first) {
+    // Lists can continue across several pauses. Restrict や to a noun-like
+    // item to avoid mistaking a Kansai sentence ending for a list.
+    if(/^[\p{sc=Katakana}ー]{2,20}や$/u.test(s))return 1350;
+    if(/^[가-힣 ]{3,48}(?:두고|했으며|였으며|하면서|했지만)$/u.test(s))return 980;
+    if(!first)return 0;
+    if(/^on (?:january|february|march|april|may|june|july|august|september|october|november|december)$/u.test(s))
+      return 1400;
+    if(/(?:^|[,、])(?:[聽听據据][說说]|一般[來来][說说]|理[論论]上|原[則则]上)(?:可以|能[夠够]|需要|[應应][該该])$/u.test(s))
+      return 900;
+    if(/[,，。.!?！？;；、]/u.test(s))return 0;
+    if(topicType(s))return 980;
+    // These forms can also be answers. Require a continuing contour.
+    if(rising>.25&&/^(?:(?:some|any|every)(?:one|body)|those|people) (?:who|that)\b/u.test(s))
+      return 980;
+    if(energy>0&&rising>-.25&&/^\p{sc=Han}{2,5}(?:[與与]|以及)\p{sc=Han}{2,5}$/u.test(s)&&
+        !/^(?:我|你|他|她|[這这那]是)|[了嗎吗呢啊吧]$/u.test(s))return 945;
+    return 0;
+  }
+
+  // Only a direct, scoped request changes the rest of this call. Keep two
+  // small settings on the call session, never source text or a global flag.
+  const ownDelivery=mode=>!["interpret","travel","business","immersion","beginner","advanced","polite","pronunciation","local"].includes(mode);
+  function voiceRequest(text,old,mode,local=false) {
+    // Expire a one-turn override, even if the next turn is a translation.
+    if(old?.once) {
+      const {once,...persist}=old;
+      old=Object.freeze(persist);
+    }
+    if(!ownDelivery(mode)||typeof text!=="string"||text.length>96)return old;
+    const s=text.normalize("NFKC").toLowerCase().trim().replace(/[。.,!?~\s]+$/u,"");
+    let zh=s.replace(/\s+/gu,"").replace(/[讲講说]/gu,"說").replace(/话/gu,"話")
+      .replace(/1(?=[點点])/gu,"一").replace(/^(?:請|请|麻[煩烦])?(?:你(?:可以)?)?/u,"");
+    // Narrow local homophones only. Never change the subtitle, turn content,
+    // or any stored preference based on a standalone ambiguous word.
+    if(local) {
+      zh=zh.replace(/^[這这]痛(?=都說)/u,"這通");
+      if(old?.pace==="slower"&&/^降快一?[點点][嗎吗吧]?$/u.test(zh))
+        return Object.freeze({...old,once:"faster"});
+    }
+    if(/^(?:恢[復复]|換回|换回)(?:原本|原[來来]|平常|正常|[預预][設设])的?說話方式$/u.test(zh)||
+        /^(?:reset (?:your )?speaking style|元の話し方に戻して|원래 말투로 돌아가 줘)$/u.test(s))return null;
+    if(old&&/^(?:恢[復复]|[換换]回)(?:原本|原[來来]|正常|[預预][設设])的?[語语]速$/u.test(zh))
+      return old.casual?Object.freeze({casual:true}):null;
+    if(old&&/^(?:恢[復复]|[換换]回)(?:原本|原[來来]|正常|[預预][設设])的?[語语][氣气]$/u.test(zh))
+      return old.pace?Object.freeze({pace:old.pace}):null;
+    const body=/^(?:(?:接下[來来]|[從从][現现]在[開开]始)|[這这]通(?:[電电]話|通話)?),?(?:就|先)?都?(?:[請请]?你(?:可以)?|[請请])?(.{1,32})$/u.exec(zh)?.[1]||
+      /^(?:from now on|for (?:the rest of )?this call),? (?:please )?(.{1,44})$/u.exec(s)?.[1]||
+      /^(?:これから|この通話では)(?:、|,)?(.{1,28})$/u.exec(zh)?.[1]||
+      /^(?:지금부터|이번 통화에서는),? (.{1,28})$/u.exec(s)?.[1];
+    if(!body)return old;
+    if(/^(?:(?:說話?|[語语][氣气]|[聲声]音)(?:得|的|方面)?|用)?(?:再|稍微)?(?:自然|口[語语]|[輕轻][鬆松])一?[點点些](?:的[語语][氣气])?[嗎吗吧喔]?$/u.test(body)||
+        /^(?:不要太(?:正式|僵硬)|像平常一[樣样]聊天|(?:speak|talk) more (?:naturally|casually)|(?:もっと)?自然に話して(?:ください)?|(?:좀 더 )?자연스럽게 말해 ?줘)$/u.test(body))
+      return Object.freeze({...old,casual:true});
+    const speed=/^(?:說話?(?:得)?|[語语]速(?:放)?)?(?:稍微|再)?([快慢])一?[點点些]說?[嗎吗吧喔]?$/u.exec(body)?.[1];
+    const pace=speed==="慢"||/^(?:(?:speak|talk) (?:more slowly|slower)|ゆっくりと?話して(?:ください)?|천천히 말해 ?줘)$/u.test(body)?"slower":
+      speed==="快"||/^(?:(?:speak|talk) faster|早く話して(?:ください)?|빨리 말해 ?줘)$/u.test(body)?"faster":"";
+    return pace?Object.freeze({...old,pace}):old;
+  }
+  function direction(mode,preference,act,cues) {
+    if(!preference||!ownDelivery(mode))return;
+    const pace=act==="slower"||act==="faster"?act:preference.once||preference.pace;
+    const casual=preference.casual===true;
+    let prompt=pace!==act&&(pace==="slower"||pace==="faster")?cues[pace]:"";
+    if(casual&&act!=="casual")prompt+="像平常聊天一樣，讓語氣和輕重跟著內容走。不必宣布語氣調整。";
+    return {pace,casual,prompt};
+  }
+
   // Only the two most recent completed character turns in this call.
   // Return fixed style hints, never transcript text or an example to copy.
   function cadence(rows, mode) {
@@ -272,6 +370,7 @@
     tagStyle: tagStyle, display: display, caption: caption, forTts: forTts, filter: filter, strip: strip,
     GRACE_MS: GRACE_MS, idlePlan: idlePlan, idleSound: idleSound, askedToWait: askedToWait, isNight: isNight, byeLine: byeLine, idleLine: idleLine,
     fillerLines: fillerLines,
+    voiceRequest, direction, topicLead, trailingTopic, topicType, predicate,
     cadence: cadence, callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote, singNote: singNote, singLine: singLine,
     steps: { day: DAY_STEPS, night: NIGHT_STEPS, calmDay: CALM_DAY, calmNight: CALM_NIGHT }
   };

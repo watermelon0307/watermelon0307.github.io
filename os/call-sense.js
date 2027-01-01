@@ -1,6 +1,4 @@
-/* WARMTH Smart Listening. The session is the lifetime of an AI call. There
-   is deliberately no background listener, recorder, identity model or
-   provider in this file. The preview uses the same pure decision functions. */
+/* WARMTH Smart Listening. Per-call and preview policy only. No capture or identity model. */
 (() => {
   "use strict";
   if (window.WarmthVoiceSense) return;
@@ -571,6 +569,7 @@
   function pairedEnd(type,text) {
     if(!type||text.length>64||!/[。.!！]\s*$/u.test(text))return false;
     const t=spoken(text);
+    if(type!=="add"&&type!=="contrast")return window.YWTurn?.predicate?.(type,t);
     if(t.length<5||/[,，。;；、]/u.test(t))return false;
     if(type==="contrast")return /^(?:但|可是|不[過过]|[卻却]|[我你他她]?[還还]是)/u.test(t);
     // 還有 may start a list.
@@ -601,7 +600,7 @@
     const age=clamp(ctx.quiet??(meta.endAt?Date.now()-meta.endAt:0),0,30000);
     const waiting=["stop","thinking","open","held","cancel"].includes(kind);
     const skip=["background","other","noise","feedback"].includes(kind);
-    const isQuestion=kind==="question";
+    const isQuestion=kind==="question",complete=kind==="complete";
     const cues=p.prosody?meta.prosody||{}:{}, personalized=p.learn?ctx.history||{}:{};
     const rising=clamp(cues.pitch,-.7,.7,0);
     const energy=clamp(cues.energy,-.7,.7,0);
@@ -636,39 +635,43 @@
     const sustain=p.prosody&&!isQuestion&&rising>.14?135:0;
     // Taper short lists over 1 s.
     const phrase=meta.voicedMs>0?clamp((2200-meta.voicedMs)/1000,0,1):0;
-    const spacing=kind==="complete"&&p.patience&&ctx.clauses>=2&&ctx.spacing>=350
+    const spacing=complete&&p.patience&&ctx.clauses>=2&&ctx.spacing>=350
       ?Math.min(1450,ctx.spacing+320)*phrase*(m==="flash"?.7:1):0;
-    // ASR can punctuate list items.
+    // ASR punctuation is per chunk.
     let carry=0;
-    if (meta.localModel&&kind==="complete"&&p.patience&&p.semantic&&
-        !ctx.speaking&&!ctx.expectAnswer&&!ctx.afterQuestion&&meta.voicedMs>0&&
-        (acousticEnd==null||acousticEnd<.85)) {
+    const semanticWait=p.semantic&&p.patience,local=meta.localModel&&semanticWait&&meta.voicedMs>0;
+    const flexible=local&&!ctx.speaking&&!ctx.expectAnswer&&!ctx.afterQuestion&&
+      (acousticEnd==null||acousticEnd<.85);
+    if (flexible&&complete) {
       const prior=ctx.clauses>0?clamp(ctx.spacing,0,1500,0):0;
       let list=(660+prior*.8)*clamp((prior-150)/160,0,1)*clamp((2600-meta.voicedMs)/750,0,1);
       // Shorten list grace only. Keep room for another onset.
       if(list>560&&ctx.clauses===1&&pairedEnd(ctx.pair,text))
         list=Math.min(list,Math.max(560,prior+165));
       const tail=clamp(Math.max(rising/.43,energy/.28,(clamp(cues.pause,0,1000,0)-120)/220),0,1);
-      const lingering=1050*tail*clamp((2300-meta.voicedMs)/820,0,1);
+      const strong=!ctx.clauses&&meta.semanticEnd!==true&&energy>.4&&rising>-.1;
+      const lingering=1050*tail*clamp((2300-meta.voicedMs)/820,strong?.8:0,1);
       const time=!ctx.clauses&&timeLead(text)?Math.min(1400,770+meta.voicedMs*.17):0;
-      carry=Math.min(1650,Math.max(list,lingering,time)*(m==="flash"?.7:1)*a);
+      const lead=meta.semanticEnd!==true&&text.length<128
+        ?window.YWTurn?.topicLead?.(spoken(text),rising,energy,!ctx.clauses)||0:0;
+      carry=Math.min(1650,Math.max(list,lingering,time,lead)*(m==="flash"?.7:1)*a);
     }
     // ASR can hear は as a question.
-    const topic=p.semantic&&p.patience&&meta.localModel&&meta.voicedMs>0&&meta.voicedMs<1100
-      &&/^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー々]{1,8}は$/u.test(spoken(text));
+    const shortTopic=flexible&&meta.semanticEnd!==true&&meta.voicedMs<1650&&
+      window.YWTurn?.trailingTopic?.(spoken(text),meta.voicedMs,rising,energy,ctx.clauses);
     // Hints may only extend grace.
-    const uncertain=p.patience&&kind==="complete"&&acousticEnd!=null&&acousticEnd<.2
+    const uncertain=p.patience&&complete&&acousticEnd!=null&&acousticEnd<.2
       ?Math.min(1250,(910-1600*acousticEnd)*a):0;
     // Include ASR time.
-    const beat=kind==="complete"&&!meta.continues&&p.semantic&&p.patience&&p.prosody&&p.nonverbal&&
+    const beat=complete&&!meta.continues&&semanticWait&&p.prosody&&p.nonverbal&&
       meta.turnHint?.continuing===true?Math.min(740,480*a):0;
-    const bridge=!isQuestion&&p.semantic&&p.patience&&meta.semanticEnd!==true?leadMs(text,ctx)*Math.max(.76,a):0;
-    const goal=Math.round(Math.max(bridge,carry,beat,uncertain,topic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
+    const bridge=!isQuestion&&semanticWait&&meta.semanticEnd!==true?leadMs(text,ctx)*Math.max(.76,a):0;
+    const goal=Math.round(Math.max(bridge,carry,beat,uncertain,shortTopic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
     const wait=Math.round(clamp(goal-age,0,2200));
     return {...policy,action:"reply",wait};
   }
 
-  // Ready models only. Never block.
+  // Only use ready models.
   function localModel(session) {
     if (!window.LanguageDetector?.availability || !session.prefs.detect || session.simulate) return;
     Promise.resolve().then(()=>window.LanguageDetector.availability()).then(status=>{
@@ -857,7 +860,7 @@
       if(Number.isFinite(info.startAt)&&Number.isFinite(info.endAt)&&info.startAt<info.endAt&&
          (v.action==="reply"||v.kind==="open"||v.kind==="held")) {
         const pair=!rhythm&&info.localModel&&this.prefs.semantic&&this.prefs.patience&&text.length<=64
-          ?pairedLead(spoken(text)):undefined;
+          ?pairedLead(spoken(text))||window.YWTurn?.topicType?.(spoken(text)):undefined;
         this.currentGaps={count:(rhythm?.count||0)+1,pair,spacing,end:info.endAt};
       } else if(["stop","cancel","thinking","resume"].includes(v.kind))this.currentGaps=null;
       this.emit("transcript.final",d,v.kind);
@@ -894,6 +897,7 @@
       }
       const d=this.router.commit(text,this.meta(text,info));
       this.lastInfo=info;
+      this.delivery=window.YWTurn?.voiceRequest?.(text,this.delivery,this.router.mode(),info.localModel);
       if (this.prefs.detect) {
         this.emit(d.uncertain?"language.uncertain":"language.detected",d);
         if (d.mixed) this.emit("mixed_language.detected",d);
@@ -919,6 +923,7 @@
     policy(role=this.role) {
       const policy=this.router.policy(role);
       policy.compactVoice=this.prefs.compactVoice;
+      if(this.delivery)policy.delivery=this.delivery;
       if (this.prefs.expression) {
         const p=this.lastInfo?.prosody;
         if (p?.energy>.33||p?.energy<-.42) policy.prompt+=" 尾音"+(p.energy>0?"稍強":"稍輕")+"，可配合說話節奏，勿推斷情緒。";
@@ -930,7 +935,7 @@
       this.closed=true;this.clear();
       this.router.close();
       this.model?.destroy?.();this.model=null;
-      this.role=this.lastInfo=this.textReader=this.onChange=null;
+      this.role=this.lastInfo=this.delivery=this.textReader=this.onChange=null;
     }
   }
   window.WarmthVoiceSense=Object.freeze({Session,QuietGate,Overlap,controls,defaults,settings,sanitize,save,erase,history,

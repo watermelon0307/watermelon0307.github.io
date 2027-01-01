@@ -75,7 +75,7 @@
   };
   const rhythm = () => window.WarmthRhythm;
   function tune(text="") {
-    S.tone=rhythm()?.profile(S.ch?.id,text,S.language?.mode)||null;
+    S.tone=rhythm()?.profile(S.ch?.id,text,S.language?.mode,S.language?.delivery)||null;
   }
   function track(id,n,callback) {
     if (S.id===id && S.turnNo===n && typeof callback==="function") S.receipt=callback;
@@ -1122,7 +1122,10 @@
             // Only wait a small grace period for a closing quotation mark.
             // A model that pauses between sentences must not gate the TTS.
             pending=true;
-            if (!n && (hard || soft || period)) {
+            // A later sentence can also arrive just before a long model
+            // stall. Preload it at a clear stop. Only split early at
+            // a comma for the opening clause.
+            if (hard || period || !n&&soft) {
               S.stopEdge=stopEdge;
               timer=setTimeout(()=>{
                 stopEdge();
