@@ -171,6 +171,44 @@
     for (j = 0; j < nb; j++) { var v = Math.sqrt(minB[j]); sumB += v < CH_CAP ? v : CH_CAP; }
     return (sum / na + sumB / nb) / 2;
   }
+  // Optional offline SIMD, built from tools/ime/cloud-pairs.wat.
+  // Run tools/ime/build-cloud.mjs to check or regenerate the bytes.
+  // Keep this in hw.js so an offline worker needs no new request.
+  var kernel;
+  function pairKernel(a) {
+    if (!a || !a.length || a.length > 4096 || kernel === null || (kernel && kernel.busy)) return null;
+    if (!kernel) {
+      try {
+        var binary = atob('AGFzbQEAAAABFANgAnx8AXxgAX8Be2AEf398fAF8AwQDAAECBQQBAQEBBxUCBm1lbW9yeQIACGRpc3RhbmNlAAIKxQMDEwEBfCABnyECIAIgACACIABjGwsKACAAKgIAu/0UC6MDAwV/CXsDfCAAQQFrQf8HSyABQQFrQf8HS3IEQAALIABBBXQhBANAIAX9DAAAAABlzc1BAAAAAGXNzUH9CwSAgAMgBUEQaiEFIAVBAnQgBEkNAAsDQEGAgAIgBkEEdGohByAHEAEhCSAHQQRqEAEhCiAHQQhqEAEhCyAHQQxqEAEhDP0MAAAAAGXNzUEAAAAAZc3NQSERQQAhBQNAIAX9AAQAIAn98QEhDSAF/QAEECAK/fEBIQ79DAAAAAAAAPA/AAAAAAAA8D8gBf0ABCAgC/3yAf3xASAF/QAEMCAM/fIB/fEBIQ8gDSAN/fIBIA4gDv3yAf3wASAC/RQgD/3yAf3wASEQIBEgEP32ASERIAVBAnYhCCAIIAj9AASAgAMgEP32Af0LBICAAyAFQcAAaiEFIAUgBEkNAAsgEf0hACAR/SEBpCESIBQgAyAStrsQAKAhFCAGQQFqIQYgBiABSQ0AC0EAIQUDQCATIAMgBUEDdCsDgIADEACgIRMgBUEBaiEFIAUgAEkNAAtEAAAAAAAA4D8gEyAAuKMgFCABuKOgogs=');
+        var bytes = Uint8Array.from(binary, function (s) { return s.charCodeAt(0); });
+        var api = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+        kernel = {
+          memory: new Uint8Array(api.memory.buffer),
+          input: new Float64Array(api.memory.buffer, 0, 4096),
+          template: new Float32Array(api.memory.buffer, 32768, 4096),
+          distance: api.distance, busy: false
+        };
+      } catch (e) {
+        // Older WebViews and restrictive CSPs use the same JS scorer.
+        kernel = null;
+        return null;
+      }
+    }
+    // Only finite points have equivalent scalar and packed minima.
+    for (var i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) return null;
+    // Pair adjacent input points once, outside the candidate loop.
+    // Duplicate the odd last point for min only, never for averaging.
+    var pairs = kernel.input;
+    for (var j = 0; j < a.length; j += 8) {
+      var next = j + 4 < a.length ? j + 4 : j;
+      for (var k = 0; k < 4; k++) {
+        pairs[j + 2*k] = a[j + k];
+        pairs[j + 2*k + 1] = a[next + k];
+      }
+    }
+    kernel.busy = true;
+    return kernel;
+  }
   /* 兩筆（各 N 點）的距離：位置＋走向＋長度 */
   function strokeDist(a, ao, la, b, bo, lb, rev) {
     var pos = 0, dot = 0, na = 0, nb = 0, i, pax = 0, pay = 0, pbx = 0, pby = 0;
@@ -287,16 +325,33 @@
     }
     /* 2. 細比 */
     var out = [], script = opt.script === 'hans' ? 1 : opt.script === 'hant' ? 2 : 0, noFine = opt.coarse, ic = noFine ? null : cloud(inp);
-    var minB = noFine ? null : new Float32Array(CLOUD_MAX);
-    for (k = 0; k < size; k++) {
-      var ci = idx[k], d1 = 1 - val[k] / 65025, ch = 0;
-      if (!noFine) {
-        var points = this.sample(ci).cloud;
-        if (points.length > minB.length * 4) minB = new Float32Array(points.length >> 2);
-        ch = chamfer(ic, points, minB);
+    var minB, fast = pairKernel(ic);
+    try {
+      for (k = 0; k < size; k++) {
+        var ci = idx[k], d1 = 1 - val[k] / 65025, ch = 0;
+        if (!noFine) {
+          var points = this.sample(ci).cloud;
+          var fallback = !fast || !kernel || !points.length || points.length > fast.template.length;
+          if (!fallback) {
+            try {
+              fast.template.set(points);
+              ch = fast.distance(ic.length >> 2, points.length >> 2, CH_DIR, CH_CAP);
+            } catch (e) {
+              fallback = true;
+              kernel = null;
+            }
+          }
+          if (fallback) {
+            if (!minB || points.length > minB.length * 4) minB = new Float32Array(Math.max(CLOUD_MAX, points.length >> 2));
+            ch = chamfer(ic, points, minB);
+          }
+        }
+        var m = this.sc[ci], cntPen = m > 2 * n + 1 ? 0.02 * (m - 2 * n - 1) : n > m + 2 ? 0.03 * (n - m - 2) : 0;   // 筆畫數差太多（連筆也解釋不了）
+        out.push({ c: String.fromCharCode(this.code[ci]), i: ci, score: d1 + W_CH * ch + W_FREQ * this.freq[ci] + (script && this.info[ci] === script ? W_SCRIPT : 0) + cntPen, coarse: d1, cloud: ch, fine: DP_CAP });
       }
-      var m = this.sc[ci], cntPen = m > 2 * n + 1 ? 0.02 * (m - 2 * n - 1) : n > m + 2 ? 0.03 * (n - m - 2) : 0;   // 筆畫數差太多（連筆也解釋不了）
-      out.push({ c: String.fromCharCode(this.code[ci]), i: ci, score: d1 + W_CH * ch + W_FREQ * this.freq[ci] + (script && this.info[ci] === script ? W_SCRIPT : 0) + cntPen, coarse: d1, cloud: ch, fine: DP_CAP });
+    } finally {
+      // No user points or distances survive a result, including errors.
+      if (fast) { fast.memory.fill(0); fast.busy = false; }
     }
     out.sort(function (a, b) { return a.score - b.score; });
     if (!noFine) {
