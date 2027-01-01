@@ -358,7 +358,7 @@
           return null;
         }).catch(function () { return null; });
       },
-      put: function (url, body, group) {
+      put: function (url, body, group, change) {
         return write(async function () {
           var b = await detect();
           if (b === 'none') return false;
@@ -381,6 +381,20 @@
             indexed = true;
             if (files.length) saveIndex(ix);
           }
+          // Check and publish under the same lock as clear(). A slower
+          // tab cannot replace a newly installed pack or undo a clear.
+          var stale;
+          if (change) {
+            var current = await profileText(url);
+            if (current !== change.before && current !== body) return false;
+            if (change.files) {
+              var keys = new Set((await scan(group, true)).map(function (f) { return f.url; }));
+              if (!change.files.every(function (file) { return keys.has(file); })) return false;
+              stale = Array.from(keys).filter(change.obsolete);
+            }
+            ensureActive(change.signal);
+            if (current === body) return true;
+          }
           if (!canStore(ix, url, size)) return false;
           if (b === 'cache') {
             var cache = await cacheP;
@@ -390,6 +404,8 @@
           } else if (!await putLocal(url, data, profile, type, size)) return false;
           ix[url] = { b: size, g: group || '' };
           saveIndex(ix);
+          // Cleanup is best effort. A failure here cannot undo the commit.
+          if (stale && stale.length) try { await removeFiles(stale); } catch (_) {}
           return true;
         }).catch(function () { return false; });
       },
@@ -451,24 +467,78 @@
     if (new URL(url, SITE).origin === root.location.origin) init.headers = { 'Cache-Control': 'no-store' };
     return fetch(url, init);
   }
-  function readProfile(st, signal) {
-    return stageFetch(st.profile, signal).then(function (r) {
+  // A fetched profile is a candidate. Keep the offline pointer until all
+  // required files of the selected tier have been saved. Metadata-only
+  // profiles (including the legacy viewer) have no such second phase.
+  var candidates = new WeakMap();
+  async function profileText(url) {
+    var blob = await Store.get(url);
+    return blob ? blob.text() : null;
+  }
+  function parseProfile(text) {
+    var p = JSON.parse(text);
+    function path(s) { return typeof s === 'string' && s.length > 0 && !/(^\/|[\\?#]|(^|\/)\.\.?(\/|$))/.test(s); }
+    function invalid() { throw L2DError('load', '模型設定檔格式不完整'); }
+    if (!p || typeof p !== 'object' || Array.isArray(p)) invalid();
+    if (!p.model && !p.moc && !p.textures) {
+      if (typeof p.name !== 'string' || !p.name.trim()) invalid();
+    } else {
+      var tiers = p.textures && p.textures.tiers;
+      if (!path(p.model) || !p.moc || !path(p.moc.path) || (p.moc.gz && !path(p.moc.gz)) ||
+          !tiers || !tiers[p.textures.default || 'std'] ||
+          !Object.values(tiers).every(function (t) { return t && Array.isArray(t.files) && t.files.every(path); }) ||
+          (p.files && (!Array.isArray(p.files) || !p.files.every(function (f) {
+            return f && path(f.path) && (f.bytes == null || (Number.isSafeInteger(f.bytes) && f.bytes >= 0));
+          })))) invalid();
+    }
+    return deepFreeze(p);
+  }
+  async function readProfile(st, signal) {
+    var before = profileText(st.profile).catch(function () { return null; });
+    var text, next, old, previous, error;
+    try {
+      var r = await stageFetch(st.profile, signal);
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
-    }).then(function (txt) {
-      ensureActive(signal);
-      var j = JSON.parse(txt);
-      Store.put(st.profile, txt, st.base);
-      return deepFreeze(j);
-    }, function (e) {
-      // 離線：用上次存下來的那一份；伺服器回 404／500 是「網站上找不到」，不是網路斷了
-      ensureActive(signal);
-      return Store.get(st.profile).then(function (b) {
-        ensureActive(signal);
-        if (!b) throw /^HTTP \d/.test(e && e.message) ? L2DError('missing', '網站上找不到模型的設定檔（' + e.message + '）') : L2DError('offline', '讀不到模型的設定檔');
-        return b.text().then(function (t) { return deepFreeze(JSON.parse(t)); });
-      });
+      text = await r.text();
+      next = parseProfile(text);
+    } catch (e) { error = e; }
+    old = await before;
+    ensureActive(signal);
+    if (old === text && next) return next;
+    if (old) try { previous = parseProfile(old); } catch (_) { /* allow a valid download to repair it */ }
+    if (!next || (previous && previous.moc && !next.moc)) {
+      if (previous) return previous;
+      if (error && error.reason) throw error;
+      throw /^HTTP \d/.test(error && error.message) ? L2DError('missing', '網站上找不到模型的設定檔（' + error.message + '）') : L2DError('offline', '讀不到模型的設定檔');
+    }
+    if (next.moc && previous && previous.moc) {
+      candidates.set(next, { text: text, before: old, previous: previous });
+    } else if (!await Store.put(st.profile, text, st.base, { before: old, signal: signal }) && next.moc) {
+      // Retry a transient storage failure after the files are available.
+      candidates.set(next, { text: text, before: old });
+    }
+    return next;
+  }
+  async function commitProfile(st, profile, list, signal) {
+    var update = candidates.get(profile);
+    if (!update) return true;
+    var old = update.previous, oldPoster = old && posterKey(st, old);
+    var suffix = old && '?v=' + encodeURIComponent(old.version || '0');
+    var keepPoster = posterKey(st, profile);
+    var saved = await Store.put(st.profile, update.text, st.base, {
+      before: update.before, signal: signal,
+      files: list.map(function (f) { return verURL(st, profile, f.path); }),
+      obsolete: function (url) {
+        return (oldPoster && oldPoster !== keepPoster && url === oldPoster) ||
+          (suffix && suffix !== '?v=' + encodeURIComponent(profile.version || '0') && url.endsWith(suffix));
+      }
     });
+    if (saved) candidates.delete(profile);
+    return saved;
+  }
+  function invalidateCandidate(st, profile) {
+    var entry = profiles.get(st.profile);
+    if (entry && entry.value === profile && candidates.has(profile)) profiles.delete(st.profile);
   }
   function forgetProfiles(key) {
     if (key) profiles.delete(key);
@@ -683,12 +753,7 @@
     var list = planFiles(profile, tier), total = 0, loaded = 0, net = 0, fromCache = 0, map = {}, saved = true;
     list.forEach(function (f) { total += f.bytes; });
     function report(file) { if (onProgress) onProgress({ loaded: Math.min(loaded, total || loaded), total: total, net: net, file: file, fromCache: fromCache, files: list.length }); }
-    // 舊版本的檔案（同一個模型、版本不同）先清掉
-    var keep = {}; list.forEach(function (f) { keep[verURL(st, profile, f.path)] = 1; });
-    var ver = '?v=' + encodeURIComponent(profile.version || '0');
-    var pk = posterKey(st, profile);
-    var stale = Store.list(st.base).filter(function (f) { return f.url !== st.profile && f.url !== pk && f.url.indexOf(ver) < 0; }).map(function (f) { return f.url; });
-    var chain = stale.length ? Store.del(stale) : Promise.resolve();
+    var chain = Promise.resolve();
     // 大檔一個一個來（進度才平順），小的 JSON 一起
     list.forEach(function (f) {
       chain = chain.then(function () {
@@ -703,7 +768,16 @@
       });
     });
     chain = chain.then(function () { ensureActive(signal); return cachePoster(st, profile, signal); });     // 小檔，跟在模型後面
-    return chain.then(function () { ensureActive(signal); return { map: map, total: total, net: net, fromCache: fromCache, files: list.length, saved: saved }; });
+    return chain.then(async function () {
+      ensureActive(signal);
+      if (saved) saved = await commitProfile(st, profile, list, signal);
+      ensureActive(signal);
+      if (!saved) invalidateCandidate(st, profile);
+      return { map: map, total: total, net: net, fromCache: fromCache, files: list.length, saved: saved };
+    }).catch(function (e) {
+      invalidateCandidate(st, profile);
+      throw e;
+    });
   }
 
   // ───────── 函式庫這一層（要換函式庫只動這裡）─────────
@@ -2301,13 +2375,27 @@
         if (stage !== undefined && !s) throw new TypeError('無法辨識角色模型');
         return Store.usage(s ? s.base : undefined);
       },
-      has: function (stage) {
+      // A status query is read-only. One complete texture tier suffices.
+      // Scan real keys, including when the size index needs rebuilding.
+      has: async function (stage) {
         var s = normStage(stage);
-        if (!s) return Promise.resolve(false);
-        return loadProfile(s).then(function (p) {
-          var path = p.moc.gz || p.moc.path, meta = fileEntry(p, path);
-          return Store.present(verURL(s, p, path), meta && meta.bytes);
-        }).catch(function () { return false; });
+        if (!s) return false;
+        try {
+          var text = await profileText(s.profile);
+          if (!text) return false;
+          var profile = parseProfile(text);
+          if (!profile.moc) return false;
+          var files = new Map();
+          (await Store.scan(s.base)).forEach(function (f) { files.set(f.url, f.bytes); });
+          return files.has(s.profile) && Object.keys(profile.textures.tiers).some(function (tier) {
+            return planFiles(profile, tier).every(function (file) {
+              var url = verURL(s, profile, file.path);
+              var size = files.get(url);
+              if (size == null) size = files.get(new URL(url).href);
+              return size > 0 && (!file.bytes || size === file.bytes);
+            });
+          });
+        } catch (_) { return false; }
       },
       clear: async function (stage) {
         var s = normStage(stage);
