@@ -175,6 +175,11 @@
   };
 
   // ───────── 存放層：Cache Storage → IndexedDB → 不存（三條路同一個介面）─────────
+  var verifiedAssets = new WeakMap();
+  function withReceipt(blob, hash) {
+    if (typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash)) verifiedAssets.set(blob, hash);
+    return blob;
+  }
   var Store = (function () {
     var backend = null, cacheP = null, dbP = null;
     // Only downloaded copies are subject to admission control. A full
@@ -314,10 +319,14 @@
       if (v instanceof Blob) return v;
       if (!v || v.format !== 'buffer-v1' || !(v.bytes instanceof ArrayBuffer) ||
           v.bytes.byteLength !== v.size || v.size > BYTES_LIMIT || typeof v.type !== 'string') return null;
-      return new Blob([v.bytes], { type: v.type });
+      return withReceipt(new Blob([v.bytes], { type: v.type }), v.verified);
     }
-    async function putLocal(url, data, profile, type, size) {
+    async function putLocal(url, data, profile, type, size, receipt) {
       function put(value) { return idb('readwrite', function (st) { return st.put(value, url); }); }
+      if (receipt && size <= BYTES_LIMIT) {
+        await put({ format: 'buffer-v1', bytes: receipt.bytes, type: type, size: size, verified: receipt.hash });
+        return true;
+      }
       if (!profile && !asBytes) {
         try { await put(data); return true; }
         catch (err) {
@@ -353,12 +362,15 @@
       backend: function () { return detect(); },
       get: function (url) {
         return detect().then(function (b) {
-          if (b === 'cache') return cacheP.then(function (c) { return c.match(url); }).then(function (r) { return r ? r.blob() : null; });
+          if (b === 'cache') return cacheP.then(function (c) { return c.match(url); }).then(async function (r) {
+            if (!r || r.status !== 200) return null;
+            return withReceipt(await r.blob(), r.headers.get('X-Warmth-SHA256'));
+          });
           if (b === 'idb') return idb('readonly', function (st) { return st.get(url); }).then(cachedBlob);
           return null;
         }).catch(function () { return null; });
       },
-      put: function (url, body, group, change) {
+      put: function (url, body, group, change, receipt) {
         return write(async function () {
           var b = await detect();
           if (b === 'none') return false;
@@ -384,7 +396,14 @@
           // Check and publish under the same lock as clear(). A slower
           // tab cannot replace a newly installed pack or undo a clear.
           var stale;
-          if (change) {
+          if (change && change.adopt) {
+            // A legacy entry was verified on read. Recheck under the
+            // writer lock so a concurrent clear cannot recreate a file.
+            var prior = await Store.get(url);
+            if (!prior || prior.size !== size) return false;
+            if (verifiedAssets.has(prior)) return verifiedAssets.get(prior) === receipt.hash;
+            ensureActive(change.signal);
+          } else if (change) {
             var current = await profileText(url);
             if (current !== change.before && current !== body) return false;
             if (change.files) {
@@ -398,10 +417,10 @@
           if (!canStore(ix, url, size)) return false;
           if (b === 'cache') {
             var cache = await cacheP;
-            await cache.put(url, new Response(data, { headers: {
-              'Content-Type': type || 'application/octet-stream', 'Content-Length': String(size)
-            } }));
-          } else if (!await putLocal(url, data, profile, type, size)) return false;
+            var headers = { 'Content-Type': type || 'application/octet-stream', 'Content-Length': String(size) };
+            if (receipt) headers['X-Warmth-SHA256'] = receipt.hash;
+            await cache.put(url, new Response(data, { headers: headers }));
+          } else if (!await putLocal(url, data, profile, type, size, receipt)) return false;
           ix[url] = { b: size, g: group || '' };
           saveIndex(ix);
           // Cleanup is best effort. A failure here cannot undo the commit.
@@ -488,7 +507,9 @@
           !tiers || !tiers[p.textures.default || 'std'] ||
           !Object.values(tiers).every(function (t) { return t && Array.isArray(t.files) && t.files.every(path); }) ||
           (p.files && (!Array.isArray(p.files) || !p.files.every(function (f) {
-            return f && path(f.path) && (f.bytes == null || (Number.isSafeInteger(f.bytes) && f.bytes >= 0));
+            return f && path(f.path) &&
+              (f.sha256 == null || f.sha256 === '' || (typeof f.sha256 === 'string' && /^(?:[0-9a-f]{16}|[0-9a-f]{64})$/i.test(f.sha256))) &&
+              (f.bytes == null || (Number.isSafeInteger(f.bytes) && f.bytes >= 0));
           })))) invalid();
     }
     return deepFreeze(p);
@@ -617,9 +638,10 @@
   }
   // A shared request belongs to its subscribers, not to the first
   // window. Each gets current progress, and may cancel independently.
-  function fetchFile(url, group, onChunk, signal, expect) {
+  function fetchFile(url, group, onChunk, signal, expect, sha) {
     if (signal && signal.aborted) return Promise.reject(cancelled());
-    var key = JSON.stringify([url, group, expect]), slot = fileLoads.get(key);
+    sha = (sha || '').toLowerCase();
+    var key = JSON.stringify([url, group, expect, sha]), slot = fileLoads.get(key);
     if (!slot) {
       slot = { group: group, users: new Set(), loaded: 0, controller: new AbortController() };
       fileLoads.set(key, slot);
@@ -631,7 +653,7 @@
         if (fileLoads.get(key) === slot) fileLoads.delete(key);
         slot.users.forEach(function (u) { u[method](value); });
       };
-      readFile(url, group, progress, slot.controller.signal, expect).then(
+      readFile(url, group, progress, slot.controller.signal, expect, sha).then(
         function (value) { finish('accept', value); },
         function (error) { finish('fail', error); }
       );
@@ -678,15 +700,44 @@
     }
     return fn(false);
   }
-  async function readFile(url, group, onChunk, signal, expect) {
-    var hit = await Store.get(url);
+  // pack.py records the leading 16 hex digits. Also accept full SHA-256.
+  // The receipt travels with the exact bytes, not in the size index.
+  // Never keep the verification buffer alive for the life of the actor.
+  async function checkedFile(blob, size, sha, signal) {
     ensureActive(signal);
-    if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true, saved: true };
+    if (!blob || !blob.size || (size && blob.size !== size)) return false;
+    if (!sha) return true;
+    var known = verifiedAssets.get(blob);
+    if (known) return known.startsWith(sha);
+    if (!root.crypto || !root.crypto.subtle) return true;  // legacy webviews: length check only
+    var bytes = await blob.arrayBuffer();
+    ensureActive(signal);
+    var sum = await root.crypto.subtle.digest('SHA-256', bytes);
+    ensureActive(signal);
+    var hash = Array.from(new Uint8Array(sum), function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+    return hash.startsWith(sha) && { hash: hash, bytes: bytes };
+  }
+  async function readFile(url, group, onChunk, signal, expect, sha) {
+    async function cached() {
+      var hit = await Store.get(url);
+      var valid = await checkedFile(hit, expect, sha, signal);
+      if (!valid) return null;
+      if (valid !== true && valid.bytes.byteLength <= 16 * 1024 * 1024) {
+        // Best effort. A valid legacy copy still works when the device
+        // lacks the temporary space needed to persist the receipt.
+        await Store.put(url, hit, group, { adopt: true, signal: signal }, valid);
+        ensureActive(signal);
+      }
+      return { blob: hit, cached: true, saved: true };
+    }
+    var hit = await cached();
+    if (hit) return hit;
     return exclusiveFile(url, signal, async function (check) {
-      if (check) hit = await Store.get(url);
-      ensureActive(signal);
-      if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true, saved: true };
-      if (hit) await Store.del([url]);
+      if (check) {
+        var shared = await cached();
+        if (shared) return shared;
+      }
+      // Only replace a mismatched entry after verifying the new response.
       ensureActive(signal);
       var res = await stageFetch(url, signal), blob, file = url.split('?')[0].split('/').pop();
       if (!res.ok) throw L2DError('missing', 'HTTP ' + res.status + ' ' + file);
@@ -720,7 +771,10 @@
       }
       ensureActive(signal);
       if (expect && blob.size !== expect) throw L2DError('load', '下載到的檔案不對（' + file + '：' + blob.size + '／' + expect + ' 位元組）。可能是這個網路要先登入，或網站正在更新。');
-      var saved = await Store.put(url, blob, group);
+      var receipt = await checkedFile(blob, expect, sha, signal);
+      if (!receipt) throw L2DError('load', '下載內容與模型清單不符（' + file + '），請稍後重試。');
+      ensureActive(signal);
+      var saved = await Store.put(url, blob, group, null, receipt === true ? null : receipt);
       ensureActive(signal);
       return { blob: blob, cached: false, saved: saved };
     });
@@ -730,7 +784,7 @@
   function cachePoster(st, profile, signal) {
     var key = posterKey(st, profile), f = fileEntry(profile, profile.poster || 'poster.webp');
     if (!key || st.poster.indexOf(st.base) !== 0) return Promise.resolve(null);
-    return fetchFile(key, st.base, function () {}, signal, f.bytes).catch(function () { return null; });
+    return fetchFile(key, st.base, function () {}, signal, f.bytes, f.sha256).catch(function () { return null; });
   }
   function gunzip(blob) {
     return blob.slice(0, 4).arrayBuffer().then(function (head) {
@@ -758,7 +812,7 @@
     list.forEach(function (f) {
       chain = chain.then(function () {
         var got = 0;
-        return fetchFile(verURL(st, profile, f.path), st.base, function (n) { got += n; loaded += n; net += n; report(f.path); }, signal, f.bytes).then(function (r) {
+        return fetchFile(verURL(st, profile, f.path), st.base, function (n) { got += n; loaded += n; net += n; report(f.path); }, signal, f.bytes, f.sha).then(function (r) {
           ensureActive(signal);
           if (!r.saved) saved = false;
           if (r.cached) { fromCache++; loaded += f.bytes; }
@@ -2137,8 +2191,9 @@
     function current() { return h._alive && h._swap === swap && h._gen === swap.gen && h._model === swap.model; }
     var paths = h.profile.textures.tiers[tier].files;
     h._swapping = Promise.all(paths.map(function (p) {
+      var file = fileEntry(h.profile, p) || {};
       return fetchFile(verURL(h.stage, h.profile, p), h.stage.base, function () {},
-        swap.controller.signal, (fileEntry(h.profile, p) || {}).bytes);
+        swap.controller.signal, file.bytes, file.sha256);
     })).then(function (rs) {
       if (!current()) return h.quality;
       return Lib.swapTextures(swap.model, rs.map(function (r) { return r.blob; }), current).then(function (applied) {

@@ -129,6 +129,54 @@ try{
       return {all,missing,damaged,repaired,empty,requests,files:(await L.cache.usage()).files};
     });
     assert.deepEqual(completeness,{all:true,missing:false,damaged:false,repaired:true,empty:false,requests:0,files:0});
+    const integrity=await b.evaluate(async()=>{
+      const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+        new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,'0')).join('');
+      const digest=crypto.subtle.digest.bind(crypto.subtle);
+      spec.files[0].sha256=await sha('{}');
+      spec.files[1].sha256=(await sha('m')).slice(0,16);
+      spec.files[2].sha256=(await sha('abc')).slice(0,16);
+      let n=0,calls=0,damaged=false;
+      const send=window.fetch;
+      crypto.subtle.digest=(algorithm,data)=>{
+        if(data.byteLength<=3)n++;
+        return digest(algorithm,data);
+      };
+      window.fetch=async(...args)=>{
+        if(args[0].includes('/texture.webp?')){
+          calls++;
+          if(damaged)return new Response('abd'); // same length as abc
+        }
+        return send(...args);
+      };
+      const first=await load('6');
+      const cold=n;
+      const second=await load('6');
+      const warm=n-cold;
+      damaged=true;
+      const declined=await load('7');
+      const last=await saved();
+      const invalid=!!await L._store.get(prefix+'art/texture.webp?v=7');
+      damaged=false;
+      const final=await load('7');
+      const key=prefix+'art/texture.webp?v=7';
+      // Another client may have written unverified bytes in the old storage format.
+      await L._store.put(key,new Blob(['abd']),prefix);
+      const repaired=await load('7');
+      const now=await (await L._store.get(key)).text();
+      // A valid entry written before checksums can be adopted without a GET.
+      await L._store.put(key,new Blob(['abc']),prefix);
+      const start=n;
+      await load('7');
+      const adopt=n-start;
+      await load('7');
+      const repeat=n-start-adopt;
+      crypto.subtle.digest=digest;
+      await L.cache.clear();
+      return {first,cold,second,warm,declined,last,invalid,final,calls,repaired,now,adopt,repeat};
+    });
+    assert.deepEqual(integrity,{first:'ok',cold:3,second:'ok',warm:0,declined:'load',last:'6',
+      invalid:false,final:'ok',calls:4,repaired:'ok',now:'abc',adopt:1,repeat:0});
     await b.close();
     await a.close();
     console.log(kind,'retained offline version after interrupted, invalid, refused and out-of-order updates');
