@@ -716,6 +716,102 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         (m.text || m.voice || m.pic || m.upl || m.files || m.type));
     }
     // 僅存活於這個視窗和這一輪。正式訊息仍由資料庫提供。
+    // Removal broadcasts can arrive once per selected row. Mask invalid
+    // bubbles before paint, but reconcile the SQLite snapshot once. An
+    // explicit menu refresh or roster replacement takes over that read.
+    const removedRows=new Map(), dirtyThreads=new Map();
+    let reconcileTimer=0, rosterRemovals=null;
+    function maskRemoved() {
+      if (!removedRows.size || retiredInbox) return;
+      const work=[...removedRows];
+      removedRows.clear();
+      if (!W.isCurrentProfile()) return;
+      let threads;
+      for (const [key,{room,ids}] of work) {
+        if (convOf[key]?.id!==room) continue;
+        const list=inst.state.threads[key];
+        if (!list?.length) continue;
+        const kept=list.filter(m=>!ids.has(m.sid));
+        if (kept.length===list.length) continue;
+        if (!threads) threads={...inst.state.threads};
+        threads[key]=kept;
+      }
+      if (threads) inst.setState({threads});
+    }
+    function forgetRefresh(key) {
+      const pending=dirtyThreads.get(key);
+      if (!pending) return;
+      dirtyThreads.delete(key);
+      pending.request?.abort();
+      if (!dirtyThreads.size) {clearTimeout(reconcileTimer);reconcileTimer=0;}
+    }
+    function afterRemoval(key,ids) {
+      const conv=convOf[key];
+      if (!conv) return;
+      rosterRemovals?.add(conv.id);
+      if (ids?.length) {
+        if (!removedRows.size) queueMicrotask(maskRemoved);
+        let batch=removedRows.get(key);
+        if (batch?.room!==conv.id) {
+          batch={room:conv.id,ids:new Set()};
+          removedRows.set(key,batch);
+        }
+        for (const id of ids) if (id) batch.ids.add(id);
+      }
+      // Invalidate in-flight history and jumps even when a provider
+      // ignores abort, including in a parked iframe.
+      const previous=dirtyThreads.get(key);
+      if (previous && !previous.request && previous.conv===conv) return;
+      previous?.request?.abort();
+      olderBusy[key]?.();
+      threadRound[key]={conv,status:''};
+      cached.delete(key);
+      dirtyThreads.set(key,{conv});
+      scheduleRemoved();
+    }
+    function needsRefresh(key) {
+      return affVisible && !retiredInbox && (inst.state.view==='inbox' ||
+        inst.state.view==='chat' && inst.state.who===key);
+    }
+    function scheduleRemoved() {
+      if (!dirtyThreads.size) return;
+      let needed=false;
+      for (const [key,pending] of dirtyThreads) {
+        if (convOf[key]!==pending.conv || retiredInbox) { forgetRefresh(key);continue; }
+        if (!needsRefresh(key)) {
+          if (pending.request) {pending.request.abort();pending.request=null;}
+        } else if (!pending.request) needed=true;
+      }
+      if (!needed) {clearTimeout(reconcileTimer);reconcileTimer=0;return;}
+      if (reconcileTimer || rosterDirty || groupsLoading) return;
+      reconcileTimer=setTimeout(()=>{
+        reconcileTimer=0;
+        if (!affVisible || retiredInbox || rosterDirty || groupsLoading || !W.isCurrentProfile()) return;
+        // Coalesce a large cross-room operation into one roster query.
+        // On failure fall back to bounded room reads, never a retry loop.
+        if (inst.state.view==='inbox' && dirtyThreads.size>4 && ![...dirtyThreads.values()].some(p=>p.batched)) {
+          for (const p of dirtyThreads.values()) p.batched=true;
+          queueInbox();return;
+        }
+        let slots=3;
+        for (const p of dirtyThreads.values()) if (p.request) slots--;
+        for (const [key,pending] of dirtyThreads) {
+          if (!needsRefresh(key) || pending.request || convOf[key]!==pending.conv) continue;
+          if (slots--<=0) break;
+          const request=pending.request=new AbortController();
+          const compact=inst.state.view==='inbox' && (inst.state.threads[key]?.length||0)<=1;
+          loadThread(key,{signal:request.signal},compact).then(()=>{
+            if (request.signal.aborted || convOf[key]!==pending.conv || retiredInbox) return;
+            if (inst.state.view==='inbox') {orderKeys(); W.refresh();}
+          }).catch(()=>{}).finally(()=>{
+            if (pending.request===request && dirtyThreads.get(key)===pending) {
+              dirtyThreads.delete(key);
+              scheduleRemoved();
+            }
+          });
+        }
+      },40);
+    }
     const streams = inst.__textStreams = new Map(), generating = new Map();
     // Each conversation can be waiting for its own first reply. A background
     // job must not turn the visible character's typing indicator on or off.
@@ -890,6 +986,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       }
       if (restart) W.planNested?.();
       if (restart || (who && who!==state.who)) {
+        scheduleRemoved();
         if ((patch.view || state.view)==='chat' && !patch.call) schedulePreview(conv?.id);
         else cancelPreview();
       }
@@ -1026,6 +1123,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (stopPassiveRoster()) rosterDirty=true;
       }
       affVisible=on;
+      scheduleRemoved();
       if (!on) { clearTimeout(rosterTimer); rosterTimer = 0; }
       if (on && rosterDirty) queueInbox();
       else if (on && groupsDirty) refreshGroups();
@@ -1040,7 +1138,12 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     });
     W.onOwnerChange(()=>{
       retiredInbox = true;
+      removedRows.clear();
+      rosterRemovals=null;
+      scheduleRemoved();
       stopPassiveRoster();
+      threadRound=Object.create(null);
+      for (const release of Object.values(olderBusy || {})) release();
       inboxRoster = null;
       clearTimeout(rosterTimer);
       rosterTimer = 0;
@@ -1115,7 +1218,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       return {
         map: row => mapMsg(edits.get(row.id) || row),
         finish() {
-          readers.delete(edits);
+          if (!readers.delete(edits)) return;
           edits.clear();
           if (!readers.size) historyReads.delete(conv);
         }
@@ -1132,7 +1235,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // bubble. Skip a completely filtered page without declaring end of history.
     // Only keep the current page. Yield between bursts on large imports.
     async function visiblePage(key, conv, round, read, limit, before, signal) {
-      const base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + limit;
+      const base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=';
       const visited = new Set();
       const current = () => !signal?.aborted && convOf[key] === conv && threadRound[key] === round;
       while (current()) {
@@ -1140,10 +1243,13 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           if (visited.has(before.sid)) throw new Error('歷史訊息讀取位置未前進');
           visited.add(before.sid);
         }
-        const rows = await W.api(base + (before ? cursor(before.ts, before.sid) : ''), signal ? {signal} : undefined);
+        const rows = await W.api(base + limit + (before ? cursor(before.ts, before.sid) : ''), signal ? {signal} : undefined);
         if (!current()) return [];
         if (!Array.isArray(rows)) throw new Error('歷史訊息格式錯誤');
         if (rows.length < limit || rows.some(read.map)) return rows;
+        // An inbox preview normally needs a single row. If the last row
+        // is filtered, skip older hidden records in pages, not one by one.
+        if (limit===1) limit=40;
         const first = rows[0];
         if (!first?.id || !Number.isFinite(first.createdAt)) throw new Error('歷史訊息缺少讀取位置');
         before = {ts:first.createdAt, sid:first.id};
@@ -1151,9 +1257,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       }
       return [];
     }
-    function loadThread(key, options) {
+    function loadThread(key, options, compact=false) {
       const signal=options?.signal;
-      if (signal?.aborted) return Promise.resolve();
+      if (signal?.aborted || retiredInbox) return Promise.resolve();
+      if (!signal || dirtyThreads.get(key)?.request?.signal!==signal) forgetRefresh(key);
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
       var token = threadRound[key] = {conv:conv,status:''};
@@ -1164,11 +1271,19 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (inst.state.who === key && inst.state.view === 'chat') inst.setState({});
       }
       const indicator = setTimeout(()=>status('loading'),250);
+      // Ignore a late result, and release the edit watcher immediately if
+      // the bridge is unable to settle its promise on cancellation.
+      function release() {
+        clearTimeout(indicator);
+        signal?.removeEventListener('abort',release);
+        read.finish();
+      }
+      signal?.addEventListener('abort',release,{once:true});
       var base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages';
       // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
       var had = (inst.state.threads && inst.state.threads[key]) || [];
       var have = Object.create(null), deep = had.length > 60 ? firstServer(had) : null, deepTs = deep?.ts;
-      return token.ready = visiblePage(key,conv,token,read,60,null,signal).then(function (rows) {
+      return token.ready = visiblePage(key,conv,token,read,compact?1:60,null,signal).then(function (rows) {
         if (!Array.isArray(rows)) throw new Error('訊息資料格式錯誤');
         var pages = 0;
         rows.forEach(function (m) { if (m) have[m.id] = true; });
@@ -1197,7 +1312,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
         // 重讀歷史期間，同一則訊息可能已經更新為完整文字、語音或撤回提示。
         // 用新事件覆蓋舊快照的同一列，不補回已被刪除或不在目前版本的內容。
-        var list = withIds(rows.map(read.map).filter(Boolean), live);
+        const mapped=rows.map(read.map).filter(Boolean);
+        var list = withIds(compact ? mapped.slice(-1) : mapped, live);
         // 不用較早的歷史快照覆蓋等待期間收到的新訊息，也要留下可供重送的失敗訊息。
         var ids = new Set(list.map(function (m) { return m.sid; }));
         // A row pending at request start can be acknowledged before the
@@ -1210,18 +1326,16 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         });
         if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
-        keepThread(key,th);
+        if (!compact) keepThread(key,th);
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
       }).then(function () {
-        clearTimeout(indicator);
-        read.finish();
+        release();
         if (signal?.aborted) { token.status=''; return; }
-        token.done = true;
+        token.done = !compact;
         status('');
         if (threadRound[key] === token && inst.state.who === key && inst.state.view === 'chat' && !(inst.state.threads[key] || []).length) inst.setState({});
       },function (error) {
-        clearTimeout(indicator);
-        read.finish();
+        release();
         if (signal?.aborted) { token.status=''; return; }
         status('failed');
         throw error;
@@ -1393,6 +1507,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       const request=passiveRoster;
       passiveRoster=null;
       ++loadRound;
+      rosterRemovals=null;
       groupsLoading=false;
       request.abort();
       return true;
@@ -1425,6 +1540,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       cancelGroups();
       groupsLoading=true;
       groupsDirty=false;
+      const invalidated=rosterRemovals=new Set();
       const previousRoster=inboxRoster;
       const path='/api/characters?view=inbox'+(previousRoster ? '&since='+encodeURIComponent(previousRoster.revision) : '');
       const work=Promise.all([W.api(path,options), W.api('/api/conversations?latest=1',options)]).then(function (r) {
@@ -1434,6 +1550,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         // Previous engines ignore view= and return the original array.
         const chars=Array.isArray(roster) ? roster : roster?.rows, convs=r[1];
         if (!Array.isArray(chars) || !Array.isArray(convs)) throw new Error('聊天列表資料不完整');
+        rosterRemovals=null;
         inboxRoster = roster?.revision ? roster : null;
         var previous = {};
         Object.keys(convOf).forEach(function (k) { previous[k] = convOf[k].id; });
@@ -1488,6 +1605,15 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (!wanted.size && keys.length) wanted.add(keys[0]);
         for (const k of keys) {
           const c=convOf[k], prior=previous[k]===c.id ? inst.state.threads[k] || [] : [];
+          // A roster read can predate a removal even if it resolves later.
+          // Keep the already masked list until an authoritative fresh read.
+          if (invalidated.has(c.id)) {
+            forgetRefresh(k);
+            dirtyThreads.set(k,{conv:c});
+            c.latest=null;
+            th[k]=prior;
+            continue;
+          }
           if (wanted.has(k) || !Object.hasOwn(c,'latest')) {
             th[k]=prior;
             continue;
@@ -1510,7 +1636,9 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       }).finally(()=>{
         if (round===loadRound) {
           passiveRoster=null;
+          rosterRemovals=null;
           groupsLoading=false;
+          scheduleRemoved();
           if (groupsDirty) refreshGroups();
         }
       });
@@ -1834,7 +1962,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           streams.delete(id);
         }
         if (key4) refreshAff(key4);
-        if (key4) loadThread(key4).catch(function () {});
+        if (key4) afterRemoval(key4,ev.ids);
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
         if (ev.reconnected && ev.session) {
           generating.clear();

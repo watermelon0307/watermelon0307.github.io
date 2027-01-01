@@ -9,7 +9,10 @@ const pet='os/pet.js';
 const probe='os/w3d-gpu.js';
 const callView=["yw-call-monitor.js","os/call-panel.js","os/call-singing.js","os/call-score.js","os/call-study.mjs","os/call-study.css","os/call-panel.css","os/call-rhythm.js","os/call-sense.js","os/call-language.js","os/call-stream.js","os/call-capture.js","os/call-screen.mjs","os/call-notes.mjs","os/call-scribe.js","os/call-webrtc.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const liveVoice='yw-moss-live.js';
-const onDemand=[liveVoice,'yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
+// The entry screen warms the compact character sets. The original
+// typefaces remain available for text outside those sets on first use.
+const fallbackFonts=['os/fonts/warmth-serif-300.woff2','os/fonts/warmth-serif-400.woff2'];
+const onDemand=[...fallbackFonts,liveVoice,'yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
 const viewers=['os/emoji.js','os/emoji-art.js','os/stk-plus.js','os/douyin-together.js','os/pinch-view.js','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css","yw-city3d-guard.js"];
 const playback='yw-voice-out.js';
@@ -32,13 +35,14 @@ export function setup(source,previous=source){
   const paths=rows.map(([name])=>name);
   // A release with inline WOFF2 subsets cannot have cached separate
   // font URLs. Check their exact bytes after the first online warm-up.
-  const added=paths.filter(path=>path.startsWith('os/fonts/')&&!previous.includes('"'+path+'"'));
+  const added=paths.filter(path=>path.startsWith('os/fonts/')&&!onDemand.includes(path)&&!previous.includes('"'+path+'"'));
   const regular=paths.filter(path=>path!==probe&&!onDemand.includes(path)&&!panel.includes(path)&&!added.includes(path));
   assert.ok(paths.length>=100 && paths.length===new Set(paths).size);
   assert.ok([...panel,outdated].every(path=>paths.includes(path)));
   const hashes=Object.fromEntries(rows.map(([path,,hash])=>[path,hash]));
   assert(inbox.every(path=>hashes[path]));
-  return {paths,added,regular,hashes};
+  const fallbackReady=previous.includes('"'+fallbackFonts[0]+'"');
+  return {paths,added,regular,hashes,fallbackReady};
 }
 
 async function inspect(chat,missing){
@@ -87,6 +91,14 @@ export async function prepare(page,open,old,files){
   if(mode==='studio')await visitStudio(page);
   if(mode==='voice')await visitVoice(page,false);
   if(mode==='visited'){
+    // Request one optional font through the old worker. Unused fonts
+    // must stay out of the download, used ones must also work offline.
+    if(files.fallbackReady){
+      assert.equal(await page.evaluate(async path=>{
+        const face=new FontFace('fixture serif','url("/'+path+'") format("woff2")');
+        return (await face.load()).status;
+      },fallbackFonts[0]),'loaded');
+    }
     // The probe is intentionally absent from background warm-up. Import it
     // through the old worker just as an online room would.
     assert.equal(await page.evaluate(async path=>typeof (await import('/'+path)).detectGPU,probe),'function');
@@ -106,7 +118,10 @@ export async function prepare(page,open,old,files){
   },{old,paths:files.paths});
   assert.ok(files.regular.every(path=>known.includes(path)));
   files.roomVisited=known.includes(probe);
-  if(mode==='visited')assert.equal(files.roomVisited,true);
+  if(mode==='visited'){
+    assert.equal(files.roomVisited,true);
+    if(files.fallbackReady)assert.ok(known.includes(fallbackFonts[0]),'explicit font use must populate the old cache');
+  }
   if(!files.roomVisited)files.paths=files.paths.filter(path=>path!==probe);
   if(mode==='studio')assert.ok(known.includes(studio),'opening the studio should cache its editor');
   if(mode==='voice')assert.ok(known.includes(liveVoice),'voice settings should cache the live engine');
@@ -169,14 +184,15 @@ export function requests(log,files,before){
   assert.deepEqual(hits.map(r=>r.name).sort(),wanted.sort());
   for(const hit of hits){
     if(hit.name===unavailable)assert.equal(hit.status,503);
-    else if(mode==='inbox' && hit.status===304 && inbox.includes(hit.name)){
+    else if(mode==='inbox' && hit.status===304 && (inbox.includes(hit.name)||before.replaceViewers.includes(hit.name))){
       // WebKit may keep a successful script fetch from the interrupted
       // update. Require both a prior 200 and this exact release's ETag.
       // verify() also checks the installed body while disconnected.
-      assert.equal(hit.bytes,0);
-      assert.equal(hit.revalidated,'"'+files.hashes[hit.name]+'"');
+      assert.equal(hit.bytes,0,hit.name);
+      assert.match(files.hashes[hit.name],/^[a-f0-9]{64}$/,hit.name);
+      assert.equal(hit.revalidated,'"'+files.hashes[hit.name]+'"',hit.name);
     }
-    else if(hit.name===identitySheet || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
+    else if(hit.name===identitySheet || hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200,hit.name);
     else assert.ok([200,304].includes(hit.status));
   }
   return hits;
@@ -226,6 +242,13 @@ export async function verify(chat,files,audit,online=false){
   assert.deepEqual(report.skipped,[]);
   assert.deepEqual(report.absent.slice().sort(),[...changed,...files.added].map(path=>'/'+path).sort());
   assert.equal(Object.keys(report.hashes).length,files.paths.length-changed.length-files.added.length);
+  if(mode==='visited' && files.fallbackReady){
+    assert.equal(report.hashes['/'+fallbackFonts[0]],files.hashes[fallbackFonts[0]]);
+    assert.equal(await chat.evaluate(async path=>{
+      const face=new FontFace('offline serif','url("/'+path+'") format("woff2")');
+      return (await face.load()).status;
+    },fallbackFonts[0]),'loaded');
+  }
   if(files.roomVisited){
     assert.equal(report.hashes['/'+probe],files.hashes[probe]);
     assert.equal(await chat.evaluate(async path=>typeof (await import('/'+path)).detectGPU,probe),'function');
