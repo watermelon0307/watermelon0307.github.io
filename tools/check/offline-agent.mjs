@@ -74,11 +74,12 @@ export async function rollback(page) {
   const frame=await studio(page);
   return status(frame,'WaitingApproval');
 }
-export async function verify(page,build,restart){
+export async function verify(page,build,restart,disconnected=false){
   const files=['os/Flow.html','os/mcp-agent.js','os/mcp.js?v=20261216-mobile1','vendor/fflate/fflate.umd.js',
     ...(await readdir(new URL('../../os/flow/',import.meta.url))).filter(f=>/\.(mjs|css)$/.test(f)).map(f=>'os/flow/'+f)];
-  const hash=await page.evaluate(async({files,build,text,draft})=>{
-    if(navigator.onLine)throw Error('Agent must be offline');
+  const hash=await page.evaluate(async({files,build,text,draft,disconnected})=>{
+    if(!navigator.serviceWorker.controller || navigator.onLine!==disconnected)
+      throw Error('Agent must use its worker with the expected offline mode');
     const cache=await caches.open('yw-shell-'+build);
     const result={};
     for(const path of files){
@@ -93,7 +94,7 @@ export async function verify(page,build,restart){
       if(new URL(key.url).pathname.startsWith('/api/'))throw Error('Cached API response');
     }
     return result;
-  },{files,build,text,draft});
+  },{files,build,text,draft,disconnected});
   for(const path of files){
     const bytes=await readFile(new URL('../../'+path.split('?')[0],import.meta.url));
     assert.equal(hash[path],createHash('sha256').update(bytes).digest('hex'),path);

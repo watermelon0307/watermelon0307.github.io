@@ -3955,10 +3955,20 @@ class FIA {
     const t = A.replace(/PRAGMA\s+(journal_mode|synchronous|busy_timeout)\s*=\s*\w+\s*;?/gi, ""), i = t.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " "), n = /\b(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(i);
     let complete=false;
     try {
-      t.trim() && this.db.exec(t);
+      // The static schema has no result rows. Without bind parameters
+      // sql.js run uses one sqlite3_exec call for the whole DDL batch.
+      if (options?.schemaBatch) this.db.run(t);
+      else if (t.trim()) this.db.exec(t);
       complete=true;
     } finally {
-      if (n) this.inTx=this.transactionOpen()?1:0;
+      if (n) {
+        // Only the successful, exact boundaries emitted by tx() determine
+        // the state on their own. A failed COMMIT can leave it open. A
+        // RELEASE or combined script must check the engine's final state.
+        if (complete && t==="BEGIN") this.inTx=1;
+        else if (complete && (t==="COMMIT" || t==="ROLLBACK")) this.inTx=0;
+        else this.inTx=this.transactionOpen()?1:0;
+      }
       if (!complete || !prior || this.schemaStamp()!==prior) this.dirty(t);
     }
   }
@@ -7300,7 +7310,7 @@ class dCA {
     const opening=prepared && this.raw.openingStamp();
     this.raw.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF; PRAGMA busy_timeout = 3000;");
     this.tx(() => {
-      this.raw.exec(ECA);
+      this.raw.exec(ECA,{schemaBatch:true});
       this.migrate();
     });
     // Legacy device settings are removed with VACUUM, outside any transaction.
@@ -7308,8 +7318,22 @@ class dCA {
     if (opening) this.raw.reuseOpening(opening);
   }
   migrate() {
+    // All identifiers here come from the application's migration list.
+    // Prepare a zero-row projection to check the common up-to-date case
+    // without copying user rows or per-column PRAGMA metadata into JS.
+    const targets=[...new Set(QCA.map(([name])=>name))];
+    const projection=QCA.map(([name,column])=>name+"."+column).join(",");
+    let current=false;
+    try {
+      this.all("SELECT "+projection+" FROM "+targets.join(" CROSS JOIN ")+" LIMIT 0");
+      current=true;
+    } catch (error) {
+      // Only missing fields call for an upgrade. Let all other failures
+      // reach the existing transaction rollback and recovery screen.
+      if (!/no such column:/i.test(error?.message || "")) throw error;
+    }
     const tables = new Map();
-    for (const [table, column, declaration] of QCA) {
+    if (!current) for (const [table, column, declaration] of QCA) {
       if (!tables.has(table)) tables.set(table,new Set(this.all(`PRAGMA table_info(${table})`).map(row=>row.name)));
       const known=tables.get(table);
       if (!known.has(column)) {

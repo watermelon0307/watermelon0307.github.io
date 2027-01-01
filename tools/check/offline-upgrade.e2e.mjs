@@ -6,7 +6,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {localBrowser} from './browser-fixture.mjs';
+import {localBrowser,disconnectOrigin} from './browser-fixture.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const previous=process.env.OFFLINE_BASE||root;
@@ -133,7 +133,11 @@ const startupFiles=startup?.setup(current,previous===root?current:await readFile
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map(), sentBeforeRetry=new Set();
 let chatRequests=null, attempt=null;
-const disconnect=process.env.OFFLINE_DROP_TEST==='1';
+// WebKit's page-level offline emulation blocks navigation before the
+// controlling service worker can respond. Use an actual stopped server
+// for the workflow journey (including each interrupted installation).
+const disconnect=process.env.OFFLINE_DROP_TEST==='1' ||
+    ((process.env.OFFLINE_AGENT==='1'||process.env.OFFLINE_FLOW_CALENDAR==='1') && disconnectOrigin);
 if(disconnect)assert.notEqual(process.env.OFFLINE_WARM,'1','requires native offline events');
 const currentEntry=(await readFile(resolve(root,'index.html'),'utf8')).match(/\.\/index\.app\.js\?v=[a-f0-9]{20}"/)[0];
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
@@ -913,7 +917,12 @@ async function checkChat(expected) {
       pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
     }
     if (agent && expected===build) {
-      report.agent=await agent.verify(page,build,()=>boot(build));
+      const before=loaded;
+      const checkOrigin=()=>{if(disconnect)assert.equal(srv.listening,false,'workflow reached its origin')};
+      checkOrigin();
+      report.agent=await agent.verify(page,build,()=>{checkOrigin();return boot(build)},disconnect);
+      checkOrigin();
+      assert.equal(loaded,before,'agent approvals and draft recovery must not transfer any bytes');
       pass('Flow 舊草稿與未核准任務離線保留，重開不沿用檢視票據，逐次確認才產生一次結果');
       if(flowCalendar){
         const {prepareAngel}=await import('./angel-fixture.mjs');
@@ -2127,14 +2136,17 @@ try {
     assert.deepEqual(report.agentInterrupted.previous,report.original);
     assert.equal((await shell(build)).files,0);
     offline=true;
-    await context.setOffline(true);
+    const before=loaded;
+    await setConnection(false);
     try {
+      if(disconnect)assert.equal(srv.listening,false);
       await boot(old);
       report.agentRollback=await agent.rollback(page);
       assert.deepEqual(report.agentRollback,report.originalAgent);
+      assert.equal(loaded,before,'agent rollback must stay offline');
     } finally {
       offline=false;
-      await context.setOffline(false);
+      await setConnection(true);
     }
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
