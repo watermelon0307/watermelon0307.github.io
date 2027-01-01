@@ -36,7 +36,21 @@
 .fc-mini.merged::before { opacity:1; transform:translate(-50%,-50%); }
 .fc-mini.merged i { transform:translateX(11px) scale(.46); }
 .fc-mini.merged i + i { transform:translateX(-11px) scale(.46); }
-[data-wos-root="FirstChat"] .cr-foot { flex:none; padding-bottom:max(18px,env(safe-area-inset-bottom,0px))!important; }
+/* The host's swipe area can be taller than the visible Home line.
+   The shared composer already gives its controls 6px of clearance. */
+[data-wos-root="FirstChat"] .cr-foot {
+  --fc-safe:max(env(safe-area-inset-bottom,0px),var(--fc-bar,min(37px,calc(100vw * 24 / 390))));
+  --fc-gap:18px;
+  flex:none; padding-bottom:max(var(--fc-gap),calc(var(--fc-safe) - 6px))!important;
+}
+.fc-finish {
+  /* Inset the first button past the shell's left-edge swipe region. */
+  margin-inline:clamp(6px,calc(100vw * 16 / 390 - 9px),16px);
+  padding-bottom:clamp(0px,calc(var(--fc-safe) - var(--fc-gap)),6px);
+}
+@media (max-height:430px) {
+  [data-wos-root="FirstChat"] .cr-top { margin-inline:max(12px,min(26px,4.25vw))!important; }
+}
 [data-wos-root="FirstChat"] .cr-inbar { padding-block:6px!important; box-sizing:border-box; }
 [data-wos-root="FirstChat"] #draft {
   border-radius:20px!important; padding:8px 13px!important;
@@ -54,7 +68,28 @@
 @media (max-height:500px) {
   [data-wos-root="FirstChat"] .cr-top { margin-top:max(4px,env(safe-area-inset-top,0px))!important; padding-block:3px!important; }
   .fc-track { margin-top:5px; }
-  [data-wos-root="FirstChat"] .cr-foot { padding-bottom:max(14px,env(safe-area-inset-bottom,0px))!important; }
+  [data-wos-root="FirstChat"] .cr-foot { --fc-gap:14px; }
+}
+/* Leave room for both the explanation and its example on a short
+   landscape screen. Keep the full reading order when text wraps. */
+@media (min-width:520px) and (max-height:440px) {
+  .fc-card { width:min(560px,calc(100% - 48px)); padding:8px 13px; }
+  .fc-card[data-tip="folder"] {
+    display:grid; grid-template-columns:minmax(0,1fr) fit-content(44%);
+    align-items:center; column-gap:12px;
+  }
+  .fc-card[data-tip="folder"] > :is(strong,span) { grid-column:1; }
+  .fc-demo { grid-column:2; grid-row:1 / span 2; margin:0; justify-content:center; }
+  .fc-demo span:last-child { min-width:0; overflow-wrap:anywhere; }
+  /* The reveal button sits beside the read-only hint. The send target
+     stays put so an extra tap cannot hit a different action. */
+  [data-wos-root="FirstChat"] .cr-foot:has(.fc-reveal) {
+    display:grid; grid-template-columns:fit-content(42%) minmax(0,1fr);
+    align-items:center; column-gap:8px;
+  }
+  .cr-foot:has(.fc-reveal) .fc-notice { grid-column:1 / -1; }
+  .cr-foot:has(.fc-reveal) .fc-reveal { position:static; overflow-wrap:anywhere; margin-inline-start:16px; }
+  #msglist:has(.cr-typing), #msglist:has(.xp-bub[aria-hidden="true"]) { padding-bottom:16px!important; }
 }
 @media (max-width:359px) {
   .fc-skip { padding-inline:9px; }

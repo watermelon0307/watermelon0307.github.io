@@ -34,6 +34,16 @@ async function boot(width=390,height=844,locale='zh-Hant',direct=false,reduce=fa
   p.setDefaultTimeout(10000)
   p.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.message.substring(0,254))})
   p.on('request',r=>{if(r.frame().url().includes('FirstChat'))requests.push([r.method(),r.url().split('/').pop().slice(0,110)])})
+  if(process.env.LESSON_FIT_TEST==='legacy')await p.addInitScript(()=>{
+    const supports=CSS.supports.bind(CSS)
+    CSS.supports=(...args)=>args[0]==='field-sizing'?false:supports(...args)
+    if(!location.pathname.endsWith('/FirstChat.dc.html'))return
+    document.addEventListener('DOMContentLoaded',()=>{
+      const fixed=document.createElement('style')
+      fixed.textContent='[data-wos-root="FirstChat"] textarea#draft {field-sizing:fixed!important}'
+      document.head.append(fixed)
+    },{once:true})
+  })
   await p.addInitScript(({locale,dark})=>{
     try{
       if(window.top===window){
@@ -103,6 +113,21 @@ async function layout(f,tag){
       if(target.tagName==='BUTTON'&&(target.offsetHeight<44||target.offsetWidth<44))bad.push(target.className+' size')
       if(target.id==='draft'&&target.scrollHeight>target.clientHeight+3)bad.push('clipped input')
     }
+    // Both the centre and the bottom of each target must belong to the
+    // room. A tap intercepted by the shell can look like a successful
+    // return to Home while skipping the lesson's actual finish handler.
+    const frame=window.frameElement
+    const rect=frame.getBoundingClientRect()
+    for(const el of root.querySelectorAll('.cr-send,.fc-again,.fc-start,.fc-reveal,.cr-back,.fc-skip')){
+      const box=el.getBoundingClientRect()
+      if(!box.width) continue
+      for(const x of [box.left+6,box.left+box.width/2,box.right-6]){
+        for(const y of [box.top+box.height/2,box.bottom-2]){
+          const hit=frame.ownerDocument.elementFromPoint(rect.left+x,rect.top+y)
+          if(hit!==frame)bad.push(el.className+' covered by '+hit?.className)
+        }
+      }
+    }
     return bad
   })
   assert.deepEqual(result,[],tag)
@@ -111,6 +136,12 @@ async function at(f,ui,i){
   await f.waitForFunction(value=>document.querySelector('#draft')?.value===value,ui.lines[i][0])
   assert.equal(await f.locator('#draft').evaluate(el=>el.readOnly&&el.inputMode==='none'),true)
   assert.ok((await f.locator('.cr-who-s').innerText()).includes((i+1)+'/9'))
+  // The send command announces the actual preset even if the user
+  // reached the button directly. The input stays read-only.
+  assert.equal(await f.locator('.cr-send').evaluate(button=>{
+    const el=document.getElementById(button.getAttribute('aria-describedby'))
+    return el?.textContent
+  }),ui.lines[i][0])
   assert.equal(await f.locator('.cr-mine').count(),i)
   const progress=f.getByRole('progressbar',{name:ui.title})
   assert.equal(await progress.getAttribute('aria-valuenow'),String(i))
@@ -139,6 +170,8 @@ async function turn(f,ui,i,slow=false){
         if(!button)return
         const r=button.getBoundingClientRect()
         if(!button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return
+        const frame=window.frameElement, box=frame.getBoundingClientRect()
+        if(frame.ownerDocument.elementFromPoint(box.x+r.x+6, box.y+r.y+r.height/2)!==frame)return
         window.earlyReveal=true
         button.click()
       })
@@ -253,6 +286,15 @@ async function full(){
         await f.waitForTimeout(1440)
         await shot(p,'demo')
         await layout(f,'demo')
+        if(width>=568&&height>=320&&height<=440) {
+          const area=await f.evaluate(()=>{
+            const box=selector=>document.querySelector(selector).getBoundingClientRect()
+            const list=box('#msglist'),card=box('.fc-card[data-tip="folder"]')
+            const last=[...document.querySelectorAll('.cr-their .xp-bub')].at(-1).getBoundingClientRect()
+            return {reply:Math.round(last.top-list.top),card:Math.round(list.bottom-card.bottom)}
+          })
+          assert.ok(area.reply>=-1&&area.card>=-1,'keep the folder explanation and controls visible '+JSON.stringify(area))
+        }
       }
     }
     assert.equal(await f.locator('.fc-card').count(),4)
@@ -484,12 +526,29 @@ async function motion(){
     await p.setViewportSize({width:320,height:588})
     await f.waitForFunction(()=>innerWidth<=320)
     await fit('portrait')
+    // Enlarge just the reading surfaces and the preset. Keep a real
+    // narrow shell and a real text area, including the browser's wrap.
+    const large=await f.addStyleTag({content:
+      'html body .cr-room #draft, html body .cr-room .xp-bub {font-size:22px!important;line-height:1.45!important}'})
+    await f.evaluate(()=>window.dispatchEvent(new Event('resize')))
+    await fit('large')
+    assert.equal(await f.locator('#draft').evaluate(el=>getComputedStyle(el).fontSize),'22px')
+    await large.evaluate(el=>el.remove())
+    await f.evaluate(()=>window.dispatchEvent(new Event('resize')))
+    await fit('restored')
     const n=requests.length
     await ctx.setOffline(true)
     await f.evaluate(()=>{
       const list=document.getElementById('msglist')
       const pos=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
       const writes=window.measurePin={calls:0,same:0}
+      const area=document.querySelector('#draft')
+      const scrollHeight=Object.getOwnPropertyDescriptor(Element.prototype,'scrollHeight')
+      window.inputReads=0
+      Object.defineProperty(area,'scrollHeight',{configurable:true,get(){
+        window.inputReads++
+        return scrollHeight.get.call(this)
+      }})
       Object.defineProperty(list,'scrollTop',{configurable:true,get(){return pos.get.call(this)},set(input){
         const y=pos.get.call(this)
         pos.set.call(this,input)
@@ -500,6 +559,14 @@ async function motion(){
     await f.locator('.cr-send').click()
     await f.locator('.cr-typing').waitFor()
     await at(f,ui,6)
+    const reads=await f.evaluate(()=>{
+      const count=window.inputReads
+      delete document.querySelector('#draft').scrollHeight
+      return {count,native:CSS.supports('field-sizing','content')}
+    })
+    if(reads.native)assert.equal(reads.count,0,'no JS remeasurement when the browser sizes the preset')
+    else assert.ok(reads.count>0,'measure the wrapped preset when native fitting is unavailable')
+    console.log('Preset sizing',reads)
     await fit('received')
     const writes=await f.evaluate(()=>measurePin)
     console.log('One reply with line wraps',browserName,writes)
@@ -522,6 +589,11 @@ async function motion(){
     await p.setViewportSize({width:734,height:360})
     await f.waitForFunction(()=>innerWidth>=700 && innerHeight<=360)
     await fit('landscape',false)
+    // Simulate extra space taken by host UI that the child frame's own
+    // safe-area env() doesn't include. A rotation alone isn't enough.
+    await p.locator('.wos-win.top .wos-homebar').evaluate(el=>el.style.height='54px')
+    await f.waitForFunction(()=>document.documentElement.style.getPropertyValue('--fc-bar')==='54px')
+    await fit('inset',false)
     assert.equal(await f.evaluate(()=>{
       const button=document.querySelector('.cr-send')
       for(const el of [button,document.querySelector('.fc-skip')]){

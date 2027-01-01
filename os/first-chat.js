@@ -177,10 +177,12 @@
       if (end - list.scrollTop > .5) list.scrollTop = end;
       alignedAt = list.scrollTop;
     }
+    const nativeFit = window.CSS?.supports?.('field-sizing','content');
     function sizeInput(input) {
       if (!input) return;
-      input.readOnly = true;
-      input.inputMode = 'none';
+      if (!input.readOnly) input.readOnly = true;
+      if (input.inputMode !== 'none') input.inputMode = 'none';
+      if (nativeFit) return;
       // The shared chat skin fixes the input height. Scripted text must
       // remain fully visible, including after an orientation change.
       input.style.setProperty('height', 'auto', 'important');
@@ -193,9 +195,16 @@
     }
     // A growing answer changes line count a handful of times. The text
     // store can render each character without measuring the layout per tick.
+    // Home is outside our iframe. Its hit area scales with the shell
+    // even though FirstChat uses a 1:1 canvas. Include its safe area
+    // without reading layout in a gesture or text update.
+    const homeBar = window.frameElement?.closest('.wos-win')?.querySelector('.wos-homebar');
     const size = window.ResizeObserver && new ResizeObserver(entries => {
       for (const change of entries) {
-        if (change.target === bubble) {
+        if (change.target === homeBar) {
+          const height = change.borderBoxSize?.[0]?.blockSize ?? homeBar.offsetHeight;
+          document.documentElement.style.setProperty('--fc-bar', Math.ceil(height) + 'px');
+        } else if (change.target === bubble) {
           const height = change.contentRect.height;
           if (height !== lastHeight) { lastHeight = height; follow(); }
         } else if (change.target === room('msglist')) follow();
@@ -373,7 +382,7 @@
     function onKey(e) {
       if (e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' ')) return;
       const input = e.target.id === 'draft';
-      if (!input && !e.target.closest?.('.cr-send,.fc-reveal,.fc-again,.fc-start,.fc-skip')) return;
+      if (!input && !e.target.closest?.('.cr-send,.fc-reveal,.fc-again,.fc-start,.fc-skip,.fc-demo,.cr-back')) return;
       // The lesson is read-only. A confirmation keystroke or a held
       // shortcut must never advance the lesson or activate the next button.
       if (e.repeat || e.isComposing || e.keyCode === 229) {
@@ -412,6 +421,7 @@
       listen(true);
       const list = room('msglist');
       if (list) size?.observe(list);
+      if (homeBar) size?.observe(homeBar, {box:'border-box'});
       offPrefs = window.WOS?.listenHost?.('yw-cores-change',preference);
       offOwner = window.WOS?.onOwnerChange?.(dispose);
       if (dead) return;

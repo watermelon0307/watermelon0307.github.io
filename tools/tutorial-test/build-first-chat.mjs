@@ -87,7 +87,7 @@ const typing = block('<sc-if value="{{typing}}"', '<span class="cr-edge"')
 const composer = line('id="draft"').replace(/ sc-camel-on-change=.*? placeholder="{{ph}}"/,
   ' sc-camel-read-only="{{locked}}" sc-camel-input-mode="none" aria-label="{{ui.fixed}}"')
 const send = line('class="cr-send" data-no-press').replace('aria-label="傳送"',
-  'type="button" aria-label="{{ui.send}}" aria-disabled="{{blocked}}"')
+  'type="button" aria-label="{{ui.send}}" aria-disabled="{{blocked}}" aria-describedby="fc-prompt"')
 const theme = line("mist: { name: '霧'").trim().replace(/^mist: /,'').replace(/,$/,'')
 const content = `<!DOCTYPE html>
 <!-- Generated from Main.dc.html and first-chat.json by tools/tutorial-test/build-first-chat.mjs. -->
@@ -144,7 +144,8 @@ ${bubble(true)}
       </sc-for>
 ${typing}
 ${line('class="cr-foot"')}
-      <span role="status" class="sr">{{announcement}}</span>
+      <span role="status" aria-atomic="true" class="sr">{{announcement}}</span>
+      <span id="fc-prompt" hidden>{{draft}}</span>
       <sc-if value="{{notice}}" hint-placeholder-val="{{false}}"><div class="fc-notice">{{ui.lost}}</div></sc-if>
       <sc-if value="{{learning}}" hint-placeholder-val="{{true}}">
         <sc-if value="{{busy}}" hint-placeholder-val="{{false}}">

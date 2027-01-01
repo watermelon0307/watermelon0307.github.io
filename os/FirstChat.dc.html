@@ -107,7 +107,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </sc-if>
     </div>
     <div class="cr-foot" style="position: relative; z-index: 3; padding: 0 10px 16px">
-      <span role="status" class="sr">{{announcement}}</span>
+      <span role="status" aria-atomic="true" class="sr">{{announcement}}</span>
+      <span id="fc-prompt" hidden>{{draft}}</span>
       <sc-if value="{{notice}}" hint-placeholder-val="{{false}}"><div class="fc-notice">{{ui.lost}}</div></sc-if>
       <sc-if value="{{learning}}" hint-placeholder-val="{{true}}">
         <sc-if value="{{busy}}" hint-placeholder-val="{{false}}">
@@ -115,7 +116,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-if>
       <div class="cr-inbar" style="display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 0 6px; border-radius: 28px; background: {{t.bar}}; backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); box-shadow: inset 0 0 0 1px {{t.line}}, inset 0 1px 0 var(--c-fill-2, rgba(255,255,255,.1)), 0 14px 30px -18px rgba(0,0,0,.6)">
         <textarea rows="1" maxlength="4000" id="draft" class="cr-input" value="{{draft}}" sc-camel-read-only="{{locked}}" sc-camel-input-mode="none" aria-label="{{ui.fixed}}" autocomplete="off" style="flex: 1; min-width: 0; resize: none; min-height: 40px; max-height: 8em; border: 0; outline: 0; background: transparent; font-size: 15.5px; padding: 8px 6px"></textarea>
-        <button class="cr-send" data-no-press="true" type="button" aria-label="{{ui.send}}" aria-disabled="{{blocked}}" sc-camel-on-click="{{send}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; opacity: {{sendOp}}; transform: {{sendT}}; box-shadow: {{t.sendSh}}; display: {{xmic.sendD}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+        <button class="cr-send" data-no-press="true" type="button" aria-label="{{ui.send}}" aria-disabled="{{blocked}}" aria-describedby="fc-prompt" sc-camel-on-click="{{send}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; opacity: {{sendOp}}; transform: {{sendT}}; box-shadow: {{t.sendSh}}; display: {{xmic.sendD}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
       </div>
       </sc-if>
       <sc-if value="{{complete}}" hint-placeholder-val="{{false}}">
