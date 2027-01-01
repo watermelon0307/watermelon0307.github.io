@@ -41,7 +41,7 @@ const ctx = {};
 vm.createContext(ctx);
 const store = {};
 ctx.localStorage = { getItem: (k) => (k in store ? store[k] : null) };
-vm.runInContext([fn('im'), fn('ub'), fn('st'), fn('Ye'), line('const ywLifeShareKey'), fn('ywLifeShare'), fn('ywLifeSharePut'), fn('ywPlanOn'), fn('ywMoodToday'), fn('ywShareHints'), fn('ywTodosFor'), fn('ywTaskMatch'), line('const ywTodoCap'), fn('ywListTodos'),
+vm.runInContext([fn('im'), fn('ub'), fn('st'), fn('Ye'), line('const ywLifeShareKey'), fn('ywLifeShare'), fn('ywLifeSharePut'), fn('ywPlanOn'), fn('ywLifeCalYmd'), fn('ywPlanHistory'), fn('ywMoodToday'), fn('ywShareHints'), fn('ywTodosFor'), fn('ywTaskMatch'), line('const ywTodoCap'), fn('ywListTodos'),
   'this.T = { ub, ywTaskMatch, ywLifeShare, ywLifeSharePut, ywShareHints, ywMoodToday, ywTodosFor, ywListTodos, ywTodoCap };'].join('\n'), ctx);
 const T = ctx.T;
 const NOW = new Date(2026, 11, 17, 21, 0).getTime();   // 這台裝置（Asia/Shanghai）2026/12/17 週四 21:00
@@ -181,12 +181,17 @@ console.log('\n聊天提示：計畫、日記、心情');
   plan('p5', 'ch_a', '林知夏自己盯的', 'daily');
   plan('p6', 'ch_b', '停掉的計畫', 'daily', { active: 0 });
   plan('p7', 'ch_b', '平日喝水', 'weekdays');
+  for (const [i, value] of ['{','null','{}','[false]','"2026-12-17"','[null]','["2026-02-30"]'].entries()) {
+    plan('bad'+i, 'ch_b', '損壞的計畫'+i, 'daily',{time:'00:00'});
+    e.db.run('UPDATE plans SET done_dates=? WHERE id=?',value,'bad'+i);
+  }
   e.db.run("INSERT INTO journal(date, note) VALUES('2026-12-17', ?), ('2026-12-16', '昨天的日記')", '今天去了海邊，' + '風很大'.repeat(80));
   store['warmth.mood.v1'] = JSON.stringify({ v: 1, days: { '2026-12-17': { mood: 0, note: '看到海了', lock: false, at: NOW } } });
   const off = T.ywShareHints(e, 'ch_a').join('\n');
   ok(off === '', '預設（只開待辦）：計畫、日記、心情一個字都不給', off);
   T.ywLifeSharePut(e, { plans: true, journal: true, mood: true });
   const h = T.ywShareHints(e, 'ch_a').join('\n');
+  ok(!h.includes('損壞的計畫'), '讀不懂的打卡資料不推測，也不佔用其他計畫的名額');
   ok(h.includes('「早起跑步」（07:30，和周未眠約的，已完成）') && h.includes('「週四的鋼琴課」（19:00，和周未眠約的）') && h.includes('平日喝水'), '計畫：今天的、別的 TA 的、寫出是誰、做完了沒', h);
   ok(!/週五才有的事|昨天那一次|林知夏自己盯的|停掉的計畫/.test(h), '計畫：不是今天的、這位 TA 自己的（本來就在提示裡）、停掉的都不給', h);
   ok(h.includes('今天去了海邊') && !h.includes('昨天的日記'), '日記：只給今天那段', h);

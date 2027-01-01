@@ -59,15 +59,53 @@ export function create({$jA, BaA, CT, Ct, Jn, Lt, M, Mc, Mr, NQ, Nb, Ot, Qr, Sc,
     }, children: "儲存" })] })] });
   }
   function BHA() {
-    const e = Lt((g) => g.boot), [A, t] = M.useState([]), [i, n] = M.useState(false), [s, a] = M.useState({ title: "", time: "07:30", repeat: "daily", kind: "message", characterId: e.characters[0]?.id ?? "", date: ZC(), weekday: 1 }), r = M.useCallback(() => oA.get("/api/life/plans").then(t), []);
-    return M.useEffect(() => {
+    const e = Lt((g) => g.boot), [A, t] = M.useState([]), [i, n] = M.useState(false), [s, a] = M.useState({ title: "", time: "07:30", repeat: "daily", kind: "message", characterId: e.characters[0]?.id ?? "", date: ZC(), weekday: 1 });
+    const [status,setStatus]=M.useState("loading"), [busy,setBusy]=M.useState(false);
+    const current=M.useRef(0), pending=M.useRef(false);
+    const r=M.useCallback(async()=>{
+      const attempt=++current.current;
+      try {
+        const plans=await oA.get("/api/life/plans");
+        if(!Array.isArray(plans))throw Error();
+        if(attempt===current.current){ t(plans); setStatus("ready"); }
+      } catch {
+        if(attempt===current.current)setStatus("failed");
+      }
+    },[]);
+    M.useEffect(()=>{
       r();
-    }, [r]), o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "監督計畫", right: o.jsx("button", { className: "icon-btn", "aria-label": "新增", onClick: () => n(true), children: o.jsx(ks, { size: 22 }) }) }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [A.length === 0 && o.jsx(so, { icon: "⏰", children: "想早起、健身、搶購、按時吃藥？設好時間，TA 會準時來督促你（也可以打電話）。" }), A.map((g) => {
-      const I = e.characters.find((B) => B.id === g.characterId), C = g.doneDates.includes(ZC());
-      return o.jsxs("div", { className: "card row", children: [o.jsx(Xi, { ch: I, size: 38 }), o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 600 }, children: g.title }), o.jsxs("div", { className: "small muted", children: [{ once: g.date ?? "一次", daily: "每天", weekdays: "平日", weekly: `每週${"日一二三四五六"[g.weekday ?? 0]}` }[g.repeat], " ", !ywLifeCalHm(g.time) ? "全天・不提醒" : g.time + (g.kind === "call" ? "・打電話" : "・傳訊息"), "・", I?.name, g.streak > 0 ? `・連續 ${g.streak} 次` : ""] })] }), C ? o.jsx("span", { className: "tag", children: "今天完成" }) : o.jsxs("button", { className: "btn sm", onClick: () => oA.post(`/api/life/plans/${g.id}/done`).then(r), children: [o.jsx(Sc, { size: 14 }), " 打卡"] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => confirm("刪除這個計畫？") && oA.del(`/api/life/plans/${g.id}`).then(r), children: o.jsx(Vs, { size: 15, color: "var(--ink-3)" }) })] }, g.id);
-    })] }), o.jsxs(Ot, { open: i, onClose: () => n(false), title: "新增監督計畫", children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "要做什麼" }), o.jsx("input", { className: "input", value: s.title, onChange: (g) => a({ ...s, title: g.target.value }), placeholder: "例：晚上九點健身三十分鐘、十點搶演唱會門票" })] }), o.jsxs("div", { className: "row", children: [o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "時間" }), o.jsx("input", { className: "input", type: "time", value: s.time, onChange: (g) => a({ ...s, time: g.target.value }) }), o.jsx("small", { className:"muted",children:"留空為全天，不發提醒" })] }), o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "誰來監督" }), o.jsx("select", { className: "select", value: s.characterId, onChange: (g) => a({ ...s, characterId: g.target.value }), children: e.characters.map((g) => o.jsx("option", { value: g.id, children: g.name }, g.id)) })] })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "重複" }), o.jsx(fs, { value: s.repeat, onChange: (g) => a({ ...s, repeat: g }), options: [{ value: "once", label: "一次" }, { value: "daily", label: "每天" }, { value: "weekdays", label: "平日" }, { value: "weekly", label: "每週" }] })] }), s.repeat === "once" && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "日期" }), o.jsx("input", { className: "input", type: "date", value: s.date, onChange: (g) => a({ ...s, date: g.target.value }) })] }), s.repeat === "weekly" && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "星期" }), o.jsx("div", { className: "chips", children: "日一二三四五六".split("").map((g, I) => o.jsx("button", { className: `chip ${s.weekday === I ? "on" : ""}`, onClick: () => a({ ...s, weekday: I }), children: g }, g)) })] }), s.time && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "提醒方式" }), o.jsx(fs, { value: s.kind, onChange: (g) => a({ ...s, kind: g }), options: [{ value: "message", label: "傳訊息" }, { value: "call", label: "打電話" }] })] }), o.jsx("button", { className: "btn primary block", disabled: !ywValidPlan(s), onClick: async () => {
-      await oA.post("/api/life/plans", s), n(false), a({ ...s, title: "" }), r();
-    }, children: "建立" })] })] });
+      return ()=>{ ++current.current; };
+    },[r]);
+    async function change(action,title) {
+      if(pending.current)return;
+      pending.current=true;
+      setBusy(true);
+      const start=current.current;
+      try {
+        await action();
+      } catch(err) {
+        if(start===current.current)_A.toast({title,body:err?.message || "請稍後再試。"});
+      } finally {
+        // A stale page may have attempted to check in after a restore.
+        // Re-read the list without replaying the write.
+        if(start===current.current)await r();
+        pending.current=false;
+        setBusy(false);
+      }
+    }
+    return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "監督計畫", right: o.jsx("button", { className: "icon-btn", "aria-label": "新增", onClick: () => n(true), children: o.jsx(ks, { size: 22 }) }) }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, "aria-busy":busy || status==="loading", children: [
+      status==="loading" && o.jsx("div",{role:"status",className:"small muted",children:"讀取計畫中…"}),
+      status==="failed" && o.jsxs("div",{role:"alert",className:"card",children:[
+        "暫時無法更新計畫。",o.jsx("button",{className:"btn sm",disabled:busy,onClick:()=>{setStatus("loading");r();},children:"重新讀取"})]}),
+      status==="ready" && A.length === 0 && o.jsx(so, { icon: "⏰", children: "想早起、健身、搶購、按時吃藥？設好時間，TA 會準時來督促你（也可以打電話）。" }), A.map((g) => {
+      const I = e.characters.find((B) => B.id === g.characterId), unavailable=g.historyUnavailable || !Array.isArray(g.doneDates);
+      const C=!unavailable && g.doneDates.includes(ZC()), path="/api/life/plans/"+encodeURIComponent(g.id);
+      return o.jsxs("div", { className: "card row", children: [o.jsx(Xi, { ch: I, size: 38 }), o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 600 }, children: g.title }), o.jsxs("div", { className: "small muted", children: [{ once: g.date ?? "一次", daily: "每天", weekdays: "平日", weekly: `每週${"日一二三四五六"[g.weekday ?? 0]}` }[g.repeat], " ", !ywLifeCalHm(g.time) ? "全天・不提醒" : g.time + (g.kind === "call" ? "・打電話" : "・傳訊息"), "・", I?.name, g.streak > 0 ? `・連續 ${g.streak} 次` : ""] }), unavailable && o.jsx("div",{className:"small muted",children:"無法讀取打卡紀錄，原紀錄已保留。"})] }), unavailable ? null : C ? o.jsx("span", { className: "tag", children: "今天完成" }) : o.jsxs("button", { className: "btn sm", disabled:busy || status!=="ready", onClick: () => change(()=>oA.post(path+"/done"),"未完成打卡"), children: [o.jsx(Sc, { size: 14 }), " 打卡"] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", disabled:busy || status!=="ready", onClick: () => confirm("刪除這個計畫？") && change(()=>oA.del(path),"未能刪除計畫"), children: o.jsx(Vs, { size: 15, color: "var(--ink-3)" }) })] }, g.id);
+    })] }), o.jsxs(Ot, { open: i, onClose: () => n(false), title: "新增監督計畫", children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "要做什麼" }), o.jsx("input", { className: "input", value: s.title, onChange: (g) => a({ ...s, title: g.target.value }), placeholder: "例：晚上九點健身三十分鐘、十點搶演唱會門票" })] }), o.jsxs("div", { className: "row", children: [o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "時間" }), o.jsx("input", { className: "input", type: "time", value: s.time, onChange: (g) => a({ ...s, time: g.target.value }) }), o.jsx("small", { className:"muted",children:"留空為全天，不發提醒" })] }), o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "誰來監督" }), o.jsx("select", { className: "select", value: s.characterId, onChange: (g) => a({ ...s, characterId: g.target.value }), children: e.characters.map((g) => o.jsx("option", { value: g.id, children: g.name }, g.id)) })] })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "重複" }), o.jsx(fs, { value: s.repeat, onChange: (g) => a({ ...s, repeat: g }), options: [{ value: "once", label: "一次" }, { value: "daily", label: "每天" }, { value: "weekdays", label: "平日" }, { value: "weekly", label: "每週" }] })] }), s.repeat === "once" && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "日期" }), o.jsx("input", { className: "input", type: "date", value: s.date, onChange: (g) => a({ ...s, date: g.target.value }) })] }), s.repeat === "weekly" && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "星期" }), o.jsx("div", { className: "chips", children: "日一二三四五六".split("").map((g, I) => o.jsx("button", { className: `chip ${s.weekday === I ? "on" : ""}`, onClick: () => a({ ...s, weekday: I }), children: g }, g)) })] }), s.time && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "提醒方式" }), o.jsx(fs, { value: s.kind, onChange: (g) => a({ ...s, kind: g }), options: [{ value: "message", label: "傳訊息" }, { value: "call", label: "打電話" }] })] }), o.jsx("button", { className: "btn primary block", disabled: busy || !ywValidPlan(s), onClick: () => change(async () => {
+      await oA.post("/api/life/plans", s);
+      n(false);
+      a({ ...s, title: "" });
+    },"未能建立計畫"), children: "建立" })] })] });
   }
   function EHA() {
     const [e, A] = M.useState(null), [t, i] = M.useState(ZC()), n = M.useCallback(() => oA.get("/api/life/period").then(A), []);

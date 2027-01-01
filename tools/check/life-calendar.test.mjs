@@ -88,7 +88,7 @@ const SERVER = [
   'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywLifeCalendar', 'ywLifeCalRoute', 'ywLifeCalIcs', 'ZvA',
   line('const ywCplDay = '), line('const ywDaysKey = '), 'ywCplDn', 'ywCplDs', 'ywCplToday', 'ywCplYearDay', 'ywCplStart', 'ywCplData', 'ywCplSave', 'ywCplClip',
   'ywDayClean', 'ywDayDate', 'ywDaysRaw', 'ywDaysOwn', 'ywDaysCouple', 'ywDayTitle', 'ywDayNext', 'ywDaysChar', 'ywDaysList', 'ywDayHints', 'ywDaysPut', 'ywDaysInput', 'ywDaysWrite',
-  'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'pi', 'QS', 'cu', 'Xw', 'Sv', '_vA', 'htA', 'ViA', 'sp', 'ab'
+  'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'pi', 'QS', 'cu', 'Xw', 'Sv', '_vA', 'htA', 'ViA', 'ywPlanHistory', 'sp', 'ab'
 ].map((x) => x.startsWith('const ') ? x : fn(x)).join('\n');
 const STUBS = `
 const WE = { schedule: 2 };

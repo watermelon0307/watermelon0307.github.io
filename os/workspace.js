@@ -423,7 +423,7 @@
       const doneT = Array.isArray(p.doneDates) && p.doneDates.indexOf(k) >= 0;
       const rep = p.repeat === 'weekly' ? '每週' + WD[+p.weekday || 0] : p.repeat === 'once' ? (p.date ? mdOf(p.date) : '一次') : REP[p.repeat] || '';
       const timed = /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(String(p.time || '').trim());
-      return '<li class="ws-ev"><span class="ws-ev-t wk-num">' + (timed ? esc(p.time) : '全天') + '</span><div class="ws-ev-m"><span>' + esc(p.title) + '</span><small>' + esc([rep, nm(p.characterId) + (!timed ? '・不提醒' : p.kind === 'call' ? '會打電話' : '會傳訊息'), p.streak > 0 ? '連續 ' + p.streak + ' 次' : ''].filter(Boolean).join(' · ')) + '</small></div>' + (doneT ? tag('今天完成', 'done') : tag('依資料整理', 'data')) + '</li>';
+      return '<li class="ws-ev"><span class="ws-ev-t wk-num">' + (timed ? esc(p.time) : '全天') + '</span><div class="ws-ev-m"><span>' + esc(p.title) + '</span><small>' + esc([rep, nm(p.characterId) + (!timed ? '・不提醒' : p.kind === 'call' ? '會打電話' : '會傳訊息'), p.streak > 0 ? '連續 ' + p.streak + ' 次' : ''].filter(Boolean).join(' · ')) + '</small></div>' + (p.historyUnavailable || !Array.isArray(p.doneDates) ? tag('打卡紀錄無法讀取', 'data') : doneT ? tag('今天完成', 'done') : tag('依資料整理', 'data')) + '</li>';
     }).join('') + '</ul>';
     set('remind', html);
   }

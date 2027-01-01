@@ -23366,8 +23366,15 @@ function vSA(e, A) {
 function RSA(e, A, t, i) {
   i ? e.db.run("INSERT INTO journal(date, note, stickers) VALUES(?,?,?) ON CONFLICT(date) DO UPDATE SET note = excluded.note, stickers = excluded.stickers", A, t.slice(0, 2e3), JSON.stringify(i.slice(0, 12))) : e.db.run("INSERT INTO journal(date, note) VALUES(?,?) ON CONFLICT(date) DO UPDATE SET note = excluded.note", A, t.slice(0, 2e3));
 }
+// A damaged history is unknown, never an empty list to save over. Preserve
+// the original bytes for recovery and keep other plans usable.
+function ywPlanHistory(value) {
+  const days=st(value,null);
+  return Array.isArray(days) && days.every(d=>typeof d==="string" && ywLifeCalYmd(d)) ? days : null;
+}
 function sp(e) {
-  return { id: String(e.id), characterId: String(e.character_id), title: String(e.title), repeat: e.repeat, time: String(e.time), date: e.date ?? null, weekday: e.weekday == null ? null : Number(e.weekday), kind: e.kind, streak: Number(e.streak), doneDates: st(e.done_dates, []), active: !!e.active };
+  const days=ywPlanHistory(e.done_dates);
+  return { id: String(e.id), characterId: String(e.character_id), title: String(e.title), repeat: e.repeat, time: String(e.time), date: e.date ?? null, weekday: e.weekday == null ? null : Number(e.weekday), kind: e.kind, streak: Number(e.streak), doneDates: days || [], ...(days ? {} : {historyUnavailable:true}), active: !!e.active };
 }
 function ab(e) {
   return e.db.all("SELECT * FROM plans ORDER BY active DESC, time").map(sp);
@@ -23500,7 +23507,7 @@ async function GSA(e, A) {
   const t = e.db.get("SELECT * FROM plans WHERE id = ?", A);
   if (!t) return null;
   const i = sp(t), n = Ye(e.now());
-  if (i.doneDates.includes(n)) return i;
+  if (i.historyUnavailable || i.doneDates.includes(n)) return i;
   const s = new Date(e.now());
   s.setDate(s.getDate() - 1);
   const a = i.doneDates.includes(Ye(s)) || i.repeat !== "daily" ? i.streak + 1 : 1, r = [...i.doneDates, n].slice(-60);
@@ -26077,16 +26084,21 @@ function ciA(e, A, ywMode) {
     C && n.push(C);
   }
   const a = ot(e.db);
-  a.birthday && a.birthday.slice(5) === i.slice(5) && n.push("今天是對方的生日！");
+  typeof a.birthday==="string" && a.birthday.slice(5) === i.slice(5) && n.push("今天是對方的生日！");
   const r = zA(e.db, A);
-  for (const C of r?.data.anniversaries ?? []) C.date.slice(5) === i.slice(5) && n.push(`今天是你們的紀念日：${C.label}`);
-  r?.data.birthday && r.data.birthday.slice(-5) === Ye(Mg(e, A)).slice(5) && n.push(r.data.saveProfile && Ye(new Date(Number(r.createdAt) || 0)) === Ye(Mg(e, A)) ? "今天是這份存檔建立的日子，也就是你的生日；你們今天才認識，對方還不知道，不用期待對方記得" : r.data.saveProfile ? "今天是你自己的生日，也是這份存檔建立、你們認識的那天（你會在意對方記不記得，但不會直接討）" : "今天是你自己的生日（你會在意對方記不記得，但不會直接討）");
+  for (const C of Array.isArray(r?.data?.anniversaries) ? r.data.anniversaries : []) {
+    if(typeof C?.date==="string" && C.date.slice(5)===i.slice(5) && typeof C.label==="string")
+      n.push(`今天是你們的紀念日：${C.label}`);
+  }
+  typeof r?.data?.birthday==="string" && r.data.birthday.slice(-5) === Ye(Mg(e, A)).slice(5) && n.push(r.data.saveProfile && Ye(new Date(Number(r.createdAt) || 0)) === Ye(Mg(e, A)) ? "今天是這份存檔建立的日子，也就是你的生日；你們今天才認識，對方還不知道，不用期待對方記得" : r.data.saveProfile ? "今天是你自己的生日，也是這份存檔建立、你們認識的那天（你會在意對方記不記得，但不會直接討）" : "今天是你自己的生日（你會在意對方記不記得，但不會直接討）");
   const g = e.db.all("SELECT title, time, done_dates FROM plans WHERE character_id = ? AND active = 1", A);
   for (const C of g) {
-    const B = JSON.parse(C.done_dates).includes(i);
+    const history=ywPlanHistory(C.done_dates);
+    if(!history)continue;
+    const B=history.includes(i);
     n.push(`對方的監督計畫「${C.title}」（${C.time}）今天${B ? "已完成" : "還沒完成"}`);
   }
-  try { n.push(...ywDayHints(e, A)); } catch (err) { console.warn("[days]", err && err.message); }
+  try { n.push(...ywDayHints(e, A, a)); } catch (err) { console.warn("[days]", err && err.message); }
   const I = e.db.get("SELECT COALESCE(SUM(value),0) n FROM trackers WHERE kind = 'water' AND date = ?", i)?.n ?? 0;
   return t.getHours() >= 15 && I < 4 && n.push(`對方今天只喝了 ${I} 杯水`), n;
 }
@@ -28862,10 +28874,10 @@ function ywDaysList(e) {
   return { today, hasBirthday: !!me, items };
 }
 // 聊天提示與主動訊息的由頭：今天和前幾天。今天的生日、角色設定裡的紀念日原本就有（ciA），這裡補情侶空間、你自己記的（開了「讓 TA 也知道」的）和「快到了」。
-function ywDayHints(e, id) {
+function ywDayHints(e, id, profile) {
   const ch = zA(e.db, id);
   if (!ch) return [];
-  const today = ywCplToday(e), me = ywDayDate(ot(e.db).birthday), out = [];
+  const today = ywCplToday(e), me = ywDayDate((profile ?? ot(e.db)).birthday), out = [];
   const list = [...(me ? [{ from: "user", kind: "birthday", date: me, yearly: true }] : []), ...ywDaysChar(e, ch), ...ywDaysCouple(e, id), ...ywDaysOwn(e).filter((x) => x.char ? x.char === id : x.tell)];
   const seen = new Set();
   for (const x of list) {
@@ -29096,9 +29108,16 @@ function ywMoodToday(ymd) {
 function ywShareHints(e, A, mood = ywMoodToday) {
   const sh = ywLifeShare(e), now = e.now(), ymd = Ye(now), wd = now.getDay(), out = [], q = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
   if (sh.plans) {
-    const names = {}, rows = e.db.all("SELECT character_id, title, repeat, time, date, weekday, done_dates FROM plans WHERE active = 1 AND character_id != ? ORDER BY time", String(A)).filter((p) => ywPlanOn(p, ymd, wd)).slice(0, 6);
+    const names = {}, rows = e.db.all("SELECT character_id, title, repeat, time, date, weekday, done_dates FROM plans WHERE active = 1 AND character_id != ? ORDER BY time", String(A));
     const who = (id) => (id in names ? names[id] : (names[id] = q(e.db.get("SELECT name FROM characters WHERE id = ?", id)?.name, 20)));
-    const list = rows.map((p) => `「${q(p.title, 40)}」（${p.time}${who(p.character_id) ? `，和${who(p.character_id)}約的` : ""}${st(p.done_dates, []).includes(ymd) ? "，已完成" : ""}）`);
+    const list=[];
+    for (const p of rows) {
+      if(!ywPlanOn(p,ymd,wd))continue;
+      const history=ywPlanHistory(p.done_dates);
+      if(!history)continue;
+      list.push(`「${q(p.title, 40)}」（${p.time}${who(p.character_id) ? `，和${who(p.character_id)}約的` : ""}${history.includes(ymd) ? "，已完成" : ""}）`);
+      if(list.length===6)break;
+    }
     list.length && out.push(`對方開放讓你知道的計畫，今天還有：${list.join("、")}。自然地放在心上，不用逐條複述`);
   }
   if (sh.journal) {
@@ -45513,7 +45532,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if(!zA(A.db,plan.characterId))return c.json({error:"找不到計畫中的角色。"},404);
     if(c.req.query('view')==='agent')return ywLinkPlanChange(A,c,plan);
     return c.json(FSA(A,plan));
-  }), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
+  }), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => {
+    const plan=await GSA(A,c.req.param("id"));
+    if(!plan)return c.json({error:"這個計畫已不存在，請重新查看。"},404);
+    if(plan.historyUnavailable)return c.json({error:"無法讀取這個計畫的打卡紀錄。原紀錄已保留。"},409);
+    return c.json(plan);
+  }), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
     const E = await c.req.json();
     return c.json(YSA(A, E.kind === "workout" ? "workout" : "water", Number(E.value) || 1, E.note));
   }), i.get("/api/life/wallet", (c) => {
