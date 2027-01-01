@@ -25,6 +25,7 @@ export const entryFiles = Object.freeze([
   'yw-angel.js',
   'yw-angel-room.js',
   'yw-angel-social.mjs',
+  'yw-angel-activity.mjs',
   'os/douyin-player.mjs',
   'os/models/anthropic.mjs',
   'yw-phone-routes.mjs',

@@ -36887,8 +36887,13 @@ function ywAnPublicLife(e,id,since) {
 }
 function ywAnD(e) {
   ywSocDb(e);
+  const bridge=ywEventBridge(e), raw=e.db.raw, file=ywFileEpoch;
   return {
-    ...ywEventBridge(e),
+    ...bridge,
+    // The same account can restore a different file while social code
+    // or a model request is in flight. Discard work from the prior file.
+    current:()=>file===ywFileEpoch && !gF && !ywRestoreTransaction &&
+      bridge.db===e.db && raw===e.db.raw && bridge.current(),
     bandIdentity(id){
       const role=ywRoutingRole(e.db,id);
       if(!role||ywBlkOn(e,role))return null;

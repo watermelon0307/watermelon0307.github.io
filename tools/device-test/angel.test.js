@@ -205,8 +205,8 @@ module.exports = async function (t) {
     t.eq(A.BILL_K, 'angel', '對外的常數 YWAngel.BILL_K = angel（直播、電台、社團共用）');
     t.ok(llm.calls.length === 1 && req.ywK === 'angel' && req.ywK === A.BILL_K, 'tick 的模型請求帶 ywK（' + req.ywK + '）');
     t.ok(!req.mock && req.tag === 'angel' && req.purpose === 'task', '不再帶 mock.kind = extract；用量標籤 tag = angel');
-    const src = fs.readFileSync(path.join(t.root, 'yw-angel.js'), 'utf8');
-    t.ok(!/kind\s*:\s*'extract'/.test(src) && (src.match(/\.stream\(/g) || []).length === (src.match(/ywK\s*:\s*BILL_K/g) || []).length, '每個模型呼叫都帶同一個常數');
+    const src = ['yw-angel.js','yw-angel-activity.mjs'].map(file => fs.readFileSync(path.join(t.root,file),'utf8')).join('\n');
+    t.ok(!/kind\s*:\s*'extract'/.test(src) && src.includes('.stream(') && (src.match(/\.stream\(/g) || []).length === (src.match(/ywK\s*:\s*BILL_K/g) || []).length, '每個模型呼叫都帶同一個常數');
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8'), at = app.indexOf('SyA = {');
     t.ok(at > 0 && /angel: "ANGEL\.NET"/.test(app.slice(at, app.indexOf('};', at))), '用量頁的標籤：angel → ANGEL.NET');
     t.ok(/warmth: \{ p: A\.purpose \|\| "", k: A\.ywK \|\| A\.mock\?\.kind/.test(app), 'index.app.js 把 ywK 轉成 warmth.k 送給官方服務');

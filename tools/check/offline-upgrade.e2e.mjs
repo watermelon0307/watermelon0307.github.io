@@ -849,6 +849,10 @@ async function checkChat(expected) {
     if(expected===build && classicFiles.length){
       const loaded=await page.evaluate(async list=>Promise.all(list.map(async file=>{
         if(file==='yw-angel.js')return typeof window.YWAngel?.registerRoomTables==='function';
+        if(file==='yw-angel-activity.mjs'){
+          // Do not trigger a real social task to check an offline binary.
+          return typeof (await import('/yw-angel-activity.mjs')).createActivity==='function';
+        }
         if(file==='yw-angel-social.mjs'){
           const result=await fetch('/api/an/events');
           return result.status===200 && typeof window.YWAngel?.write==='function';
@@ -1864,6 +1868,16 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('社群操作程式未下載完成，保留原本聊天與可用版本');
+  }
+  if(classicFiles.includes('yw-angel-activity.mjs') &&
+      !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-angel-activity.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='yw-angel-activity.mjs';
+    assert.equal(await update(),'redundant','missing activity planning must keep the prior build');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('社群動態排程未下載完成，保留原本聊天與可用版本');
   }
   if(classicFiles.includes('os/classic/social.mjs') &&
       !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/social.mjs"')){
