@@ -85,15 +85,31 @@ export async function verifyVoice(page, chat) {
   if(process.env.VOICE_SHOTS)await page.screenshot({path:process.env.VOICE_SHOTS+'/voice-off.png',animations:'disabled'});
   assert.equal(await policy(),false);
   assert.equal(await policy('room_2'),false);
-  const screenText=await page.evaluate(async()=>{
-    const screen=await YWNative.screen();
-    const sheet=await screen.openShare({conversationId:'room_1',characterId:'reader_1',
-      shot:{image:document.createElement('canvas').toDataURL()}});
-    const textOnly=!sheet.querySelector('[data-r="voice"]') && /語音條已關閉|语音条已关闭/.test(sheet.textContent);
-    sheet.querySelector('[data-x="close"]').click();
-    return textOnly;
-  });
-  assert.ok(screenText,'Screen sharing should respect the voice preference');
+  // openShare resolves before local redaction finishes. An empty checking
+  // screen cannot tell us whether the reply preference was applied.
+  const verifyScreen=async enabled=>{
+    const sheet=await page.evaluateHandle(async()=>{
+      const screen=await YWNative.screen();
+      window.Tesseract={createWorker:()=>({
+        recognize:async()=>({data:{text:'測試畫面',lines:[]}}),terminate(){}
+      })};
+      return screen.openShare({conversationId:'room_1',characterId:'reader_1',
+        shot:{image:document.createElement('canvas').toDataURL()}});
+    });
+    try {
+      await page.waitForFunction(el=>!el.querySelector('[data-checking]') &&
+        el.querySelector('[data-s="send"]') && el.querySelector('[data-t="text"]')?.value==='測試畫面',sheet);
+      const state=await sheet.evaluate(el=>({
+        voice:!!el.querySelector('[data-r="voice"]'),
+        textOnly:/語音條已關閉|语音条已关闭/.test(el.textContent)
+      }));
+      assert.deepEqual(state,{voice:enabled,textOnly:!enabled},'Screen sharing should respect the voice preference');
+    } finally {
+      await sheet.evaluate(el=>el.querySelector('[data-x="close"]').click());
+      await sheet.dispose();
+    }
+  };
+  await verifyScreen(false);
   assert.equal((await turn('room_1','現在只回文字')).kind,'text');
   assert.equal((await turn('room_2','〔唱〕夜空星光〔/唱〕')).kind,'text');
   assert.equal((await turn('voice_group','星期天一起出發')).kind,'text');
@@ -118,6 +134,8 @@ export async function verifyVoice(page, chat) {
   // persisted. Background chat banners should not obscure the settings checks.
   assert.equal(await page.evaluate(async path=>(await fetch(path,{method:'PUT',
     headers:{'content-type':'application/json'},body:JSON.stringify({enabled:true,previous:false})})).status,path),200);
+  await verifyScreen(true);
+  console.log('Screen share after local image inspection respected both voice preferences');
   await installReplies();
   // The final bubble can be picked for a delayed auto-recall before voice
   // conversion. Force that choice, including on an otherwise ordinary turn.
