@@ -211,6 +211,7 @@ body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
 @keyframes tw{0%,100%{opacity:.2}50%{opacity:1}}
 /* 來電層藏著的時候（visibility:hidden）裡面的漂浮、呼吸動畫也停（Safari 會照跑看不見的動畫） */
 /* 只監聽來電狀態。用 style 屬性選擇器配 * 會讓桌面每次平移都重算整棵子樹。 */
+#cvroot[data-call-visibility="hidden"]{pointer-events:none}
 #cvroot[data-call-visibility="hidden"] *{animation-play-state:paused!important}
 @keyframes jig{0%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg) translateY(-.6px)}100%{transform:rotate(-1.6deg)}}
 @keyframes popin{from{transform:scale(0)}to{transform:scale(1)}}
@@ -227,7 +228,7 @@ body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
 .fdin{width:100%;border:0;outline:none;background:transparent;text-align:center;font:inherit;font-size:26px;font-weight:800;letter-spacing:.04em;font-family:var(--wk-serif);font-weight:700;color:var(--hink);text-shadow:var(--hsh);padding:6px 0;border-radius:14px;transition:background .25s}
 .fdin:focus{background:var(--wk-surface-2)}
 .jig{animation:jig .3s ease-in-out infinite}.jig2{animation:jig .3s ease-in-out infinite reverse}
-.pin{animation:popin .32s cubic-bezier(.3,1.6,.5,1) both}.drift{animation:drift 10s ease-in-out infinite}.breathe{animation:breathe 4.6s ease-in-out infinite}.rise{animation:rise 2.8s ease both}
+.pin{animation:popin .32s cubic-bezier(.3,1.6,.5,1) both}.drift{animation:drift 10s ease-in-out infinite}#cvroot[data-call-visibility="visible"] .breathe{animation:breathe 4.6s ease-in-out infinite}.rise{animation:rise 2.8s ease both}
 /*np*/.npb{display:block;width:3px;height:14px;border-radius:2px;background:var(--wk-acc);transform-origin:50% 100%;animation:npBar .9s ease-in-out infinite}@keyframes npBar{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}@keyframes npSpin{to{transform:rotate(360deg)}}@keyframes npIn{from{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.86)}to{opacity:1;transform:translateX(-50%)}}
 /*wg*/
 .wgw{position:absolute;left:0;top:0;box-sizing:border-box}
@@ -877,6 +878,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       <span class="breathe" style="position: absolute; left: 50%; top: 300px; width: 160px; height: 160px; margin-left: -80px; border-radius: 80px; background: {{cv.color}}; color: {{cv.ink}}; display: flex; align-items: center; justify-content: center; font-size: 62px; font-weight: 600; box-shadow: 0 30px 60px -20px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.18)">{{cv.mark}}</span>
       <span style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,6,16,.55), rgba(3,6,16,0) 24%, rgba(3,6,16,0) 58%, rgba(3,6,16,.62))"></span>
     </div>
+    <sc-if value="{{cv.mounted}}" hint-placeholder-val="{{false}}">
     <div style="position: absolute; left: 0; right: 0; top: 74px; display: flex; flex-direction: column; align-items: center; text-align: center; transform: {{cv.hT}}; transition: transform .6s cubic-bezier(.2,.9,.2,1)">
       <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: #A0A6B5"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path sc-camel-d="{{cv.kindIc}}"></path></svg>{{cv.kind}}</div>
       <div style="font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: .04em; margin-top: 10px">{{cv.name}}</div>
@@ -939,6 +941,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
         <button aria-label="送出" sc-camel-on-click="{{sendQm}}" class="pbtn" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center; opacity: {{qm.sendOp}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
       </div>
     </div>
+    </sc-if>
   </div>
 
   <sc-if value="{{we.on}}" hint-placeholder-val="{{false}}"><button class="wbk" aria-label="關閉小組件編輯" sc-camel-on-click="{{we.close}}"></button><div class="gls wsh ns" role="dialog" aria-label="編輯小組件">
@@ -2632,6 +2635,8 @@ class Component extends DCLogic {
     this.stopHomePulse();
     this.timers.forEach(t => clearTimeout(t));
     this.timers.clear();
+    this._callExit=0;
+    this._callMounted=false;
     clearTimeout(this._phoneExit);
     this._phoneExit=0;
     this._phoneSaved=null;
@@ -2704,8 +2709,20 @@ class Component extends DCLogic {
     this.wosSyncPair?.();
     this.sideWall();
     if (this._meterWanted) this.syncAudioMeter();
-    // Only the transition shell is permanent. Keep the call overlay separate
-    // so it can still ring before the dialler has ever been opened.
+    // Keep the backdrop for the enter/video transitions. The controls can
+    // ring before the dialler opens. Retain them only through the .55s exit.
+    if (this.state.call) {
+      if (this._callExit) this.cancelLater(this._callExit);
+      this._callExit=0;
+      this._callMounted=true;
+    } else if (this._callMounted && !this._callExit) {
+      this._callExit=this.later(560,()=>{
+        this._callExit=0;
+        if (this.state.call) return;
+        this._callMounted=false;
+        this.forceUpdate();
+      });
+    }
     const closed=this.wosPhone?.status==='closed';
     if (closed) this._phoneSaved=null;
     if (this.state.phone) {
@@ -4006,6 +4023,7 @@ class Component extends DCLogic {
       dialBack: () => this.setState({ dial: this.state.dial.slice(0, -1) }),
       dialCall: () => { const n = this.state.dial; if (!n) return; this.dialOut(match || null, fmt(n)); this.setState({ dial: '' }); },
       cv: {
+        mounted: !!c || !!this._callMounted,
         op: c ? 1 : 0, vis: c ? 'visible' : 'hidden', t: c ? 'none' : 'scale(1.06)',
         aria: c ? (c.dir === 'in' ? '來電：' : '通話：') + (cvw ? cvw.who : c.num || '') : '通話',
         name: cvw ? cvw.who : (c && c.num) || '', mark: cvw ? cvw.mark : '#', color: cvw ? cvw.color : 'rgba(255,255,255,.14)', ink: cvw ? cvw.ink : '#EAF1FF',

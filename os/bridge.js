@@ -534,6 +534,12 @@
   (function () {
     if (!document.getAnimations || !window.CSSAnimation) return;
     var held = new Set(), kfMemo = new Map(), queued = 0;
+    // Home and Main install this listener in the parser, before any of
+    // their content. No need to flush layout to discover a first effect.
+    // Late or embedded scripts may already have missed animationstart.
+    const early = trackMotion && document.readyState === 'loading' &&
+      !document.body && script?.parentElement === document.head;
+    let possible = !early;
     function fades(a) {   // 這個動畫會不會動到透明度／visibility → 1 透明度、2 visibility、3 都有
       var ef = a.effect, k = a.animationName || ('~' + (a.transitionProperty || ''));
       if (a.transitionProperty) return a.transitionProperty === 'opacity' ? 1 : a.transitionProperty === 'visibility' ? 2 : a.transitionProperty === 'all' ? 3 : 0;
@@ -571,7 +577,7 @@
       queued = 0;
       if (!visible()) return;   // 整頁看不見時 bridge.css 已經全部暫停
       var list; try { list = document.getAnimations(); } catch (e) { return; }
-      if (!list.length) { held.clear(); watchLoops(new Set(), false); return; }
+      if (!list.length) { possible=false; held.clear(); watchLoops(new Set(), false); return; }
       var fadeO = new Set(), fadeV = new Set(), cs = new Map(), i, a, t;
       for (i = 0; i < list.length; i++) {
         a = list[i]; t = a.effect && a.effect.target; if (!t || a.playState === 'finished' || a.playState === 'idle') continue;
@@ -607,13 +613,19 @@
         }
       }
       held = keep;
+      possible = nodes.size > 0;
       watchLoops(nodes, running || (!changes && nodes.size > 0));
     }
     // getAnimations() can force a style flush. Coalesce a burst of changes and
     // run after a paint in idle time, away from the first frame of navigation.
-    var last = 0, pending = 0, idle = 0, periodic = 0;
+    var last = 0, pending = 0, idle = 0, periodic = 0, frame = null;
+    function cancelFrame() {
+      if (frame !== null) nativeCaf.call(window,frame);
+      frame = null;
+    }
     function stopScan() {
       clearInterval(periodic);
+      cancelFrame();
       changes?.disconnect();
       observed.clear();
       clearTimeout(pending);
@@ -622,29 +634,39 @@
     }
     function visible() { return !detached && !gated() && !document.hidden; }
     function runScan() {
+      cancelFrame();
       idle = pending = queued = 0;
       if (!visible()) return;
       last = Date.now();
       scan();
     }
     function soon() {
-      if (queued || !visible()) return;
+      if ((early && !possible) || queued || !visible()) return;
       queued = 1;
       pending = setTimeout(function () {
         pending=0;
         if (!visible()) { queued=0; return; }
         if (window.requestIdleCallback && window.cancelIdleCallback)
           idle=window.requestIdleCallback(runScan,{timeout:360});
-        else runScan();
+        else if (nativeRaf && nativeCaf) {
+          // In WebKit, wait for the next paint instead of synchronously
+          // flushing a just-updated desktop. Bound the wait in a slow frame.
+          pending=setTimeout(runScan,360);
+          frame=nativeRaf.call(window,()=>{
+            frame=null;
+            clearTimeout(pending);
+            pending=setTimeout(runScan,0);
+          });
+        } else runScan();
       }, Math.max(50,180-(Date.now()-last)));
     }
-    function watch() {
+    function watch(event) {
       if (!visible()) { stopScan(); return; }
-
+      if (early && event?.type==='pageshow' && !event.persisted) return;
       soon();
     }
     function changed(e) {
-      if (e.type==='animationstart') markMotion(e.target);
+      if (e.type==='animationstart') { possible=true; markMotion(e.target); }
       else if (!observed.size) return;
       // Typing into an editor doesn't change the visibility of ambient effects.
       // Newly created effects are picked up by animationstart.
