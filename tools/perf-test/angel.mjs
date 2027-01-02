@@ -228,7 +228,7 @@ async function verifyBanner({p,api,f,shot}) {
       body:JSON.stringify({error:{message:'今天的「其他背景工作」額度（100 次）用完了，明天 0 點（台北時間）重置。',type:'quota',code:'quota'}})});
   };
   await p.route('**/'+host+'/**',route);
-  // 一位自己的角色（有追蹤你），你最近的貼文就有人要回：這次 tick 一定會呼叫模型
+  // 同一位角色和同一則貼文，分別驗證未授權、允許主動聯絡兩種情況。
   await p.evaluate(()=>{
     const db=YWVecMemApp.db, now=Date.now();
     db.tx(()=>{
@@ -243,6 +243,19 @@ async function verifyBanner({p,api,f,shot}) {
   });
   await f.evaluate(()=>AN.reload(true));
   await f.waitForFunction(()=>!/還沒有可用的模型/.test(document.getElementById('anbanner').textContent));
+  await f.waitForFunction(()=>!AN.S.ticking);
+  const initial=await api(p,'/api/proactive');
+  assert.equal(initial.status,200);
+  assert.equal(initial.body.mode,'none');
+  const denied=await f.evaluate(()=>AN.tick({force:true}));
+  assert.equal(denied?.why,'nothing');
+  assert.equal(denied.ai,0);
+  assert.equal(calls,0,'還沒允許主動聯絡，即使按重新整理也不請求模型');
+  const consent=await api(p,'/api/proactive',{method:'PUT',body:{mode:'all'}});
+  assert.equal(consent.status,200);
+  assert.equal(consent.body.mode,'all');
+  assert.ok(consent.body.chars.some(row=>row.id==='e2e_char' && row.ok));
+  console.log('✓ 主動聯絡預設關閉，不生成角色回覆；測試帳號明確開啟後才模擬模型額度不足');
   await f.waitForFunction(()=>!AN.S.ticking);
   const tick=await f.evaluate(()=>AN.tick({force:true}));
   assert.ok(calls>0,'額度情境應發出測試請求，這次 '+JSON.stringify({why:tick?.why,slots:tick?.slots,skip:tick==null}));
