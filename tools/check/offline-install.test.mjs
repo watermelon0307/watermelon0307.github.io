@@ -384,7 +384,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='playback-redirect')return Object.defineProperty(startupFile(path),'redirected',{value:true});
       return startupFile(path);
     }
-    if(mode.startsWith('checkout-') && path==='os/shop-agent.js'){
+    if(mode.startsWith('checkout-') && ['os/shop-agent.js','yw-hans.js'].includes(path)){
       requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
       assert.equal(init.cache,'no-cache');
       if(mode==='checkout-dropped')return new Response('unavailable',{status:503});
@@ -1631,12 +1631,13 @@ async function testStartup(){
     }
     console.log('✓ fail closed on a mixed or private account or display module',path);
   }
-  // Do not release a new approval script using stale or private bytes.
-  // A broken optional transfer must not discard the rest of the upgrade.
+  // Both the approval guard and the desktop's language converter can
+  // refresh only a previously cached public copy. No invalid fallback.
+  for(const path of ['os/shop-agent.js','yw-hans.js'])
   for(const scenario of ['same','updated','unseen','old','private','vary','dropped','html','save-data','disconnected','never-shared']){
     const restricted=['save-data','disconnected'].includes(scenario);
     const t=fixture(scenario==='save-data'?scenario:'checkout-'+scenario,webcrypto);
-    const path='os/shop-agent.js',bucket=t.stores.get(t.previous);
+    const bucket=t.stores.get(t.previous);
     if(scenario!=='unseen')bucket.set(scope+path,scenario==='same'?startupFile(path):
       resource(path,'previous',scenario==='never-shared'?{'Cache-Control':'private'}:{}));
     if(scenario==='save-data'){
@@ -1647,7 +1648,14 @@ async function testStartup(){
     }
     const fetchNew=!restricted&&!['same','unseen','never-shared'].includes(scenario);
     await checkStartup(t,['same','updated'].includes(scenario)?[path]:[],fetchNew?[path]:[]);
-    console.log('✓ cached purchase confirmation',scenario);
+    console.log('✓ cached script',path,scenario);
+  }
+  // The two files can change together in a single public release.
+  {
+    const t=fixture('checkout-updated',webcrypto);
+    const paths=['os/shop-agent.js','yw-hans.js'];
+    for(const path of paths)t.stores.get(t.previous).set(scope+path,resource(path,'previous'));
+    await checkStartup(t,paths,paths);
   }
   // The older worker never warmed these three scripts by itself. Reuse
   // previously requested copies and fill gaps only after verifying the parent.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {fixtureProbe} from '../check/fixture-probe.mjs';
 
 // Real chat history, error cards, nested store and refreshes. No orders,
 // access credentials, remote services or actual usage are involved.
@@ -39,11 +40,25 @@ export async function verifyReceipt(page,chat){
   const review=async(kind,lang)=>{
     const [title,quota,coins]=labels[lang];
     const label=kind==='quota'?quota:coins;
+    const started=performance.now();
     await chat.evaluate(lang=>WarmthI18n.setLang(lang),lang);
-    await chat.waitForFunction(({title,label})=>{
+    try { await chat.waitForFunction(({title,label})=>{
       const box=document.querySelector('.xe-billing_pending');
       return box?.querySelector('.xe-hd b')?.textContent===title && box?.querySelector('.xe-acts button')?.textContent===label;
-    },{title,label},{timeout:4000});
+    },{title,label},{timeout:4000}); }
+    catch(error){
+      const detail=await fixtureProbe(()=>chat.evaluate(({title,label,expected})=>{
+        const box=document.querySelector('.xe-billing_pending');
+        const i=WarmthI18n;
+        return {languageOK:i.lang()===expected,storedOK:i.normalize(localStorage.getItem(i.KEY))===expected,hidden:document.hidden,
+          title:box?.querySelector('.xe-hd b')?.textContent===title,
+          label:box?.querySelector('.xe-acts button')?.textContent===label,
+          matched:document.querySelectorAll('.xe-billing_pending').length,
+          wantsTitle:i.t('chat.billing.pending')===title};
+      },{title,label,expected:lang}));
+      console.error('Receipt locale',JSON.stringify({kind,lang,ms:Math.round(performance.now()-started),detail}));
+      throw error;
+    }
     await card.scrollIntoViewIfNeeded();
     const a=card.locator('[data-xe="'+kind+'"]');
     await a.waitFor({state:'visible'});

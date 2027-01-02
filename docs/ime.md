@@ -105,6 +105,8 @@ node --expose-gc tools/ime/compare-zh.mjs ../warmth-before 6
 
 #### 離線比對與回退
 
+辨識器沿用原本的 240 個粗篩候選，前 40 個再做逐筆比對。在可以換筆順的情況下，先算出一組完整配對的分數。因為後面每一步都只會增加或維持累計距離，超過這個分數或分數上限的路徑就能停止。未封頂的除錯距離仍可用 `align2` 取得。
+
 支援 WebAssembly SIMD 的瀏覽器可以同時計算兩個取樣點到範本的距離。筆畫方向、字頻權重和候選數量沿用同一套設定。僅在需要細比時初始化。粗篩、停用 WebAssembly 的環境、超過 1,024 個取樣點的輸入，或加速中斷時，均保留原本的 JavaScript 路徑。不截短筆畫。手寫辨識仍由本機執行，使用中的暫存區為 64 KiB，每次結束或發生例外後清零。
 
 核心原始碼在 `tools/ime/cloud-pairs.wat`，組譯結果和辨識器一起放在 `hw.js`，不需要另外連線載入。只有維護這段核心時才會用到 WABT 1.0.39 的 `wat2wasm`。把它加入 PATH 後，用 `node tools/ime/build-cloud.mjs` 檢查，確認變更後可加 `--write` 更新內嵌位元組。
@@ -114,6 +116,7 @@ node --expose-gc tools/ime/compare-zh.mjs ../warmth-before 6
 | `node --test tools/ime/cloud-pairs.test.mjs` | 不匯入外部函式，固定記憶體上限。超長輸入、辨識中斷和例外時仍可清理與回退 |
 | `node tools/ime/cloud-pairs.e2e.mjs` | 用同一份本機字庫比對兩條路徑，每筆核對 240 個候選的字、順序、各項分數和總分。加 `CHECK_WEBKIT=1` 可切到 WebKit |
 | `node tools/check/handwriting.e2e.mjs` | 真正的背景辨識程序、兩次改寫取最後一筆、帳號切換、斷網重開和背景程序失效 |
+| `IME_COMPARE_ALL=1 node tools/ime/compare-hw.mjs ../warmth-before 512` | 對照同一份字庫及舊版程式，每筆核對 240 個候選與分數，另外檢查未封頂的逐筆距離。 |
 | `node tools/ime/compare-hw.mjs ../warmth-before 512` | 將可信任的舊版工作樹放在參數指定的目錄，交替執行兩版，核對合成筆跡並記錄耗時 |
 
 這些測試衡量固定合成輸入的結果與耗時。實際辨識體驗還會受書寫方式、裝置和背景負載影響。

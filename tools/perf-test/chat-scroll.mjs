@@ -77,10 +77,16 @@ export async function verifyScroll(page, frame, baseline) {
   const counts=await frame.evaluate(()=>scrollTest);
   await latest();
   await page.mouse.move(x,y);
+  const started=performance.now();
   await page.mouse.wheel(0,-28);
+  // WebKit may return from mouse.wheel before delivering the event to
+  // this iframe. Measure settling from the trusted event, never from the
+  // automation call. A lost event or an unwanted jump must still fail.
+  if (!baseline) await frame.waitForFunction(before=>scrollTest.wheel>before,counts.wheel,{timeout:5000});
+  const deliveredMs=Math.round(performance.now()-started);
   await page.waitForTimeout(640);
   const wheel=await state();
-  const result={swipes,counts,wheel};
+  const result={swipes,counts,wheel,deliveredMs};
   console.log('Slow scroll',JSON.stringify(result));
   if(!baseline) {
     if (webkit) {
@@ -98,7 +104,7 @@ export async function verifyScroll(page, frame, baseline) {
       assert.ok(!rest.stick && Math.abs(rest.gap-held.gap)<3 && Math.abs(rest.top-held.top)<3);
       prior=rest.gap;
     }
-    assert.ok(!wheel.stick && wheel.gap>5 && wheel.gap<72, JSON.stringify({counts,wheel}));
+    assert.ok(!wheel.stick && wheel.gap>5 && wheel.gap<72, JSON.stringify({counts,wheel,deliveredMs}));
 
     // Cause a real message-row mount, then a layout check and two alignment
     // passes, while reading just one wheel notch above the newest reply.

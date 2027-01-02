@@ -92,6 +92,14 @@ RECORE_BASE=../previous RECORE_INSTALL=etag RECORE_REFRESH_DOCUMENT=desktop RECO
 RECORE_INSTALL=etag RECORE_REFRESH_DOCUMENT=changed RECORE_VERIFY_CORE=1 RECORE_VERIFY_REOPEN=1 RECORE_RUNS=1 node tools/perf-test/recore.mjs
 ```
 
+## 1.11.66 簡體中文與離線換版
+
+切換語言時，頁面會略過程式、樣式、可編輯文字和明確排除轉換的區域。切回繁體時，只還原仍顯示先前轉換結果的節點。原有對話、草稿與記憶不會被這個步驟改寫。
+
+如果舊版快取過公開的 `yw-hans.js`，更新會比對新版大小與摘要。相同的檔案直接沿用。需要更新時，會在連線可用、未開啟省流量，且題庫未接手此檔案的情況下，試著補抓一次。只接受同來源、內容符合新版且可公開快取的回應。未下載過的使用者不會因此多下載整份題庫。
+
+安裝時若無法驗證選用檔案，會略過該檔，等恢復連線後再載入。這種情況下，部分文字可能暫時保留繁體。無須清除本機對話或重新登入。
+
 ## 重測
 
 用有 Playwright 的開發環境，從網站根目錄執行。比較基準可指定信任的本機舊版工作樹，工具會在本機讀取其公開資源清單。只測當前版本時可省略 `RECORE_BASE`。

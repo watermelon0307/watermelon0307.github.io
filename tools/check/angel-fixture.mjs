@@ -1,6 +1,7 @@
 // Disposable profile, simulated clock, loopback-only network, real IndexedDB + SQLite.
 import assert from 'node:assert/strict';
 import {localBrowser} from './browser-fixture.mjs';
+import {fixtureProbe} from './fixture-probe.mjs';
 export async function withAngel(run,viewport,prepare,browserOptions) {
   const {browser,page,base,srv}=await localBrowser(viewport,[],browserOptions);
   const errors=[];
@@ -20,12 +21,12 @@ export async function withAngel(run,viewport,prepare,browserOptions) {
       await page.waitForFunction(()=>window.__yuwenLocal && window.YWAngel && window.WarmthOS?.homeReady,null,{timeout:45000});
     } catch(error) {
       // Never log page text, request paths, account IDs or the last exception.
-      const progress=await page.evaluate(()=>{
+      const progress=await fixtureProbe(()=>page.evaluate(()=>{
         const state=window.WarmthOS?.startupStatus
         return {styles:!window.wosStylesReady,local:!!window.__yuwenLocal,social:!!window.YWAngel,
           shell:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,
           phase:state?.stage,failed:!!state?.failed,delayed:state?.delayed}
-      }).catch(()=>null)
+      }))
       console.error('Startup checkpoints',progress)
       throw error
     }

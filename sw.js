@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11164-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11166-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -412,7 +412,7 @@ const OPENING_BUNDLES = OPENING_PATHS.filter(path=>!path.endsWith("/season.mjs")
     [path,LAKE_PATH,...(path.endsWith("/vapor.mjs")?[]:["os/opening/season.mjs"]),...OPENING_VIEW]);
 // Carry forward only previously cached input engines. The handwriting
 // worker also imports its engine and must match the same build.
-const IME_FILES = [["os/ime/zh.js",51125,"9a6dff75734b879b202a8acdc91b792714c3f57dd5080dd5b9902346b48b266c"],["os/ime/ja.js",15004,"9c1fe7af99c4fdb22ce63a9beccd0f7c5dc8a9d7e84181d0219d78e553a5dfe2"],["os/ime/ko.js",5147,"fdf2ad1bb9d0d96376599c87260803e19b416981e4769678db27485d5f35f2e7"],["os/ime/hw.js",28948,"3b27ca3bb68d40716bd1ac34afc98fe13aa879035c1e6ac01aaa7b3f907d7268"],["os/ime/hw-worker.js",515,"ee4e328542844068e0671da4e2271bf7ca06e143ced95f1366be7a96657e4914"]];
+const IME_FILES = [["os/ime/zh.js",51125,"9a6dff75734b879b202a8acdc91b792714c3f57dd5080dd5b9902346b48b266c"],["os/ime/ja.js",15004,"9c1fe7af99c4fdb22ce63a9beccd0f7c5dc8a9d7e84181d0219d78e553a5dfe2"],["os/ime/ko.js",5147,"fdf2ad1bb9d0d96376599c87260803e19b416981e4769678db27485d5f35f2e7"],["os/ime/hw.js",29489,"322773277ac28f2793e339dc883b09a5a3bc83dcb92d48cdde1922630fb06b4d"],["os/ime/hw-worker.js",515,"ee4e328542844068e0671da4e2271bf7ca06e143ced95f1366be7a96657e4914"]];
 const IME_PATHS = IME_FILES.map(row=>row[0]);
 const IME_REOPEN = IME_PATHS.map(path=>path==="os/ime/hw.js" || path==="os/ime/hw-worker.js"
   ? [path, path==="os/ime/hw.js" ? "os/ime/hw-worker.js" : "os/ime/hw.js"] : [path]);
@@ -807,7 +807,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11164-recore";
+const STARTUP_VERSION = "2027-01-02-v11166-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -816,7 +816,7 @@ const STARTUP_COPIES = [
   ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
   ["os/fx.js",23183,"167a23ae4d95d58135895785131bcbaf033c2a8a7b6d9d1deaa2edee313a804c"],
   ["os/tutorial.json",25672,"3153db2e5c04762e4bc37fc33d00b6caa83d55d9e0ee95d5804e1aa90ec0a805"],
-  ["yw-hans.js",39762,"99b0eddb3b05acf562c6ab9b2b0139a85b34b538fa48aa07243a7be5d7f45383"],
+  ["yw-hans.js",39992,"0e297f0b29db323f4a33f65dfc278824a3eade9297261f94f68cca0f9a7fe52a"],
   ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
   ["os/sing-client.js",11604,"d7d6db7458b5b03519525fb4e4e964e745b414d4cb967240ad117235ce866a76"],
@@ -930,7 +930,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103864,"3593eebe3a182ff1db5295304f22a8bf210a6e7eb85569d9d881ad1ce4174352"];
+const ENTRY_DOCUMENT = ["index.html",103864,"a8c1abcc6af3cf999750f6ba7f0d9eab9e81aa775b8e8e83feb2dc7acdd7200c"];
 const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
@@ -1689,7 +1689,8 @@ async function copyStartup(read,selected,signal,progress) {
   // Keep the three readers bounded. Each can verify its next public file
   // while the cache commits the last one. A slow profile dependency must
   // not stall unrelated local scripts behind a network fetch.
-  let index=0,card,checkout;
+  let index=0,card;
+  const refreshes=[];
   async function store(row,pair) {
     try {
       await cache.put(...pair);
@@ -1704,12 +1705,12 @@ async function copyStartup(read,selected,signal,progress) {
       const row=STARTUP_COPIES[index++];
       const url=new URL(row[0],SCOPE).href;
       if (selected.has(url) || !allowed.has(url) || profiles.has(row[0])) continue;
-      // The confirmation card and the shell's billing guard must agree.
-      // Upgrade an already cached guard, without requesting an unused app
-      // or blocking copies of unrelated local scripts on this download.
-      if (row[0]==="os/shop-agent.js") {
-        checkout=resolvePinnedFile(row,read,signal,true)
-          .then(pair=>pair && !signal.aborted && cache.put(...pair)).catch(()=>{});
+      // Keep existing approval and language support when their bytes
+      // change. Only refresh previously cached public scripts. A file
+      // already required by a topic bundle is skipped by selected above.
+      if (row[0]==="os/shop-agent.js" || row[0]==="yw-hans.js") {
+        refreshes.push(resolvePinnedFile(row,read,signal,true)
+          .then(pair=>pair && !signal.aborted && cache.put(...pair)).catch(()=>{}));
         continue;
       }
       const pair=await pinnedFile(row,read,signal).catch(()=>null);
@@ -1722,7 +1723,7 @@ async function copyStartup(read,selected,signal,progress) {
   }
   try { await Promise.all([one(),one(),one()]); }
   finally { progress?.(false); }
-  await Promise.allSettled([card,checkout]);
+  await Promise.allSettled([card,...refreshes]);
 }
 async function carryPublic(read,selected) {
   if (!self.crypto?.subtle) return;

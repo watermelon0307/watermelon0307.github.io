@@ -93,6 +93,24 @@ module.exports = async function (t) {
   for (let i = next + 1; i < warmed.n; i++) warmed.sample(i);
   t.eq(warmed.cache.size, 3000, '掃過其餘字庫後快取仍有上限');
   t.eq(snapshot('讀'), first, '多次汰換後重新計算，所有分數不變');
+  t.section('逐筆比對的分數上限');
+  // 同一份暫存反覆處理筆畫數相差很大的字。連筆、拆筆和換序仍要
+  // 與不封頂的除錯結果一致，包括剛好碰到先前最佳分數的情形。
+  const scratch = {};
+  for (const ch of '一語鬱國你讀寫') {
+    const drawing = write(ch, 418, true);
+    for (const variant of [drawing, drawing.slice().reverse(), drawing.slice(0, Math.ceil(drawing.length / 2))]) {
+      const pre = warmed.prep(H.normalize(variant.map(s => s.flat())));
+      for (const other of [ch, '一', '國', '鬱', '語']) {
+        const target = idx(other);
+        const full = warmed.align2(variant, target);
+        const test = (cap) => warmed.align(pre.ip, pre.il, pre.n, warmed.tpl(target), scratch, cap);
+        t.ok(Number.isFinite(full) && [0.15, full, 0, full * 0.5, 2].every(cap =>
+          test(cap) === Math.min(cap, full)) && test() === full, ch + ' → ' + other + ' 只在最後封頂的結果相同');
+      }
+    }
+  }
+  t.section('輸入形式');
   const strokes = write('讀', 93, true);
   const options = { script: 'hant', limit: 6 };
   t.eq(warmed.recognize(strokes.map(s => s.flat()), options), first, '一筆一個扁平座標陣列');

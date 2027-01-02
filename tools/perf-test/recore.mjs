@@ -20,6 +20,7 @@ import {readFile,realpath,writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {resolve,sep,extname} from 'node:path'
 import {gzipSync} from 'node:zlib'
+import {fixtureProbe} from '../check/fixture-probe.mjs'
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE||'playwright')
 // RECORE_HINT_CHECK exercises real request headers in Chromium. A fixed
 // fast profile makes this opt-in check independent of runner CPU count.
@@ -27,10 +28,15 @@ const hintCheck=process.env.RECORE_HINT_CHECK||''
 const profiles={fast:{mode:'fast'},eco:{mode:'eco'},disabled:{mode:'fast',preload:false},
   data:{mode:'fast',saveData:true},low:{mode:'fast',lowMemory:true},uncached:{mode:'fast'}}
 if(hintCheck)assert.ok(Object.hasOwn(profiles,hintCheck))
+// Optional signed-in language coverage. Verify shell and Home after sampling
+// so lazy locale resources don't silently alter the timed readiness gate.
+const language=process.env.RECORE_LANGUAGE||'zh-Hant'
+assert.ok(['zh-Hant','zh-Hans'].includes(language))
 const welcome=process.env.RECORE_WELCOME==='1'
 const guest=welcome||process.env.RECORE_GUEST==='1'
 const intro=guest||process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
+assert.ok(!intro||!process.env.RECORE_LANGUAGE,'RECORE_LANGUAGE requires a signed-in desktop')
 const install=process.env.RECORE_INSTALL||''
 const changedDesktop=process.env.RECORE_REFRESH_DOCUMENT==='changed'
 const recheckDesktop=changedDesktop||process.env.RECORE_REFRESH_DOCUMENT==='desktop'
@@ -255,12 +261,12 @@ async function sample(browser,site,warmup) {
   const ctx=persistent ? await (useWebKit?webkit:chromium).launchPersistentContext('',{
     ...options,...(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
   }) : await browser.newContext(options)
-  await ctx.addInitScript(()=>{
+  await ctx.addInitScript(language=>{
     if(window!==top)return
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){}})
     if(!localStorage.getItem('yowen_session')){
       const init={'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1',
-        'warmth.create.auto':'off','warmth.guide.offer.v1':'1','warmth.lang':'zh-Hant',
+        'warmth.create.auto':'off','warmth.guide.offer.v1':'1','warmth.lang':language,
         yowen_session:JSON.stringify({id:'u_test',login:'tester',nick:'本機測試'})}
       for(const k in init)localStorage.setItem(k,init[k])
     }
@@ -298,7 +304,7 @@ async function sample(browser,site,warmup) {
     },{once:true})
     document.addEventListener('DOMContentLoaded',()=>stamp('dom'),{once:true})
     performance.setResourceTimingBufferSize?.(1600)
-  })
+  },language)
   if(hintCheck)await ctx.addInitScript(profile=>{
     if(window===top)localStorage.setItem('warmth.fluid.v1',JSON.stringify(profile))
   },profiles[hintCheck])
@@ -311,10 +317,10 @@ async function sample(browser,site,warmup) {
       await p.goto(site.base+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:70000})
       await p.waitForFunction(()=>window.__recoreMarks?.paint&&WarmthOS.homeReady&&WarmthOS.visible&&
         window.__yuwenLocal?.ok&&!document.querySelector('#wos-splash,.yid-gate'),null,{timeout:60000}).catch(async error=>{
-          console.error('Desktop wait',kind,errors.slice(0,4),await p.evaluate(()=>({marks:window.__recoreMarks,
+          console.error('Desktop wait',kind,errors.slice(0,4),await fixtureProbe(()=>p.evaluate(()=>({marks:window.__recoreMarks,
             engine:!!window.__yuwenLocal?.ok,home:window.WarmthOS?.homeReady,visible:window.WarmthOS?.visible,
             splash:!!document.querySelector('#wos-splash'),gate:!!document.querySelector('.yid-gate'),
-            stage:document.documentElement.dataset.startupStage,frames:window.frames.length})).catch(()=>null))
+            stage:document.documentElement.dataset.startupStage,frames:window.frames.length}))))
           throw error
         })
       const row=await p.evaluate(()=>{
@@ -449,6 +455,14 @@ async function sample(browser,site,warmup) {
         assert.ok(await p.evaluate(()=>!!navigator.serviceWorker.controller),'reopen is not controlled')
         assert.ok(row.jsRequests>0)
       }
+      if(process.env.RECORE_LANGUAGE) {
+        await p.waitForFunction(lang=>{
+          const home=document.querySelector('.wos-win[data-page="Home"] iframe,iframe[src*="Home.dc.html"]')?.contentWindow
+          const on=lang==='zh-Hans'
+          return home && localStorage.getItem('warmth.lang')===lang && window.YWHans?.on===on &&
+            !!home.YWHans?.on===on
+        },language,{timeout:15000})
+      }
       rows.push({kind,...row})
       await p.close()
       assert.deepEqual(errors,[])
@@ -545,7 +559,7 @@ const measure=intro?introSample:sample
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
 const browser=persistent?null:await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,...(install?{install,persistent,refresh,refreshDocument:refresh?process.env.RECORE_REFRESH_DOCUMENT:null}:{}),scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const report={runs,rate,...(!intro?{language}:{}),...(install?{install,persistent,refresh,refreshDocument:refresh?process.env.RECORE_REFRESH_DOCUMENT:null}:{}),scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){

@@ -13,7 +13,7 @@ for(const weight of [300,400]){
 }
 const viewer='os/emoji.js',inbox='os/wx.js';
 const before={cached:['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'],
-  replaceInbox:[inbox],replaceSound:[],replaceCity:[],replaceViewers:[viewer]};
+  replacePanel:[],replaceInbox:[inbox],replaceSound:[],replaceCity:[],replaceViewers:[viewer]};
 const cached=name=>({name,status:304,bytes:0,revalidated:'"'+files.hashes[name]+'"'});
 const run=(...log)=>requests(log,files,before);
 const fresh=name=>({name,status:200,bytes:10});
@@ -26,5 +26,18 @@ for (const file of [inbox,viewer]) {
   }
   assert.throws(()=>run(other),assert.AssertionError);
   assert.throws(()=>run(cached(file),other,other),assert.AssertionError);
+}
+// A failed topic upgrade can populate the HTTP cache before the service
+// worker publishes its shell. Never accept a 304 without proof of exactly
+// this build, and require just one request even when two features need it.
+for (const [name,key] of [['yowen-id.css','replaceIdentity'],['os/shop-agent.js','replaceCheckout'],['yw-hans.js','replaceConverter']]) {
+  const prior={...before,replaceInbox:[],replaceViewers:[],[key]:true};
+  const audit=(...log)=>requests(log,files,prior);
+  assert.equal(audit(cached(name)).length,1);
+  assert.equal(audit(fresh(name)).length,1);
+  for (const bad of [{revalidated:undefined},{revalidated:'"old"'},{bytes:1},{status:503}])
+    assert.throws(()=>audit({...cached(name),...bad}),assert.AssertionError);
+  assert.throws(()=>audit(),assert.AssertionError);
+  assert.throws(()=>audit(fresh(name),cached(name)),assert.AssertionError);
 }
 console.log('✓ An interrupted inbox upgrade needs the exact release tag and prior delivery for each revalidated module');

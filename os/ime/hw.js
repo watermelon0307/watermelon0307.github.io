@@ -358,7 +358,7 @@
       // 最多四十個候選共用這次比對的空間，用完即釋放，不留在字庫。
       var pre = this.prep(inp), ip = pre.ip, il = pre.il, work = {};
       for (k = 0; k < out.length; k++) {
-        if (k < TOPDP) { var dp = this.align(ip, il, n, this.tpl(out[k].i), work); out[k].fine = dp < DP_CAP ? dp : DP_CAP; }
+        if (k < TOPDP) { out[k].fine = this.align(ip, il, n, this.tpl(out[k].i), work, DP_CAP); }
         out[k].score += W_DP * out[k].fine;
       }
       out.sort(function (a, b) { return a.score - b.score; });
@@ -378,43 +378,29 @@
     var raw = strokes.map(function (st) { var f = []; st.forEach(function (p) { f.push(p[0], p[1]); }); return f; }), p = this.prep(normalize(raw));
     return this.align(p.ip, p.il, p.n, this.tpl(ci));
   };
+  /* 單筆成本也要檢查反向的寫法。 */
+  function pairCost(ip, il, i, tp, tl, j) {
+    var S = N * 2;
+    var a = strokeDist(ip, i * 2 * S, il[i * 2], tp, j * 3 * S, tl[j * 3], false);
+    if (a > 0.12) { var b = strokeDist(ip, i * 2 * S, il[i * 2], tp, j * 3 * S, tl[j * 3], true) + PEN_REV; if (b < a) a = b; }
+    return a;
+  }
   /* 逐筆對齊：回傳每一筆平均的距離（越小越像） */
-  Recognizer.prototype.align = function (ip, il, n, t, work) {
+  Recognizer.prototype.align = function (ip, il, n, t, work, cap) {
     var m = t.m, tp = t.pts, tl = t.len, S = N * 2, i, j, k;
-    if (n > m * 2 + 2 || m > n * 3 + 2) return 0.6;   // 筆畫數差太多
+    if (n > m * 2 + 2 || m > n * 3 + 2) return cap == null ? 0.6 : Math.min(cap, 0.6);   // 筆畫數差太多
     var SKIP_IN = 0.3, SKIP_T = 0.3, INF = 1e9, w = m + 1, cells = (n + 1) * w;
     work = work || {};
     if (!work.f || work.f.length < cells) {
       work.f = new Float32Array(cells);
       work.cost = new Float32Array(cells);
     }
-    var f = work.f.fill(INF, 0, cells);
-    var cost = work.cost;   // 一筆對一筆（含寫反），下面會逐格覆寫
-    for (i = 0; i < n; i++) for (j = 0; j < m; j++) {
-      var a = strokeDist(ip, i * 2 * S, il[i * 2], tp, j * 3 * S, tl[j * 3], false);
-      if (a > 0.12) { var b = strokeDist(ip, i * 2 * S, il[i * 2], tp, j * 3 * S, tl[j * 3], true) + PEN_REV; if (b < a) a = b; }
-      cost[i * m + j] = a;
-    }
-    f[0] = 0;
-    for (i = 0; i <= n; i++) for (j = 0; j <= m; j++) {
-      var cur = f[i * w + j]; if (cur >= INF) continue;
-      if (i < n && j < m) {
-        var c1 = cur + cost[i * m + j]; if (c1 < f[(i + 1) * w + j + 1]) f[(i + 1) * w + j + 1] = c1;
-        for (k = 2; k <= 3 && j + k <= m; k++) {   // 連筆：輸入的一筆＝範本的 k 筆
-          var c2 = cur + k * (strokeDist(ip, i * 2 * S, il[i * 2], tp, (j * 3 + k - 1) * S, tl[j * 3 + k - 1], false) + PEN_MERGE);
-          if (c2 < f[(i + 1) * w + j + k]) f[(i + 1) * w + j + k] = c2;
-        }
-        if (i + 1 < n) {   // 拆筆：輸入的兩筆＝範本的一筆
-          var c3 = cur + strokeDist(ip, (i * 2 + 1) * S, il[i * 2 + 1], tp, j * 3 * S, tl[j * 3], false) + PEN_SPLIT;
-          if (c3 < f[(i + 2) * w + j + 1]) f[(i + 2) * w + j + 1] = c3;
-        }
-      }
-      if (i < n) { var c4 = cur + SKIP_IN * (0.5 + il[i * 2]); if (c4 < f[(i + 1) * w + j]) f[(i + 1) * w + j] = c4; }
-      if (j < m) { var c5 = cur + SKIP_T * (0.5 + tl[j * 3]); if (c5 < f[i * w + j + 1]) f[i * w + j + 1] = c5; }
-    }
-    var best = f[n * w + m] / m;
+    var cost = work.cost, best = cap == null ? INF : cap;
+    var unordered = n > 1 && m > 1 && Math.abs(n - m) <= 2;
     /* 不管筆順：每次把最像的一對配起來 */
-    if (n > 1 && m > 1 && Math.abs(n - m) <= 2) {
+    if (unordered) {
+      for (i = 0; i < n; i++) for (j = 0; j < m; j++)
+        cost[i * m + j] = pairCost(ip, il, i, tp, tl, j);
       if (!work.rows || work.rows.length < n) work.rows = new Uint8Array(n);
       if (!work.cols || work.cols.length < m) work.cols = new Uint8Array(m);
       var usedI = work.rows.fill(0), usedJ = work.cols.fill(0), sum = 0, left = Math.min(n, m);
@@ -428,7 +414,30 @@
       var free = sum / m + PEN_ORDER;
       if (free < best) best = free;
     }
-    return best;
+    // 每一步的距離與罰分都不為負。累計超過完整配對的分數或
+    // 候選封頂值後，再接筆也不會更好。align2 仍能取到未封頂的距離。
+    var upper = best * m;
+    var f = work.f.fill(INF, 0, cells);
+    f[0] = 0;
+    for (i = 0; i <= n; i++) for (j = 0; j <= m; j++) {
+      var cur = f[i * w + j]; if (cur > upper || cur >= INF) continue;
+      if (i < n && j < m) {
+        // 和完整配對一樣，先按 Float32 取捨，再加入累計值。
+        if (!unordered) cost[i * m + j] = pairCost(ip, il, i, tp, tl, j);
+        var c1 = cur + cost[i * m + j]; if (c1 < f[(i + 1) * w + j + 1]) f[(i + 1) * w + j + 1] = c1;
+        for (k = 2; k <= 3 && j + k <= m; k++) {   // 連筆：輸入的一筆＝範本的 k 筆
+          var c2 = cur + k * (strokeDist(ip, i * 2 * S, il[i * 2], tp, (j * 3 + k - 1) * S, tl[j * 3 + k - 1], false) + PEN_MERGE);
+          if (c2 < f[(i + 1) * w + j + k]) f[(i + 1) * w + j + k] = c2;
+        }
+        if (i + 1 < n) {   // 拆筆：輸入的兩筆＝範本的一筆
+          var c3 = cur + strokeDist(ip, (i * 2 + 1) * S, il[i * 2 + 1], tp, j * 3 * S, tl[j * 3], false) + PEN_SPLIT;
+          if (c3 < f[(i + 2) * w + j + 1]) f[(i + 2) * w + j + 1] = c3;
+        }
+      }
+      if (i < n) { var c4 = cur + SKIP_IN * (0.5 + il[i * 2]); if (c4 < f[(i + 1) * w + j]) f[(i + 1) * w + j] = c4; }
+      if (j < m) { var c5 = cur + SKIP_T * (0.5 + tl[j * 3]); if (c5 < f[i * w + j + 1]) f[i * w + j + 1] = c5; }
+    }
+    return Math.min(best, f[n * w + m] / m);
   };
   /* 一頁共用一個 worker。只把目前這筆交給 worker，等待中的舊筆跡可以直接撤銷。
      原始字庫不轉移所有權，離線舊快取、CSP 限制或背景程式中斷都可退回本機計算。 */
