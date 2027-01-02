@@ -229,6 +229,7 @@
     if (S.st.off === 'ready' && edition && !editionsForWork().includes(edition)) edition = '';
   }
   function rebuild() {
+    if (retired) return;
     var list = [];
     ['off', 'mine', 'cm'].forEach(function (k) { (S['_' + k] || []).forEach(function (c) { list.push(c); }); });
     S.list = list; S.byId = {}; list.forEach(function (c) { S.byId[c.id] = c; });
@@ -236,20 +237,104 @@
     if (S.st.off !== 'loading' && S.st.mine !== 'loading') S.groups = list.filter(function (c) { return c.added; }).map(function (c) { return c.rid; });
   }
   H.rebuild = rebuild;
+  // The library belongs to the account that opened the frame. A response
+  // may outlive an edit, a different request, or the frame's owner.
+  var shelfOwner = W?.draftOwner?.(), retired = false, mineRead = 0, communityRead = 0, gateRead = 0;
+  var inFront = true, waiters = new Set(), stopShelf;
+  function shelfVisible(show) {
+    inFront = show;
+    if (show || retired) {
+      waiters.forEach(function (resume) { resume(); });
+      waiters.clear();
+    }
+  }
+  function retireShelf() {
+    if (retired) return;
+    retired = true;
+    stopShelf?.();
+    shelfVisible(false);
+    S.live = S.adult = S.gateOk = false;
+    S._mine = []; S._off = []; S._cm = []; S.groups = []; S.list = [];
+    S.raw = {}; S.byId = {}; S.cmp = []; S.page = S.draft = null;
+    S.st = { off: 'offline', mine: 'offline', cm: 'offline' };
+    H._want = null;
+    H.pageClose?.(true);
+    if (io) { io.disconnect(); io = null; }
+    if (roleWindow) { roleWindow.destroy(); roleWindow = null; }
+    nextRows = null;
+    clearTimeout(inT);
+    clearTimeout(tT);
+    const changed = document.createElement('main');
+    changed.className = 'hb-main';
+    changed.setAttribute('role','alert');
+    const label = {
+      'zh-Hant':['帳號已切換，請重新開啟角色搜尋。','返回'],
+      'zh-Hans':['账号已切换，请重新打开角色搜索。','返回'],
+      en:['Account changed. Reopen character search.','Back'],
+      ja:['アカウントが切り替わりました。キャラクター検索を開き直してください。','戻る'],
+      ko:['계정이 변경되었습니다. 캐릭터 검색을 다시 열어 주세요.','뒤로']
+    };
+    const txt = label[window.WarmthI18n?.lang?.()] || label['zh-Hant'];
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'hb-btn pri'; back.textContent = txt[1];
+    back.onclick = function () { if (W?.back) W.back(); else location.reload(); };
+    changed.append(txt[0], back);
+    root.replaceChildren(changed);
+  }
+  function currentShelf() {
+    if (!retired && (W?.isCurrentProfile?.() === false || W?.draftOwner?.() !== shelfOwner)) retireShelf();
+    return !retired;
+  }
+  H.currentShelf = currentShelf;
+  // Keep partially built cards private. Commit both the display index
+  // and raw rows together, dropping removed cards from this source only.
+  function replaceSource(key, cards, rows) {
+    (S[key] || []).forEach(function (card) { delete S.raw[card.id]; });
+    cards.forEach(function (card, i) { S.raw[card.id] = rows[i]; });
+    S[key] = cards;
+  }
+  async function indexRows(key, rows, build, fresh) {
+    var cards = [], turns = 0, deadline = performance.now() + 8, mark = 0;
+    for (var i = 0; i < rows.length; i++) {
+      if (!inFront && !retired) {
+        await new Promise(function (resume) { waiters.add(resume); });
+        if (!fresh()) return;
+        deadline = performance.now() + 8;
+      }
+      var card = build(rows[i]);
+      if (key !== '_off') card.rawAvatar = rows[i].avatar || '';
+      cards.push(card);
+      if (i + 1 < rows.length && (i - mark >= 47 || performance.now() >= deadline)) {
+        // A microtask alone would prevent interaction. Boosted scheduler
+        // continuations can starve timers, so include regular tasks too.
+        if (turns++ % 4 && window.scheduler?.yield) await window.scheduler.yield();
+        else await new Promise(function (resume) { setTimeout(resume, 0); });
+        if (!fresh()) return;
+        mark = i + 1;
+        deadline = performance.now() + 8;
+      }
+    }
+    if (fresh()) replaceSource(key, cards, rows);
+  }
   function loadGate() {
-    if (!S.live) return Promise.resolve();
-    return W.api('/api/theater/gate').then(function (g) { S.adult = !!(g && g.adult === true); S.gateOk = true; }, function () { S.adult = false; S.gateOk = true; });
+    if (!S.live || !currentShelf()) return Promise.resolve();
+    var seq = ++gateRead;
+    function apply(allowed) {
+      if (seq === gateRead && currentShelf()) { S.adult = allowed; S.gateOk = true; }
+    }
+    return W.api('/api/theater/gate').then(function (g) { apply(!!(g && g.adult === true)); }, function () { apply(false); });
   }
   // The public catalog cannot change within a single release. When
   // returning from chat, refresh membership without fetching biographies,
   // decoding hundreds of cards or replacing a card held by an open view.
   var officialLoad;
   function loadOfficial() {
-    if (!S.live) { S.st.off = 'offline'; return Promise.resolve(); }
+    if (!S.live || !currentShelf()) { S.st.off = 'offline'; return Promise.resolve(); }
     if (officialLoad) return officialLoad;
     var known = S._off && S._off.length;
     S.st.off = 'loading';
     officialLoad = W.api('/api/officials' + (known ? '?view=joined' : '')).then(function (value) {
+      if (!currentShelf()) return;
       if (known && value && value.total === known && Array.isArray(value.joined)) {
         var ids = new Set(value.joined);
         S._off.forEach(function (card) {
@@ -264,14 +349,12 @@
       var all = known && value && Array.isArray(value.joined) ? W.api('/api/officials') : value;
       return Promise.resolve(all).then(function (list) {
         if (!Array.isArray(list) || !list.length) throw Error('missing catalog');
-        var cards = list.map(function (o) { return D.fromOfficial(o); });
-        (S._off || []).forEach(function (c) { delete S.raw[c.id]; });
-        cards.forEach(function (c, i) { S.raw[c.id] = list[i]; });
-        S._off = cards;
+        if (currentShelf()) return indexRows('_off', list, D.fromOfficial, currentShelf);
       });
     }).then(function () {
-      S.st.off = 'ready';
+      if (currentShelf()) S.st.off = 'ready';
     }).catch(function () {
+      if (!currentShelf()) return;
       S.st.off = 'error';
       // Do not show stale membership if a refresh lost access.
       (S._off || []).forEach(function (c) { c.added = false; delete S.raw[c.id]; });
@@ -279,31 +362,52 @@
     }).finally(function () { officialLoad = null; });
     return officialLoad;
   }
-  function loadMine() {
-    if (!S.live) { S.st.mine = 'offline'; return Promise.resolve(); }
+  async function loadMine() {
+    if (!S.live || !currentShelf()) { S.st.mine = 'offline'; return; }
+    var seq = ++mineRead;
+    function fresh() { return seq === mineRead && currentShelf(); }
     S.st.mine = 'loading';
-    return W.api('/api/characters').then(function (L) {
-      S._mine = (Array.isArray(L) ? L : []).filter(function (c) { return c.kind === 'custom' || c.kind === 'memorial'; }).map(function (ch) {
-        var c = D.fromMine(ch); c.rawAvatar = ch.avatar || ''; S.raw[c.id] = ch; return c;
-      });
-      S.st.mine = 'ready';
-    }, function () { S.st.mine = 'error'; S._mine = S._mine || []; });
+    try {
+      var list = await W.api('/api/characters');
+      if (!fresh()) return;
+      if (!Array.isArray(list)) throw Error('missing personal catalog');
+      var rows = list.filter(function (c) { return c.kind === 'custom' || c.kind === 'memorial'; });
+      await indexRows('_mine', rows, D.fromMine, fresh);
+      if (fresh()) S.st.mine = 'ready';
+    } catch (e) {
+      if (fresh()) { S.st.mine = 'error'; S._mine = S._mine || []; }
+    }
   }
   function CL() { return window.WarmthCharLib || null; }
-  function loadCommunity() {
-    var lib = CL();
-    if (!lib) { S.st.cm = 'offline'; S.cmMsg = '社群角色沒有載入'; return Promise.resolve(); }
+  async function loadCommunity() {
+    if (!currentShelf()) return;
+    var seq = ++communityRead, lib = CL();
+    function fresh() { return seq === communityRead && currentShelf(); }
+    if (!lib) { S.st.cm = 'offline'; S.cmMsg = '社群角色沒有載入'; return; }
     S.st.cm = 'loading';
-    return lib.list({ sort: 'adds', limit: 60 }).then(function (r) {
-      if (r.code !== 'ready') { S.st.cm = r.code || 'error'; S.cmMsg = r.msg || ''; S._cm = []; return; }
-      S._cm = r.items.map(function (row) { var c = D.fromCommunity(row); c.rawAvatar = row.avatar || ''; S.raw[c.id] = row; return c; });
-      S.st.cm = 'ready';
-    }, function (e) { S.st.cm = 'error'; S.cmMsg = e && e.message || ''; S._cm = []; });
+    try {
+      var result = await lib.list({ sort: 'adds', limit: 60 });
+      if (!fresh()) return;
+      if (result.code !== 'ready') {
+        S.st.cm = result.code || 'error'; S.cmMsg = result.msg || '';
+        replaceSource('_cm', [], []);
+        return;
+      }
+      if (!Array.isArray(result.items)) throw Error('missing community catalog');
+      await indexRows('_cm', result.items, D.fromCommunity, fresh);
+      if (fresh()) { S.st.cm = 'ready'; S.cmMsg = ''; }
+    } catch (e) {
+      if (fresh()) {
+        S.st.cm = 'error'; S.cmMsg = e && e.message || '';
+        replaceSource('_cm', [], []);
+      }
+    }
   }
   H.loadMine = loadMine; H.loadCommunity = loadCommunity; H.loadOfficial = loadOfficial;
   function loading() { return S.st.off === 'loading' || S.st.off === 'idle'; }
   H.loading = loading;
   function reloadAll(quiet) {
+    if (!currentShelf()) return Promise.resolve();
     if (!quiet) { S.st.off = S.st.off === 'ready' ? 'ready' : 'loading'; render(); }
     return Promise.all([loadGate(), loadOfficial(), loadMine(), loadCommunity()]).then(function () { rebuild(); render(); onLoaded(); });
   }
@@ -975,6 +1079,7 @@
     S.view = v; S.viewOpt = opt || null; render(); mainEl.scrollTop = 0;
   };
   function render() {
+    if (retired) return;
     paintTop(); paintTabs(); paintCats(); paintBnav();
     var h;
     if (S.view && H.views && H.views[S.view]) h = H.views[S.view]();
@@ -986,6 +1091,18 @@
       var again = '<button class="hb-btn" data-a="retry">' + ic('refresh') + '重新載入角色庫</button>';
       h = S.list.length ? '<p role="status" class="hb-note" data-catalog-error>內建角色庫暫時無法更新。' + again + '</p>' + h :
         '<section role="status" data-catalog-error>' + empty('角色庫暫時無法載入', '請確認網路連線後再試。', again) + '</section>';
+    }
+    if (!S.view && S.st.mine === 'error' && S.st.off !== 'error' && (S.tab === 'home' || S.tab === 'search')) {
+      var messages = {
+        'zh-Hant': ['暫時讀不到自建角色。','目前顯示上次載入的資料。','重試'],
+        'zh-Hans': ['暂时读不到自建角色。','正在显示上次加载的资料。','重试'],
+        en: ['Could not load your characters. ', 'Showing the last available list. ', 'Retry'],
+        ja: ['自作キャラクターを読み込めません。','前回の一覧を表示しています。','再試行'],
+        ko: ['내 캐릭터를 불러올 수 없습니다. ', '이전 목록을 표시합니다. ', '다시 시도']
+      };
+      var msg = messages[window.WarmthI18n?.lang?.()] || messages['zh-Hant'];
+      h = '<p role="alert" class="hb-note">' + msg[0] + (S._mine?.length ? msg[1] : '') +
+        '<button class="hb-btn" data-a="retry-mine">' + ic('refresh') + msg[2] + '</button></p>' + h;
     }
     mainEl.innerHTML = h;
     paintSide(); paintRail(); paintCbar(); paintDuals(mainEl); paintUp();
@@ -1141,6 +1258,12 @@
       case 'ai': hideSug(); { var qq = $('lbq'), t = qq ? qq.value.trim() : ''; if (t && H.aiAsk) H.aiAsk(t, true); else H.openView('ai'); } break;
       case 'qtag': search(v); break;
       case 'retry': reloadAll(); break;
+      case 'retry-mine':
+        if (S.st.mine !== 'error' || !currentShelf()) break;
+        b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
+        loadMine().then(function () { if (currentShelf()) { rebuild(); render(); } });
+        break;
       case 'cond-x': { var d = E.describe(S.cond)[+b.getAttribute('data-i')]; if (d) { S.cond = E.remove(S.cond, d); S.ai = null; S.shown = 40; if (!S.view) S.tab = 'search'; render(); } break; }
       case 'cond-clear': S.cond = E.blank(); S.q = ''; S.ai = null; S.shown = 40; syncSearchBox(); render(); break;
       case 'save-search': saveSearch(S.cond); break;
@@ -1236,6 +1359,7 @@
 
   // ---------- 開始 ----------
   function onLoaded() {
+    if (retired) return;
     if (H._want) { var w = H._want; H._want = null; w(); }
     if (H.onLoaded) H.onLoaded();
   }
@@ -1251,6 +1375,15 @@
     var c = /^c=(.*)$/.exec(hs); var cid = c ? c[1] : 'off:' + hs;
     H._want = function () { if (S.byId[cid] && H.openDetail) H.openDetail(cid); };
   }
+  W?.onOwnerChange?.(retireShelf);
+  document.addEventListener('yw:owner-leaving', retireShelf, {once:true});
+  if (!currentShelf()) return;
+  stopShelf = W?.onVisibility?.(shelfVisible);
+  window.addEventListener('wos:discard', function () {
+    retired = true;
+    stopShelf?.();
+    shelfVisible(false);
+  }, {once:true});
   route();
   render();
   if (!S.live) { S.st.off = 'offline'; S.st.mine = 'offline'; loadCommunity().then(function () { rebuild(); render(); onLoaded(); }); return; }
@@ -1259,6 +1392,6 @@
   var lastShown = Date.now();
   // 這一頁一直都有自己的返回：左上角的返回鍵、整頁的返回、抽屜與彈窗的關閉。抽屜蓋住左上角時，外殼不要再補「‹ 主畫面」（會疊在抽屜標題上）
   if (W) W.hasBack = function () { return true; };
-  ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (Date.now() - lastShown < 1500) return; lastShown = Date.now(); Promise.all([loadMine(), loadOfficial(), loadGate()]).then(function () { rebuild(); if (!H.pageOpen || !H.pageOpen()) render(); }); }); });
-  window.addEventListener('focus', function () { if (!IN || Date.now() - lastShown < 4000) return; lastShown = Date.now(); Promise.all([loadMine(), loadOfficial()]).then(function () { rebuild(); if (!H.pageOpen || !H.pageOpen()) render(); }); });
+  ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (!currentShelf() || Date.now() - lastShown < 1500) return; lastShown = Date.now(); Promise.all([loadMine(), loadOfficial(), loadGate()]).then(function () { rebuild(); if (!H.pageOpen || !H.pageOpen()) render(); }); }); });
+  window.addEventListener('focus', function () { if (!IN || !currentShelf() || Date.now() - lastShown < 4000) return; lastShown = Date.now(); Promise.all([loadMine(), loadOfficial()]).then(function () { rebuild(); if (!H.pageOpen || !H.pageOpen()) render(); }); });
 })();

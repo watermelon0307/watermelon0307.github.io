@@ -50,17 +50,32 @@
   function ptags(c) {
     return c.allTags.map(function (t) { var p = provOf(c, t); return '<span class="hb-ptag" data-p="' + p + '" title="' + (p === 'ai' ? '系統從設定推測' + (c.tagWhy && c.tagWhy[t] ? '：' + esc(c.tagWhy[t]) : '') : p === 'official' ? '官方認證的設定' : p === 'fan' ? '角色資料裡的設定' : '作者自己標的') + '">' + (PLAB[p] ? '<i>' + PLAB[p] + '</i>' : '') + esc(t) + '</span>'; }).join('');
   }
+  // One request per live summary. A refresh may replace a card with a
+  // newer one under the same ID while the old detail is still in flight.
+  var details = new WeakMap();
+  function currentCard(c) {
+    return !!c && H.currentShelf?.() !== false && S.byId[c.id] === c &&
+      !!S.raw[c.id] && !!S._cm?.includes(c);
+  }
   function full(c) {
-    // 社群角色：清單只有摘要，打開時讀完整的公開版
-    if (c.src !== 'community' || (S.raw[c.id] && S.raw[c.id].card) || !CL()) return Promise.resolve(c);
-    return CL().get(c.rid).then(function (row) {
-      if (!row) return c;
-      var r = Object.assign({}, S.raw[c.id] || {}, row); S.raw[c.id] = r;
-      var nc = D.fromCommunity(r); nc.rawAvatar = r.avatar || ''; nc.added = c.added;
-      ['_cm'].forEach(function (k) { S[k] = (S[k] || []).map(function (x) { return x.id === c.id ? nc : x; }); });
+    if (c.src !== 'community') return Promise.resolve(c);
+    if (!currentCard(c)) return Promise.resolve(null);
+    if (S.raw[c.id].card || !CL()) return Promise.resolve(c);
+    if (details.has(c)) return details.get(c);
+    var request = CL().get(c.rid).then(function (row) {
+      if (!currentCard(c)) return null;
+      if (!row || String(row.id) !== String(c.rid)) return c;
+      var raw = Object.assign({}, S.raw[c.id], row);
+      var next = D.fromCommunity(raw);
+      next.rawAvatar = raw.avatar || ''; next.added = c.added;
+      S.raw[c.id] = raw;
+      S._cm = S._cm.map(function (x) { return x === c ? next : x; });
       H.rebuild();
-      return nc;
-    }, function () { return c; });
+      return next;
+    }).catch(function () { return currentCard(c) ? c : null; })
+      .finally(function () { details.delete(c); });
+    details.set(c, request);
+    return request;
   }
   H.openDetail = function (id, tab) {
     var c = S.byId[id]; if (!c) return;
@@ -68,7 +83,14 @@
     if (PG && !PG.studio && PG.id !== id) STACK.push(PG); else if (PG && PG.studio) STACK = [];
     PG = { id: id, tab: tab || 'basic', spoil: !!prefs.spoil, trial: null, loading: c.src === 'community' && !(S.raw[id] && S.raw[id].card) };
     paintPage(true);
-    if (PG.loading) full(c).then(function () { if (PG && PG.id === id) { PG.loading = false; paintPage(); } });
+    if (PG.loading) {
+      var opened = PG;
+      full(c).then(function () {
+        if (PG !== opened || H.currentShelf?.() === false) return;
+        PG.loading = false;
+        paintPage();
+      });
+    }
   };
   function bdText(b) { var m = /^(\d{2})-(\d{2})$/.exec(b || ''); return m ? (+m[1]) + ' 月 ' + (+m[2]) + ' 日' : ''; }
   function pageHead(title, right) {
@@ -319,6 +341,7 @@
   H.cmEnter = function (c, btn) {
     var CMx = cmStart(); if (!CMx) { toast('社群角色沒有載入，重新打開角色搜尋再試'); return; }
     full(c).then(function (nc) {
+      if (!currentCard(nc)) return;
       var row = cmRow(nc), st = CMx.state;
       st.cur = row;
       var fake = btn || { disabled: false, lastChild: { textContent: '' }, getAttribute: function () { return null; } };
@@ -328,7 +351,11 @@
   H.report = function (id) {
     var c = S.byId[id]; if (!c || c.src !== 'community') return;
     var CMx = cmStart(); if (!CMx) return;
-    full(c).then(function (nc) { var row = cmRow(nc); CMx.state.cur = row; CMx.click('lc-report', { getAttribute: function () { return null; } }); });
+    full(c).then(function (nc) {
+      if (!currentCard(nc)) return;
+      CMx.state.cur = cmRow(nc);
+      CMx.click('lc-report', { getAttribute: function () { return null; } });
+    });
   };
   function cmLike(c, btn) {
     var CMx = cmStart(), lib = CL(); if (!CMx || !lib) return;
