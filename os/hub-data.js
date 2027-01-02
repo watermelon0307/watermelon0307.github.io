@@ -21,11 +21,12 @@
   var S2T_PAIRS = '温溫娇嬌恋戀爱愛学學医醫师師乐樂队隊长長关關么麼们們会會说說话話气氣声聲欢歡样樣头頭发髮银銀猫貓龙龍灵靈侠俠剑劍宫宮将將军軍战戰游遊戏戲动動画畫书書设設计計业業员員总總监監级級职職场場园園敌敵竞競争爭对對亲親档檔仆僕认認识識网網邻鄰属屬时時间間机機赛賽废廢现現风風东東侦偵悬懸惊驚愈癒剧劇团團体體开開篇篇叙敘绪緒论論讨討语語音音赖賴独獨际際无無内內热熱懒懶洁潔虑慮稳穩静靜泼潑观觀众眾视視听聽贴貼宠寵护護罗羅欧歐韩韓国國华華湾灣门門阀閥贵貴杀殺狱獄厨廚摄攝骑騎恶惡兽獸鱼魚岁歲龄齡宝寶贝貝结結婚婚马馬挚摯份份类類别別种種双雙镜鏡红紅蓝藍绿綠个個帅帥软軟实實这這那那么麼还還没沒为為与與着著过過里裡后後点點面麵钟鐘丽麗梦夢怀懷忆憶记記忧憂伤傷愿願弃棄强強坚堅冲衝谁誰会會该該让讓认認觉覺选選择擇适適闹鬧笔筆练練级級边邊远遠近近难難简簡单單严嚴肃肅调調皮皮懂懂乖乖装裝萌萌傲傲腹腹黑黑病病三三吃吃货貨饭飯阳陽闪閃粘黏腻膩娱娛鸟鳥钢鋼琴琴弹彈唱唱嘴嘴毒毒舌舌冷冷淡淡';
   var S2T = {};
   for (var i = 0; i + 1 < S2T_PAIRS.length; i += 2) { var a = S2T_PAIRS.charAt(i), b = S2T_PAIRS.charAt(i + 1); if (a !== b) S2T[a] = b; }
+  // 只比對表內的單一漢字，不為每個未轉換的字元建立新字串。
+  var simpleChars = new RegExp('[' + Object.keys(S2T).join('') + ']', 'g');
+  function traditional(ch) { return S2T[ch]; }
   function norm(t) {
     var s = String(t == null ? '' : t).replace(/[！-～]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).toLowerCase();
-    var o = '';
-    for (var k = 0; k < s.length; k++) { var c = s.charAt(k); o += S2T[c] || c; }
-    return o.replace(/\s+/g, ' ').trim();
+    return s.replace(simpleChars, traditional).replace(/\s+/g, ' ').trim();
   }
   function clip(t, n) { var a = Array.from(String(t == null ? '' : t).trim()); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); }
   function uniq(a) { var o = [], seen = {}; (a || []).forEach(function (x) { x = String(x == null ? '' : x).trim(); if (x && !seen[x]) { seen[x] = 1; o.push(x); } }); return o; }
@@ -224,25 +225,40 @@
   function idText(c) { return norm([c.occupation, (c.authorTags || []).join(' '), c.contrast, c.tagline, c.relationText, c.workName, c.district].join(' ')); }
   // 找關鍵字：前面緊接著「不、沒、別、不是、並不、從不」的不算；英文字要整個字
   var NEG = /(不是|並不|從不|一點也不|不會|不|沒有|沒|別|非)$/;
-  function hit(h, kw) {
-    kw = norm(kw); if (!kw) return false;
-    if (/^[a-z0-9 ]+$/.test(kw)) return new RegExp('(^|[^a-z0-9])' + kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(h);
+  // 只編譯內建詞表。不快取角色資料、作者標籤或搜尋字串。
+  // 保留原字詞給標籤解釋，英文比對仍限完整單字。
+  function keyword(word) {
+    var key = norm(word);
+    return { raw: word, key: key, ascii: /^[a-z0-9 ]+$/.test(key)
+      ? new RegExp('(^|[^a-z0-9])' + key + '([^a-z0-9]|$)') : null };
+  }
+  var TAG_WORDS = TAGS.map(function (t) { return [t.k].concat(t.syn).map(keyword); });
+  function compile(rows) { return rows.map(function (row) { return row.kw.map(keyword); }); }
+  var WORLD_WORDS = compile(WORLDS), REL_WORDS = compile(RELS);
+  var SPECIES_WORDS = compile(SPECIES), JOB_WORDS = compile(JOBS);
+  function hit(h, word) {
+    var kw = word.key;
+    if (!kw) return false;
+    if (word.ascii) return word.ascii.test(h);
     var at = h.indexOf(kw);
     while (at >= 0) { if (!NEG.test(h.slice(Math.max(0, at - 4), at))) return true; at = h.indexOf(kw, at + 1); }
     return false;
   }
-  function hasAny(h, kws) { for (var i = 0; i < kws.length; i++) if (kws[i] && hit(h, kws[i])) return kws[i]; return ''; }
+  function hasAny(h, words) {
+    for (var i = 0; i < words.length; i++) if (hit(h, words[i])) return true;
+    return false;
+  }
   // 系統推測的標籤：作者寫的不算在內；標籤欄、反差、一句話介紹裡出現算 3 分，職業 2 分，人設內文每出現一次 1 分（最多 2），人格數值 2 分。2 分以上才算，最多 6 個
   function deriveTags(c) {
     var why = {}, sc = [], strong = norm([(c.authorTags || []).join(' '), c.contrast, c.tagline].join(' ')), job = norm(c.occupation || ''), body = norm(c.persona || '');
     var own = {}; (c.authorTags || []).forEach(function (t) { own[norm(t)] = 1; });
     TAGS.forEach(function (t, idx) {
-      if (own[norm(t.k)]) return;   // 作者自己寫過
-      var words = [t.k].concat(t.syn), p = 0, w = '';
+      var words = TAG_WORDS[idx], p = 0, w = '';
+      if (own[words[0].key]) return;   // 作者自己寫過
       words.forEach(function (x) {
-        if (hit(strong, x)) { p += 3; w = w || x; }
-        else if (hit(job, x)) { p += 2; w = w || x; }
-        else if (hit(body, x)) { p += 1; w = w || x; }
+        if (hit(strong, x)) { p += 3; w = w || x.raw; }
+        else if (hit(job, x)) { p += 2; w = w || x.raw; }
+        else if (hit(body, x)) { p += 1; w = w || x.raw; }
       });
       p = Math.min(p, 4);
       if (t.dim && c.dims) {
@@ -256,29 +272,29 @@
     return { tags: out, why: why };
   }
   var DIM_ZH = {}; DIMS.forEach(function (d) { DIM_ZH[d.k] = d.zh; });
-  function deriveWorlds(c, base) {
-    var h = idText(c), o = [];
+  function deriveWorlds(h, base) {
+    var o = [];
     if (base && WORLD_BY[base]) o.push(base);
-    WORLDS.forEach(function (w) { if (w.k !== base && w.kw.length && hasAny(h, w.kw)) o.push(w.k); });
+    WORLDS.forEach(function (w, i) { if (w.k !== base && hasAny(h, WORLD_WORDS[i])) o.push(w.k); });
     if (!o.length) o.push('urban');
     return uniq(o);
   }
   function deriveRel(c) {
     var t = norm(c.relationText || ''), o = [];
     if (c.family) o.push('family');
-    RELS.forEach(function (r) { if (hasAny(t, r.kw)) o.push(r.k); });
+    RELS.forEach(function (r, i) { if (hasAny(t, REL_WORDS[i])) o.push(r.k); });
     if (!o.length && t) o.push('first');
     if (!o.length) o.push('stranger');
     return uniq(o);
   }
-  function deriveSpecies(c) {
-    var h = idText(c), o = [];
-    SPECIES.forEach(function (s) { if (s.kw.length && hasAny(h, s.kw)) o.push(s.k); });
+  function deriveSpecies(h) {
+    var o = [];
+    SPECIES.forEach(function (s, i) { if (hasAny(h, SPECIES_WORDS[i])) o.push(s.k); });
     return o.length ? o : ['human'];
   }
   function deriveJobs(c) {
     var h = norm([c.occupation, (c.authorTags || []).join(' '), c.tagline].join(' ')), o = [];
-    JOBS.forEach(function (j) { if (hasAny(h, j.kw)) o.push(j.k); });
+    JOBS.forEach(function (j, i) { if (hasAny(h, JOB_WORDS[i])) o.push(j.k); });
     return o;
   }
   function ageBand(c) {
@@ -297,8 +313,8 @@
     if (!age) return note || '';
     return String(age) + (/[歲岁]/.test(age) ? '' : ' 歲');
   }
-  function deriveStories(c) {
-    var h = hay(c), o = [], d = c.dims || {};
+  function deriveStories(c, h) {
+    var o = [], d = c.dims || {};
     var W = c.worlds || [];
     if (W.indexOf('urban') >= 0 || W.indexOf('office') >= 0) o.push('daily');
     if (W.indexOf('campus') >= 0) o.push('campus');
@@ -329,8 +345,8 @@
     if (c.stage || /劇情|事件|章/.test(c.background || '')) o.push('plot');
     return uniq(o);
   }
-  function deriveTraits(c) {
-    var d = c.dims || {}, tg = (c.tags || []).concat(c.authorTags || []), h = hay(c), o = {};
+  function deriveTraits(c, h) {
+    var d = c.dims || {}, tg = (c.tags || []).concat(c.authorTags || []), o = {};
     var has = function (k) { return tg.indexOf(k) >= 0; };
     var act = typeof c.activeness === 'number' ? c.activeness : Math.round((d.clingy || 40) * 0.6 + (d.humor || 50) * 0.2 + (d.candor || 50) * 0.2);
     o.active = has('寡言') || has('社恐') || act < 38 ? 'low' : act >= 58 || has('主動') || has('社牛') || has('話癆') ? 'high' : 'mid';
@@ -345,8 +361,9 @@
   }
   // MBTI：作者寫了就用；沒寫就從人格數值與標籤推測（畫面標「系統推測」）
   function findMbti(t) { var m = /\b([IE][NS][TF][JP])\b/i.exec(String(t || '').toUpperCase()); return m ? m[1].toUpperCase() : ''; }
-  function guessMbti(c) {
-    var d = c.dims || {}, tg = (c.tags || []).concat(c.authorTags || []), h = hay(c);
+  function guessMbti(c) { return guessFromText(c, hay(c)); }
+  function guessFromText(c, h) {
+    var d = c.dims || {}, tg = (c.tags || []).concat(c.authorTags || []);
     var has = function (k) { return tg.indexOf(k) >= 0; };
     var e = (d.humor || 50) * 0.35 + (d.candor || 50) * 0.3 + (d.clingy || 40) * 0.35 + (has('話癆') || has('社牛') || has('開朗') ? 18 : 0) - (has('寡言') || has('社恐') || has('慢熱') ? 18 : 0);
     var n = 50 + (/畫|藝術|音樂|天文|神|精靈|推理|詩|夢|靈感|哲|浪漫|即興/.test(h) ? 15 : 0) - (/料理|麵包|工程|維修|醫|攀岩|保育|實際|務實|規矩/.test(h) ? 15 : 0);
@@ -408,18 +425,19 @@
   function finish(c) {
     c.tags = []; c.tagWhy = {};
     var dt = deriveTags(c); c.tags = dt.tags; c.tagWhy = dt.why;
-    c.worlds = deriveWorlds(c, c.worldBase);
+    var identity = idText(c), text = hay(c);
+    c.worlds = deriveWorlds(identity, c.worldBase);
     c.rels = deriveRel(c);
     c.romanceStart = c.rels.some(function (r) { return REL_BY[r] && REL_BY[r].romance; });
-    c.species = deriveSpecies(c);
+    c.species = deriveSpecies(identity);
     c.jobs = deriveJobs(c);
     c.ageBand = ageBand(c);
-    c.stories = deriveStories(c);
+    c.stories = deriveStories(c, text);
     c.styles = deriveStyles(c);
-    c.traits = deriveTraits(c);
+    c.traits = deriveTraits(c, text);
     // 二創角色不寫 MBTI（使用者要求）：不顯示、不推測，篩 MBTI 時也不會出現
     var mb = c.src === 'fan' ? '' : c.mbti || findMbti([c.persona, (c.authorTags || []).join(' ')].join(' '));
-    c.mbtiOwn = !!mb; c.mbti = c.src === 'fan' ? '' : mb || guessMbti(c);
+    c.mbtiOwn = !!mb; c.mbti = c.src === 'fan' ? '' : mb || guessFromText(c, text);
     c.zodiac = c.zodiac || zodiacOf(c.birthday);
     c.complete = completeness(c);
     c.allTags = uniq((c.authorTags || []).concat(c.tags));

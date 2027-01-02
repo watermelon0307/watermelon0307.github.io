@@ -31,6 +31,20 @@ const L = [
 ];
 const names = (r) => r.map((x) => x.c.name);
 
+// 詞表共用，角色資料每次重讀。截斷、否定、英文邊界與標籤來源都要保留。
+ok(D.norm('  ＣＯＯＬ　\t温\n\n🍀 ') === 'cool 溫 🍀', '全形英數、簡繁、空白和表情符號');
+const tagProbe = { id:'tag-check', name:'試讀', data:{ tagline:'ＣＯＯＬ!' } };
+const firstProbe = D.fromMine(tagProbe);
+ok(firstProbe.tags.includes('高冷') && firstProbe.tagWhy['高冷'] === 'cool', '英文關鍵字完整命中，說明保留原字詞');
+tagProbe.data.tagline = 'cooler / schoolcool / 不是冰山';
+ok(!D.fromMine(tagProbe).tags.includes('高冷'), '改過卡片後不沿用舊文字，否定詞和單字片段不命中');
+tagProbe.data.tagline = '不高冷，但冷淡';
+ok(D.fromMine(tagProbe).tagWhy['高冷'] === '冷淡', '跳過被否定的字詞，採用後面的有效說明');
+tagProbe.data.tags = {core:['高冷']};
+const ownTag = D.fromMine(tagProbe);
+ok(!ownTag.tags.includes('高冷') && ownTag.allTags.includes('高冷'), '保留作者標籤，不重複推導');
+ok(firstProbe.tagWhy['高冷'] === 'cool', '新卡片不覆寫舊卡片的索引內容');
+
 const gameCard = (id, name, edition, editionTitle) => mk(id, {
   name, fan:true, source:{type:'game',work:'女神異聞錄'}, aliases:[edition], showcase:{edition,editionTitle}
 });
