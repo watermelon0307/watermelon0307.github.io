@@ -62,9 +62,24 @@
   // eviction and restore only for an actual back/forward cache resume.
   const external = new Set();
   let detached = false;
+  function connectHost(rec) {
+    // Some consumers report visibility immediately. Their first callback
+    // can itself close the view before returning the cleanup function.
+    if (rec.connecting) return;
+    rec.connecting=true;
+    try {
+      const release=rec.connect();
+      if (!detached && external.has(rec)) rec.release=release;
+      else release?.();
+    } finally { rec.connecting=false; }
+  }
   function bindHost(connect) {
-    const rec={connect,release:detached ? null : connect()};
+    const rec={connect,release:null};
     external.add(rec);
+    if (!detached) {
+      try { connectHost(rec); }
+      catch (error) { external.delete(rec); throw error; }
+    }
     return () => {
       if (!external.delete(rec)) return;
       try { rec.release?.(); } catch {}
@@ -77,32 +92,55 @@
       return ()=>TOP.removeEventListener(type,listener);
     });
   }
-  // Auth dispatches on the parent document, storage changes in other tabs
-  // arrive on window. A bfcache resume also needs to check the current owner.
-  function onOwnerChange(listener) {
-    const owner=draftOwner();
-    let changed=false;
-    return bindHost(()=>{
-      function check(event) {
-        if (changed || (event?.type==='storage' && event.key && event.key!=='yowen_session')) return;
-        const id=event?.type==='yowen:logout' ? '' : (event?.detail?.id || draftOwner());
-        if (currentDraftProfile() && id===owner && draftOwner()===owner) return;
-        changed=true;
-        listener();
+  // Each frame has one set of host listeners. An account observation only
+  // lasts for this dispatch. Never reuse it on another event or a later
+  // write, even within the same task.
+  const ownerObservers=new Set();
+  let stopOwnerEvents;
+  function connectOwnerEvents() {
+    const doc=TOP.document;
+    doc.addEventListener('yowen:authenticated',checkOwners);
+    doc.addEventListener('yowen:logout',checkOwners);
+    TOP.addEventListener('storage',checkOwners);
+    return ()=>{
+      doc.removeEventListener('yowen:authenticated',checkOwners);
+      doc.removeEventListener('yowen:logout',checkOwners);
+      TOP.removeEventListener('storage',checkOwners);
+    };
+  }
+  function dropOwnerObserver(entry) {
+    if (!ownerObservers.delete(entry) || ownerObservers.size) return;
+    stopOwnerEvents?.();
+    stopOwnerEvents=null;
+  }
+  function checkOwners(event) {
+    if (detached || !ownerObservers.size) return;
+    if (event.type==='storage' && event.key && event.key!=='yowen_session' &&
+        event.key!=='yowen_supabase_auth_v1') return;
+    const claimed=event.type==='yowen:logout' ? '' : event.detail?.id || undefined;
+    const current=checkedDraftOwner();
+    for (const entry of [...ownerObservers]) {
+      if (detached) return;
+      if (current!==null && current===entry.owner && (claimed===undefined || claimed===entry.owner)) continue;
+      if (!ownerObservers.has(entry)) continue;
+      // Remove first. A callback can unsubscribe another listener, open a
+      // new window or cause a nested auth event.
+      dropOwnerObserver(entry);
+      const listener=entry.listener;
+      try { listener(); }
+      catch (error) {
+        if (typeof window.reportError==='function') window.reportError(error);
+        else console.error(error);
       }
-      const doc=TOP.document;
-      doc.addEventListener('yowen:authenticated',check);
-      doc.addEventListener('yowen:logout',check);
-      TOP.addEventListener('storage',check);
-      window.addEventListener('pageshow',check);
-      check();
-      return ()=>{
-        doc.removeEventListener('yowen:authenticated',check);
-        doc.removeEventListener('yowen:logout',check);
-        TOP.removeEventListener('storage',check);
-        window.removeEventListener('pageshow',check);
-      };
-    });
+    }
+  }
+  function onOwnerChange(listener) {
+    const owner=checkedDraftOwner();
+    if (owner===null && !detached) { listener(); return ()=>{}; }
+    if (!stopOwnerEvents) stopOwnerEvents=bindHost(connectOwnerEvents);
+    const entry={owner,listener};
+    ownerObservers.add(entry);
+    return ()=>dropOwnerObserver(entry);
   }
   function detachHost() {
     if(detached) return;
@@ -116,10 +154,17 @@
   window.addEventListener('wos:discard',detachHost);
   window.addEventListener('pagehide',detachHost);
   window.addEventListener('pageshow',event=>{
-    if(!event.persisted || !detached) return;
+    if(!detached) { checkOwners(event); return; }
+    if(!event.persisted) return;
+    // An owner or visibility callback can release another subscription
+    // or create a new one, already connected. Resume only the frozen set.
+    const frozen=[...external];
     detached=false;
-    for(const rec of external) {
-      try { rec.release=rec.connect(); } catch {}
+    checkOwners(event);
+    for(const rec of frozen) {
+      if (detached) return;
+      if (!external.has(rec)) continue;
+      try { connectHost(rec); } catch {}
     }
   });
   // The outer window owns the policy. One listener per live frame, removed on unload.
@@ -399,7 +444,7 @@
   // Publish only real visibility changes. bindHost pairs eviction, pagehide
   // and a possible bfcache restore with the same owner.
   function onVisibility(change) {
-    const owner=draftOwner();
+    const owner=checkedDraftOwner();
     const events=['visibilitychange','wos:shown','wos:hidden','wos:covered','wos:uncovered'];
     let active;
     function emit(next) {
@@ -408,8 +453,8 @@
       change(next);
     }
     function update() {
-      emit(!detached && !gated() && !documentCovered && !document.hidden && (!host || TOP.WarmthOS?.visible !== false) && currentDraftProfile() &&
-        draftOwner()===owner && (!NEST?.visible || NEST.visible()));
+      emit(!detached && !gated() && !documentCovered && !document.hidden && (!host || TOP.WarmthOS?.visible !== false) && owner!==null &&
+        checkedDraftOwner()===owner && (!NEST?.visible || NEST.visible()));
     }
     const stop=bindHost(()=>{
       events.forEach(type=>document.addEventListener(type,update));

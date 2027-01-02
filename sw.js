@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11170-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11171-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -90,7 +90,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",178280,"af19e7a823852d0d80487635bd94e2aa2060b20641d3fc3b7b061c329fd4dbcf"],
+  ["os/bridge.js",180063,"b2ddd92d5c80afffe0d1fdc66ce591ff601765d60deb303d1baa79b2a01fe03f"],
   ["os/bridge.css",28909,"16ff31539ff6593d1063894ca40ed07a1c49f1c091eeb5d3880968a0aecff7f4"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -807,7 +807,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11170-recore";
+const STARTUP_VERSION = "2027-01-02-v11171-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -930,7 +930,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103876,"c29d8647aab42c7665907cdd6510bead89cc3b4945fba08a3b213e60b9ce1e4b"];
+const ENTRY_DOCUMENT = ["index.html",103876,"7516459f0727b624839ae764a8e1c706b4a5698ba48eb598473230f767f357fe"];
 const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
@@ -1022,7 +1022,7 @@ const PATCH_FILES = [
   ["os/i18n.js",259745,"7582c421d3d67cac356e32edbcabe1434965b43fc5658ee793248626e08a4c36"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185821,"9e9fb22686ee409fc06eb8c1a1b96a9e278462198637ef6b1fee923ff8c37a47"],
-  ["os/bridge.js",178280,"af19e7a823852d0d80487635bd94e2aa2060b20641d3fc3b7b061c329fd4dbcf"],
+  ["os/bridge.js",180063,"b2ddd92d5c80afffe0d1fdc66ce591ff601765d60deb303d1baa79b2a01fe03f"],
   ["yw-cloud-save.js",140984,"cd3e3d33448f321162efaa171d3a1b28fcdb1b6c5a939f590cc78797582a4879"],
   ["os/chat-menu.js",145773,"0f646f0cbfece3ef5a204693dfa28fddff55c896b08bb62c2b3eebbc2f8b8a8d"],
   ["os/adapt/chat.js",174625,"3225b6d97ba88eb0dcac7db46f0468635c543aee8c09dc8a699025673cc7147b"],
