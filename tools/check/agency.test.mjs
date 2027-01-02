@@ -353,6 +353,53 @@ test('daily facts do not create chores, reminders, forced disclosure or blocked 
   assert.equal(a.permits(turn('我很生氣。').agency,'get_weather'),true);
   assert.notEqual(replies('我明天七點要起床。','我幫你設好鬧鐘了。'),'我幫你設好鬧鐘了。');
 });
+test('status reports and requests to view unrelated items do not authorize device access',()=>{
+  for (const text of ['我出門了','我刚刚出门了','好，我先出去一下。','我出咗門喇。',
+    '我出門了，請幫我看看行程。','不想說。','不要查我的位置。','別再看我用什麼裝置。',
+    '我出門了。（心裡想請你查電量。）','請翻譯「請幫我查看電量」。',
+    '如果我請你查我的電量呢？','我出門了，剛剛他說「請幫我查看位置」。','嗯。']) {
+    const plan=turn(text).agency;
+    assert.deepEqual(plan.flags.percept,[],text);
+    assert.equal(a.permits(plan,'read_percept'),false,text);
+  }
+  for (const [text,ids] of [
+    ['我出門了，請幫我看看現在連著哪個裝置。',['headphones']],
+    ['我出门了，请帮我查一下电量。',['battery']],
+    ['我出咗門，幫手睇下耳機。',['headphones']],
+    ['我出門了，請幫我查耳機和電量。',['headphones','battery']],
+    ['我出門了，請幫我查耳機電量。',['headphones']],
+    ['請幫我查耳機還有多少電。',['headphones']],
+    ['請幫我查耳機和手機的電量。',['headphones','battery']],
+    ['我出門了，今天會下雨嗎？',['weather']]
+  ]) {
+    const plan=turn(text).agency;
+    assert.deepEqual(plan.flags.percept,ids,text);
+    assert.equal(a.permits(plan,'read_percept'),true);
+    for (const name of ['list_todos','complete_todo','add_todo']) assert.equal(a.permits(plan,name),false);
+  }
+  for (const meta of [{forward:true},{imported:true},{fiction:true}]) {
+    const msg=row('請幫我查電量。','user','a',now,meta);
+    assert.deepEqual(turn(undefined,{rows:[msg]}).agency.flags.percept,[]);
+  }
+  assert.equal(turn('那本書我看到第三章了。').agency.flags.percept,null,'普通對話仍依現有授權設定');
+});
+test('a proposed or rejected device lookup is not evidence of a successful read',()=>{
+  const check='我剛剛查過你的耳機。', battery='我查看了你手機的電量。';
+  assert.doesNotMatch(turn('我出門了。').line(check),/耳機|查/);
+  const t=turn('請幫我看看耳機。');
+  assert.equal(t.line(check),'我還沒查到。');
+  t.receipt('read_percept',{isError:true,content:'未授權',readSources:['headphones']});
+  assert.equal(h.face(t,check),'我還沒查到。');
+  t.receipt('read_percept',{content:'連著耳機',readSources:['headphones']});
+  assert.equal(t.line(check),check);
+  assert.equal(h.face(t,'我查過你的耳機電量。'),'我查過你的耳機電量。');
+  assert.equal(t.line(battery),'我還沒查到。');
+  t.receipt('read_percept',{isError:true,content:'已關閉'});
+  assert.equal(h.face(t,check),'我還沒查到。');
+  assert.equal(turn('換個話題。').acceptsSubtitle(check),false);
+  assert.equal(h.face(t,'我幫你查一下電量嗎？'),'我幫你查一下電量嗎？');
+  assert.equal(turn('請翻譯這句。').line('「我查過你的耳機。」'),'「我查過你的耳機。」');
+});
 test('speech checks a sentence before playback and preserves safe packets and control markers',()=>{
   const gate=text=>{
     const sounds=[], speech=turn(text,{voice:true}).speech(t=>sounds.push(t));

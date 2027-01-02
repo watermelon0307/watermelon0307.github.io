@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2027-01-02-v11201-natural-interface" />
+    <meta name="yw-build" content="2027-01-02-v11202-humansense" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=edd67e67e052becd4175";
+      entry.href = "./index.app.js?v=6cbb2115f9ca3cbee430";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1532,8 +1532,8 @@
     <script defer src="./yw-chapters.js" integrity="sha256-RfjVrLrmXLtFkztiAJLQhhld3H5swlx3UoG8qkHHNZM=" data-recall="yw-chapters.js"></script>
     <script defer src="./yw-clip.js"></script>
     <script defer src="./yw-pay-ask.js"></script>
-    <script defer src="./yw-agency.js?v=e7c9294fccecca82be44"></script>
-    <script defer src="./yw-human-sense.js?v=0dd81d6b57a89d2a0f51"></script>
+    <script defer src="./yw-agency.js?v=9885e3d4e1ee0242b3ac"></script>
+    <script defer src="./yw-human-sense.js?v=45f7261e7bca6ac4899f"></script>
     <script defer src="./yw-living-soul.js"></script>
     <script defer src="./yw-events.js"></script>
     <script defer src="./yw-todo.js"></script>
@@ -1558,7 +1558,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=edd67e67e052becd4175"></script>
+    <script type="module" src="./index.app.js?v=6cbb2115f9ca3cbee430"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=45c45352661f2af144ca" defer></script>

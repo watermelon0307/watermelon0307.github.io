@@ -246,6 +246,7 @@
     return 2*hits/(left.size+right.size)>.92;
   }
   // A pre-tool line cannot claim a later success. Receipts live for one turn.
+  const deviceClaims=new Set(['headphones','battery','steps','heart','sleep']);
   const claims=[
     ['add_todo',/^我?(?:已[經经]?|[剛刚]{1,2})?(?:[幫帮]你|替你)?(?:把.{1,35})?(?:加到|加入|[記记]到|放[進进])(?:了)?(?:你的)?(?:待[辦办]|行事[曆历]|日[曆历])/,'我還沒加到待辦。'],
     ['complete_todo',/^我?(?:已[經经]?|[剛刚]{1,2})?(?:[幫帮]你)?把.{1,30}(?:勾掉|[標标]成完成|[標标][記记][為为]完成)/,'我還沒勾掉那件事。'],
@@ -257,6 +258,12 @@
     // example inside a quotation are not claims that anything has happened.
     const start=text.trim().replace(/^(?:好[的啦]?|嗯+|行|沒問題|没问题)[，,。！!\s]+/,'');
     if (/^[「『“"`>]/.test(start) || /^[^。！!？?]*[？?]/.test(start)) return null;
+    const checked=/^我(?:[剛刚]{1,2}|已[經经]?|方才)?(?:[幫帮]你|替你)?(?:查[看詢询]?|[讀读]取)(?:[過过了到]|完了)(?:一下)?你(?:的)?(?:手機|手机|目前|現在|现在|連著的|连着的|上|的){0,3}([^，,。！!]{1,12})/.exec(start);
+    if (checked && root.YWAgency?.perceptIds?.(checked[1]).some(id=>deviceClaims.has(id) && !turn.receipts.has('percept:'+id))) {
+      if (turn.agency?.flags.daily && !turn.agency.flags.percept?.length)
+        return root.YWAgency?.demo(turn.agency,turn.recent) || '嗯。';
+      return '我還沒查到。';
+    }
     for (const [name,re,fallback] of claims) {
       if (re.test(start) && !turn.receipts.has(name) &&
           (/^(?:我|已|[剛刚]|[幫帮]你|替你)/.test(start) || /了[。！!\s]*$/.test(start))) return fallback;
@@ -503,8 +510,18 @@
     }
     if (voice) rules.push('通話用短意群，留停頓，對方插話先聽新內容，不重念被打斷的整段。');
     turn.receipt=(name,result)=>{
-      if (result?.isError || !result?.content) turn.receipts.delete(name);
-      else turn.receipts.add(name);
+      if (result?.isError || !result?.content) {
+        turn.receipts.delete(name);
+        if (name==='read_percept') for (const key of turn.receipts) {
+          if (key.startsWith('percept:')) turn.receipts.delete(key);
+        }
+      }
+      else {
+        turn.receipts.add(name);
+        // Only ids from successful reads, never the requested list or device values.
+        if (name==='read_percept' && Array.isArray(result.readSources))
+          for (const id of result.readSources) turn.receipts.add('percept:'+id);
+      }
     };
     turn.continuity=(mood,activity)=>{
       turn.mood=mood;

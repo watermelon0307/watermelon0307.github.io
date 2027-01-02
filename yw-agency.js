@@ -404,7 +404,7 @@
     ['meal',/食(?:完|咗|飽)(?:早|午|晚)?[飯餐]?|吃(?:完|好|[飽饱])(?:了)?(?:早|中|午|晚)?[飯饭餐]?|[剛刚]吃[過过]/],
     ['home',/回(?:到)?家(?:啦|了|囉|[。！!]|$)|到家了|返(?:到|咗)?屋企/],
     ['bed',/躺(?:在|到)?床上|[鑽钻]進被窩/],
-    ['out',/^(?:我)?(?:現在|现在|等下|先|要|打算|準備|准备)?(?:出[門门]|出去|離開一下|离开一下)/],
+    ['out',/(?:^|[，,。！!\s])(?:我)?(?:現在|现在|[剛刚][剛刚]?|已[經经]|等下|先|要|打算|準備|准备){0,2}(?:出咗?[門门]|出去|離開一下|离开一下)/],
     ['done',/(?:寫|写|做|交)完(?:了)?(?:作[業业]|功[課课])|作[業业](?:終於|终于)?(?:做|寫|写)完/],
     ['tired',/^(?:我|今天|唉|[，, ])*(?:真的|有[點点]|好|很|太|真|超|累[斃毙])?累(?:了|啊|呀|死了|爆了|[。！!… ]|$)/],
     ['quiet',/^(?:[.。…]+|（沉默）|嗯+|喔+|哦+)[.。…！!]*$/]
@@ -418,14 +418,52 @@
     if (!s || /[「『“"<>`]|假如|假[設设]|比如|舉例|举例|翻[譯译]|示[範范]|[臺台][詞词]|[劇剧]本|如果|[寫写]一|[說说]過|[說说]过|[剛刚]才|昨天|上次|謝謝|谢谢|提醒[過过]我|[他她](?:[們们])?.{0,12}(?:[給给]我|提醒|打[過过]|叫醒)|(?:不用|不要|不必|不准|不想|不需要|唔好|唔使|唔駛|唔需要|咪|[別别]|取消|[沒没]叫你|[沒没]有要|[沒没]有[請请]你).{0,12}(?:提醒|打[個个電电給给過过]|叫|喊|吵|[鬧闹][鐘钟]|[來来][電电])/.test(s)) return false;
     return /提醒(?:一下)?我|[記记]得(?:提醒|叫我)|叫我[記记]得|(?:[別别]|不要)[讓让]我忘|到[時时]候(?:叫|喊|提醒)我|(?:[請请]|[幫帮]我|替我|麻[煩烦]你|我要).{0,10}(?:[設设].{0,4}[鬧闹][鐘钟]|提醒)|(?:叫|喊|吵)(?:我起[床來来]|醒我)|morning ?call|打(?:[個个]|一?通)?(?:[視视][訊频頻])?(?:[電电][話话])?(?:[給给]我|[過过][來来])|[給给]我打(?:[個个]|一?通)?(?:[視视][訊频頻]|[電电][話话])|[開开][個个]?[視视][訊频頻][給给]我|call ?me|remind me/i.test(s);
   }
+  const noAccess=/(?:不用|不要|不想|唔好|唔使|唔駛|咪|[別别]|不需要|不准|不[許许]|不允[許许]|不可以|不[應应][該该]).{0,12}(?:[幫帮]|查|提醒|[記记]|看|勾|加|安排|感知|[讀读]|定位|追[蹤踪]|[監监][視视])/;
+  // null keeps ordinary opt-in sharing. A list can only narrow sources the
+  // user already enabled for this character. An empty list withholds all.
+  const perceptSources=[
+    ['headphones',/[裝装]置|[設设][備备]|耳[機机]|[藍蓝]牙|音[響响]|airpods/i],
+    ['battery',/[電电]量|[剩還还].{0,4}[電电]/],['steps',/步[數数]|多少步/],
+    ['sleep',/睡眠|睡了多久/],['heart',/心率|心跳/],['workout',/[運运][動动][紀记][錄录]/],
+    ['city',/城市/],['place',/位置|地[點点]|定位/],['transit',/交通方式/],
+    ['music',/[聽听]的歌|播放的歌/],['focus',/[專专]注模式/],
+    ['calendar',/日[曆历]|行事[曆历]|日程/],['weather',/天[氣气]|[氣气][溫温]|下雨/],
+    ['cycle',/生理期|月[經经]週?期/],['mood',/心情[紀记][錄录]/],['photos',/相簿|新照片/],
+    ['app',/在用的(?:應用|应用|app)/i],['screenshare',/(?:螢幕|屏幕)共享/],
+    ['reminders',/提醒事[項项]/],['return',/上次[開开][啟启](?:餘溫|余温|app)/i]
+  ];
+  function perceptIds(clause) {
+    const ids=perceptSources.filter(([,rx])=>rx.test(clause)).map(([id])=>id);
+    // Accessory charge is part of the connected-device record. It does not
+    // imply permission to inspect the phone's own battery.
+    if (ids.includes('headphones') && !/(?:(?:手|本)[機机]的?|[和跟與与及、])(?:[現现]在的?)?(?:[電电]量|[剩還还].{0,4}[電电])/.test(clause))
+      return ids.filter(id=>id!=='battery');
+    return ids;
+  }
+  function perception(text,f,source) {
+    if (!text || f.refused || f.proactive || f.guess || f.correct || f.mode==='ack' || noAccess.test(text) ||
+        (source && ignored(source)) || quotedTask(text)) return [];
+    const restricted=f.daily || f.unwell || f.close || f.closed?.length || f.mode==='task';
+    const lookup=/(?:[請请]|[幫帮]我|替我|麻[煩烦]|可(?:以|否)|能不能|[幫帮]手).{0,10}(?:看|查|[讀读]|[檢检][視视]|睇)/;
+    const targets=new Set();
+    for (const clause of text.split(/[，,。！？!?\n]/)) {
+      if (/[「『“"`]|假[設设]|如果|翻[譯译]|[說说][過过]|[沒没]有?[請请]你/.test(clause)) continue;
+      if (lookup.test(clause)) for (const id of perceptIds(clause)) targets.add(id);
+      if (/天[氣气].{0,5}(?:如何|怎|點|[嗎吗])|[會会]不[會会]下雨|[會会]下雨[嗎吗]|[氣气][溫温].{0,3}[幾几]度/.test(clause)) targets.add('weather');
+    }
+    if (targets.size) return [...targets];
+    return restricted || lookup.test(text) ? [] : null;
+  }
   function permits(plan,name) {
     if (!plan) return true;
     const {flags:f,text}=plan;
     if (name==='remind') return f.reminder;
     if (name==='block_user') return !(f.refused || f.close || f.daily || f.unwell || f.correct || f.guess);
     if (name==='remember' && f.refused && !/[請请]你?[記记]住|[幫帮]我[記记]住/.test(text)) return false;
-    if (!['add_todo','complete_todo','list_todos','read_percept'].includes(name)) return true;
-    if (f.proactive || /(?:不用|不要|不想|唔好|唔使|唔駛|咪|[別别]|不需要).{0,8}(?:[幫帮]|查|提醒|[記记]|看|勾|加|安排)/.test(text)) return false;
+    if (name==='read_percept') return f.percept===null || !!f.percept?.length;
+    if (!['add_todo','complete_todo','list_todos'].includes(name)) return true;
+    if (f.proactive || noAccess.test(text)) return false;
+    if (f.percept?.length && !/待[辦办]|行程|清[單单]/.test(text)) return false;
     if (!f.daily && !f.unwell && !f.refused && !f.close && !f.correct) return true;
     return /(?:[請请]|[幫帮]我|替我|麻[煩烦]|[給给]我).{0,16}(?:[記记]|勾|待[辦办]|行程|[檢检]查|看看|安排|列出)|(?:待[辦办]|行程).{0,8}(?:有哪些|勾掉|列出)/.test(text);
   }
@@ -718,6 +756,7 @@
     remember=false,voice=false,region='auto',scene={},source=null}={}) {
     const data=actor?.data||{}, p=resolve(data), id=actor?.id;
     const flags=signals(text,mode,rows,id,proactive,source);
+    flags.percept=perception(text,flags,source);
     const native=data.nativeLang?.code||data.nativeLang||data.voice?.language||'';
     flags.hk=region==='hk' || region==='auto' && (/^(?:yue|zh-HK)/i.test(native) ||
       !native && /唔|瞓|收線喇|返到屋企|食(?:完|咗)飯|[沖冲]完[涼凉]|[畀俾]你知|咪再問/.test(text));
@@ -834,7 +873,7 @@
     return samples[strategy]||'嗯。';
   }
   const api={groups,fields,defaults,contexts,profile,resolve,variation,emotions,needs,motives,dimensions,scenarios,
-    classify,sceneOf,appraise,stamp,history,replay,plan,prompt,guard,facts,reminderIntent,permits,neutral,assess,demo,summary,peerExchange,lifeWeights,initiativeLabels,initiatives};
+    classify,sceneOf,appraise,stamp,history,replay,plan,prompt,guard,facts,reminderIntent,perceptIds,permits,neutral,assess,demo,summary,peerExchange,lifeWeights,initiativeLabels,initiatives};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   else root.YWAgency=api;
 })(globalThis);

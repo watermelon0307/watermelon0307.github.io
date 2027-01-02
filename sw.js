@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11201-natural-interface";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11202-humansense";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -808,7 +808,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11201-natural-interface";
+const STARTUP_VERSION = "2027-01-02-v11202-humansense";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -931,7 +931,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",104964,"7c48007085019ad6484c8eedf8979cc9f50542f64af5e545deff3e01ba96997b"];
+const ENTRY_DOCUMENT = ["index.html",104957,"5e1b4fe1d0a71816d33a063e5a216918d48a3422b7b1642f73b08c1398a1fab2"];
 const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
@@ -1013,7 +1013,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3191545,"edd67e67e052becd417566f1d50a6b6957c11159f9ffaee55792e07c169db135"],
+  ["index.app.js",3192010,"6cbb2115f9ca3cbee430eebe55bc6446413ed4c7b470d5ad60fa0fd17b80110a"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",446209,"264548a24dda8c057cc0b8148b508e853d1414ea951914ad628fb1c7f371fbe0"],
   ["os/Main.dc.html",484163,"cde24bfa83ca0b6714084d9cb65ac18e622089be76aca282e84c4fe6182e6392"],
@@ -1198,8 +1198,8 @@ const PATCH_FILES = [
   ["yw-device.js",65905,"c8bd8c6ad909cc341a2bb8fb41a9ba8321858f56115cf1b4ee8aa60f461da88c"],
   ["yw-events.js",16145,"db4c68f8560687fb9f2b276fc0078a3637ddcc13446e1d4c137121ba45754dfa"],
   ["yw-extensions.js",8177,"07b3e7c1151469366ce36142cfe9b5b57ec77c989840b08e749e4bc61d7f0da5"],
-  ["yw-agency.js",69346,"e7c9294fccecca82be44b74f80e3ff8ad3b29b05b42a8d35894859cadd779c09"],
-  ["yw-human-sense.js",33097,"0dd81d6b57a89d2a0f513f3d30d1d374dbfcc391b8f802fe582b8f6e53aaef16"],
+  ["yw-agency.js",72321,"9885e3d4e1ee0242b3ac3223b9bc5b9de25dda2149400bde6eaf463d9c81ec32"],
+  ["yw-human-sense.js",34189,"45f7261e7bca6ac4899fedc1f73cabfd306e3327b989dcda95d2d19a6812d652"],
   ["yw-files.js",35399,"97688e95fec66f1664cd50910c2aeb959f2da0fbf3d2e36bfaddfaa65b9abaa4"],
   ["yw-idn.js",34256,"7bba178d2025a34e5743907800234d39789ec2b913cdfb3b15c75d5a3f9f0a39"],
   ["yw-len.js",23181,"e3aef817b234c12ea80a392722feaac34bf6d0c3e0f239e47989af1331f9984c"],

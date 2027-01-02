@@ -9,11 +9,11 @@ const src=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
 const a=src.indexOf('function ywCityNow(charId)'), b=src.indexOf('// TA 在聊天裡自己記一件事',a);
 const c=src.indexOf('get_weather", description',b), d=src.indexOf('run: async (n) => {',c), e=src.indexOf('} }, { name: "remember"',d);
 assert.ok(a>0&&b>a&&c>b&&d>c&&e>d,'找不到工具那一段');
-assert.match(src,/\[\.\.\.wakeTools,\.\.\.ywPerceptTool\(A, t\),/,'看近況沒有接進聊天工具');
+assert.match(src,/\[\.\.\.wakeTools,\.\.\.ywPerceptTool\(A, t, percept\),/,'看近況沒有接進聊天工具');
 assert.doesNotMatch(src.slice(d,e),/台北/,'查天氣不能預設台北');
 const mem={}, P=PK.create({storage:{getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v;}},now:()=>Date.UTC(2026,11,11,2,0)});
 const asked=[], ctx=vm.createContext({YWPercept:P,iRA:async s=>{asked.push(s);return s+' 晴 20°C';}});
-vm.runInContext(src.slice(a,b)+`;globalThis.wx=(A,n,t)=>(${src.slice(d+5,e+1)})(n);globalThis.tool=ywPerceptTool;`,ctx);
+vm.runInContext(src.slice(a,b)+`;globalThis.wx=(A,n,t,percept=null)=>(${src.slice(d+5,e+1)})(n);globalThis.tool=ywPerceptTool;`,ctx);
 const A={id:'c1',name:'小雨',data:{}}, conv={type:'direct',settings:{}};
 const run=async(t,items)=>t[0].run({items});
 
@@ -22,6 +22,9 @@ assert.match((await ctx.wx(A,{})).content,/先問一句/,'不知道城市就請 
 P.configure({on:true,who:['c1'],src:{weather:{on:true},battery:{on:true},sleep:{on:true}}});
 P.report({source:'weather',value:{cond:'rain',temp:18}});
 P.report({source:'battery',value:{level:55}});
+assert.equal(ctx.tool(A,conv,[]).length,0,'當輪禁止感知時不列出工具');
+assert.equal(ctx.tool(A,conv,['place']).length,0,'當輪要求也不能開啟未授權的來源');
+assert.deepEqual([...ctx.tool(A,conv,['weather'])[0].schema.properties.items.items.enum],['weather']);
 const t=ctx.tool(A,conv);
 assert.deepEqual(t[0].schema.properties.items.items.enum.length,2,'只列真的有資料的');
 assert.equal(ctx.tool({id:'c2',name:'別人',data:{}},conv).length,0,'沒開放給這位');
@@ -37,7 +40,9 @@ assert.equal((await run(t,['battery'])).isError,true,'中途關掉就看不到')
 const w=await ctx.wx(A,{});
 assert.match(w.content,/不知道是哪個城市/);assert.match(w.content,/下雨/);assert.equal(asked.length,0,'只知道天氣就用感知到的，不亂猜城市');
 P.configure({src:{city:{on:true}}});P.report({source:'city',value:{city:'杭州'}});
-await ctx.wx(A,{});assert.deepEqual(asked,['杭州']);
+assert.match((await ctx.wx(A,{},conv,['headphones'])).content,/先問一句/,'查看耳機不能順便取得感知城市');
+assert.equal(asked.length,0);
+await ctx.wx(A,{},conv,['weather']);assert.deepEqual(asked,['杭州']);
 await ctx.wx(A,{city:'東京'});assert.equal(asked[1],'東京');
 assert.match((await ctx.wx(A,{},{type:'direct',settings:{noRecall:true}})).content,/先問一句/,'完全隔離的聊天室不拿感知到的城市和天氣');assert.equal(asked.length,2);
 console.log('✓ 看近況：只列開放而且有資料的、記進紀錄、關掉就看不到；查天氣：感知的城市 → 感知的天氣 → 先問，不預設台北');
