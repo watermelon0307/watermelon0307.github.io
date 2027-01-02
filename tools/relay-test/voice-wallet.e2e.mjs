@@ -1,4 +1,4 @@
-// Chromium -> client fetch wrapper -> loopback llm handler -> isolated SQL.
+// Chromium or WebKit -> client fetch wrapper -> loopback llm handler -> isolated SQL.
 // The provider boundary only returns deterministic bytes; no external network.
 import {strict as assert} from 'node:assert';
 import {createServer} from 'node:http';
@@ -8,14 +8,14 @@ import {resolve,sep,extname} from 'node:path';
 import {once} from 'node:events';
 import {setTimeout as wait} from 'node:timers/promises';
 import {voiceFixture,speechPath} from './voice-fixture.mjs';
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const {db,handler,uid,state,balance,receipt}=await voiceFixture();
 await db.query(`insert into public.warmth_coin_tx(user_id,amount,balance,kind,ref,note)
   select $1,1,4793+n,'grant','test:'||n,'長明細測試' from generate_series(1,207)n`,[uid]);
 const observed=[],errors=[];
 const gateway='/functions/v1/llm';
-let walletCalls=0,walletFailure=false,holdWallet,bodyGate;
+let walletCalls=0,walletFailure=false,holdWallet,bodyGate,oldEdge=false;
 const data=(res,obj,status=200)=>{
   res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});
   res.end(JSON.stringify(obj));
@@ -41,6 +41,8 @@ const server=createServer(async (req,res)=>{
     if (path.startsWith(gateway)) {
       const sub=path.slice(gateway.length);
       if(sub==='/quota') return data(res,{tier:'lite',limits:{chat:30,ownApi:true},used:{chat:4},items:[]});
+      if(oldEdge && sub==='/usage') return data(res,{rcToday:250});
+      if(oldEdge && sub==='/wallet') req.url=gateway+'/wallet?limit=40';
       if(sub==='/wallet'){
         walletCalls++;
         if(holdWallet) await holdWallet.block;
@@ -75,7 +77,7 @@ const server=createServer(async (req,res)=>{
     if(path==='/api/providers') return data(res,{providers:[],defaultId:''});
     if(path.startsWith('/api/')) return data(res,{});
     const file=resolve(root,'.'+path);
-    if (!file.startsWith(root+sep) || !(path==='/yw-official.js'||path==='/yw-idn.js'||path.startsWith('/os/'))) return data(res,{},404);
+    if (!file.startsWith(root+sep) || !(path==='/yw-official.js'||path==='/yw-quick.js'||path==='/yw-quick-core.js'||path==='/yw-idn.js'||path.startsWith('/os/'))) return data(res,{},404);
     const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
     let content;
     try {content=await readFile(file);} catch {return data(res,{},404);}
@@ -88,7 +90,8 @@ const server=createServer(async (req,res)=>{
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+const engine=process.env.CHECK_WEBKIT==='1'?webkit:chromium;
+const browser=await engine.launch(engine===webkit?{}:{executablePath:process.env.CHROMIUM_PATH});
 try {
   const page=await browser.newPage({serviceWorkers:'block',viewport:{width:320,height:700}});
   page.setDefaultTimeout(8000);
@@ -138,7 +141,7 @@ try {
   assert.ok(await page.evaluate(()=>voiceReader.read().then(()=>false,()=>true)));
   await verifyRefund(failed);
   assert.match(await page.evaluate(()=>notices.at(-1)),/中斷/);
-  console.log('✓ Chromium 收到音訊後取消及連線中斷，結算回復，不寫入本機已付款紀錄');
+  console.log('✓ '+engine.name()+' 收到音訊後取消及連線中斷，結算回復，不寫入本機已付款紀錄');
   const [switched]=await start();
   await page.evaluate(()=>login('different-account','other-token'));
   state.controller.enqueue(new Uint8Array([3]));
@@ -184,6 +187,122 @@ try {
   assert.equal(await row.locator('.st-ref').isVisible(),true);
   await row.locator('summary').press('Enter');
   assert.equal(await row.locator('.st-ref').isVisible(),false);
+  // Same scripts and authenticated transport as the real floating balance,
+  // in a new page, without the store's own receipt refreshes.
+  const badge=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:844}});
+  badge.on('pageerror',e=>errors.push(e.message));
+  await badge.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const requested=[];
+  badge.on('request',request=>{
+    const {pathname,search}=new URL(request.url());
+    if(pathname.startsWith(gateway+'/wallet') || pathname.endsWith('/usage'))requested.push(pathname.slice(gateway.length)+search);
+  });
+  await badge.goto(origin);
+  await badge.evaluate(()=>login(owner,'user-test'));
+  for (const path of ['/yw-quick-core.js','/yw-quick.js']) await badge.addScriptTag({url:path});
+  const compact='/wallet?summary=1';
+  const counters=compact+'&today=1';
+  const run=patch=>badge.evaluate(async patch=>{
+    const h=YWQuickHub, Q=YWQuick;
+    Q.setCfg({float:{...Q.cfg().float,...patch}});
+    await h.__w.busy;
+    return [h.__w.coins,h.__w.today,h.__w.tx];
+  },patch);
+  assert.deepEqual(await run({on:true,disp:'priv',priv:true}),[null,null,null]);
+  assert.deepEqual(await run({disp:'icon',priv:false,low:false,day:false}),[null,null,null]);
+  assert.deepEqual(requested,[]);
+  assert.deepEqual(await run({disp:'full'}),[4750,null,null]);
+  assert.deepEqual(requested.splice(0),[compact]);
+  assert.deepEqual(await run({day:true}),[4750,250,null]);
+  assert.deepEqual(requested.splice(0),[counters]);
+  assert.deepEqual(await badge.evaluate(async()=>{
+    const burst=Array.from({length:30},()=>YWQuickHub.__sync(true));
+    await Promise.all(burst);
+    return [new Set(burst).size,YWQuickHub.__w.today];
+  }),[1,250]);
+  assert.deepEqual(requested.splice(0),[counters]);
+  // Full and compact views joining in either order should share one
+  // statement. The compact subscriber never gets history or payment data.
+  for(const direction of [0,1]) {
+    const joined=await badge.evaluate(async direction=>{
+      const slots=[()=>YWOfficial.wallet(1,{summary:true,today:true}),()=>YWOfficial.wallet(200)];
+      const [first,second]=await Promise.all([slots[direction](),slots[1-direction]()]);
+      const [a,b]=direction?[second,first]:[first,second];
+      return [a.coins,a.rcToday,'tx' in a,'pay' in a,b.tx.length];
+    },direction);
+    assert.deepEqual(joined,[4750,250,false,false,200]);
+    assert.deepEqual(requested.splice(0),['/wallet?limit=200&today=1']);
+  }
+  // A legacy edge still returns the full statement. Read usage once on
+  // those servers, but never forward the statement to the badge.
+  oldEdge=true;
+  assert.deepEqual(await badge.evaluate(async()=>{
+    const w=await YWQuickHub.__sync(true);
+    return [w.coins,w.today,w.tx];
+  }),[4750,250,null]);
+  assert.deepEqual(requested.splice(0),[counters,'/usage']);
+  oldEdge=false;
+  walletFailure='invalid';
+  assert.deepEqual(await badge.evaluate(async()=>{
+    const w=await YWQuickHub.__sync(true);
+    return [w.coins,!!w.err,w.tx];
+  }),[4750,true,null]);
+  assert.deepEqual(requested.splice(0),[counters]);
+  walletFailure=false;
+  // The receipt arrives before the balance body. Neither the badge nor
+  // its per-day amount may rewind to that earlier response.
+  bodyGate={started:Promise.withResolvers(),done:Promise.withResolvers()};
+  const receiving=badge.waitForResponse(r=>r.url().endsWith(counters));
+  await badge.evaluate(()=>{window.old=YWQuickHub.__sync(true);});
+  await receiving;
+  await badge.evaluate(()=>dispatchEvent(new CustomEvent('yw-len-paid',{detail:{coins:4700,rc:50}})));
+  bodyGate.done.resolve();bodyGate=null;
+  assert.deepEqual(await badge.evaluate(async()=>{
+    await window.old;
+    return [YWQuickHub.__w.coins,YWQuickHub.__w.tx];
+  }),[4700,null]);
+  assert.deepEqual(requested.splice(0),[counters]);
+  // Changing to another account during a compact request must also
+  // discard a partial body. Restore the test identity after the check.
+  bodyGate={started:Promise.withResolvers(),done:Promise.withResolvers()};
+  const last=badge.waitForResponse(r=>r.url().endsWith(counters));
+  await badge.evaluate(()=>{window.old=YWQuickHub.__sync(true);});
+  await last;
+  await badge.evaluate(()=>{
+    login('different-account','other-token');
+    dispatchEvent(new Event('yw-official-auth'));
+  });
+  bodyGate.done.resolve();bodyGate=null;
+  assert.deepEqual(await badge.evaluate(async()=>{
+    await window.old;
+    const {coins,today,tx}=YWQuickHub.__w;
+    login(owner,'user-test');
+    return [coins,today,tx];
+  }),[null,null,null]);
+  assert.deepEqual(requested.splice(0),[counters]);
+  state.badSummary={balance:{coins:4750,bonus:0,daily:0},rcToday:null};
+  await badge.evaluate(()=>YWQuickHub.__sync(true).then(()=>{}));
+  assert.equal(await badge.evaluate(()=>YWQuickHub.__w.today),null);
+  assert.deepEqual(requested.splice(0),[counters]);
+  state.badSummary=null;
+  holdWallet=Promise.withResolvers();holdWallet.block=holdWallet.promise;
+  const sent=badge.waitForRequest(r=>r.url().endsWith(counters));
+  await badge.evaluate(()=>{window.checking=YWQuickHub.__sync(true);});
+  await sent;
+  await badge.evaluate(()=>YWQuickHub.open('balance'));
+  const expanded=badge.waitForRequest(r=>r.url().endsWith('/wallet?limit=40&today=1'));
+  assert.equal(requested.length,1);
+  await badge.locator('.yq-chip[data-q="t"][data-v="l"]').click();
+  await expanded;
+  holdWallet.resolve();holdWallet=null;
+  assert.deepEqual(await badge.evaluate(async()=>{
+    await Promise.all([window.checking,YWQuickHub.__w.busy]);
+    const w=YWQuickHub.__w;
+    return [w.coins,w.today,w.tx?.length];
+  }),[4750,250,40]);
+  assert.deepEqual(requested.splice(0),[counters,'/wallet?limit=40&today=1']);
+  await badge.close();
+  console.log('✓ 只查所需的餘額與今日用量，帳單共用查詢，開啟途中補齊明細');
   const beforeReads=walletCalls;
   assert.equal(await page.evaluate(async()=>{
     const w=await Promise.all(Array.from({length:20},()=>YWOfficial.wallet(200)));

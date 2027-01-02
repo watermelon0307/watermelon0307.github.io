@@ -138,7 +138,7 @@
       if (!force && state.coins != null && age >= 0 && age < 15000) return;
       const id = ++epoch;
       const active = () => id === epoch && current();
-      const job = Promise.resolve().then(() => active() && visible ? client.wallet(40) : null)
+      const job = Promise.resolve().then(() => active() && visible ? client.wallet(40,{summary:true}) : null)
         .then(w => {
           if (!active()) return;
           if (!Number.isSafeInteger(w?.coins) || w.coins < 0) { clear('bad'); return; }

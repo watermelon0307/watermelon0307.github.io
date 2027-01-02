@@ -144,21 +144,78 @@
   };
   /* 聲母索引：每個音節取第一個字母串起來 → 組編號（簡拼與沒打完的音節用） */
   Lexicon.prototype.ini = function (letters) {
+    if (!letters) return null;
     if (!this._ini) {
-      var first = new Array(this.syl.length), i, g, tmp = new Map();
-      for (i = 1; i < this.syl.length; i++) first[i] = this.syl[i][0];
-      for (g = 0; g < this.G; g++) { var k = this.keys[g], s = ''; for (i = 0; i < k.length; i++) s += first[k.charCodeAt(i)]; var a = tmp.get(s); if (!a) tmp.set(s, (a = [])); a.push(g); }
-      this._ini = tmp;
+      this._ini = new Map();
+      this._pairs = new Map();
     }
-    return this._ini.get(letters) || null;
+    var lead = letters[0], len = letters.length, syl = this.syl, i, g, key, group, hits;
+    if (this._ini.has(letters)) return this._ini.get(letters);
+    if (len === 1) {
+      // A single key never needs a phrase index.
+      hits = [];
+      for (i = 1; i < syl.length; i++) if (syl[i][0] === lead) {
+        g = this.find(String.fromCharCode(i));
+        if (g >= 0) hits.push(g);
+      }
+    } else {
+      var pairs = this._pairs.get(lead);
+      if (!pairs) {
+        // Keys are sorted by syllable ID. Only visit ranges that start
+        // with this initial, including syllables used solely in phrases.
+        pairs = [];
+        for (i = 1; i < syl.length; i++) if (syl[i][0] === lead) {
+          var lo = 0, hi = this.G;
+          while (lo < hi) {
+            var mid = (lo + hi) >> 1;
+            if (this.keys[mid].charCodeAt(0) < i) lo = mid + 1;
+            else hi = mid;
+          }
+          for (g = lo; g < this.G; g++) {
+            key = this.keys[g];
+            if (key.charCodeAt(0) !== i) break;
+            if (key.length < 2) continue;
+            var byLength = pairs[key.length] || (pairs[key.length] = new Map());
+            var second = syl[key.charCodeAt(1)][0];
+            group = byLength.get(second);
+            if (!group) byLength.set(second, (group = []));
+            group.push(g);
+          }
+        }
+        if (pairs.length) this._pairs.set(lead, pairs);
+      }
+      // Group by length and second initial. Only materialize longer
+      // matches on request, preserving the dictionary's tie order.
+      group = pairs[len] && pairs[len].get(letters[1]);
+      if (!group || len === 2) return group || null;
+      hits = [];
+      next: for (i = 0; i < group.length; i++) {
+        key = this.keys[group[i]];
+        for (var j = 2; j < len; j++) if (syl[key.charCodeAt(j)][0] !== letters[j]) continue next;
+        hits.push(group[i]);
+      }
+    }
+    if (hits.length) this._ini.set(letters, hits);
+    return hits.length ? hits : null;
   };
   /* 以某串拼音字母開頭的音節 → 旗標陣列 */
   Lexicon.prototype.preSet = function (pre) {
-    var f = this._pre.get(pre);
-    if (!f) { f = new Uint8Array(this.syl.length); for (var i = 1; i < this.syl.length; i++) if (this.syl[i].length >= pre.length && this.syl[i].slice(0, pre.length) === pre) f[i] = 1; this._pre.set(pre, f); }
-    return f;
+    // Index only dictionary prefixes. A long typing session must not
+    // retain a separate array (or input fragment) for every miss.
+    if (!this._noMatch) {
+      this._noMatch = new Uint8Array(this.syl.length);
+      for (var i = 1; i < this.syl.length; i++) {
+        var word = this.syl[i];
+        for (var n = 0; n <= word.length; n++) {
+          var key = word.slice(0,n), set = this._pre.get(key);
+          if (!set) this._pre.set(key, (set = new Uint8Array(this.syl.length)));
+          set[i] = 1;
+        }
+      }
+    }
+    return this._pre.get(pre) || this._noMatch;
   };
-  Lexicon.prototype.pyKey = function (key) { var a = []; for (var i = 0; i < key.length; i++) a.push(this.syl[key.charCodeAt(i)]); return a.join("'"); };
+  Lexicon.prototype.pyKey = function (key) { if (key.length === 1) return this.syl[key.charCodeAt(0)] || ''; var a = []; for (var i = 0; i < key.length; i++) a.push(this.syl[key.charCodeAt(i)]); return a.join("'"); };
   Lexicon.prototype.keyOf = function (py) { var a = py.split("'"), s = ''; for (var i = 0; i < a.length; i++) { var id = this.sid.get(a[i]); if (!id) return ''; s += String.fromCharCode(id); } return s; };
   /* 聯想：以某個字開頭的詞（第一次用到時才建索引） */
   Lexicon.prototype.startsWith = function (ch) {
@@ -360,11 +417,18 @@
     var push = function (c) { if (!c.t || seen.has(c.t)) return; seen.add(c.t); out.push(c); };   // 同一個詞只留吃掉最多輸入的那一個（清單已依長度排序）
     if (r.path.length > 1) push({ t: r.path.map(function (x) { return x.t; }).join(''), len: r.end, parts: r.path, sentence: true });
     /* 先排「切法和整句一樣」的詞（jin'tian 的 今天、今），再排別種切法的（jin'ti'an 的 浸提） */
-    var fs = r.firsts, bd = r.bound, off = function (x) { return bd.has(x.len) ? 0 : 1; }; fs.sort(function (a, b) { return off(a) - off(b) || b.len - a.len || a.rank - b.rank; });
+    var fs = r.firsts, preferred = new Uint8Array(G.n + 1);
+    r.bound.forEach(function (end) { preferred[end] = 1; });
+    fs.sort(function (a, b) { return preferred[b.len] - preferred[a.len] || b.len - a.len || a.rank - b.rank; });
     for (i = 0; i < fs.length && out.length < (limit || 240); i++) {
       var f = fs[i];
       if (f.user) push({ t: f.t, w: f.w, len: f.len, py: f.py, user: true });
-      else push({ t: self.out(f.g, f.j), w: lex.text(f.g, f.j), len: f.len, py: lex.pyKey(lex.keys[f.g]), g: f.g, j: f.j });
+      else {
+        var text = self.out(f.g, f.j);
+        if (!text || seen.has(text)) continue;
+        seen.add(text);
+        out.push({ t: text, w: self.hansOut ? lex.text(f.g, f.j) : text, len: f.len, py: lex.pyKey(lex.keys[f.g]), g: f.g, j: f.j });
+      }
     }
     return { list: out, best: r };
   };
@@ -457,7 +521,7 @@
       /* 最後一個音節沒打完（一路到結尾、中間沒有 '）*/
       if (!crosses(i, n) && n - i <= 5) {
         var tail = s.slice(i), f = lex.preSet(tail), any = false, exactId = lex.sid.get(tail) || 0;
-        for (var q = 1; q < f.length; q++) if (f[q] && q !== exactId) { any = true; break; }
+        if (f !== lex._noMatch) for (var q = 1; q < f.length; q++) if (f[q] && q !== exactId) { any = true; break; }
         if (any) es.push({ to: n, id: 0, set: f, ch: tail[0], tone: 0, pen: tail.length === 1 || tail === 'zh' || tail === 'ch' || tail === 'sh' ? PEN_ABBR - 10 : exactId ? PEN_PART + 26 : PEN_PART });   // 已經是完整音節（re）時，往更長的音節（ren）猜要多扣
       }
       /* 簡拼：只打聲母（不是最後一格才需要；最後一格上面已經處理） */

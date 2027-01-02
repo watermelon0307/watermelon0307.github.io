@@ -74,6 +74,7 @@
 //   POST /llm/link/away               { room, owner, trigger } 聯機群裡主人不在時，請官方模型替主人帶來的角色接自己說的話（扣呼叫的人一次基礎聊天額度；
 //                                     要 20270113_warmth_link_away.sql）→ { msg }（已貼到聊天室）｜{ skip, again? }｜額度錯誤照 /v1/chat/completions
 //   POST /llm/spend                   { kind: member|item|space, sku } 用虹幣買（要登入；space＝相簿雲端空間 space-20／100／500）
+//   GET  /llm/wallet?summary=1        僅回傳本人餘額，不查交易明細或商店資訊。加 today=1 取得今日消耗。
 //   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
 //   POST /llm/redeem                  （停用）聊天主題已經全部免費，兌換券不再使用 → 410
@@ -2281,7 +2282,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const configured = Number(get("WARMTH_VOICE_RC") || "250");
     return Number.isSafeInteger(configured) && configured > 0 ? configured : 0;
   }
-  async function ledgerRpc(fn: "warmth_voice_begin" | "warmth_voice_finish" | "warmth_wallet_snapshot", args: Record<string,unknown>) {
+  async function ledgerRpc(fn: "warmth_voice_begin" | "warmth_voice_finish" | "warmth_wallet_snapshot" | "warmth_wallet_summary", args: Record<string,unknown>) {
     const ctrl = new AbortController();
     const timeout = setTimeout(() => ctrl.abort(), 8000);
     try {
@@ -3123,16 +3124,23 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     return json(req, 200, { status: o.status, scanned: !!q.scanned });   // scanned：已經掃了碼、正在手機上付款
   }
   async function walletOf(uid: string) { return (await balanceOf(uid)).coins; }
-  async function balanceOf(uid: string) {
+  async function balanceOf(uid: string, strict=false) {
     // 先走 warmth_wallet_view（會順便讓昨天的簽到虹幣作廢）；還沒執行 20261228 遷移就照舊直接讀錢包
     try {
       const v = await rpc("warmth_wallet_view", { p_user: uid });
+      if (strict && !validBalance(v)) throw Error("Incomplete wallet");
       if (v && v.coins != null) {
         const coins = Number(v.coins), bonus = Math.min(coins, Number(v.bonus || 0)), daily = Math.min(bonus, Number(v.daily || 0));
         return { coins, bonus, paid: coins - bonus, daily, dailyDay: v.daily_day || null };
       }
-    } catch { /* 沒有這個函式：用舊的方式 */ }
+    } catch (err: any) {
+      // The legacy statement is also the fallback for a rolling update.
+      // A failed daily expiry must not appear as a current balance.
+      if (strict && err?.http!==404) throw err;
+    }
     const w = await db("warmth_wallets?user_id=eq." + uid + "&select=coins,bonus");
+    if (strict && (!Array.isArray(w) || (w.length && !validBalance({...w[0],daily:0}))))
+      throw Error("Incomplete wallet");
     const coins = w && w[0] ? Number(w[0].coins) : 0, bonus = w && w[0] ? Math.min(coins, Number(w[0].bonus || 0)) : 0;
     return { coins, bonus, paid: coins - bonus, daily: 0, dailyDay: null as string | null };
   }
@@ -3140,32 +3148,69 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   // Only a missing RPC permits this fallback. A transient database error
   // must never make a mix of old and new balances look current.
   async function legacyWallet(uid: string, limit: number) {
-    const bal = await balanceOf(uid);
+    const bal = await balanceOf(uid,true);
     const [tx,m] = await Promise.all([
       db("warmth_coin_tx?user_id=eq." + uid + "&select=amount,bonus,balance,kind,ref,note,created_at&order=id.desc&limit=" + limit),
       rpc("warmth_coin_month", { p_user: uid, p_since: monthStartIso() }).catch(() => null)
     ]);
     return {
       balance:{coins:bal.coins,bonus:bal.bonus,daily:bal.daily,daily_day:bal.dailyDay},
-      voiceRecovery:null, tx:tx || [], month:m?.in != null ? {in:Number(m.in),out:Number(m.out)} : null
+      voiceRecovery:null, tx, month:m?.in != null ? {in:Number(m.in),out:Number(m.out)} : null
     };
   }
+  function validBalance(bal: any) {
+    return Number.isSafeInteger(bal?.coins) && bal.coins>=0 &&
+      Number.isSafeInteger(bal.bonus) && bal.bonus>=0 && bal.bonus<=bal.coins &&
+      Number.isSafeInteger(bal.daily) && bal.daily>=0 && bal.daily<=bal.bonus;
+  }
+  async function statement(uid: string, limit: number) {
+    return ledgerRpc("warmth_wallet_snapshot",{p_user:uid,p_limit:limit})
+      .catch(err=>err?.http === 404 ? legacyWallet(uid,limit).catch(()=>null) : null);
+  }
+  // During a rolling deploy the gateway may precede the SQL migration.
+  // Only a missing RPC permits falling back to the trusted statement.
+  // No account or balance is stored in this short-lived capability hint.
+  let summaryMissingUntil=0;
+  async function balanceSummary(uid: string, today: boolean) {
+    if (Date.now()>=summaryMissingUntil) {
+      try {
+        const result=await ledgerRpc("warmth_wallet_summary",{p_user:uid,p_today:today});
+        if (!result?.balance) return null;
+        const spent=result.rcToday;
+        return {balance:result.balance,rcToday:Number.isSafeInteger(spent) && spent>=0 ? spent : null};
+      } catch (err: any) {
+        if (err?.http!==404) return null;
+        summaryMissingUntil=Date.now()+60000;
+      }
+    }
+    const old=await statement(uid,40);
+    return old?.balance && Array.isArray(old.tx)
+      ? {balance:old.balance,rcToday:today ? await rcToday(uid) : null} : null;
+  }
   async function wallet(req: Request, who: { uid: string }) {
-    const n = Number(new URL(req.url).searchParams.get("limit"));
+    const params = new URL(req.url).searchParams;
+    const n = Number(params.get("limit"));
     const limit = Math.max(40,Math.min(200,Math.floor(n || 40)));
     const uid = who.uid;
-    const snapshot = await ledgerRpc("warmth_wallet_snapshot",{p_user:uid,p_limit:limit})
-      .catch(err=>err?.http === 404 ? legacyWallet(uid,limit) : null);
+    const summary = params.get("summary")==="1";
+    const today = params.get("today")==="1";
+    const snapshot = summary ? await balanceSummary(uid,today) : await statement(uid,limit);
     const bal = snapshot?.balance;
-    if (!bal || !Array.isArray(snapshot.tx) || !Number.isSafeInteger(bal.coins) || bal.coins<0 ||
-        !Number.isSafeInteger(bal.bonus) || bal.bonus<0 || bal.bonus>bal.coins ||
-        !Number.isSafeInteger(bal.daily) || bal.daily<0 || bal.daily>bal.bonus)
+    if (!validBalance(bal) || (!summary && !Array.isArray(snapshot.tx)))
       return oaiErr(req,503,"wallet_unavailable","暫時無法核對錢包，請稍後重試");
+    // A summary already includes the counter after recovering expired holds.
+    // A failed rollup is unknown (null), never zero. The full statement
+    // can also serve an overlapping badge refresh in one response.
+    const totals = {
+      coins:bal.coins,bonus:bal.bonus,paid:bal.coins-bal.bonus,daily:bal.daily,dailyDay:bal.daily_day || null,
+      ...(today ? {rcToday:summary ? snapshot.rcToday : await rcToday(uid)} : {})
+    };
+    if (summary) return json(req,200,totals);
     const [firsts,welcome,pay] = await Promise.all([
       firstsOf(uid,snapshot.paidSkus),welcomeState(uid,snapshot.welcomeClaimed),payInfo().catch(()=>null)
     ]);
     return json(req,200,{
-      coins:bal.coins,bonus:bal.bonus,paid:bal.coins-bal.bonus,daily:bal.daily,dailyDay:bal.daily_day || null,
+      ...totals,
       voiceRecovery:snapshot.voiceRecovery,tx:snapshot.tx,month:snapshot.month,packs:PACKS,firsts,
       firstMode:firstMode(),welcome,rate:RATE,lens:LENS,online:stripeOn() || aliOn() || wxOn(),pay
     });

@@ -564,32 +564,57 @@
       if(!document.hidden && (walletView?.open || fc().on))sync(true);
     },86400020-(Date.now()+8*3600000)%86400000);
   }
+  var readingSummary=false, readingDay=false;
+  function floatNeeds(f){
+    return !privateFloat(f) && (f.disp!=='icon' || f.day || f.low);
+  }
   function sync(force){
     if(!alignWallet())return Promise.resolve(W);
-    if(W.busy)return W.busy;
-    if(!force && stamp()===walletDay && Date.now()-W.at<60000)return Promise.resolve(W);
-    var account=walletOwner, client=account.client;
+    var account=walletOwner, client=account.client, f=fc();
+    var sheet=!!walletView?.open, detail=sheet && walletView.showRows;
+    var compact=client.wallet?.supportsSummary===true;
+    if(compact && !sheet && (document.hidden || !f.on || !floatNeeds(f)))return Promise.resolve(W);
+    var summary=compact && !detail, today=sheet || !compact || !!f.day;
+    if(W.busy){
+      var needsRows=readingSummary && detail, needsDay=!readingDay && today;
+      if(!needsRows && !needsDay)return W.busy;
+      // Do not queue a visible statement behind an old badge read. A
+      // smaller result may arrive last, but no longer owns the view.
+      ++receipt;
+      retryWallet=false;
+      usageAbort?.abort();
+    }
+    var age=Date.now()-W.at;
+    if(!force && stamp()===walletDay && age>=0 && age<60000 && (!today || dayRc()!=null))return Promise.resolve(W);
+    readingSummary=summary;readingDay=today;
     var epoch=walletEpoch, rev=receipt, day=stamp();
     function current(){
       return epoch===walletEpoch && rev===receipt && sameWallet(client,account.id);
     }
     var control=usageAbort=new AbortController();
     var timer=setTimeout(function(){control.abort();},20000);
-    var balance=Promise.resolve().then(function(){
-      if(current())return client.wallet(40);
-    }).then(function(w){
+    var read=Promise.resolve().then(function(){
+      if(current())return client.wallet(40,{summary:summary,today:today});
+    });
+    var balance=read.then(function(w){
       if(!current())return;
-      if(!Number.isSafeInteger(w?.coins) || w.coins<0 || !Array.isArray(w.tx))throw Error('錢包資料不完整，請稍後重試。');
-      W.err='';W.tx=w.tx;
+      if(!Number.isSafeInteger(w?.coins) || w.coins<0 || (!summary && !Array.isArray(w.tx)))throw Error('錢包資料不完整，請稍後重試。');
+      W.err='';W.tx=summary || (compact && !walletView?.open)?null:w.tx;
+      if(!today && day===stamp()){walletDay=day;W.today=null;}
       setCoins(w.coins,true);
       presentWallet();
     }).catch(function(e){
       if(current())W.err=e?.message||'暫時讀不到';
     });
-    var usage=Promise.resolve().then(function(){
-      if(current())return client.usageInfo({signal:control.signal});
+    // Old shells and a statement already in flight may lack the daily
+    // field. Only its absence permits a second request. Null means the
+    // rollup is unavailable and must never be presented as zero.
+    var usage=(compact?read:Promise.resolve()).then(function(w){
+      if(!today || !current())return;
+      if(w && 'rcToday' in w)return w;
+      return client.usageInfo({signal:control.signal});
     }).then(function(u){
-      if(!current() || day!==stamp())return;
+      if(!today || !current() || day!==stamp())return;
       walletDay=day;
       W.today=Number.isSafeInteger(u?.rcToday) && u.rcToday>=0 ? u.rcToday : null;
       W.cap=u?.dayRcCap;
@@ -667,12 +692,21 @@
       if (tab === 's') return hd + stats(hide);
       var e = window.YWLen && window.YWLen.estimate ? window.YWLen.estimate() : null;
       return hd + '<div class="yq-bal"><small>可用虹幣</small><strong>' + n(W.coins) + '</strong>' + (W.err ? '<p class="yq-err">' + esc(W.err) + '</p>' : '') + '</div><div class="yq-two"><div class="yq-num"><small>今日消耗</small><b>' + n(dayRc()) + '</b></div><div class="yq-num"><small>' + (h ? '和 ' + esc(Q.cut(h.name, 6)) + ' 這次' : '本次對話') + '</small><b>' + n(h ? turn[h.conv] || 0 : 0) + '</b></div></div>' + (e ? '<p class="yq-note">現在是' + esc(e.name) + '，免費次數用完後，下一句最多約 ' + Q.num(e.rc) + ' 虹幣。</p>' : '') + '<div class="yq-row2"><button type="button" class="yq-btn" data-q="limit">消耗上限</button><button type="button" class="yq-btn p" data-q="store">充值與會員</button></div>';
-    }, function (k, b, re) { if (k === 't') { tab = b.getAttribute('data-v'); if (tab === 'f') { c.close(); floatSet(); return; } re(); return; } c.close(); if (k === 'store') go('Store.html'); else run(k); },{onClose:function(){if(walletView===c)walletView=null;clockWallet();}});
+    }, function (k, b, re) { if (k === 't') { tab = b.getAttribute('data-v'); if (tab === 'f') { c.close(); floatSet(); return; }
+      c.showRows=tab==='l' || tab==='s';
+      re();
+      if(c.showRows && !W.tx && signed())sync(true);
+      return; } c.close(); if (k === 'store') go('Store.html'); else run(k); },{onClose:function(){if(walletView===c){
+        walletView=null;
+        if(OF()?.wallet?.supportsSummary)W.tx=null;
+      }
+      clockWallet();}});
     walletView=c;
     if(signed())sync(true);
   }
   function stats(hide) {
     if(hide)return '<p class="yq-none">已隱藏金額。關閉隱私模式後可查看支出統計。</p>';
+    if(!W.tx)return '<p class="yq-none">'+esc(W.err || '讀取中…')+'</p>';
     var d = {}, l = [], i, m = 1; arr(W.tx).forEach(function (x) { var a = +x.amount || 0; if (a < 0) { var k = new Date(Date.parse(x.created_at)).toDateString(); d[k] = (d[k] || 0) - a; } });
     for (i = 6; i >= 0; i--) { var t = new Date(Date.now() - i * 86400000), v = d[t.toDateString()] || 0; m = Math.max(m, v); l.push([(t.getMonth() + 1) + '/' + t.getDate(), v]); }
     return '<div class="yq-sec">最近七天的支出</div><div class="yq-bars" role="img" aria-label="' + l.map(function (x) { return x[0] + ' ' + x[1]; }).join('，') + '">' + l.map(function (x) { return '<div><b>' + (hide ? '•' : x[1] ? Q.short(x[1]) : '') + '</b><i style="height:' + Math.max(3, Math.round(x[1] / m * 92)) + 'px"></i><small>' + x[0] + '</small></div>'; }).join('') + '</div><p class="yq-note">從最近 40 筆明細算的，更早的在「完整用量」。</p><div class="yq-row2"><button type="button" class="yq-btn" data-q="usage">完整用量</button></div>';
@@ -994,6 +1028,7 @@
       if(privateFloat(fc()) || !fc().on){cancelFloat();clearAmounts();}
       if(F)keyboard();
       check();presentWallet();clockWallet();
+      if(F && !walletView?.open && OF()?.wallet?.supportsSummary)sync();
     }
   });
   // Wake only for an actual deadline. Storage events cover edits in a

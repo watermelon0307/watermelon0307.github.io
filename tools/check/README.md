@@ -167,6 +167,8 @@ node tools/relay-test/quota-concurrency.test.mjs # 用獨立的本機 PostgreSQL
 node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語意完整的工具指令、取消與結算尾段
 node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
 node tools/check/burst-recovery.test.mjs # 用虛擬時鐘檢查分批等待、輸入暫緩、撤回及過期的「現在回」
+node tools/check/ime-lookup.e2e.mjs # 離線聲母簡拼、繁簡體、注音與學習隔離
+OFFLINE_IME=1 OFFLINE_BASE=../warmth-before node tools/check/offline-upgrade.e2e.mjs # 升級後立即斷線，以原詞庫輸入
 node tools/check/auto-burst.e2e.mjs # 中文輸入法、快速連發、立即回覆、換批防重與重新載入
 node tools/check/live-activity.e2e.mjs # 不同時區、鎖定、單日與每週作息、人工重排並行、靜默與隔離
 node tools/perf-test/room-context.e2e.mjs # 4,105 筆庫存，核對房間佈置、禮物來源、角色加成及實際讀出的列數
@@ -177,6 +179,8 @@ PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證�
 node tools/check/group-index.e2e.mjs # 群名單權限、暫停到期、連發合併、群組異動、輸入法、失敗恢復、撤回及切換帳號
 node tools/perf-test/group-index.e2e.mjs # 500 個本機角色及私聊、10 個群聊。交錯讀取 16 輪並列出回傳大小與 P50、P75、P95 毫秒數
 node tools/perf-test/chat-jump.e2e.mjs # 中斷回到最新訊息、快速換房與舊捲動事件
+ROOM_CASE=sendRecovery PERF_FIXTURE=sqlite node tools/perf-test/chat-recovery.e2e.mjs # 私聊同文重送、早到回執、翻頁、引用與列表預覽
+node tools/check/group-delivery.e2e.mjs # 群聊回執順序、時差、舊頁、已修改草稿與引用重送
 node tools/check/group-history.e2e.mjs # 1,141 則和 343 則。另以 GROUP_OBSERVER=delayed、GROUP_OBSERVER=missing 測試延遲通知與無通知環境
 OFFLINE_GROUP=1 node tools/check/offline-upgrade.e2e.mjs # 群聊離線升級、舊草稿及檔案缺漏時回退
 node tools/check/offline-link.test.mjs # 快取文件斷線、連線狀態有效期限與限記憶館使用的提示

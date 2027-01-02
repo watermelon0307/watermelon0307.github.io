@@ -565,11 +565,22 @@
     else recheckWallet();
     return result;
   }
-  function wallet(n) {
-    const limit=Math.min(200,Math.max(40,Math.floor(Number(n) || 40)));
+  // One batch per receipt. A balance-only view gets only its fields,
+  // even if it joins a statement or the server predates the summary.
+  function wallet(n,options) {
+    const summary=options?.summary===true, today=options?.today===true;
+    const limit=summary ? 0 : Math.min(200,Math.max(40,Math.floor(Number(n) || 40)));
     const owner=checkAccount();
     const old=walletReads.get(limit);
-    if (old && old.owner===owner) return old.request;
+    if (old && old.owner===owner) {
+      if (today) old.today=true;
+      return old.request;
+    }
+    function project(w) {
+      if (!summary) return w.tx.length>limit ? { ...w, tx:w.tx.slice(0,limit) } : w;
+      return {coins:w.coins,paid:w.paid,bonus:w.bonus,daily:w.daily,dailyDay:w.dailyDay,
+        ...('rcToday' in w ? {rcToday:w.rcToday} : {})};
+    }
     const revision = walletRevision;
     // One microtask lets a statement requested by the same receipt
     // serve its smaller balance views even if they were requested first.
@@ -589,18 +600,22 @@
       if (covering) {
         const w=await covering;
         verify();
-        return { ...w, tx:w.tx.slice(0,limit) };
+        return summary ? project(w) : { ...w, tx:w.tx.slice(0,limit) };
       }
       const controller=new AbortController();
       const timer=setTimeout(()=>controller.abort(),20000);
       try {
-        const w=await api('/wallet?limit='+limit,{signal:controller.signal});
+        const query=summary?'summary=1':'limit='+limit;
+        const counter=Array.from(batch.values()).some(item=>item.owner===owner && item.today);
+        const w=await api('/wallet?'+query+(counter?'&today=1':''),{signal:controller.signal});
         verify();
         if (controller.signal.aborted) throw new Error();
-        if (!Number.isSafeInteger(w?.coins) || w.coins<0 || !Array.isArray(w.tx))
+        const split=summary && Number.isSafeInteger(w?.paid) && w.paid>=0 &&
+          Number.isSafeInteger(w.bonus) && w.bonus>=0 && w.bonus+w.paid===w.coins;
+        if (!Number.isSafeInteger(w?.coins) || w.coins<0 || (!split && !Array.isArray(w.tx)))
           throw new Error('錢包資料不完整，請稍後重新核對。');
-        if (revision===walletRevision) shareNeed(w.welcome);
-        return w.tx.length>limit ? { ...w, tx:w.tx.slice(0,limit) } : w;
+        if (!summary && revision===walletRevision) shareNeed(w.welcome);
+        return project(w);
       } catch(error) {
         if (controller.signal.aborted) throw new Error('核對錢包逾時，請稍後重試。');
         throw error;
@@ -608,9 +623,10 @@
     }).finally(()=>{
       if (batch.get(limit)?.request===request) batch.delete(limit);
     });
-    batch.set(limit,{owner,request});
+    batch.set(limit,{owner,request,today});
     return request;
   }
+  wallet.supportsSummary=true;
   // 這台裝置的代碼（和雲端存檔共用 warmth.cloud.dev，所有身分、所有帳號共用）：新人禮、每日任務領取時帶上，
   // 後端用它（只存雜湊）限制同一台裝置開小帳號一直領。隨機產生，不含任何個人資料。
   function shareNeed(g) { try { if (g && g.shares != null && window.YWShare) window.YWShare.setNeed(g.shares); } catch (e) {} }

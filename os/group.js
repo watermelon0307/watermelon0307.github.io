@@ -295,6 +295,24 @@
     return active(id) && S.msgs.some(m =>
       !localRow(m) && m.sender==='user' && m.meta?.operationId===operationId);
   }
+  // Imported or reconnected messages can have an older timestamp than the
+  // first visible row. Keep the contiguous range through a pending receipt.
+  function reconnectStart(rows,cut,id,owner) {
+    if (receipts.size) for (let i=0; i<cut; i++) {
+      const m=rows[i];
+      const ticket=m.sender==='user' && receipts.get(m.meta?.operationId);
+      if (ticket && ticket.id===id && ticket.owner===owner) return i;
+    }
+    return cut;
+  }
+  function confirmRows(id,rows) {
+    const sent = new Set();
+    for (const m of rows) if (m.sender === 'user' && m.meta?.operationId) {
+      sent.add(m.meta.operationId);
+      if (receipts.size) received(id,m.meta.operationId);
+    }
+    return sent;
+  }
   async function loadMsgs(older) {
     if (!S.conv) return;
     const before = older === true && olderCursor;
@@ -326,17 +344,21 @@
         if (!Array.isArray(page)) throw Error('訊息資料格式錯誤');
         const more = page.length === 100 && page[0].id !== cursor?.id;
         let rows = page.filter(m => m.kind !== 'tool' && m.kind !== 'thinking');
+        const at = first ? rows.findIndex(m => m.id === first.id) : -1;
         if (first && page.length) {
-          const at = rows.findIndex(m => m.id === first.id);
-          if (at >= 0) rows = rows.slice(at);
-          else if (page[0].createdAt < first.createdAt && (pages.length || page.at(-1).createdAt >= first.createdAt)) rows = rows.filter(m => m.createdAt >= first.createdAt);
+          let cut = at;
+          if (cut < 0 && page[0].createdAt < first.createdAt && (pages.length || page.at(-1).createdAt >= first.createdAt)) {
+            cut = rows.findIndex(m => m.createdAt >= first.createdAt);
+            if (cut < 0) cut = rows.length;
+          }
+          if (cut > 0) rows = rows.slice(reconnectStart(rows,cut,id,owner));
         }
         const trimmed = rows.length < page.length;
         cursor = (more || trimmed) && rows.length ? rows[0] : null;
         // A deleted first item may have left no row from this page.
         if (trimmed && !rows.length && more) cursor = pages.at(-1)?.[0] || null;
         pages.push(rows);
-        if (!cursor || !first || !more || page[0].createdAt < first.createdAt || rows[0]?.id === first.id) break;
+        if (!cursor || !first || !more || page[0].createdAt < first.createdAt || at >= 0) break;
         if (seen.has(cursor.id)) throw Error('重複的訊息頁');
         seen.add(cursor.id);
         if (pages.length % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
@@ -347,13 +369,21 @@
       const box = $('#gmsgs');
       olderCursor = cursor;
       if (before) {
-        const known = new Set(S.msgs.map(m => m.id));
+        const sent = confirmRows(id,rows);
+        // A receipt outside the reconnect window may only become visible
+        // on an earlier page. Match it without fetching any extra pages.
+        const known = new Set();
+        let changed = false;
+        for (const m of S.msgs) {
+          if (localRow(m) && sent.has(m.operationId)) changed = true;
+          else known.add(m.id);
+        }
         const anchor = captureRow(box, known);
         const added = rows.filter(m => !known.has(m.id));
-        S.msgs = added.concat(S.msgs);
+        S.msgs = added.concat(changed ? S.msgs.filter(m => known.has(m.id)) : S.msgs);
         if (!box) return;
         STK?.release();
-        if (!prependPage(box,added.length)) repaintMsgs();
+        if (changed || !prependPage(box,added.length)) repaintMsgs();
         restoreRow(box, anchor);
         if (batches) parkDistant(box,box.querySelectorAll('.g-batch:not([data-empty])'));
         return true;
@@ -363,11 +393,7 @@
       const fresh = S.msgs.filter(m => !localRow(m) && !prior.has(m));
       const next = new Map(rows.map(m => [m.id, m]));
       for (const m of fresh) next.set(m.id,m);
-      const sent = new Set();
-      for (const m of next.values()) if (m.sender === 'user' && m.meta?.operationId) {
-        sent.add(m.meta.operationId);
-        if (receipts.size) received(id,m.meta.operationId);
-      }
+      const sent = confirmRows(id,next.values());
       for (const m of S.msgs) if (localRow(m) && !sent.has(m.operationId)) next.set(m.id, m);
       const following = STK ? STK.atLatest() : box && box.scrollHeight-box.scrollTop-box.clientHeight < 160;
       const anchor = sync && !following && captureRow(box, next);

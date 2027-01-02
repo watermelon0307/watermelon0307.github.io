@@ -293,12 +293,13 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='story-changed' || (mode==='call-cut' && path==='yw-call-l2d.js'))body[17]^=1;
       return resource(path,body);
     }
-    if(path==='os/abyss-scene.js' || path.startsWith('os/opening/') || entryFiles.includes(path) || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
+    if(path==='os/abyss-scene.js' || path.startsWith('os/opening/') || /^os\/ime\/(zh|ja|ko|hw|hw-worker)\.js$/.test(path) || entryFiles.includes(path) || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));
       if(mode==='view-html')return resource(path,body,{'content-type':'text/html'});
-      if(mode==='view-changed' || mode==='pinch-changed' && path==='os/pinch-view.js')body[17]^=1;
+      if(mode==='view-changed' || mode==='pinch-changed' && path==='os/pinch-view.js' ||
+         mode==='keyboard-changed' && path==='os/ime/zh.js')body[17]^=1;
       return resource(path,body);
     }
     if(cityView.includes(path) && init?.credentials==='omit'){
@@ -1003,6 +1004,41 @@ for(const source of ['previous','private','altered']){
   assert.ok(!t.network.some(p=>p.startsWith('os/opening/')));
 }
 console.log('✓ used opening scenes retain only their verified dependencies');
+// No automatic dictionary fetches or unused language engines during upgrade.
+{
+  const zh='os/ime/zh.js', ja='os/ime/ja.js', ko='os/ime/ko.js', hw='os/ime/hw.js', worker='os/ime/hw-worker.js';
+  const engines=[zh,ja,ko,hw,worker];
+  const bytes=path=>readFileSync(new URL('../../'+path,import.meta.url));
+  for (const [prior,expected] of [[[],[]],[[zh,ja,ko],[]],[[hw],[worker]],[[worker],[hw]]]) {
+    const t=fixture('ok');
+    for (const path of prior) t.stores.get(t.previous).set(scope+path,resource(path,bytes(path)));
+    await t.dispatch('install');
+    const installed=t.stores.get(current);
+    assert.deepEqual(t.network.filter(path=>engines.includes(path)),expected);
+    assert.ok(!t.network.some(path=>path.startsWith('os/ime/data/')));
+    for (const path of engines) {
+      assert.ok(!t.required.WARM_LIST.includes(scope+path));
+      const entry=installed.get(scope+path);
+      assert.equal(!!entry,prior.includes(path) || expected.includes(path),path);
+      if(entry)assert.deepEqual(Buffer.from(await entry.clone().arrayBuffer()),bytes(path));
+    }
+  }
+  for (const bad of [true,false]) {
+    const t=fixture(bad?'keyboard-changed':'ok');
+    const old=bytes(zh);old[17]^=1;
+    const store=t.stores.get(t.previous);
+    store.set(scope+zh,resource(zh,old));
+    if (bad) {
+      await assert.rejects(t.dispatch('install'),/Incomplete keyboard engine/);
+      assert.deepEqual(Buffer.from(await store.get(scope+zh).clone().arrayBuffer()),old);
+    } else {
+      await t.dispatch('install');
+      assert.deepEqual(Buffer.from(await t.stores.get(current).get(scope+zh).clone().arrayBuffer()),bytes(zh));
+    }
+    assert.deepEqual(t.network.filter(path=>engines.includes(path)),[zh]);
+  }
+  console.log('✓ installed keyboard engines advance together without downloading dictionaries or unused languages');
+}
 // Before the split, a visit cached the entire launcher, even with the pet off.
 for(const placement of ['shell','pages']){
   const t=fixture('ok',webcrypto);

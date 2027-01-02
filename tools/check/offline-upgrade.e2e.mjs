@@ -16,6 +16,23 @@ const old='previous-offline-fixture';
 // A verified unchanged entry should be reused without a request. To
 // exercise a failed download even when checking out two matching releases,
 // give just the *old* fixture a different valid script and matching pin.
+const imeCheck=process.env.OFFLINE_IME==='1';
+async function checkLocalKeyboard(){
+  if(!await page.evaluate(()=>!!window.WarmthIME))
+    await page.addScriptTag({url:base+'/os/ime/ime.js'});
+  const typed=await page.evaluate(async()=>{
+    const I=WarmthIME;
+    const [Z,data,bigram]=await Promise.all([I.loadScript('Zh','zh'),I.fetchData('zh'),I.fetchData('zh-bi')]);
+    const lex=Z.open(data);
+    const active=lex.setBigram(bigram);
+    const en=Z.pinyin(lex,{script:'hant',learn:false});
+    for(const key of 'jintiantianqihenhao')en.feed(key);
+    const tone=Z.zhuyin(lex,{script:'hant',learn:false});
+    for(const key of 'ㄨㄛˇㄒㄧㄤˇㄋㄧˇ')tone.feed(key);
+    return [active,en.cands[0]?.t,tone.cands[0]?.t];
+  });
+  assert.deepEqual(typed,[true,'今天天氣很好','我想你']);
+}
 const walletCheck=process.env.OFFLINE_WALLET==='1';
 const walletAssets=['os/Pay.html','os/pay.css','os/pay-ask.js','os/pay.js'];
 const phoneModule='yw-phone-routes.mjs';
@@ -137,7 +154,7 @@ let chatRequests=null, attempt=null;
 // controlling service worker can respond. Use an actual stopped server
 // for the workflow journey (including each interrupted installation).
 const disconnect=process.env.OFFLINE_DROP_TEST==='1' ||
-    ((process.env.OFFLINE_AGENT==='1'||process.env.OFFLINE_FLOW_CALENDAR==='1') && disconnectOrigin);
+    ((imeCheck||process.env.OFFLINE_AGENT==='1'||process.env.OFFLINE_FLOW_CALENDAR==='1') && disconnectOrigin);
 if(disconnect)assert.notEqual(process.env.OFFLINE_WARM,'1','requires native offline events');
 const currentEntry=(await readFile(resolve(root,'index.html'),'utf8')).match(/\.\/index\.app\.js\?v=[a-f0-9]{20}"/)[0];
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
@@ -1161,6 +1178,15 @@ async function checkChat(expected) {
       await audioChat.check(page,message,true);
       pass("換版斷網，邊聽邊聊重開、舊訊息可讀、草稿保留且沒有自動傳送");
     }
+    if (imeCheck && expected===build) {
+      const audit=await auditCache(['/os/ime/ime.js','/os/ime/zh.js']);
+      assert.deepEqual(audit.absent,[]);
+      assert.deepEqual(audit.skipped,[]);
+      const before=loaded;
+      await checkLocalKeyboard();
+      assert.equal(loaded,before);
+      pass('離線更新後可用舊詞庫和新版鍵盤輸入拼音與注音，不必重抓詞庫');
+    }
     if (firstChat && expected===build) {
       await firstChat.verify(page,disconnect);
       pass('新手教學在換版後斷網可接續，角色、正式聊天與餘額不變');
@@ -1546,10 +1572,17 @@ try {
     });
   }
   if (audioChat) await audioChat.check(page,message,false);
+  if (imeCheck) {
+    await checkLocalKeyboard();
+    await page.waitForFunction(async()=>{
+      const keys=await (await caches.open(WarmthIME.CACHE)).keys();
+      return ['zh','zh-bi'].every(key=>keys.some(r=>new URL(r.url).pathname==='/os/ime/data/'+key+'.bin'));
+    });
+  }
   if (firstChat) await firstChat.prepare(page);
   if(direct)await visitLink();
   if(layouts)await layouts.prepare(page);
-  await warmCache(old,[...complete,...previousDirect,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  await warmCache(old,[...complete,...(imeCheck?['os/ime/zh.js']:[]),...previousDirect,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
   if (pages.length) {
     // Fetch through the actual old controller. These documents may be in
     // either the prior installation's shell or its visited-pages cache.

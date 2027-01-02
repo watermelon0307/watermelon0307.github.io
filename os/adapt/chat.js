@@ -1200,6 +1200,29 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         return Object.assign({ id: ids.get(m.sid) ?? local ?? ++seq }, m);
       });
     }
+    // A durable receipt can arrive via a preview, an older page, a jump
+    // or a refresh. Only mapMsg supplies server-side operation IDs, and
+    // only for our own text/voice messages (including recalled messages).
+    function mergeReceipts(list,live,retain) {
+      if (!live.length) return list;
+      let restored;
+      for (const m of list) if (m.operationId) (restored ||= new Set()).add(m.operationId);
+      for (const m of live) {
+        if (!m.srv && m.operationId && restored?.has(m.operationId)) {
+          if (m.failed) confirmFailed(m);
+          continue;
+        }
+        if (m.deliveryFor && restored?.has(m.deliveryFor)) continue;
+        if (!retain || retain(m)) list.push(m);
+      }
+      return list;
+    }
+    function prependHistory(mapped,live) {
+      if (!mapped.some(m=>m.operationId)) return withIds(mapped).concat(live);
+      const pending = live.filter(m=>!m.srv && m.from==='me' && m.operationId);
+      const added = withIds(mapped,pending);
+      return pending.length ? mergeReceipts(added,live) : added.concat(live);
+    }
     function keepThread(key, th) {
       cached.delete(key);
       cached.set(key,convOf[key]?.id);
@@ -1316,7 +1339,16 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (deepTs != null && rows.length > 60) {   // 一頁 100 則會多載一些：只留到原本那麼深（最新 60 則一定留），列表上方才不會多出一截把畫面往下推
           var cut = rows.length - 60;
           for (var k = 0; k < rows.length - 60; k++) { if (have[deep.sid] ? rows[k].id === deep.sid : Number(rows[k].createdAt) >= deepTs) { cut = k; break; } }
-          if (cut > 0) rows = rows.slice(cut);
+          if (cut > 0) {
+            // Preserve the contiguous portion through an older receipt in
+            // the over-read page. Never fetch extra history for a pending send.
+            const pending = new Set(live.filter(m=>!m.srv && m.from==='me' && m.operationId).map(m=>m.operationId));
+            if (pending.size) for (let n=0; n<cut; n++) {
+              const row=rows[n];
+              if (row.sender==='user' && pending.has(row.meta?.operationId)) { cut=n; break; }
+            }
+            if (cut) rows = rows.slice(cut);
+          }
         }
         // 重讀歷史期間，同一則訊息可能已經更新為完整文字、語音或撤回提示。
         // 用新事件覆蓋舊快照的同一列，不補回已被刪除或不在目前版本的內容。
@@ -1327,17 +1359,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         // A row pending at request start can be acknowledged before the
         // older snapshot returns. It was never part of that snapshot.
         const prior = new Set(had.filter(m=>m.srv || !m.operationId).map(m=>m.id));
-        const restored = new Set(list.filter(m=>m.operationId).map(m=>m.id));
-        const confirmed=new Set();
-        live.forEach(function (m) {
-          if (m.failed && m.operationId && restored.has(m.id)) {
-            confirmFailed(m);
-            confirmed.add(m.operationId);
-          }
-          if (m.deliveryFor && confirmed.has(m.deliveryFor)) return;
-          if ((m.sid && ids.has(m.sid)) || (m.operationId && restored.has(m.id))) return;
-          if (!prior.has(m.id) || unsaved(m)) list.push(m);
-        });
+        mergeReceipts(list,live,m=>!(m.sid && ids.has(m.sid)) && (!prior.has(m.id) || unsaved(m)));
         if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         if (!compact) keepThread(key,th);
@@ -1388,9 +1410,9 @@ window.WOS?.bindPageAdapter?.('Main', function ({
             const live=inst.state.threads[key] || [];
             const ids=new Set(live.map(m=>m.sid));
             const older=pages.reverse().flat().filter(m=>!ids.has(m.id) && ids.add(m.id));
-            const added=withIds(older.map(read.map).filter(Boolean));
-            inst.setState({threads:{...inst.state.threads,[key]:added.concat(live)},seq:seq+1});
-            return added.some(m=>m.sid===sid) || ids.has(sid) && live.some(m=>m.sid===sid);
+            const next=prependHistory(older.map(read.map).filter(Boolean),live);
+            inst.setState({threads:{...inst.state.threads,[key]:next},seq:seq+1});
+            return next.some(m=>m.sid===sid);
           }
           if (rows.length<100 || rows[0].id===before.sid) return false;
           before={ts:rows[0].createdAt,sid:rows[0].id};
@@ -1439,10 +1461,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (!rows.length) { if (all.length < OLDER_PAGE) olderEnd[conv.id] = true; return 0; }
         olderCur[conv.id] = { ts: Number(rows[0].createdAt), sid: rows[0].id };
         if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
-        var add = withIds(rows.map(read.map).filter(Boolean));
+        var add = rows.map(read.map).filter(Boolean);
         if (!add.length) return 0;
         if (hooks && hooks.before) { try { hooks.before(); } catch (e) { /* 略過 */ } }
-        var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
+        var th = Object.assign({}, inst.state.threads); th[key] = prependHistory(add,cur());
         inst.setState({ threads: th, seq: seq + 1 });
         return add.length;
       }, function (e) {
@@ -1634,7 +1656,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           }
           // 每個非前台會話只需一則真正的預覽。進入時才索取最新 60 則。
           const m=c.latest && mapMsg(c.latest);
-          th[k]=withIds(m ? [m] : [],prior).concat(prior.filter(unsaved));
+          th[k]=mergeReceipts(withIds(m ? [m] : [],prior),prior,unsaved);
           delete threadRound[k];
           cached.delete(k);
         }

@@ -1,6 +1,8 @@
 // Loopback comparison, no real credentials. Set RECORE_INSTALL=etag or
 // RECORE_INSTALL=plain to measure the first desktop warm-up and a
 // worker-controlled reopen, with or without HTTP validators.
+// RECORE_REFRESH_DOCUMENT=1 loads a changed offline.html before reopening.
+// Use 'top' instead for a separate top-level navigation.
 // Run from the website root. RECORE_BASE points at an optional older checkout.
 // RECORE_MBPS, when set, paces only the gzipped application bundle, not the
 // entire connection. RECORE_NETWORK_MBPS and RECORE_RTT_MS instead apply a
@@ -28,6 +30,10 @@ const guest=welcome||process.env.RECORE_GUEST==='1'
 const intro=guest||process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
 const install=process.env.RECORE_INSTALL||''
+const refresh=['1','top'].includes(process.env.RECORE_REFRESH_DOCUMENT)
+assert.ok(!refresh || install==='etag','document revalidation requires RECORE_INSTALL=etag')
+const persistent=process.env.RECORE_DISK==='1'
+assert.ok(!persistent || install,'persistent profiles are for install measurements only')
 assert.ok(['','etag','plain'].includes(install))
 assert.ok(!install||(!intro&&!hintCheck&&process.env.RECORE_ENTRY_SOURCES!=='1'),'choose one desktop scenario')
 const runs=Number(process.env.RECORE_RUNS||3)
@@ -55,6 +61,38 @@ async function warmSet(root,base) {
   assert.ok(Array.isArray(files)&&files.includes(base+'/index.app.js')&&files.includes(base+'/index.html'))
   assert.ok(files.every(file=>new URL(file).origin===base))
   return [...new Set(files)]
+}
+// Let a different document really change before visiting the desktop.
+// Plant one stale public document in this disposable context only. Serve
+// the normal checkout over HTTP and require a conditional 200 response.
+async function refreshDocument(p,site) {
+  const path='/offline.html'
+  const before=site.refreshes()
+  await p.evaluate(async path=>{
+    const name='yw-shell-'+document.querySelector('meta[name="yw-build"]').content
+    const cache=await caches.open(name)
+    const hit=await cache.match(path,{ignoreVary:true})
+    if (!hit?.ok)throw Error('the fallback page was not installed')
+    const headers=new Headers({'Content-Type':'text/html','ETag':'"recore-previous"',
+      'Cache-Control':'public, max-age=600','Date':new Date(Date.now()-3600000).toUTCString()})
+    await cache.put(path,new Response('<title>Previous offline page</title>',{headers}))
+  },path)
+  if(process.env.RECORE_REFRESH_DOCUMENT==='top'){
+    await p.goto(site.base+path,{waitUntil:'domcontentloaded'})
+    assert.equal(await p.locator('#retry').count(),1)
+  }else{
+    await p.evaluate(path=>{
+      const frame=document.createElement('iframe')
+      frame.hidden=true
+      frame.id='recore-update'
+      frame.src=path
+      document.body.appendChild(frame)
+    },path)
+    const view=p.frameLocator('#recore-update')
+    await view.locator('#retry').waitFor({state:'attached'})
+  }
+  assert.equal(site.refreshes(),before+1,'expected a new response for the expired offline page')
+  assert.ok(await p.evaluate(()=>!!navigator.serviceWorker.controller))
 }
 async function installDesktop(p,site,start,hits) {
   // Include the transition from the uncovered desktop through the worker's
@@ -130,6 +168,7 @@ async function serve(folder) {
   const pack=manifest.match(/\bdata-yw-roster="\.\/(roles\/packs\/[0-9a-f]{64}\.bin)"/)?.[1]
   const roleBytes=pack?(await fetchFile('/'+pack)).bytes.length:0
   const totals={bodyBytes:0,requests:0,fontBytes:0,fonts:0}
+  let refreshes=0
   const hits=[];let packDownloads=0,engineDownloads=0,missing=0
   const srv=createServer(async(req,res)=>{
     try{
@@ -140,6 +179,7 @@ async function serve(folder) {
         if(req.method==='GET')hits.push([path,0,false,304])
         return res.writeHead(304,{ETag:headers.etag,'cache-control':headers['cache-control'],'vary':'Accept-Encoding'}).end()
       }
+      if(refresh&&path==='/offline.html'&&req.headers['if-none-match']==='"recore-previous"')refreshes++
       res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
       if(!intro||guest)hits.push([path,bytes.length,/prefetch/i.test(req.headers['sec-purpose']||req.headers.purpose||'')])
@@ -171,7 +211,7 @@ async function serve(folder) {
   await new Promise((ok,no)=>srv.once('error',no).listen(0,'127.0.0.1',ok))
   const installData=install?{warm:await warmSet(root,'http://127.0.0.1:'+srv.address().port),
     coreHash:hash(await readFile(resolve(root,'index.app.js')))}:{}
-  return {srv,hits,...installData,missing:()=>missing,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{starter:manifest.includes('take.includesRoster=full'),source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
+  return {srv,hits,...installData,refreshes:()=>refreshes,missing:()=>missing,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{starter:manifest.includes('take.includesRoster=full'),source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
 }
 async function measuredPage(ctx) {
   const p=await ctx.newPage()
@@ -188,7 +228,11 @@ async function measuredPage(ctx) {
   return {p,errors}
 }
 async function sample(browser,site,warmup) {
-  const ctx=await browser.newContext({locale:'zh-TW',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:install?'allow':'block'})
+  const options={locale:'zh-TW',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:install?'allow':'block'}
+  // Playwright owns and removes this empty profile. Never reuse real accounts.
+  const ctx=persistent ? await (useWebKit?webkit:chromium).launchPersistentContext('',{
+    ...options,...(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
+  }) : await browser.newContext(options)
   await ctx.addInitScript(()=>{
     if(window!==top)return
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){}})
@@ -243,7 +287,13 @@ async function sample(browser,site,warmup) {
       const {p,errors}=await measuredPage(ctx)
       await p.goto(site.base+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:70000})
       await p.waitForFunction(()=>window.__recoreMarks?.paint&&WarmthOS.homeReady&&WarmthOS.visible&&
-        window.__yuwenLocal?.ok&&!document.querySelector('#wos-splash,.yid-gate'),null,{timeout:60000})
+        window.__yuwenLocal?.ok&&!document.querySelector('#wos-splash,.yid-gate'),null,{timeout:60000}).catch(async error=>{
+          console.error('Desktop wait',kind,errors.slice(0,4),await p.evaluate(()=>({marks:window.__recoreMarks,
+            engine:!!window.__yuwenLocal?.ok,home:window.WarmthOS?.homeReady,visible:window.WarmthOS?.visible,
+            splash:!!document.querySelector('#wos-splash'),gate:!!document.querySelector('.yid-gate'),
+            stage:document.documentElement.dataset.startupStage,frames:window.frames.length})).catch(()=>null))
+          throw error
+        })
       const row=await p.evaluate(()=>{
         const entry=performance.getEntriesByType('resource').find(e=>new URL(e.name).pathname.endsWith('/index.app.js'))
         const uncovered=Math.round(performance.now())
@@ -302,6 +352,9 @@ async function sample(browser,site,warmup) {
       // A repeat navigation alone is not evidence of a cache hit. WebKit
       // and no-store responses can transfer the entire application again.
       row.entryDownloads=hits.filter(([path])=>path==='/index.app.js').length
+      row.entryBodyBytes=hits.reduce((n,[path,bytes])=>n+(path==='/index.app.js'?bytes:0),0)
+      if(install && kind==='repeat' && site===sites.next && process.env.RECORE_VERIFY_CORE==='1')
+        assert.equal(row.entryDownloads,0,'a verified worker-controlled reopen fetched the entry again ('+row.entryBodyBytes+' body bytes)')
       row.cacheOnly=kind==='repeat' && row.jsRequests>0 && !hits.length
       const points=[0,row.boot_lock,row.boot_save,row.boot_engine,row.boot_app,row.backend,row.home]
       if(points.every((v,i)=>Number.isFinite(v)&&v>=0&&(!i||v>=points[i-1])))
@@ -350,13 +403,12 @@ async function sample(browser,site,warmup) {
       if (install && kind==='cold') {
         Object.assign(row,await installDesktop(p,site,start,hits))
         if (site===sites.next && process.env.RECORE_VERIFY_CORE==='1') {
-          if(useWebKit)assert.equal(row.stampedEntry,0,'unverified cache-only fetch used on WebKit')
-          else {
-            assert.equal(row.stampedEntry,1,'expected a verified copy from the module request')
+          assert.equal(row.stampedEntry,1,'expected a verified copy from the module request')
+          if(persistent || !useWebKit)
             assert.equal(row.extraEntryBytes,0,'unexpected second download of the entry')
-          }
         }
       }
+      if (refresh && kind==='cold') await refreshDocument(p,site)
       if (install && kind==='repeat') {
         assert.ok(await p.evaluate(()=>!!navigator.serviceWorker.controller),'reopen is not controlled')
         assert.ok(row.jsRequests>0)
@@ -456,8 +508,8 @@ async function introSample(browser,site,warmup){
 const measure=intro?introSample:sample
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
-const browser=await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,...(install?{install}:{}),scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const browser=persistent?null:await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
+const report={runs,rate,...(install?{install,persistent,refresh}:{}),scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){
@@ -480,7 +532,7 @@ try{
       if(!ofKind.length)continue
       const result=summary[kind]={}
       for(const k of ['before','rootRequests','rootBody','desktopRequests','mounted','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
-        'installMs','installFiles','installGets','installBytes','install304','sharedGets','sharedBytes','extraEntryBytes','stampedEntry','totalFirstBytes',
+        'installMs','installFiles','installGets','installBytes','install304','sharedGets','sharedBytes','extraEntryBytes','entryBodyBytes','stampedEntry','totalFirstBytes',
         'homeMounted','homeCommon','homeJs','bytes','downloads','entryDownloads','phase_scripts','phase_lock','phase_read','phase_dependencies','phase_initialize','phase_desktop','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
@@ -492,6 +544,6 @@ try{
   }
   if(process.env.RECORE_OUT)await writeFile(process.env.RECORE_OUT,JSON.stringify(report,null,2)+'\n')
 }finally{
-  await browser.close()
+  await browser?.close()
   for(const {srv} of Object.values(sites))srv.close()
 }

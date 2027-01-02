@@ -15,7 +15,8 @@ export async function voiceFixture(factory=makeHandler) {
     create role anon; create role authenticated; create role service_role;
     insert into auth.users(id) values ('${uid}');`);
   for (const name of ['20261202_warmth_billing','20261207_warmth_tasks','20261213_warmth_chat_quota',
-                      '20261228_warmth_daily_coins','20270107_warmth_voice_reservations']) {
+                      '20261228_warmth_daily_coins','20270107_warmth_voice_reservations',
+                      '20270327_warmth_wallet_summary']) {
     await db.exec(await readFile(new URL('../../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
   }
   await db.query('insert into public.warmth_wallets(user_id,coins,bonus) values($1,5000,0)',[uid]);
@@ -79,6 +80,7 @@ export async function voiceFixture(factory=makeHandler) {
         warmth_rc_since:['p_user','p_since'],
         warmth_cash_periods:['p_user','p_day','p_month'],
         warmth_wallet_snapshot:['p_user','p_limit'],
+        warmth_wallet_summary:['p_user','p_today'],
         warmth_wallet_view:['p_user'],
         warmth_coin_month:['p_user','p_since']
       };
@@ -92,6 +94,7 @@ export async function voiceFixture(factory=makeHandler) {
       }
       const params=fns[fn];
       const result=await val(`select public.${fn}(${params.map((k,i)=>'$'+(i+1)).join(',')}) result`,params.map(k=>args[k]));
+      if (fn==='warmth_wallet_summary' && state.badSummary) return Response.json(state.badSummary);
       if (fn==='warmth_voice_finish' && state.lost>0) {state.lost--;throw Error('response lost');}
       if (fn==='warmth_voice_begin' && state.lostBegin) {state.lostBegin=false;throw Error('response lost');}
       return Response.json(result);

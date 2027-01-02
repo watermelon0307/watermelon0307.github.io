@@ -41,6 +41,7 @@ function setup(){
     async keys(){return [...stores.keys()];},
     async match(k,o){
       if(options.blocked)throw Error('read unavailable');
+      if(options.reopen && o.cacheName.startsWith('yw-shell-'))return options.reopen(k);
       return cache(o.cacheName).get(k)?.clone();
     },
     async delete(k){return stores.delete(k);},
@@ -49,6 +50,7 @@ function setup(){
       const data=cache(name);
       return {
         async match(url){
+          if(options.failOnce===url){options.failOnce=null;throw Error('transient Cache handle loss');}
           const entry=data.get(url);
           return entry?.type==='basic'?entry:entry?.clone();
         },
@@ -79,6 +81,7 @@ function setup(){
   async function fetch(input,init){
     if(input?.cache==="only-if-cached" && options.httpCache)return options.httpCache(input);
     const url=typeof input==='string'?input:input.url;
+    if(options.request)return options.request(url,init);
     const headers=new Headers(init?.headers);
     calls.push({url,tag:headers.get('If-None-Match'),date:headers.get('If-Modified-Since')});
     if(options.response)return options.response(url,headers);
@@ -124,6 +127,35 @@ function setup(){
     return calls.length;
   }
   return {boot,run,options,caches,cache,stores,calls,file,tagged,seed,tick:n=>now+=n};
+}
+
+// An unopened keyboard is optional. Its first response is executable,
+// so a stale or private response must never be handed to the browser.
+{
+  const t=setup();
+  const {shell,required,entries,foreground}=t.boot(null);
+  for(const name of ['zh','ja','ko','hw','hw-worker']){
+    const rel='os/ime/'+name+'.js', url=scope+rel;
+    assert.ok(!required.includes(url) && !entries.includes(url),rel);
+    const bytes=await readFile(new URL('../../'+rel,import.meta.url));
+    const stale=Buffer.from(bytes);
+    stale[stale.length-1]^=1;
+    const send=(body,headers={})=>t.tagged(url,body,200,{'Content-Type':'application/javascript',...headers});
+    for(const response of [()=>send(stale),()=>send(bytes,{'Cache-Control':'private'})]){
+      t.options.response=response;
+      await assert.rejects(foreground(url),/Keyboard module does not match/);
+      assert.ok(!shell.has(url));
+    }
+    t.options.response=()=>send(bytes);
+    assert.deepEqual(Buffer.from(await (await foreground(url)).arrayBuffer()),bytes);
+    shell.set(url,send(bytes));
+    t.options.response=()=>{throw Error('unexpected network request');};
+    const count=t.calls.length;
+    assert.deepEqual(Buffer.from(await (await foreground(url)).arrayBuffer()),bytes);
+    assert.equal(t.calls.length,count);
+    shell.delete(url);
+  }
+  console.log('✓ keyboards load on demand and check the exact public script before first use');
 }
 
 // A page can have downloaded the shell before the worker became active.
@@ -205,7 +237,10 @@ function setup(){
   for (const why of ['other','cross-origin','unverified','crypto','newer','unknown','stamped','existing']) {
     const t=setup(), key=why==='unknown'?scope+'extra.js':core;
     if(why==='crypto') t.options.noCrypto=true;
-    if(why==='unverified') t.options.unverified=true;
+    if(why==='unverified'){
+      t.options.unverified=true;
+      t.options.response=url=>cache(t,url,realCore);
+    }
     t.options.source=why==='other'?scope+'os/App.html':why==='cross-origin'?'https://elsewhere.invalid/':scope;
     const w=t.boot([key]);
     if(why==='newer')w.newer();
@@ -216,6 +251,114 @@ function setup(){
     assert.equal(read,why==='stamped'?1:0,why);
     assert.equal(t.calls.length,1,why);
   }
+  // An unsupported probe for "/" may silently go online. Do not save
+  // that response against index.html: its URL and validators differ.
+  for(const source of [scope,scope+'index.html?from=intro']) {
+    const t=setup(),key=scope+'index.html';
+    t.options.unverified=true;
+    t.options.source=source;
+    const w=t.boot([key]);
+    t.options.response=url=>t.tagged(url,html,200,{
+      'Content-Type':'text/html','Cache-Control':'max-age=600',Date:date(0)});
+    await w.warm('a');
+    assert.deepEqual(t.calls.map(c=>c.url),[key]);
+    assert.equal(w.shell.get(key)?.url,key);
+  }
+  // Reproduce a transient Cache handle loss and the two-minute window
+  // after ANY other document has changed. Neither changes the exact
+  // release stamp requested by the desktop.
+  for(const location of [core,versioned]){
+    const wrong=Buffer.from(realCore);
+    wrong[wrong.length-1]^=1;
+    for(const issue of ['missing','lost','update','truncated','wrong','other','vary','private','expired',
+                        'reload','no-cache','no-store','no-validation','query','plain','unversioned']){
+      const t=setup(), w=t.boot(null);
+      const damaged=issue==='truncated'||issue==='wrong';
+      const response=cache(t,issue==='other'?versioned+'0':location,
+        damaged?(issue==='wrong'?wrong:realCore.subarray(0,realCore.length-1)):realCore,
+        issue==='vary'?{Vary:'Cookie'}:issue==='private'?{'Cache-Control':'private'}:
+        issue==='no-validation'?{'Cache-Control':'no-cache'}:{});
+      if(issue!=='missing')w.shell.set(core,response);
+      if (issue==='lost' || issue==='missing') {
+        t.options.failOnce=core;
+        t.options.reopen=key=>key===core?response:undefined;
+        if(issue==='missing')delete t.options.reopen;
+      } else w.newer();
+      if(issue==='expired')t.tick(11*60*1000);
+      const target=issue==='query'?versioned+'&other=1':
+        issue==='plain'||issue==='unversioned'?core:versioned;
+      const method=['no-cache','reload','no-store'].includes(issue)?issue:'default';
+      if(issue==='plain')t.options.failOnce=core;
+      const expected=['lost','update'].includes(issue)?0:1;
+      t.options.response=url=>cache(t,url,realCore);
+      const download=await w.foreground(target,method);
+      assert.equal(t.calls.length,expected,issue+' '+location);
+      assert.deepEqual(Buffer.from(await download.arrayBuffer()),realCore);
+      if(issue==='lost')assert.equal(t.options.failOnce,null);
+    }
+  }
+  for(const issue of ['age','bad-offline','stuck']){
+    const t=setup(),w=t.boot(null);
+    const bad=Buffer.from(realCore);
+    bad[0]^=1;
+    t.options.response=url=>cache(t,url,realCore);
+    w.newer();
+    if(issue==='bad-offline'){
+      w.shell.set(core,cache(t,core,bad));
+      t.options.response=()=>{throw Error('connection down')};
+      await assert.rejects(w.foreground(versioned),/connection down/);
+      assert.equal(t.calls[0].tag,null);
+    }else{
+      if(issue==='age')w.shell.set(core,cache(t,versioned,realCore,{Age:'601'}));
+      else t.options.reopen=()=>new Promise(()=>{});
+      const download=await w.foreground(versioned);
+      assert.deepEqual(Buffer.from(await download.arrayBuffer()),realCore);
+    }
+    assert.equal(t.calls.length,1,issue);
+  }
+  console.log('✓ the current desktop stamp survives lost handles and other page updates, with expiry and reload intact');
+  // Engines without reliable cache-only fetch still get one ordinary GET.
+  // Exercise both a direct URL and the release-stamped module.
+  for (const [key,request,bytes] of [[style,style,realStyle],[core,versioned,realCore]]) {
+    for (const issue of ['ok','no-cache','abort','private','no-store','error','foreign',
+                         'cookie','range','redirect','partial','corrupt','both bad','update','paused']) {
+      const t=setup();
+      t.options.source=scope;
+      t.options.unverified=true;
+      const w=t.boot([key]);
+      let probes=0;
+      const reads=[];
+      t.options.httpCache=()=>{probes++;throw Error('unexpected cache probe')};
+      t.options.request=(url,init)=>{
+        reads.push({url,cache:init.cache,tag:new Headers(init.headers).get('If-None-Match')});
+        if (issue==='abort')throw Error('no network');
+        const fail=reads.length===1;
+        const headers=issue==='private'?{'Cache-Control':'private, max-age=600'}:
+          issue==='no-store'?{'Cache-Control':'no-store'}:issue==='no-cache'?{'Cache-Control':'no-cache'}:
+          issue==='cookie'?{Vary:'Cookie, Accept-Encoding'}:issue==='range'?{'Content-Range':'bytes 0-9/20'}:{};
+        const bad=issue==='both bad'||issue==='corrupt'&&fail;
+        const body=bad?Buffer.from(bytes):bytes;
+        if (bad)body[body.length-1]^=1;
+        const status=issue==='error'?503:issue==='partial'?206:200;
+        const r=cache(t,issue==='foreign'?url+'?t=old':url,body,headers,status);
+        if (issue==='redirect')Object.defineProperty(r,'redirected',{value:true});
+        if (issue==='update')w.newer();
+        if (issue==='paused')w.pause('desktop');
+        return r;
+      };
+      await w.warm('desktop');
+      assert.equal(probes,0,issue);
+      const expected=[{url:request,cache:'default',tag:null}];
+      if(issue==='corrupt'||issue==='both bad')expected.push({url:key,cache:'reload',tag:null});
+      assert.deepEqual(reads,expected,issue);
+      const stored=w.shell.get(key);
+      if(['ok','no-cache','corrupt'].includes(issue)){
+        assert.equal(stored?.url,issue==='corrupt'?key:request,issue);
+        assert.deepEqual(Buffer.from(await stored.clone().arrayBuffer()),bytes);
+      }else assert.equal(stored,undefined,issue);
+    }
+  }
+  console.log('✓ Ordinary HTTP cache misses require one request, bad bytes retry once, and private or interrupted responses are never copied');
   console.log('✓ Desktop warm-up checks the exact body, version, public headers, expiry and source before reusing an HTTP entry');
 }
 

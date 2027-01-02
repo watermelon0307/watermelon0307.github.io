@@ -257,7 +257,7 @@
       return ownerOK() && version === balanceRevision && O === OF();
     }
     var task = Promise.resolve().then(function () {
-      if (current() && foreground && !document.hidden) return O.wallet(1);
+      if (current() && foreground && !document.hidden) return O.wallet(1,{summary:true});
     }).then(function (w) {
       if (current() && w && Number.isSafeInteger(w.coins) && w.coins >= 0) updateBalance(w.coins);
     }).catch(function () { /* Offline or signed out. Never guess a balance. */ })

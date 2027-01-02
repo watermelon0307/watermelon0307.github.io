@@ -551,6 +551,17 @@ assert.ok(shellBytes>0 && shellBytes<=256*1024,classicPath);
 uiFiles.push([classicPath,shellBytes,createHash('sha256').update(classic).digest('hex')]);
 const marker=/^const ENTRY_MODULE_FILES = \[[^\n]+\];$/m;
 assert.match(layout,marker);
+// Optional shell programs. Never copy a user's dictionaries or learning data.
+const keyboardPins=/^const IME_FILES = \[[^\n]*\];$/gm;
+assert.equal(layout.match(keyboardPins)?.length,1);
+const keyboards=[];
+for (const name of ['zh','ja','ko','hw','hw-worker']) {
+  const path='os/ime/'+name+'.js';
+  const content=await readFile(new URL(path,root));
+  assert.ok(content.length>0 && content.length<=64*1024,path);
+  keyboards.push([path,content.length,createHash('sha256').update(content).digest('hex')]);
+}
+assert.ok(keyboards.reduce((sum,row)=>sum+row[1],0)<=128*1024,'Input engine budget exceeded');
 const opening=[];
 for(const theme of ['season','christmas','gothic','valentine','vapor']){
   const path='os/opening/'+theme+'.mjs';
@@ -748,7 +759,8 @@ for(const path of ['os/vn-entry.js','os/vn-art.js','os/vn.js','os/vn.css','os/vn
 }
 const stagePins=/^const VN_FILES = \[[^\n]*\];$/gm;
 assert.equal(patched.match(stagePins)?.length,1);
-const next=patched.replace(walletPins,'const WALLET_FILES = '+JSON.stringify(walletFiles)+';').replace(forumPins,'const ANGEL_THREAD_FILES = '+JSON.stringify(forumFiles)+';').replace(lessonPins,'const FIRST_CHAT_FILES = '+JSON.stringify(lessonFiles)+';').replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+const next=patched.replace(keyboardPins,'const IME_FILES = '+JSON.stringify(keyboards)+';')
+  .replace(walletPins,'const WALLET_FILES = '+JSON.stringify(walletFiles)+';').replace(forumPins,'const ANGEL_THREAD_FILES = '+JSON.stringify(forumFiles)+';').replace(lessonPins,'const FIRST_CHAT_FILES = '+JSON.stringify(lessonFiles)+';').replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');

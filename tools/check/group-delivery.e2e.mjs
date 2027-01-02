@@ -89,12 +89,28 @@ await withAngel(async page=>{
       result.other=state();
       await open(id);
       result.returned=[...state(),persisted(e.operationId)];
-      const h=await send('離線接回');
       const db=top.YWVecMemApp.db;
-      db.run('INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?)',
-        'm_restored_group',id,'user','text',h.text,JSON.stringify({operationId:h.operationId}),Date.now());
+      // Keep both sides of the 14:00 fixture clock deterministic in any zone.
+      const t=top.sim.now;
+      const restore=(key,body,stamp,sender='user')=>db.run(
+        'INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?)',
+        'm_restored_'+key,id,sender,'text',body.text,JSON.stringify({operationId:body.operationId}),stamp);
+      const h=await send('離線接回');
+      restore('group',h,t+5000);
       await GR.loadMsgs('reconcile');
       result.recovered=[...state(),persisted(h.operationId)];
+      const skew=await send('較早的回執');
+      restore('wrong',skew,t-2000,'pine');
+      await GR.loadMsgs('reconcile');
+      result.wrongSender=[...state(),persisted(skew.operationId)];
+      restore('early',skew,t-1000);
+      await GR.loadMsgs('reconcile');
+      result.early=[...state(),persisted(skew.operationId),S.msgs[0].id];
+      const retyped=await send('保留這則新草稿');
+      edit('更正內容'); edit(retyped.text);
+      restore('edited',retyped,t-1500);
+      await GR.loadMsgs('reconcile');
+      result.amended=[...state(),persisted(retyped.operationId)];
       const source=S.msgs.find(m=>m.meta?.operationId===b.operationId);
       S.reply={id:source.id,who:'我',text:source.content};
       const q=await send('我會帶筆記');
@@ -113,6 +129,17 @@ await withAngel(async page=>{
       edit('繼續打字');
       await late(newer);
       result.keep=state();
+      // More than a page away: no speculative lookup, acknowledge on demand.
+      const old=await send('上一頁的訊息');
+      for (let i=0;i<105;i++) restore('page_'+i,{text:String(i)},t-9000+i,'pine');
+      restore('old',old,t-10000);
+      await GR.loadMsgs('reconcile');
+      result.outside=[...state(),persisted(old.operationId)];
+      await GR.loadMsgs(true);
+      result.firstPage=[...state(),persisted(old.operationId)];
+      await GR.loadMsgs(true);
+      result.earlier=[...state(),persisted(old.operationId),
+        document.querySelectorAll('#gmsgs .g-msg[data-mid="err'+old.operationId+'"]').length];
       await open(other);
       result.untouched=state();
       return result;
@@ -125,7 +152,11 @@ await withAngel(async page=>{
     retyped:['同一句','同一句',0,0,0],distinct:[true,1,1,...fine],
     again:[true,'重送兩次','重送兩次',1,0,1],resent:[true,1,...fine],
     other:['第二組草稿','第二組草稿',0,0,0],returned:[...fine,1],
-    recovered:[...fine,1],quote:[true,true,'我會帶筆記','我會帶筆記',1,0,1],
+    recovered:[...fine,1],wrongSender:['較早的回執','較早的回執',1,0,1,0],
+    early:[...fine,1,'m_restored_early'],amended:['保留這則新草稿','保留這則新草稿',0,0,0,1],
+    outside:['上一頁的訊息','上一頁的訊息',1,0,1,0],
+    firstPage:['上一頁的訊息','上一頁的訊息',1,0,1,0],
+    earlier:[...fine,1,0],quote:[true,true,'我會帶筆記','我會帶筆記',1,0,1],
     quoteResume:true,quoteRetry:[true,true,1,false,...fine],
     empty:['空回應','空回應',1,0,1],emptyRetry:[true,1,...fine],keep:['繼續打字','繼續打字',0,0,0],
     untouched:['第二組草稿','第二組草稿',0,0,0]

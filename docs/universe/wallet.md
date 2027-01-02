@@ -7,6 +7,31 @@
 - 夢境選單不需要錢包。使用官方服務且費率出現在前景時才讀取，更新文字時保留輸入框、選取範圍和焦點。
 - 讀取逾時可重新核對。餘額為零、資料未取得與結算待確認有不同顯示。舊查詢、舊帳號和已關閉的對話框都不能改寫新畫面。
 
+## 桌面餘額與小錢包
+
+Rainbow Float、「我的」與夢境的費率提示使用 `GET /llm/wallet?summary=1`。帳號由登入憑證決定。只回傳可用虹幣與充值、贈送、當日贈幣的分類。需要今日消耗時帶 `today=1`，依台北時間計算。未取得的用量顯示為未知。回應禁止快取。
+
+- 使用精簡查詢的版本不為隱私中的浮標發起背景讀取。只顯示圖標且沒有今日消耗和低額提醒時也不需要查詢。明細及七日統計仍從小錢包開啟，取得資料以前會顯示載入狀態。
+- 同一批使用者操作中，若商城已要求 200 筆明細，可用同一份結果提供精簡餘額。接收餘額的畫面不取得明細、會員方案、訂單或付款資料。若先要求餘額再點開明細，不用等舊的餘額請求回來，較舊的結果也不能覆寫明細或新回執。
+- 舊版後端忽略查詢參數時，前端沿用原有回應並在必要時讀取用量。若伺服器已明確回傳空值或發生錯誤，不再重複要求完整用量。
+
+### 上線與回退
+
+`supabase/migrations/20270327_warmth_wallet_summary.sql` 只增加 `warmth_wallet_summary(uuid,boolean)` 和執行權限，不改表、不回填帳號。函式和授權在同一筆交易提交，只有服務端可執行。先依原有的錢包順序處理過期語音預留、昨日贈幣及餘額，再按需讀取既有的消耗加總。沿用原費率、上限和退款規則。
+
+後端與資料庫可以分批升級。只有 RPC 不存在（404）時，後端才會切回既有的帳單快照並在一分鐘後再試新 RPC。暫時不可用、權限錯誤或餘額損壞會回報失敗。回退可先換回舊版函式和前端，保留資料庫函式不影響舊介面。完整對帳仍請查看錢包。
+
+### 開發環境量測
+
+在本機隔離的 PostgreSQL 17.9 使用 100,001 筆合成交易。測試帳號有 10,000 筆歷史資料及一筆今日聊天支出，另一帳號有 90,000 筆資料。各暖機 10 輪，交替執行 80 輪。舊流程只計讀取 40 筆快照及選用的用量加總，未計 `/usage` 的其他查詢。單位是毫秒，未含網際網路延遲。
+
+| 情境 | 中位數 | 第 95 百分位 |
+| --- | ---: | ---: |
+| 只查餘額 | 11.09 → 0.66 | 23.89 → 1.30 |
+| 餘額與今日消耗 | 11.85 → 1.03 | 23.82 → 1.96 |
+
+在另一個含 100 筆合成交易的 PGlite 測試，原有 40 筆帳單回應是 7,411 位元組。精簡回應為 62 位元組，加上當日用量為 74 位元組。這是未壓縮的 JSON 本文。沒有使用正式帳號或真實金額。
+
 ## 收據與授權
 
 | 通知 | 用途 |
@@ -53,6 +78,10 @@ node tools/relay-test/quota-lifecycle.test.mjs
 node tools/relay-test/wallet-reload.e2e.mjs
 node tools/relay-test/wallet-owner.e2e.mjs
 node tools/relay-test/voice-wallet.e2e.mjs
+CHECK_WEBKIT=1 node tools/relay-test/voice-wallet.e2e.mjs
+node tools/relay-test/wallet-summary.test.mjs
+node tools/relay-test/wallet-summary-pg.test.mjs
+node tools/relay-test/wallet-summary.perf.mjs
 ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs
 ```
 

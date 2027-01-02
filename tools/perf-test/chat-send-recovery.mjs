@@ -84,6 +84,63 @@ export async function verifySendRecovery(page,frame) {
     const found=rows().filter(r=>r.text===text);
     return [found.length,found[0]?.id===m.id,found[0]?.sid,rows().filter(r=>r.failed).length,pending()];
   });
+  const past=await frame.evaluate(async()=>{
+    const i=WOS.instance(), key=i.state.who, api=WOS.api;
+    const {db}=top.YWVecMemApp, text='這是同一句話';
+    const rows=()=>i.state.threads[key], pending=()=>WOS.draftRecovery().items.filter(m=>m.kind==='outgoing').length;
+    const inspect=m=>{
+      const list=rows().filter(r=>r.operationId===m.operationId);
+      return [list.length,list[0]?.id===m.id,!!list[0]?.srv,
+        rows().filter(r=>r.deliveryFor===m.operationId).length,pending()];
+    };
+    async function fail(){
+      const known=new Set(rows().map(m=>m.id));
+      i.send(text);
+      await new Promise(r=>setTimeout(r,0));
+      const m=rows().find(m=>m.text===text && !known.has(m.id));
+      if(!m?.failed || !m.operationId)throw Error('No failed operation');
+      return m;
+    }
+    function restore(m,id,sender='user'){
+      const t=rows().find(r=>r.srv && r.sid).ts-3;
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES (?,'room_1',?,'text',?,?,?)",
+        id,sender,text,JSON.stringify({operationId:m.operationId,cid:m.operationId}),t);
+    }
+    const result={};
+    WOS.api=(url,opts)=>opts?.body?.text===text ? Promise.reject(Error('暫時離線')) : api(url,opts);
+    try {
+      const a=await fail(), b=await fail();
+      restore(b,'m_wrong_recovery','reader_1');
+      restore(a,'m_scroll_recovery');
+      await i.__loadOlder(key);
+      result.scroll=inspect(a);
+      result.other=inspect(b);
+      // A deep refresh over-reads part of an earlier page.
+      restore(b,'m_extra_recovery');
+      await i.__loadThread(key);
+      result.refresh=inspect(b);
+      const c=await fail();
+      restore(c,'m_quote_recovery');
+      result.found=await i.__loadUntil(key,'m_quote_recovery',4);
+      result.jump=inspect(c);
+      result.ids=rows().length===new Set(rows().map(m=>m.id)).size;
+      // An inactive conversation is only represented by its latest row.
+      const room='room_20', who=i.__live.keyOfConv[room];
+      const operationId=WOS.beginMessage(text);
+      const [temp]=i.push(who,[{from:'me',operationId,text}]);
+      await i.__postLocal(who,room,temp,{text,operationId,cid:operationId},WOS.draftOwner(),false);
+      if(pending()!==1 || !i.state.threads[who].some(r=>r.failed)) throw Error('Missing inactive failed send');
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES ('m_inactive_receipt',?,'user','text',?,?,?)",
+        room,text,JSON.stringify({operationId,cid:operationId}),Date.now());
+      await i.__live.reload();
+      const preview=i.state.threads[who];
+      result.preview=[preview.length,preview[0]?.id===temp.id,preview[0]?.sid,pending()];
+      return result;
+    } finally {WOS.api=api;}
+  });
+  console.log('Earlier receipts',JSON.stringify(past));
+  assert.deepEqual(past,{scroll:[1,true,true,0,1],other:[1,true,false,1,1],refresh:[1,true,true,0,0],
+    found:true,jump:[1,true,true,0,0],ids:true,preview:[1,true,'m_inactive_receipt',0]});
   const files=await frame.evaluate(async()=>{
     const i=WOS.instance(),who=i.state.who, posts=[], op=crypto.randomUUID();
     const prefix='新年讀書會'.repeat(69);
@@ -234,5 +291,5 @@ export async function verifySendRecovery(page,frame) {
   assert.deepEqual(batch,{rejected:[507,1,[false,false],0,true],sent:[200,1,[true,true,true,true],1,4]});
   assert.deepEqual(destinations,[[409,1,0],[409,1,0],400,400,400]);
   assert.deepEqual(stale,{reports:[499,409,409].flatMap(n=>Array.from({length:3},()=>[n,1])),writes:0});
-  return {result,stored,history,files,batch,destinations,stale};
+  return {result,stored,history,past,files,batch,destinations,stale};
 }
