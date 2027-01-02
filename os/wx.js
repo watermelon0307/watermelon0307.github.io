@@ -723,7 +723,7 @@
     function quickHtml() {
       return '<div class="wx-quick wx-glass"><span>快捷</span>' +
         '<button type="button" data-wx="go" data-p="Moments" aria-label="朋友圈">' + svg(I.moments) + '</button>' +
-        '<button type="button" data-wx="readall" aria-label="全部標成已讀">' + svg(I.check) + '</button>' +
+        '<button type="button" data-wx="readall" aria-label="將列表中的角色私聊標為已讀">' + svg(I.check) + '</button>' +
         '<button type="button" data-wx="stickers" aria-label="表情">' + svg(I.smile) + '</button>' +
         '<button type="button" data-wx="quick" aria-label="快捷面板">' + svg(I.bolt) + '</button></div>';
     }
@@ -1401,14 +1401,75 @@
       try { if (me.status) localStorage.setItem('warmth.wx.status', me.status); else localStorage.removeItem('warmth.wx.status'); } catch (e) {}
       statusEdit = false; paint(true);
     }
+    // Only clear acknowledged entries. A callback can outlive its screen,
+    // a newly delivered message or a second local "mark unread" action.
+    const reading=new Set();
+    function readHint(key,fallback) {
+      const label=window.WCS?.t?.(key);
+      W.toast(label && label!==key ? label : fallback);
+    }
+    function readMarker(key,conv) {
+      const rows=inst.state.threads?.[key] || [];
+      for(let i=rows.length-1;i>=0;i--)if(rows[i].sid)return rows[i].sid;
+      return conv.latest?.id || null;
+    }
+    async function markRoomsRead(list,quiet=false) {
+      const live=inst.__live, Q=window.YWQuick;
+      const active=()=>live && live===inst.__live && W.isCurrentProfile?.()!==false;
+      if(!active())return;
+      const manual=Q?.local()?.un, targets=[];
+      for(const c of list){
+        if(!c.unread || c.remote || c.isGroup || reading.has(c.id))continue;
+        const conv=live.convOf[c.key];
+        if(!conv || conv.id!==c.id || live.charOf[c.key]?.id!==c.chId)continue;
+        const row={id:c.id,actor:c.chId,last:readMarker(c.key,conv),unread:Number(inst.state.unread[c.key])||0};
+        targets.push({row,key:c.key,conv,mark:manual?.[c.id]});
+        reading.add(c.id);
+      }
+      if(!targets.length)return;
+      const busy=()=>layer.querySelectorAll('[data-wx="readall"]').forEach(b=>b.setAttribute('aria-busy',String(!!reading.size)));
+      let changed=false,storageError=false,refreshCounts=false;
+      try{
+        busy();
+        for(let n=0;n<targets.length;n+=512){
+          if(!active())return;
+          const page=targets.slice(n,n+512);
+          const result=await W.api('/api/conversations/read-batch',{body:{rooms:page.map(t=>t.row)}});
+          if(!active())return;
+          if(!Array.isArray(result?.applied))throw new Error('Missing read receipt');
+          const applied=new Set(result.applied), counts={...inst.state.unread};
+          const local=Q?.local(true), marks={...local?.un};
+          let dirty=false;
+          for(const {row,key,conv,mark} of page){
+            if(!applied.has(row.id) || live.convOf[key]!==conv || readMarker(key,conv)!==row.last ||
+                (Number(counts[key])||0)!==row.unread){
+              refreshCounts=changed=true;
+              continue;
+            }
+            counts[key]=0;
+            if(mark && !local)storageError=true;
+            if(marks[row.id]!==mark){ changed=true;continue; }
+            if(mark){delete marks[row.id];dirty=true;}
+          }
+          if(dirty && !Q.setLocal({un:marks}))storageError=true;
+          inst.setState({unread:counts});
+          paint(true);
+        }
+        if(refreshCounts && active())live.reload({passive:true}).catch(()=>{});
+        if(storageError)readHint('readLocal','無法儲存本機標記，請檢查可用空間');
+        else if(changed)readHint('readChanged','部分對話有變動，已保留未讀標記');
+        else if(!quiet)readHint('readDone','已標為已讀');
+      }catch{
+        if(active())readHint('readRetry','有對話未能標為已讀，請稍後重試');
+      }finally{
+        for(const {row} of targets)reading.delete(row.id);
+        busy();
+      }
+    }
     function readAll() {
-      var L = inst.__live, list = convs().filter(function (c) { return c.unread; });
-      if (!list.length) { W.toast('沒有未讀的訊息'); return; }
-      list.forEach(function (c) { W.api('/api/conversations/' + encodeURIComponent(c.id) + '/read', { body: {} }).catch(function () {}); });
-      var u = Object.assign({}, inst.state.unread); list.forEach(function (c) { u[c.key] = 0; });
-      inst.setState({ unread: u });
-      W.toast('已全部標成已讀');
-      if (L) setTimeout(function () { paint(true); }, 60);
+      const list=convs().filter(c=>c.unread);
+      if(!list.length)return readHint('readEmpty','沒有未讀的角色私聊');
+      return markRoomsRead(list);
     }
 
     // A–Z 索引列
@@ -1546,7 +1607,7 @@
     });
     if (LQ && LQ.on() && window.WXL.get().chat) { var Lk0 = (inst.state || {}).look || {}; if (Lk0.pk !== 'wxt_lq') chatApply('lq', false); }
     // 管理對話（wx-manage.js）：長按或左滑一段聊天 → 置頂、標為已讀、不顯示、刪除聊天
-    if (window.WXM) window.WXM.attach({ findConversation, inst: inst, W: W, layer: layer, panes: panes, convs: convs, paint: paint, esc: esc, avatar: avatar, LQ: function () { return LQ; } });
+    if (window.WXM) window.WXM.attach({ findConversation, markRoomsRead, inst: inst, W: W, layer: layer, panes: panes, convs: convs, paint: paint, esc: esc, avatar: avatar, LQ: function () { return LQ; } });
     var WCS = window.WCS || null;
     if (WCS) {
       CS = WCS.attach({

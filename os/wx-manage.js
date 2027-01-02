@@ -133,13 +133,12 @@
         W.toast('沒有改成功：' + (e && e.message ? e.message : '連線失敗'));
       });
     }
-    function markRead(c, quiet) {
-      if (window.YWQL) window.YWQL.unread(c.id, false);
-      var u = Object.assign({}, inst.state.unread); u[c.key] = 0;
-      inst.setState({ unread: u });
-      setTimeout(repaint, 30);
-      return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/read', { body: {} }).then(function () { if (!quiet) W.toast('已標為已讀'); }).catch(function () { /* 下次打開聊天還會再標 */ });
+    function markRoomsRead(cs,quiet) {
+      if(x.markRoomsRead)return x.markRoomsRead(cs,quiet);
+      W.toast('請重新開啟聊天列表再試');
+      return Promise.resolve();
     }
+    function markRead(c,quiet) { return markRoomsRead([c],quiet); }
     function doHide(c) {
       hide(c.id);
       if (c.unread) markRead(c, true);   // 藏起來的就不再算未讀，不然主畫面的數字對不上
@@ -534,7 +533,7 @@
     decorate();
     window.addEventListener('storage', function (e) { if (e.key === HK) repaint(); });
 
-    window.WXM.kit = { holdPaint, cancelSwipe, syncRows: syncRows, setPin: setPin, markRead: markRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
+    window.WXM.kit = { holdPaint, cancelSwipe, syncRows: syncRows, setPin: setPin, markRead: markRead, markRoomsRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
     if (window.YWQL) window.YWQL.attach(); else document.addEventListener('yq:ready', function () { setTimeout(function () { if (window.YWQL) window.YWQL.attach(); }, 0); });
     return { menu: function (k) { var c = find(k); if (c) menu(c); }, confirmDel: function (k) { var c = find(k); if (c) confirmDel(c); }, closeSwipe: closeSwipe };
   }

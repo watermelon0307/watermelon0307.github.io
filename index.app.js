@@ -10019,6 +10019,7 @@ function ywRosterRelations(ctx){
   return ywRosterLinks.get(ctx.data.officials)||[];
 }
 const ywCoreRosters=new WeakSet();
+const ywInboxRosters=new WeakMap();
 async function ywOpeningStarter(claim){
   const seed=ywRoleStarter;
   if(window.__ywTakeBoot?.includesRoster===false && globalThis.crypto?.subtle && seed.stamp===ywRoleArchiveHash){
@@ -12353,15 +12354,39 @@ function ywFirstTalk(e, actor) {
 function ywHushRoom(conv) {
   return conv?.type === "direct" && (conv.settings?.quiet === true || conv.settings?.noRecall === true);
 }
-const ywInboxSql = `SELECT c.*,
-  ${ywUnreadSql} AS yw_unread,
-  m.id AS yw_id,m.created_at AS yw_at,m.turn_id AS yw_turn,m.variant AS yw_variant,
-  m.kind AS yw_kind,m.sender AS yw_sender,m.content AS yw_content,m.meta AS yw_meta
-  FROM conversations c LEFT JOIN messages m ON m.rowid=(
+const ywInboxLast=`(
     SELECT l.rowid FROM messages l WHERE l.conversation_id=c.id AND l.deleted_at IS NULL
       AND l.kind NOT IN ('tool','thinking')
       AND (l.turn_id IS NULL OR l.variant=(SELECT active_variant FROM turns WHERE id=l.turn_id))
       ORDER BY l.created_at DESC,l.rowid DESC LIMIT 1)`;
+const ywInboxSql = `SELECT c.*,
+  ${ywUnreadSql} AS yw_unread,
+  m.id AS yw_id,m.created_at AS yw_at,m.turn_id AS yw_turn,m.variant AS yw_variant,
+  m.kind AS yw_kind,m.sender AS yw_sender,m.content AS yw_content,m.meta AS yw_meta
+  FROM conversations c LEFT JOIN messages m ON m.rowid=${ywInboxLast}`;
+// Resolve title fallbacks and recalled-message senders together. Most
+// named rooms do not need a lookup. Keep the directory local to this
+// synchronous projection, so renames, removals and profile changes win.
+function ywInboxNames(db,rows) {
+  let names;
+  return {get(id){
+    if (!names) {
+      const ids=new Set();
+      for (const row of rows) {
+        if (!row.title && row.type!=="group") {
+          const contact=st(row.members,null)?.[0];
+          if (typeof contact==="string") ids.add(contact);
+        }
+        if (row.yw_sender && row.yw_sender!=="user") ids.add(row.yw_sender);
+      }
+      const matches=ids.size ? db.all(
+        "SELECT id,name FROM characters WHERE id IN (SELECT value FROM json_each(?))",
+        JSON.stringify([...ids])) : [];
+      names=new Map(matches.map(row=>[row.id,row.name]));
+    }
+    return names.get(id);
+  }};
+}
 function ywRoomFields(e, A, names) {
   const members=st(A.members, []);
   const name = () => names ? names.get(members[0]) : e.get("SELECT name FROM characters WHERE id=?",members[0])?.name;
@@ -12379,13 +12404,17 @@ function oJ(e, A, names, includeLast=false) {
     variant:A.yw_variant,kind:A.yw_kind,sender:A.yw_sender,content:A.yw_content,meta:A.yw_meta}) : null;
   const row = ywRoomFields(e,A,names);
   row.unread=Number(A.yw_unread);
-  row.preview=last ? YhA(e,last) : "";
+  row.preview=last ? YhA(e,last,names) : "";
   if (includeLast && row.type==="direct") row.latest=last;
   return row;
 }
-function YhA(e, A) {
+function YhA(e, A, names) {
   const t = A.sender === "user" ? "我：" : "", meta = A.meta;
-  if (meta.recalled) return `${A.sender === "user" ? "你" : zA(e, A.sender)?.name ?? "對方"}撤回了一則訊息`;
+  if (meta.recalled) {
+    const sender=A.sender==="user" ? "你" : names ? names.get(A.sender) :
+      e.get("SELECT name FROM characters WHERE id=?",A.sender)?.name;
+    return (sender ?? "對方")+"撤回了一則訊息";
+  }
   if (meta.fwd?.items) return `${t}[聊天記錄] ${meta.fwd.a} 與 ${meta.fwd.b}`.slice(0,60);
   if (A.kind === "voice") return t + "[語音]";
   if (A.kind === "call") return t + "[通話] " + A.content;
@@ -12762,14 +12791,61 @@ function ywGroupInbox(ctx,c,cards) {
   if(!ywRoleRequest(ctx,c.req.raw)() || window.YWPhoneAgent?.locked) return c.json({error:"請重新確認帳號"},409);
   const rows=ctx.db.all(ywInboxSql+" WHERE c.type='group' ORDER BY "+
     ywSideOf("c.settings")+",c.pinned DESC,c.last_message_at DESC");
+  const names=ywInboxNames(ctx.db,rows);
   return c.json(rows.map(row=>{
-    const item=oJ(ctx.db,row);
+    const item=oJ(ctx.db,row,names);
     if(!cards) return item;
     const {id,type,title,pinned,unread,lastMessageAt,preview,settings}=item;
     const {avatar,mute,dnd,intro}=settings||{};
     return {id,type,title,pinned,unread,lastMessageAt,preview:String(preview||intro||"").slice(0,80),
       settings:{avatar:typeof avatar==="string"?avatar:"",mute:!!(mute||dnd)}};
   }));
+}
+// Mark exactly the visible local rooms captured by the inbox. A new
+// message, a changed role or a different active variant must stay unread.
+async function ywReadBatch(ctx,c) {
+  c.header("Cache-Control","private, no-store");
+  const current=ywRoleRequest(ctx,c.req.raw);
+  const valid=()=>current() && !globalThis.YWPhoneAgent?.locked && globalThis.YWIdn?.isCurrent?.()!==false;
+  const changed=()=>c.json({error:"已切換帳號或存檔，請重新開啟聊天列表。"},409);
+  if(!valid())return changed();
+  const input=await c.req.json().catch(()=>null);
+  if(!valid())return changed();
+  const invalid=()=>c.json({error:"請重新選擇要標為已讀的對話。"},400);
+  const key=value=>typeof value==="string" && value.length>0 && value.length<=512 && !value.includes("\0");
+  if(!Array.isArray(input?.rooms) || !input.rooms.length || input.rooms.length>512)return invalid();
+  const wanted=new Map();
+  for(const row of input.rooms){
+    if(!key(row?.id) || !key(row.actor) || (row.last!==null && !key(row.last)) ||
+        !Number.isSafeInteger(row.unread) || row.unread<0 || wanted.has(row.id))
+      return invalid();
+    wanted.set(row.id,row);
+  }
+  const {db}=ctx, applied=[], writes=[];
+  db.tx(()=>{
+    const rows=db.all(`SELECT c.id,a.id AS actor,${ywUnreadSql} AS unread,c.last_read_at,m.id AS last,m.created_at AS at
+      FROM conversations c JOIN characters a ON a.id=(
+        CASE WHEN json_valid(c.members) THEN CASE
+          WHEN json_type(c.members)='array' AND json_array_length(c.members)=1 AND json_type(c.members,'$[0]')='text'
+          THEN json_extract(c.members,'$[0]') END END)
+      LEFT JOIN messages m ON m.rowid=${ywInboxLast}
+      WHERE c.type='direct' AND c.id IN (SELECT value FROM json_each(?))
+        AND CASE WHEN json_valid(a.data) THEN
+          COALESCE(json_extract(a.data,'$.rel.hidden'),0) IN (0,'') AND COALESCE(json_extract(a.data,'$.rel.unfriend'),0) IN (0,'')
+          ELSE 0 END`,JSON.stringify([...wanted.keys()]));
+    for(const row of rows){
+      const expected=wanted.get(row.id);
+      if(!expected || expected.actor!==row.actor || expected.last!==row.last || expected.unread<row.unread)continue;
+      applied.push(row.id);
+      if(row.at!=null && row.at>row.last_read_at)writes.push(row.id);
+    }
+    if(writes.length)db.run(`UPDATE conversations SET last_read_at=MAX(?,
+      (SELECT MAX(created_at) FROM messages WHERE conversation_id=conversations.id))
+      WHERE id IN (SELECT value FROM json_each(?))`,ctx.now().getTime(),JSON.stringify(writes));
+  });
+  // Listeners may read SQLite or cancel follow-ups. Never notify on rollback.
+  for(const id of writes)ctx.bus.publish({type:"inbox_read",conversationId:id});
+  return c.json({applied});
 }
 // A notification only needs to know whether any unread message remains.
 // Probe the same index and variants as the inbox, for the requested rooms
@@ -12814,18 +12890,38 @@ function ywMessageLabels(db) {
     FROM conversations WHERE type!='story' OR last_message_at>0`);
   return {names,rooms};
 }
-function p3(e, includeLast=false, labelsOnly=false) {
+// A deep thread may contain hundreds of already decoded bubbles. Give the
+// inbox one transient version for their source rows, never their contents.
+// Any message/variant change, rollback, new file or session forces a read.
+const ywThreadSources=new WeakMap();
+let ywThreadSequence=0;
+function ywThreadRevision(ctx){
+  const {db}=ctx, raw=db.raw;
+  if(!raw?.db || raw.opening || raw.inTx || db.txDepth ||
+      !Number.isSafeInteger(raw.messageRevision))return null;
+  const owner=ywSessionOwner();
+  let stamp=ywThreadSources.get(raw.db);
+  if(!stamp || stamp.owner!==owner || stamp.all!==db.all){
+    stamp={owner,all:db.all,id:++ywThreadSequence};
+    ywThreadSources.set(raw.db,stamp);
+  }
+  return [stamp.id,ywFileEpoch,Go(ctx),raw.messageRevision].join(".");
+}
+function p3(e, includeLast=false, labelsOnly=false, historyRevision=null) {
   // The world-book picker needs the same order and fallback titles as the
   // inbox. Skip the per-room unread count, latest message and preview joins.
   const select=labelsOnly ? "SELECT c.id,c.title,c.type,c.members FROM conversations c" : ywInboxSql;
   const rows=e.all(select+" WHERE c.type != 'story' OR c.last_message_at > 0 ORDER BY "+ywSideOf("c.settings")+",c.pinned DESC,c.last_message_at DESC");
-  const names=rows.some(row=>!row.title && row.type!=="group") ?
-    new Map(e.all("SELECT id,name FROM characters").map(ch=>[ch.id,ch.name])) : null;
+  const names=ywInboxNames(e,rows);
   if (labelsOnly) return rows.map(row=>{
     const {id,title}=ywRoomFields(e,row,names);
     return {id,title};
   });
-  return rows.map(row=>oJ(e,row,names,includeLast));
+  return rows.map(row=>{
+    const item=oJ(e,row,names,includeLast);
+    if(historyRevision && item.type==="direct")item.historyRevision=historyRevision;
+    return item;
+  });
 }
 // 角色語音條和自動播放、語音輸入、通話分開。舊存檔沒有開關時沿用原行為。
 // 串流期間可以切換設定，因此不能沿用生成開始時的對話快照。
@@ -40448,18 +40544,36 @@ function zUA(e) {
     if (view==="inbox") {
       c.header("Cache-Control","private, no-store");
       if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟聊天列表"},409);
-      const raw=A.db.raw,revision=[ywFileEpoch,raw.roleRevision,raw.inboxRosterRevision].join(".");
-      if (c.req.query("since")===revision) return c.json({revision,unchanged:true});
+      const db=A.db, raw=db.raw, seen=raw.inboxRosterRevision;
+      const stable=raw.db && !raw.opening && !raw.inTx && !db.txDepth &&
+        Number.isSafeInteger(raw.roleRevision) && Number.isSafeInteger(seen);
+      const owner=ywSessionOwner(), scope=[ywFileEpoch,Go(A),raw.roleRevision].join(".");
+      const saved=stable && ywInboxRosters.get(raw.db);
       // Main's room tools need the same role settings as the full endpoint,
       // including NPCs with an existing direct chat. Never preload unrelated
       // characters, story-only roles or members of group-only conversations.
-      const rows=A.db.all(`SELECT * FROM characters WHERE id IN (
+      const cohort=`FROM characters WHERE id IN (
         SELECT CASE WHEN json_valid(members) THEN
           CASE WHEN json_type(members)='array' AND json_array_length(members)=1
             THEN json_extract(members,'$[0]') END END
         FROM conversations WHERE type='direct'
-      ) ORDER BY pinned DESC,kind='official',created_at`).map(Q7)
-        .filter(ch=>!ch.data.rel?.hidden && !ch.data.rel?.unfriend);
+      )`;
+      // Reads, pinning and branch changes also write conversations. Check the
+      // exact set of direct IDs before copying potentially large role cards.
+      // Never retain the cards or reuse a response across a save/owner change.
+      if(saved && saved.scope===scope && saved.owner===owner && saved.all===db.all &&
+          saved.revision===c.req.query("since")){
+        if(saved.seen===seen)return c.json({revision:saved.revision,unchanged:true});
+        const ids=db.all("SELECT id "+cohort);
+        if(ids.length===saved.ids.size && ids.every(row=>saved.ids.has(row.id))){
+          saved.seen=seen;
+          return c.json({revision:saved.revision,unchanged:true});
+        }
+      }
+      const cards=db.all(`SELECT * ${cohort} ORDER BY pinned DESC,kind='official',created_at`);
+      const rows=cards.map(Q7).filter(ch=>!ch.data.rel?.hidden && !ch.data.rel?.unfriend);
+      const revision=stable ? scope+"."+seen : null;
+      if(stable)ywInboxRosters.set(raw.db,{scope,owner,seen,revision,all:db.all,ids:new Set(cards.map(row=>row.id))});
       return c.json({revision,rows});
     }
     if (view==="friend-index") {
@@ -40894,9 +41008,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json(p3(A.db,false,true));
     }
     if(view==="group-cards" || view==="groups") return ywGroupInbox(A,c,view==="group-cards");
-    return c.json(p3(A.db,c.req.query("latest")==="1"));
+    c.header("Cache-Control","private, no-store");
+    const latest=c.req.query("latest")==="1";
+    return c.json(p3(A.db,latest,false,latest ? ywThreadRevision(A) : null));
   }),
   i.post("/api/conversations",c=>ywCreateGroup(A,c)),
+  i.post("/api/conversations/read-batch",c=>ywReadBatch(A,c)),
   i.post("/api/core/groups/create",c=>ywCreateGroup(A,c,true)),
   i.get("/api/conversations/:id", (c) => {
     if(c.req.query("view")==="call-lobby")return ywGroupCallLobby(A,c);

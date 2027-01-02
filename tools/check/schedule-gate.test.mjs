@@ -133,7 +133,8 @@ console.log('✓ day requests share a single reservation, retain cancellation, c
   }
   const names=['ywScheduleWall','ywScheduleParts','ywScheduleMinute','ywScheduleDay',
     'Fs','Ye','Bg','p7','fg','gJ','ES','lJ','WhA','FF','ywDayRaw','ywDayRows','ywDayPublic','ywDayError','ywDayRevision','ywDayGuard',
-    'ywSchedView','ywNowSched','ywNowSchedSafe','ywNowSim','hAA','bn','CyA'];
+    'ywSchedView','ywNowSched','ywNowSchedSafe','ywNowSim','hAA','bn','CyA',
+    'ywThoughtCandidates','ywRecallRows','ywReadLocalMemories','pc'];
   const NOW=new Date(2026,11,17,10,30), TODAY='2026-12-17', T=NOW.getTime();
   const daily=new Map(), inner=new Map();
   let allowed=true, engine=true, woCalls=0;
@@ -143,6 +144,9 @@ console.log('✓ day requests share a single reservation, retain cancellation, c
     st:(s,d)=>{try{return JSON.parse(s);}catch{return d;}},
     zA:(_,id)=>id==='gone' ? null : {id,name:'測試',kind:'custom',data:{}},
     ba:()=>allowed,uS:()=>undefined,
+    // Read the same source filters as /inner, even for a stored thought
+    // whose underlying memory is no longer available in this profile.
+    ywMP:()=>({longTerm:false}),
     hc:(ch)=>ch.kind!=='npc',
     Hm:(_,id)=>inner.get(id) ?? null,
     _m:(s)=>s ? JSON.parse(s) : null,
@@ -150,7 +154,7 @@ console.log('✓ day requests share a single reservation, retain cancellation, c
     vS:(raw,now)=>({life:raw.life && typeof raw.life.doing==='string' && Number.isFinite(raw.life.steppedAt) ? raw.life : {doing:'rest',steppedAt:now}}),
     Wo:async()=>{woCalls++;return [];},
     RS:async()=>null,
-    jn:()=>engine ? {w:{doc:{life:{doing:'walk',energy:5,needs:{}},dreams:[],interests:[],goals:[],artifacts:[],lifeLog:[],thoughts:{fleeting:[],lingering:[]},preoccupations:[],awareness:{current:null},self:[]},
+    jn:()=>engine ? {w:{doc:{life:{doing:'walk',energy:5,needs:{}},dreams:[],interests:[],goals:[],artifacts:[],lifeLog:[],thoughts:{fleeting:[{source:'activity',text:'散步'}],lingering:[{source:'memory',sourceId:'private',text:'已關閉'},{source:'hook',sourceId:'gone',text:'已移除'}]},preoccupations:[],awareness:{current:null},self:[]},
       now:T,t:{life:{actions:{walk:{label:'散步',emoji:''}},energyMax:10,needMax:1},interests:{},dream:{}},ch:{id:'a',data:{}},sleep:()=>({presence:'free'})}} : null,
     Dg:()=>TODAY, LS:()=>[], Ym:[], Tm:()=>false, n$:()=>false, _F:'夢', TwA:'',
   });
@@ -180,6 +184,7 @@ console.log('✓ day requests share a single reservation, retain cancellation, c
   assert.deepEqual({...ywNowSched(app,ch('a'))},want);
   assert.deepEqual({...(await CyA(app,'a')).schedule},want);
   assert.equal((await CyA(app,'a')).now.label,'散步');
+  assert.deepEqual({...(await CyA(app,'a')).thoughts},{count:1,onMind:false});
   engine=false;
   assert.deepEqual({...(await CyA(app,'a')).schedule},want,'內心生活沒開也照樣給行程');
   assert.equal((await CyA(app,'a')).now,null);

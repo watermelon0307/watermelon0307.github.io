@@ -50,7 +50,7 @@
       else if (k === 'grp') { ctl.close(); toGroup(cs.filter(mine)); }
       else {
         ctl.close();
-        if (k === 'arch') cs.forEach(K.doHide); else if (k === 'read') { cs.forEach(function (c) { K.markRead(c, true); }); W.toast('都標成已讀了'); }
+        if (k === 'arch') cs.forEach(K.doHide); else if (k === 'read') { if (K.markRoomsRead) K.markRoomsRead(cs); else W.toast('請重新開啟聊天列表再試'); }
         else if (k === 'mute') cs.filter(mine).reduce(function (p, c) { return p.then(function () { return muted(c) ? 0 : QC.setMute(c.key, -1); }); }, Promise.resolve()).then(again);
         else cs.filter(function (c) { return !!c.pinned !== (k === 'pin'); }).reduce(function (p, c) { return p.then(function () { return K.setPin(c, k === 'pin'); }); }, Promise.resolve());
       }

@@ -1573,6 +1573,20 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         });
       }, 48);
     }
+    // Keep the active read ticket and its edit watcher when the roster
+    // changes but the underlying history does not. A pending page still
+    // belongs to this room, even if it resolves just after a pin update.
+    function retainHistory(key,conv,list){
+      const read=threadRound[key], old=read?.conv;
+      if(!conv.historyRevision || !read?.done || read.status || old?.id!==conv.id ||
+          old.members?.[0]!==conv.members[0] || old.historyRevision!==conv.historyRevision ||
+          old.latest?.id!==conv.latest?.id || cached.get(key)!==conv.id ||
+          (list.length<=60 && !historyReads.has(old)) ||
+          dirtyThreads.has(key) || olderFailed[key] || inst.__generating(key) ||
+          list.some(m=>!m.sid || unsaved(m)))return false;
+      convOf[key]=Object.assign(old,conv);
+      return true;
+    }
     function load(passive=false) {
       if (retiredInbox || !W.isCurrentProfile()) return Promise.resolve();
       if (passive && !affVisible) { rosterDirty=true; return Promise.resolve(false); }
@@ -1662,6 +1676,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
             continue;
           }
           if (wanted.has(k) || !Object.hasOwn(c,'latest')) {
+            if (wanted.has(k) && retainHistory(k,c,prior)) wanted.delete(k);
             th[k]=prior;
             continue;
           }

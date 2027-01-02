@@ -412,6 +412,8 @@ try {
     await query.fill(term)
     assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),[section])
   }
+  await query.fill('已讀標記與長對話')
+  assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),['#inbox-search'])
   await query.fill('持續詞條')
   assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),['#world-cost'])
   await query.fill('只同意這一則')
@@ -653,6 +655,11 @@ try {
     await fit()
     await detail.locator('summary').tap()
   }
+  const reading=el('#lab-read-batch')
+  await reading.locator('summary').tap()
+  assert.match(await reading.innerText(),/122 個本機請求.*只送 1 個/)
+  await fit()
+  await reading.locator('summary').tap()
   const scope=el('#lab-worldscope')
   await scope.locator('summary').tap()
   await page.evaluate(()=>document.documentElement.style.fontSize='125%')
