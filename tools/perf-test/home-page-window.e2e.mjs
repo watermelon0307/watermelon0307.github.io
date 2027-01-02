@@ -65,7 +65,13 @@ await withAngel(async page=>{
     return status
   }
   await wait(0)
-  await home.waitForTimeout(650)
+  // The old layout can still be animating out when the renderer is
+  // busy. Check the mounted window after the removal commit, not a
+  // sleep measured from the first frame of the new layout.
+  await home.waitForFunction(n=>{
+    const h=WOS.instance()
+    return !h._iconTimer && !h._iconDirty && document.querySelectorAll('#hmgrid [data-app]').length===n
+  },fixture.per*2,{timeout:5000})
   const a=await check(0)
   assert.equal(a.grid,fixture.per*2)
   const go=async p=>{

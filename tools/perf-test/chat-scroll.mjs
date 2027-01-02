@@ -84,6 +84,11 @@ export async function verifyScroll(page, frame, baseline) {
   // automation call. A lost event or an unwanted jump must still fail.
   if (!baseline) await frame.waitForFunction(before=>scrollTest.wheel>before,counts.wheel,{timeout:5000});
   const deliveredMs=Math.round(performance.now()-started);
+  // WebKit delivers one 28px wheel notch over multiple compositor
+  // frames. A trusted input event alone is not a settled scroll anchor.
+  // Match the full travel before measuring the incoming row's effect.
+  if (webkit && !baseline) await frame.waitForFunction(
+    ()=>Math.abs(WOS.chatScroll.state().gap-28)<2, undefined,{timeout:5000});
   await page.waitForTimeout(640);
   const wheel=await state();
   const result={swipes,counts,wheel,deliveredMs};
@@ -127,6 +132,31 @@ export async function verifyScroll(page, frame, baseline) {
     await page.waitForTimeout(1050);
     assert.ok(Math.abs(await top()-before)<3, 'New message moved the reader');
     assert.equal((await state()).stick,false);
+    // A reply can also arrive on the very first scroll frame. Measure
+    // from the settled position so the rest of the wheel gesture still
+    // counts, while the added row must not contribute any travel.
+    if (webkit) {
+      const origin=await list.evaluate(el=>{
+        const start=el.scrollTop;
+        function receive(){
+          if (start-el.scrollTop<=1) return;
+          el.removeEventListener('scroll',receive);
+          const i=WOS.instance();
+          i.push(i.state.who,[{from:'npc',text:'捲動途中收到的新訊息'}]);
+        }
+        el.addEventListener('scroll',receive,{passive:true});
+        return start;
+      });
+      await page.mouse.wheel(0,-28);
+      await frame.waitForFunction(start=>WOS.chatScroll.state().unseen===2 &&
+        Math.abs(document.getElementById('msglist').scrollTop-(start-28))<2,origin,{timeout:5000});
+      await page.waitForTimeout(1050);
+      const reading=await state();
+      assert.equal(reading.stick,false);
+      assert.equal(reading.unseen,2);
+      assert.ok(Math.abs(reading.top-(origin-28))<3,JSON.stringify({origin,reading}));
+      console.log('A reply during the first scroll frame preserved the full wheel travel.');
+    }
     await frame.locator('.yw-newmsg.has').click();
     await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1);
     await page.waitForTimeout(750);
@@ -168,7 +198,9 @@ export async function verifyScroll(page, frame, baseline) {
     await page.mouse.move(x,y);
     await page.mouse.wheel(0,-20);
     await frame.waitForFunction(()=>!WOS.chatScroll.atLatest());
+    if (webkit) await frame.waitForFunction(()=>Math.abs(WOS.chatScroll.state().gap-20)<2,undefined,{timeout:5000});
     await page.mouse.wheel(0,10);
+    if (webkit) await frame.waitForFunction(()=>Math.abs(WOS.chatScroll.state().gap-10)<2,undefined,{timeout:5000});
     await page.waitForTimeout(620);
     const partial=await state();
     if (partial.stick || !(partial.gap>2 && partial.gap<20))

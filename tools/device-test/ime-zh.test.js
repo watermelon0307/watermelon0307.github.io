@@ -12,6 +12,30 @@ module.exports = async function (t) {
   const top = (e, keys, n) => L.type(e, keys).last.candidates.slice(0, n || 1).map((c) => c.t);
   const first = (keys, opt) => top(py(opt), keys)[0];
 
+  t.section('簡拼索引：不保存查無此詞的輸入');
+  {
+    // Simulate a dictionary bucket with two long words. The filter
+    // must never replace the exact per-syllable check.
+    const letters = ['','a','b','c','d','e','f'];
+    const bySize = [];
+    bySize[4] = new Map([['b',[0,1]]]);
+    let reads = 0;
+    const tiny = Object.assign(Object.create(Z.Lexicon.prototype), {
+      syl: letters, _ini: new Map(), _pairs: new Map([['a',bySize]]),
+      keys: new Proxy(['\x01\x02\x03\x04','\x01\x02\x05\x06'], {
+        get(data,key) { reads++; return data[key]; }
+      })
+    });
+    t.eq(tiny.ini('abcd'),[0],'查得第一組簡拼');
+    reads = 0;
+    t.eq(tiny.ini('abzz'),null,'排除沒有出現的後綴');
+    t.eq(reads,0,'重複查詢沒有這個聲母時不必再掃描詞組');
+    t.eq(tiny.ini('abcf'),null,'不同詞的聲母不能合併成命中項目');
+    t.eq(tiny.ini('abCd'),null,'位元相同也必須再確認聲母');
+    t.eq(tiny.ini('abef'),[1],'其他組合仍能查到');
+    t.eq([...tiny._ini.keys()],['abcd','abef'],'索引只保留詞庫實際命中的組合');
+  }
+
   t.section('拼音：切音節');
   const SEG = { nihao: "ni'hao", zhongguo: "zhong'guo", xian: 'xian', "xi'an": "xi'an", fangan: "fang'an", pingan: "ping'an", tiananmen: "tian'an'men", changan: "chang'an", xiexie: "xie'xie", woaini: "wo'ai'ni", nver: "nv'er", jintiantianqihenhao: "jin'tian'tian'qi'hen'hao", shuang: 'shuang', zhuangbei: "zhuang'bei", yuanlai: "yuan'lai", erqie: "er'qie", haoa: "hao'a", nhm: "n'h'm", zhgr: "zh'g'r" };
   for (const k in SEG) t.eq(L.type(py(), k).last.preedit, SEG[k], k + ' → ' + SEG[k]);
@@ -85,6 +109,26 @@ module.exports = async function (t) {
   user = new Z.MemUser(); e = py({ user, learn: true }); L.type(e, 'woxiangni'); e.pick(e.cands.findIndex((c) => c.t === '我')); e.pick(e.cands.findIndex((c) => c.t === '像')); e.feed('SPACE');
   L.type(e, 'woxiangni'); t.eq(e.cands[0].t, '我像你', '分好幾次選出來的一句，整句記起來');
   t.eq(L.type(zy({ user, learn: true }), 'ㄨㄛˇㄒㄧㄤˋㄋㄧˇ').last.candidates[0].t, '我像你', '拼音學到的詞，注音也用得到（同一份）');
+
+  t.section('大量候選的排序與去重');
+  {
+    const probe = new Z.Conv(lex, { script: 'hant' });
+    for (const [size, stride, spread] of [[191,1,8], [192,1,8], [3105,1,41], [1299,0.5,57], [327,101,1150], [192,0,1]]) {
+      const firsts = Array.from({ length: size }, (_, i) => ({
+        user: true, t: '詞' + (i % 337), rank: ((i * 37) % spread - 20) * stride,
+        len: 1 + (i * 17 % 9), id: i
+      }));
+      const bound = new Set([1, 3, 7]);
+      const want = firsts.slice().sort((a, b) => Number(bound.has(b.len)) - Number(bound.has(a.len)) ||
+        b.len - a.len || a.rank - b.rank);
+      probe.search = () => ({ firsts, bound, path: [] });
+      const r = probe.candidates({ n: 9 });
+      t.ok(r.best.firsts.length === size && r.best.firsts.every((f, i) => f === want[i]),
+        size + ' 筆同分、負值或特殊代價仍照原來的切法、長度、代價與學習順序');
+      t.eq(r.list.map(c => c.t), Array.from(new Set(want.map(f => f.t))).slice(0, 240),
+        size + ' 筆先排好再去重取前 240 個詞');
+    }
+  }
 
   t.section('聯想');
   const conv = new Z.Conv(lex, { script: 'hant' });

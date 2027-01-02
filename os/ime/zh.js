@@ -188,6 +188,20 @@
       // matches on request, preserving the dictionary's tie order.
       group = pairs[len] && pairs[len].get(letters[1]);
       if (!group || len === 2) return group || null;
+      // 長詞的第三、四個聲母先做位元篩選。只存詞庫有的組合，不記下打錯的字串。
+      // 位元相同或聲母分別來自不同詞時，仍須經過下方逐字比對。
+      if (group.third == null) {
+        var third = 0, fourth = 0;
+        for (i = 0; i < group.length; i++) {
+          key = this.keys[group[i]];
+          third |= 1 << syl[key.charCodeAt(2)].charCodeAt(0);
+          if (len > 3) fourth |= 1 << syl[key.charCodeAt(3)].charCodeAt(0);
+        }
+        group.third = third;
+        group.fourth = fourth;
+      }
+      if (!(group.third & (1 << letters.charCodeAt(2))) ||
+          (len > 3 && !(group.fourth & (1 << letters.charCodeAt(3))))) return null;
       hits = [];
       next: for (i = 0; i < group.length; i++) {
         key = this.keys[group[i]];
@@ -411,6 +425,39 @@
     for (; st && st.ps; st = st.ps) { st.nd.forEach(addB); path.unshift({ from: st.from, to: st.to, t: st.t || self.out(st.g, st.j), w: st.w || lex.text(st.g, st.j), py: st.py || lex.pyKey(lex.keys[st.g]), g: st.g, j: st.j }); }
     return { end: end, path: path, firsts: firsts, cost: best[end], bound: bound };
   };
+  /* 簡拼的第一個聲母可能帶出數千個詞。代價是密集整數時，先按代價排序，
+     再按切法、長度分組。兩次都倒著填，讓同分詞保留詞庫和使用者學習的順序。
+     候選少、代價範圍太大或有小數時沿用下方的比較函式。 */
+  function rankFirst(fs, preferred) {
+    var n = fs.length, i, f, min = Infinity, max = -Infinity, last = 0;
+    if (n < 192) return false;
+    for (i = 0; i < n; i++) {
+      f = fs[i];
+      if (!Number.isSafeInteger(f.rank) || f.len < 0 || f.len > 128 || f.len >= preferred.length || f.len !== (f.len | 0)) return false;
+      if (f.rank < min) min = f.rank;
+      if (f.rank > max) max = f.rank;
+      if (f.len > last) last = f.len;
+    }
+    var width = max - min + 1;
+    if (width > 2048 || width > n * 3) return false;
+    var ranks = new Uint32Array(width), groups = new Uint32Array(2 * (last + 1)), scratch = new Array(n);
+    for (i = 0; i < n; i++) {
+      f = fs[i];
+      ranks[f.rank - min]++;
+      groups[(preferred[f.len] ? 0 : last + 1) + last - f.len]++;
+    }
+    for (i = 1; i < width; i++) ranks[i] += ranks[i - 1];
+    for (i = 1; i < groups.length; i++) groups[i] += groups[i - 1];
+    for (i = n - 1; i >= 0; i--) {
+      f = fs[i];
+      scratch[--ranks[f.rank - min]] = f;
+    }
+    for (i = n - 1; i >= 0; i--) {
+      f = scratch[i];
+      fs[--groups[(preferred[f.len] ? 0 : last + 1) + last - f.len]] = f;
+    }
+    return true;
+  }
   /* 候選清單：整句 → 從頭開始的詞（吃掉越多輸入的越前面，同樣長度依代價）→ 去掉重複 */
   Conv.prototype.candidates = function (G, limit, left) {
     var lex = this.lex, r = this.search(G, left), out = [], seen = new Set(), self = this, i;
@@ -419,7 +466,7 @@
     /* 先排「切法和整句一樣」的詞（jin'tian 的 今天、今），再排別種切法的（jin'ti'an 的 浸提） */
     var fs = r.firsts, preferred = new Uint8Array(G.n + 1);
     r.bound.forEach(function (end) { preferred[end] = 1; });
-    fs.sort(function (a, b) { return preferred[b.len] - preferred[a.len] || b.len - a.len || a.rank - b.rank; });
+    if (!rankFirst(fs, preferred)) fs.sort(function (a, b) { return preferred[b.len] - preferred[a.len] || b.len - a.len || a.rank - b.rank; });
     for (i = 0; i < fs.length && out.length < (limit || 240); i++) {
       var f = fs[i];
       if (f.user) push({ t: f.t, w: f.w, len: f.len, py: f.py, user: true });
