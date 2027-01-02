@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11163-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11164-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -807,7 +807,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11163-recore";
+const STARTUP_VERSION = "2027-01-02-v11164-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -930,7 +930,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103864,"0754f9e0ba272d61ea457a4b6d0d142a43000bf3cd3c1c991c8a1f7f0c9b93ba"];
+const ENTRY_DOCUMENT = ["index.html",103864,"3593eebe3a182ff1db5295304f22a8bf210a6e7eb85569d9d881ad1ce4174352"];
 const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
@@ -1012,7 +1012,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3143782,"ba50e60c5c32ecb91aa0643a63414ae6ed5bc2c2feac7a615ffa0acb0b884c5d"],
+  ["index.app.js",3146052,"e0df69460d674a984585b0cf6951ae7f16aeb9670d8cae1ea72eb90b71e3c341"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",416269,"b68ed898e4ffa59aa8d95fbaf3f37956657b37f8af8b2518af4cfeab6e883111"],
   ["os/Main.dc.html",484163,"dc67f1e7ffe0cf002ebfafef16fbccfd141f9d752ea7d1bf792e88771cf19484"],
@@ -1217,7 +1217,7 @@ const PATCH_FILES = [
   ["yw-quick.css",35094,"4750edd865e7169ba815db74fa19ea5d2be2063fd3003edabb5988e543302840"],
   ["yw-quick.js",78111,"ab6d0e861dab02edd5853fe0664758041c9695b3345ab91531ff101f405cc71b"],
   ["yw-ring.js",32674,"f45c71011f7830a8ea0b123fc084a723e80e63a87f16140eefe23edb3e26b0dd"],
-  ["yw-save-worker.js",1620,"71c3adec0d1abb5810e3751d269ad578f53b979b880242c3e5ecd0c4cb4a9a75"],
+  ["yw-save-worker.js",1917,"8f2d457e1b4f976ee3b5dcc343396546e364d577780ddd0e9e19ce39fd5d1fe0"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-shadow.js",34658,"1f031aaffe758233d46b1e002b478a8a030dc173f4c70efe6cd6f15b823f6178"],
   ["yw-stage.js",21696,"2acab8ac2c57c9d2a5117ebfbd78a7d2583474202cd5c29b9564e047589367b4"],

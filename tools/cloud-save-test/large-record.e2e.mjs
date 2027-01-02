@@ -10,8 +10,12 @@ const filename='/large-test.sqlite';
 // bytes in the foreground. Exercise the late worker, not a fake receipt.
 const delay=process.env.LARGE_RECORD_DELAY==='1';
 const beforeSend=process.env.LARGE_RECORD_DELAY==='queue';
+// Let the worker commit and swallow its actual completion message. The
+// timeout must prove that the same snapshot made it to disk, without
+// structured-cloning or charging storage for another full-size record.
+const dropAck=process.env.LARGE_RECORD_DELAY==='ack';
 try {
-  await page.addInitScript(({delay,beforeSend})=>{
+  await page.addInitScript(({delay,beforeSend,dropAck})=>{
     if(window!==top)return;
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {};},set(){}});
     sessionStorage.setItem('warmth.intro.session','1');
@@ -54,6 +58,16 @@ try {
       if(data?.key===probe.key && data?.bytes?.length>=128*1024*1024){
         probe.sent=true;
         probe.tick('dispatch');
+        if(dropAck){
+          const report=this.onmessage;
+          this.onmessage=function(event){
+            if(event.data?.nonce===data.nonce){
+              this.onmessage=report;
+              return;
+            }
+            return report?.call(this,event);
+          };
+        }
         const receipt=new Promise(resolve=>{
           const accept=e=>{
             if(e.data?.nonce!==data.nonce)return;
@@ -81,14 +95,14 @@ try {
       }
       return send.call(this,data,...args);
     };
-  },{delay,beforeSend});
+  },{delay,beforeSend,dropAck});
   async function open(){
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.WarmthOS?.homeReady && window.__yuwenLocal?.ok &&
       window.YWVecMemApp?.db,null,{timeout:90000});
   }
   await open();
-  const result=await page.evaluate(async ({path,webkit,delay,beforeSend})=>{
+  const result=await page.evaluate(async ({path,webkit,delay,beforeSend,dropAck})=>{
     const main=YWVecMemApp.db;
     const db=new main.constructor(path), raw=db.raw;
     probe.key=raw.key;
@@ -123,6 +137,8 @@ try {
     await raw.flush(true);
     const elapsed=Math.round(performance.now()-started);
     const original=raw.savedBytes;
+    if(dropAck && (elapsed<9900||!probe.confirmed||probe.timing.direct!==undefined))
+      throw Error('expected one committed write with a lost reply '+JSON.stringify({elapsed,...probe.timing}));
     if(beforeSend || delay){
       const ready=beforeSend?probe.proceed:probe.resume;
       if(!ready||elapsed<9900||!(probe.timing.direct>=9900))
@@ -166,7 +182,7 @@ try {
     await __yuwenLocal.restoreFiles(files,true);
     await check(original);
     return {length:original.length,sent:probe.sent,worker:probe.confirmed,workerMs:probe.workerMs,elapsed,timing};
-  },{path:filename,webkit:process.env.CHECK_WEBKIT==='1',delay,beforeSend});
+  },{path:filename,webkit:process.env.CHECK_WEBKIT==='1',delay,beforeSend,dropAck});
   if(beforeSend)assert.equal(result.sent,false);
   else assert.ok(result.sent && result.worker===!delay && Number.isFinite(result.workerMs),
     'worker acknowledgement mismatch '+JSON.stringify(result));

@@ -2,7 +2,7 @@
 // the exported bytes. An atomic reservation prevents an old worker from
 // overwriting a later foreground save, account reset or backup restoration.
 "use strict";
-self.onmessage = ({data: {name, key, nonce, bytes, asBlob}}) => {
+self.onmessage = ({data: {name, key, nonce, bytes, asBlob, receipt}}) => {
   const start = performance.now();
   const report = ok => self.postMessage({nonce, ok, ms: Math.round(performance.now() - start)});
   if (typeof name !== "string" || !name.startsWith("yuwen-html") ||
@@ -25,7 +25,11 @@ self.onmessage = ({data: {name, key, nonce, bytes, asBlob}}) => {
         try {
           // The foreground selects the same format for saves and restores.
           store.put(asBlob===true ? new Blob([bytes]) : bytes,key);
-          store.delete(token);
+          // A small completion receipt shares the reservation's existing
+          // metadata slot. It is excluded from files and backups, replaced
+          // on the next reservation, and cleared on foreground saves.
+          if (receipt===true) store.put({saved:nonce},token);
+          else store.delete(token);
           written=true;
         } catch {
           try { tx.abort(); } catch {}

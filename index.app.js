@@ -3264,8 +3264,57 @@ function ywWriteLarge(owner, bytes) {
     } catch { ywWriterDisabled = true; return AS(key, bytes); }
   }
   return new Promise((resolve, reject) => {
+    // A deadline can race the worker's commit. Until the final write
+    // has actually been queued, explicit flush/pagehide can still drain
+    // synchronously. Never wait on a receipt during an explicit save.
     const drain = () => finish(false, true);
-    const timer = setTimeout(drain, 10000);
+    const owns=()=>!gF && JE?.name===name && zs.get(key)===bytes;
+    let dispatched=false;
+    const timer = setTimeout(recover, 10000);
+    function recover() {
+      if (!dispatched || !owns() || document.hidden || !ywLoadOk || ywRestoreTransaction) return drain();
+      try {
+        // Reserve the same store as the worker. A read in one transaction
+        // followed by a new write transaction would allow a second commit
+        // in between. Read only the small marker, never the full snapshot.
+        const tx=JE.transaction(XI,"readwrite"), files=tx.objectStore(XI);
+        const token=ywSaveToken(key), check=files.get(token);
+        tx.onabort=drain;
+        check.onsuccess=()=>{
+          if (!ywSaving.has(nonce)) return;
+          if (!owns() || !ywLoadOk || ywRestoreTransaction) return drain();
+          if (check.result?.saved===nonce) {
+            // A receipt is never a replacement for the file. Verify the
+            // key in this transaction without reading a large Blob back.
+            if (!files.getKey) return drain();
+            try {
+              const found=files.getKey(key);
+              found.onsuccess=()=>finish(found.result===key);
+            } catch { drain(); }
+            return;
+          }
+          // A worker from before receipt support simply removed its
+          // marker. Retain the existing safe foreground path in that case.
+          if (check.result===undefined) return drain();
+          if (check.result!==nonce) return finish(false);
+          try {
+            files.delete(token);
+            files.put(ywSnapshotRecord(key,bytes),key);
+            // The late worker will now see a different marker. Stop
+            // accepting its messages, but only report success on commit.
+            const committed=new Promise(done=>{
+              tx.oncomplete=()=>done(true);
+              tx.onabort=()=>done(false);
+            });
+            tx.commit?.();
+            finish(committed);
+          } catch {
+            try { tx.abort(); } catch {}
+            finish(false);
+          }
+        };
+      } catch { drain(); }
+    }
     function finish(ok, direct = false) {
       if (!ywSaving.delete(nonce)) return;
       clearTimeout(timer);
@@ -3274,7 +3323,7 @@ function ywWriteLarge(owner, bytes) {
         ywWriter?.terminate();
         ywWriter = null;
       }, 15000);
-      if (direct && !gF && JE?.name === name && zs.get(key) === bytes) {
+      if (direct && owns()) {
         // During pagehide and explicit flush open the actual transaction now.
         // AS invalidates a possible late worker in that same transaction.
         try { resolve(AS(key, bytes)); } catch (error) { reject(error); }
@@ -3300,7 +3349,8 @@ function ywWriteLarge(owner, bytes) {
               start = performance.now();
             }
           }
-          ywWriter.postMessage({name, key, nonce, bytes:copy, asBlob:ywBlobSnapshot(key,bytes)}, [copy.buffer]);
+          ywWriter.postMessage({name,key,nonce,bytes:copy,asBlob:ywBlobSnapshot(key,bytes),receipt:true},[copy.buffer]);
+          dispatched=true;
         } catch { drain(); }
       };
       tx.objectStore(XI).put(nonce, ywSaveToken(key));
