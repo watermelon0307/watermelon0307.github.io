@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11204-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11205-voice";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -780,7 +780,7 @@ const CALL_COPIES = [
   ["os/call-diction.mjs",16429,"d37de0dad229810388b2a6dd1dcf2f56b38eb901f64e45d39eb3ad59ef2dedfd"],
   ["os/call-turn.mjs",7517,"5f7768335d83661ed6f27b88060a2cf3526c044b8ba5f88ab0a52614cc5490dd"],
   ["os/call-turn-worker.mjs",4221,"6b3d6320ad5380afa6771d61ea47358e761f6ffb9de61ce1f91fbdf1a9f87a5e"],
-  ["os/call-panel.js",85419,"07cae4a487f39bae061d73309554ba037a680e2c7f0318b2f9dfc9ae019a2f92"],
+  ["os/call-panel.js",85613,"2118b886f6eab5b093a36ef1d4cbcebc8e8db1d59ec2d5811a998d21a21b34e8"],
   ["os/call-singing.js",28600,"653c15e8f8d6b17027fcd6b3a6fce10ca5b2e134d52fa8e73cf936e25f0a21b8"],
   ["os/call-score.js",21372,"b4db290a369e4db248bf97a44f217273355d86679876a218efdaa57a565ec85c"],
   ["os/call-study.mjs",16858,"c60e42a01ec6a99e32407aeba0bf283b973974f834c64c9418aa52bf4ef5589a"],
@@ -788,7 +788,7 @@ const CALL_COPIES = [
   ["os/call-study.css",4714,"359ccd200f6497cbcf6a0b425681e1fe13f6d299727a5e2b06d16269ad558bc8"],
   ["os/call-panel.css",25623,"18f0b7be17a1b4a93eb558ecaea5acd93b3f07788e0c04581ce8a821bdaf8de9"],
   ["os/call-rhythm.js",25622,"b090fc0e20f58419c9039b87a1b93ff72d5a8788d6d36bb3fd7885647aaf150d"],
-  ["os/call-sense.js",62719,"d53f8ab10d7451d3313868077dc59aad4db65ae142ef405ef17b3713825b1539"],
+  ["os/call-sense.js",66648,"643bf2737c59f2953638aaf5dd451a17ca78ed0f01d17ff83055326d9ae8e4d6"],
   ["os/call-language.js",49774,"b1913a59f5f35f1f5d85efc086b15a138f12d11bafaf42773e207f0fdfc50bc0"],
   ["os/call-stream.js",17334,"a2ecc65c6ff2ba8486a2327043c289197cfb8bc72a44727dc54a0bdb8b27e93d"],
   ["os/call-capture.js",6207,"af610160fd745eb584fe122c50a1adabf5d2e1b8bb35169767b489a66525aad5"],
@@ -808,7 +808,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11204-recore";
+const STARTUP_VERSION = "2027-01-02-v11205-voice";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -826,8 +826,8 @@ const STARTUP_COPIES = [
   ["yw-call-avatar.js",17166,"8f0f7d30a6789d851fe36c15e50039736ecb635c001d84fed5481dc2b10f5307"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
-  ["yw-call-monitor.css",35665,"cc331617c0aca9c318427ed35685b843d9cf984bc5f31e9e1d986ecb918d53e7"],
-  ["yw-call-monitor.js",165369,"67752f743ca08b7684b8efdc3fb331b2660db0374dcaa97a45ef45dfd8064c10"],
+  ["yw-call-monitor.css",36241,"3789986217f609d3e4385bcb8198438057924a3cf327c539fd908efce911aef7"],
+  ["yw-call-monitor.js",166910,"d67b197424eb9dcf490b9b9a96c0b2a5028908d8ec37dbdc088ff4e8bce354d6"],
   ["yw-call-turn.js",37677,"015aef9faae899b525d6f8609bfc5648444da209554155656f1fd1492f36c422"],
   ["yw-say.js",33676,"c045b838bee8ed2e59354658e1f8b52bf516799c298199f2aaac1b82c5db568c"],
   ["yw-call-extras.css",8486,"f1cf77c1b56a25727edfffa095d3fd854ad20d84dc662992b07728100499a25d"],
@@ -835,7 +835,7 @@ const STARTUP_COPIES = [
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",102992,"8ef616d6712f424400252b085c4f3545e94f11c72c83f3592743256f9d7bcd82"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
-  ["yw-stt.js",100000,"5fbb304a9acb399689fd5c4d9064327f49267eb8540b2846c13e19634f695cc5"],
+  ["yw-stt.js",103057,"604bda1e9db02b09fd949c5cf040bc4efef97474f5b25b359dae73aaf0ca3667"],
   ["yw-voice-api.js",32897,"053972c1a1f249c13eb7d08e5c0156e3e7621575fae3a0f20365ede6aa75710c"],
   ["yw-voice-out.js",61710,"5b8172d566070321f37e9b447cd2579e1992f54fe201e045784f7828001e85d6"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
@@ -931,7 +931,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",104953,"fc1863029c72806ca8599c1624fd583d119fcad7dd78674a97a9ad79ee8e0d7b"];
+const ENTRY_DOCUMENT = ["index.html",104952,"b20cd56730495a2cd49b7090e747c0cb6d0086417175b1d4f77f9649fc463d53"];
 const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
@@ -1013,7 +1013,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3216858,"e6a0ee033c85cb63d882ca142aa645ae2f76eef2d47250805c1139a623f8b94a"],
+  ["index.app.js",3217205,"9882829690d2bc028c611632608698e7bc723949067f54ce387dee767d690999"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",446209,"264548a24dda8c057cc0b8148b508e853d1414ea951914ad628fb1c7f371fbe0"],
   ["os/Main.dc.html",484246,"c9ca770c914903d51a241629e494630bfa9fea9810b198019b9f3f48629b95fe"],
@@ -1199,7 +1199,7 @@ const PATCH_FILES = [
   ["yw-events.js",16145,"db4c68f8560687fb9f2b276fc0078a3637ddcc13446e1d4c137121ba45754dfa"],
   ["yw-extensions.js",8177,"07b3e7c1151469366ce36142cfe9b5b57ec77c989840b08e749e4bc61d7f0da5"],
   ["yw-agency.js",72321,"9885e3d4e1ee0242b3ac3223b9bc5b9de25dda2149400bde6eaf463d9c81ec32"],
-  ["yw-human-sense.js",34189,"45f7261e7bca6ac4899fedc1f73cabfd306e3327b989dcda95d2d19a6812d652"],
+  ["yw-human-sense.js",39195,"45b23b1b389fc9a285dec76f3251c2ae703bc51a59a39945147d04ca4723e38f"],
   ["yw-files.js",35399,"97688e95fec66f1664cd50910c2aeb959f2da0fbf3d2e36bfaddfaa65b9abaa4"],
   ["yw-idn.js",34256,"7bba178d2025a34e5743907800234d39789ec2b913cdfb3b15c75d5a3f9f0a39"],
   ["yw-len.js",31133,"9d32cd7e7c9d7f232fc03a67baf25832ad267db204cbe53c9881ba180ee69250"],

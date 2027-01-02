@@ -50,7 +50,7 @@ await withAngel(async page=>{
   console.log('✓ 翻譯保留客服原句，台詞中的動作不影響下一輪狀態');
   const audio=await page.evaluate(async()=>{
     const {OJ,id}=testSense, e=YWVecMemApp;
-    const run=async (text,parts)=>{
+    const run=async (text,parts,conversational=true,note='',view={})=>{
       const call={id:'test-voice',kind:'user',characterId:id,reason:'通話',transcript:[{who:'user',text}]};
       const chunks=[],during=[];
       let clean=false;
@@ -62,8 +62,12 @@ await withAngel(async page=>{
         }
         return parts.join('');
       };
-      const line=await OJ(e,call,text,{on:x=>chunks.push(x),ac:new AbortController()});
-      return {clean,line,chunks,during};
+      const prev=window.YWCall;
+      try {
+        window.YWCall={policy:()=>({conversational,mode:'auto',prompt:'',locale:'zh-TW'})};
+        const line=await OJ(e,call,text,{...view,note,on:x=>chunks.push(x),ac:new AbortController()});
+        return {clean,line,chunks,during};
+      } finally {window.YWCall=prev;}
     };
     return [
       await run('（心想 VOICE-PRIVATE）今天吃什麼？',['飯','糰。']),
@@ -72,7 +76,17 @@ await withAngel(async page=>{
       await run('今天吃什麼？',['一碗熱湯。再','拿一個飯糰。']),
       await run('今天吃什麼？',['Tomato soup.',' And a',' sandwich.']),
       await run('今天吃什麼？',['先喝湯。再陪','我。']),
-      await run('今天吃什麼？',['我們去海邊，','看','看浪。下','午再回來。'])
+      await run('今天吃什麼？',['我們去海邊，','看','看浪。下','午再回來。']),
+      await run('今天差點沒搭上車。',['感謝你的分享。','還好趕上了。','希望我的回答對你有所幫助。']),
+      await run('請照著原文念一次。',['感謝你的分享。','還好趕上了。']),
+      await run('這裡偶爾會下雨嗎？',['很高興為你解答，','偶爾會。']),
+      await run('這裡偶爾會下雨嗎？',['很高興為你解答，','偶爾會。'],false),
+      await run('這裡偶爾會下雨嗎？',['很高興為你解答，','偶爾會。'],true,YWTurn.MAYBE_UNFINISHED),
+      await run('我本來想說……',['[[','wa','it',']]'],true,YWTurn.MAYBE_UNFINISHED),
+      await run('這裡偶爾會下雨嗎？',['很高興為你解答，','偶爾會。'],true,'照著原文說。'),
+      // Respect screen-linked speech even if a one-turn permit expired.
+      await run('這裡偶爾會下雨嗎？',['很高興為你解答，','偶爾會。'],true,'',{shareVision:1}),
+      await run('這裡偶爾會下雨嗎？',['很高興為你解答，','偶爾會。'],true,'',{display:1})
     ];
   });
   assert.equal(audio[0].clean,true);
@@ -90,6 +104,21 @@ await withAngel(async page=>{
   assert.equal(audio[5].line,'先喝湯。');
   assert.deepEqual(audio[6].during.slice(0,3),['','','我們去海邊，看看浪。']);
   assert.deepEqual(audio[6].chunks,['我們去海邊，看看浪。','下','午再回來。']);
+  assert.ok(audio.every(t=>t.clean));
+  assert.equal(audio[7].line,'還好趕上了。');
+  assert.equal(audio[7].during[0],'');
+  assert.deepEqual(audio[7].chunks,['還好趕上了。']);
+  assert.equal(audio[8].line,'感謝你的分享。還好趕上了。');
+  assert.equal(audio[9].line,'偶爾會。');
+  assert.equal(audio[10].line,'很高興為你解答，偶爾會。');
+  assert.equal(audio[11].line,'偶爾會。');
+  assert.equal(audio[12].chunks.join(''),'[[wait]]');
+  assert.equal(audio[13].line,'很高興為你解答，偶爾會。');
+  for (const t of audio.slice(14)) {
+    assert.equal(t.line,'很高興為你解答，偶爾會。');
+    assert.equal(t.chunks.join(''),t.line);
+  }
+  assert.deepEqual(audio[9].chunks,['偶爾會。']);
   console.log('✓ 通話串流、心聲隔離、結束意願與掛斷標記');
   const id=await page.evaluate(()=>{
     WarmthOS.nav('Main.dc.html',{});

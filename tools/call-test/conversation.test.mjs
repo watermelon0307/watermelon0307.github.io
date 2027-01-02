@@ -465,13 +465,14 @@ for(const text of ["今天除了畫畫，還想去看展覽。","今天除了画
 console.log("✓ Pauses, direct handoffs, asides and edits across a break");
 
 {
-  const {slowerCheck,recheckHandoff}=runInNewContext(stt.slice(stt.indexOf("  function slowerCheck("),
-    stt.indexOf("  function cleanFinal("))+";({slowerCheck,recheckHandoff})",c);
+  const {slowerCheck,recheckHandoff,checkRequest,recheckRequest}=runInNewContext(stt.slice(stt.indexOf("  function slowerCheck("),
+    stt.indexOf("  function cleanFinal("))+";({slowerCheck,recheckHandoff,checkRequest,recheckRequest})",c);
   const input=Int16Array.of(-32000,-10000,10000,0,32000,30000,-31000,-300,300,600,0,0);
   const slower=slowerCheck(input);
   assert.ok(slower.length>input.length-1);
   assert.equal(slower[0],input[0]);
   assert.equal(slower[1],-12200);
+  assert.equal(slowerCheck(input,.8)[1],-14400);
   assert.equal(input[1],-10000);
   const original=Object.freeze({...local,text:"现在话你说了。"});
   const confirmed=Object.freeze({...local,text:"現在換你說了。"});
@@ -493,6 +494,63 @@ console.log("✓ Pauses, direct handoffs, asides and edits across a break");
     const after=await recheckHandoff(original,async()=>({...confirmed,...other}),()=>true);
     assert.equal(after,original);
   }
+  const uncertain=Object.freeze({...local,text:"how现在换你。"});
+  const clearly=Object.freeze({...local,text:"好，現在換你。"});
+  assert.equal(await recheckHandoff(uncertain,async()=>clearly,()=>true),clearly);
+  for(const [text,exact,scale] of [
+    ["好現在話你說。","好，現在換你說。",.9],
+    ["好，现在欢你说了。","好現在換你說了。",.98],
+    ["how現在換你。","好現在換你。",.98],
+    ["現在話你說了。","現在換你說了。",.9]
+  ]){
+    const unsure=Object.freeze({...local,text});
+    const answer=Object.freeze({...local,text:exact});
+    let speed=0;
+    const second=async(_,rate)=>{speed=rate;return answer};
+    assert.equal(await recheckHandoff(unsure,second,()=>true),answer);
+    assert.equal(speed,scale);
+    for(const t of [text,"好，現在換你說了嗎？","我說好現在換你。","好現在不換你。","好現在換我說。"])
+      assert.equal(await recheckHandoff(unsure,async()=>({...answer,text:t}),()=>true),unsure);
+  }
+  for(const text of ["好現在歡你說了嗎？","好現在話你畫。","好現在不換你。","他說好現在話你說。",
+      "how現在換你嗎？","好，現在換你說。"]){
+    let retried=false;
+    const first={...local,text};
+    assert.equal(await recheckHandoff(first,async()=>{retried=true;return clearly},()=>true),first);
+    assert.equal(retried,false);
+  }
+  for(const text of ["好","how現在換你","現在換你","好現在換你嗎","好現在換你說了","好現在不換你。"])
+    assert.equal(await recheckHandoff(uncertain,async()=>({...local,text}),()=>true),uncertain);
+  let calls=0;
+  const heard=async(review)=>{
+    calls++;
+    const d={...local,text:"逆现让我说完可以吗？",choices:["你现让我说完可以吗？","逆先让我说完可以吗？"]};
+    return {...d,holdHint:review(d)};
+  };
+  const suspect=Object.freeze({...local,text:"逆线让我说完可以吗？"});
+  for(const other of [{nonverbal:true},{language:"ja"},{languageConfidence:.89},{holdHint:"thinking"},
+    {text:"你先让我说完可以吗？"},{text:"他先让我说完可以吗？"},{text:"你别让我说完可以吗？"},
+    {text:"逆线让我说完"},{text:"「逆线让我说完可以吗？」"},{text:"小川跟我說，請讓我講完好嗎？"}]){
+    const original={...suspect,...other};
+    assert.equal(await recheckRequest(original,heard,()=>true),original);
+  }
+  assert.equal(await recheckRequest(suspect,heard,()=>false),suspect);
+  assert.equal(calls,0);
+  const checked=await recheckRequest(suspect,heard,()=>true);
+  assert.equal(calls,1);
+  assert.equal(checked.text,suspect.text);
+  assert.equal(checked.holdHint,"stop");
+  assert.equal(voice.decide(checked.text,checked).kind,"stop");
+  assert.equal(voice.decide(suspect.text,suspect).kind,"question");
+  const inspect=checkRequest(suspect);
+  for(const second of [{...suspect,choices:["你线让我说完可以吗？"]},
+    {...suspect,text:"你先让我说完好吗？"},{...suspect,text:"你先让我说完可以吗？",languageConfidence:.8},
+    {...suspect,text:"你别让我说完可以吗？",choices:["你先让我说完可以吗？"]}]){
+    assert.equal(inspect(second),undefined);
+  }
+  live=true;
+  assert.equal(await recheckRequest(suspect,async f=>{live=false;return heard(f)},()=>live),suspect);
+  assert.equal(await recheckRequest(suspect,async()=>{throw Error("timeout")},()=>true),suspect);
 }
 console.log("✓ Check a damaged handoff only on the same live turn with independent local confirmation");
 

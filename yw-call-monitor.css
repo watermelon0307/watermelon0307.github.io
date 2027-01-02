@@ -273,7 +273,19 @@ html:root.wos-oncall .wos-pill{top:var(--wp-safe);right:calc(env(safe-area-inset
 }
 .wp-status>i{width:6px;height:6px;background:currentColor;opacity:.55;border-radius:50%}
 .call:is(.yc-listen,.yc-speak) .wp-status>i{background:var(--wp-bright);opacity:1;box-shadow:0 0 0 4px var(--wp-cast)}
-.call.yc-on .wp-status button[data-wcp]{font-size:13px;height:44px;padding:0 12px;position:relative}
+.call.yc-on .wp-status button[data-wcp]{font-size:13px;height:44px;padding:0 12px;position:relative;white-space:nowrap}
+/* Leave 44px targets clear of the next row, including landscape. */
+:root .call.yc-on .wp-status:has([data-wcp=resume]:not([hidden])){
+  min-height:54px;max-width:100%;
+}
+@media(max-width:620px){
+  .call.yc-on .wp-status button[data-wcp]{padding-inline:7px}
+  .call.yc-on .wp-status>span{line-height:1.3;text-wrap:balance}
+}
+@media(max-height:389px){
+  :root .call.yc-on:not(.ycl,.yx-video):has(>.subs) .wp-status:has([data-wcp=resume]:not([hidden])){display:flex}
+  :root .call.yc-on .top:has([data-wcp=resume]:not([hidden]))>.ywa-callviz{display:none}
+}
 :root .call.yc-on .top>.ywa-callviz{order:2;width:min(57vw,244px);height:clamp(18px,4dvh,42px);margin:8px auto 0;pointer-events:auto}
 :root .call.yc-on .ywa-callviz canvas{width:100%;height:100%}
 :root .call.yc-on .wp-opts{order:4;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px;pointer-events:auto;margin-top:4px}

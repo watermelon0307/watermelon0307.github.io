@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import h from '../../yw-human-sense.js';
+import agency from '../../yw-agency.js';
 
 const actor={id:'alice',data:{age:'27',occupation:'插畫家'}};
 const row=(content,meta={},sender=actor.id,createdAt=100)=>({sender,kind:'text',content,meta,createdAt});
@@ -243,4 +244,81 @@ test('declining a topic permits a new one, and closing never triggers a retentio
   assert.equal(h.face(leave,'不要走，留下來陪我。'),'好，先這樣。');
   assert.equal(turn('請翻譯這段').line('「你只能跟我說話。」'),'「你只能跟我說話。」');
   assert.equal(turn('早').line('除了我没人会懂你。'),'你可以自己決定。');
+});
+// Only narrow phrasing in ordinary spontaneous chat. Identical results
+// for complete lines, partial replies and character-by-character delivery.
+test('direct speech keeps the answer, skips canned bookends and waits for real content',()=>{
+  const prev=globalThis.YWAgency;
+  try {
+    globalThis.YWAgency=agency;
+    const real=(input='今天差點沒搭上車。',overrides={})=>h.begin({actor,voice:true,conversational:true,input,...overrides});
+    const first=real();
+    assert.equal(first.conversation,true);
+    assert.match(first.prompt,/通話/);
+    assert.doesNotMatch(first.prompt,/自然度 0–100|口語90/);
+    assert.match(real(undefined,{options:{questions:80}}).prompt,/追問80/);
+    assert.equal(first.agencyPrompt,real(undefined,{conversational:false}).agencyPrompt);
+    function compare(turn,raw,want=raw) {
+      const chars=Array.from(raw);
+      const parts=[[],[raw],chars,...chars.map((_,i)=>[raw.substring(0,i),raw.substring(i)])];
+      for (const pack of parts) {
+        const bits=[];
+        const s=turn.speech(t=>bits.push(t));
+        for(const bit of pack)s.write(bit);
+        assert.equal(s.finish(raw),want);
+        assert.equal(bits.join(''),want);
+        assert.equal(s.finish(raw),want);
+        s.write(raw);
+        assert.equal(bits.join(''),want);
+      }
+    }
+    for(const [line,want]of [
+      ['感謝你的分享，還好趕上了。','還好趕上了。'],
+      ['感谢你的分享，还好赶上了。','还好赶上了。'],
+      ['很高興為你解答。偶爾會。希望我的回答對你有所幫助。','偶爾會。'],
+      ['感謝你的分享。牠會飛了嗎？還有什麼想和我分享的嗎？','牠會飛了嗎？'],
+      ['這真的是一個很好的問題。下一班還要十分鐘。','下一班還要十分鐘。'],
+      ['綜上所述，現在出門剛剛好。','現在出門剛剛好。'],
+      ['Thank you for sharing. You made it!','You made it!'],
+      ['Take the next bus. I hope this helps.','Take the next bus. '],
+      ['現在出門就好。我等你這麼久了。','現在出門就好。'],
+      ['感謝你的分享，我已經幫你加入待辦了。','我還沒加到待辦。'],
+      ['感謝你的分享，已經幫你建立提醒了。明天要帶傘。','我還沒設提醒。明天要帶傘。'],
+      ['感謝你的分享，你只能跟我說話。','好。']
+    ])compare(first,line,want);
+    for(const line of [
+      '感謝你的分享。','很高興為你解答。','希望我的回答對你有所幫助。','感謝你幫我問時間。','嗯，那就好。','好啊。那你呢？',
+      '我剛才說「感謝你的分享，還好趕上了。」','〔輕笑〕原來是這樣。','第一次有點緊張，你呢？',
+      'Thank you for sharing the last one.','感謝你的分享，但我有不同想法。','好。[[hangup]]','[[wait]]'
+    ])compare(first,line);
+    const cue='感謝你的分享，還好趕上了。';
+    for(const input of ['原文是什麼？','我想聽原本的句子。','幫我翻譯這段。','請你當客服','朗讀一次。','這句台詞很適合。','Can you read it?','寫一段對話。','「原句」',''])compare(real(input),cue);
+    for(const settings of [{options:{filter:0}},{voice:false},{group:true},{proactive:true},{conversational:false}])compare(real(undefined,settings),cue);
+
+    // A sentence in the middle is not a sign-off, and removing a stock
+    // phrase must not strand a contrast, quote, or control annotation.
+    for(const line of [
+      '那班車還沒來。希望我的回答對你有所幫助。我再看一次。',
+      '那班車還沒來。還有什麼想和我分享的嗎？沒關係。',
+      '感謝你的分享。可是我記得你是搭公車。',
+      'Thank you for sharing, but can we change the subject?',
+      '我已經幫你設提醒了嗎？','如果我幫你建提醒，可以嗎？',
+      '「感謝你的分享，還好趕上了。」','我說「嗯。希望我的回答對你有所幫助。」',
+      '還有什麼想和我分享的嗎？','感謝你的分享，〔輕聲〕原來是這樣。'
+    ])compare(first,line);
+    compare(real('再來一次。',{rows:[row('請你照著原文念。',{},'user')]}),cue);
+    compare(real('最近有什麼事嗎？',{actor:{...actor,data:{occupation:'客服'}}}),cue);
+    const tail=[],writer=first.speech(t=>tail.push(t));
+    writer.write('趕上了！希望我的回答對你有所幫助。');
+    assert.equal(tail.join(''),'趕上了！');
+    writer.write('我去問問。');
+    assert.equal(tail.join(''),'趕上了！希望我的回答對你有所幫助。我去問問。');
+    assert.equal(writer.finish(tail.join('')),tail.join(''));
+    const a=[],pipe=first.speech(t=>a.push(t));
+    pipe.write('感謝你的分享。');
+    assert.deepEqual(a,[]);
+    pipe.write('趕上了！還');
+    assert.equal(a.join(''),'趕上了！');
+    pipe.write('好。');assert.equal(pipe.finish('感謝你的分享。趕上了！還好。'),'趕上了！還好。');
+  } finally {globalThis.YWAgency=prev;}
 });

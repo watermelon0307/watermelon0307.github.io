@@ -15,6 +15,7 @@ const V=c.WarmthVoiceSense;
 const prefs=V.settings();
 assert.equal(Object.keys(V.controls).filter(k=>prefs[k]).length,10);
 assert.equal(prefs.learn,false);
+assert.equal(new V.Session({},{prefs}).policy().conversational,false);
 assert.equal(prefs.previewAudio,false);
 // A tentative acoustic cue may update the UI once. It is not a reply,
 // a language change, a transcript, a measured probability, or a memory.
@@ -52,9 +53,21 @@ assert.equal(prefs.previewAudio,false);
   assert.equal(storage.size,0);
   events.length=0;
 }
+runInNewContext(readFileSync(new URL('../../yw-call-turn.js',import.meta.url),'utf8'),c);
+{
+  for(const [config,want] of [
+    [{},true],[{mode:"casual"},true],[{mode:"fixed"},true],[{natural:false},false],
+    [{mode:"interpret"},false],[{mode:"travel"},false],[{mode:"beginner"},false],
+    [{mode:"business"},false],[{mode:"access"},false],[{mode:"polite"},false],
+    [{mode:"bilingual"},false],[{mode:"tri"},false],[{coach:true},false],[{captions:"both"},false]
+  ]){
+    const session=new V.Session({},{prefs:{...prefs,...config}});
+    assert.equal(session.policy().conversational,want,JSON.stringify(config));
+    session.close();
+  }
+}
 // Only explicit instructions last beyond one committed utterance.
 {
-  runInNewContext(readFileSync(new URL('../../yw-call-turn.js',import.meta.url),'utf8'),c);
   runInNewContext(readFileSync(new URL('../../os/call-webrtc.js',import.meta.url),'utf8'),c);
   const rhythm=c.WarmthRhythm;
   const read=(s,mode="auto")=>rhythm.profile("demo",s,mode,trial.policy().delivery);
@@ -876,3 +889,68 @@ for(const text of ["«Attends un peu»", "Tu as dit attends un peu.", "Je vais p
   assert.notEqual(V.decide(text,{},{speaking:true}).kind,"stop",text);
 }
 console.log("✓ Pauses survive questions and long gaps. Polite release, thought markers and short listener signals.");
+
+// A request to listen may sound like a question, including when ASR
+// splits off the polite ending or leaves out punctuation altogether.
+for(const [pause,release] of [
+  ["讓我把話講完，好嗎？","我已經說完了，現在換你。"],
+  ["你先让我说完可以吗？","我说完了现在换你。"],
+  ["你能不能先不要打斷我？","好，我講完了你可以繼續說了。"],
+  ["先聽我說完再回答好嗎？","我說完了，你再接著說吧。"],
+  ["等我說完，你再回答。","先這樣，你可以繼續了。"],
+  ["你可唔可以等我講完先？","我講完喇，而家到你。"],
+  ["等我講完先，得唔得？","我講完喇，你繼續講啦。"],
+  ["最後まで聞いてください。","もう話してもいいよ。"],
+  ["ちょっと待ってくれる？","続けてくれる？"],
+  ["Can you wait till I finish?","You can speak now."],
+  ["Hang on, I haven’t finished.","You can finish your sentence now."],
+  ["Let me finish my sentence.","I’ve finished, your turn."],
+  ["내 말 좀 끝까지 들어 줘.","이제 대답해 줘."],
+  ["아직 말이 안 끝났어.","이제 계속해 주세요."]
+]){
+  for(const localModel of [false,true]){
+    const s=new V.Session({},{simulate:true});
+    const a=s.plan(pause,{localModel,semanticEnd:true,semanticProbability:.99},{speaking:true});
+    assert.deepEqual([a.kind,a.action,a.wait,s.paused],["stop","hold",null,true],pause);
+    for (const line of ["還有誰會來？","他說你可以繼續了。","You can speak now if you want to translate this.",
+        "讓我把話講完這句話要怎麼翻？","She said you can speak now."]){
+      assert.equal(s.plan(line,{localModel},{quiet:30000}).kind,"held",line);
+      assert.ok(s.paused);
+    }
+    const b=s.plan(release,{localModel},{quiet:60});
+    assert.deepEqual([b.kind,b.action,b.wait,s.paused],["resume","reply",0,false],release);
+    s.close();
+  }
+}
+// Mentioning the character or the wake word is not an explicit handoff.
+for(const localModel of [false,true]){
+  const s=new V.Session({name:"星野"},{simulate:true,prefs:{...prefs,wake:"小海"}});
+  assert.equal(s.plan("先讓我講完。",{localModel}).kind,"stop");
+  for(const line of ["星野","星野和小川拿到了兩張票。","星野的票買好了嗎？","餘溫，今天有點累。",
+      "Warmth is a nice app.","小海說現在換你了。","星野、今日はすごく疲れた。"]){
+    const plan=s.plan(line,{localModel,semanticEnd:true},{quiet:30000});
+    assert.deepEqual([plan.kind,plan.action,s.paused],["held","hold",true],line);
+  }
+  for(const line of ["星野，現在換你。","繼續說。","算了，不用了。"]){
+    assert.equal(s.plan(line,{localModel,confidence:.21}).action,"ignore",line);
+    assert.ok(s.paused);
+  }
+  assert.equal(s.plan("欸，星野，現在換你說。",{localModel,confidence:.92}).kind,"resume");
+  assert.equal(s.paused,false);
+  assert.equal(s.plan("星野，電影幾點開始？",{localModel}).action,"reply");
+  s.close();
+}
+for (const text of ["給我一點時間。","先讓我想一下，好嗎？","Could you give me a minute?"]){
+  const s=new V.Session({},{simulate:true});
+  assert.equal(s.plan(text).kind,"thinking",text);
+  assert.equal(s.paused,false);
+  assert.equal(s.plan("想好了，明天去哪裡？").action,"reply");
+  s.close();
+}
+for (const text of ["你還沒講完，好嗎？","你先把話說完。","你說完了我再回答。","等他說完再回答。",
+    "你不要打斷我朋友。","等我講完，這句話的英文怎麼說？","他剛說「讓我把話講完，好嗎？」",
+    "I haven't finished writing.","Let me finish my homework.","Wait until I finish my dinner.",
+    "彼は待ってくれる？","最後まで聞いてくれた？","아직 말이 안 끝났어? 라고 했어."]){
+  assert.equal(V.decide(text,{},{speaking:true}).action,"reply",text);
+}
+console.log("✓ A polite pause survives follow-up questions. Explicit handoffs release it without waiting.");

@@ -71,7 +71,7 @@
     quietSince: 0, idleStage: 0, idleT: 0, byeT: 0, lastIdle: "", still: false,                                   // 安靜
     lastEnd: 0, lastRest: 0, lastSpace: 0, lastText: "", carry: "", tone:null, receipt:null, deliberate:false, bringBack:false,
     mutedOutput:false, captions:true, lastVoiceAt:0, guardVoice:0, waitResult:false, draft:"",
-    sense:null, language:null, action:null, fallback:"", lastPolicy:null,
+    sense:null, language:null, action:null, revision:null, fallback:"", lastPolicy:null,
   };
   const rhythm = () => window.WarmthRhythm;
   function tune(text="") {
@@ -1229,7 +1229,7 @@
     clearTimeout(S.patientT); clearTimeout(S.gateT); clearTimeout(S.graceT); clearIdle();
     S.prefix = ""; S.patient = false; S.asked = ""; S.gate = false; S.overlap = false;
     S.stay = false; S.waitMode = false; S.hangAfter = ""; S.leaving = false;
-    S.deliberate=false; S.bringBack=false; S.draft=""; S.waitResult=false; S.lastVoiceAt=0;
+    S.revision=null; S.deliberate=false; S.bringBack=false; S.draft=""; S.waitResult=false; S.lastVoiceAt=0;
     S.tone=null; S.receipt=null; clearTimeout(S.guardVoice);
     S.quietSince = 0; S.idleStage = 0; S.lastIdle = ""; S.still = false; S.lastEnd = 0; S.lastText = ""; S.carry = "";
   }
@@ -1401,7 +1401,7 @@
   async function ask(text, o) {
     o = o || {};
     if (!S.x || !S.id) return;
-    S.deliberate=false; S.draft="";
+    S.revision=null; S.deliberate=false; S.draft="";
     const idleMin = o.idle || 0, bye = idleMin ? (o.bye || "") : "";
     const rejoin = !idleMin && (!!S.prefix || !!o.again);
     if (!idleMin && S.sense && !o.again && !o.system) {
@@ -1650,7 +1650,33 @@
     if (t) ask(t,{byVoice:true});
     else if (S.prefix) ask("",{byVoice:false,again:true});
   }
-  function holdFloor(kind,t) {
+  // Only the most recent unsent ASR chunk after an explicit hold can
+  // be removed, then restored until another turn arrives. Keep the
+  // language cue and timing context paired with the matching text.
+  function draftStep() {
+    const {fragments,currentGaps,chunkCue}=S.sense;
+    return {text:S.acc,fragments,currentGaps,chunkCue};
+  }
+  function reviseState() {
+    const d=S.revision;
+    if (!d||!S.x||!S.id||S.id!==d.call||S.turnNo!==d.turn||!S.deliberate||
+        !S.sense?.paused||S.phase!=="idle"||S.live||S.leaving||G.on||
+        S.acc!==(d.removed?d.before:d.after).text) return "";
+    return d.removed?"restore":"remove";
+  }
+  function reviseWaiting(action) {
+    if (!action||action!==reviseState()||S.userVoice||S.waitResult||S.draft||
+        pcmInput()&&window.YWSTT?.voice?.pending) return false;
+    const d=S.revision;
+    d.removed=!d.removed;
+    const {text,...context}=d.removed?d.before:d.after;
+    S.acc=text;
+    Object.assign(S.sense,context);
+    S.x.mine(join(S.prefix,text));
+    paint();
+    return true;
+  }
+  function holdFloor(kind,t,before) {
     clearIdle(); clearTimeout(S.mergeT); clearTimeout(S.patientT);
     if (talking() || F.playing) {
       const h=cut(); if (S.cutHeard==null) S.cutHeard=h;
@@ -1660,7 +1686,12 @@
     S.pend=null; S.draft="";
     // A filler or pause command isn't content and shouldn't be billed as
     // a model turn. Keep the unfinished clause only in this call.
-    if (kind==="open"||kind==="held") S.acc=join(S.acc,t).slice(-20000);
+    if (kind==="open"||kind==="held") {
+      const joined=join(S.acc,t);
+      S.acc=joined.slice(-20000);
+      if (kind==="held" && before && S.sense?.paused && joined===S.acc && before.text!==joined)
+        S.revision={call:S.id,turn:S.turnNo,before,after:draftStep(),removed:false};
+    }
     S.x?.mine(join(S.prefix,S.acc)||t);
     setPhase("idle");
     if (kind==="open" && S.acc.length>=30 && !S.userVoice) hum(S.turnNo);
@@ -1688,6 +1719,7 @@
     // if the next clip only contains noise, let discardNoise() release a
     // complete sentence. Explicit holds and dangling clauses still win.
     const observed=meta?.continues&&Number.isInteger(meta.pendingChunks)?{...meta,continues:false}:meta;
+    const before=S.sense?.paused && !S.live ? draftStep() : null;
     const plan=S.sense?.plan(t,observed||{},{
       speaking:during,patient:S.patient,mode:R?.resolve(R.mode(),t),pause:S.tone?.p.pause,
       afterQuestion:!during&&S.lastEnd>0&&S.sit?.at(-1)?.complete&&/[?？؟][」』”’")）\s]*$/u.test(S.lastText)
@@ -1695,6 +1727,7 @@
     const kind=plan?.kind||R?.classify(t)||"complete";
     S.action=plan;
     if (!t || kind==="noise" || plan?.action==="ignore") { discardNoise(meta?.pendingChunks>0); return; }
+    S.revision=null;
     if ((G.on||G.take?.paused||G.after)&&plan?.action!=="clarify") {
       // Controls do not pass through the LLM or start a second billable turn.
       const command=music()?.intent(t,{active:true});
@@ -1737,7 +1770,7 @@
       return;
     }
     heard(); clearTimeout(S.patientT); clearTimeout(S.mergeT);
-    if (plan?.action==="hold" || (kind==="thinking" || kind==="open") && opt.wait()) { holdFloor(kind,t); return; }
+    if (plan?.action==="hold" || (kind==="thinking" || kind==="open") && opt.wait()) { holdFloor(kind,t,before); return; }
     S.bringBack=kind==="resume";
     S.deliberate=false; S.waitMode=false;
     S.pend=meta ? {endAt:meta.endAt,sttAt:meta.sttAt} : null;
@@ -1843,7 +1876,7 @@
     S.micToken = null;
     const f = S.stopListen; S.stopListen = null; S.micOn = false; S.userVoice = false;
     clearTimeout(S.mergeT); clearTimeout(S.patientT); clearTimeout(S.guardVoice);
-    S.sense?.pause(); S.sense?.clear(); S.action=null;
+    S.sense?.pause(); S.sense?.clear(); S.action=null; S.revision=null;
     S.pendingKind=""; S.acc=S.prefix=S.draft=""; S.pend=null; S.overlap=S.deliberate=S.patient=S.waitResult=false;
     if (!ending) { if (S.held) resume(); if (S.gate) gateOff(); }
     if (f) try { if (f.abort) f.abort(); else f(); } catch { /* 略過 */ }
@@ -1929,7 +1962,7 @@
     if (!context?.live || !moss&&!context.ready?.(x.id,S.ch?.id)) return fallback("config");
     if(G.on&&!songPause()) songStop();
     cut(); clearIdle(); clearHum(); clearTimeout(S.mergeT);
-    S.acc=S.prefix=S.asked=""; S.bringBack=S.deliberate=false;
+    S.revision=null; S.acc=S.prefix=S.asked=""; S.bringBack=S.deliberate=false;
     S.cutHeard=null; S.said=[]; S.sit=[]; S.lineAll=""; turn=null;
     const original=context.live(x.id,S.ch.id);
     if (!original) return fallback("config");
@@ -2104,7 +2137,7 @@
     }
     const heardText=cut();
     if(S.cutHeard==null && heardText!=null) S.cutHeard=heardText;
-    S.hangAfter="";S.acc=S.prefix=S.draft=S.asked="";
+    S.revision=null; S.hangAfter="";S.acc=S.prefix=S.draft=S.asked="";
     S.waitMode=S.deliberate=S.patient=S.waitResult=false;
     clearTimeout(S.guardVoice);clearTimeout(S.mergeT);clearTimeout(S.patientT);
     clearIdle();heard();S.sense?.clear();G.lyr=null;
@@ -3002,13 +3035,14 @@
         !S.live && !viewHidden && !document.hidden && !!callView?.isConnected && permit.current()};
     },
     get inputLevel() { return S.micOn ? micLevel() : 0; },
+    reviseWaiting,
     continueListening() {
       // A quiet microphone can still have a final transcript in flight.
       if (!S.x || S.userVoice || S.waitResult) return false;
       if (S.live) return S.live.continueListening();
       if (!S.deliberate && !S.prefix && !S.sense?.paused) return false;
       unlock();
-      S.sense?.clear(); S.waitMode=false; S.deliberate=false;
+      S.revision=null; S.sense?.clear(); S.waitMode=false; S.deliberate=false;
       clearTimeout(S.mergeT); clearTimeout(S.patientT);
       if (!S.acc&&!S.prefix) { S.x.mine(""); paint();return true; }
       if (S.acc) { const text=S.acc;S.acc="";ask(text,{byVoice:true}); }
@@ -3043,6 +3077,7 @@
         id: S.id, charId: S.ch ? S.ch.id : "", phase: S.phase, micOn: S.micOn, engine: S.engine, held: S.held, queue: Q.items.length, speaking: !!(cur||S.live?.playing), generating: !S.genDone || !!(S.live?.response && !S.live.response.done),
         sharing:!!S.screen,realtime:!!S.live,fallback:S.fallback, action:S.action?.kind||"", paused:!!S.sense?.paused,
         output: !S.mutedOutput && !S.live?.blocked, captions:S.captions, status:callStatus(), mode:S.tone?.m || "", said: S.said.slice(), unlocked,
+        revision:reviseState(),
         turnPending: !!(S.userVoice||S.waitResult||S.live?.userSpeaking||S.live?.inputOrder?.length),
         waiting: !!(S.prefix||S.deliberate), patient: S.patient, prefix: S.prefix, gate: S.gate, stay: S.stay, waitMode: S.waitMode, leaving: S.leaving, hangAfter: S.hangAfter,
         idleStage: S.idleStage, still: S.still, quietMs: S.quietSince ? Date.now() - S.quietSince : 0, hums: F.items.length, humming: F.playing, tagStyle: style(),

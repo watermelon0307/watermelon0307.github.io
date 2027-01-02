@@ -287,6 +287,64 @@
     if (safer) return safer+(/\[\[\s*hangup\s*\]\]/i.test(raw)?'\n[[hangup]]':'');
     return raw;
   }
+  // Leave close reading, interpretation, practice and quoted dialogue
+  // alone, including short follow-ups that refer to the previous example.
+  const quoting=/[「」『』“”"《》\x60]|[讀读唸唱寫写譯译稿]|原[文句音樣样話话封]|原(?:本|[來来])的(?:文字?|句子?|[說说]法|[詞词]|用[語语]|[話话]|版本)|[複复轉转]述|念[一給给出遍]|重[複复來来播]|[繼继][續续][說说講讲]|照[著着說说念]|[一逐]字|[說说]一遍|再[說说放播]|[舉举]例|意思|造句|那句|上一[句段]|再[來来]一遍|不[要用][改動动]|[學学]我|模[仿擬拟]|怎[麼么][說说回]|[說说]法|そのまま|繰り返|もう一度|読み上げ|訳して|다시 말|번역|그대로/u;
+  const rehearsing=/客服|故事|[戲戏][劇剧]|笑[話话]|扮演|表演|配[音戲戏]|台[詞词]|[台臺]本|[練练][習习]|[試试]音|示[範范]|正式|[禮礼]貌|敬[語语]|感[謝谢]你|[為为]你解答|分享的[嗎吗]|[綜综]上所述|\b(?:quote|read|repeat|say|verbatim|pronounce|translat(?:e|ion)|rehearse|write|wording|original|lyrics?|story|practice|polite|formal|teach|copy|customer service|thank you for|hope this helps)\b/iu;
+  const literalRequest=s=>quoting.test(s)||rehearsing.test(s);
+  const markup=/[“”"「」『』《》\x60\[\]【】()（）〔〕<>*]|https?:/u;
+  const stockStart=/^\s*(?:(?:感[謝谢]你的分享|很高[興兴][為为]你解答|[這这]真的是一[個个]很好的[問问][題题]|[綜综]上所述)[，,。！!：:\n]|thank you for sharing[,.!](?=\s|$))\s*/iu;
+  const stockEnd=/(^|[。！？!?;\n；]|\.\s)\s*(?:(?:希望我的回答[對对]你有所[幫帮]助|你?[還还]有什[麼么](?:其他)?想[和跟]我分享的[嗎吗])[？?。！!]?|i hope this helps[.!]?|is there anything else i can help you with\?)\s*$/iu;
+  const contrast=/^(?:但|可是|不[過过]|[雖虽]然|要不是|才|只是|而|[並并]|but\b|though\b|however\b)/iu;
+  const words=text=>/[\p{L}\p{N}]/u.test(text);
+  // Apply the same edit to a whole reply or a stream of single characters.
+  // Hold only the exact opener (it might be the whole answer) or a possible
+  // sign-off (it might be followed by ordinary speech).
+  function spokenCopy(turn) {
+    let held='',literal=false;
+    return (line,spoken,final)=>{
+      const raw=held+line;
+      held='';
+      if (!raw || literal) return raw;
+      let copy=raw;
+      if (!spoken) {
+        const rest=raw.replace(stockStart,'');
+        if (rest!==raw) {
+          // Whether to omit the opener depends only on the next sentence.
+          // A stage direction several sentences later must not affect this.
+          let end=0;
+          for (;end<rest.length;end++) {
+            if (speechStops.includes(rest[end]) || rest[end]==='.' && speechPeriod(rest,end)) {
+              end++;
+              break;
+            }
+          }
+          const first=rest.slice(0,end);
+          if (!markup.test(first) && !contrast.test(first.trim())) {
+            if (!words(rest) && !final) {
+              held=raw;
+              return '';
+            }
+            if (words(first)) {
+              const reminder=/^我?已[經经]?[幫帮]你(?:建立|[設设]定?)(?:了)?提醒了?[。！!]?$/.test(first.trim());
+              const safe=reminder && !turn.receipts.has('add_todo') ? '我還沒設提醒。' : missingReceipt(first,turn);
+              copy=(safe || first)+rest.slice(end);
+            }
+          }
+        }
+      }
+      literal=markup.test(raw);
+      const end=!literal && stockEnd.exec(copy);
+      if (end) {
+        const sentence=copy.slice(0,end.index+end[1].length);
+        if (spoken || words(sentence)) {
+          if (!final) held=copy.slice(sentence.length);
+          copy=sentence;
+        }
+      }
+      return copy===raw ? raw : turn.guard(copy,spoken);
+    };
+  }
   // Compare actual sentence boundaries, not the model's choice of packet
   // size. A final dot needs one character of lookahead (e.g. "3." + "14").
   const speechStops='。！？!?；;\n؟؛۔।॥։។';
@@ -307,9 +365,11 @@
     const hold=turn.mode==='close'||turn.mode==='boundary'||turn.agency?.hold;
     let queue=[],pending='',received='',passed='',done=false;
     let brackets=0,aside=0,hasWords=false;
-    const flush=()=>{
-      if (!pending) return;
-      const clean=turn.goodbye(pending,hasWords);
+    const edit=!hold && turn.conversation && spokenCopy(turn);
+    const flush=(final=false)=>{
+      if (!pending && !(edit&&final)) return;
+      const safe=pending?turn.goodbye(pending,hasWords):'';
+      const clean=edit?edit(safe,hasWords,final):safe;
       if (clean) {
         // Punctuation can arrive a character at a time. If a plain clause
         // has already cleared review, let the voice splitter see both sides
@@ -361,6 +421,7 @@
       done=true;
       if (hold || !received) {
         passed=turn.goodbye(raw)||'';
+        if (edit) passed=edit(passed,false,true);
         if (passed) emit(passed);
         return passed;
       }
@@ -368,7 +429,7 @@
         const suffix=raw.slice(received.length);
         queue.push(suffix);pending+=suffix;
       }
-      flush();
+      flush(true);
       return passed;
     }
     return {write,finish};
@@ -457,7 +518,7 @@
     const body=replay(ownLines(rows,id),id,now);
     return {text:describe(body),busy:!!(body.left&&body.right),at:body.at};
   }
-  function begin({actor,rows=[],now=Date.now(),options=defaults,voice=false,input,group=false,
+  function begin({actor,rows=[],now=Date.now(),options=defaults,voice=false,conversational=false,input,group=false,
     proactive=false,remember=false,experiences=[],scene}) {
     const o=normalize(options);
     const prior=ownLines(rows,actor.id);
@@ -476,6 +537,15 @@
       turn.agencyPrompt=agency.prompt(turn.agency,group);
     };
     calibrate(scene);
+    // Voice uses its own prosody and pace controls. Keep every custom
+    // weight intact. Only express the unmodified profile in spoken terms.
+    const ordinary=voice && conversational && !group && !proactive && !!user &&
+      mode!=='task' && mode!=='close' && mode!=='boundary' && !turn.agency?.hold &&
+      !/客服|主持人|播報員|播报员|配音員|配音员/.test(actor.data?.occupation||'') &&
+      !literalRequest(user) && !rows.slice(-5).some(x=>x.sender==='user' &&
+        typeof x.content==='string' && literalRequest(x.content)) &&
+      Object.keys(tuning).every(k=>o[k]===defaults[k]);
+    if (ordinary) turn.conversation=true;
     turn.guard=(text,hasWords=false)=>agency?.guard(text,turn.agency,hasWords||turn.lines.length>0)??text;
     turn.goodbye=(raw,hasWords=false)=>{
       if (mode==='close' || mode==='boundary') raw=goodbye(raw,mode);
@@ -492,15 +562,17 @@
     ];
     if (!user && !proactive && last?.kind==='text') rules.push('沒有聽見對方說話，不替對方補出心事。');
     if (mode!=='task') {
-      rules.push(region+'，尊重既定語言、年齡、職業與用詞。自然度 0–100，'+
+      if (ordinary) rules.push(region+'，保留角色語言、年齡、職業與用詞。說話有輕重，長短自然，不硬加語助詞或旁白。');
+      else rules.push(region+'，尊重既定語言、年齡、職業與用詞。自然度 0–100，'+
         Object.entries(tuning).map(([k,label])=>label+o[k]).join('、')+'。權重不必逐項表演。');
       if (mode==='joke' && o.humor>=50) rules.push(o.tease>=50?'可以順著梗吐槽事情，別嘲弄人。':'可以接梗，別挖苦對方。');
-      if (o.casual>=75 && o.match>=60) rules.push('跟著對方的語速，允許停頓和改口，不要刻意打錯字。');
+      if (!ordinary && o.casual>=75 && o.match>=60) rules.push('跟著對方的語速，允許停頓和改口，不要刻意打錯字。');
       if (o.initiative<=30) rules.push('不另開話題。');
       if (o.emotion<=30) rules.push('情緒留在語氣裡，少用感嘆號。');
       if (o.length>=60 && user.length<=8) rules.push('短訊息短接，別自動展開。');
       if (o.questions<40 || recent.slice(-2).some(s=>/[？?]$/.test(s))) rules.push('僅缺關鍵資訊才反問。');
-      if (o.filter>=60) rules.push('略去客服開場、心理分析、排比總結和網文套語。');
+      if (ordinary) rules.push('順著話題接，省去複述、客服套話和總結。');
+      else if (o.filter>=60) rules.push('略去客服開場、心理分析、排比總結和網文套語。');
       if (recent.some(s=>/不是.{1,30}而是|不僅.{1,30}更是/.test(s))) rules.push('換句型，不重複轉折排比。');
       if (/道歉|對不起|原諒|吵架|生氣/.test(user)) rules.push('延續前情，允許慢慢恢復，一句道歉不抹掉矛盾。');
       if (!voice && describe(body)) {

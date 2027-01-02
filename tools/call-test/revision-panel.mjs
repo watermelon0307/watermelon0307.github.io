@@ -32,9 +32,52 @@ export async function exercise(page,shot,LLM){
   const phrase="我們週三去看海，好嗎？",fixed="我們週五去看海，好嗎？";
   LLM.replies.push(["週三","週三要幾點出發？"]);
   const inject=(s,partial=false)=>page.evaluate(([s,part])=>transcribe(s,part),[s,partial]);
+  const revise=page.locator('#root .call [data-wcp="revise"]');
+  const proceed=page.locator('#root .call [data-wcp="resume"]');
+  await inject("等我說完，好嗎？");
+  await proceed.waitFor({state:"visible"});
+  assert.ok(!await revise.isVisible());
   await inject("我們週三",true);
   assert.equal(await page.locator(edit).count(),0);
   await inject(phrase);
+  await revise.waitFor({state:"visible"});
+  // The name starts a sentence about a role. It does not lift the hold.
+  await inject("餘溫和",true);
+  assert.ok(await revise.isDisabled() && await proceed.isDisabled());
+  await inject("餘溫和小川也要一起去。");
+  assert.ok(await page.evaluate(()=>YWCall.state.paused));
+  assert.equal(await revise.innerText(),"移除末段");
+  await shot(page,"pause-addition");
+  for (const [width,height] of [[320,486],[375,667],[568,320],[667,300],[844,390],[1024,768]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(180);
+    const targets=await page.locator('.call :is(.wp-status,.wp-opts) button:visible').evaluateAll(buttons=>
+      buttons.map(b=>{
+        const {x,y,width:w,height:h}=b.getBoundingClientRect();
+        return {x,y,w,h,hit:b.contains(document.elementFromPoint(x+w/2,y+h/2))};
+      }));
+    assert.equal(targets.length,4);
+    for (const [i,a] of targets.entries()) {
+      assert.ok(a.hit && a.h>=44 && a.w>=44 && a.x>=0 && a.x+a.w<=width+1 && a.y>=0 && a.y+a.h<=height+1);
+      for (const b of targets.slice(i+1)) {
+        assert.ok(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y,
+          JSON.stringify({width,height,a,b}));
+      }
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForTimeout(180);
+  await revise.click();
+  assert.equal(await revise.innerText(),"還原末段");
+  assert.ok(await page.evaluate(()=>YWCall.state.paused));
+  assert.equal((await requests()).length,0);
+  await shot(page,"pause-removed");
+  await revise.click();
+  assert.equal(await revise.innerText(),"移除末段");
+  await revise.click();
+  assert.equal((await requests()).length,0);
+  await proceed.click();
+  await revise.waitFor({state:"hidden"});
   await page.waitForSelector(edit);
   await page.waitForFunction(()=>revisionRequests.length===1&&!YWCall.state.generating);
   await shot(page,"revise-subtitle");

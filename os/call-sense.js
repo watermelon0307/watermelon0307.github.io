@@ -484,11 +484,55 @@
   // speaker whether they have finished. No substring or speaker matching.
   function keepTalking(s) {
     if(/^你(?:話?都?|都話)還沒有?說完/u.test(s))return false;
-    return wait.test(s)||
+    return wait.test(s)||/^i (?:haven['’]t|have not) finished(?: (?:talking|speaking|yet))?$/u.test(s)||
       /^(?:我(?:話?都?|都話)(?:沒有?|未)說完[耶欸啦呀喔咧啊]?|(?:你先?)?等我說完先啦?|你?先?(?:讓|等|聽)我(?:先|把話)?說完再(?:說|回答我?|回[覆复]我?)|我說完你再(?:說|回答我?|回[覆复]我?)|i (?:wasn['’]t|was not) (?:done|finished)(?: (?:talking|speaking))?)$/u.test(s);
+  }
+  // Only complete requests. ASR may omit the comma before 「好嗎」.
+  function floorRequest(body) {
+    if (/\p{sc=Han}/u.test(body)) {
+      const s=body.replace(variants,traditional).replace(/\s+/gu,"")
+        .replace(/^(?:不好意思|抱歉|麻煩你?|拜託你?|[嗯啊欸])[,、]?/u,"")
+        .replace(/^(?:請你?|你?(?:能不能|可以|可不可以|可唔可以|能|可否))(?=先?(?:[聽等讓別]|不要|唔好|暫停|停一下|稍等))/u,"")
+        .replace(/[,、]?(?:好嗎|好不好|可以嗎|行嗎|得唔得)$/u,"");
+      if (/^你?先?[等聽讓]我先?(?:把(?:話|這句|這段話))?說完了?[,、]?你?再(?:說話?|接話|回(?:答|[覆复])?我?|換你說?)$/u.test(s) ||
+          /^(?:等我一下[,、]?)?我說完再換你說?$/u.test(s) ||
+          /^我(?:真的?|都)還沒有?說完[耶欸啦呀喔啊]?$/u.test(s) ||
+          /^你?先?(?:讓|聽|等)我(?:把話)?說完先[啦呀]?$/u.test(s) ||
+          /^你?先?(?:不要|別)再?打斷我了$/u.test(s)) return "stop";
+      if (s!==body && /^你?先?(?:[聽等讓別]|不要|唔好|暫停|停一下|稍等)/u.test(s) && keepTalking(s))return "stop";
+      if (/^請?你?先?[給给]我一[點点][時时][間间](?:想一下)?$/u.test(s)||
+          s!==body && /^先?[讓等]?我想/u.test(s) && thinking.test(s))return "thinking";
+    }
+    if (/^(?:ちょっと|少し)?(?:最後まで聞いて|待って)(?:ください|くれる|もらえる|くれますか|もらえますか)$/u.test(body)||
+        /^(?:내 말(?:을)? (?:좀 )?끝까지 들어 ?(?:줘요?|주세요)|아직 말이 안 끝났(?:어|어요))$/u.test(body))return "stop";
+    const request=body.replace(/^(?:(?:would|will|could|can) you )?(?:please )?/u,"")
+      .replace(/,? please$/u,"");
+    if (/^let me finish(?: my sentence| talking| speaking)?$/u.test(request) ||
+        /^wait (?:till|until) i(?: finish(?: talking| speaking)?|(?:['’]?m| am) done)$/u.test(request) ||
+        /^wait for me to finish(?: speaking)?$/u.test(request))return "stop";
+    if (/^give me a (?:moment|second|minute)(?: to think)?$/u.test(request))return "thinking";
+  }
+  // Only full handoffs after a pause, never embedded in a longer turn.
+  function handoffAfterPause(body) {
+    if (/[完繼继]/u.test(body)) {
+      const s=body.replace(variants,traditional).replace(/\s+/gu,"")
+        .replace(/^(?:好[了啦啊]?|先這樣)[,、]?/u,"");
+      const rest=s.replace(/^我(?:已[經经]|剛剛)?說完[了啦喇][,、。]?/u,"");
+      if (rest!==s && (resume.test(rest)||
+          /^(?:你再接著說吧?|而家到你說?啦?|你繼續說啦)$/u.test(rest)))return true;
+      if (/^你可以繼續(?:說了[吧嗎]?|了[吧啊]?)$/u.test(s))return true;
+    }
+    const line=body.replace(/^(?:ok(?:ay)?|all right|alright)[, ]+/u,"");
+    const next=line.replace(/^i(?:['’]ve| have) finished[, ]+/u,"");
+    if (next!==line && resume.test(next))return true;
+    return /^(?:i(?:['’]?m| am) (?:done|finished) (?:speaking|talking|now)|you can (?:speak|answer|continue|keep talking|finish your sentence) now)$/u.test(line) ||
+      /^(?:続けて(?:くれる|くれますか)|もう話してもいいよ|話し終わったよ|(?:다 말했어[.,] )?이제 (?:계속해 ?주세요|대답해 ?줘|말해))$/u.test(body);
   }
   function control(body,ctx){
     if(reject.test(body))return "cancel";
+    const floor=floorRequest(body);
+    if(floor)return floor;
+    if(ctx.paused&&handoffAfterPause(body))return "resume";
     if(ctx.speaking&&!ctx.expectAnswer&&/^(?:欸?你(?:又|剛剛|刚刚)?(?:[搶抢][話话]|打[斷断]我)了|not yet(?:,? please)?)$/u.test(body))return "thinking";
     if(ctx.paused&&/^(?:好了|可以了|我[說说講讲]好了|我已[經经][說说講讲]完[了啦]|いいよ|i(?:['’]?m| am) ready now|what were you saying)$/u.test(body))return "resume";
     const parts=body.replace(/^(?:就[這这][樣样]|[沒没]事了?|可以了|你[剛刚]{1,2}[講讲說说]到一半|もういいよ|いいよ|じゃあ|えっと|no (?=wait\b))[、,\s]*/u,"")
@@ -526,6 +570,8 @@
        /^[8八]{1,2}[,、 ]?我(?:等一下|[馬马]上|[現现]在|待[會会])就?(?:[過过]去|[來来]|回[來来家]|下[樓楼]|去吃[飯饭])[哦喔啦]?$/.test(s)&&!/[?？]/u.test(t))return "other";
     if (p.address&&!addressed&&(meta.addressed===false||someone.test(s)||self.test(s))) return "other";
     const cue=small&&control(meta.localModel?body.replace(/^[ia] *(?=先[暫暂停等])/u,""):body,ctx);
+    // A name or a low-confidence transcript cannot lift an explicit hold.
+    if(ctx.paused&&meta.confidence>0&&meta.confidence<.32&&cue!=="stop")return "noise";
     if(cue)return cue;
     if(ctx.paused&&meta.localModel&&/^好[呀喇辣拉勒嘞樂乐][,、 ]?[換换]你[說说講讲]了?$/u.test(body))return "resume";
     if(meta.localModel&&p.semantic&&!meta.continues&&!ctx.paused&&!ctx.expectAnswer&&
@@ -562,7 +608,7 @@
        /^えっと[,、 ]?[\p{sc=Katakana}ー]{1,9}$/u.test(s))return "thinking";
     const correcting=p.repair&&repair.test(s);
     if (meta.continues) return "open";
-    if (ctx.paused&&!addressed) {
+    if (ctx.paused) {
       if(small&&/^(?:(?:我[們们])?[繼继][續续]|(?:let['’]s )?continue )/u.test(body)&&L()?.command?.(body))return "complete";
       return "held";
     }
@@ -984,6 +1030,9 @@
     policy(role=this.role) {
       const policy=this.router.policy(role);
       policy.compactVoice=this.prefs.compactVoice;
+      // Shorten casual speech only. Preserve literal and learning tasks.
+      policy.conversational=!!(this.prefs.natural && !this.prefs.coach && !policy.caption &&
+        policy.locales.length===1 && policy.mode!=="access" && window.YWTurn?.ownDelivery?.(policy.mode));
       if(this.delivery)policy.delivery=this.delivery;
       if (this.prefs.expression) {
         const p=this.lastInfo?.prosody;

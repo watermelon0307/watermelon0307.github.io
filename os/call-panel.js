@@ -38,6 +38,7 @@
   const crest='<svg class="wp-sign" viewBox="0 0 80 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2 15 Q25 9 35 14 T76 12 M12 18Q27 19 37 14T68 8" opacity=".58"/><path d="M41 1Q40 10 34 11Q40 12 41 21Q42 12 48 11Q42 10 41 1" fill="currentColor" stroke="none"/><path d="M23 5v5m-2.5-2.5h5m31 6v5m-2.5-2.5h5"/></svg>';
   const orbit='<i class="wp-orbit" aria-hidden="true"><i></i><b></b><em></em></i>';
   let panel=null, focus=null, view=null;
+  const field=s=>panel?.querySelector(s);
   const controls=new WeakMap();
   function add(parent,cls,html) {
     const node=document.createElement("div");
@@ -54,6 +55,7 @@
     else if (action==="speaker") api.toggleSpeaker();
     else if (action==="captions") api.toggleCaptions();
     else if (action==="resume") api.continueListening();
+    else if (action==="revise") api.reviseWaiting(b.dataset.action);
     else open(action,api.state.charId,true);
   }
   function language(p,d) {
@@ -104,8 +106,9 @@
       v.lang=v.options.querySelector("span"); v.mode=v.options.lastElementChild.querySelector("span");
     }
     if (!v.badge?.isConnected) {
-      v.badge=add(top,"wp-status",'<i></i><span role="status"></span><button type="button" data-wcp="resume" hidden>'+icon("play",13)+'繼續</button>');
+      v.badge=add(top,"wp-status",'<i></i><span role="status"></span><button type="button" data-wcp="revise" hidden></button><button type="button" data-wcp="resume" hidden>'+icon("play",13)+'繼續</button>');
       v.state=v.badge.querySelector("span");v.resume=v.badge.lastElementChild;
+      v.revise=v.resume.previousElementSibling;
     }
     if (v.speaker.getAttribute("aria-pressed")!==String(s.output)) {
       v.speaker.querySelector(".c").innerHTML=icon(s.output?"sound":"mute");
@@ -118,6 +121,12 @@
     const wait=s.paused||s.waiting&&s.phase==="idle"&&s.status!=="hearing";
     v.resume.hidden=!wait;
     v.resume.disabled=s.turnPending;
+    v.revise.hidden=!wait||!s.revision;
+    if (s.revision) {
+      v.revise.disabled=s.turnPending;
+      if(v.revise.dataset.action!==s.revision) v.revise.dataset.action=s.revision;
+      label(v.revise,s.revision==="remove"?"移除末段":"還原末段");
+    }
     const status=wait&&s.turnPending?"正在聆聽":s.paused?"等待指示":s.phase==="sing" ?
       (s.song?.needTap?"等待播放":s.song?.duck?"正在聆聽":s.song?.st==="play"?(s.song.mode==="hum"?"本機哼唱":"正在演唱"):"準備演唱") :
       s.fallback||states[s.status]||(s.micOn?"正在聆聽":"麥克風已關閉");
@@ -259,7 +268,7 @@
         if(v!==view||!current()){ctrl.abort();return;}
         if(resuming)p.resumed=true;
         p.done=n===total?100:Math.min(99,Math.floor(n*100/total));
-        const bar=panel?.querySelector("[data-download="+source+"]");
+        const bar=field("[data-download="+source+"]");
         if(!bar)return;
         bar.value=p.done;
         label(bar.closest(".wcp-block")?.previousElementSibling?.querySelector("small"),packPercent(p));
@@ -527,7 +536,7 @@
     if(reset) {
       v.previous=prev?.initial||v.previous;v.trial=null;
     } else {
-      if(!v.sample.trim())return panel.querySelector("#wcp-sample")?.focus();
+      if(!v.sample.trim())return field("#wcp-sample")?.focus();
       const {plan,router}=previewTurn();
       const reply=plan.action==="reply";
       const paused=plan.kind==="stop"||!!prev?.paused&&!reply&&plan.action!=="cancel";
@@ -541,7 +550,7 @@
       v.previous=router.primary;
     }
     v.sample="";v.activity="idle";draw(true);
-    panel.querySelector("#wcp-sample")?.focus({preventScroll:true});
+    field("#wcp-sample")?.focus({preventScroll:true});
   }
   function previewResult() {
     const {p,sample:text,previous,activity}=view;
@@ -627,11 +636,11 @@
       v.meter=setInterval(()=>playhead(v),66);
       return;
     }
-    const el=panel.querySelector("#wcp-meter"), out=panel.querySelector("#wcp-level");
-    if (!el&&!panel.querySelector("#wcp-prediction")) return;
+    const el=field("#wcp-meter"), out=field("#wcp-level");
+    if (!el&&!field("#wcp-prediction")) return;
     v.meter=setInterval(()=>{
       if (document.hidden||view!==v||!current()) return;
-      const live=panel.querySelector("#wcp-prediction"),prediction=get()?.turnPrediction;
+      const live=field("#wcp-prediction"),prediction=get()?.turnPrediction;
       if(live&&(v.scribeMode!==get()?.scribeMode||v.terms?.busy&&!get()?.scribeTerms?.busy)){draw();return;}
       if(live)live.textContent=Number.isFinite(prediction)?Math.round(prediction*100)+"%":"—";
       if(!el)return;
@@ -715,7 +724,7 @@
     }
     const allowed=()=>canPlay(v,exporting);
     if(!allowed())return say("請等通話安靜時再試聽。");
-    const btn=panel.querySelector('[data-audition="'+mode+'"]');
+    const btn=field('[data-audition="'+mode+'"]');
     btn.setAttribute("aria-pressed","true");
     if(mode==="compare")chooseMix("wet");
     label(btn,exporting?"取消":"停止");
@@ -762,7 +771,7 @@
   function playhead(v) {
     if(view!==v||!panel)return;
     if(v.solo&&!canPlay(v,v.solo.mode==="stem"))return stopSolo();
-    const roll=panel.querySelector(".wcp-roll");
+    const roll=field(".wcp-roll");
     if(!roll||!v.edit)return;
     const track=get()?.music;
     let tick=v.solo?.position();
@@ -797,7 +806,7 @@
       label("remove","刪除本段",count===1)+'</select></div>';
   }
   function revealNote() {
-    const roll=panel?.querySelector(".wcp-roll");
+    const roll=field(".wcp-roll");
     const el=roll?.children[view.note];
     if(el)roll.scrollLeft=Math.max(0,el.offsetLeft-12);
   }
@@ -901,7 +910,7 @@
     if(["sequence","undo","redo","fromTake"].includes(action))revealNote();
   }
   function syncSong(force=false) {
-    const target=panel?.querySelector(".wcp-transport");
+    const target=field(".wcp-transport");
     if (!target||!current()) return;
     const track=get().music;
     if(view.diction&&view.origin!==track.score)view.diction();
@@ -916,7 +925,7 @@
     const active=target.contains(document.activeElement)?document.activeElement.dataset:null;
     const scroll=target.querySelector(".wcp-roll")?.scrollLeft||0;
     target.innerHTML=songTransport(track,songPreferences());
-    const ab=panel.querySelector(".wcp-ab");
+    const ab=field(".wcp-ab");
     if(ab)ab.hidden=!track.score||track.preparing||view.origin!==track.score;
     const roll=target.querySelector(".wcp-roll");
     if(roll) roll.scrollLeft=scroll;
@@ -954,7 +963,7 @@
     }).join("")+'</div>';
   }
   async function loadLibrary() {
-    const v=view,target=panel?.querySelector(".wcp-library");
+    const v=view,target=field(".wcp-library");
     if(!v||!target||!target.open||!singer()?.library||!v.charId||!current())return;
     const id=v.charId;
     const token=v.load=Symbol();
@@ -972,7 +981,7 @@
     if (!v.library?.some(s=>s.id===key)&&key!=="") return;
     if(drop&&(!key||key!==v.removing)) {
       v.removing=key;
-      panel.querySelector(".wcp-library").lastElementChild.innerHTML=libraryList();
+      field(".wcp-library").lastElementChild.innerHTML=libraryList();
       return;
     }
     try {
@@ -1046,9 +1055,9 @@
     stopSolo();
     const tab=view.tab;
     for(const b of panel.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed",b.dataset.tab===tab);
-    label(panel.querySelector("h2"),titles[tab][0]);
-    label(panel.querySelector(".wcp-title small"),titles[tab][1]);
-    const body=panel.querySelector(".wcp-body");
+    label(field("h2"),titles[tab][0]);
+    label(field(".wcp-title small"),titles[tab][1]);
+    const body=field(".wcp-body");
     const scroll=reset?0:body.scrollTop;
     const x=reset?0:body.querySelector(".wcp-cases")?.scrollLeft;
     body.classList.toggle("wcp-updating",!reset);
@@ -1058,7 +1067,7 @@
     body.innerHTML="<section>"+h+"</section>";
     if (tab==="music"&&view.inCall) {
       syncSong(true);
-      const book=panel.querySelector(".wcp-library");
+      const book=field(".wcp-library");
       if(book) book.ontoggle=()=>{
         if(!view||!book.isConnected)return;
         view.bookOpen=book.open;
@@ -1078,7 +1087,7 @@
     meter();
   }
   function say(msg) {
-    const el=panel?.querySelector(".wcp-feedback");
+    const el=field(".wcp-feedback");
     if (!el) return;
     label(el,msg);el.hidden=!msg;
   }
@@ -1171,7 +1180,7 @@
       v[key]=value;
     } else if(key==="lyrics"||key==="writer"){
       v[key]=value;v.lyricRights=false;
-      panel?.querySelector('[data-switch="lyricRights"]')?.setAttribute("aria-checked","false");
+      field('[data-switch="lyricRights"]')?.setAttribute("aria-checked","false");
     } else if(key==="lyricRights"){
       v.lyricRights=!!value;
     } else if (key==="license") {

@@ -19496,7 +19496,11 @@ async function OJ(e, A, t, ywO) {
   try {
     const speechRows=history.slice(-32).map((x,index)=>({sender:x.who==="user"?"user":i.id,
       content:x.text,kind:"voice",id:"voice-"+index,createdAt:Number.isSafeInteger(x.at)?x.at:+e.now()}));
-    const human=A.crisis ? null : globalThis.YWHumanSense?.begin({actor:i,voice:true,input:t||"",rows:speechRows,now:+e.now()});
+    // A live utterance normally carries the wait hint. Keep that hint and
+    // its control token intact. Idle, song and vision prompts stay literal.
+    const ordinary=!ywO?.note || ywO.note===globalThis.YWTurn?.MAYBE_UNFINISHED;
+    const human=A.crisis ? null : globalThis.YWHumanSense?.begin({actor:i,voice:true,input:t||"",rows:speechRows,now:+e.now(),
+      conversational:policy?.conversational && ordinary && !ywDisplay && !sharing && !ywLiveFrame && !ywGot.size});
     const speech=human?.speech(part=>{
       if (!ywO?.cut && !ywO?.ac?.signal.aborted) ywO?.on?.(part);
     });

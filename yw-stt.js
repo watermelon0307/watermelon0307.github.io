@@ -547,12 +547,12 @@
   // A paused turn can contain a clear address but a damaged hand-off
   // verb. Recheck only that short local recording. The new, unbiased,
   // language-specific decode must independently hear the full command.
-  function slowerCheck(samples) {
+  function slowerCheck(samples,speed=.9) {
     // At most 3.2 s. Move phonemes relative to the recognizer's frame
     // boundaries. Never alter input level, mic rate or playback.
-    const slower=new Int16Array(Math.floor((samples.length-1)/.9));
+    const slower=new Int16Array(Math.floor((samples.length-1)/speed));
     for(let i=0;i<slower.length;i++){
-      const t=i*.9,j=Math.floor(t);
+      const t=i*speed,j=Math.floor(t);
       slower[i]=Math.round(samples[j]+(samples[j+1]-samples[j])*(t-j));
     }
     return slower;
@@ -563,13 +563,60 @@
     return r.text.trim().replace(/[。.!！]$/u,"").replace(/[现话换说講讲]/gu,
       c=>({"现":"現","话":"話","换":"換","说":"說","講":"說","讲":"說"})[c]);
   }
+  // On short local clips only, a noisy two-syllable lead-in can turn a
+  // clear request to be heard into a question. Recheck that one case. The
+  // second pass must agree on the *entire* request after the two syllables.
+  // Alternatives can only keep the floor. Never patch text or give consent.
+  function checkRequest(r) {
+    const raw=handoffText(r);
+    const suffix=raw.match(/^\p{sc=Han}{2}([讓让等聽听]我(?:把[話话])?說完[,，、]?(?:好|可以)[嗎吗][?？]?)$/u)?.[1];
+    const other=/^[他她它別别不沒没誰谁我]|^\p{sc=Han}[不別别]/u;
+    if(!suffix||other.test(raw)||window.WarmthVoiceSense?.decide(raw).kind!=="question")return;
+    const spoken=s=>s.replace(/[,，、?？]/gu,"");
+    const tail=spoken(suffix);
+    return second=>{
+      const plain=spoken(handoffText(second));
+      if(plain.slice(2)!==tail||other.test(plain)||!/^\p{sc=Han}{2}/u.test(plain))return;
+      const heads=[plain.slice(0,2)];
+      for(const option of second.choices||[]) {
+        const v=spoken(handoffText({...second,text:option}));
+        if(v.slice(2)===tail && (v[0]===plain[0] || v[1]===plain[1]))heads.push(v.slice(0,2));
+      }
+      // Each syllable must have independent acoustic support. No guesses
+      // from a general phonetic dictionary or a personal pronunciation.
+      for(const h of ["你先","請先","请先","請你","请你","拜託","拜托","麻煩","麻烦"]) {
+        if(heads.some(x=>x[0]===h[0])&&heads.some(x=>x[1]===h[1]))return "stop";
+      }
+    };
+  }
+  async function recheckRequest(r,recognize,current) {
+    const review=checkRequest(r);
+    if(!review||!current())return r;
+    try {
+      const heard=await recognize(review);
+      if(current()&&heard?.holdHint==="stop")return {...r,holdHint:"stop"};
+    }catch{} // Preserve the first pass if the optional check fails.
+    return r;
+  }
   async function recheckHandoff(r,recognize,current) {
     const first=handoffText(r);
     const hit=first.match(/^((?:現在|好了?|那)[,，、 ]?)[話唤喚](你說[了吧啦]?)$/u);
-    if(!hit||!current())return r;
+    // Code switching can map a spoken 好 to a Latin token. Never release
+    // from that spelling alone. Recheck the same audio, require an explicit
+    // handoff in Mandarin, and preserve the original pause if uncertain.
+    const mixed=first.match(/^h(?:ao|ow)[,，、 ]?(現在換你(?:說[了吧啦]?)?)$/iu);
+    const verb=first.match(/^好[,，、 ]?現在([話歡欢唤喚])(你(?:說[了吧啦]?)?)$/u);
+    if(!(hit||mixed||verb)||!current())return r;
     try{
-      const heard=await recognize();
-      if(current()&&handoffText(heard)===hit[1]+"換"+hit[2])return heard;
+      // Keep the original timing close for the mixed-language opening or
+      // an uncertain huan. A damaged "話你說" benefits from more spacing.
+      const near=mixed||verb&&/[歡欢]/u.test(verb[1]);
+      const heard=await recognize(undefined,near ? .98 : .9);
+      if(!current())return r;
+      const verified=handoffText(heard);
+      if(hit&&verified===hit[1]+"換"+hit[2])return heard;
+      const expected=mixed?"好"+mixed[1]:verb?"好現在換"+verb[2]:"";
+      if(expected&&verified.replace(/^好[,，、 ]?/u,"好")===expected)return heard;
     }catch{} // A failed check cannot release a pause.
     return r;
   }
@@ -867,11 +914,16 @@
           const terms=opts.terms?.();
           const reusable=!!prepared&&prepared.language===language&&String(prepared.terms)===String(terms);
           let work=reusable?prepared.result:device.decode(pcm(frames,total),language,terms,pauseReview(total));
-          if(call&&opts.sense.paused&&opts.sense.prefs.semantic&&(!language||language==="auto")&&
+          if(call&&opts.sense?.prefs?.semantic&&(!language||language==="auto")&&
              !info.continues&&total<=3200*16&&!shortChunks&&!device.slow){
+            const paused=opts.sense.paused;
             const current=()=>!signal.aborted&&stamp===session&&opened&&!muted&&!stopped&&turn===utterance&&
-              opts.sense.paused&&opts.sense.prefs.semantic&&!device.busy&&opts.sense.listening(false)===language;
-            work=work.then(r=>recheckHandoff(r,()=>device.decode(slowerCheck(pcm(frames,total)),"zh"),current));
+              opts.sense.paused===paused&&opts.sense.prefs.semantic&&!device.busy&&opts.sense.listening(false)===language;
+            // A little more spacing for the two ambiguous syllables of a
+            // request to wait. This can only retain the caller's turn.
+            const again=(review,speed=.8)=>device.decode(slowerCheck(pcm(frames,total),speed),"zh",null,review);
+            const check=paused?recheckHandoff:recheckRequest;
+            work=work.then(r=>check(r,again,current));
           }
           return work.then(function (result) {
             if(reusable)info.earlyDecode=true;

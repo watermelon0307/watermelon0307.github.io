@@ -99,9 +99,22 @@ try {
       p.finish("我想學日語。");await wait(400);
       if(C.state.turnPending)throw Error("Stuck after ASR");
       r.heldUntilResponse=C.state.waiting&&p.model.length===n;
+      const original=p.mine;
+      if(C.state.revision!=="remove")throw Error("No unsent addition");
+      p.talk();p.listen();
+      if(C.reviseWaiting("remove"))throw Error("Removed before the new transcript was ready");
+      p.finish("不小心聽錯了這一段。");
+      const revised=p.mine;
+      if(!revised.includes("不小心")||!C.reviseWaiting("remove")||C.state.revision!=="restore"||
+          p.mine!==original||C.reviseWaiting("remove")||!C.state.paused||p.model.length!==n)
+        throw Error("Must retract the last addition only, without replying");
+      if(!C.reviseWaiting("restore")||p.mine!==revised||!C.state.paused||p.model.length!==n||
+          !C.reviseWaiting("remove")||p.mine!==original) throw Error("Interrupted undo");
       p.say('換你說');
       await p.until(()=>p.live);
       r.joined=p.model.at(-1).text;
+      if(C.state.revision||C.reviseWaiting("restore")||r.joined.includes("不小心"))
+        throw Error("Removed fragment reached a new turn");
       p.live.onboundary({charIndex:3});
       const old=p.live;
       p.talk();r.held=C.state.held;
