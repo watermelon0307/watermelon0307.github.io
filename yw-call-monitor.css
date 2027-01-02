@@ -339,20 +339,23 @@ html:root.wos-oncall .wos-pill{top:var(--wp-safe);right:calc(env(safe-area-inset
 :root .call.yc-on>.subs~.ctrls .wp-music{grid-area:2/19/3/25}
 :root .call.yc-on>.subs~.ctrls .yx-give{grid-area:2/25/3/-1}
 :root .call.yc-on>.subs~.ctrls .yx-cam.none{display:none}
-:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .row3:first-of-type>.cbtn:nth-child(2){grid-area:2/1/3/6}
-:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .wp-captions{grid-area:2/6/3/11}
-:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .row3:first-of-type>.cbtn:nth-child(3){grid-area:2/11/3/16}
-:root .call.yc-on>.subs~.ctrls .yx-cam:not(.none){grid-area:2/16/3/21}
-:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .wp-music{grid-area:2/21/3/26}
-:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none)) .yx-give{grid-area:2/26/3/-1}
-:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam){
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none),.yx-screen:not([hidden])) .row3:first-of-type>.cbtn:nth-child(2){grid-area:2/1/3/6}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none),.yx-screen:not([hidden])) .wp-captions{grid-area:2/6/3/11}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none),.yx-screen:not([hidden])) .row3:first-of-type>.cbtn:nth-child(3){grid-area:2/11/3/16}
+:root .call.yc-on>.subs~.ctrls :is(.yx-cam:not(.none),.yx-screen:not([hidden])){grid-area:2/16/3/21}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none),.yx-screen:not([hidden])) .wp-music{grid-area:2/21/3/26}
+:root .call.yc-on>.subs~.ctrls:has(.yx-cam:not(.none),.yx-screen:not([hidden])) .yx-give{grid-area:2/26/3/-1}
+:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam,.yx-screen){
   font-size:12px;gap:3px;min-height:46px;color:var(--wp-dim)
 }
-:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam) .c{
+:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam,.yx-screen) .c{
   width:32px;height:27px;color:inherit;box-shadow:none;background:none;border-radius:10px
 }
-:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam) .c svg{width:22px;height:22px}
-:root .call.yc-on .ctrls :is(.wp-captions[aria-pressed=true] .c,.row3:first-of-type>.cbtn:not(:first-child) .c.on){
+:root .call.yc-on .ctrls :is(.row3:first-of-type>.cbtn:not(:first-child),.wp-captions,.wp-music,.yx-give,.yx-cam,.yx-screen) .c svg{width:22px;height:22px}
+/* Sharing and taking a photo occupy the same position in the six-action row. */
+:root .call.yc-on .ctrls .yx-screen[hidden]{display:none}
+:root .call.yc-on .ctrls .yx-screen em{white-space:nowrap;font-size:clamp(10px,3.1vw,12px)}
+:root .call.yc-on .ctrls :is(.yx-screen[aria-pressed=true] .c,.wp-captions[aria-pressed=true] .c,.row3:first-of-type>.cbtn:not(:first-child) .c.on){
   color:var(--wp-accent);background:var(--wp-tint);box-shadow:inset 0 0 0 1px var(--wp-cast)
 }
 :root .call.yc-on .typebox{grid-area:1/1/2/-1;margin:0 0 10px;align-items:center}

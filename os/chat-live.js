@@ -244,6 +244,58 @@
     var draftAt = 0, composing = false;
     var pill = null, pillTxt = null, pillBtn = null, pillBar = null, lastOn = 0, typingRoom = null;
     function curConv() { var c = inst.state.view === 'chat' ? convOf(inst.state.who) : null; return c && c.type !== 'group' ? c : null; }
+    // This transient view is scoped to the foreground room, never a message.
+    let mirror=null, folded=false;
+    function clearMirror() {
+      if (!mirror) return;
+      cancelAnimationFrame(mirror.frame);
+      mirror.node.remove();
+      mirror=null;
+    }
+    function mirrorCurrent(item) {
+      const room=curConv();
+      return foreground && !document.hidden && W.isCurrentProfile() && W.draftOwner()===item.owner &&
+        room?.id===item.conversationId && room.settings?.mirror===true && item.sender===chOf(inst.state.who)?.id;
+    }
+    W.on(ev=>{
+      if (ev?.type!=='typing_mirror') return;
+      if (!ev.text) {
+        if (mirror?.generation===ev.generation) clearMirror();
+        return;
+      }
+      const item={...ev,owner:W.draftOwner()}, foot=root.querySelector('.cr-foot');
+      if (!foot || !mirrorCurrent(item)) return;
+      clearMirror();
+      const node=item.node=document.createElement('section');
+      node.className='xn-mirror';
+      node.innerHTML='<button type="button"><i aria-hidden="true"></i>輸入預覽<span></span></button><div dir="auto"></div>';
+      const btn=node.firstChild, line=node.lastChild;
+      function fold() {
+        line.hidden=folded;
+        btn.setAttribute('aria-expanded',String(!folded));
+        btn.lastChild.textContent=folded?'展開':'收起';
+      }
+      btn.onclick=()=>{folded=!folded;fold();};
+      fold();
+      foot.prepend(node);
+      mirror=item;
+      const chars=Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(ev.text),v=>v.segment) : Array.from(ev.text);
+      const start=performance.now();
+      let last=0;
+      function paint(now) {
+        if (mirror!==item) return;
+        if (!mirrorCurrent(item) || !node.isConnected || now-start>ev.duration+500) return clearMirror();
+        const count=reduced() || lowPower() ? chars.length : Math.min(chars.length,Math.max(1,Math.ceil(chars.length*(now-start)/(ev.duration-300))));
+        if (count!==last) {
+          line.textContent=chars.slice(0,count).join('');
+          line.scrollTop=line.scrollHeight;
+          last=count;
+        }
+        item.frame=requestAnimationFrame(paint);
+      }
+      paint(start);
+    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) clearMirror();});
     function cancelRead(id) {
       if (!read || read.id!==id) return;
       var ticket=read;
@@ -346,6 +398,7 @@
     }
     W.onVisibility?.(active=>{
       foreground=active;
+      if (!active) clearMirror();
       if (active) { schedulePill(); return; }
       fresh.clear(); edge=null; edgeRoom=null; blank=false;
       followRoom(null);

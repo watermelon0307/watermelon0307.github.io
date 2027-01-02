@@ -95,7 +95,7 @@ for(const kind of ['text','system','tool','thinking','removed','replaced','diffe
   assert.equal(after.sent.length,0,kind);
 }
 console.log('✓ unfinished turns share an ID, delivered, hidden, deleted and mismatched turns cannot replay');
-for(const kind of ['deleted','recalled','imported','flowCommand','manual','rejected','blocked','restricted','actor','seal','sender','room','broken-json']) {
+for(const kind of ['deleted','recalled','imported','flowCommand','manual','rejected','blocked','restricted','actor','seal','sender','room','broken-json','screen']) {
   setup();
   add(1);
   load().push(1);
@@ -111,7 +111,7 @@ for(const kind of ['deleted','recalled','imported','flowCommand','manual','rejec
   assert.equal(x.sent.length,0,kind);
   assert.equal(db.getSetting(key,null),null,kind);
 }
-console.log('✓ 13 invalid or revoked inputs discarded without sending');
+console.log('✓ 14 invalid, expired or revoked inputs discarded without sending');
 setup();
 const live=load();
 add(1);add(2);

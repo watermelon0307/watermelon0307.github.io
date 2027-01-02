@@ -129,3 +129,25 @@
 .yw-scr-reply button[aria-checked="true"] { color: #07231A; background: var(--scr-mint); box-shadow: none; }
 .yw-scr-modes.lang button[aria-pressed="true"] { color: #071A33; background: var(--scr-sky); }
 .yw-scr-modes button:focus-visible { outline: 2px solid var(--scr-sky); outline-offset: 2px; }
+
+.yw-scr-region { touch-action:none; cursor:crosshair; user-select:none; }
+.yw-scr-region img { pointer-events:none; }
+.yw-scr-region i { position:absolute; box-sizing:border-box; border:2px solid var(--scr-mint); box-shadow:0 0 0 600px #060919a8; pointer-events:none; }
+.yw-scr-edges { display:grid; gap:6px 14px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.yw-scr-edges label { display:flex; align-items:center; gap:6px; min-height:36px; font-size:13px; }
+.yw-scr-edges input { flex:1; min-width:0; accent-color:var(--scr-mint); }
+.yw-scr-edges output { width:35px; text-align:end; font-variant-numeric:tabular-nums; }
+.yw-scr-edges + .yw-scr-row button { padding-inline:6px; font-size:14px; }
+.yw-scr-pill { max-width:calc(100vw - 16px); }
+.yw-scr-pill-main { min-width:0; }
+.yw-scr-pill-stop,.yw-scr-pill-pause { flex:none; }
+.yw-scr-pill-pause { padding:0 10px; min-width:48px; min-height:40px; font-size:13px!important; font-weight:700!important; color:var(--scr-mint)!important; }
+.yw-scr-pill-pause:focus-visible { outline:2px solid var(--scr-sky); outline-offset:-2px; border-radius:16px; }
+.yw-scr-status { position:fixed; z-index:2147483300; top:calc(env(safe-area-inset-top,0px) + 18px); left:50%; transform:translateX(-50%); padding:12px 18px; width:max-content; max-width:calc(100vw - 48px); border-radius:16px; background:#121d31; color:#f3f7ff; font:14px/1.6 system-ui; box-shadow:0 6px 20px #0003; }
+/* 本機操作指引。框線只覆蓋在這一張快照上，不接收點擊。 */
+.yw-scr-pv.yw-scr-guide { height:clamp(180px,45vh,460px); cursor:default; touch-action:auto; }
+.yw-scr-guide i { pointer-events:none; border:2px solid #65fbc6; border-radius:7px; box-shadow:0 0 0 2px #084839cc,0 0 0 960px #0613248f; }
+.yw-scr-guide i[hidden] { display:none; }
+.yw-scr-instruction { margin-top:14px; border-radius:16px; padding:14px; background:#ffffff0d; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+.yw-scr-instruction b { color:var(--scr-mint); }
+.yw-scr-instruction p { margin:4px 0 0; white-space:pre-wrap; }

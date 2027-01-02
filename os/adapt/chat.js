@@ -39,6 +39,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     }
     switch (m.kind) {
       case 'text':
+        if (meta.screen && meta.ocr && from==='me') {
+          out=base({text:text+'\n'+String(meta.ocr).slice(0,3900),screenText:true});
+          break;
+        }
         // 傳給 TA 的文件（chat-files.js 畫成檔案卡）：泡泡裡只放你說的那句話，檔名和字數在卡片上，全文點開才讀
         if (Array.isArray(meta.files) && meta.files.length) {
           out = base({ text: String(meta.caption || ''), files: meta.files.slice(0, 4).map(function (f) { f = f || {}; return { name: String(f.name || '未命名檔案'), kind: String(f.kind || 'txt'), size: +f.size || 0, chars: +f.chars || 0, total: +f.total || +f.chars || 0, head: String(f.head || '') }; }), fdHead: !!meta.fdHead });
@@ -160,6 +164,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     }
     if (meta.noMem) out.noMem = true;            // 不納入記憶
     if (meta.memId) out.memId = String(meta.memId);   // 已加進長期記憶
+    if (meta.userRevision) out.userRevision=true;
     if (meta.original && meta.edited) out.orig = String(meta.original);
     // 只說原文的角色：中文字幕跟著訊息存（meta.sub）；補翻譯失敗時 meta.subErr，畫面上可以點一下重試
     out.sub = from === 'npc' && typeof meta.sub === 'string' ? meta.sub : '';
@@ -859,7 +864,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     function revealText(key, m, mm) {
       const conv = convOf[key], R = window.YWReveal, nl = charOf[key]?.data?.nativeLang, lang = nl && (typeof nl === 'string' ? nl : nl.code);
       if (!R || !conv || m.kind !== 'text' || mm.from !== 'npc' || mm.type || mm.sub || mm.voice || mm.card || mm.xk || m.meta?.partial || streams.has(m.id) ||
-          lang && !/^zh/i.test(lang) || conv.settings?.typing === 'whole' || inst.state.view !== 'chat' || inst.state.who !== key || !R.ok(mm.text)) return;
+          lang && !/^zh/i.test(lang) || conv.settings?.typing === 'whole' || conv.settings?.mirror || inst.state.view !== 'chat' || inst.state.who !== key || !R.ok(mm.text)) return;
       const listeners = new Set();
       const store = { reveal:true, id:m.conversationId, seq:0, text:mm.text,
         subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },

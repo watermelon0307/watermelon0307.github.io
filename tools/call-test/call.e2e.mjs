@@ -94,6 +94,7 @@ const chatPrompts = (name) => LLM.calls.filter((c) => !c.json && c.sys.indexOf('
 let BR, BASE;
 async function open(w, h) {
   const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block' });
+  if (process.env.SCREEN_TEST) await ctx.route('**/*',route=>new URL(route.request().url()).origin===BASE?route.continue():route.abort());
   await mockModel(ctx);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
@@ -222,7 +223,7 @@ async function sayInCall(p, text) {
 async function run() {
   console.log('\n電話：通話浮窗、通話卡片、通話記錄');
   const { ctx, p, errs } = await open(390, 844);
-  const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'call-dummy', model: 'call-model', ...(process.env.CALL_SCREEN==='1'?{vision:true}:{}), makeDefault: true } });
+  const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'call-dummy', model: 'call-model', ...((process.env.CALL_SCREEN==='1'||!!process.env.SCREEN_TEST)?{vision:true}:{}), makeDefault: true } });
   ok(prov.status === 200, '（準備）接上測試用的假模型', prov.status);
   await api(p, '/api/user', { method: 'PUT', body: { onboarded: true } });   // 通話畫面是 App 本體的：要先走完它的開場
   await boot(p);
@@ -287,12 +288,45 @@ async function run() {
     return;
   }
   if(process.env.CALL_PANEL==="1") await (await import("./panel.mjs")).exercise(p,shot);
+  if (process.env.SCREEN_TEST) {
+    for (const width of [320,390]) {
+      await p.setViewportSize({width,height:844});
+      const fit=await p.locator('.yx-screen').evaluate(el=>{
+        const box=el.getBoundingClientRect(), label=el.querySelector('em').getBoundingClientRect();
+        const row=document.querySelector('.wp-captions').getBoundingClientRect();
+        const panel=el.closest('.ctrls').getBoundingClientRect();
+        return {w:box.width,h:box.height,bottom:panel.bottom,top:Math.abs(box.top-row.top),
+          fits:label.height<23 && label.width<box.width+1 && panel.bottom<=innerHeight+1};
+      });
+      ok(fit.fits && fit.w>=40 && fit.h>=40 && fit.top<3,'分享畫面與字幕並排、按鈕不換行（'+width+'px）',fit);
+    }
+    await p.click('.yx-screen',{timeout:5000});
+    await p.click('.yw-scr-sheet [data-c=yes]',{timeout:5000});
+    const picking=p.waitForEvent('filechooser');
+    await p.click('[data-s=pick]');
+    const chooser=await picking;
+    await chooser.setFiles({name:'test.png',mimeType:'image/png',buffer:await p.screenshot()});
+    await p.waitForSelector('[data-t=okRisk]',{timeout:7000});
+    ok(await p.isDisabled('[data-s=send]'),'離線辨識失敗時必須確認');
+    await p.check('[data-t=okRisk]');
+    await shot(p,'call-preview');
+    await p.click('[data-s=send]');
+    await p.waitForSelector('.yx-screen[aria-pressed=true]',{timeout:4000});
+    ok(!LLM.calls.some(c=>c.all.includes('image_url')),'確認後尚未說話，沒有圖片請求');
+    ok(await p.evaluate(()=>!YWCall.screenTarget() && !YWCall.visionPermit(YWCall.state.id,-1)),
+      '附圖授權期間，另一分享入口和無關的通話輪次不能取圖');
+  }
   if(syncTest)await syncTest.begin(p,pl.id);
   await sayInCall(p, '芒果今天又把紙箱咬爛了');
   const callId = pl.id;
   const tr1 = await waitFor(async () => { const c = (await api(p, '/api/calls/' + callId)).body; return c.transcript.some((l) => l.who === 'char' && /很會/.test(l.text)) ? c.transcript : null; }, 80);
   ok(tr1 && tr1.some((l) => l.who === 'user' && /芒果/.test(l.text)), '通話中打字說一句：TA 接著回，兩句都進逐字稿', tr1);
 
+  if (process.env.SCREEN_TEST) {
+    ok(LLM.calls.some(c=>c.all.includes('image_url')&&c.all.includes('授權分享的螢幕截圖')&&c.all.includes('芒果')),'下一句包含選定的畫面');
+    ok(!JSON.stringify(tr1).match(/image_url|base64|授權分享的螢幕截圖/),'通話紀錄不含圖片');
+    ok(await p.evaluate(()=>!YWScreen.callShare(YWCall.state.id)),'一次性附圖已清除');
+  }
   if(syncTest)await syncTest.during(p,callId,tr1);
   // ---- 縮小：回到聊天，上面浮著通話浮窗 ----
   await p.click('.wos-pill'); await sleep(900);
@@ -499,7 +533,7 @@ async function run() {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+BR = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 try { await run(); } catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.error(e); }
 syncTest?.cleanup();
 await BR.close(); srv.close();

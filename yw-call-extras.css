@@ -99,3 +99,7 @@ html:has(.call .ywgs,.call .ywg) .wos-pill{opacity:0;pointer-events:none}
   .yx-flash{display:none}
   .yx-snap,.yx-tip,.call>.yx-see,.call .yx-cam .c{transition-duration:.01s}
 }
+.call .yx-screen {grid-column:1;grid-row:1;justify-self:center}
+.call .yx-screen[hidden] {display:none}
+.call .yx-screen em {font-style:normal}
+.call .yx-screen[aria-pressed=true] .c {background:#155c50;color:#cefff1}

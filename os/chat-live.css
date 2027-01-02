@@ -169,3 +169,14 @@
   animation: xt-sheen .95s cubic-bezier(.4, 0, .2, 1) 2; }
 @keyframes xt-sheen { 0% { background-position: 120% 0; opacity: 1; } 100% { background-position: -20% 0; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .xt-wrap.xm-rise .xt-hd::after { animation: none; content: none; } }
+
+.xn-mirror { flex:0 0 auto; margin:4px 10px 8px; padding:0 14px; border-radius:18px; background:linear-gradient(115deg,#1b3050f2,#282349ed); color:#f3f7ff; border:1px solid #badaff4a; box-shadow:0 4px 16px #10163726; backdrop-filter:blur(18px); }
+.xn-mirror button { display:flex; align-items:center; gap:8px; width:100%; min-height:38px; padding:0; font:600 12px system-ui; color:#bcdcff; background:none; border:none; cursor:pointer; }
+.xn-mirror button span { margin-left:auto; font-weight:400; }
+.xn-mirror i { width:5px; height:5px; border-radius:50%; background:#ffcca9; box-shadow:7px 0 #ffd9bfaa,14px 0 #ffd9bf66; margin-right:14px; }
+.xn-mirror div { font-size:15px; line-height:1.55; max-height:4.65em; overflow:auto; overflow-wrap:anywhere; margin-bottom:12px; white-space:pre-wrap; }
+.xn-mirror div::after {content:""; display:inline-block; width:2px; height:1em; vertical-align:-.13em; background:#ffcca9; margin-left:3px}
+@media (prefers-reduced-motion:no-preference) {
+  .xn-mirror div::after,.xn-mirror i {animation:xn-blink .75s alternate infinite}
+  @keyframes xn-blink {to {opacity:.35}}
+}

@@ -28,7 +28,7 @@
       if (!conv) { flash('這段聊天還沒有接上'); return; }
       try { inst.setState({ sheet: '' }); } catch (e) { /* 略過 */ }
       T.YWNative.screen().then(function (S) {
-        return S.openShare({ characterId: c && c.id, conversationId: conv.id, name: (c && c.name) || 'TA' });
+        return S.openShare({ characterId: c && c.id, conversationId: conv.id, manual: conv.settings?.burst === 'manual', name: (c && c.name) || 'TA' });
       }).catch(function (e) { flash((e && e.message) || '螢幕感知打不開'); });
     }
 

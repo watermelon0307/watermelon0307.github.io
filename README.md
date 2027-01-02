@@ -1,6 +1,10 @@
 # watermelon0307.github.io
 餘溫 WARMTH — AI 陪伴、音樂與新霓市人生沙盒
 
+## [WARMTH V4.0 · 自然交互](docs/natural-interface.md)
+
+在角色私聊的「聊天設定 → 自然交互」調整語言人格、輸入鏡像和插話。用「＋ → 給 TA 看畫面」分享選取的內容，語音通話也能附上畫面。
+
 ## [WARMTH Motion Engine](docs/motion-engine.md)
 
 從「我的 → 外觀與主題 → 動態效果」進入。可調整彈簧、速度與手勢，試用五個互動情境，並在裝置上量測幀間隔。[試用霧藍動效中心](https://watermelon0307.github.io/os/Motion.html)

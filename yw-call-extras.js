@@ -373,6 +373,31 @@
     if (calm()) run();
   }
   const KEY = '<button type="button" class="cbtn yx-cam" data-yx="shot"><span class="c">' + svg(I.shutter, 28) + "</span><em>拍一張</em></button>";
+  const SHARE = '<button type="button" class="cbtn yx-screen" data-yx="screen"><span class="c">' +
+    svg('<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8M12 17v4M9 11l3-3 3 3M12 8v6"/>',26) +
+    '</span><em>分享畫面</em></button>';
+  async function shareScreen() {
+    const callId=C.id, characterId=C.chId;
+    if (!callId || !characterId || !window.YWNative?.screen) return;
+    try {
+      const screen=await window.YWNative.screen();
+      if (C.id!==callId || C.chId!==characterId) return;
+      if (screen.callShare?.(callId)) {
+        if (screen.callShare(callId)==="live") await screen.stop("user");
+        else screen.cancelCallShare(callId);
+        return;
+      }
+      if (window.YWCall?.state?.sharing) return tip("請先停止通話設定中的畫面分享。");
+      if (window.YWCall?.state?.realtime) return tip("即時語音請從通話設定分享單張畫面。");
+      const model=await api("/api/characters/"+encodeURIComponent(characterId)+"/sees");
+      if (C.id!==callId || C.chId!==characterId) return;
+      if (!model.vision || model.mock || model.error) return tip("目前的通話模型無法讀圖，請先選擇支援圖片的模型。");
+      if (!screen.callShare) return tip("請重新載入餘溫後再試。");
+      const target=window.WarmthCallContext?.display?.(callId,characterId);
+      if (!target) return tip("目前無法確認圖片接收端，請檢查通話和模型設定。");
+      await screen.openShare({callId,characterId,target,name:C.name||"TA"});
+    } catch (error) { if (C.id===callId) tip(error.message || "無法分享畫面"); }
+  }
   const GIVE = '<button type="button" class="cbtn yx-give" data-yx="gift" aria-label="送 TA 一份禮物"><span class="c">' + svg(I.gift, 26) + "</span><em>送禮</em></button>";
   function paint() {
     const el = C.el; if (!el) return;
@@ -384,9 +409,18 @@
     }
     // 掛斷那一排：左邊是相機鍵（鏡頭沒開就空著，掛斷鍵不會跑掉）
     const rows = el.querySelectorAll(".ctrls>.row3"), row = rows[rows.length - 1];
-    if (row && row.querySelector(".red") && rows.length > 1 && !row.querySelector(".yx-cam")) row.insertAdjacentHTML("beforeend", KEY + GIVE);
+    if (row && row.querySelector(".red") && rows.length > 1 && !row.querySelector(".yx-cam")) row.insertAdjacentHTML("beforeend", KEY + GIVE + (window.YWNative?.screen ? SHARE : ""));
+    const share=el.querySelector(".yx-screen");
+    if (share) {
+      const sharing=window.YWScreen?.callShare?.(C.id);
+      share.hidden=on && !sharing;
+      share.setAttribute("aria-pressed",String(!!sharing));
+      const label=sharing==="once"?"取消附圖":sharing?"停止分享":"分享畫面";
+      if (share.querySelector("em").textContent!==label) share.querySelector("em").textContent=label;
+      share.setAttribute("aria-label",sharing==="once"?"取消附在下一句的畫面":share.querySelector("em").textContent);
+    }
     const cam = el.querySelector(".yx-cam");
-    if (cam) { cam.classList.toggle("none", !on); cam.disabled = !on || C.busy; cam.setAttribute("aria-label", "拍下自己這一格，隨下一句送出"); }
+    if (cam) { cam.classList.toggle("none", !on || !!share && !share.hidden); cam.disabled = !on || C.busy || !!share && !share.hidden; cam.setAttribute("aria-label", "拍下自己這一格，隨下一句送出"); }
     el.classList.toggle("yx-danmu", on && opt.danmu());
     if (!on) return;
     let s = el.querySelector(".yx-see");
@@ -405,6 +439,7 @@
     const b = e.target.closest && e.target.closest("[data-yx]"); if (!b || !C.el || !C.el.contains(b)) return;
     const a = b.dataset.yx;
     if (a === "see") toggleSee();
+    else if (a === "screen") shareScreen();
     else if (a === "shot") snapMine();
     else if (a === "gift") give();
     else if (a === "drop") {
@@ -437,12 +472,18 @@
     if (C.el) {
       if (window.YWGifts && C.el.querySelector(".ywgs,.ywg")) window.YWGifts.halt();
       C.el.removeEventListener("click", onClick);
-      C.el.querySelectorAll(".yx-see,.yx-dm,.yx-tray,.yx-snap,.yx-tip,.yx-flash,.yx-cam,.yx-give,.ywgs,.ywg").forEach((n) => n.remove());
+      C.el.querySelectorAll(".yx-see,.yx-dm,.yx-tray,.yx-snap,.yx-tip,.yx-flash,.yx-cam,.yx-give,.yx-screen,.ywgs,.ywg").forEach((n) => n.remove());
       C.el.classList.remove("yx-video", "yx-danmu");
     }
     C.shots.forEach(free);
     Object.assign(C, { el: null, id: "", chId: "", name: "", vision: null, shots: [], busy: false, on: false, blindTold: false });
   }
+  window.addEventListener("yw:screen",e=>{
+    if (!C.el || !e.detail) return;
+    if (e.detail.type==="sharing") paint();
+    if (e.detail.type==="glance" && e.detail.skipped==="risk" && window.YWScreen?.callShare?.(C.id))
+      tip("這次沒有附圖，可能有敏感資訊或無法辨識。");
+  });
   document.addEventListener("yw:call-view", view);
   document.addEventListener("yw:call-visibility", run);
   document.addEventListener("yw:call-talk", onTalk);

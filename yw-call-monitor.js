@@ -1328,6 +1328,7 @@
   }
   /** 打字送出（通話畫面呼叫）。打出來的話就是說完了，不用再讓模型判斷 */
   function screenTarget() {
+    if(window.YWScreen?.callShare?.(S.id))return;
     if(rehearsal||!S.x||!S.id||!S.ch||viewHidden||document.hidden||!callView?.isConnected||
         window.YWIdn?.isCurrent?.()===false||!navigator.mediaDevices?.getDisplayMedia)return;
     if(S.live) {
@@ -1355,6 +1356,7 @@
     return frame;
   }
   function shareScreen(handle,text) {
+    if(window.YWScreen?.callShare?.(S.id))return false;
     if(!S.x||S.screen||handle.id!==S.id||viewHidden||document.hidden||
         S.userVoice||S.waitResult||S.leaving||G.on||!handle.valid())return false;
     unlock();heard();
@@ -1430,8 +1432,13 @@
     setPhase("think");
     if (!idleMin) armHum(my, may ? HUM_MAY_MS : HUM_MS);                    // 可能還沒說完（讓模型判斷）時多等一下：模型多半在 2 秒內就說「等」，你在想，TA 就安靜地等
     const body = { stream: true, playback: my, night: opt.night() };
+    S.vision=null;
     if(S.screen&&!idleMin&&!o.again&&!o.system&&!o.correction&&(o.screen||S.screen.repeat&&(o.byVoice||o.typed))) {
       S.screen.turn=my;body.display=true;
+    } else if(!S.screen&&!S.live&&!idleMin&&!o.again&&!o.system&&!o.correction&&(o.byVoice||o.typed)&&
+              !viewHidden&&!document.hidden&&callView?.isConnected) {
+      const permit=window.YWScreen?.callPermit?.(S.id);
+      if(permit){S.vision={turn:my,...permit};body.shareVision=true;}
     }
     if (idleMin) { body.idle = idleMin; if (bye) body.bye = bye; } else { body.text = text; if (may) body.mayContinue = true; if (rejoin) body.join = true; }
     if (heardTxt != null) body.heard = heardTxt;
@@ -2987,6 +2994,13 @@
   window.YWCall = {
     toggleSpeaker,toggleCaptions,configure,deviceInfo,changeDevice,
     shareScreen,screenFrame,stopScreen,screenTarget,noteChannel,
+    visionPermit(id,turn) {
+      const permit=S.vision;
+      if(!permit || !id || id!==S.id || turn!==S.turnNo || turn!==permit.turn)return;
+      S.vision=null;
+      return {take:permit.take,current:()=>id===S.id && turn===S.turnNo && !S.screen &&
+        !S.live && !viewHidden && !document.hidden && !!callView?.isConnected && permit.current()};
+    },
     get inputLevel() { return S.micOn ? micLevel() : 0; },
     continueListening() {
       // A quiet microphone can still have a final transcript in flight.
@@ -3027,7 +3041,7 @@
     get state() {
       return {
         id: S.id, charId: S.ch ? S.ch.id : "", phase: S.phase, micOn: S.micOn, engine: S.engine, held: S.held, queue: Q.items.length, speaking: !!(cur||S.live?.playing), generating: !S.genDone || !!(S.live?.response && !S.live.response.done),
-        sharing:!!S.screen,fallback:S.fallback, action:S.action?.kind||"", paused:!!S.sense?.paused,
+        sharing:!!S.screen,realtime:!!S.live,fallback:S.fallback, action:S.action?.kind||"", paused:!!S.sense?.paused,
         output: !S.mutedOutput && !S.live?.blocked, captions:S.captions, status:callStatus(), mode:S.tone?.m || "", said: S.said.slice(), unlocked,
         turnPending: !!(S.userVoice||S.waitResult||S.live?.userSpeaking||S.live?.inputOrder?.length),
         waiting: !!(S.prefix||S.deliberate), patient: S.patient, prefix: S.prefix, gate: S.gate, stay: S.stay, waitMode: S.waitMode, leaving: S.leaving, hangAfter: S.hangAfter,

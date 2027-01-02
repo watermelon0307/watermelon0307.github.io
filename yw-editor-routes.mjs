@@ -381,7 +381,7 @@ function ywTpForget(e,id){
     if (chat !== undefined) {
       const conv = typeof chat?.id === "string" && Xn(A.db,chat.id);
       if (conv?.type !== "direct" || conv.members[0] !== d.id) return c.json({error:"角色與對話不符"},409);
-      const allowed = ["mode","contextSize","compactHistory","burst","think","memShow","choices","web","os","quiet","noRecall","voiceMessages","typing","ops"];
+      const allowed = ["mode","contextSize","compactHistory","burst","think","memShow","choices","web","os","quiet","noRecall","voiceMessages","typing","ops","mirror","interrupt","single","pace","gap"];
       if (!chat.patch || typeof chat.patch !== "object" || Array.isArray(chat.patch) ||
           Object.keys(chat.patch).some(k => !allowed.includes(k))) return c.json({error:"無效的聊天設定"},400);
       for (const [k,value] of Object.entries(chat.patch)) {
@@ -389,6 +389,8 @@ function ywTpForget(e,id){
         const valid = k==="mode" ? ["chat","face","novel","long"].includes(value) :
           k==="typing" ? ["char","whole"].includes(value) :
           k==="burst" ? ["auto","manual","off"].includes(value) :
+          k==="pace" ? [30,65,110].includes(value) :
+          k==="gap" ? [null,0,450,1000,1800].includes(value) :
           k==="contextSize" ? Number.isInteger(value) && value>0 && value<=120 : typeof value==="boolean";
         if (!valid && value!==conv.settings?.[k]) return c.json({error:"無效的聊天設定值"},400);
         if (chat.previous && JSON.stringify(chat.previous[k]) !== JSON.stringify(conv.settings?.[k]))

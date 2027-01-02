@@ -121,7 +121,7 @@
           if (m.from === 'npc' && nlNow) vm.xLang = NLTAG[nlNow.code];
           var bits = [];
           if (m.reacts) Object.keys(m.reacts).forEach(function (k) { if (m.reacts[k]) bits.push(m.reacts[k]); });
-          if (m.edited) bits.push('已編輯');
+          if (m.edited) bits.push(m.userRevision?'由你編輯':'已編輯');
           if (m.memId) bits.push('已記住');
           if (m.noMem) bits.push('不納入記憶');
           if (m.failed && m.from === 'me') bits.push('沒送出 · 長按重送');
@@ -423,6 +423,8 @@
       if (sid && X && txt && Array.from(txt).length > 6) acts.push(act('part', '選取引用', IC.part));
       if (txt) acts.push(act('copy', '複製', IC.copy));
       if (txt) acts.push(act('fwd', '轉發', IC.fwd));
+      if (!mine && sid && m.srvKind==='text' && m.text && !m.recalled && !m.xk && convOf(who)?.type==='direct')
+        acts.push(act('draft-share','分享草稿',IC.edit));
       if (txt) acts.push(act('fav', '收藏', IC.fav));
       if (sid && txt) acts.push(act('pin', isPinned(who, sid) ? '取消置頂' : '置頂', IC.pin));
       if (txt) acts.push(act('tr', '翻譯', IC.tr));
@@ -431,9 +433,11 @@
       if (X) acts.push(act('info', '訊息詳情', IC.info));
       if (txt && !mine) acts.push(act('speak', '朗讀', IC.speak));
       if (!mine && (m.sub || nlOf(ch))) acts.push(act('subs', subsHidden(ch) ? '顯示中文字幕' : '只看原文', IC.subs));
-      if (!mine && sid && m.turn) { acts.push(act('redo', '重新生成', IC.redo)); if (X && X.canCont(who, m)) acts.push(act('cont', '繼續生成', IC.cont)); acts.push(act('ooc', '不像 TA', IC.ooc)); }
+      if (!mine && sid && m.turn) { acts.push(act('redo', '重新生成', IC.redo)); if (X && X.canCont(who, m)) acts.push(act('cont', '繼續生成', IC.cont)); if (!m.edited) acts.push(act('ooc', '不像 TA', IC.ooc)); }
       var plainText = (m.srvKind ? m.srvKind === 'text' : true) && !m.voice && !m.pic && !m.type && !m.card && !!String(m.text || '').trim();
-      if (mine && sid && plainText && !m.recalled) acts.push(act('edit', '編輯', IC.edit));
+      if (!mine && sid && plainText && m.turn && !m.recalled && convOf(who)?.type==='direct' && m.text.length<=4000)
+        acts.push(act('edit','編輯回覆',IC.edit));
+      if (mine && sid && plainText && !m.recalled && !m.screenText) acts.push(act('edit', '編輯', IC.edit));
       if (mine && sid && Date.now() - (m.ts || 0) < 120000) acts.push(act('recall', '撤回', IC.recall));
       if (mine && m.failed && m.failBody) acts.push(act('resend', '重送', IC.send, 'hl'));
       if (sid && txt && X) acts.push(act('mem', m.memId ? '取消記住' : '記住這句', IC.mem));
@@ -448,7 +452,7 @@
       var head = [];   // top＝排在最前面（語音訊息的從頭播放、轉成文字……voice-skin.js）
       (inst.__xmExt || []).forEach(function (x) { try { var lb = x.label({ who: who, m: m, sid: sid, txt: txt, ch: ch, mine: mine }); if (lb) (x.top ? head : acts).push(act('x-' + x.key, lb, x.icon, x.cls)); } catch (er) { /* 這一格不畫 */ } });
       // 檢舉 AI 生成的內容（商店政策：AI 生成內容要能在 App 內直接檢舉）：TA 說的每一則都有，不限有沒有 turn
-      if (!mine && txt) acts.push(act('report', '檢舉這則', IC.flag, 'bad'));
+      if (!mine && txt && !m.userRevision) acts.push(act('report', '檢舉這則', IC.flag, 'bad'));
       if (sid) acts.push(act('del', '刪除訊息', IC.del, 'bad'));
       var mineReact = m.reacts && m.reacts.user;
       var pk = !mine && nlOf(ch) ? ' lang="' + NLTAG[nlOf(ch).code] + '"' : '';
@@ -504,7 +508,6 @@
         var box = sh.querySelector('.xm-variants'); box.hidden = false;
         var paint = function (a) { box.innerHTML = '<button type="button" data-xm="var" data-v="' + (a - 1) + '"' + (a <= 0 ? ' disabled' : '') + ' aria-label="上一個版本">‹</button><span>第 ' + (a + 1) + ' / ' + r.count + ' 個版本</span><button type="button" data-xm="var" data-v="' + (a + 1) + '"' + (a >= r.count - 1 ? ' disabled' : '') + ' aria-label="下一個版本">›</button>'; };
         paint(r.active);
-        box.__paint = paint;
       }).catch(function () {});
     }
     function copyText(t) {
@@ -632,8 +635,11 @@
         return;
       }
       if (k === 'var') {
-        var vv = +b.getAttribute('data-v'), box = b.closest('.xm-variants');
-        api('/api/turns/' + encodeURIComponent(m.turn) + '/variant', { body: { variant: vv } }).then(function () { if (box && box.__paint) box.__paint(vv); return reload(who); }).catch(function (e) { flash('換不了：' + e.message); });
+        var vv = +b.getAttribute('data-v');
+        // This menu and its actions are bound to the outgoing version's message ID.
+        closeSheet();
+        api('/api/turns/' + encodeURIComponent(m.turn) + '/variant', { body: { variant: vv } })
+          .then(function () { return reload(who); }).catch(function (e) { flash('換不了：' + e.message); });
         return;
       }
       if (/^x-/.test(k)) { var ext = (inst.__xmExt || []).filter(function (x) { return 'x-' + x.key === k; })[0]; if (ext) ext.run({ who: who, m: m, sid: sid, txt: txt, ch: ch, mine: m.from === 'me' }); return; }
@@ -643,6 +649,7 @@
         replyTo(m,who,sid,txt,ch);
         return;
       }
+      if (k === 'draft-share') { shareDraft(who,m); return; }
       if (k === 'copy') { closeSheet(); copyText(txt); return; }
       if (k === 'fwd') { forward(who, m, m.sub ? txt + '（' + m.sub + '）' : txt, ch); return; }
       if (k === 'pin') { togglePin(who, m, sid, txt); return; }
@@ -743,10 +750,37 @@
           api('/api/messages/' + mid + '/ooc', { body: { reason: b.getAttribute('data-v'), note: note } }).then(function () { flash('已記在這段對話'); }, function (e) { flash(e.message); });
         });
     }
-    function edit(m, mid) {
+    // Only the reviewed plain text is handed to the operating system.
+    // Never pick a recipient, read another app, or send on the user's behalf.
+    function shareDraft(who,m) {
+      const owner=W.draftOwner(), room=convOf(who)?.id;
+      const supported=typeof navigator.share==='function';
+      const editor=openSheet('<div class="xm-peek"><b>分享草稿</b><p>確認文字與個人資料後，再選擇要分享的應用程式與收件人。'+
+        (supported?'':'此瀏覽器不支援系統分享，可複製後貼上。')+'</p></div>'+
+        '<textarea class="xm-ta" aria-label="草稿內容" data-in="share" data-first="end" rows="6">'+esc(m.text)+'</textarea>'+
+        '<p role="status" class="xm-note"></p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button>'+
+        '<button type="button" class="xm-btn" data-xm="draft-copy">複製</button>'+
+        (supported?'<button type="button" class="xm-btn p" data-xm="draft-send">開啟分享</button>':'')+'</div>',
+        '分享草稿',async (key,button)=>{
+          if (sheet!==editor || W.draftOwner()!==owner || !W.isCurrentProfile() || convOf(who)?.id!==room) return;
+          const text=editor.querySelector('[data-in=share]').value.trim(), status=editor.querySelector('[role=status]');
+          if (!text) {status.textContent='請先輸入文字';return;}
+          if (key==='draft-copy') {copyText(text);return;}
+          if (key!=='draft-send' || button.disabled) return;
+          button.disabled=true;
+          try {
+            await navigator.share({text});
+            if (sheet===editor) closeSheet();
+          } catch (error) {
+            status.textContent=error.name==='AbortError'?'已取消，草稿仍在這裡。':'這台裝置無法開啟分享，請改用複製。';
+          } finally {button.disabled=false;}
+        });
+    }
+    function edit(m, mid, who) {
+      const revision=m.from==='npc', conversationId=convOf(who)?.id;
       // 這則帶著悄悄話（chat-whisper.js）：多一格可以一起改；清空＝拿掉悄悄話
       var wh = m.wh && m.wh.t ? String(m.wh.t) : '';
-      var el = openSheet('<div class="xm-peek"><b>' + (m.files ? '編輯文件下面那句話' : '編輯訊息') + '</b><p>' + (m.files ? '檔案不會變。' : '') + '若後面還有可見的私聊文字，修改正文時會將編輯前的文字對話另存為分支。</p></div><textarea class="xm-ta" data-in="t" data-first="end" rows="4" maxlength="4000">' + esc(m.text || '') + '</textarea>' +
+      var el = openSheet('<div class="xm-peek"><b>' + (revision ? '編輯回覆' : m.files ? '編輯文件下面那句話' : '編輯訊息') + '</b><p>' + (m.files ? '檔案不會變。' : '') + (revision?'將這輪純文字另存為新版本，標記「由你編輯」，不納入記憶。長按回覆可切換回原版。':'若後面還有可見的私聊文字，修改正文時會將編輯前的文字對話另存為分支。') + '</p></div><textarea class="xm-ta" data-in="t" data-first="end" rows="4" maxlength="4000">' + esc(m.text || '') + '</textarea>' +
         (wh ? '<label class="xm-fld xm-whf"><span>悄悄話（只有 TA 看得到；清空就是拿掉）</span><textarea class="xm-ta" data-in="wh" rows="2" maxlength="300">' + esc(wh) + '</textarea></label>' : '') +
         '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>', '編輯訊息', function (k, button) {
           if (k !== 'save' || button.disabled || sheet!==el) return;
@@ -759,11 +793,20 @@
           button.textContent='儲存中…';
           const fields=el.querySelectorAll('textarea');
           fields.forEach(field=>field.readOnly=true);
-          api('/api/messages/' + mid, { method: 'PUT', body: body }).then(function (saved) {
+          const request=revision ? api('/api/messages/'+mid+'/revision',{body:{text:t,previous:m.text,conversationId}})
+            : api('/api/messages/'+mid,{method:'PUT',body});
+          request.then(function (saved) {
             if (W.isCurrentProfile?.()===false) return;
             if (typeof saved?.branchId==='string')
               live()?.reload().catch(()=>{ if(visit===roomTurn)flash('分支已儲存，請重新整理清單'); });
             if (visit!==roomTurn) return;
+            if (revision) {
+              if (sheet!==el || convOf(who)?.id!==conversationId) return;
+              closeSheet();
+              flash(t===m.text?'已保留原文':'已存為第 '+(saved.variant+1)+' 版');
+              reload(who).catch(()=>flash('已儲存，請重新開啟對話'));
+              return;
+            }
             if(sheet===el)closeSheet();
             if (saved?.branchId) {
               flash('已編輯，原對話已保存在「編輯前」分支');
@@ -1026,7 +1069,37 @@
           burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', typing: st.typing === 'whole' ? 'whole' : 'char', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
           voiceMessages: st.voiceMessages === false ? 'off' : 'inherit', vkeep: inst.__voiceKeep && !inst.__voiceKeep() ? 'off' : 'on',
           os: st.os === false ? 'off' : 'on', ops: st.ops === false ? 'off' : 'on', quiet: st.noRecall === true ? 'iso' : st.quiet === true ? 'on' : 'off' };   // 內心獨白、記憶方式（chat-tidy.js、chat-channels.js）
+        Object.assign(draft, {
+          mirror: st.mirror === true, interrupt: st.interrupt === true, single: st.single === true,
+          pace: st.pace ?? 65, gap: st.gap ?? 'auto'
+        });
         const original = {...draft};
+        const traits = [['detail','詳細程度',30],['casual','口語化',85],['humor','幽默',50],['warm','柔和',70],
+          ['explore','延伸話題',45],['variety','用詞變化',75],['slang','網路用語',40],['stickers','表情包偏好',25]];
+        const phrases = [['habit','口頭禪與標點'],['avoid','避免用詞'],['language','語言混用比例'],['terms','常用術語']];
+        const dna = {style:0,emoji:true,...Object.fromEntries(traits.map(([key,,value])=>[key,value])),...d.natural};
+        const initialDNA = JSON.stringify(dna);
+        let expanded = false, advanced = false;
+        function naturalPanel() {
+          const toggle = (key,title,on,help='') => '<label class="xn-toggle"><span>'+title+(help?'<small>'+help+'</small>':'')+'</span><input type="checkbox" role="switch" data-xn="'+key+'" '+(on?'checked':'')+'></label>';
+          const select = (key,title,value,items) => '<label class="xn-select">'+title+'<select data-xn="'+key+'">'+items.map(([v,label])=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+          const range = ([key,title]) => '<label class="xn-range">'+title+'<input type="range" min="0" max="100" step="5" data-dna="'+key+'" value="'+Number(dna[key])+'"><output>'+Number(dna[key])+'%</output></label>';
+          return '<details class="xn-card" '+(expanded?'open':'')+'><summary><span>自然交互<small>輸入鏡像 · 語言人格</small></span></summary>'+
+            '<div class="xn-body"><h4>這段對話 · 日常聊天</h4>'+
+            toggle('mirror','輸入預覽',draft.mirror,'逐句顯示公開文字，略過思路。預覽後才送出。')+
+            toggle('interrupt','傳訊息時打斷回覆',draft.interrupt,'保留已送出的氣泡，取消尚未送出的部分。')+
+            toggle('single','多氣泡',!draft.single)+
+            select('pace','預覽速度',draft.pace,[[110,'慢慢寫'],[65,'自然'],[30,'快速']])+
+            select('gap','氣泡間隔',draft.gap,[['auto','自動'],[0,'連續'],[450,'短暫停頓'],[1000,'1 秒'],[1800,'1.8 秒']])+
+            '<h4>角色共用 · 語言人格</h4>'+
+            select('style','說話風格',dna.style,['沿用角色','日常隨性','冷淡簡潔','幽默吐槽','溫和細膩','理性沉穩','活潑元氣'].map((v,i)=>[i,v]))+
+            range(traits[0])+toggle('emoji','允許 Emoji',dna.emoji)+
+            '<div class="xn-example"><small>語氣範例 · 今天買了杯奶茶</small><div></div>'+
+            '<button type="button" class="xn-try">體驗輸入動效</button><small>本機範例，不傳送訊息。</small></div>'+
+            '<details class="xn-advanced" '+(advanced?'open':'')+'><summary>進階語言偏好</summary>'+traits.slice(1).map(range).join('')+
+            phrases.map(([key,title])=>'<label class="xm-fld"><span>'+title+'</span><input type="text" autocomplete="off" maxlength="60" data-dna="'+key+'" value="'+esc(dna[key])+'"></label>').join('')+
+            '</details><button type="button" class="xm-btn" data-xm="natural-save">儲存聊天設定</button></div></details>';
+        }
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
         const unavailable = original.prov && !list.some(provider => provider.id === original.prov)
@@ -1076,7 +1149,7 @@
         }
         var paint = function () {
           return '<div class="xm-peek"><b>聊天設定</b><p>自訂 ' + esc(ch.name) + ' 跟你聊天時的方式。</p></div>' +
-            agentEntry() +
+            naturalPanel() + agentEntry() +
             '<label class="xm-fld" data-nickname>這位角色怎麼稱呼你（留空沿用個人資料）</label>' +
             '<div class="xm-sec">回覆風格</div>' + chips('mode', MODES, draft.mode) + lenClash(draft.mode) +
             // 文風（write-style.js）：寫成文章的回覆風格（面對面、小說、長篇）才會套用
@@ -1117,6 +1190,69 @@
         function mountName(panel) {
           const field=W.ui.field(panel.querySelector('[data-nickname]'),'自訂稱呼',draft.callUser,32);
           field.oninput=()=>{draft.callUser=field.value;};
+          const card=panel.querySelector('.xn-card');
+          card.ontoggle=()=>{expanded=card.open;};
+          const more=card.querySelector('.xn-advanced');
+          more.ontoggle=()=>{advanced=more.open;};
+          let animation=0;
+          const play=card.querySelector('.xn-try');
+          function showExample(animate=false) {
+            cancelAnimationFrame(animation);
+            animation=0;
+            play.textContent='體驗輸入動效';
+            const samples=[
+              ['什麼口味的？','好喝嗎'],['欸哪一家的','我也想喝了'],['哪家？','好喝再跟我說'],
+              ['奶茶本人呢','我先隔空喝一口'],['今天喝到喜歡的口味了嗎？','有沒有加你喜歡的料呀'],
+              ['這次選了哪款茶底？','甜度剛好嗎？'],['哇，奶茶時間！','快跟我說哪一杯！']
+            ];
+            const [first,next]=samples[dna.style] || samples[0];
+            const parts=[first+(dna.emoji?' 🧋':'')];
+            if (dna.detail>=25) parts.push(next);
+            const box=card.querySelector('.xn-example div');
+            const lines=draft.single?[parts.join(' ')]:parts;
+            box.replaceChildren(...lines.map(text=>{
+              const span=document.createElement('span');
+              span.textContent=text;
+              return span;
+            }));
+            box.style.minHeight='';
+            if (!animate || REDUCE || window.WarmthMotion?.still()) return;
+            box.style.minHeight=box.offsetHeight+'px';
+            play.textContent='停止示範';
+            const bubbles=Array.from(box.children);
+            for (const node of bubbles) node.style.visibility='hidden';
+            let at=0, start=performance.now();
+            function step(now) {
+              if (!card.isConnected || !card.open || sheet!==el) return showExample();
+              const node=bubbles[at], chars=Array.from(lines[at]);
+              const length=Math.min(3900,Math.max(350,chars.length*draft.pace));
+              if (now>=start) {
+                node.style.visibility='';
+                node.textContent=chars.slice(0,Math.max(1,Math.ceil(chars.length*(now-start)/length))).join('');
+                node.classList.toggle('writing',now<start+length);
+              }
+              if (now>=start+length+300) {
+                if (++at===lines.length) return showExample();
+                start=now+(draft.gap==='auto'?450:draft.gap);
+              }
+              animation=requestAnimationFrame(step);
+            }
+            animation=requestAnimationFrame(step);
+          }
+          play.onclick=()=>showExample(!animation);
+          if (REDUCE || window.WarmthMotion?.still()) play.hidden=true;
+          showExample();
+          card.oninput=event=>{
+            const node=event.target, key=node.dataset.xn || node.dataset.dna;
+            if (!key) return;
+            const target=node.dataset.dna || key==='style' || key==='emoji' ? dna : draft;
+            if (node.type==='checkbox') target[key]=key==='single' ? !node.checked : node.checked;
+            else if (node.type==='range') {
+              target[key]=Number(node.value);
+              node.nextElementSibling.textContent=node.value+'%';
+            } else target[key]=node.tagName==='SELECT' && node.value!=='auto' ? Number(node.value) : node.value;
+            if (['style','detail','emoji','single','pace','gap'].includes(key)) showExample();
+          };
         }
         tutE('chat_settings_opened');
         const el = loading, moveFocus = el.contains(document.activeElement);
@@ -1147,7 +1283,7 @@
             if (!field || field.value || inst.state.draft || inst.state.replyTo)
               return flash('已有草稿或引用，已保留原文');
             const provider = content.querySelector('[data-in="prov"]');
-            const changed = Object.keys(original).some(key => draft[key] !== original[key]) ||
+            const changed = JSON.stringify(dna)!==initialDNA || Object.keys(original).some(key => draft[key] !== original[key]) ||
               (provider && provider.value !== original.prov);
             if (!inst.__editDraft?.(example)) return flash('請回到聊天後再試');
             if (changed) return flash('已填入草稿，請先處理尚未儲存的聊天設定');
@@ -1187,7 +1323,7 @@
           if (k === 'unf') { closeSheet(); inst.__unfriendChar(who); return; }
           if (k === 'blk') { closeSheet(); inst.__blockChar(who, !d.blocked); return; }
           if (k === 'delch') { closeSheet(); inst.__deleteChar(who); return; }
-          if (k !== 'save') return;
+          if (k !== 'save' && k !== 'natural-save') return;
           var sel2 = sheet.querySelector('[data-in="prov"]'); if (sel2) draft.prov = sel2.value;
           var pv = list.filter(function (x) { return x.id === draft.prov; })[0];
           var proMap = { off: { proactiveOff: true, activeness: 0 }, low: { proactiveOff: false, proactiveDailyCap: 2, activeness: 30 }, normal: { proactiveOff: false, proactiveDailyCap: 4, activeness: 55 }, more: { proactiveOff: false, proactiveDailyCap: 6, activeness: 65 } };
@@ -1222,6 +1358,9 @@
             const input = ({contextSize:'ctx',compactHistory:'compact',noRecall:'quiet'})[key] || key;
             if (draft[input] === original[input]) delete settings[key];
           }
+          if (initialDNA!==JSON.stringify(dna)) cdata.natural=dna;
+          for (const key of ['mirror','interrupt','single','pace','gap'])
+            if (original[key]!==draft[key]) settings[key]=draft[key]==='auto' ? null : draft[key];
           const previous=Object.fromEntries(Object.keys(settings).map(key=>[key,st[key]]));
           const previousCharacter=Object.fromEntries(Object.keys(cdata).map(key=>[key,d[key]]));
           const chatSettings={id:conv.id,patch:settings,previous,previousCharacter};

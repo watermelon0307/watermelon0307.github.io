@@ -70,7 +70,8 @@ async function mockModel(ctx) {
     const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => str(m.content)).join('\n');
     const json = !!body.response_format || /JSON/.test(sys.slice(0, 400));
     const users = msgs.filter((m) => m.role === 'user').map((m) => str(m.content));
-    const lastU = (users.filter((u) => u.indexOf('導演提示') < 0).slice(-1)[0] || '').split('\n').filter(Boolean).slice(-1)[0] || '';
+    const lastMessage = users.filter((u) => u.indexOf('導演提示') < 0).at(-1) || '';
+    const lastU = lastMessage.split('\n').filter(Boolean).slice(-1)[0] || '';
     const hasTool = msgs.some((m) => m.role === 'tool');
     // 聊天回覆才算（背景的朋友圈動態、主動訊息也用同一份人設，但最後只有導演提示、沒有你說的話）
     const chat = !json && !!body.stream && /「小雪」/.test(sys) && !!lastU;
@@ -82,7 +83,14 @@ async function mockModel(ctx) {
       await LLM.holdManual.done.promise;
     }
     if (chat) {
-      if (/電影/.test(lastU)) {
+      if (/鏡像測試|今天買了杯奶茶/.test(lastU)) text = '[[think text=禁止進入鏡像]]\n<analysis>\n禁止外洩文字\n</analysis>\n[[os text=禁止\n禁止顯示]]\n這杯奶茶是哪一家的？還是老樣子半糖嗎？\n這句應該被打斷';
+      else if (/合併預覽/.test(lastU)) text='明天再聊 ☕\n晚安 👩🏽‍💻';
+      else if (/週三的閱讀清單/.test(lastU)) text='這段是文章的標題';
+      else if (/螢幕用例471/.test(lastU)) text='這張圖有兩個按鈕';
+      else if (/通知設定/.test(lastMessage)) text='點第二列的「通知設定」，就在顯示與文字下面。';
+      else if (/看完了/.test(lastU)) text='好，這張看完了';
+      else if (/換個話題/.test(lastU)) text = '好啊，換個話題\n你說';
+      else if (/電影/.test(lastU)) {
         if (hasTool) text = '查到了，那部是 2026 年 3 月上映的 [[ref n=2]]\n要不要一起去看';
         else tool = { name: 'web_search', args: JSON.stringify({ query: '沙丘 第三部 上映日期' }) };
       } else if (/晚餐/.test(lastU) && !/我選/.test(lastU)) text = '[[think text=她在問晚餐，給她幾個選項讓她挑]]\n[[choice q=晚餐吃什麼 options=火鍋|拉麵|壽司]]\n你挑一個？';
@@ -127,6 +135,32 @@ async function open(w, h) {
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
+  // A streamed response with an explicit gate between sentences. Playwright's
+  // route.fulfill otherwise delivers the entire SSE body in a single chunk.
+  if (process.env.NATURAL_TEST) await p.addInitScript(({host,first,tail})=>{
+    const fetchImpl=window.fetch.bind(window);
+    window.fetch=(url,init)=>{
+      if (!window.holdMirrorStream || !String(url?.url||url).includes(host) ||
+          !String(init?.body).includes('串流分段驗證')) return fetchImpl(url,init);
+      window.holdMirrorStream=false;
+      const encode=s=>new TextEncoder().encode(s);
+      const stream=new ReadableStream({start(c){
+        c.enqueue(encode(first));
+        window.releaseMirrorStream=()=>{
+          window.streamEnded=true;
+          c.enqueue(encode(tail));c.close();
+        };
+      }});
+      return Promise.resolve(new Response(stream,{headers:{'content-type':'text/event-stream'}}));
+    };
+  },{
+    host:MOCK_HOST,
+    first:sse('chat-live-model',[
+      {reasoning_content:'禁止輸出推理欄位'},{content:'<analy'},{content:'sis>禁止輸出標記\n'},
+      {content:'禁止輸出第二行</analysis>\n這是公'},{content:'開第一句\n'}
+    ]).split('\n\n').slice(0,5).join('\n\n')+'\n\n',
+    tail:sse('chat-live-model',[{content:'這是公開第二句'}])
+  });
   await p.goto(BASE + '/index.html?from=intro');
   await p.waitForFunction(() => window.__yuwenLocal && window.WarmthOS && document.getElementById('root') && document.getElementById('root').children.length, null, { timeout: 60000 });
   await sleep(1200);
@@ -185,6 +219,192 @@ async function run() {
   await mf.waitForFunction(()=>WOS.instance()?.__xl && !!document.querySelector('link[href="chat-live.css"]')?.sheet);
   ok(await mf.evaluate(() => !!document.querySelector('link[href="chat-live.css"]') && !!window.__xlChat), '聊天室載入了 chat-live.js／chat-live.css');
 
+  if (process.env.NATURAL_TEST) {
+    await mf.evaluate(()=>{const inst=WOS.instance(); inst.__chatSettings(inst.state.who);});
+    await mf.click('.xn-card>summary');
+    await mf.check('[data-xn=mirror]');
+    await mf.check('[data-xn=interrupt]');
+    await mf.selectOption('[data-xn=pace]','110');
+    await mf.selectOption('[data-xn=gap]','1000');
+    await mf.selectOption('[data-xn=style]','3');
+    await mf.uncheck('[data-xn=emoji]');
+    const beforeDemo=LLM.calls.length;
+    await mf.click('.xn-try',{timeout:4000});
+    await mf.waitForFunction(()=>document.querySelector('.xn-try').textContent==='體驗輸入動效',null,{timeout:5000});
+    ok(LLM.calls.length===beforeDemo && (await mf.innerText('.xn-example div')).includes('奶茶本人呢') &&
+      !(await mf.innerText('.xn-example div')).includes('🧋'),'語氣動效範例不請求模型，遵守 Emoji 設定');
+    await mf.click('.xn-advanced summary');
+    await mf.fill('[data-dna=habit]','真的欸');
+    await mf.click('.xn-advanced summary');
+    await mf.locator('.xn-card>summary').scrollIntoViewIfNeeded();
+    await shot(p,'natural');
+    await mf.click('[data-xm=natural-save]');
+    await mf.waitForSelector('.xm-sheet.in',{state:'detached',timeout:5000});
+    const room=(await api(p,'/api/conversations/'+cid)).body;
+    ok(room.settings.mirror && room.settings.interrupt && room.settings.pace===110 && room.settings.gap===1000,'鏡像與節奏已儲存',room.settings);
+    await setConv(p,mf,cid,{voiceMessages:false});
+    await mf.evaluate(()=>{window.previews=[];WOS.on(e=>{if(e.type==='typing_mirror')previews.push(e.text)});});
+    await sendText(mf,'今天買了杯奶茶');
+    await mf.waitForSelector('.xn-mirror',{timeout:10000});
+    await shot(p,'mirror');
+    const partial=await mf.innerText('.xn-mirror div');
+    ok(partial && '這杯奶茶是哪一家的？還是老樣子半糖嗎？'.startsWith(partial),'逐字顯示公開文字',partial);
+    ok(LLM.calls.some(c=>/幽默吐槽/.test(c.sys)&&/真的欸/.test(c.sys)&&!c.all.includes('[[think text=')),'角色語言設定已套用');
+    await mf.click('.xn-mirror button');
+    ok(!(await mf.isVisible('.xn-mirror div')),'收起預覽');
+    await mf.click('.xn-mirror button');
+    await waitThread(mf,t=>t.some(m=>/這杯奶茶/.test(m.text)),'第一顆氣泡');
+    await sendText(mf,'換個話題');
+    await waitThread(mf,t=>t.some(m=>m.from==='npc' && m.text==='你說'),'打斷後的新回覆');
+    const list=await thread(mf), shown=await mf.evaluate(()=>previews);
+    ok(!list.some(m=>/應該被打斷/.test(m.text)) && list.some(m=>/好啊/.test(m.text)),'插話取消未送氣泡',list.slice(-5));
+    ok(!shown.join('').match(/禁止|think|應該被打斷/),'鏡像不含私有標記或取消的文字',shown);
+    await sendText(mf,'鏡像測試二');
+    await mf.waitForSelector('.xn-mirror',{timeout:10000});
+    await mf.click('.xp-stopgen');
+    await mf.waitForSelector('.xn-mirror',{state:'detached',timeout:1000});
+    await sleep(2700);
+    ok((await thread(mf)).filter(m=>/這杯奶茶/.test(m.text)).length===1,'停止後沒有遲到的氣泡');
+    const previous=list.find(m=>m.from==='npc' && m.text==='你說');
+    const original=(await api(p,'/api/messages/'+previous.sid)).body;
+    await mf.evaluate(()=>{
+      window.reviewed=[];
+      Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{
+        reviewed.push(payload);
+        if (reviewed.length===1) throw new DOMException('cancel','AbortError');
+      }});
+    });
+    const bubble=mf.locator('.xp-bub[data-xmid="'+previous.id+'"]').first();
+    await bubble.click({button:'right',timeout:4000});
+    await mf.click('.xm-sheet.in [data-xm=draft-share]',{timeout:4000});
+    await mf.fill('[data-in=share]','確認過的文字');
+    ok(await mf.evaluate(()=>!reviewed.length),'編輯草稿不會分享');
+    await mf.click('[data-xm=draft-send]');
+    ok((await mf.inputValue('[data-in=share]'))==='確認過的文字','取消後保留草稿');
+    await mf.click('[data-xm=draft-send]');
+    await mf.waitForSelector('.xm-sheet.in',{state:'detached'});
+    ok(await mf.evaluate(()=>reviewed.length===2 && reviewed.every(p=>JSON.stringify(p)===JSON.stringify({text:'確認過的文字'}))),'只分享確認過的文字');
+    await mf.locator('.xp-bub[data-xmid="'+previous.id+'"]').first().click({button:'right',timeout:4000});
+    await mf.click('.xm-sheet.in [data-xm=edit]',{timeout:4000});
+    await mf.fill('.xm-sheet.in [data-in=t]','我在聽');
+    await mf.click('.xm-sheet.in [data-xm=save]');
+    await mf.waitForFunction(()=>!document.querySelector('.xm-sheet.in') || document.querySelector('.xm-sheet.in [role=alert]'),null,{timeout:4000});
+    const editError=await mf.evaluate(()=>document.querySelector('.xm-sheet.in [role=alert]')?.textContent);
+    if (editError) throw Error(editError);
+    await waitThread(mf,t=>t.some(m=>m.text==='我在聽'),'編輯後顯示新版本',24);
+    const versions=(await api(p,'/api/turns/'+original.turnId)).body;
+    ok(versions.count===2 && versions.active===1,'保留舊版與使用者編輯版',versions);
+    const stale=await api(p,'/api/messages/'+previous.sid+'/revision',{body:{conversationId:cid,previous:'你說',text:'過期修改'}});
+    ok(stale.status===409,'拒絕修改已切換的版本');
+    const edited=(await thread(mf)).find(m=>m.text==='我在聽');
+    await mf.locator('.xp-bub[data-xmid="'+edited.id+'"]').first().click({button:'right',timeout:4000});
+    await mf.click('.xm-sheet.in [data-xm=var][data-v="0"]',{timeout:4000});
+    await mf.waitForSelector('.xm-sheet.in',{state:'detached',timeout:4000});
+    await waitThread(mf,t=>t.some(m=>m.text==='你說')&&!t.some(m=>m.text==='我在聽'),'切回原版',24);
+    ok((await api(p,'/api/turns/'+original.turnId)).body.active===0,'從訊息選單切回原版');
+    await api(p,'/api/turns/'+original.turnId+'/variant',{body:{variant:1}});
+    await waitThread(mf,t=>t.some(m=>m.text==='我在聽')&&!t.some(m=>m.text==='你說'),'同步切換版本',24);
+    ok((await api(p,'/api/turns/'+original.turnId)).body.active===1,'收到版本更新時重讀完整回合');
+    await setConv(p,mf,cid,{single:true,mirror:false});
+    const n=shown.length;
+    await sendText(mf,'換個話題二');
+    await waitThread(mf,t=>t.some(m=>/好啊.*你說/.test(m.text)),'多行合併成單一氣泡',24);
+    ok((await mf.evaluate(()=>previews.length))===n+2,'關閉預覽不送鏡像事件');
+    await setConv(p,mf,cid,{burst:'off',mirror:true,single:true,pace:30});
+    const events=await mf.evaluate(()=>previews.length);
+    await sendText(mf,'合併預覽');
+    await waitThread(mf,t=>t.some(m=>m.text==='明天再聊 晚安'),'單氣泡只傳送預覽過的完整文字',28);
+    const next=await mf.evaluate(n=>previews.slice(n),events);
+    ok(next.length===2 && next[0]==='明天再聊 晚安' && next[1]==='','合併預覽與關閉 Emoji 生效',next);
+    await setConv(p,mf,cid,{mirror:false});
+    const capture=await p.evaluate(async conversationId=>{
+      const mod=await YWNative.screen(), canvas=document.createElement('canvas');
+      canvas.getContext('2d').fillRect(0,0,30,50);
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg'));
+      return mod.send({conversationId,shot:{blob,text:'螢幕用例471'},removeAfter:false,replyAs:'text'});
+    },cid);
+    ok(capture.meta.screen && !!capture.meta.noMem,'聊天截圖標示為不納入記憶');
+    await waitThread(mf,t=>t.some(m=>m.text==='這張圖有兩個按鈕'),'螢幕感知進入聊天回合',32);
+    const screenCall=LLM.calls.find(c=>/螢幕用例471/.test(c.all));
+    ok(!!screenCall && !screenCall.tools.length && /【螢幕感知】/.test(screenCall.sys),'畫面分析不開放工具呼叫');
+    const count=LLM.calls.length;
+    await sendText(mf,'看完了');
+    await waitThread(mf,t=>t.some(m=>m.text==='好，這張看完了'),'再聊下一句',32);
+    ok(LLM.calls.length>count && !LLM.calls.slice(count).some(c=>/螢幕用例471/.test(c.all)),'下輪不再附上保留的舊截圖與辨識文字');
+    const ocrResponse=await p.evaluate(async conversationId=>{
+      const mod=await YWNative.screen(), canvas=document.createElement('canvas');
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg'));
+      return mod.send({conversationId,shot:{blob,text:'週三的閱讀清單',app:{label:'不該出現的名稱'}},textOnly:true,mode:'整理',removeAfter:false,replyAs:'text'});
+    },cid);
+    ok(ocrResponse.kind==='text' && ocrResponse.meta.ocr==='週三的閱讀清單' && ocrResponse.meta.screen && !!ocrResponse.meta.noMem,'只傳文字保留來源與記憶限制');
+    await waitThread(mf,t=>t.some(m=>m.text==='這段是文章的標題'),'無圖辨識文字已送交模型',32);
+    const ocrCall=LLM.calls.find(c=>/週三的閱讀清單/.test(c.all));
+    ok(ocrCall && !ocrCall.tools.length && !/不該出現的名稱|image_url|螢幕用例471/.test(ocrCall.all),'純文字請求不含圖片、應用名稱或上次辨識結果');
+    const other=await api(p,'/api/conversations/'+cid+'/messages',{body:{text:'只讀文字',screen:'once',screenCharacterId:'wrong',ocrOnly:true,ocr:'畫面文字'}});
+    ok(other.status===409,'分享對象改變時拒絕傳送');
+    const characterId=await mf.evaluate(()=>{const i=WOS.instance();return i.__live.charOf[i.state.who].id;});
+    const guideStart=LLM.calls.length;
+    await p.evaluate(async ({conversationId,characterId})=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=620;canvas.height=540;
+      const g=canvas.getContext('2d');
+      g.fillStyle='#eef3fa';g.fillRect(0,0,620,540);
+      g.fillStyle='#182847';g.font='bold 39px sans-serif';g.fillText('偏好設定',38,75);
+      g.fillStyle='white';g.beginPath();g.roundRect(25,111,570,406,32);g.fill();
+      const labels=['顯示與文字','通知設定','語音和字幕','儲存空間'];
+      const lines=labels.map((text,i)=>{
+        const y=174+i*98;
+        g.fillStyle=['#6182cc','#dc8352','#569989','#ab80be'][i];
+        g.beginPath();g.roundRect(54,y-41,54,54,15);g.fill();
+        g.strokeStyle='#ffffff';g.lineWidth=3;
+        const path=['M-13 -10 H13 V7 H-13 Z M0 7 V13 M-8 13 H8','M-12 7 Q-9 3 -9 -5 A9 9 0 0 1 9 -5 Q9 3 12 7 Z M-3 11 H3',
+          'M-12 -6 V6 M-6 -10 V10 M0 -15 V15 M6 -9 V9 M12 -5 V5','M-12 -9 H12 V11 H-12 Z M-7 -3 H7 M-7 4 H4'][i];
+        g.save();g.translate(81,y-14);g.stroke(new Path2D(path));g.restore();
+        g.fillStyle='#263250';g.font='30px sans-serif';g.fillText(text,140,y);
+        g.fillStyle='#94a3b8';g.font='44px sans-serif';g.fillText('›',534,y);
+        if (i!==3) {g.fillStyle='#e0e7f2';g.fillRect(134,y+34,434,2);}
+        return {text,bbox:{x0:138,y0:y-32,x1:142+30*text.length,y1:y+6}};
+      });
+      window.Tesseract={createWorker:()=>({recognize:async()=>({data:{text:labels.join('\n'),lines}})})};
+      const img=await new Promise(r=>canvas.toBlob(r,'image/png'));
+      await YWScreen.openShare({conversationId,characterId,name:'小雪',mode:'下一步',shot:{blob:img}});
+    },{conversationId:cid,characterId});
+    await p.waitForSelector('[data-t=guide]',{timeout:4500});
+    ok(!await p.isChecked('[data-t=guide]'),'螢幕指引預設不保留標示視窗');
+    await p.check('[data-t=textOnly]');
+    await p.check('[data-t=guide]');
+    await p.click('[data-s=send]');
+    try { await p.waitForSelector('.yw-scr-guide i',{timeout:8000}); }
+    catch (error) {
+      await shot(p,'guide-failure');
+      console.error('指引未出現',await p.locator('.yw-scr-body').first().textContent({timeout:1200}).catch(()=>''),LLM.calls.at(-1)?.lastU,errs);
+      throw error;
+    }
+    const overlay=await p.innerText('.yw-scr-instruction');
+    ok(/已標出「通知設定」/.test(overlay) && /第二列/.test(overlay),'這一輪的公開回答能對照選中的截圖',overlay);
+    const localGuide=LLM.calls.slice(guideStart);
+    ok(localGuide.length===1 && !localGuide[0].tools.length && !/image_url|bbox|x0/.test(localGuide[0].all),
+      '文字版操作指引只問模型一次，截圖與按鈕座標留在裝置');
+    await shot(p,'local-guide');
+    await p.click('[data-mark]');
+    ok(!await p.isVisible('.yw-scr-guide i'),'可以隱藏位置標示，對照原圖');
+    await p.click('.yw-scr-body [data-x=close]');
+    await p.waitForSelector('.yw-scr-sheet',{state:'detached'});
+    await setConv(p,mf,cid,{mirror:true,single:false,pace:65,gap:0});
+    const beforeStream=await mf.evaluate(()=>previews.length);
+    await p.evaluate(()=>{window.holdMirrorStream=true;});
+    await sendText(mf,'串流分段驗證');
+    await mf.waitForSelector('.xn-mirror',{timeout:9000});
+    ok(await p.evaluate(()=>!!window.releaseMirrorStream && !window.streamEnded),'串流尚未結束就能預覽完整第一句');
+    await p.evaluate(()=>window.releaseMirrorStream());
+    await waitThread(mf,t=>t.some(m=>m.text==='這是公開第二句'),'串流第二句抵達',32);
+    const publicLines=await mf.evaluate(n=>previews.slice(n).filter(Boolean),beforeStream);
+    ok(publicLines.join('|')==='這是公開第一句|這是公開第二句' && !(await thread(mf)).some(m=>/禁止輸出/.test(JSON.stringify(m))),
+      '跨區塊的推理欄位和私有標記不進入預覽或訊息',publicLines);
+    ok(errs.length === 0,'沒有程式錯誤',errs);
+    await ctx.close();
+    return;
+  }
   // ---- 1 連發（自動）：三則只回一次 ----
   let t0 = Date.now();
   await sendText(mf, '第一句'); await sleep(500);
