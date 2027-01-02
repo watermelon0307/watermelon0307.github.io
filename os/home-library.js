@@ -171,11 +171,16 @@
     if (inst.A.phone) { inst.A.phone.n = '通信'; inst.A.phone.k += ' 通訊 SMS'; }
     // 舊版模板會另加預設元件。只過濾實際呈現的清單，使用者的備忘、訊息和信件仍留在原處。
     var order = inst.WORDER.slice(), loadWidgets = inst.wLoad.bind(inst);
-    inst.wLoad = function () {
-      var state = loadWidgets();
-      state.wl = D.visibleWidgets(state.wl);
-      return state;
-    };
+    // Snapshot-aware launchers validate one layout/widget pair and park
+    // locked tiles in revealWidgets. Filtering earlier would discard them
+    // on the next edit. Only older templates need the compatibility filter.
+    if (typeof inst.revealWidgets !== 'function') {
+      inst.wLoad = function () {
+        var state = loadWidgets.apply(null, arguments);
+        state.wl = D.visibleWidgets(state.wl);
+        return state;
+      };
+    }
     function refreshWidgets() {
       var open = D.unlocked('phone');
       inst.WORDER = order.filter(function (k) { return open || (k !== 'mail' && k !== 'sms'); });

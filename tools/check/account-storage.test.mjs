@@ -165,7 +165,7 @@ assert.equal(alt.indexedDB.open('anima'),'anima~'+side);
   const marker='fixture-private-value',target=alt.localStorage;
   const keys=['warmth.ocr','warmth.connect.servers','warmth.connect.perms','warmth.mcp.flows',
     'warmth.ncm.cloud','warmth.ncm.auth','warmth.sing.server','warmth.gallery.pin','warmth.archive.lock.v1',
-    'warmth.local.mcp-account.another.warmth.connect.servers','warmth.local.remote-grants.here','warmth.local.locate.v1','warmth.bottle.wx',
+    'warmth.local.mcp-account.another.warmth.connect.servers','warmth.local.remote-grants.here','warmth.local.locate.v1','warmth.bottle.wx','warmth.bottle.addhome',
     'warmth.cycle.share','warmth.cycle.v1bak','warmth.cloud.sync','warmth.session',
     'warmth.chatnotice.v1','warmth.local.chatsync.v2','warmth.local.first-chat',
     'yw.device.id','yw.device.v1','yw.push.v1','yw.percept.v1','yw.screen.v1','yw.screen.pending',

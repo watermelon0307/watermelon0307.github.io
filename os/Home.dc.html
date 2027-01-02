@@ -1482,9 +1482,11 @@ class Component extends DCLogic {
     }
     if (!o || o.v !== 1 || !Array.isArray(o.list)) return { wl: this.wDefault(), wseq: 4 };
     const seen = new Set(), wl = o.list.map((x) => this.wClean(x)).filter(x=>x && x.id && !seen.has(x.id) && seen.add(x.id));
-    let wseq = Math.max(Number.isSafeInteger(o.seq) ? o.seq : 0, wl.length + 1);
-    if (wseq>1e9) wseq=wl.length+1;
+    // w1–w3 belong to the original defaults. A hand-placed mail or
+    // bottle given w2 or w3 would disappear on the next reload.
+    let wseq = Math.max(4, Number.isSafeInteger(o.seq) && o.seq<=1e9 ? o.seq : 0, wl.length + 1);
     for(const w of wl) if(/^w[0-9]{1,9}$/.test(w.id)) wseq=Math.max(wseq,+w.id.slice(1)+1);
+    while(seen.has('w'+wseq)) wseq++;
     return { wl, wseq };
   }
   cancelWidgetSave() {
@@ -1531,6 +1533,7 @@ class Component extends DCLogic {
     patch.page = Math.min(patch.page !== undefined ? patch.page : s.page, r.L.pages.length - 1);
     this.setState(patch); if(!this.saveLay(r.L,null,null,undefined,null,r.wl,patch.wseq,s.wl)) return false;
     if (msg) this.flash(msg);
+    return true;
   }
   wAdd(k, sz, cfg) {
     const s = this.state, T = this.WT[k]; if (!Object.hasOwn(this.WT,k) || !this.deskCurrent()) return false;
@@ -2275,9 +2278,6 @@ class Component extends DCLogic {
   lastPos = {};
   state = (() => {
     const now = Date.now(), H = 3600000, D = 86400000, lay = this.loadLay();
-    // Filter before the very first paint. Mounting a hidden legacy w3 for
-    // one render starts an otherwise unused 3D download. No storage write.
-    this.revealWidgets(lay);
     return {
       now, wxv: null, wxBusy: false, phone: false, tab: 'recent', rf: 'all', contact: null, dial: '',
       call: null, secs: 0, mute: false, spk: false, vid: false, pip: 1, pipD: null, qm: false, qtext: '', sent: null,
@@ -3284,14 +3284,29 @@ class Component extends DCLogic {
       return this.buildLay(true,null,null);
     }
   }
+  fitWidgets(widgets,layout) {
+    const W=this.wLoad(widgets);
+    // The one-time migration inspects and writes a complete snapshot. It
+    // must never reattach hidden tiles from a previous revision.
+    this._deskParked=[];
+    const first=layout?.L?.pages?.[0];
+    W.wl=this.wDuoOnce(W.wl,W.wseq,Array.isArray(first)?first.length:this.DEF.pages[0].length);
+    // Hidden widgets keep their settings, but cannot take grid slots,
+    // create empty pages or mount a legacy 3D tile on the first paint.
+    this.revealWidgets(W);
+    return W;
+  }
   buildLay(appsReady,o,widgets) {
     if (!appsReady) this.myAppsMerge();
     const D = window.WarmthDesk;
-    const W = this.wLoad(widgets), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
+    const W = this.fitWidgets(widgets,o), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
     if (D && o && o.L) D.ids(o).forEach((id) => { const a = !this.A[id] && D.app(id); if (a) this.A[id] = a; });   // 捷徑（sc_）只有擺在桌面上的才進 A 表
-    W.wl = this.wDuoOnce(W.wl, W.wseq, o && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.pages[0]) ? o.L.pages[0].length : this.DEF.pages[0].length);
-    const F0 = {}, n0 = {}, r0 = fit(this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))), F0, n0)), out = { L: r0.L, F: F0, lib: [], fseq: n0.seq, wl: r0.wl, wseq: W.wseq };
-    if (!o || o.v !== 1 || !o.L || !Array.isArray(o.L.pages) || !Array.isArray(o.L.dock)) return out;
+    if (!o || o.v !== 1 || !o.L || !Array.isArray(o.L.pages) || !Array.isArray(o.L.dock)) {
+      const F0={}, n0={};
+      const def=this.myAppsDef(JSON.parse(JSON.stringify(this.DEF)));
+      const r0=fit(this.mktDef(def,F0,n0));
+      return { L:r0.L, F:F0, lib:[], fseq:n0.seq, wl:r0.wl, wseq:W.wseq };
+    }
     const old = !o.sc;   // 「核心應用＋捷徑」之前存的排版
     if (D) D.tidy(o);
     this.migRetired(o);   // 收掉的 App（mcp、eats）換成接手的 App
@@ -3361,16 +3376,15 @@ class Component extends DCLogic {
   }
   myAppsDef(L) { Object.keys(this.A).forEach((k) => { if (k.indexOf('my_') === 0) L.pages[L.pages.length - 1].push(k); }); return L; }
   // 應用中心改了清單（別的畫面寫 localStorage 會收到 storage 事件）：重新排一次
-  reloadDesktop(save=false) {
+  reloadDesktop(save=false,appsReady=false) {
     if (!this.deskCurrent()) return false;
     this.cancelHomePointer();
     this.cancelWidgetSave();
-    const dirty=this._deskChanged, lay=this.loadLay();
+    const dirty=this._deskChanged, lay=this.loadLay(appsReady);
     if (this._deskProblem) {
       this._deskChanged=dirty;
       return this.deskProblem(this._deskProblem);
     }
-    this.revealWidgets(lay);
     this.setState({...lay, wed:null, fo:null, foStyle:false, edit:false, wNew:null,
       page:Math.max(0, Math.min(this.state.page||0,lay.L.pages.length-1))});
     return !save || this.saveLay(lay.L,lay.F,lay.lib,lay.fseq);
@@ -3402,7 +3416,7 @@ class Component extends DCLogic {
       this.reloadDesktop(true);
       return;
     }
-    if (this.myAppsMerge()) this.reloadDesktop();
+    if (this.myAppsMerge()) this.reloadDesktop(false,true);
   }
   // 收掉的 App → 接手的 App（2026-12）：「MCP 控制中心」（mcp）併進「萬物互聯」；「外賣」（eats）收掉，外賣改在萬物互聯的「外賣」分頁（Connect.html#food）。
   // 舊排版裡的收掉的 App：接手的 App 還沒擺在主畫面、資料夾或 Dock 上，就接手它的位置；已經擺了就直接拿掉

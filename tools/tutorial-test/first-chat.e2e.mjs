@@ -843,6 +843,82 @@ async function upgrades(){
   }finally{await ctx.close()}
 }
 
+// A frozen page may miss the storage event entirely. Drive the other
+// document through the real send command. Returning is read-only when
+// another tab made progress, including an unfinished typing animation.
+async function foreground(){
+  const {ctx,p,errors,requests}=await boot(390,844,'zh-Hant',true,true)
+  const ui=intro.locales['zh-Hant']
+  try{
+    await at(p,ui,0)
+    await p.addInitScript(key=>{
+      // Install before the identity adapter wraps StorageEvents.
+      const block=event=>{
+        if(event.key?.endsWith(key))event.stopImmediatePropagation()
+      }
+      window.addEventListener('storage',block,true)
+      window.acceptLessonEvents=()=>window.removeEventListener('storage',block,true)
+    },KEY)
+    await p.reload({waitUntil:'domcontentloaded'})
+    await at(p,ui,0)
+    const b=await ctx.newPage()
+    b.on('pageerror',e=>errors.push(e.message))
+    await b.goto(base+'/os/FirstChat.dc.html',{waitUntil:'domcontentloaded'})
+    await at(b,ui,0)
+    await ctx.setOffline(true)
+    const before=requests.length
+    await p.evaluate(key=>{
+      const write=Storage.prototype.setItem
+      window.lessonWrites=0
+      Storage.prototype.setItem=function(k,v){
+        if(k===key)lessonWrites++
+        return write.apply(this,arguments)
+      }
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    },KEY)
+    await b.evaluate(()=>document.querySelector('.cr-send').click())
+    await at(b,ui,1)
+    const saved=await checkpoint(b)
+    assert.equal(saved.done,1)
+    // WebKit mirrors the write into the other process asynchronously.
+    // Simulate a lost notification after the data itself has arrived.
+    await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.done===1,KEY)
+    assert.equal(await p.locator('#draft').inputValue(),ui.lines[0][0])
+    await p.bringToFront()
+    await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await at(p,ui,1)
+    assert.deepEqual(await checkpoint(p),saved)
+    assert.equal(await p.evaluate(()=>lessonWrites),0)
+    // Simulate the sibling pausing after the checkpoint, then restarting.
+    await b.evaluate(key=>{
+      const next={...JSON.parse(localStorage.getItem(key)),pending:true}
+      localStorage.setItem(key,JSON.stringify(next))
+    },KEY)
+    await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.pending===true,KEY)
+    assert.equal(await p.locator('#draft').inputValue(),ui.lines[1][0])
+    await p.evaluate(()=>document.dispatchEvent(new Event('wos:uncovered')))
+    await at(p,ui,2)
+    assert.equal((await checkpoint(p)).pending,true)
+    await b.evaluate(key=>localStorage.removeItem(key),KEY)
+    await p.waitForFunction(key=>localStorage.getItem(key)===null,KEY)
+    assert.equal(await p.locator('#draft').inputValue(),ui.lines[2][0])
+    await p.evaluate(()=>document.dispatchEvent(new Event('wos:shown')))
+    await at(p,ui,0)
+    assert.equal(await checkpoint(p),null)
+    // The reverse ordering also matters. If a change arrives after
+    // resuming, continue to follow ordinary live storage events.
+    await p.evaluate(()=>{
+      acceptLessonEvents()
+      document.dispatchEvent(new Event('wos:uncovered'))
+    })
+    await b.evaluate(([key,cursor])=>localStorage.setItem(key,JSON.stringify(cursor)),[KEY,saved])
+    await at(p,ui,1)
+    assert.equal(await p.evaluate(()=>lessonWrites),0)
+    assert.deepEqual(requests.slice(before),[])
+    assert.deepEqual(errors,[])
+    console.log('PASS offline return after missed peer sends, pending reply and progress removal')
+  }finally{await ctx.close()}
+}
 async function recovery(){
   const {ctx,p,errors,requests}=await boot(390,844,'zh-Hant',true,true)
   const ui=intro.locales['zh-Hant']
@@ -901,6 +977,24 @@ async function recovery(){
     await at(p,ui,4)
     await p.locator('.fc-notice').waitFor({state:'hidden'})
     assert.equal((await checkpoint(p)).done,4)
+    // If space returns while the lesson is hidden, retry the accepted
+    // checkpoint on return. Do not require or synthesize a sixth send.
+    await p.evaluate(()=>{learnIO.write=true})
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,5)
+    await p.locator('.fc-notice').waitFor()
+    await p.evaluate(()=>document.dispatchEvent(new Event('wos:covered')))
+    assert.equal((await checkpoint(p)).done,4)
+    const priorCalls=await p.evaluate(()=>learnIO.calls)
+    await p.evaluate(()=>{
+      learnIO.write=false
+      document.dispatchEvent(new Event('wos:shown'))
+      document.dispatchEvent(new Event('wos:uncovered'))
+    })
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+    assert.equal((await checkpoint(p)).done,5)
+    assert.equal(await p.evaluate(()=>learnIO.calls),priorCalls+1)
+    await at(p,ui,5)
     assert.deepEqual(errors,[])
     assert.equal(requests.filter(([method])=>method!=='GET').length,0)
     console.log('PASS unreadable checkpoints protected, in-memory sends resaved after quota recovery')
@@ -1225,6 +1319,7 @@ try{
   if(mode==='reveal')await revealEdges()
   if(!mode||mode==='ready')await readyPreset()
   if(!mode||mode==='update')await upgrades()
+  if(!mode||mode==='foreground')await foreground()
   if(!mode||mode==='recovery')await recovery()
   if(!mode||mode==='overlap'||mode==='peers')await overlap()
   if(mode==='motion')await motion()

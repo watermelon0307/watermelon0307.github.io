@@ -131,10 +131,17 @@
     }
     function onStorage(e) {
       if (e.key === 'warmth.cores.v1') { preference(); return; }
-      if (e.key !== KEY || dead || exiting) return;
+      if (e.key === KEY || e.key === null) refreshProgress();
+    }
+    function refreshProgress() {
+      if (dead || exiting || window.WOS?.isCurrentProfile?.() === false) return;
       const snapshot = {};
       const other = read(snapshot);
-      if (other === undefined) { notice = true; redraw(); return; }
+      if (other === undefined) {
+        if (!notice) { notice = true; redraw(); }
+        return;
+      }
+      if (!other && !synced && replayBase === undefined) return;
       if (snapshot.raw === replayBase) return;
       if (other && other.attempt === attempt && (other.done < done ||
           accepted(other) < progress() || (other.done === done && !!other.pending === busy()))) return;
@@ -399,8 +406,28 @@
       if (stage === 'typing') cancelDemo();
       else suspend();
     }
-    function onVisibility() {
-      if (document.hidden) suspend(); else resized();
+    // A frozen page can miss another tab's storage events. Recheck the
+    // checkpoint before the next tap, without replaying a send, sound or
+    // typing animation. Resume signals can arrive together on iOS.
+    let resuming = false;
+    function resume(e) {
+      if (dead || exiting || resuming || (e.type === 'pageshow' && !e.persisted)) return;
+      resuming = true;
+      queueMicrotask(() => {
+        resuming = false;
+        if (dead || exiting || document.hidden ||
+            document.documentElement.matches('.wos-covered,.wos-parked') ||
+            window.WOS?.isCurrentProfile?.() === false) return;
+        // Preserve a locally accepted step after quota trouble. save()
+        // checks for a newer attempt, deletion or newer script first.
+        if (notice) {
+          if (!busy() && save() !== false && !notice) redraw();
+        } else refreshProgress();
+        resized();
+      });
+    }
+    function onVisibility(e) {
+      if (document.hidden) suspend(); else resume(e);
     }
     function intercept(e) {
       if (e.target.id !== 'draft') return;
@@ -438,7 +465,9 @@
       window[method]('wos:fluid',preference);
       motion?.[method]?.('change',preference);
       document.fonts?.[method]?.('loadingdone',resized);
-      document[method]('wos:shown',resized);
+      document[method]('wos:shown',resume);
+      document[method]('wos:uncovered',resume);
+      window[method]('pageshow',resume);
     }
     function tap(e) {
       if (!e.target.closest('button') && !window.getSelection()?.toString()) reveal();

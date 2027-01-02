@@ -1,32 +1,17 @@
 // 桌面圖示快捷選單
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {localBrowser} from '../check/browser-fixture.mjs';
 
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = fileURLToPath(new URL('../../', import.meta.url));
-const types = {".webp":"image/webp",'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
-const srv = createServer(async (req, res) => {
-  const path = resolve(root, '.' + new URL(req.url,'http://localhost').pathname);
-  if (!path.startsWith(root)) return res.writeHead(403).end();
-  try {
-    const data = await readFile(path);
-    res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
-  } catch { res.writeHead(404).end(); }
-});
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
-await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
+const {browser,srv,base,page}=await localBrowser(
+  {width:390,height:844},['--autoplay-policy=no-user-gesture-required'],{desktopWebKit:true}
+);
 try {
-  const base = 'http://127.0.0.1:' + srv.address().port;
-  const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
   const errors = [];
   page.on('response', r => {
     if (/\/os\/(?:desk\/(?:picker|panel)\.mjs|(?:home-library|context-menu)\.js)/.test(r.url()) && !r.ok()) errors.push(r.url());
   });
   page.on('pageerror', e => { console.error(e.message); errors.push(e.message); });
-  await page.route('**/*', r => r.request().url().startsWith(base + '/') ? r.continue() : r.abort());
   await page.addInitScript(() => {
     if (window !== top || !location.protocol.startsWith('http')) return;
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
@@ -50,7 +35,11 @@ try {
   await home.locator('[data-icon-menus=ready]').waitFor({state:'attached'})
   const icon=home.locator('[data-app=chat] .app').first()
   const menu=home.getByRole('menu')
-  const order=()=>icon.evaluate(el=>{
+  // The app node disappears on removal. Read the model from the surviving
+  // desktop even if a frame has rendered between click and inspection.
+  const desk=home.locator('#hmroot')
+  const inLibrary=()=>desk.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().state.lib.includes('chat'))
+  const order=()=>desk.evaluate(el=>{
     const i=el.ownerDocument.defaultView.WOS.instance()
     const {L}=i.state
     return i.where(L,'chat')?.i
@@ -78,11 +67,13 @@ try {
   await icon.dispatchEvent('contextmenu')
   await menu.getByText('從桌面移除').click()
   await home.getByRole('alertdialog').locator('[data-confirm=ok]').click()
+  await icon.waitFor({state:'detached'})
   assert.equal(await order(),undefined)
-  assert.ok(await icon.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().state.lib.includes('chat')))
+  assert.equal(await inLibrary(),true)
   await home.locator('.dk-snack button').click()
+  await icon.waitFor({state:'visible'})
   assert.equal(await order(),initial?initial-1:1)
-  assert.ok(await icon.evaluate(el=>!el.ownerDocument.defaultView.WOS.instance().state.lib.includes('chat')))
+  assert.equal(await inLibrary(),false)
   const widget=home.locator('[data-wg=w1]')
   const state=()=>widget.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().state.wl.find(w=>w.id==='w1'))
   const original=await state()

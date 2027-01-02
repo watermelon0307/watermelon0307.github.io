@@ -7,8 +7,23 @@ const errors=[];
 page.on('pageerror',e=>errors.push(e.name));
 const baseline=process.env.STATE_BASELINE==='1';
 try {
-  await page.addInitScript(()=>{
-    if (window!==top) return;
+  await page.addInitScript(baseline=>{
+    // WebKit can run an init script twice in a child frame.
+    if(window!==top){
+      if(baseline || window.endDesktopMeasure || sessionStorage.getItem('fixture-measured'))return;
+      const parse=JSON.parse;
+      let active=true;
+      window.desktopDecodes={widgets:0,apps:0};
+      JSON.parse=function(s){
+        if(active && typeof s==='string'){
+          if(s.includes('"k":"flow"')&&s.includes('"id":"w34"'))desktopDecodes.widgets++;
+          if(s.includes('"id":"appdecode"'))desktopDecodes.apps++;
+        }
+        return parse.apply(this,arguments);
+      };
+      window.endDesktopMeasure=()=>{active=false;JSON.parse=parse};
+      return;
+    }
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
     sessionStorage.setItem('warmth.intro.session','1');
     if(sessionStorage.getItem('fixture-launcher'))return;
@@ -19,9 +34,10 @@ try {
       'warmth.home.duo':'1','warmth.ost':'{"on":false}',
       yowen_session:JSON.stringify({id:'desk_fixture',login:'fixture',nick:'測試'}),
       'warmth.home.widgets':JSON.stringify({v:1,seq:7,list:[
+        ...(baseline?[]:[{id:'w34',k:'flow',sz:'s',p:0}]),
         {id:'w5',k:'clock',sz:'s',p:0},{id:'w6',k:'note',sz:'s',p:0,c:{text:'初稿'}}]})
     }))localStorage.setItem(key,value);
-  });
+  },baseline);
   page.setDefaultTimeout(20000);
   async function open(){
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
@@ -43,6 +59,139 @@ try {
     window.testDesk={i,L,W,read,write,note,stateNote,press,turn,settle};
   });
   await harness();
+  if(!baseline){
+    const start=await home.evaluate(async()=>{
+      const {i,W,write,read,turn}=testDesk;
+      const tile=i.state.wl.find(w=>w.id==='w34');
+      const out={decodes:desktopDecodes.widgets,seq:i.state.wseq,problem:i._deskProblem,
+        initialFlow:tile?.k,found:!!document.querySelector('.wk-flow')};
+      desktopDecodes.apps=0;
+      const key='warmth.myapps';
+      write(key,{list:[{id:'appdecode',name:'本機工具',home:true}]});
+      window.dispatchEvent(new StorageEvent('storage',{key}));
+      out.installed=!!i.A.my_appdecode;
+      out.decodedApps=desktopDecodes.apps;
+      endDesktopMeasure();
+      sessionStorage.setItem('fixture-measured','1');
+      const fromDisk=read(W);
+      localStorage.removeItem(key);
+      write(W,{...fromDisk,seq:7,list:fromDisk.list.filter(w=>w.id!=='w34')});
+      i.reloadDesktop();
+      await turn();
+      return out;
+    });
+    assert.deepEqual(start,{decodes:1,seq:35,problem:'',initialFlow:'flow',found:true,
+      installed:true,decodedApps:1});
+    console.log('✓ One validated layout on first mount, including Flow, and one parse per custom app update.');
+
+    // A change in another window must not erase a hidden, manually placed
+    // tile on the next unrelated edit. Use the actual storage handlers,
+    // application pack and writer. Keep the rest of the fixture unchanged.
+    const restore=await home.evaluate(async()=>{
+      const {i,W,L,write,read,turn}=testDesk, app='warmth.market.builtin';
+      const keys=[L,W,app,'warmth.widgets'];
+      const originals=keys.map(key=>[key,localStorage.getItem(key)]);
+      const fire=key=>window.dispatchEvent(new StorageEvent('storage',{key}));
+      const saved=read(W);
+      const sync=(version)=>{
+        write(W,{...saved,seq:11,list:[...saved.list,
+          {id:'w7',k:'sms',sz:'s',p:0,st:{r:version}},
+          {id:'w8',k:'mail',sz:'s',p:0,st:{r:21}},
+          {id:'w2',k:'mail',sz:'s',p:0},
+          {id:'w3',k:'bottle',sz:'s',p:0}]});
+        fire(W);
+      };
+      const ids=()=>i.state.wl.map(w=>w.id).sort();
+      const state=()=>read(W).list.map(w=>w.id).sort();
+      sync(19);
+      await turn();
+      let reads=0;
+      const access=Storage.prototype.getItem;
+      let reset;
+      try{
+        Storage.prototype.getItem=function(key){
+          if (this===localStorage && (key===W || key.endsWith(':'+W)))reads++;
+          return access.apply(this,arguments);
+        };
+        reset=i.reloadDesktop();
+      }finally{ Storage.prototype.getItem=access; }
+      await turn();
+      const hidden=ids(), patched=i.wCfg('w6',{text:'編輯便條'},true);
+      const stillOnDisk=state();
+      write(app,['talkpack']); fire(app); await turn();
+      const show=ids(), style=i.state.wl.find(w=>w.id==='w7')?.st.r;
+      write(app,[]); fire(app); await turn();
+      const locked=ids(), removed=state();
+      // Consume a newer hidden edit and update only the visible note.
+      sync(25);
+      await turn();
+      const fresh=i.wCfg('w6',{text:'再一次'},true);
+      write(app,['talkpack']); fire(app); await turn();
+      const updated=i.state.wl.find(w=>w.id==='w7')?.st.r, back=ids();
+      for(const [key,str] of originals){
+        if(str===null)localStorage.removeItem(key);else localStorage.setItem(key,str);
+      }
+      i.reloadDesktop();
+      await turn();
+      return {reset,hidden,patched,stillOnDisk,show,style,locked,removed,fresh,updated,back,reads};
+    });
+    const closed=['w5','w6'],opened=[...closed,'w7','w8'],all=['w2','w3',...opened];
+    assert.deepEqual(restore,{reset:true,hidden:closed,patched:true,stillOnDisk:all,
+      show:opened,style:19,locked:closed,removed:all,fresh:true,updated:25,back:opened,reads:1});
+    console.log('✓ One widget snapshot per reload. Hidden tiles survive sync, edits, removal and reopening.');
+
+    // A hidden pair used to take the second row, pushing the fifth app
+    // to another page even though the saved layout was correct.
+    const fit=await home.evaluate(async()=>{
+      const {i,L,W,read,write,turn}=testDesk;
+      const duo='warmth.home.duo', market='warmth.market.builtin';
+      const saved=[L,W,market,duo,'warmth.widgets'].map(k=>[k,localStorage.getItem(k)]);
+      const reload=async()=>{ if(!i.reloadDesktop())throw Error('reload failed');await turn(); };
+      const ids=()=>i.state.wl.map(w=>w.id).sort();
+      const grid=JSON.parse(i.deskImage(i.state));
+      grid.L.pages[0]=['forum','closet','mood','me','sc_focus'];
+      write(L,grid);
+      write(market,[]);
+      const original=localStorage.getItem(L);
+      localStorage.removeItem(W);
+      const norm=i.norm;
+      let layouts=0;
+      i.norm=function(...args){layouts++;return norm.apply(this,args);};
+      try { await reload(); } finally { i.norm=norm; }
+      const first=i.state.L.pages[0].slice();
+      const pair={v:1,seq:14,list:[
+        {id:'w12',k:'mail',sz:'s',p:0},{id:'w13',k:'sms',sz:'s',p:0},
+        {id:'w6',k:'note',sz:'s',p:0,c:{text:'原稿'}}]};
+      write(W,pair);
+      await reload();
+      const manual=i.state.L.pages[0].slice(), visible=ids();
+      i.wCfg('w6',{text:'修改'},true);
+      await reload();
+      const again=i.state.L.pages[0].slice();
+      const unchanged=localStorage.getItem(L)===original;
+      write(market,['talkpack']);
+      await reload();
+      const unlocked=ids(), shortcuts=i.state.L.pages.flat().filter(id=>id==='sc_focus').length;
+      write(market,[]);
+      await reload();
+      // A second device removed the hidden tiles before the one-time
+      // couple-card migration. Never re-attach the old snapshot on save.
+      localStorage.removeItem(duo);
+      localStorage.removeItem(L);
+      write(W,{...pair,list:pair.list.slice(-1)});
+      await reload();
+      const migrated=read(W).list.map(w=>w.id).sort();
+      for(const [key,value] of saved){
+        if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+      }
+      await reload();
+      return {layouts,first,manual,again,visible,unchanged,unlocked,shortcuts,migrated};
+    });
+    const first=['forum','closet','mood','me','sc_focus'];
+    assert.deepEqual(fit,{layouts:1,first,manual:first,again:first,visible:['w6'],unchanged:true,
+      unlocked:['w12','w13','w6'],shortcuts:1,migrated:['w6','wduo']});
+    console.log('✓ Only visible desktop tiles consume grid slots. Replaced layouts cannot revive removed widgets.');
+  }
   const plus=async()=>{
     await home.waitForFunction(()=>window.WOS?.instance()?.openDesk);
     await home.evaluate(()=>WOS.instance().openDesk('sc'));

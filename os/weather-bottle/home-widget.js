@@ -206,24 +206,54 @@
         var before = inst.wPack(on).pos, after = inst.wPack(cand), same = on.every(function (w) { return before[w.id].c === after.pos[w.id].c && before[w.id].r === after.pos[w.id].r; });
         if (!same || after.rows > inst.wMax(wxw.p) || after.pos[id].r !== before[wxw.id].r || after.pos[id].c !== before[wxw.id].c + 1) return false;
         var k = s.wl.indexOf(wxw), wl = s.wl.slice(0, k + 1).concat([inst.wMk('bottle', 's', wxw.p, id)], s.wl.slice(k + 1));
-        inst.wCommit(wl, { wseq: s.wseq + 1, page: wxw.p, libOn: false }, '已把「天氣瓶」放在天氣旁邊');
-        return true;
       } catch (e) { return false; }
+      // Once an insertion was attempted, never fall through to a second
+      // add. A failed commit leaves an editable, unsaved tile in memory.
+      return {saved:inst.wCommit(wl, { wseq: s.wseq + 1, page: wxw.p, libOn: false }, '已把「天氣瓶」放在天氣旁邊')};
     }
     var add0 = inst.wAdd;
-    inst.wAdd = function (k, sz) { if (k === 'bottle' && beside(sz)) return; return add0.apply(inst, arguments); };
+    inst.wAdd = function (k, sz) {
+      var side = k === 'bottle' && arguments.length < 3 && beside(sz);
+      return side ? side.saved : add0.apply(inst, arguments);
+    };
     /* 天氣瓶 App 的「放到主畫面」 */
+    var pinTimer;
     function consume() {
+      pinTimer = 0;
+      if (retired || hidden() || inst.deskCurrent?.()===false || inst._deskProblem) return;
       var v = null; try { v = window.localStorage.getItem(ADD_KEY); } catch (e) { v = null; }
-      if (!v || inst.deskCurrent?.()===false || inst._deskProblem) return;
-      try { window.localStorage.removeItem(ADD_KEY); } catch (e) { /* 略過 */ }
-      var s = inst.state; if (!s || !Array.isArray(s.wl) || s.wl.some(function (w) { return w.k === 'bottle'; })) return;
-      inst.wAdd('bottle', 's');
+      if (!v || !Array.isArray(inst.state?.wl)) return;
+      var placed = () => inst.state.wl.some(w => w.k === 'bottle' && w.id !== 'w3');
+      if (!placed() && inst.wAdd('bottle', 's') === false) return;
+      // Legacy Home versions returned undefined even on success. Check
+      // the live result and the snapshot that the launcher actually saved.
+      if (retired || inst._deskProblem || inst.deskCurrent?.()===false || !placed()) return;
+      try {
+        var file = window.localStorage.getItem('warmth.home.widgets');
+        if (inst._deskBase && file !== inst._deskBase.widgets) return;
+        if (!JSON.parse(file)?.list?.some(w => w?.k === 'bottle' && w.id !== 'w3')) return;
+        if (window.localStorage.getItem(ADD_KEY) === v) window.localStorage.removeItem(ADD_KEY);
+      } catch (e) { /* Keep the request for the next active desktop. */ }
     }
     // 只有「放到主畫面」或使用者挑選的小組件會新增天氣瓶。
-    window.addEventListener('storage', function (e) { if (e.key === ADD_KEY && e.newValue) setTimeout(consume, 50); });
-    window.addEventListener('wos:uncover', function () { setTimeout(consume, 300); });
-    window.addEventListener('wos:unpark', function () { setTimeout(consume, 300); });
-    setTimeout(consume, 600);
+    // The originating screen may still cover Home. A single check on
+    // return also consumes an offline request and surfaces layout errors.
+    function schedule(ms) {
+      clearTimeout(pinTimer);
+      pinTimer = retired || hidden() ? 0 : setTimeout(consume,ms);
+    }
+    function changed(e) { if (e.key === ADD_KEY && e.newValue) schedule(50); }
+    function resume() { schedule(250); }
+    var events = ['wos:uncovered','wos:shown','wos:home-library','visibilitychange'];
+    window.addEventListener('storage', changed);
+    window.addEventListener('pageshow', resume);
+    events.forEach(name => document.addEventListener(name, resume));
+    window.addEventListener('wos:discard', function () {
+      clearTimeout(pinTimer);
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('pageshow', resume);
+      events.forEach(name => document.removeEventListener(name, resume));
+    }, {once:true});
+    schedule(600);
   });
 })();

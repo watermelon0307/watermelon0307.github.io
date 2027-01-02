@@ -36,6 +36,14 @@
               glow: 'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',.32)'
             };
           });
+          // Registration must precede readDesktop. Otherwise a saved Flow
+          // tile looks invalid on first paint and its sequence resets. The
+          // same mounted scene can keep this catalog for future reloads.
+          if (!prepared.has(this) && this.readDesktop && this.revealWidgets) {
+            installFlow(this);
+            mergeHome(this);
+            prepared.add(this);
+          }
           return load.apply(this, arguments);
         };
       }
@@ -175,7 +183,8 @@
   // ============================================================
   // Flow Studio is opt-in in the normal widget library. Keep project names
   // and IDs out of the home-screen layout and sync payload.
-  W.adapt('Home', function(inst){
+  var prepared = new WeakSet();
+  function installFlow(inst){
     if(!inst || !inst.WT || !Array.isArray(inst.WORDER) || typeof inst.wVM!=='function'||inst.WT.flow)return;
     inst.WT.flow=['Flow Studio','s','預覽並啟動釘選的工作流','M3 3h6v6H3zM15 15h6v6h-6zM9 6h6q3 0 3 3v6','#377EF5','Flow.html#launch'];
     inst.WORDER=inst.WORDER.concat('flow');
@@ -192,22 +201,32 @@
     var css=document.createElement('style');
     css.textContent='.wk-flow .wqt{display:flex;flex-direction:column;gap:6px;font-size:17px;font-weight:700;line-height:1.15}.wk-flow .wqt::before{content:"";display:block;width:36px;height:36px;border-radius:13px;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 36 36\'%3E%3Cpath d=\'M8 8h7v7H8zM21 21h7v7h-7zM15 11.5h6q3.5 0 3.5 3.5v6M11.5 15v6q0 3.5 3.5 3.5h6\' stroke=\'white\' stroke-width=\'2\' fill=\'none\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") center/cover,linear-gradient(128deg,#3488ff,#2960e8) center/cover;box-shadow:0 5px 15px #236cf531}.wk-flow .wqt::after{content:"啟動工作流  ›";font-size:12px;font-weight:500;opacity:.8}';
     document.head.appendChild(css);
-  });
+  }
 
   var HOME_MERGED = { tycoon: 'games', werewolf: 'games', store: 'wallet', gallery: 'memory', debate: 'roundtable' };
-  W.adapt('Home', function (inst) {
-    if (!inst || !inst.A) return;
+  function mergeHome(inst) {
     Object.keys(HOME_MERGED).forEach(function (k) { delete inst.A[k]; });
     // 桌面、搜尋、資料夾共用目錄，不改設計稿及使用者儲存的排版。
     var bluu = window.WarmthDesk?.app('bluu');
-    if (bluu) { inst.A.bluu = bluu; if (inst.CATS) inst.CATS.bluu = 'l'; }
+    if (bluu) inst.A.bluu = bluu;
     if (inst.A.wallet) { inst.A.wallet.n = '錢包'; inst.A.wallet.href = 'Store.html#wallet'; }
     if (inst.A.photos) inst.A.photos.href = 'Album.html';   // 相簿：新的原生相簿（os/Album.html），舊的設計稿 Photos.dc.html 不再從主畫面進
     if (inst.DEF && Array.isArray(inst.DEF.pages)) inst.DEF.pages = inst.DEF.pages.map(function (p) { return p.filter(function (k) { return !!inst.A[k]; }); });
-    if (typeof inst.loadLay !== 'function') return;
+  }
+  W.adapt('Home', function (inst) {
+    if (!inst || !inst.A) return;
+    // Categories initialize after the layout. Older templates and a
+    // partial load without the icon library still use this late path.
+    if (!prepared.has(inst)) {
+      installFlow(inst);
+      mergeHome(inst);
+    }
+    if (inst.A.bluu && inst.CATS) inst.CATS.bluu = 'l';
+    if (prepared.has(inst) || typeof inst.loadLay !== 'function') return;
     try {
       var r = inst.loadLay();
-      inst.setState({ L: r.L, F: r.F, lib: r.lib, fseq: r.fseq, wl: r.wl });
+      if (inst.revealWidgets && !inst.fitWidgets) inst.revealWidgets(r);
+      inst.setState({ L: r.L, F: r.F, lib: r.lib, fseq: r.fseq, wl: r.wl, wseq: r.wseq });
       // Opening a restored layout must not count as a local edit. loadLay
       // normalizes it for display. Explicit desktop changes still call saveLay.
     } catch (e) { console.warn('[WOS] home merge', e); }

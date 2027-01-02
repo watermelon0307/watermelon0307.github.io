@@ -12,7 +12,6 @@
   function show(el, on) { if (typeof el === 'string') el = $(el); if (el && el.hidden === !!on) el.hidden = !on; }
   function toast(m) { if (WOS && WOS.toast) WOS.toast(m); }
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function saveError(r) {
     if (r.err === 'check') return toast('資料同時變更，請先核對外觀、餘額和明細。');
     if (r.err === 'profile') return toast('帳號已變更，請重新開啟天氣瓶。');
@@ -488,10 +487,17 @@
 
   /* ───────── 放到主畫面 ───────── */
   function toHome() {
-    var o = null; try { o = JSON.parse(lsGet('warmth.home.widgets') || 'null'); } catch (e) { o = null; }
-    if (o && Array.isArray(o.list) && o.list.some(function (w) { return w && w.k === 'bottle'; })) { toast('主畫面已經有天氣瓶了'); return; }
-    // 主畫面（另一個頁面）看到這個記號就會把小組件放上去；放好後它會把記號清掉
-    if (lsSet('warmth.bottle.addhome', String(Date.now()))) toast('好，回到主畫面就會看到它'); else toast('這次沒存成功');
+    try {
+      if (!activeProfile() || window.top.ywLock?.writable?.() === false) return toast('請回到目前的帳號再試一次');
+      var raw = localStorage.getItem('warmth.home.widgets'), o = raw === null ? null : JSON.parse(raw);
+      if (raw !== null && (o?.v !== 1 || !Array.isArray(o.list))) return toast('無法讀取桌面，已保留原檔');
+      // The old default w3 is still in the file but never shown by WarmthDesk.
+      if (o && o.list.some(w => w?.k === 'bottle' && w.id !== 'w3')) return toast('主畫面已經有天氣瓶了');
+      var key = 'warmth.bottle.addhome', request = String(Date.now());
+      localStorage.setItem(key, request);
+      if (localStorage.getItem(key) !== request) return toast('這次沒存成功');
+      toast('已送出加入請求，回到主畫面查看');
+    } catch (e) { toast(e instanceof SyntaxError ? '無法讀取桌面，已保留原檔' : '這次沒存成功'); }
   }
 
   /* ───────── 接上按鈕 ───────── */
