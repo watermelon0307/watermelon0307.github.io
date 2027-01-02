@@ -124,9 +124,9 @@
       /(?:…|\.{2,}|—)$/.test(tail)?"trail":/[，、,،]$/.test(tail)?"link":
       /[:：;；؛]$/.test(tail)?"beat":/[.。।۔]$/.test(tail)?"fall":"run";
   }
-  function gap(text,ms,p,m) {
+  function gap(text,ms,p,m,space=0) {
     const base={run:0,link:64,beat:128,fall:155,bright:172,ask:210,trail:276}[ending(text)];
-    const rest=base*(text.length<7?.8:1)*(p.pause/55)**.8*modes[m].gap/p.speed;
+    const rest=(base*(text.length<7?.8:1)+space)*(p.pause/55)**.8*modes[m].gap/p.speed;
     return Math.max(0,Math.round(rest-ms));
   }
   // Fixed cues only. No user text in instructions.
@@ -143,14 +143,25 @@
   function scene(text) {
     const s=String(text||"").slice(-320).replace(/「[^」]*」|“[^”]*”|"[^"]*"/g,"");
     if(/翻譯|翻译|怎[麼么][說说]|translate|訳して/i.test(s))return "";
-    const pace=s.replace(/[\s.。，,!?！？]+$/u,"").trim().replace(/[講讲说]/gu,"說").replace(/說[話话]/gu,"說");
-    if(/^(?:[他她我][們们]?(?:的|自己)?|.+[他她])(?:說|[語语]速)/u.test(pace)&&/[快慢]/u.test(pace))return "";
-    if(/(?:不要|[別别])說[的得]?(?:太|[這这那][麼么])快/u.test(pace))return "slower";
-    if(!/不要|不用|[別别]|(?:don't|don’t|not)\b/i.test(pace)){
-      if(/^(?:[請请]|你?可以|能不能)?(?:再|稍微)?慢[一點点些]+[嗎吗喔吧]?$/u.test(pace)||
-         /(?:說|[語语]速)(?:[得的]?太快|(?:再|稍微|放|可不可以)?慢[一點点些])|慢(?:一?[點点]|慢)說|(?:speak|talk) (?:a bit |more )?slow|^(?:please )?slow down|ゆっくり[と ]?話|천천히 말/i.test(pace))return "slower";
-      if(/(?:說|[語语]速)(?:[得的]?太慢|(?:再|稍微)?快[一點点些])|快一?[點点]說|(?:speak|talk) (?:a bit )?faster|早く話|빨리 말/i.test(pace))return "faster";
+    // Also used on clients where YWTurn has not loaded. Require a complete
+    // instruction here too. Reported speech must not override even one turn.
+    const pace=String(text||"").length<=96?String(text||"").trim()
+      .replace(/[.。，,!?！？]+$/u,"").replace(/[講讲说]/gu,"說").replace(/說[話话]/gu,"說"):"";
+    if(/[快慢]/u.test(pace)) {
+      const t=pace.replace(/\s+/gu,"").replace(/^[下這这]次[，,]?/u,"")
+        .replace(/^(?:[請请]|麻[煩烦])?(?:你的?)?(?:可以|可不可以|能不能|能)?/u,"")
+        .replace(/[，,]?(?:拜[託托]|我有[點点][跟聽听]不上|好[嗎吗])$/u,"").replace(/[嗎吗喔吧啦]$/u,"");
+      const critique=/^(?:說[的得]?|[語语]速)太([快慢])了?$/u.exec(t);
+      if(critique)return critique[1]==="快"?"slower":"faster";
+      if(/^(?:不要|[別别])說[的得]?(?:太|[這这那][麼么])快了?$/u.test(t))return "slower";
+      const requested=/^(?:說[的得]?|[語语]速)?(?:再|稍微|放|可不可以|可以)?([快慢])一?[點点些](?:說完?)?$/u.exec(t);
+      if(requested)return requested[1]==="快"?"faster":"slower";
+      if(t==="慢慢說")return "slower";
     }
+    const direct=pace.toLowerCase().replace(/^(?:(?:can|could|would|will) you )?(?:please )?/u,"")
+      .replace(/,? please$/u,"").replace(/\s+/gu," ");
+    if(/^(?:slow down|(?:speak|talk) (?:a bit |a little )?(?:slow(?:er|ly)?|more slowly)|(?:もっと|もう少し|少し)?ゆっくりと?話して(?:ください)?|천천히 말해 ?(?:줘요?|주세요)?)$/u.test(direct))return "slower";
+    if(/^(?:(?:speak|talk) (?:a bit |a little )?faster|(?:もっと|もう少し|少し)?[早速]く話して(?:ください)?|빨리 말해 ?(?:줘요?|주세요)?)$/u.test(direct))return "faster";
     const plain=pace.replace(/可不可以|能不能|可以/gu,"可");
     if(/^(?:[請请]|麻[煩烦])?(?:你[的]?)?可?(?:[語语][氣气]|[聲声]音|[說聊用])?(?:[得的]|方面|[聽听]起[來来])?可?(?:(?:有[點点]|好|太|[別别]|不[用要])(?:再|太|[這这那][麼么])?(?:僵硬|生硬|正式|[機机]械|像(?:在[唸念]稿|客服|[機机]器人))|(?:再|稍微)?(?:自然|口[語语]|[輕轻][鬆松])一?[點点些](?:的[語语][氣气])?)[了嗎吗喔吧啦]?$/u.test(plain)||
        /^(?:(?:please |can you )?(?:speak|talk|sound) (?:a (?:bit|little) )?(?:more (?:natural|casual)(?:ly)?|less (?:formal|robotic))|you sound (?:so |too )?robotic|(?:もっと|もう少し)?自然に話して(?:ください)?|(?:좀 더 )?자연스럽게 말해 ?줘)$/iu.test(plain))return "casual";
@@ -169,42 +180,76 @@
       "閒聊一到三句，討論時再多說些。";
     const style=p.style==="natural"?"":styles[p.style]+"的語調。";
     const filler=p.filler===0 ? "省略口頭助詞。" : p.filler<40 ? "少用語助詞。" : "可以自然用口頭語，別每次重複。";
-    return "這是與 AI 角色的即時通話。保留角色用語，不能自稱真人。"+length+style+filler+
+    return "AI 角色通話，依人設，不自稱真人。"+length+style+filler+
       (p.pitch<35?"語調平緩。":p.pitch>80?"重點稍微揚聲。":"")+
-      (p.emotion<35?"表達含蓄。":p.emotion>75?"貼合語境讓語氣有變化，別誇張。":"")+
-      "只說角色自己的回應，直接回答問題或說個具體想法。不要覆述對方的話。像朋友聊天，句子有長有短，重點說慢些，句尾自然收住。省略客服套話、條列和例行追問。沒聽清只問關鍵處，不編造經歷、畫面或對方的情緒。";
+      (p.emotion<35?"表達含蓄。":p.emotion>75?"語氣貼合情境，別誇張。":"")+
+      "只說自己的台詞。先接一個細節或直接回答，像聊天，句子長短相間，重點稍慢。省去複述、客服套話、條列和例行追問。沒聽清只問關鍵處，不編造見聞、經歷或對方的心情。";
   }
-  // Explicit mood wins.
-  function delivery(text,prev,{p,act,call},marked=false) {
+  // A short agreement can flow into the explanation. Give a reassurance
+  // room to settle. Match only a whole, unquoted line in the role's speech.
+  function beat(text) {
+    const t=text.trim();
+    if(/^(?:好[啊呀哇耶]|可以[呀啊]?|[沒没][問问][題题]|[對对][呀啊]|太好了|いいね|いいよ|もちろん|좋아|좋아요|sure|sounds good|absolutely)[。.]$/iu.test(t))return 1;
+    if(/^(?:先?不急|先?[別别]急|慢慢[來来]|[沒没][關关][係系]|辛苦了|休息一下吧|大丈夫だよ|ゆっくりでいいよ|お疲れさま|천천히 해|괜찮아|no rush|take your time|it's okay)[。.]$/iu.test(t))return -1;
+    return 0;
+  }
+  function canLead(text) {
+    const s=text.trim();
+    return /[，、,]$/u.test(s)&&!!beat(s.slice(0,-1)+".");
+  }
+  const paceOffset=speed=>speed==="slower"?-.10:speed==="faster"?.07:0;
+  // Explicit mood, voice and learning controls take precedence.
+  function delivery(text,prev,{p,act,call,task},marked=false) {
     const end=ending(text), first=!prev;
     const linked=!first&&["link","run"].includes(ending(prev));
     const precise=/\d(?:\s*[:.,/-]\d|\d{2})/.test(text);
     const scale=p.emotion/100*(marked?.35:1);
     const style=({light:2,playful:2,soft:-2,calm:-2})[p.style]||0;
-    const speed=call?.pace||act;
-    const pace=speed==="slower"?-.10:speed==="faster"?.07:0;
+    const pace=paceOffset(call?.pace||act);
     const step=precise?-6:end==="trail"?-7:end==="bright"?4:end==="ask"?-2:
       end==="link"?3:linked?-2:first&&text.length<10?2:text.length>20?-1:0;
     // Wh-questions often fall.
     const wh=end==="ask"&&/(?:哪[裡里個个邊边兒儿]|什[麼么]|為何|怎[麼么樣样]|幾點|几[点點]|多少|誰|谁|どこ|どうして|なぜ|いつ|어디|왜|누구|^(?:what|where|why|how|who|when|which)\b)/iu.test(text)&&!/[嗎吗]/.test(text);
     const pitch=end==="ask"?(wh?-1:4):end==="bright"?4:end==="trail"?-3:end==="link"?2:
       end==="fall"?(first?-1:-3):0;
-    const expressive=!marked&&!precise&&scale>0, casual=expressive&&(act==="casual"||call?.casual&&(!act||act==="answer"));
-    const tone=casual?(first?.6:-.8):first&&expressive?(act==="cheer"?1:act==="share"?-1:0):0;
-    const rate=Math.round(100+100*pace+scale*(step+style+3*tone))/100;
+    const expressive=!marked&&!precise&&scale>0, casual=expressive&&(act==="casual"||call?.casual&&(!act||act==="answer"||act==="slower"||act==="faster"));
+    const free=expressive&&(!task||["auto","fixed","mix","native","role","dialect","standard","casual"].includes(task));
+    const accent=free&&!casual&&p.style==="natural"&&(!act||act==="answer")&&end==="fall"&&text.length<=24?beat(text):0;
+    const preset=free&&(!act||act==="answer"||act==="slower"||act==="faster")
+      ? (p.style==="light"?"bright":p.style==="soft"?"soft":null) : null;
+    const shade=casual?call?.shade:preset;
+    const tone=shade==="soft"?(first?-1.55:-1):shade==="bright"?(first?1.5:.85):
+      accent?(accent>0?1.35:-2):casual?(first?.6:-.8):
+      first&&expressive?(act==="cheer"?1:act==="share"?-1:0):0;
+    // The spoken direction replaces the matching preset. Never stack both
+    // colors or let one swallow the requested pace or a measured number.
+    const drift=range(step+(shade?0:style)+3*tone,-10,10,0);
+    const rate=Math.round(100+100*pace+scale*drift)/100;
     const lift=1+(pitch+tone*scale)*p.pitch/10000*(marked?.45:1);
     const cue=precise?"Enunciate the numbers.":end==="trail"?"Let the voice trail off.":
       wh?"Let the question settle.":end==="ask"?"A gentle lift, no exaggeration.":end==="bright"?"Light, lively emphasis.":
       end==="link"||end==="run"?"Carry through into the next thought.":
       linked?"Continue the same breath, then settle.":"Ease into the ending.";
-    const focus=casual?"relaxed, vary the stress. ":tone<0?"gentle, give it space. ":tone>0?"bright, understated. ":"stress the new detail. ";
-    return {rate,lift,guide:scale&&!marked?"Conversational, "+focus+cue:""};
+    const focus=shade==="soft"?"gentle, finish softly. ":shade==="bright"?"bright, easy emphasis. ":
+      casual?"relaxed, vary the stress. ":tone<0?"gentle, give it space. ":tone>0?"bright, understated. ":"stress the new detail. ";
+    const shaped={rate,lift,guide:scale&&!marked?"Conversational, "+focus+cue:""};
+    if(shade)shaped.space=Math.round(scale*(shade==="soft"?76:-38));
+    else if(accent)shaped.space=Math.round(scale*(accent>0?-65:110));
+    return shaped;
   }
   function profile(id,text,task,preference) {
     const p=dna(id), m=resolve(mode(),text);
-    const act=["interpret","travel","pronunciation","beginner","immersion"].includes(task)?"":scene(text);
-    const call=window.YWTurn?.direction?.(task,preference,act,cues);
-    return {p,m,act,call,settings:modes[m],prompt:rules(p,m)+(cues[act]||"")+(call?.prompt||"")};
+    const turn=window.YWTurn, change=turn?.adjustment?.(text,task)?.change;
+    const free=turn?.ownDelivery?.(task)??!["interpret","travel","business","immersion","beginner","advanced","polite","pronunciation","local"].includes(task);
+    const act=!free?"":
+      change?.casual?"casual":change?.pace||scene(text);
+    // Include standalone requests like "Slow down, please" on the native
+    // path too. One response only, without modifying the saved direction.
+    const direct=change||((act==="slower"||act==="faster")?{pace:act}:undefined);
+    const call=turn?.direction?.(task,preference,act,cues,direct);
+    const pace=call?.pace;
+    const speed=Math.round(p.speed*(1+paceOffset(pace))*100)/100;
+    return {p,m,act,call,task,speed,settings:modes[m],prompt:rules(p,m)+(cues[act]||"")+(call?.prompt||"")};
   }
   // Completed turns from this call only.
   const topics=[
@@ -321,5 +366,5 @@
   const clear=()=>samples.clear();
   document.addEventListener("yw:owner-leaving",clear);
   window.WarmthRhythm=Object.freeze({profile,mode,modes,resolve,setMode,engines,engine,setEngine,route,defaults,styles,lengths,dna,save,
-    validate,dictionary,pronounce,classify,timing,ending,gap,delivery,rules,stats,note,clear,latency,earlier,callWindow});
+    validate,dictionary,pronounce,classify,timing,ending,gap,delivery,canLead,rules,stats,note,clear,latency,earlier,callWindow});
 })();

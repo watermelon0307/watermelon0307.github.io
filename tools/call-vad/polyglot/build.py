@@ -135,15 +135,27 @@ def build(raw, output, size=490):
     text = [f"#define COUNT {len(rows)}", f"#define LANGS {len(labels)}"]
     codes = [str(int.from_bytes(s.encode("ascii"), "big")) for s in labels]
     text.append("static const unsigned tags[]={" + ",".join(codes) + "};")
-    # The sorted bucket identifies the top byte exactly. Keep every bit
-    # of the other three, including the low byte for misses within a bucket.
-    assert len(rows) <= 65535
+    # Twelve bits select the bucket. The upper word holds the next
+    # twelve plus four language bits. Read the two remaining language
+    # bits only on a hit. Keep all 32 key bits and all 8 weight bits.
+    assert len(rows) <= 65535 and len(labels) <= 64
     keys, langs, weights = zip(*rows)
+    prefix = [bisect_left(keys, i << 20) for i in range(4097)]
+    upper = [((k >> 8) & 4095) | ((lang & 15) << 12) for k, lang in zip(keys, langs)]
+    lower = [k & 255 for k in keys]
+    groups = bytearray((len(rows) + 3) // 4)
+    for i, lang in enumerate(langs):
+        groups[i // 4] |= (lang >> 4) << (2 * (i % 4))
+    for bucket, (start, end) in enumerate(zip(prefix, prefix[1:])):
+        for i in range(start, end):
+            top = (groups[i // 4] >> (2 * (i % 4))) & 3
+            assert keys[i] == (bucket << 20) | ((upper[i] & 4095) << 8) | lower[i]
+            assert langs[i] == (top << 4) | (upper[i] >> 12)
     for type_, name, values in (
-        ("unsigned short", "prefix", [bisect_left(keys, i << 24) for i in range(257)]),
-        ("unsigned short", "upper", [(k >> 8) & 65535 for k in keys]),
-        ("unsigned char", "lower", [k & 255 for k in keys]),
-        ("unsigned char", "langs", langs),
+        ("unsigned short", "prefix", prefix),
+        ("unsigned short", "upper", upper),
+        ("unsigned char", "lower", lower),
+        ("unsigned char", "groups", groups),
         ("unsigned char", "weights", weights),
     ):
         text.append(f"static const {type_} {name}[]={{")

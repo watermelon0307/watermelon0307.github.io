@@ -296,11 +296,22 @@ try {
       for(const clip of clips)values.push(await run(clip,clip==="Have a nice day."?"”":""));
       values.push(await run("It is 1.", "25 metres."));
       values.push(await run("Visit example.", "org today."));
-      for(const sample of ["可以啊，","嗯嗯……","列出草莓、蘋果、","「很久以前，"])
+      for(const sample of ["可以啊，","嗯嗯……","列出草莓、蘋果、","「很久以前，","好啊，","Sure, ","いいね、","「好啊，","如果，"])
         values.push(await run(sample));
+      // Fast tail and non-device output keep the short opening attached.
+      values.push(await run("好啊，","一起去吧。"));
+      const voice=p.x.ch.data.voice;
+      p.x.ch.data.voice={provider:"openai",voiceId:"marin"};
+      try {
+        YWCall.speak(p.x,"");
+        values.push(await run("好啊，"));
+      } finally {
+        YWCall.stop();p.x.ch.data.voice=voice;
+      }
       return values;
     });
-    assert.deepEqual(edges.map(x=>x.early),["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","","","","Have a nice day.”","It is 1.25 metres.","Visit example.org today.","可以啊，","","",""]);
+    assert.deepEqual(edges.map(x=>x.early),["I can do that.","지금은 괜찮아요.","هل نبدأ؟","जब चाहें तब बोलें।","","","","Have a nice day.”","It is 1.25 metres.","Visit example.org today.","可以啊，","","","","好啊，","Sure,","いいね、","","","好啊，一起去吧。",""]);
+    assert.equal(edges.at(-1).full,"好啊，");
     assert.deepEqual(edges.slice(4,7).map(x=>x.full),["Hello Dr.","It is 1.","See https://test."]);
     for(const edge of edges)if(edge.early)assert.equal(edge.full,edge.early);
     // Once the second sentence is complete it can enter TTS before

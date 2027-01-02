@@ -270,8 +270,26 @@ try {
       speechSynthesis.dispatchEvent(new Event('voiceschanged'))
     })
     assert.ok(await f.evaluate(()=>speechSynthesis.rows.length===4&&speechSynthesis.rows[3].rate<1))
+    // Compare the actual unsaved role settings with the same local voice.
+    await action.click()
+    await speed.fill('1')
+    const contour=[]
+    for(const key of ['light','natural','soft']){
+      await f.locator('dialog.wcp select[data-pref="style"]').selectOption(key)
+      await action.click()
+      contour.push(await f.evaluate(()=>{
+        const u=speechSynthesis.rows.at(-1)
+        return {rate:u.rate,pitch:u.pitch,text:u.text,local:u.voice.localService}
+      }))
+      await action.click()
+    }
+    const [light,ordinary,soft]=contour
+    assert.ok(contour.every(x=>x.local&&x.text===ordinary.text))
+    assert.ok(light.rate>ordinary.rate&&ordinary.rate>soft.rate)
+    assert.ok(light.pitch>ordinary.pitch&&ordinary.pitch>soft.pitch)
+    await action.click()
     await f.locator('dialog.wcp [data-action="close"]').click()
-    assert.deepEqual(await f.evaluate(()=>[speechSynthesis.cancels, WarmthRhythm.dna('preview').speed]),[3,1])
+    assert.deepEqual(await f.evaluate(()=>[speechSynthesis.cancels, WarmthRhythm.dna('preview').speed, WarmthRhythm.dna('preview').style]),[7,1,'natural'])
     assert.equal((await history()).length,n)
     console.log('✓ Device-only pace audition follows unsaved settings. Voice availability, stop, slider and close cleanup, no cloud TTS.')
   }

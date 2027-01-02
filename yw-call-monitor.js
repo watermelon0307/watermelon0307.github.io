@@ -69,7 +69,7 @@
     prefix: "", patient: false, patientT: 0, asked: "", gate: false, gateT: 0, gateWait: null, overlap: false,   // 話輪
     stay: false, waitMode: false, hangAfter: "", leaving: false, graceT: 0,                                      // 掛電話
     quietSince: 0, idleStage: 0, idleT: 0, byeT: 0, lastIdle: "", still: false,                                   // 安靜
-    lastEnd: 0, lastRest: 0, lastText: "", carry: "", tone:null, receipt:null, deliberate:false, bringBack:false,
+    lastEnd: 0, lastRest: 0, lastSpace: 0, lastText: "", carry: "", tone:null, receipt:null, deliberate:false, bringBack:false,
     mutedOutput:false, captions:true, lastVoiceAt:0, guardVoice:0, waitResult:false, draft:"",
     sense:null, language:null, action:null, fallback:"", lastPolicy:null,
   };
@@ -610,14 +610,14 @@
       if (Q.gen !== gen) return;
       if (F.playing) { await F.done; if (Q.gen !== gen) return; }            // 「嗯」還沒收尾：等它說完再接
       if (S.gate) { await new Promise((r) => { S.gateWait = r; }); if (Q.gen !== gen) return; }   // 使用者好像還在說：先不要開口
-      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd+S.lastRest+(it.leadMs||0)/mediaRate(it),S.tone.p,S.tone.m) :
+      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd+S.lastRest+(it.leadMs||0)/mediaRate(it),S.tone.p,S.tone.m,S.lastSpace) :
         T ? T.segmentPause(S.lastText, performance.now() - S.lastEnd, !!S.lastEnd) : 0;  // 句與句之間的停頓（等語音的時間已經算進去）
       if (gap > 0) { await pauseUntil(gap, it.controller.signal); if (Q.gen !== gen) return; }
       if (S.gate) { await new Promise(r=>{S.gateWait=r;}); if (Q.gen!==gen) return; }
       await play(it, res);
       if (Q.gen !== gen) return;
       if (it.complete&&!it.gone&&it.text) rememberPhrase(it);
-      S.lastText = it.text; S.lastEnd = performance.now(); S.lastRest=it.rest||0;
+      S.lastText = it.text; S.lastEnd = performance.now(); S.lastRest=it.rest||0; S.lastSpace=it.delivery?.space||0;
       Q.items.shift(); prefetch();
     }
     if (Q.gen !== gen) return;
@@ -1158,6 +1158,20 @@
           return;
         }
         scan(false);
+        // A model can stall on a very short, complete acknowledgement.
+        // Let a quick follow-up stay in the same breath. On a genuine
+        // stall, only a plain device phrase can go first. Do not create
+        // extra provider requests or split a quote, a list or a voice tag.
+        if (!n&&!pending&&!timer&&first<=5&&buf.length<=20&&
+            rhythm()?.canLead?.(buf)&&!cloudVoice()) {
+          S.stopEdge=stopEdge;
+          timer=setTimeout(()=>{
+            stopEdge();
+            if (closed||S.turnNo!==round) return;
+            const part=buf.trim();buf="";n++;
+            onSeg(part);
+          },first<5?78:120);
+        }
       },
       end() { if (!closed) { stopEdge(); closed=true; scan(true); } }
     };
@@ -2341,7 +2355,7 @@
     G.after = { perf: p, saved: false, t: setTimeout(() => songAfterOff(), SING_KEEP_MS) };
     songClearSubs();
     songPanel();
-    S.lastEnd = performance.now(); S.lastRest=0; S.lastText = "";
+    S.lastEnd = performance.now(); S.lastRest=S.lastSpace=0; S.lastText = "";
     setPhase("idle"); heard(); armIdle();
   }
   /** 不唱了（被打斷、掛斷、換話題）。唱到一半的話，通話紀錄補一句「唱到一半」 */

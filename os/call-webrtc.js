@@ -12,7 +12,7 @@
   const clockTool={type:"function",name:"local_clock",description:"只在對方詢問現在日期或時間時查詢裝置時間。",parameters:{type:"object",properties:{},additionalProperties:false}};
   function config(ch,safety="",prefs=window.WarmthVoiceSense?.settings(),engine=R()?.engine(),text,task,delivery) {
     const socket=engine==="socket";
-    const {p,m,prompt,settings}=R().profile(ch.id,safety?undefined:text,task,safety?null:delivery);
+    const {p,m,prompt,settings,speed}=R().profile(ch.id,safety?undefined:text,task,safety?null:delivery);
     const voice=ch.data?.voice||{}, style=ch.data?.speech||{};
     const name=clamp(ch.name,50);
     const bio={name,style:clamp(style.notes,200),phrases:clamp(style.catchphrases,100),language:clamp(voice.language,16)};
@@ -45,7 +45,7 @@
           noise_reduction:prefs?.noise===false?null:{type:"near_field"},
           transcription:{model:socket?"gpt-transcribe":"gpt-live-transcribe",...(code?.length===2?{languages:[code]}:{}),...(terms.length?{keywords:terms}:{})}
         },
-        output:{...(socket?{format:{type:"audio/pcm",rate:24000}}:{}),speed:p.speed,voice:voice.provider==="openai" && voices.includes(voice.voiceId)?voice.voiceId:"marin"}
+        output:{...(socket?{format:{type:"audio/pcm",rate:24000}}:{}),speed:speed??p.speed,voice:voice.provider==="openai" && voices.includes(voice.voiceId)?voice.voiceId:"marin"}
       }
     };
   }
@@ -172,6 +172,7 @@
       this.notify=notify;this.failed=failed;
       this.sense=sense||new WarmthVoiceSense.Session(ch);this.ownSense=!sense;
       this.inputOrder=[]; this.fragments=[]; this.grants=[]; this.serial=0;
+      this.sentSpeed=R()?.dna?.(ch.id)?.speed;
       this.safety="";this.waitingForReply=false;this.pendingGate=null;
       this.caption=caption||((original,value)=>x.line(value||original));
       this.device=device;this.music=music;
@@ -534,6 +535,8 @@
       this.tap?.toggle(false);this.resetEndpoint();
       this.capture=this.link=this.counts=null;this.grants=[];this.buffer=null;
       this.ignored.clear();this.tools.clear();
+      this.modelTurn=this.speedEvent=null;
+      this.sentSpeed=R().dna(this.ch.id).speed;
       this.dropLink();
       this.start();
     }
@@ -927,16 +930,30 @@
     remove(id) {
       if (id&&!id.startsWith("mic@")) this.send({type:"conversation.item.delete",item_id:id});
     }
+    // Only speed is mutable here. Never re-send voice, codecs or input
+    // settings. Ordered delivery places the change ahead of response.create
+    // without spending a round trip on session.updated.
+    applySpeed(speed,id) {
+      if (this.speedUnsupported||!Number.isFinite(speed)||speed===this.sentSpeed||
+          this.modelTurn||this.playing||this.grants.length||this.sub||
+          this.channel?.ordered===false) return;
+      const event_id="yw_speed_"+id;
+      if(this.send({type:"session.update",event_id,session:{type:"realtime",audio:{output:{speed}}}})) {
+        this.sentSpeed=speed;
+        this.speedEvent=event_id;
+      }
+    }
     grant(recover=false,unclear=false,text) {
       if (!this.sense) { this.send({type:"response.create"});this.state("thinking");return; }
       if (this.closed||this.recover||this.userSpeaking||this.waitingForReply) return;
       this.cutBeforeStart=false;
       this.waitingForReply=true;
       const id=String(++this.serial);
-      this.grants.push(id);
-      if(this.grants.length>24) this.grants.shift();
       const {mode,prompt,delivery}=this.sense.policy(),direct=!recover&&!unclear&&!this.safety&&text;
       const cfg=config(this.ch,this.safety,this.sense.prefs,this.engine,direct||undefined,mode,direct&&delivery);
+      if(direct||this.safety)this.applySpeed(cfg.audio.output.speed,id);
+      this.grants.push(id);
+      if(this.grants.length>24) this.grants.shift();
       const memo=this.store?.reference?.();
       const instructions=cfg.instructions+"\n"+prompt+
         (direct&&window.YWTurn?.cadence?.(this.recent,mode)||"")+
@@ -998,7 +1015,9 @@
         const meta={endpoint:true,voicedMs:row.duration,startAt:row.start,endAt:row.end,
           prosody:row.prosody,language:row.language,confidence:row.confidence,acousticYue:row.acousticYue};
         if(row.turnHint)meta.turnHint=row.turnHint;
+        const previousLine=this.recent.at(-1);
         const plan=this.sense.plan(text,meta,{
+          afterQuestion:previousLine?.who==="char"&&/[?？؟][」』”’")）\s]*$/u.test(previousLine.text),
           mode:R().mode(),speaking:row.overlap||this.retake,expectAnswer:!!this.safety&&!this.fragments.length,
           quiet:row.end==null?0:performance.now()-row.end
         });
@@ -1211,6 +1230,16 @@
     event(e) {
       if (this.closed||this.translation(e)) return;
       if(e.type==="session.created") {this.scheduleRenewal(e.session);return;}
+      // A local cancel can precede the provider's response.done. Do not
+      // retime that response even though the player has already stopped.
+      if(e.type==="response.created")this.modelTurn=e.response?.id;
+      if(e.type==="response.done"&&e.response?.id===this.modelTurn)this.modelTurn=null;
+      if(e.type==="error"&&this.speedEvent&&e.error?.event_id===this.speedEvent&&
+          e.error.type==="invalid_request_error") {
+        // Some compatible endpoints only honor the natural-language cue.
+        this.speedUnsupported=true;this.speedEvent=null;
+        return;
+      }
       if(e.type==="input_audio_buffer.committed"&&this.bindCommit(e.item_id))return;
       if(this.recover) {
         if(e.type==="input_audio_buffer.committed") this.remove(e.item_id);

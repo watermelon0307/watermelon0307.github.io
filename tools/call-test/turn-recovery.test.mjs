@@ -110,6 +110,56 @@ for (const engine of ["webrtc","socket"]){
   close();
 }
 
+// Change just the tempo, between completed turns, on the same ordered
+// connection. No extra model invocation or acknowledgement round trip.
+for(const engine of ["webrtc","socket"]) {
+  const {c,packets,grants,close}=fixture(engine);
+  const step=(line,rate,n)=>{
+    const start=packets.length;
+    assert.ok(c.typed(line),line);
+    const sent=packets.slice(start),p=sent.at(-1);
+    assert.equal(p.type,"response.create");
+    assert.equal(grants(),n);
+    const speed=sent.filter(p=>p.type==="session.update");
+    if(rate==null)assert.equal(speed.length,0,line);
+    else {
+      assert.equal(speed.length,1,line);
+      assert.equal(speed[0],sent.at(-2));
+      assert.deepEqual(speed[0].session,{type:"realtime",audio:{output:{speed:rate}}});
+    }
+    const response={id:"r"+n,metadata:p.response.metadata};
+    c.event({type:"response.created",response});
+    c.event({type:"response.done",response:{...response,status:"completed"}});
+    return speed[0];
+  };
+  step("你覺得呢？",null,1);
+  step("接下來講慢一點，語氣自然一點。",.9,2);
+  step("去哪裡？",null,3);
+  step("這次講快一點。",1.07,4);
+  step("明天呢？",.9,5);
+  step("恢復原本的語速。",1,6);
+  step("他剛剛說慢一點。",null,7);
+  step("慢一點。",.9,8);
+  step("你覺得好嗎？",1,9);
+  const change=step("說慢一點。",.9,10);
+  c.event({type:"error",error:{event_id:change.event_id,type:"invalid_request_error",code:"invalid_value"}});
+  assert.equal(c.closed,false);
+  step("講快一點。",null,11);
+  assert.ok(packets.at(-1).response.instructions.includes("輕快"));
+  close();
+}
+for(const engine of ["webrtc","socket"]) {
+  const f=fixture(engine),{c,packets}=f;
+  c.typed("還有呢？");
+  const pending={id:"prior",metadata:packets.at(-1).response.metadata};
+  c.event({type:"response.created",response:pending});
+  // Cancel was sent locally, but the original provider turn is not done.
+  c.typed("講慢一點。");
+  assert.ok(!packets.some(p=>p.type==="session.update"));
+  assert.ok(packets.at(-1).response.instructions.includes("放慢一點"));
+  f.close();
+}
+
 // Text can arrive exactly as a local onset or server VAD starts.
 // It supersedes the unfinished speech; a late event cannot speak twice.
 for(const local of [false,true]){
@@ -137,6 +187,29 @@ for(const [line,needle] of [["我今天真的超累。","具體細節"],["我講
   assert.ok(!output.includes(line));
   assert.ok(output.includes("未成年")&&output.includes("AI"));
   f.close();
+}
+// A likely preface, unlike an explicit pause, has a deadline. The same
+// hold works on a server transcript and a manual WebRTC commit.
+for (const engine of ["socket","webrtc"]) {
+  const f=fixture(engine);
+  f.say("one","我剛剛才發現。");
+  tick(590);
+  assert.equal(f.grants(),0,engine);
+  f.say("two","咖啡店星期二沒開。");
+  tick(1100);
+  assert.equal(f.grants(),1,engine);
+  assert.deepEqual(f.lines,[["user","我剛剛才發現。 咖啡店星期二沒開。"]]);
+  f.close();
+  const other=fixture(engine);
+  other.say("mark","我想告訴你。");
+  tick(1240);assert.equal(other.grants(),1,engine);
+  other.close();
+  const q=fixture(engine);
+  q.c.recent=[{who:"char",text:"你什麼時候知道的？"}];
+  q.say("short","我剛剛才發現。");
+  tick(550);
+  assert.equal(q.grants(),1,engine);
+  q.close();
 }
 const question="今天要去哪裡？";
 for(const reversed of [false,true]) {
@@ -237,6 +310,15 @@ for(const text of [question,"我今天想去……","我還沒說完","我在想
   assert.equal(note(rows.map(r=>({...r,partial:true}))),"");
   assert.equal(note([yes("Really?"),yes("Nice.")]),"");
   assert.match(note([yes("I see, what time?"),yes("I see, on the train.")]),/相同開場/);
+  for(const [one,two] of [["嗯，今天嗎？","嗯嗯，那明天呢？"],
+    ["喔，明天啊。","嗯，知道了。"],["Okay, let's go.","Sure, we can walk."],
+    ["好啊，去看海。","好的，早點出門。"],["えっと、今は？","あのー、もういい？"]]){
+    const a=note([yes(one),yes(two)]);
+    assert.match(a,/相同開場/);
+    assert.ok(!a.includes(one)&&!a.includes(two));
+  }
+  for(const [one,two] of [["慢慢來。","不急。"],["好的。","我懂。"],["Other things.","Oh, I see."]])
+    assert.equal(note([yes(one),yes(two)]),"");
   const f=fixture();
   f.c.recent=rows;
   f.c.grant(false,false,"接下來呢？");

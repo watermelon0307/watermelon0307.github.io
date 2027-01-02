@@ -92,6 +92,19 @@ console.log('✓ 3-language turn control, mode resolution, profile isolation, pr
       assert.deepEqual(d,say(text,"",profile));
     }
   }
+  // Existing voice settings should sound like their in-call equivalents.
+  const shape=style=>({...plain,p:{...plain.p,style}});
+  const preset=line=>["light","natural","soft"].map(key=>say(line,"",shape(key)));
+  const [lively,usual,soft]=preset("明天要不要出去走走？");
+  assert.ok(lively.lift>usual.lift&&usual.lift>soft.lift);
+  assert.ok(lively.rate>usual.rate&&usual.rate>soft.rate);
+  assert.ok(lively.space<0&&soft.space>0);
+  assert.match(lively.guide,/bright/);
+  assert.match(soft.guide,/gentle/);
+  assert.ok(preset("明天 18:30 見。").every(d=>!d.space));
+  assert.ok(!say("明天見。","",shape("light"),true).space);
+  assert.ok(!say("明天見。","",{...shape("light"),task:"interpret"}).space);
+  assert.ok(!say("明天見。","",{...shape("light"),act:"share"}).space);
   // Give open questions room to settle. Don't lift every question
   // the same way, or send its words as voice instructions.
   for(const t of ["你想去哪裡？","你想說什麼？","Where should we go?","どこがいい？","어디 가요?"]){
@@ -123,6 +136,32 @@ console.log('✓ 3-language turn control, mode resolution, profile isolation, pr
   }
   for(const s of ["終於。","「我好開心！」","我不太覺得好開心","I'm not so happy.","Translate: we did it!"])
     assert.deepEqual(same(s),neutral,s);
+  // Let an upbeat agreement run into its explanation. Give a brief
+  // reassurance more space. Do not infer a listener's mood or edit words.
+  for (const [quick,soft]of [
+    ["可以啊。","不急。"],["沒問題。","慢慢來。"],["Sure.","No rush."],
+    ["いいね。","大丈夫だよ。"],["좋아.","천천히 해."]
+  ]) {
+    const light=say(quick),gentle=say(soft);
+    const space=(t,v,ms=0,p=plain.p)=>r.gap(t,ms,p,"natural",v.space);
+    assert.ok(light.rate>gentle.rate&&light.lift>gentle.lift,quick);
+    assert.match(light.guide,/bright/);
+    assert.match(gentle.guide,/gentle/);
+    assert.ok(space(quick,light)<space(quick,{}));
+    assert.ok(space(soft,gentle)>space(soft,{}));
+    assert.equal(space(soft,gentle,1000),0);
+    assert.equal(space(soft,gentle,0,{...plain.p,pause:0}),0);
+    for(const t of [quick,soft]){
+      assert.equal(say(t,"",plain,true).space,undefined);
+      assert.equal(say(t,"",quiet).space,undefined);
+      assert.equal(say(t,"",r.profile("A","任一段。","interpret")).space,undefined);
+      assert.equal(say(t,"",r.profile("A","任一段。","pronunciation")).space,undefined);
+      assert.equal(say(t,"",{...plain,p:{...plain.p,style:"calm"}}).space,undefined);
+      assert.deepEqual(say(t),say(t));
+    }
+  }
+  for(const text of ["不急嗎？","沒有說可以啊。","「不急。」","She said no rush.","是 20:00。","可以啊，但是……"])
+    assert.equal(say(text).space,undefined);
   const rest=(s,ms=0,p=plain.p,m="natural")=>r.gap(s,ms,p,m);
   assert.equal(rest("好長的一句話被拆成"),0);
   assert.equal(rest("Really?",2000),0);
@@ -144,6 +183,17 @@ console.log('✓ 3-language turn control, mode resolution, profile isolation, pr
     assert.equal(r.profile("A",s).act,"faster",s);
   for(const s of ["我會開慢一點。","你不要說慢一點","他跑得太快了","不用慢慢講","Don’t speak slowly.","我講話太快了。","他說的太慢了。"])
     assert.equal(r.profile("A",s).act,"",s);
+  // Delivery descriptions and requests are different, even if a substring
+  // contains a complete command. Keep one-turn shaping consistent with the
+  // stored preference and with the native renderer.
+  for(const text of ["接下來我自己會說快一點。","你覺得我應該講快一點嗎？",
+    "她問我接下來可以說慢一點嗎？","我朋友的語速太快了。","你知道老師為什麼講快一點嗎？",
+    "接下來我希望你提醒我說慢一點。","你想知道慢慢說是什麼意思嗎？",
+    "講快一點是什麼意思？","我想走慢一點。","這句話『請你講慢一點』該怎麼改？",
+    "Please speak faster is how she put it.","Can you talk faster than your teacher?",
+    "これからはゆっくり話してくれるよう頼みます。","今度ゆっくり話そうね。",
+    "지금부터 천천히 말해 달라고 선생님께 부탁해 줘.","지금부터 친구가 빨리 말해."])
+    assert.ok(!["slower","faster"].includes(r.profile("A",text).act),text);
   for(const ask of [
     "你可以用輕鬆一點的語氣嗎？","语气可不可以自然一点？","聲音方面不要太僵硬。",
     "你聲音聽起來有點僵硬。","Can you sound a little less formal?", "Talk more casually.",

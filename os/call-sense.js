@@ -235,27 +235,35 @@
   // Scalar masks only. This reversible duck cannot commit, cancel or switch turns.
   class Overlap {
     constructor(){this.reset();}
-    reset(){this.rms=this.shape=this.periodic=this.broad=this.lock=0;}
+    reset(){this.rms=this.shape=this.periodic=this.broad=this.lock=this.low=this.dipped=0;}
     push(samples,rate,probability=null,minimum=.004) {
       if(this.lock>0){this.lock--;return 0;}
+      if(this.dipped>0)this.dipped--;
       const n=samples.length,scale=samples.BYTES_PER_ELEMENT===2?1/32768:1;
-      let peak=0,total=0,cross=0;
+      const edge=minimum*.15/scale;
+      let peak=0,total=0,cross=0,occupied=0;
       for(let i=0;i<n;i++){
-        const v=samples[i];
-        peak=Math.max(peak,Math.abs(v));
+        const v=samples[i],abs=Math.abs(v);
+        peak=Math.max(peak,abs);
+        occupied+=Number(abs>edge);
         total+=v*v;
         if(i&&(v<0)!==(samples[i-1]<0))cross++;
       }
+      // A row of sparse clicks need not take the floor even if a late
+      // high speech score coincides with the last click.
+      const dense=occupied>=n*.2;
       const rms=this.rms=Math.sqrt(total/n)*scale;
       const crest=peak*scale/Math.max(rms,.00001);
       const hz=rate*cross/(2*n);
-      const voiced=rms>=minimum&&hz>=45&&hz<=3500&&crest>1.54&&crest<7;
+      const voiced=dense&&rms>=minimum&&hz>=45&&hz<=3500&&crest>1.54&&crest<7;
       this.shape=((this.shape<<1)|Number(voiced))&15;
       const pitched=voiced&&frame(samples,rate,probability==null).voice;
       this.periodic=((this.periodic<<1)|Number(pitched))&15;
       // Unpitched consonants need 80 ms and a neural speech cue.
-      const possible=rms>=minimum*.5&&hz>=50&&hz<7100&&crest>1.55&&crest<6.2;
+      const possible=dense&&rms>=minimum*.5&&hz>=50&&hz<7100&&crest>1.55&&crest<6.2;
       this.broad=((this.broad<<1)|Number(possible))&15;
+      const faint=dense&&rms>=minimum*.30&&rms<.018&&hz>=60&&hz<=6100&&crest>1.60&&crest<6;
+      this.low=((this.low<<1)|Number(faint))&15;
       return this.offer(probability);
     }
     // Match late scores to four 20 ms frames without retriggering or extending cooldown.
@@ -270,10 +278,23 @@
       const leading=probability>=.68&&this.broad===15;
       const vowels=probability!=null&&(p&1)&&two;
       const burst=p&&[7,11,13,15].includes(this.shape)&&(probability!=null||two);
-      if(!leading&&!vowels&&!burst)return 0;
+      if(!leading&&!vowels&&!burst){
+        // Let a quiet onset through only for a reversible dip. Three
+        // speech-shaped frames, one above half the ordinary floor,
+        // plus a strong local VAD. Never credit endpoint evidence here.
+        // Even a clock tick can score high. Allow less than the full
+        // playback threshold only when the voice reaches ordinary level.
+        const threshold=(this.shape&1) ? .80 : .90;
+        if(this.dipped||!(probability>=threshold)||!(this.low&this.broad)||
+            ![7,11,13,15].includes(this.low))return 0;
+        this.dipped=40;
+        return this.low&8?80:60;
+      }
       const ms=leading||this.shape&8?80:vowels&&(p&3)===3?40:60;
       this.reset();
-      // At most one temporary duck in 800 ms of ambiguous sound.
+      // Cool down the ordinary path for 800 ms. A previous faint cue
+      // cannot suppress a later confirmed cue. Players ignore duplicates
+      // while a temporary dip is already in progress.
       this.lock=40;
       return ms;
     }
@@ -459,10 +480,17 @@
   const forms="讲講说话还没换续继暂听让别断吗来请会这着抢刚静现该边托烦补";
   const variants=new RegExp("["+forms+"]","gu");
   const traditional=c=>"說說說話還沒換續繼暫聽讓別斷嗎來請會這著搶剛靜現該邊託煩補"[forms.indexOf(c)];
+  // Distinguish the caller keeping the floor from asking the other
+  // speaker whether they have finished. No substring or speaker matching.
+  function keepTalking(s) {
+    if(/^你(?:話?都?|都話)還沒有?說完/u.test(s))return false;
+    return wait.test(s)||
+      /^(?:我(?:話?都?|都話)(?:沒有?|未)說完[耶欸啦呀喔咧啊]?|(?:你先?)?等我說完先啦?|你?先?(?:讓|等|聽)我(?:先|把話)?說完再(?:說|回答我?|回[覆复]我?)|我說完你再(?:說|回答我?|回[覆复]我?)|i (?:wasn['’]t|was not) (?:done|finished)(?: (?:talking|speaking))?)$/u.test(s);
+  }
   function control(body,ctx){
     if(reject.test(body))return "cancel";
     if(ctx.speaking&&!ctx.expectAnswer&&/^(?:欸?你(?:又|剛剛|刚刚)?(?:[搶抢][話话]|打[斷断]我)了|not yet(?:,? please)?)$/u.test(body))return "thinking";
-    if(ctx.paused&&/^(?:好了|可以了|我[說说講讲]好了|いいよ|i(?:['’]?m| am) ready now|what were you saying)$/u.test(body))return "resume";
+    if(ctx.paused&&/^(?:好了|可以了|我[說说講讲]好了|我已[經经][說说講讲]完[了啦]|いいよ|i(?:['’]?m| am) ready now|what were you saying)$/u.test(body))return "resume";
     const parts=body.replace(/^(?:就[這这][樣样]|[沒没]事了?|可以了|你[剛刚]{1,2}[講讲說说]到一半|もういいよ|いいよ|じゃあ|えっと|no (?=wait\b))[、,\s]*/u,"")
       .replace(/^(我[說说講讲](?:完[了啦]|好了))(?=[換换你請请接繼继該该])/u,"$1,")
       .split(/[,、!。]+\s*/u);
@@ -474,11 +502,11 @@
       if(cue==="stop"&&thinking.test(s))continue;
       s=s.replace(/^(?:(?:[啊喔欸喂唉哎誒诶嗯]|不[對对]|yeah |okay |hey |oh )[.… ]*){1,2}/u,"");
       const key=s.replace(variants,traditional);
-      let one=wait.test(key)?"stop":resume.test(key)?"resume":"";
+      let one=keepTalking(key)?"stop":resume.test(key)?"resume":"";
       if(!one){
         // Both commands must match.
         const pair=key.match(/^(?:等[等下]|等一下|停一下|別急|wait |hold on |待って)[啦喔]?(.+)$/u);
-        if(pair&&(/^(?:我還沒說|我還有(?:一句|補充))$/u.test(pair[1])||wait.test(pair[1]))||key.endsWith("等下")&&wait.test(key.slice(0,-2)))one="stop";
+        if(pair&&(/^(?:我還沒說|我還有(?:一句|補充))$/u.test(pair[1])||keepTalking(pair[1]))||key.endsWith("等下")&&keepTalking(key.slice(0,-2)))one="stop";
       }
       if(!one||cue&&one!==cue)return;
       cue=one;
@@ -566,9 +594,27 @@
       if(!/(?:但|可是|不[過过]|[還还]是|仍|[卻却]|依[然舊旧]|照[常樣样]|也|[總总]算)/u.test(m[2]))return "contrast";
     }else if(!/(?:[還还也又都只沒没]|另外|其他|其[餘余]|[別别]的|一[樣样]|而且|甚至|[並并]且|同[時时]|再不)/u.test(m[2]))return "add";
   }
+  // A short local turn can be a single setup followed by its predicate.
+  // Store only a relation, never a copy of the speech. Keep the full grace
+  // for enumerations, examples and bare objects.
+  function relation(t) {
+    const pair=pairedLead(t)||window.YWTurn?.topicType?.(t);
+    if(pair)return pair;
+    if(preface(t)&&!/(?:[二三兩两幾几23](?:件|[個个])|例如|例子|[a-z])/iu.test(t))return "detail";
+  }
+  function finalDetail(t) {
+    if(/^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー々]{3,30}(?:でした|ます|ました|です|だった|かった|ていた|ている|[けえべねげめれしっい]た|んだ)$/u.test(t)&&
+       !/^(?:まず|一つ|ひとつ|最初)/u.test(t))return true;
+    if(!/^\p{sc=Han}{5,30}$/u.test(t)||
+       /^(?:一[是來来]|第|首先|另外|再[來来]|其[一二]|[還还]有|[舉举]例|比如)|不但|不[僅仅]|因[為为]|[雖虽]然|如果|要是|一[邊边]|(?:等|和|或|就是|然[後后])$/u.test(t))return false;
+    if(/[了啦喔哦耶]$/u.test(t))return true;
+    return /(?:很|最|更|真|非常)(?:適合|适合|值得|喜[歡欢]|需要|想要)\p{sc=Han}{2,6}$/u.test(t)||
+      /^(?:你|明天|下次|今天|[記记]得)?(?:[別别]忘[了記记]?|[記记]得)(?:要|先)?[去做看回帶带拿買买吃寫写]\p{sc=Han}{2,6}$/u.test(t);
+  }
   function pairedEnd(type,text) {
     if(!type||text.length>64||!/[。.!！]\s*$/u.test(text))return false;
     const t=spoken(text);
+    if(type==="detail")return finalDetail(t);
     if(type!=="add"&&type!=="contrast")return window.YWTurn?.predicate?.(type,t);
     if(t.length<5||/[,，。;；、]/u.test(t))return false;
     if(type==="contrast")return /^(?:但|可是|不[過过]|[卻却]|[我你他她]?[還还]是)/u.test(t);
@@ -576,11 +622,25 @@
     return /^(?:而且|甚至|[並并]且|(?:[我你他她][們们]?|偶[爾尔])?(?:也|[還还](?:想|要|能|[會会]|可以|打算)))/u.test(t);
   }
   // Grace from the acoustic edge.
-  function leadMs(text,ctx){
+  function preface(s) {
+    // A preface is neither a request to stop nor necessarily a finished turn.
+    // Keep a finite beat for its object, also when ASR inserts a period.
+    if(/^(?:我[還还也]?)?有[一二三兩两幾几123]?(?:件事情?|[個个][問问][題题])(?:想|要)(?:[跟和]你[說说講讲]|[跟和]你商量|[問问]你|[說说講讲])$/u.test(s)||
+       /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー々]{3,36}(?:[にが](?:あり|あって)|途中で)$/u.test(s)||
+       /^(?:there are (?:two|three|a few) things i (?:want|wanted)|i have (?:two|three|a few) things) to (?:ask(?: you)?|tell you)$/u.test(s))return 940;
+    if(/^(?:其[實实]我|我?[還还]有一件事|例如|[舉举][個个]例子|我(?:想告[訴诉]你|跟你[說说][喔哦啊]|本[來来]以[為为]|一直[覺觉]得)|我?(?:[剛刚](?:[剛刚]才?|才)|[後后][來来]才?|才)[發发][現现])$/u.test(s)||
+       /^\p{sc=Han}{0,10}(?:研究|[結结]果|[數数][據据])(?:表明|[顯显]示)$/u.test(s))return 920;
+    return 0;
+  }
+  function leadMs(text,ctx,first){
     if(text.length>64)return 0;
     const t=spoken(text);
     if(/^(?:欸|啊)?我?(?:[剛刚][剛刚才]?)?[講讲說说][錯错][了啦嘞]?$/u.test(t))return 780;
     if(pairedLead(t))return 820;
+    if(first&&!ctx.afterQuestion&&!ctx.expectAnswer&&!ctx.speaking&&!ctx.clauses) {
+      const beat=preface(t);
+      if(beat)return beat;
+    }
     if(!ctx.afterQuestion&&!ctx.expectAnswer&&/^(?:我[們们]?先[去回做吃看買买坐搭]|(?:今天|明天|晚[點点]|[這这下][個个]?[週周]末?)我[們们]?(?:想|打算|[準准][備备])去)[^,，。再了]{0,8}[^,，。了吧啦喔哦啊呀]$/u.test(t))return 760;
     return /(?:到一半|^(?:可是|不[過过]|但是|因[為为])我(?:[還还也都]|真的)?(?:不知道|不[確确]定|不清楚))$/u.test(t)||
       /^(?:(?:[這这那上下]次|其[實实]|今天|[剛刚]才|我)?不是[^,，。是]{1,6}|唔係.{1,5}|.{1,8}じゃなくて|.{1,8}아니라|not [a-z '-]{2,14})$/u.test(t)||
@@ -664,7 +724,9 @@
     // Include ASR time.
     const beat=complete&&!meta.continues&&semanticWait&&p.prosody&&p.nonverbal&&
       meta.turnHint?.continuing===true?Math.min(740,480*a):0;
-    const bridge=!isQuestion&&semanticWait&&meta.semanticEnd!==true?leadMs(text,ctx)*Math.max(.76,a):0;
+    // Retain first-clause context across local and provider transcripts.
+    const first=complete&&(meta.localModel||meta.endpoint||meta.endAt)&&(acousticEnd==null||acousticEnd<.85);
+    const bridge=!isQuestion&&semanticWait&&meta.semanticEnd!==true?leadMs(text,ctx,first)*Math.max(.76,a):0;
     const goal=Math.round(Math.max(bridge,carry,beat,uncertain,shortTopic?clamp(a*950,830,1390):0,ctx.patient&&!isQuestion?460:0,Math.min(1800,a*spacing),a*(base*voice+slow+uncertainty+sustain)));
     const wait=Math.round(clamp(goal-age,0,2200));
     return {...policy,action:"reply",wait};
@@ -699,10 +761,10 @@
           const r=await fetch(url,{mode:"same-origin",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer",signal:abort.signal});
           if(!r.ok)return;
           const data=await r.arrayBuffer();
-          if(data.byteLength!==153863)return;
+          if(data.byteLength!==138791)return;
           const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",data));
           if(Array.from(digest,n=>n.toString(16).padStart(2,"0")).join("")!==
-             "03e689ea116aadc1b1d10a74c2cb05402a26a51738ee1f1b7b8938b15a13deff")return;
+             "1df66bf59f92f3a4952b0808b18e917af7251b17cf94efa59bbf6f74fe4f8b35")return;
           const {instance}=await WebAssembly.instantiate(data,{});
           return L().textReader(instance.exports);
         } finally {clearTimeout(timeout)}
@@ -859,7 +921,7 @@
       if(Number.isFinite(info.startAt)&&Number.isFinite(info.endAt)&&info.startAt<info.endAt&&
          (v.action==="reply"||v.kind==="open"||v.kind==="held")) {
         const pair=!rhythm&&info.localModel&&this.prefs.semantic&&this.prefs.patience&&text.length<=64
-          ?pairedLead(spoken(text))||window.YWTurn?.topicType?.(spoken(text)):undefined;
+          ?relation(spoken(text)):undefined;
         this.currentGaps={count:(rhythm?.count||0)+1,pair,spacing,end:info.endAt};
       } else if(["stop","cancel","thinking","resume"].includes(v.kind))this.currentGaps=null;
       this.emit("transcript.final",d,v.kind);

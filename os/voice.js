@@ -656,7 +656,7 @@
         if (live !== u) return;
         live = null;
         if (!active() || i+1===pair.length) return stop();
-        timer = setTimeout(()=>line(i+1), R.gap(text,0,p,mode));
+        timer = setTimeout(()=>line(i+1), R.gap(text,0,p,mode,d.space));
       };
       u.onerror = () => { if (live === u) { live = null;stop('裝置無法播放這個音色。'); } };
       try { syn.speak(u); } catch { u.onerror(); }

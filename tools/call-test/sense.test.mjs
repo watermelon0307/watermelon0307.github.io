@@ -78,6 +78,94 @@ assert.equal(prefs.previewAudio,false);
   const slower=request("從現在開始都說慢1點");
   const override=request("降快一点。",slower);
   assert.equal(slower.pace,"slower");
+  assert.equal(request("接下來，慢一點說。")?.pace,"slower");
+  assert.equal(request("接下來快點講吧。")?.pace,"faster");
+  assert.equal(request("這通都語氣柔和一點語速慢一點")?.shade,"soft");
+  assert.equal(request("接下來講慢點並且語氣輕快一些。")?.shade,"bright");
+  // A device recognizer can drop the comma and choose a homophone.
+  for(const msg of ["這通都講自然一點與速慢一點。","接下来语气自然一点，与速放慢一点。"]) {
+    const fix=request(msg);
+    assert.equal(fix?.casual,true,msg);
+    assert.equal(fix?.pace,"slower",msg);
+    assert.equal(c.YWTurn.voiceRequest(msg,null,"auto"),null);
+  }
+  assert.equal(request("这痛就像平常一样聊天。")?.casual,true);
+  for(const msg of ["這痛就像針扎。","這痛還會持續嗎？","接下來討論時間與速度。",
+    "聽說他的配音像念稿講慢一點就好。","她說話的語氣和語速慢一點。","他說不要像在念稿講慢一點。"])
+    assert.equal(request(msg),null,msg);
+  // Keep the action verb mandatory in other languages. A modifier
+  // can apply to a pace or to a tone and never identifies the speaker.
+  for(const [msg,speed,color]of [
+    ["接下來我希望你講慢一些，語氣自然一些。","slower"],
+    ["之後都不要再像機器人一樣說話，語速慢一點。","slower"],
+    ["Can you speak more slowly and naturally for the rest of this call?","slower"],
+    ["For the rest of our call, please speak a little faster and more cheerfully.","faster","bright"],
+    ["この通話では、もう少しゆっくり優しく話してね。","slower","soft"],
+    ["これから柔らかく、少しゆっくり話してください。","slower","soft"],
+    ["これからは少し速く自然に話して。","faster"],
+    ["지금부터 조금 더 천천히 부드럽게 말해 줘.","slower","soft"],
+    ["이번 통화에선 밝게, 조금 더 빨리 말해 주세요.","faster","bright"],
+    ["지금부터 더 자연스럽게 천천히 말해 줘.","slower"]
+  ]) {
+    const change=request(msg);
+    assert.equal(change?.pace,speed,msg);
+    assert.equal(change?.casual,true,msg);
+    assert.equal(change?.shade,color,msg);
+    assert.equal(change,request("那接下來呢？",change));
+    assert.equal(request("恢復原本的說話方式。",change),null);
+    assert.equal(c.YWTurn.voiceRequest(msg,null,"interpret"),null);
+    const p=rhythm.profile(ch.id,msg,"auto",change);
+    assert.ok(speed==="slower"?p.speed<1:p.speed>1,msg);
+  }
+  for(const line of [
+    "之後我希望他講慢一點。","我想問之後是不是可以走慢一點？","之後他可以說快一些嗎？",
+    "接下來我希望你提醒我說慢一點。","She will speak faster for the rest of this call.",
+    "Please speak less during this call.","Can I speak faster for this call?",
+    "これからはもっとゆっくり歩いてね。","これからは優しく話してと言われた。",
+    "これからはゆっくり速く話して。","これからは明るく自然に話して。","今度ゆっくり話そうね。",
+    "지금부터 더 천천히 걸어 줘.","지금부터 친구가 빨리 말해.","이번 통화에선 빨리 천천히 말해 줘.",
+    "지금부터 부드럽게 말해 달라는 뜻이야."
+  ])assert.equal(request(line),null,line);
+  for(const [line,speed]of [["今回は少しゆっくり、自然に話してね。","slower"],
+      ["이번에는 좀 더 빨리 자연스럽게 말해 줘.","faster"]]) {
+    assert.equal(request(line),null,line);
+    assert.equal(rhythm.profile(ch.id,line,"auto").call?.pace,speed,line);
+  }
+  for(const [msg,pace,shade]of [
+    ["由而家開始講慢啲，語氣自然啲。","slower"],
+    ["之後可唔可以講快啲，語氣輕鬆啲呀？","faster"],
+    ["呢次通話，你講嘢溫柔啲，語速慢啲。","slower","soft"],
+    ["由而家開始，唔好咁似機械人，講慢啲。","slower"]
+  ]) {
+    const pack=request(msg);
+    assert.equal(pack?.pace,pace,msg);
+    assert.equal(pack?.casual,true,msg);
+    assert.equal(pack?.shade,shade,msg);
+  }
+  const single="今次你可唔可以講慢啲呀？";
+  assert.equal(request(single),null);
+  assert.equal(rhythm.profile(ch.id,single,"auto").call?.pace,"slower");
+  for(const q of ["由而家開始我會講慢啲。","之後佢想你講快啲。","佢話我講嘢有啲生硬。",
+      "佢要我講慢啲。","由而家開始，慢啲揸車。","之後可唔可以幫我寫得自然啲？"]) {
+    assert.equal(request(q),null,q);
+    assert.equal(c.YWTurn.adjustment(q,"auto"),undefined,q);
+  }
+  const reply=(q,pref)=>rhythm.profile(ch.id,q,"auto",pref);
+  for(const line of ["你說得太快了。","可不可以不要講得那麼快？","說慢一點，拜託。",
+    "Slow down, please.","Could you please speak slowly?","你講話太快了，我有點跟不上。"]) {
+    const one=reply(line);
+    assert.equal(one.call?.pace,"slower",line);
+    assert.ok(one.speed<1,line);
+    assert.equal(request(line),null,line);
+  }
+  const fast=request("接下來都講快一點。");
+  for(const line of ["我朋友的語速太快了。","你覺得我該講慢一些嗎？","你覺得她說得太快了嗎？",
+    "有人建議我可以說慢點。","I wonder if you can talk slowly.","지금부터 천천히 말해 달라고 선생님께 부탁해 줘."]) {
+    assert.equal(reply(line).speed,1,line);
+    assert.equal(reply(line,fast).call?.pace,"faster",line);
+    assert.equal(reply(line,fast).speed,reply("好。",fast).speed,line);
+    assert.equal(request(line,fast),fast,line);
+  }
   assert.equal(override.pace,"slower");
   assert.equal(override.once,"faster");
   assert.equal(c.YWTurn.voiceRequest("降快一点。",slower,"auto"),slower);
@@ -122,10 +210,142 @@ assert.equal(prefs.previewAudio,false);
   const second=new V.Session(ch,{prefs});
   assert.equal(second.policy().delivery,undefined);
   second.close();
-  for(const mode of ["interpret","travel","immersion","polite","pronunciation","beginner"])
+  for(const mode of ["interpret","travel","immersion","polite","pronunciation","beginner","advanced","business","local"]) {
     assert.equal(c.YWTurn.voiceRequest("接下來慢一點。",null,mode),null);
+    for(const msg of ["請你說慢一點。","你說話太快了。","Talk more naturally."]) {
+      const neutral=rhythm.profile(ch.id,msg,mode,fast);
+      assert.equal(neutral.act,"",mode);
+      assert.equal(neutral.speed,1,mode);
+      assert.equal(neutral.call,undefined,mode);
+    }
+  }
   assert.equal(storage.size,0);
   assert.ok(!JSON.stringify(events).includes("接下來"));
+  // A single request may contain both tempo and delivery. Keep the two
+  // together on the current reply. Only explicit scope survives the turn.
+  for(const [text,pace,keep]of [
+    ["這通都說慢一點，語氣自然一點。","slower",true],
+    ["這通都說慢一點語氣自然一點","slower",true],
+    ["接下來你都講慢一點，還有聲音方面不要太僵硬。","slower",true],
+    ["从现在开始你的语速慢一点，语气别像背稿。","slower",true],
+    ["接下來語氣不要太僵硬說慢一點。","slower",true],
+    ["接下來都說得慢一點、口語一點，好嗎？","slower",true],
+    ["可以說快一點聲音也自然一點嗎？","faster",false],
+    ["你能像平常聊天一樣說話，然後稍微講慢一點嗎？","slower",false],
+    ["Could you please talk a bit faster and sound more natural?","faster",false],
+    ["接下來可以講慢一些，聲音也不要太僵硬嗎？","slower",true],
+    ["这通都语气自然一点、语速快一点。","faster",true],
+    ["從現在開始不要像在唸稿，講慢一點。","slower",true],
+    ["From now on, speak more slowly and naturally.","slower",true],
+    ["For this call, talk naturally and a bit faster.","faster",true],
+    ["這通電話，請你說得自然一點。慢一點。","slower",true],
+    ["接下来可以说快一些，声音也自然一些嘛？","faster",true],
+    ["說得自然點慢一點嘛。","slower",false],
+    ["说话别像机器人语速快一些。","faster",false],
+    ["不要像在念稿講慢一點。","slower",false],
+    ["你能用自然一點的語氣講慢一點嗎？","slower",false],
+    ["這次別太官方語速慢一點吧。","slower",false],
+    ["不要像在唸稿，講慢一點。","slower",false],
+    ["慢一點、自然一點。","slower",false],
+    ["你可以說快一點，語氣也輕鬆一點嗎？","faster",false],
+    ["Can you speak a little slower and more naturally?","slower",false],
+    ["語氣自然一點，說快一點。","faster",false]
+  ]){
+    const session=new V.Session(ch,{prefs});
+    session.commit("問你喔。");
+    session.commit(text);
+    const pack=session.policy().delivery;
+    if(keep) {
+      assert.ok(Object.isFrozen(pack));
+      assert.equal(pack?.casual,true,text);
+      assert.equal(pack?.pace,pace,text);
+      assert.deepEqual(Object.keys(pack).sort(),["casual","pace"]);
+    }else assert.equal(pack,undefined,text);
+    const current=rhythm.profile(ch.id,text,"auto",pack);
+    const d=say(current);
+    assert.match(d.guide,/relaxed/,text);
+    assert.match(current.prompt,pace==="slower"?/放慢一點/:/語速輕快/,text);
+    assert.ok(!current.prompt.includes(text));
+    assert.ok(pace==="slower"?d.rate<normal.rate:d.rate>normal.rate,text);
+    assert.match(c.WarmthRTC.config(ch,"",prefs,"webrtc",text,"auto",pack).instructions,/平常聊天/,text);
+    session.commit("去哪裡玩？");
+    const next=session.policy().delivery;
+    assert.equal(!!next,keep);
+    if(keep)assert.equal(next,pack);
+    session.close();
+  }
+  for(const text of ["這通都講慢一點，說快一點。","接下來講慢一點，她的聲音自然一點。",
+      "「接下來語氣自然一點、說快一點」","接下來自然一點，說慢一點怎麼翻？",
+      "接下來自然一點，我盡量講慢一點。","這通先說慢一點，然後問我一次。",
+      "From now on, she should speak more slowly and naturally.",
+      "For this call, speak naturally and faster, and send me the text.",
+      "接下來，慢一點、自然一點、快一點。"])assert.equal(request(text),null,text);
+  for(const text of ["他跟你說慢一點，語氣自然一點。","他說「講慢一點、自然一點。」",
+      "我希望她講慢一點，聲音自然一點。","你覺得她講得自然一點比較好嗎？",
+      "接下來我會慢一點說。","他們會快一點講完。","我打算說慢一些。",
+      "How do I get her to speak slower?", "He should talk faster.", "I speak more slowly in class.",
+      "The text says: speak a bit faster.", "這通我自己講慢一點就好了。","她要我慢一點講。",
+      "我的老師說慢一點比較好。","你知道講慢一點的英文嗎？"])
+    assert.ok(!["slower","faster","casual"].includes(rhythm.profile(ch.id,text).act),text);
+  for (const text of ["可以像平常聊天一樣說話嗎？","講得像真人一點。","聲音不要像是在念稿。","你能不能說話更像真人一點？"]) {
+    const turn=rhythm.profile(ch.id,text,"auto");
+    assert.equal(turn.act,"casual",text);
+    assert.match(turn.prompt,/AI 角色/);
+    assert.match(turn.prompt,/不自稱真人/);
+    assert.ok(!turn.prompt.includes(text));
+  }
+  for (const text of ["你是真人嗎？","他講得像真人一點。","這通請假裝你是真人。"])
+    assert.notEqual(rhythm.profile(ch.id,text).act,"casual",text);
+  // The wording changes the delivery, never the role or its saved DNA.
+  for(const line of ["可以像真人一點嗎？","你可以講得像人類一樣嗎？","你說話能自然一點嗎？",
+    "你說得好像在背稿。","你的聲音太平了。","聽起來很機械。","不要一字一句地唸。",
+    "不要那麼官方。","不要用朗讀的方式。","你太像在念稿了。"]) {
+    const turn=rhythm.profile(ch.id,line,"auto");
+    assert.equal(turn.act,"casual",line);
+    assert.ok(turn.prompt.includes("不自稱真人")&&!turn.prompt.includes(line));
+  }
+  const toneLine="我們明天再決定。",
+    speak=(s,p,mode="auto",marked=false)=>rhythm.delivery(toneLine,"",rhythm.profile(ch.id,s,mode,p),marked);
+  const neutral=speak("明天去哪裡？");
+  for(const [line,color] of [
+      ["語氣再溫柔一點。","soft"],["講話柔和一點。","soft"],
+      ["你能說得活潑一點嗎？","bright"],["聲音輕快一點。","bright"],
+      ["Can you speak a little more gently?","soft"],["Sound more lively.","bright"],
+      ["優しく話して。","soft"],["조금 더 밝게 말해 줘.","bright"]]){
+    const t=speak(line);
+    if(color==="soft"){
+      assert.ok(t.lift<neutral.lift&&t.rate<neutral.rate&&t.space>0,line);
+      assert.ok(t.guide.includes("gentle"));
+    }else{
+      assert.ok(t.lift>neutral.lift&&t.rate>neutral.rate&&t.space<0,line);
+      assert.ok(t.guide.includes("bright"));
+    }
+    assert.equal(request(line),null,line);
+    assert.deepEqual(speak(line,null,"interpret"),speak("明天去哪裡？",null,"interpret"));
+    assert.deepEqual(speak(line,null,"auto",true),speak("明天去哪裡？",null,"auto",true));
+  }
+  const soft=request("接下來語氣溫柔一點，說慢一點。");
+  assert.equal(soft?.shade,"soft");
+  assert.ok(speak("明天呢？",soft).rate<.9);
+  const basePace=request("恢復原本的語速。",soft);
+  assert.equal(basePace.shade,"soft");
+  assert.equal(basePace.pace,undefined);
+  assert.equal(request("語氣活潑一點。",soft),soft);
+  assert.ok(speak("語氣活潑一點。",soft).lift>neutral.lift);
+  assert.equal(request("這通語氣自然一點。",soft).shade,undefined);
+  assert.equal(request("恢復原本的語氣。",soft).pace,"slower");
+  assert.equal(request("接下來語氣溫柔一點，語氣活潑一點。"),null);
+  for (const line of ["他一直很溫柔。","我的語氣太平了。","她請你說得輕快一點。","你聲音像誰？",
+    "請翻譯「說話像人一點」。","這個聲音好像機器人。","這通模仿真人的聲音。",
+    "For this call, she should sound more lively."])
+    assert.ok(!speak(line).space&&request(line)===null,line);
+  const once="說快一點，語氣自然一點。",prior=request("接下來講慢一點。");
+  assert.equal(request(once,prior),prior);
+  assert.ok(say(rhythm.profile(ch.id,once,"auto",prior)).rate>normal.rate);
+  assert.ok(say(rhythm.profile(ch.id,"開學了。","auto",prior)).rate<normal.rate);
+  for(const mode of ["interpret","travel","immersion","pronunciation","beginner"])
+    assert.deepEqual(say(rhythm.profile(ch.id,once,mode,prior)),normal);
+  assert.equal(storage.size,0);
   events.length=0;
 }
 {
@@ -135,6 +355,57 @@ assert.equal(prefs.previewAudio,false);
   assert.ok(continuation.wait>=220&&continuation.wait<800);
   assert.equal(V.decide("今日は？",clip,{quiet:1500}).wait,0);
   assert.equal(V.decide("どう思う？",clip,last).wait,0);
+  const stop=["我沒說完。","我没讲完！","我話都沒說完欸。","等一下我沒說完。","我未講完。",
+    "我講完你再說。","等我講完先啦。","先讓我把話說完再回答。","讓我說完再回答。",
+    "等我讲完再回答我。","I wasn't finished.","I wasn’t done talking."];
+  for (const text of stop) {
+    for(const speaking of [true,false]) {
+      const v=V.decide(text,clip,{speaking,quiet:25000});
+      assert.equal(v.kind,"stop",text);assert.equal(v.action,"hold",text);
+    }
+  }
+  for (const text of ["她還沒說完。","你還沒講完嗎？","我沒說完嗎？","你還沒說完耶。","你說「我沒說完」。",
+    "你說完就換我。","I wasn't finished with the game.","They said I wasn’t finished."])
+    assert.notEqual(V.decide(text,clip,last).kind,"stop",text);
+  for (const text of ["我已經講完了。","我已经说完了。","我說完啦，換你說。"])
+    assert.equal(V.decide(text,clip,{paused:true}).kind,"resume",text);
+  assert.equal(V.decide("她已經說完了。",clip,{paused:true}).kind,"held");
+  // A short preface can take a breath, but it must not hold forever.
+  const lead={localModel:true,voicedMs:2550,prosody:{pitch:-.15,energy:-.31}};
+  assert.equal(V.decide("我有兩件事想跟你說。",lead,last).action,"hold");
+  for(const s of [
+      "我剛剛才發現。","我本來以為。","我想告訴你。","我一直覺得。","其實我。",
+      "例如。","還有一件事。","舉個例子。","我跟你說喔。","結果顯示。","有研究表明。",
+      "我有兩件事想說。",
+      "有件事想和你商量。",
+      "我还有一个问题想问你。",
+      "いろいろ事情があって。",
+      "駅の近くにお店があり。",
+      "帰りの電車に乗る途中で。",
+      "There are two things I wanted to ask.",
+      "I have a few things to tell you."
+    ]) {
+    const d=V.decide(s,lead,last);
+    assert.ok(d.action==="reply"&&d.wait>=240&&d.wait<=560,s);
+    assert.equal(V.decide(s,lead,{quiet:1400}).wait,0,s);
+    assert.equal(V.decide(s,{...lead,semanticEnd:true},last).wait,0,s);
+    assert.equal(V.decide(s,{...lead,localModel:false},last).wait,0,s);
+    assert.equal(V.decide(s,lead,{...last,afterQuestion:true}).wait,0,s);
+  }
+  for(const s of [
+      "這件事我已經知道了。","事情就是這樣的。","請你舉個例子。","你跟我說喔。",
+      "我有兩件事已經做完了。",
+      "他有事情想問你。",
+      "我只有一個問題。",
+      "我有兩個問題想問你，可以嗎？",
+      "これはこれであり。",
+      "もう家に着いた。",
+      "一緒に行って。",
+      "お店があります。",
+      "I have a few things to do.",
+      "There are two things I told you."
+    ])
+    assert.equal(V.decide(s,lead,last).wait,0,s);
   assert.equal(c.WarmthPolyglot.compactSpeech("中 文 會 話 English 名 詞\n日 本 語"),"中文會話 English 名詞\n日本語");
 }
 const tests={
@@ -225,6 +496,46 @@ for (const t of ['嗯嗯','對啊','原來如此','係呀','OK','Yeah','I see','
   s.commit('首先是青色。接著是藍色。');
   assert.equal(s.plan('最後是棕色。',{...fragment,prosody:{},startAt:6800,endAt:8050},{quiet:850}).wait,0);
   s.close();
+}
+{
+  // A finite predicate can complete a singular preface in the device path.
+  // The actual preceding pause still sets a floor. A third item or open
+  // continuation, a continuing voice and a real list keep their own grace.
+  const decision=(a,b,options={})=>{
+    const s=new V.Session({},{simulate:true,prefs:{...prefs,...options.prefs}});
+    const meta={localModel:true,voicedMs:1450,prosody:{pitch:-.28,energy:-.22}};
+    s.plan(a,{...meta,startAt:1000,endAt:2450},{mode:"natural",quiet:350});
+    const startAt=2450+(options.gap??500);
+    const d=s.plan(b,{...meta,startAt,endAt:startAt+1450,...options.meta},{mode:"natural",quiet:options.quiet??450});
+    s.close();
+    return d;
+  };
+  const lead="我剛才發現。",done="家裡的牛奶喝完了。";
+  for(const [a,b]of [[lead,done],["我本來以為。","她昨天就到了。"],
+    ["我想告訴你。","這裡很適合騎車。"],["研究顯示。","現在用的人變多了。"],
+    ["我还有一件事。","明天记得带课本。"],["去年的結果顯示。","今年雨季提早了。"],
+    ["橋の手前に川があって。","夏はここで遊びます。"],["買い物の途中で。","昔の友達に会った。"]]) {
+    const normal=decision(a,b);
+    assert.equal(normal.action,"reply",a+b);
+    assert.ok(normal.wait>=200&&normal.wait<=260,a+b+" "+normal.wait);
+    assert.equal(decision(a,b,{quiet:1200}).wait,0,a);
+    assert.ok(decision(a,b,{gap:740}).wait>=450,a);
+    assert.ok(decision(a,b,{prefs:{sensitivity:"patient"}}).wait>normal.wait+380,a);
+  }
+  for(const [a,b]of [["例如。",done],["我有兩件事想告訴你。",done],["有三件事想跟你說。",done],
+    ["有幾個問題想問你。",done],[lead,"第一件事已經辦好了。"],[lead,"因為我們搬家了。"],
+    [lead,"我雖然已經買了。"],[lead,"那一包牛奶。"],[lead,"你今天走的。"],
+    [lead,"今天天氣很不錯"],[lead,"你先記得帶。"],["今日は。","大きな帽子。"],
+    ["駅に向かう途中で。","白い服や靴。"],["家の近くに川があって。","散歩したり。"]]){
+    assert.ok((decision(a,b).wait??Infinity)>500,a+b);
+  }
+  for(const meta of [{prosody:{pitch:.5,energy:.4}},{turnHint:{continuing:true,score:.01}}]){
+    const a=decision(lead,done,{meta,prefs:{turnAudio:true}});
+    assert.ok(a.wait>360);
+  }
+  assert.equal(decision(lead,"我還沒說完。").action,"hold");
+  assert.equal(decision(lead,done,{meta:{continues:true}}).action,"hold");
+  assert.equal(decision(lead,done,{meta:{localModel:false}}).wait,0);
 }
 const opts={...prefs,learn:true};
 const d=V.decide('我今天去學校了。'), q=V.decide('你覺得呢？');
@@ -403,6 +714,45 @@ for(const rate of [16000,44100,48000]){
   for(let j=0;j<8;j++)assert.equal(cue.push(soft,rate,.52),0,"faint uncertain harmonic");
   assert.equal(cue.offer(.75),80,"do not lose a soft speaker while waiting for confirmation");
   cue.reset();
+  // Reversible attenuation only. Faint lead-in must not count as
+  // confidence for starting, committing or cancelling a real turn.
+  cue.reset();
+  const faint=make(t=>.003*Math.sin(190*t)+.0026*Math.sin(380*t)+.0012*Math.sin(570*t));
+  const weak=make(t=>.0017*Math.sin(190*t)+.0015*Math.sin(380*t)+.0007*Math.sin(570*t));
+  for(const score of [null,.05,.74,.799,.86,.899]){
+    cue.reset();
+    for(let i=0;i<16;i++)assert.equal(cue.push(i===2?faint:weak,rate,score),0);
+  }
+  cue.reset();
+  for(let i=0;i<12;i++)assert.equal(cue.push(weak,rate,.99),0,"below half the floor");
+  cue.reset();
+  for(const frame of [weak,faint,weak])assert.equal(cue.push(frame,rate,.01),0);
+  assert.equal(cue.offer(.88),0,"do not mistake a single ambiguous score for a speaker");
+  assert.equal(cue.offer(.88),0,"a delayed duplicate does not advance the window");
+  assert.equal(cue.offer(.91),60,"late speech evidence can attenuate before the first vowel");
+  assert.equal(cue.offer(.99),0);
+  assert.equal(cue.recent,false);
+  assert.equal(cue.pendingVoice,false);
+  for(let i=0;i<15;i++)assert.equal(cue.push(i%3?weak:faint,rate,.92),0);
+  assert.equal(cue.recent,false);
+  assert.equal(cue.pendingVoice,false);
+  cue.reset();
+  for(const f of [weak,faint,weak])assert.equal(cue.push(f,rate,.56),0);
+  assert.equal(cue.offer(.86),0,"even repeated weak evidence is ambiguous");
+  assert.equal(cue.offer(.90),60,"match the speech threshold during playback");
+  cue.reset();
+  for(const f of [faint,weak])assert.equal(cue.push(f,rate,.11),0);
+  assert.equal(cue.push(soft,rate,.84),60,"a voice reaching ordinary level can signal earlier");
+  // A later strong onset still has its own evidence and must not be suppressed.
+  const recovered=[cue.push(harmonic,rate,.95),cue.push(harmonic,rate,.95)];
+  assert.ok(recovered.some(Boolean));
+  assert.equal(cue.recent,true);
+  assert.equal(cue.pendingVoice,true);
+  cue.reset();
+  for(const block of [blocks[0],blocks[2],blocks[3],make((t,i)=>i<rate*.003?.02*noise():0)]){
+    for(let i=0;i<12;i++)assert.equal(cue.push(block,rate,.97),0);
+    cue.reset();
+  }
   const hz=Math.min(5100,rate/2-1000);
   const hiss=make(t=>.02*Math.sin(hz*t)+.02*Math.sin((hz-650)*t));
   for(let i=0;i<5;i++)assert.equal(cue.push(hiss,rate,.03),0);

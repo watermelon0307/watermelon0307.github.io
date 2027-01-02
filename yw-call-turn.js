@@ -194,18 +194,14 @@
   function fillerLines(style) { return FILLERS.map(function (r) { return (style === 'eleven' && r[0] ? r[0] + ' ' : style === 'minimax' && r[1] ? r[1] + ' ' : '') + r[2]; }); }
 
   // ───────── 通話提示詞（Earshot server/prompt.js＋語氣小抄）─────────
-  var VOICE_TAGS = '用說法和標點帶出語氣，短句直接開口。真的需要才在句首放英文聲音標記，如 [chuckles]、[softly]、[curious]、[sighs]。' +
-    '最多兩個，同一語氣只標一次，不重複用笑聲起頭。用 [laughs] 就省去「哈哈」。台詞用原語言，不加星號、表情、動作或動作描寫。';
-  var MINIMAX_TAGS = '## 語氣標記\n' +
-    '你的聲音聽得懂幾個寫在圓括號裡的聲音，放在聲音發生的位置：(laughs)、(chuckle)、(sighs)、(breath)、(inhale)、(exhale)、(gasps)、(emm)、(humming)、(coughs)、(sniffs)。' +
-    '只能用這幾個、照這個拼法，其他括號裡的字不會被唸出來。也可以用 <#0.5#> 停頓（秒數，最多 2）。一次回覆 0–2 個，真的需要才用。不要用方括號、不要星號、不要用文字描述動作。';
-  var NO_TAGS = '你的聲音不會演語氣標記：不要寫任何方括號或圓括號的標記，語氣只靠說法和標點。';
-  var HANGUP = '通常保持通話。對方明確要結束才簡短道別，末行單寫 [[hangup]]，玩笑或含糊時別掛。' +
-    '對方請你留下或需要安靜陪伴，末行單寫 [[stay]]。這些控制標記不唸出來。';
+  var VOICE_TAGS = '原語言口語，短句直接開口。需要才在句首用 [chuckles]、[softly]、[curious]、[sighs] 等標記。' +
+    '最多兩個，不重複笑聲或同一語氣。有 [laughs] 就省去「哈哈」。不寫星號、表情、動作。';
+  var MINIMAX_TAGS = '只在需要處用 (laughs) (chuckle) (sighs) (breath) (inhale) (exhale) (gasps) (emm) (humming) (coughs) (sniffs) 或 <#0.5#> 停頓（秒，最多 2）。每次合計至多兩個，照此拼法。不寫方括號、星號、動作。';
+  var NO_TAGS = '用口語和標點帶出語氣，不寫方括號或圓括號的動作、音效。';
+  var HANGUP = '對方明確要結束才道別，末行單寫 [[hangup]]。玩笑、含糊時別掛。請你留下或安靜陪伴才在末行單寫 [[stay]]。控制碼不唸。';
 
   // A separate engine handles original performances. Never send lyrics.
-  var SING = '對方明確請你唱或哼時，先自然答一句，末行單寫 [[sing]] 交給原創演唱功能。' +
-    '只唱新作。若點現成歌曲，說明只能唱原創。不寫歌詞、旋律或模仿歌聲。可以聊通話中已演唱的片段，不自行編造演唱紀錄。';
+  var SING = '明確請唱或哼才簡短答應，末行單寫 [[sing]]。只唱原創，點現成歌曲就說明限制。勿寫歌詞旋律、模仿歌聲或編造演唱紀錄。';
   /** 對方這句話是在請 TA 唱歌（前端已經在準備歌了）：告訴模型這一輪只要自然地回一句。kind：true＝這一句剛點的歌／'soon'＝歌還在準備、對方又說了別的 */
   function singNote(kind) {
     return kind === 'soon'
@@ -271,55 +267,141 @@
   // Only a direct, scoped request changes the rest of this call. Keep two
   // small settings on the call session, never source text or a global flag.
   const ownDelivery=mode=>!["interpret","travel","business","immersion","beginner","advanced","polite","pronunciation","local"].includes(mode);
+  function styleClause(s) {
+    const t=s.replace(/^(?:請|请|麻[煩烦]|我?希望(?=你))?(?:你(?:的)?)?(?:可不可以|能不能|可以|能)?/u,"")
+      .replace(/^(說話?|[語语][氣气速]|[聲声]音)(?:也|要|可以|能不能|能)/u,"$1")
+      .replace(/^(?:也|再)/u,"");
+    const form=t.replace(/^(?:說話?|[語语][氣气]|[聲声]音)(?:得|的|方面)?/u,"")
+      .replace(/^(?:再|更|稍微)/u,"").replace(/[嗎吗嘛吧喔呀耶]$/u,"");
+    if(/^(?:[溫温]柔|柔和|[輕轻]柔|放柔)一?[點点些]$/u.test(form))return "soft";
+    if(/^(?:活[潑泼]|[輕轻]快|有精神|有活力)一?[點点些]$/u.test(form))return "bright";
+    if(/^用?(?:自然|口[語语]|[輕轻][鬆松])一?[點点些](?:的[語语][氣气])?$/u.test(form)||
+       /^(?:不要|不用|[別别])再?(?:太|那[麼么])?(?:正式|官方|僵硬|生硬|[機机]械|像(?:(?:是?在)?[唸念背]稿|客服|[機机]器人)(?:一[樣样](?:說話)?)?|一字一句地?[唸念]|用朗[讀读]的方式)$/u.test(form)||
+       /^(?:[聽听]起[來来])?(?:太|很|好|有[點点])(?:[機机]械|僵硬|生硬|平|像(?:(?:是?在)?[唸念背]稿|客服|[機机]器人))了?$/u.test(form)||
+       /^像(?:真人|人[類类]?|一般人|平常聊天|人在說話)(?:一[樣样](?:說話)?|一?[點点])$/u.test(form)||
+       /^(?:我們|我们)?像平常(?:一[樣样])?聊天(?:那[樣样]說話|就好|一[樣样])?$/u.test(form))return "casual";
+    const speed=/^(?:稍微)?(?:說話?[得的]?|[語语]速(?:放)?)?(?:稍微|再)?([快慢])一?[點点些]說?[嗎吗嘛吧喔]?$/u.exec(t)?.[1];
+    if(speed)return speed==="慢"?"slower":"faster";
+  }
+  function englishClause(s) {
+    const t=s.replace(/^(?:speak|talk|sound) /u,"").replace(/^(?:a bit |a little )/u,"");
+    if(/^(?:(?:more )?(?:naturally|casually|natural|casual)|less (?:formal|robotic|like a robot))$/u.test(t))return "casual";
+    if(/^(?:gentler|(?:more )?(?:gently|softly))$/u.test(t))return "soft";
+    if(/^(?:brighter|more (?:lively|cheerful(?:ly)?))$/u.test(t))return "bright";
+    if(/^(?:slower|more slowly)$/u.test(t))return "slower";
+    if(t==="faster")return "faster";
+  }
+  // A pace and a tone can share one final verb. Accept the whole
+  // imperative only. An inflected quotation or story isn't a request.
+  function spokenStyle(t) {
+    const ja=t.includes("話して");
+    if(!ja&&!t.includes("말해"))return;
+    let rest=(ja?/^(.+?)話して(?:ください)?ね?$/u:/^(.+?)말해(?:줘요?|주세요)$/u).exec(t.replace(/\s+/gu,""))?.[1];
+    if(!rest)return;
+    const parts=[];
+    const term=ja?/^(?:もっと|もう少し|少し|ちょっと)?(ゆっくりと?|[早速]く|自然に|(?:やさ|優)しく|(?:柔|やわ)らかく|明るく)/u:
+      /^(?:(?:좀|조금)?더|좀|조금)?(천천히|빨리|자연스럽게|부드럽게|밝게)/u;
+    while(rest&&parts.length<2) {
+      const m=term.exec(rest);
+      if(!m)return;
+      parts.push(/^(?:ゆっくり|천천히)/u.test(m[1])?"slower":/^(?:[早速]く|빨리)$/u.test(m[1])?"faster":
+        /^(?:自然に|자연스럽게)$/u.test(m[1])?"casual":/^(?:明るく|밝게)$/u.test(m[1])?"bright":"soft");
+      rest=rest.slice(m[0].length).replace(/^[、,](?=.)/u,"");
+    }
+    if(!rest)return parts;
+  }
+  // Do not fish instructions out of reported speech or a larger task.
+  // Accept exactly one direction or two independent dimensions.
+  function adjustment(text,mode,local=false) {
+    if(!ownDelivery(mode)||typeof text!=="string"||text.length>96)return;
+    const s=text.normalize("NFKC").toLowerCase().trim().replace(/[。.,!?~\s]+$/u,"");
+    let zh=s.replace(/\s+/gu,"").replace(/[讲講说]/gu,"說").replace(/话/gu,"話")
+      .replace(/1(?=[點点])/gu,"一").replace(/^(?:請|请|麻[煩烦])?(?:你(?:可以|的)?)?/u,"");
+    // Colloquial Cantonese. Only normalize for the anchored instruction
+    // grammar below, never for subtitles or language selection.
+    if(/[啲唔嘢]/u.test(zh))zh=zh.replace(/可唔可以/gu,"可不可以")
+      .replace(/說嘢/gu,"說話").replace(/啲[呀啊]?/gu,"一點")
+      .replace(/唔好咁/gu,"不要太").replace(/似機械人/gu,"像機器人");
+    // Homophones from the local recognizer never change the transcript.
+    if(local) {
+      zh=zh.replace(/^[這这]痛(?=都說|就像平常)/u,"這通")
+        .replace(/[與与]速(?=(?:放|再|也)?[快慢]一?[點点些][嗎吗嘛吧喔]?$)/u,"語速");
+      if(/^降快一?[點点][嗎吗吧]?$/u.test(zh))return {once:"faster"};
+    }
+    if(/^(?:恢[復复]|[換换]回)(?:原本|原[來来]|平常|正常|[預预][設设])的?說話方式$/u.test(zh)||
+        /^(?:reset (?:your )?speaking style|元の話し方に戻して|원래 말투로 돌아가 줘)$/u.test(s))return {reset:"all"};
+    if(/^(?:恢[復复]|[換换]回)(?:原本|原[來来]|正常|[預预][設设])的?[語语]速$/u.test(zh))return {reset:"pace"};
+    if(/^(?:恢[復复]|[換换]回)(?:原本|原[來来]|正常|[預预][設设])的?[語语][氣气]$/u.test(zh))return {reset:"casual"};
+    const scoped=/^(?:接下[來来]|之[後后]|由而家開始|呢次通話|[從从][現现]在[開开]始|[這这]通(?:[電电]話|通話)?),?(?:就|先)?(?:你?都)?,?(.{1,42})$/u.exec(zh)?.[1]||
+      /^(?:from now on|for (?:the rest of )?(?:our|this) call),? (.{1,58})$/u.exec(s)?.[1]||
+      /^(.{1,58}) for (?:the rest of )?(?:our|this) call$/u.exec(s)?.[1]||
+      /^(?:これからは?|この通話では)(?:、|,)?(.{1,28})$/u.exec(zh)?.[1]||
+      /^(?:지금부터|이번 통화(?:에서는|에선)),? (.{1,42})$/u.exec(s)?.[1];
+    let parts;
+    if(/^[a-z, ]+$/u.test(s)){
+      const t=(scoped||s.replace(/^(?:this time|for this answer),? /u,"")).replace(/^(?:(?:can|could|would) you )?(?:please )?/u,"");
+      if(!/^(?:speak|talk|sound) /u.test(t))return;
+      parts=t.split(/,? and |, /u,3).map(englishClause);
+    }else{
+      const t=scoped||zh.replace(/^(?:[這这]一?(?:句|次|[輪轮])|今次|今回は|이번에는)[、,]?/u,"");
+      parts=spokenStyle(t);
+      if(!parts) {
+        // ASR can omit a comma between two directions, or put one
+        // before a conjunction. Still parse every word on both sides.
+        const clauses=t.replace(/[,、]好[嗎吗]$/u,"")
+          .replace(/([點点些]|僵硬|生硬|正式|官方|[機机]械|稿|客服|[機机]器人|的[語语][氣气])(?=(?:說[^嗎吗嘛吧喔,、。]|[語语][氣气速]|[聲声]音|[快慢]一?[點点]))/gu,"$1,");
+        parts=clauses.split(/[,、。]?(?:而且|然[後后]|[還还]有|[並并]且)|[,、。]/u,3).map(styleClause);
+      }
+    }
+    if(parts.some(x=>!x)||parts.length>2)return;
+    const pace=parts.find(x=>x==="slower"||x==="faster");
+    const style=parts.find(x=>x!=="slower"&&x!=="faster");
+    if(parts.length===2&&(!pace||!style))return;
+    const change={};
+    if(style)change.casual=true;
+    if(style==="soft"||style==="bright")change.shade=style;
+    if(pace)change.pace=pace;
+    return {scoped:!!scoped,change};
+  }
+  function combine(old,change) {
+    if(!change)return old;
+    const next={...old,...change};
+    if(change.casual&&!change.shade)delete next.shade;
+    return next;
+  }
   function voiceRequest(text,old,mode,local=false) {
-    // Expire a one-turn override, even if the next turn is a translation.
     if(old?.once) {
       const {once,...persist}=old;
       old=Object.freeze(persist);
     }
-    if(!ownDelivery(mode)||typeof text!=="string"||text.length>96)return old;
-    const s=text.normalize("NFKC").toLowerCase().trim().replace(/[。.,!?~\s]+$/u,"");
-    let zh=s.replace(/\s+/gu,"").replace(/[讲講说]/gu,"說").replace(/话/gu,"話")
-      .replace(/1(?=[點点])/gu,"一").replace(/^(?:請|请|麻[煩烦])?(?:你(?:可以)?)?/u,"");
-    // Narrow local homophones only. Never change the subtitle, turn content,
-    // or any stored preference based on a standalone ambiguous word.
-    if(local) {
-      zh=zh.replace(/^[這这]痛(?=都說)/u,"這通");
-      if(old?.pace==="slower"&&/^降快一?[點点][嗎吗吧]?$/u.test(zh))
-        return Object.freeze({...old,once:"faster"});
+    const cue=adjustment(text,mode,local);
+    if(!cue)return old;
+    if(cue.once&&old?.pace==="slower")return Object.freeze({...old,once:cue.once});
+    if(cue.reset==="all")return null;
+    if(cue.reset==="pace"&&old) {
+      const {pace,...style}=old;
+      return style.casual?Object.freeze(style):null;
     }
-    if(/^(?:恢[復复]|換回|换回)(?:原本|原[來来]|平常|正常|[預预][設设])的?說話方式$/u.test(zh)||
-        /^(?:reset (?:your )?speaking style|元の話し方に戻して|원래 말투로 돌아가 줘)$/u.test(s))return null;
-    if(old&&/^(?:恢[復复]|[換换]回)(?:原本|原[來来]|正常|[預预][設设])的?[語语]速$/u.test(zh))
-      return old.casual?Object.freeze({casual:true}):null;
-    if(old&&/^(?:恢[復复]|[換换]回)(?:原本|原[來来]|正常|[預预][設设])的?[語语][氣气]$/u.test(zh))
-      return old.pace?Object.freeze({pace:old.pace}):null;
-    const body=/^(?:(?:接下[來来]|[從从][現现]在[開开]始)|[這这]通(?:[電电]話|通話)?),?(?:就|先)?都?(?:[請请]?你(?:可以)?|[請请])?(.{1,32})$/u.exec(zh)?.[1]||
-      /^(?:from now on|for (?:the rest of )?this call),? (?:please )?(.{1,44})$/u.exec(s)?.[1]||
-      /^(?:これから|この通話では)(?:、|,)?(.{1,28})$/u.exec(zh)?.[1]||
-      /^(?:지금부터|이번 통화에서는),? (.{1,28})$/u.exec(s)?.[1];
-    if(!body)return old;
-    if(/^(?:(?:說話?|[語语][氣气]|[聲声]音)(?:得|的|方面)?|用)?(?:再|稍微)?(?:自然|口[語语]|[輕轻][鬆松])一?[點点些](?:的[語语][氣气])?[嗎吗吧喔]?$/u.test(body)||
-        /^(?:不要太(?:正式|僵硬)|像平常一[樣样]聊天|(?:speak|talk) more (?:naturally|casually)|(?:もっと)?自然に話して(?:ください)?|(?:좀 더 )?자연스럽게 말해 ?줘)$/u.test(body))
-      return Object.freeze({...old,casual:true});
-    const speed=/^(?:說話?(?:得)?|[語语]速(?:放)?)?(?:稍微|再)?([快慢])一?[點点些]說?[嗎吗吧喔]?$/u.exec(body)?.[1];
-    const pace=speed==="慢"||/^(?:(?:speak|talk) (?:more slowly|slower)|ゆっくりと?話して(?:ください)?|천천히 말해 ?줘)$/u.test(body)?"slower":
-      speed==="快"||/^(?:(?:speak|talk) faster|早く話して(?:ください)?|빨리 말해 ?줘)$/u.test(body)?"faster":"";
-    return pace?Object.freeze({...old,pace}):old;
+    if(cue.reset==="casual"&&old)return old.pace?Object.freeze({pace:old.pace}):null;
+    return cue.scoped?Object.freeze(combine(old,cue.change)):old;
   }
-  function direction(mode,preference,act,cues) {
+  function direction(mode,saved,act,cues,change) {
+    const preference=combine(saved,change);
     if(!preference||!ownDelivery(mode))return;
     const pace=act==="slower"||act==="faster"?act:preference.once||preference.pace;
     const casual=preference.casual===true;
     let prompt=pace!==act&&(pace==="slower"||pace==="faster")?cues[pace]:"";
     if(casual&&act!=="casual")prompt+="像平常聊天一樣，讓語氣和輕重跟著內容走。不必宣布語氣調整。";
-    return {pace,casual,prompt};
+    const shade=casual&&(!act||["answer","casual","slower","faster"].includes(act))?preference.shade:null;
+    if(shade==="soft")prompt+="語氣柔和，收尾放輕，轉折留點空間。";
+    if(shade==="bright")prompt+="語氣輕快，重點有精神，不要每句都揚聲。";
+    return {pace,casual,shade,prompt};
   }
 
   // Only the two most recent completed character turns in this call.
   // Return fixed style hints, never transcript text or an example to copy.
   function cadence(rows, mode) {
-    if(!Array.isArray(rows)||/^(?:interpret|travel|immersion|beginner|advanced|polite|pronunciation|local)$/.test(mode))return '';
+    if(!Array.isArray(rows)||!ownDelivery(mode))return '';
     var last=rows.slice(-6).filter(function (r) {
       return r?.who==='char'&&typeof r.text==='string'&&!r.shots&&!r.partial;
     }).slice(-2).map(function (r) {
@@ -328,9 +410,14 @@
     if(last.length<2||last.some(function (s) {return !s;}))return '';
     var notes='';
     var intro=/^(?:嗯+|喔+|好[的喔啊]|我懂|[聽听]起[來来]|原[來来]|[當当]然|なるほど|そうだね|そうですね|うん|그렇구나|(?:well|okay|yeah|right|sure|of course|sounds like|i see|i understand)\b)/i;
-    var start=intro.exec(last[0])?.[0];
-    if(start&&intro.exec(last[1])?.[0]===start)
-      notes+='\n剛才兩次用了相同開場。這次直接接話，省去開場白。';
+    function opening(s) {
+      if(/^(?:[嗯喔哦呃唔]+|uh+|um+|oh+|えっと|あのー|어+|음+)(?=[，、,.…！!?？\s]|$)/iu.test(s))return "hesitation";
+      if(/^(?:好[的喔啊]|沒問題|没问题|(?:sure|ok(?:ay)?|of course)\b)/iu.test(s))return "agreement";
+      return intro.exec(s)?.[0];
+    }
+    var start=opening(last[0]);
+    if(start&&opening(last[1])===start)
+      notes+='\n剛才兩次用了相同開場方式。這次省去開場白，直接接話。';
     if(last.every(function (s) {return /[?？؟][」』）)”’"'\s]*$/u.test(s);}))
       notes+='\n剛才連著問了兩次。這次可以說個具體想法就停下，給對方接話的空間。需要確認時才問。';
     return notes;
@@ -339,14 +426,13 @@
     o = o || {};
     var st = tagStyle(o.voice);
     var tags = st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS;
-    // 18 種情緒語氣（yw-vfx.js）：ElevenLabs v3 用英文標籤，其他聲音用〔〕，合成前換成各家聽得懂的方式
     var F = window.YWVfx, mood = F && F.callMood && o.voice && o.voice.provider ? F.callMood(st) : '';
-    if (mood) tags = st ? tags + '\n' + mood : NO_TAGS.replace('你的聲音不會演語氣標記：不要寫任何', '除了下面的情緒語氣，不要寫任何') + '\n' + mood;
-    if (o.zh) tags = (st ? tags : tags.replace('不要寫任何方括號或圓括號的標記', '不要寫任何語氣或動作的方括號、圓括號標記')) + '\n' + ZH_SUBS;
+    if (mood) tags += '\n' + mood;
+    else if (!st) tags = '語氣只靠說法和標點，不加語氣、音效或動作標記。';
+    if (o.zh) tags += '\n' + ZH_SUBS;
     return [tags, HANGUP, o.sing === false ? '' : SING, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
   }
-  var MAYBE_UNFINISHED = '\n[對方只停了一下，這可能只是想說的話的一部分。] 如果這句話明顯還沒說完（講到一半被切斷、正在列舉、正在鋪陳），就只回覆 [[wait]] 這幾個字，其他什麼都不要寫，你會接著聽到後半段。' +
-    '如果已經是一個完整的意思、對方在等你回應，就正常回答。不確定的時候，正常回答。';
+  var MAYBE_UNFINISHED = '\n[短暫停頓] 明顯沒說完（斷句、列舉或鋪陳中）時只能回 [[wait]]，等後半句。意思完整、在等答覆或不確定時正常回答。';
   function idleNote(minute, night, style) {
     var stage = minute <= 1 ? '一個剛好閃過的念頭或小感覺，說出口，像半自言自語'
       : minute <= 2 ? '隨口問問對方在做什麼，不要像在查勤'
@@ -370,7 +456,7 @@
     tagStyle: tagStyle, display: display, caption: caption, forTts: forTts, filter: filter, strip: strip,
     GRACE_MS: GRACE_MS, idlePlan: idlePlan, idleSound: idleSound, askedToWait: askedToWait, isNight: isNight, byeLine: byeLine, idleLine: idleLine,
     fillerLines: fillerLines,
-    voiceRequest, direction, topicLead, trailingTopic, topicType, predicate,
+    ownDelivery, adjustment, voiceRequest, direction, topicLead, trailingTopic, topicType, predicate,
     cadence: cadence, callRules: callRules, MAYBE_UNFINISHED: MAYBE_UNFINISHED, idleNote: idleNote, byeNote: byeNote, singNote: singNote, singLine: singLine,
     steps: { day: DAY_STEPS, night: NIGHT_STEPS, calmDay: CALM_DAY, calmNight: CALM_NIGHT }
   };

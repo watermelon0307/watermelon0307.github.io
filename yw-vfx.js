@@ -297,9 +297,9 @@
 
   /** 通話用的說明：句首標情緒（ElevenLabs v3 直接用英文標籤，其他用〔〕） */
   function callMood(style) {
-    if (style === 'eleven') return '整句的情緒，從這幾個挑最貼近的：' + MOODS.map(function (m) { return m[2]; }).join('、') + '。';
-    return '## 情緒語氣\n這一句的情緒可以寫在句首，用這種括號，從這 18 種挑一個：' + MOODS.map(function (m) { return '〔' + m[0] + '〕'; }).join('') + '。' +
-      '一次回覆最多換兩次，情緒沒變就不用再寫，很多時候不用寫。這個標記不會被唸出來。';
+    if (style === 'eleven') return '句首可選 ' + MOODS.map(function (m) { return m[2]; }).join(' ') + '。';
+    return '句首可選一個情緒標記，平常省略。語氣改變才換，最多兩次。標記不唸。' +
+      MOODS.map(function (m) { return '〔' + m[0] + '〕'; }).join('');
   }
 
   return { MOODS: MOODS, HOW: HOW, fxStyle: fxStyle, mood: mood, noMood: noMood, moodName: moodName, moodKind: moodKind, moodVoice: moodVoice, moodNote: moodNote, callMood: callMood, WORDS: WORDS, canon: canon, has: has, hasSing: hasSing, parse: parse, display: display, toTts: toTts, singText: singText, nl: nl, join: join, secs: secs, rule: rule };

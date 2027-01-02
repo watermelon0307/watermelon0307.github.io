@@ -7,9 +7,9 @@ static unsigned char seen[(COUNT+7)/8];
 static unsigned scores[LANGS], support[LANGS], this_word[LANGS];
 EXPORT("language") unsigned language(unsigned i){return i<LANGS?tags[i]:0;}
 static unsigned bit(unsigned id){return 1u<<(id&7);}
-static unsigned suffix(unsigned i){return ((unsigned)upper[i]<<8)|lower[i];}
+static unsigned suffix(unsigned i){return ((upper[i]&4095u)<<8)|lower[i];}
 static void mark(unsigned key, unsigned n){
-    const unsigned p=key>>24,end=prefix[p+1],wanted=key&0xffffff;
+    const unsigned p=key>>20,end=prefix[p+1],wanted=key&0xfffff;
     unsigned lo=prefix[p],hi=end;
     while(lo<hi){
         unsigned mid=(lo+hi)>>1;
@@ -17,7 +17,10 @@ static void mark(unsigned key, unsigned n){
         else hi=mid;
     }
     if(lo>=end||suffix(lo)!=wanted)return;
-    const unsigned lang=langs[lo];
+    // The six-bit language index is split across the high nibble of
+    // the key word and a side table with four entries per byte.
+    const unsigned group=(groups[lo>>2]>>(2u*(lo&3)))&3u;
+    const unsigned lang=(group<<4)|(upper[lo]>>12);
     if(!(seen[lo>>3]&bit(lo))){
         seen[lo>>3]|=bit(lo);
         scores[lang]+=weights[lo];
