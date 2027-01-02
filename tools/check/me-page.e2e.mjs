@@ -110,7 +110,7 @@ for(const [w,h] of SIZES){
   await f.getByRole('button',{name:'復原'}).click();
   await f.locator('[data-pane=desk] .dk-app[data-id=sc_ledger][aria-pressed=false]').waitFor();
   assert.doesNotMatch(await p.evaluate(()=>localStorage.getItem('warmth.home.layout')||''),/"sc_ledger"/);
-  // 身份底板：在線 ⇄ 隱身，首頁跟著換
+  // 身份底板：新帳號預設隱身，手動開啟後再關閉、恢復，首頁跟著換
   if(!wide)await f.locator('.sh-back').click();
   await f.locator('.me-idn').getByText('切換身份').click();
   const sw=p.locator('.wos-idn [data-x=online]'); await sw.waitFor(); await shot('identity');
@@ -119,12 +119,24 @@ for(const [w,h] of SIZES){
     const panel=document.querySelector('.wos-idn.on .wos-inst-sheet');
     return panel && getComputedStyle(panel).transform==='none';
   });
-  assert.equal(await sw.getAttribute('aria-checked'),'true');
-  await sw.click(); await p.waitForFunction(()=>document.querySelector('.wos-idn [data-x=online]')?.getAttribute('aria-checked')==='false');
-  assert.equal(await p.evaluate(async()=>(await(await fetch('/api/proactive')).json()).mode),'none');
-  await f.waitForFunction(()=>/隱身/.test(document.querySelector('.me-idn').innerText));
-  await sw.click(); await p.waitForFunction(()=>document.querySelector('.wos-idn [data-x=online]')?.getAttribute('aria-checked')==='true');
-  assert.notEqual(await p.evaluate(async()=>(await(await fetch('/api/proactive')).json()).mode),'none');
+  const presence=async mode=>{
+    const online=mode!=='none';
+    await sw.waitFor();
+    assert.equal(await sw.getAttribute('aria-checked'),String(online));
+    const v=await p.evaluate(async()=>(await (await fetch('/api/proactive')).json()));
+    assert.equal(v.mode,mode);
+    if (!online) assert.ok(v.chars.length>=2 && v.chars.every(c=>!c.ok&&!c.nextAt));
+    await f.waitForFunction(label=>document.querySelector('.me-idn small span')?.textContent.includes(label),online?'在線':'隱身');
+  };
+  await presence('none');
+  for (const mode of ['all','none','all']){
+    await sw.click();
+    await p.waitForFunction(value=>{
+      const b=document.querySelector('.wos-idn [data-x=online]');
+      return b && !b.disabled && b.getAttribute('aria-checked')===value;
+    },String(mode!=='none'));
+    await presence(mode);
+  }
   await p.locator('.wos-idn .wos-inst-x').click(); await p.waitForFunction(()=>!document.querySelector('.wos-idn'));
   // 搜尋：找得到收在分類裡的項目，點了直接走
   await f.locator('#sthub input').fill('備份到'); await f.locator('[data-hit="backup"]').waitFor(); await shot('search');

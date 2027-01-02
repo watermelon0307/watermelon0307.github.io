@@ -111,6 +111,16 @@ async function page(p, name) {
   await sleep(1200);
   return fr;
 }
+// 自己的角色先讀完時，公開角色可能還在分批建索引。等角色可以被 openDetail 找到。
+async function myLibraryId(frame, name) {
+  const id = await frame.waitForFunction((name) => {
+    const state = window.YWHub?.S;
+    if (state?.st.mine !== 'ready') return false;
+    const card = state.list.find((c) => c.src === 'mine' && c.name === name);
+    return card && state.byId[card.id] ? card.id : false;
+  }, name, { timeout: 15000 });
+  return id.jsonValue();
+}
 async function waitFrame(p, name) { let fr = null; for (let i = 0; i < 100 && !fr; i++) { fr = frameOf(p, name); if (!fr) await sleep(100); } if (!fr) throw new Error('沒有打開 ' + name); return fr; }
 const home = async (p) => { await p.evaluate(() => WarmthOS.home && WarmthOS.home()); await sleep(900); };
 /** 按返回，直到最上面是某一頁（聲音頁自己有兩層，要按兩次） */
@@ -335,8 +345,7 @@ async function phone() {
   const re = (await api(p, '/api/characters/' + me.id)).body;
   ok(re.name === '阿澈二號' && re.data.opening === '欸，你來啦。老位子幫你留著。' && re.data.persona.indexOf('其實很愛講話') === 0, '重新整理之後，改的內容都還在');
   let lf = await page(p, 'Library.html');
-  await lf.waitForFunction(() => window.YWHub && YWHub.S.st.mine === 'ready', null, { timeout: 15000 });
-  const myId = await lf.evaluate(() => (YWHub.S.list.find((c) => c.src === 'mine' && /阿澈二號/.test(c.name)) || {}).id);
+  const myId = await myLibraryId(lf, '阿澈二號');
   ok(!!myId, '角色搜尋裡有自己的角色，名字是新的');
   await lf.fill('#lbq', '阿澈二號'); await lf.press('#lbq', 'Enter');
   await lf.waitForSelector('#hbmain .hb-card[data-id="' + myId + '"]', { timeout: 10000 });
@@ -571,8 +580,7 @@ async function desktop() {
   await shot(p, 'desktop-chat-profile');
   await home(p);
   const lf = await page(p, 'Library.html');
-  await lf.waitForFunction(() => window.YWHub && YWHub.S.st.mine === 'ready', null, { timeout: 15000 });
-  const dId = await lf.evaluate(() => (YWHub.S.list.find((c) => c.src === 'mine' && /桌機測試改/.test(c.name)) || {}).id);
+  const dId = await myLibraryId(lf, '桌機測試改');
   await lf.evaluate((id) => YWHub.openDetail(id), dId);
   await lf.waitForSelector('.hb-page [data-a="cset"]', { timeout: 10000 }); await sleep(700);   // 等角色頁滑進來（滑的時候整頁會暫時比較寬）
   ok(await lf.evaluate(() => { const r = document.querySelector('#lbroot'), b = document.querySelector('.hb-page [data-a="cset"]'); return r.scrollWidth <= r.clientWidth + 1 && b.offsetHeight >= 44; }), '桌機・角色搜尋的角色頁不溢出，「角色設定」至少 44px');

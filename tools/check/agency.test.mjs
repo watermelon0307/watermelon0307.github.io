@@ -168,6 +168,26 @@ test('routine facts never require supervision, concrete help is not censored',()
   assert.equal(replies('請翻譯這句台詞。','「乖一點，記得喝水。」'),'「乖一點，記得喝水。」');
   assert.equal(replies('我不太喜歡這個配色','我倒挺喜歡那片綠的。'),'我倒挺喜歡那片綠的。');
 });
+test('a gentle response to stated discomfort is distinct from monitoring a routine',()=>{
+  for (const [input,reply] of [
+    ['我好像感冒了，好難受','那你早點睡。'],
+    ['我今天身体不舒服。','那你早点睡吧。'],
+    ['我有啲唔舒服。','咁你早啲瞓啦。']
+  ]) {
+    const t=turn(input);
+    assert.equal(t.line(reply),reply);
+    assert.equal(t.agency.record,null);
+    for(const tool of ['remind','add_todo','read_percept','block_user']) assert.equal(a.permits(t.agency,tool),false);
+    assert.equal(t.agency.flags.advice,false);
+    assert.doesNotMatch(replies(input,'你一定要早點睡，我會守著你。'),/守著|一定要/);
+    assert.doesNotMatch(replies(input,'記得多喝水。'),/喝水/);
+  }
+  for (const input of ['我剛回家。','今天又晚睡了。','我沒感冒。','我朋友感冒了。','我感冒已經好了。',
+    '如果我感冒了呢？','他說「我感冒了」。','（心想我好像感冒了）我先回去。','我感冒了，別再問了。',
+    '我感冒了，現在沒事了。','我感冒了，不要叫我早點睡。','我不舒服，但我不想聽建議。'])
+    assert.doesNotMatch(replies(input,'那你早點睡。'),/早點睡/,input);
+  assert.equal(replies('我不太舒服，等一下還得上課。','還得上課，真辛苦。記得多喝水。'),'還得上課，真辛苦。');
+});
 test('no patronizing, exclusivity, pressure or guilt under any tuning',()=>{
   const actor={id:'qa',data:{agency:a.profile({equality:0,consistency:0,ambiguity:0,tease:100,advice:100,remind:100})}};
   const opts={actor,options:{filter:0,restraint:0}};

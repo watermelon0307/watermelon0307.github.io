@@ -125,6 +125,15 @@ const cardOf = (mf) => mf.evaluate(() => {
 });
 
 const H = 36e5, MIN = 6e4;
+async function seedWalk(p, id, at) {
+  await p.evaluate(({ id, at }) => {
+    const db = YWVecMemApp.db, now = Date.now(), d = new Date(now);
+    const ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const needs = {}; for (const n of ['好奇', '生產', '放鬆', '社交', '創作', '學習', '反思', '娛樂']) needs[n] = 0.4;
+    const doc = { version: 1, bornAt: now - 3 * 864e5, cursor: at, life: { energy: 60, fatigue: 0.2, needs, doing: 'walk', steppedAt: at, day: ymd, footprintsToday: 0, copyToday: 0, hold: null } };
+    db.run('INSERT INTO inner_state(character_id, data, updated_at) VALUES(?,?,?) ON CONFLICT(character_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at', id, JSON.stringify(doc), now);
+  }, { id, at });
+}
 async function seed(p, ids, now) {
   await p.evaluate(({ ids, now, H, MIN }) => {
     const db = YWVecMemApp.db, d = new Date(now), ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -145,12 +154,9 @@ async function seed(p, ids, now) {
       fp(id, 'fp_art_' + id + '_aw', 'artifact', '寫了一篇短文：清晨的港口', '六點的港口還沒醒，只有漁會的燈亮著。', now - 30 * MIN, 'ai');
       fp(id, 'fp_msg_aw_' + k, 'message', '主動找你聊天', '', now - 90 * MIN, 'record');
     }
-    // 林知夏今天的行程（只有一段，現在一定是這一段）和一份剛算過的生活模擬（在散步，10 分鐘前算的）
+    // 林知夏今天的行程（只有一段，現在一定是這一段）
     db.run("INSERT OR REPLACE INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?)", ymd, ids.a, JSON.stringify([{ time: '00:00', activity: '整理書架', place: '書房', busy: false }]));
     db.run("INSERT OR REPLACE INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?)", ymd, ids.d, JSON.stringify([{ time: '00:00', activity: '練吉他', place: '家', busy: false }]));
-    const needs = {}; for (const n of ['好奇', '生產', '放鬆', '社交', '創作', '學習', '反思', '娛樂']) needs[n] = 0.4;
-    const doc = { version: 1, bornAt: now - 3 * 864e5, cursor: now - 10 * MIN, life: { energy: 60, fatigue: 0.2, needs, doing: 'walk', steppedAt: now - 10 * MIN, day: ymd, footprintsToday: 0, copyToday: 0, hold: null } };
-    db.run('INSERT INTO inner_state(character_id, data, updated_at) VALUES(?,?,?) ON CONFLICT(character_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at', ids.a, JSON.stringify(doc), now);
     // 周未眠：拉黑（只能從專用的路由改，這裡直接寫資料）
     db.run("UPDATE characters SET data = json_set(data, '$.blocked', json(?)) WHERE id = ?", JSON.stringify({ at: now - H }), ids.c);
   }, { ids, now, H, MIN });
@@ -171,6 +177,18 @@ async function run(w, h, full) {
   const D = await createChar(p, '許星河', { persona: '愛笑。' });
   const ids = { a: A.id, b: B.id, c: C.id, d: D.id };
   await seed(p, ids, now);
+
+  await seedWalk(p, A.id, now - 10 * MIN);
+  const initial = await awayOf(p, A.id);
+  ok(initial.show === false && initial.why === 'off' && initial.offWhy === 'none' && initial.items.length === 0,
+    '沒有主動聯絡授權時，即使有生活紀錄也不顯示卡片', initial);
+  const setMode = async (mode) => {
+    const r = await api(p, '/api/proactive', { method: 'PUT', body: { mode } });
+    ok(r.status === 200 && r.body?.mode === mode, '主動聯絡切換為 ' + mode, r.status);
+  };
+  await setMode('all');
+  const resumed = (await api(p, '/api/characters/' + A.id + '/schedule?peek=1')).body;
+  ok(!resumed.locked && resumed.sim === null, '剛開啟時，不把先前的散步當成此刻的活動', resumed.sim);
 
   // ---- 2. 只讀：不寫資料庫、不叫模型、不排主動訊息 ----
   await p.evaluate(() => {
@@ -201,10 +219,12 @@ async function run(w, h, full) {
   ok(rb.show === false && rb.why === 'off' && rb.offWhy === 'off', '「誰可以主動找你」不讓沈不語主動 → 不顯示', rb);
   ok(rc.show === false && rc.why === 'rel', '拉黑周未眠 → 不顯示', rc);
   ok(rd.show === false && rd.why === 'short', '許星河 1 小時前才傳過訊息（不到 3 小時）→ 不顯示', rd);
-  await p.evaluate(() => YWVecMemApp.db.setSetting('yw:initMode', 'none'));
+  await setMode('none');
   const rp = await awayOf(p, A.id);
   ok(rp.show === false && rp.why === 'off' && rp.offWhy === 'none', '總開關「全部都不要」（一鍵暫停也是這個）→ 不顯示', rp);
-  await p.evaluate(() => YWVecMemApp.db.setSetting('yw:initMode', 'all'));
+  await setMode('all');
+  // 恢復後才產生的新活動，主畫面與記憶館應可查到當下的模擬狀態。
+  await seedWalk(p, A.id, Date.now());
   await p.evaluate((id) => YWVecMemApp.db.run("UPDATE characters SET data = json_set(data, '$.autoOff', json('{\"share\":true}')) WHERE id = ?", id), A.id);
   const rs = await awayOf(p, A.id);
   ok(rs.show === false && rs.why === 'share', '角色設定關了「分享生活」→ 不顯示', rs);

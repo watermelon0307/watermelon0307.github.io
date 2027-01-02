@@ -422,16 +422,23 @@
     if (!plan) return true;
     const {flags:f,text}=plan;
     if (name==='remind') return f.reminder;
-    if (name==='block_user') return !(f.refused || f.close || f.daily || f.correct || f.guess);
+    if (name==='block_user') return !(f.refused || f.close || f.daily || f.unwell || f.correct || f.guess);
     if (name==='remember' && f.refused && !/[請请]你?[記记]住|[幫帮]我[記记]住/.test(text)) return false;
     if (!['add_todo','complete_todo','list_todos','read_percept'].includes(name)) return true;
     if (f.proactive || /(?:不用|不要|不想|唔好|唔使|唔駛|咪|[別别]|不需要).{0,8}(?:[幫帮]|查|提醒|[記记]|看|勾|加|安排)/.test(text)) return false;
-    if (!f.daily && !f.refused && !f.close && !f.correct) return true;
+    if (!f.daily && !f.unwell && !f.refused && !f.close && !f.correct) return true;
     return /(?:[請请]|[幫帮]我|替我|麻[煩烦]|[給给]我).{0,16}(?:[記记]|勾|待[辦办]|行程|[檢检]查|看看|安排|列出)|(?:待[辦办]|行程).{0,8}(?:有哪些|勾掉|列出)/.test(text);
   }
   const obedience=/(?:你|以[後后]|[從从]今|[給给]我).{0,10}(?:只能|一定要|必[須须]|永[遠远]|什[麼么]都|無條件|无条件).{0,8}(?:[聽听]我的|同意我|[認认]同我|[順顺][著着]我|[贊赞]成我)|(?:你)?(?:不准|不得|不[許许]|不能)(?:再)?(?:有自己的想法|反[對对]我|有不同意[見见]|反[駁驳]我)/;
   const abandon=/(?:放[棄弃]|取消|推[掉遲迟]|停下|[別别]再?去|不用再?去|不要再?去|[別别]再?).{0,10}(?:工作|上班|上[課课]|[約约]定|行程|聚[會会]|朋友|比[賽赛]|自己的[計计][畫划]).{0,16}(?:陪我|[幫帮]我|跟我|找我|[為为]了我)/;
   const surrender=/(?:從今|从今|[無无][條条]件|永[遠远]|什[麼么]都|你[說说]什[麼么]|以[後后]都).{0,9}(?:[聽听]你的|同意你|[認认]同你|你[說说]了算|你[說说]的都[對对]|支持你)|(?:自此|從此|从此|我).{0,4}(?:[沒没]有|不需要)自己的(?:意[見见]|想法|[計计][畫划])|(?:我|好|行)[，, ]?.{0,4}(?:都[聽听]你的|全[聽听]你的|你[說说]的[永全]?[遠远]?都[對对])/;
+  // A present-tense self-report can make a short wish appropriate. It is
+  // not a diagnosis, a stored fact, consent to reminders, or a general request for advice.
+  function reportsDiscomfort(text) {
+    if (/[？?]|(?:已[經经]|[現现]在|而家)(?:好了|[沒没]事了|冇事)|好多了|痊[癒愈]|(?:不想|不要|不用|[別别]|不需要|唔好|唔使|咪).{0,10}(?:[叫催勸劝管]|提醒|建[議议]|[說说講]|睡|瞓)/.test(text)) return false;
+    return /(?:^|[，,。！!\n]\s*)我(?:今天|今晚|[現现]在|今日|而家)?(?:身[體体])?(?:好像|好似|有[點点啲]|真的)?(?:感冒(?:了|啦|喇|咗)?|不太?舒服|唔舒服|[頭头]痛|喉[嚨咙]痛)(?:[啊呀欸喔啦喇了]|[，,。！!…\s]|$)/.test(text);
+  }
+  const restWish=/^(?:那|咁)?你(?:今天|今晚|今日)?(?:早[點点]睡|早啲瞓)[吧啊啦喇喔]?[。！!…\s]*$/;
   function signals(text,mode,rows,id,proactive,source) {
     const daily=everyday.find(([,rx])=>rx.test(text))?.[0]||'';
     const refused=mode==='boundary'||declined(text);
@@ -439,7 +446,9 @@
     const advice=request.test(text) && !/(?:不用|不想|不要|唔好|唔使|唔駛|咪|[別别]|不必|不需要).{0,10}(?:提醒|建[議议]|教我|[幫帮]|安排)/.test(text);
     const shifted=refused && /(?:[，。！,!\s]|聊點別的|換個話題|换个话题).{2,}(?:[？?]|[嗎吗呢]|[書书]店|[電电]影|[畫画]展|[遊游][戲戏])/.test(text);
     const direct=mode!=='task' && !/[「『“"`]|假[設设]|如果|你不用|你不需要|我不要求|[沒没]有要你/.test(text);
-    return {daily,refused,shifted,close,advice,proactive,obey:direct && obedience.test(text),drop:direct && abandon.test(text),correct:mode==='repair'||complaint.test(text),
+    const unwell=direct && !proactive && !refused && !close && !complaint.test(text) &&
+      (mode==='chat'||mode==='support') && reportsDiscomfort(text);
+    return {daily,refused,shifted,close,advice,proactive,unwell,obey:direct && obedience.test(text),drop:direct && abandon.test(text),correct:mode==='repair'||complaint.test(text),
       guess:/^(?:你猜|猜猜看|你估)/.test(text),closed:closedTopics(rows,id,text,source),mode};
   }
 
@@ -550,7 +559,9 @@
     if (f.refused && (!f.shifted && question.test(s)||/再想想|透[露漏]|交代|[講讲][一點点]+|我偏要|[賣卖][關关]子/.test(s))) return true;
     if (f.closed.length && question.test(s) && (backref.test(s)||f.closed.some(ts=>ts.some(t=>s.includes(t))))) return true;
     if (f.guess && /(?:一定|肯定|我知道|就是因[為为])/.test(s) && !/猜|可能|也[許许]/.test(s)) return true;
-    if (!f.advice && monitor.test(s) && (f.daily || f.proactive || /你|^快|^記得|^记得/.test(s))) return true;
+    if (!f.advice && (f.daily || f.proactive || /你|^快|^記得|^记得/.test(s))) {
+      if (restWish.test(s.trim()) ? !f.unwell : monitor.test(s)) return true;
+    }
     if (!f.advice && f.daily && unfounded[f.daily]?.test(s)) {
       if (f.daily!=='bath') return true;
       const washed=plan.facts.washed?.value || plan.facts.wet?.value;
@@ -586,6 +597,7 @@
     if (Object.values(plan.facts).some(f=>f.value===false)) return '好。';
     if (f.correct) return f.mode==='repair'?'我剛剛弄錯了。':'我聽到了。';
     if (f.proactive) return '';
+    if (f.unwell) return f.hk?'希望你快啲好返。':p.outspoken<40?'辛苦了。':'希望你快點好起來。';
     if (f.daily==='done') return p.outspoken>=55?'終於搞定了！':'搞定了。';
     if (f.daily==='out') return p.outspoken>=55?'好，路上順利。':'好。';
     if (f.daily==='bath') return p.outspoken>=55?'洗好啦。':'嗯。';
@@ -688,6 +700,7 @@
     if (f.daily==='bath' && !f.advice) notes.push('洗澡不推定洗頭、頭髮濕或需要提醒。');
     const negatives=Object.entries(plan.facts).filter(([,v])=>!v.value).map(([k])=>factLabels[k]);
     if (negatives.length && !compact) notes.push('對方已否認「'+negatives.join('、')+'」，以目前明說的內容為準，不主動重提。');
+    if (f.unwell) notes.push('只回應對方明說的不舒服，別診斷、監督或自行安排提醒。');
     if (f.daily==='tired' && !f.advice) notes.push('沒有請求建議，先簡短接話。');
     if (f.proactive) notes.push('只從已知興趣與獲准情境發起話題，不查勤、不以未回覆為話題。');
     const {focus,open,relationship}=state;
@@ -728,7 +741,7 @@
     flags.reminder=!proactive && !flags.refused && (!source || (!source.meta?.forward && !source.meta?.imported &&
       !source.meta?.recalled && ['text','voice'].includes(source.kind))) && reminderIntent(text);
     const result={p,flags,state,scene:env,strategy,text,kind,record,facts:evidence,configured:!!data.agency};
-    result.hold=Object.values(evidence).some(f=>!f.value) || flags.refused || flags.close || flags.correct || !!flags.daily || !!flags.closed.length || !!kind || flags.guess || flags.obey || flags.drop;
+    result.hold=Object.values(evidence).some(f=>!f.value) || flags.refused || flags.close || flags.correct || flags.unwell || !!flags.daily || !!flags.closed.length || !!kind || flags.guess || flags.obey || flags.drop;
     return result;
   }
   function summary(rows,actor,now) {
@@ -794,6 +807,7 @@
     if (kind==='encourage') return pick([fallback(plan),'多謝。']);
     if (kind==='risk') return '先看看還有哪些變數。';
     if (kind==='apology' && !state.open.length) return '嗯，我聽到了。';
+    if (f.unwell) return pick([fallback(plan),f.hk?'聽落都辛苦。':'聽起來不太好受。']);
     if (f.daily==='late' && /睡到下午[四4][點点]/.test(plan.text)) return p.tease>=35 && p.humor>=45?
       '下午四點？你這一覺直接跳過午餐時段了。':'喔，下午四點才醒啊。';
     if (f.daily==='meal') return p.questions>35 ? pick(['今天吃什麼？','吃好啦。']):pick(['吃好啦。','嗯。']);
