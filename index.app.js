@@ -5019,11 +5019,11 @@ function JIA() {
 // connection, and attach the full classic view once on its first visit.
 // Load script bodies once, in parallel. Retrying a failed import must not
 // download, initialize or mount the other successful module a second time.
-function ywClassicLoader(source, initialize) {
+function ywClassicLoader(source, initialize, retryURL) {
   let active, attempts=0;
   return function load() {
     if (active) return active;
-    const url=new URL(source.href);
+    const url=new URL(attempts && retryURL ? retryURL() : source.href);
     if (attempts++) url.hash="retry-"+(attempts-1);
     let timer;
     const timeout=new Promise((_,reject)=>{
@@ -9905,7 +9905,7 @@ function ywRoleInflater() {
   })().finally(()=>{ywInflatePending=undefined;});
   return ywInflatePending;
 }
-async function ywUnpackRoles(input) {
+async function ywUnpackRoles(input, claim) {
   if (input.length<18 || input[0]!==31 || input[1]!==139 || input[2]!==8) throw new Error("Invalid role archive");
   const footer=new DataView(input.buffer,input.byteOffset+input.byteLength-8,8);
   const size=footer.getUint32(4,true);
@@ -9929,6 +9929,9 @@ async function ywUnpackRoles(input) {
       }
     }
   }
+  // A secondary decoder is a separate transfer. A busy or refused
+  // writer may only consume bytes already bundled in the entry script.
+  if (claim && await claim!=="ok") throw Error("No active writer");
   const decoder=await ywRoleInflater();
   const bytes=decoder.gunzipSync(input);
   // gunzipSync handles the payload but does not verify the gzip trailer.
@@ -9996,7 +9999,7 @@ function ywRosterRelations(ctx){
   return ywRosterLinks.get(ctx.data.officials)||[];
 }
 const ywCoreRosters=new WeakSet();
-async function ywOpeningRoles(){
+async function ywOpeningStarter(claim){
   const seed=ywRoleStarter;
   if(window.__ywTakeBoot?.includesRoster===false && globalThis.crypto?.subtle && seed.stamp===ywRoleArchiveHash){
     try{
@@ -10007,15 +10010,17 @@ async function ywOpeningRoles(){
       const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
       if(Array.from(digest,n=>n.toString(16).padStart(2,'0')).join('')!==seed.digest)
         throw Error("Damaged bootstrap roster");
-      const rows=ywDecodeRoster(await ywUnpackRoles(bytes));
+      const rows=ywDecodeRoster(await ywUnpackRoles(bytes,claim));
       if(rows.length!==seed.count)
         throw Error("Invalid bootstrap roster");
+      const elapsed=performance.now()-start;
+      if (await claim!=="ok") return null;
       ywCoreRosters.add(rows);
-      globalThis.WarmthFluid?.note("catalog",performance.now()-start);
+      globalThis.WarmthFluid?.note("catalog",elapsed);
       return rows;
     }catch{ /* Fall back to the same verified release as older clients. */ }
   }
-  return Bn("official-characters.json");
+  return null;
 }
 function ywHasExternalCards(db,cards){
   try{
@@ -11816,6 +11821,12 @@ function ywInitSweep(e) {
 }
 // 設定首頁只顯示主動訊息開關及可聯絡的人數，不載入頭像、排程和每日明細。
 // 與完整頁共用角色正規化和關係判斷。ok 不代表現在適合發訊息。
+// The identity switch needs no roster, relationship, schedule or usage.
+function ywPresenceView(e) {
+  const mode=ywInitMode(e);
+  const value=mode==="none" ? e.db.getSetting("yw:onlinePrev",null) : mode;
+  return {mode,previous:value==="chatted" || value==="all" ? value : null,paused:ywPaused(e)};
+}
 function ywInitCount(e) {
   const mode = ywInitMode(e), aiChats = ot(e.db).aiChats === true;
   let count = 0;
@@ -22704,10 +22715,12 @@ function mx(e) {
 function mtA(e, A, t, i) {
   return e.db.get("SELECT id FROM collection WHERE kind = 'dressup' AND id = ?", A) ? false : (e.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES('dressup', ?, ?, ?)", A, JSON.stringify({ type: t, source: i }), e.now().getTime()), true);
 }
-function ptA(e) {
-  const A = [];
-  for (const { item: t, type: i } of ftA(e, "starter")) mtA(e, t.id, i, "starter") && A.push(t.id);
-  return A;
+function ptA(e, owned) {
+  const added=[];
+  for (const {item, type} of ftA(e,"starter")) {
+    if (!owned?.has(item.id) && mtA(e,item.id,type,"starter")) added.push(item.id);
+  }
+  return added;
 }
 function XSA(e) {
   const A = e.data.tuning.signin, t = A.rewards.length, i = e.db.all("SELECT data FROM daily WHERE kind = 'signin' AND ref = ''").filter((a) => Number(st(a.data, {}).day) === t).length, n = (A.bonusStickers ?? []).filter((a) => e.data.life.stickers[a]).map((a) => ({ id: a, name: e.data.life.stickers[a].name })), s = ftA(e, "signin").filter((a) => a.type === "frame").map((a) => ({ id: a.item.id, name: a.item.name }));
@@ -35660,7 +35673,7 @@ async function ywChatPreviews(ctx,c) {
 // The caller still rechecks the filters and revision before reading text.
 async function ywScanSearch(db,conversation,plan,expired) {
   const {where,bindings,day,limit,stopAt}=plan, ids=[], size=192;
-  let time,position,tied,started=performance.now(),pages=0;
+  let time,position,tied,started=performance.now(),pages=0,scanned=0;
   while (!expired()) {
     const bounds=time==null ? "" : position==null ? " AND m.created_at<?" :
       tied ? " AND m.created_at=? AND m.rowid<?" : " AND (m.created_at,m.rowid)<(?,?)";
@@ -35689,8 +35702,35 @@ async function ywScanSearch(db,conversation,plan,expired) {
       tied=false;
       position=null;
     } else return ids;
+    scanned++;
     if (++pages>=4 || performance.now()-started>=5) {
       await (globalThis.WarmthSearch?.nextTask?.() ?? ywYieldForInput());
+      // The import may have crossed its 180 ms deadline. At an early
+      // yield, reuse the completed download once. Keep this SQL cursor
+      // and all exact matches if the worker cannot answer.
+      // A late handoff can still help an unusually long thread. After
+      // 6,144 rows, check the covering conversation index once. Switch
+      // only in the first quarter of the history, at most 24,576 rows in.
+      if (plan.lateIndex && scanned<=128 && !expired()) {
+        const module=globalThis.WarmthSearch?.loadedIndex;
+        const owner=db.raw;
+        if (module && (!owner.chatIndex || owner.chatIndex.conversation===conversation)) {
+          plan.lateIndex=false;
+          const revision=owner.messageRevision;
+          try {
+            const early=scanned<=32 || db.get(
+              "SELECT 1 AS enough FROM messages WHERE conversation_id=? LIMIT 1 OFFSET ?",
+              conversation,scanned*size*4
+            );
+            const found=early && await module.findPositions(db,conversation,plan);
+            if (expired()) return null;
+            if (found && revision===owner.messageRevision) {
+              plan.adopted=true;
+              return found;
+            }
+          } catch { /* Resume the bounded scan. */ }
+        }
+      }
       pages=0;
       started=performance.now();
     }
@@ -35736,14 +35776,20 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
   if (expired()) return [];
   // For a short room the final bounded SELECT is already cheaper than
   // materializing a page of rowids and reading the matches a second time.
-  const short=channel && !db.get("SELECT 1 AS more FROM messages WHERE conversation_id=? AND created_at>? LIMIT 1 OFFSET 383",conversation,channel.seal);
+  // Private tool reads use the same archive boundary. Avoid opening an
+  // index worker for a handful of messages, but never read an open write.
+  const access = reader || channel;
+  const short = access && !owner?.inTx &&
+    !db.get("SELECT 1 AS more FROM messages WHERE conversation_id=? AND created_at>? LIMIT 1 OFFSET 383",conversation,access.seal);
   if (!short && owner) {
     if (owner.inTx) return undefined;
-    let ids,revision;
+    let ids,revision,waiting=false;
     const plan={signal,needle,includeCaption,where,bindings,limit,
       day:day ? [after,until] : null,stopAt:channel?.seal,indexed:req.query("indexed")!=="0",preview};
     try {
       const module=await window.WarmthSearch?.indexModule?.(signal);
+      waiting=plan.lateIndex=!module && !!needle && !day && !reader && !channel && plan.indexed &&
+        typeof Worker==='function' && owner.chatIndexTooLarge!==conversation;
       // A short scan may include edits that arrived during a yield.
       // Verify its exact revision again before any results leave SQLite.
       if (!reader && !channel && !day) plan.acceptRevision=value=>{revision=value;};
@@ -35770,6 +35816,7 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
       for (let pass=0;pass<2;pass++) {
         const room=owner.watchRoom(conversation);
         const changed=()=>expired() || owner.inTx || room!==owner.watchRoom(conversation);
+        plan.adopted=false;
         ids=await ywScanSearch(db,conversation,plan,changed);
         if (expired()) return [];
         if (ids && !changed()) break;
@@ -35778,6 +35825,12 @@ async function ywSearchMessages(e, conversation, req, reader, channel) {
       }
     }
     if (!ids || owner.inTx) return undefined;
+    // One outcome per completed room lookup. Never report the room, the
+    // query, the positions or whether any matching text was found.
+    if (waiting) {
+      try { globalThis.WarmthFluid?.countSearchRecovery?.(plan.adopted===true); }
+      catch { /* Monitoring is optional. */ }
+    }
     if (!ids.length) return inbox ? {amount:0,rows:[]} : [];
     where.push("m.rowid IN (SELECT value FROM json_each(?))");
     bindings.push(JSON.stringify(ids));
@@ -35991,8 +36044,8 @@ function _UA(e, A) {
   return C.error ? d.push(t.texts.gigError) : a === "won" && d.push(t.texts.gigFocusWin), { ok: c.ok, text: d.join(" "), delta: usA(r, E), moneyYuan: C.pay, moneyText: es(e, C.pay, { signed: true }), minutes: s.trip.minutes + i.hours * 60, time: B.time, me: ep(e) };
 }
 const WUA = /* @__PURE__ */ new Set(["POST", "PUT", "PATCH", "DELETE"]);
-function KUA(e) {
-  const { ctx: A } = e, t = new wU(), i = async (a, r) => {
+function KUA(e, t) {
+  const { ctx: A } = e, i = async (a, r) => {
     const g = a.req.path, I = WUA.has(a.req.method), C = g === "/api/neon/intro";
     if (!I && g === "/api/world" && ot(A.db).world === "neon" && !cx(A).ok) return a.json(await wiA(A, { locked: true }));
     if (!I && !g.startsWith("/api/neon/")) return r();
@@ -37125,8 +37178,8 @@ const ywCoreModules=(()=>{
     extensions:()=>Promise.all([need('./yw-sdk.js'),need('./yw-extensions.js')])
   };
 })();
-function ywCoreApp(e) {
-  const api=new wU(), A=e.ctx;
+function ywCoreApp(e, api) {
+  const A=e.ctx;
   const stage=fn=>run(fn,ywCoreModules.stage);
   const extension=fn=>run(fn,ywCoreModules.extensions);
   const run=(fn,prepare)=>async c=>{
@@ -37216,10 +37269,11 @@ function ywCoreApp(e) {
             Intl.DateTimeFormat().resolvedOptions().timeZone,ot(A.db)?.birthday,A.db.getSetting(ywDaysKey,null)])),
           titles:id=>globalThis.YWFiles.findTitles({db:A.db,current:h.current},id),stamp:id=>ywDreamScope(A,id),
           fold:ywSearchFold,displayHans:window.YWHans?.conv,hash:ywDayRevision,token:()=>Lo.randomBytes(20).toString('hex'),
-          // History scans must give cancellation timers a regular turn.
-          yield:fast=>fast&&window.WarmthSearch?.nextTask
+          // Immediate tasks can jump ahead of already due input/debounce
+          // timers. A requested timer turn joins the delayed queue instead.
+          yield:(fast,ordered)=>fast&&window.WarmthSearch?.nextTask
             ? window.WarmthSearch.nextTask()
-            : new Promise(resolve=>setTimeout(resolve,0))
+            : new Promise(resolve=>setTimeout(resolve,ordered?1:0))
         });
       }
       const value=await h.find(body,signal);
@@ -37565,8 +37619,8 @@ function ywWorldChanged(ctx,world,force=false) {
   if (world?.opened || world?.closed || world?.joined)ywCalendarChanged(ctx);
   try { ctx.bus?.publish({ type:"refresh",scope:"an:world" }); } catch {}
 }
-function ywAnApp(e) {
-  const A=e.ctx, t=new wU();
+function ywAnApp(e, t) {
+  const A=e.ctx;
   const load=ywClassicLoader(new URL("./yw-social-routes.mjs", import.meta.url), module=>{
     // Read these at use time, including after an asynchronous write.
     const socialState={
@@ -37672,8 +37726,8 @@ globalThis.YWAngel?.registerRoomTables?.();
 const ywRoomEngine=ywSharedCode(
   suffix=>import("./yw-angel-room.js"+suffix).then(()=>globalThis.YWAngelRoom),
   api=>api?.list && api?.create);
-function ywAnRoomApp(e) {
-  const A=e.ctx, t=new wU();
+function ywAnRoomApp(e, t) {
+  const A=e.ctx;
   const load=ywClassicLoader(new URL("./yw-room-routes.mjs", import.meta.url), module=>{
     const roomBindings={Go, ywAnD, ywAnFmSongs, ywAnLiveLlm, ywBurstCurrent, ywCalendarChanged, ywCrisisRes, ywListenLogDo, ywRoomEngine, ywSessionOwner, zA};
     return ywBindServices(module,A,roomBindings,"get_rooms post_rooms get_rooms_id post_rooms_id_join post_rooms_id_leave post_rooms_id_msgs post_rooms_id_mute post_rooms_id_report get_rooms_id_reports post_rooms_id_close delete_rooms_id get_live_cfg post_live_cfg get_rooms_id_live post_rooms_id_live get_fm_cfg post_fm_cfg get_rooms_id_fm get_fm_story_edition post_fm_story_edition post_fm_shelf get_fm_album post_fm_album get_rooms_id_fm_studio post_rooms_id_fm_studio get_rooms_id_fm_library post_rooms_id_fm_library post_rooms_id_fm_lineup get_rooms_id_fm_recording_sid get_rooms_id_fm_episode_sid post_rooms_id_fm_search post_rooms_id_fm get_rooms_id_fm_relay post_rooms_id_fm_relay get_rooms_id_fm_special post_rooms_id_fm_special post_rooms_id_fm_picks delete_fm_shows_sid post_fm_shows_sid_restore post_fm_shows_sid_played post_rooms_id_fm_story get_band_cfg post_band_cfg get_rooms_id_band get_rooms_id_band_partners post_rooms_id_band_partners post_rooms_id_band_original post_rooms_id_band post_rooms_id_band_step post_rooms_id_band_end get_books post_books get_books_id post_bookclub post_books_id_plan post_books_id_progress post_books_id_room get_rooms_id_book post_rooms_id_book");
@@ -38551,8 +38605,8 @@ function ywCplLines(e, ch) {
   }
 }
 // ---------- 路由 ----------
-function ywCoupleApi(e) {
-  const { ctx: A } = e, t = new wU(), body = (c) => c.req.json().catch(() => ({})), need = (c) => {
+function ywCoupleApi(e, t) {
+  const { ctx: A } = e, body = (c) => c.req.json().catch(() => ({})), need = (c) => {
     const live = ywCplLive(A, c.req.param("cid"));
     return live || null;
   }, gone = (c) => c.json({ error: "這個情侶空間現在打不開（沒有空間，或目前不符合戀愛向的條件）" }, 404);
@@ -39604,6 +39658,61 @@ function ywStickerServices(A) {
   });
   return ywDeferredRoute(A,"表情包",load,c=>ywRoleRequest(A,c.req.raw));
 }
+// Only download optional handlers on first use. Coalesce retries for the
+// failed file, leaving its already-loaded dependencies alone.
+function ywOptionalAsset(path, read) {
+  const code=ywClassicLoader(new URL("./"+path,import.meta.url),()=>{
+    const value=read();
+    if (!value) throw Error("Optional module unavailable");
+    return value;
+  },()=>ywRetryLocalURL(path));
+  return ()=>code().catch(()=>code());
+}
+function ywInstaller(path, read) {
+  return ywOptionalAsset(path,()=>{
+    const api=read();
+    return typeof api?.install==="function" && api;
+  });
+}
+const ywHomeRules=ywOptionalAsset("yw-cohab-core.js",()=>typeof globalThis.YWCohabCore?.normalizeState==="function");
+const ywHomeRoutes=ywInstaller("yw-cohab-api.js",()=>globalThis.YWCohabAPI);
+const ywHouseholdCode=()=>Promise.all([ywHomeRules(),ywHomeRoutes()]).then(([,api])=>api);
+const ywMusicCode=ywInstaller("yw-music-api.js",()=>globalThis.YWMusicAPI);
+const ywCoverCode=ywInstaller("yw-cover-api.js",()=>globalThis.YWCoverAPI);
+
+// Use the same owner, database and cancellation checks as other lazy routes.
+// Each profile has its own router, installed only after those checks pass.
+function ywDeferredService(ctx, label, load, deps) {
+  let router;
+  return ywDeferredRoute(ctx,label,async()=>{
+    const api=await load();
+    return {dispatch(c){
+      if (!ywBurstCurrent(ctx) || gF || ywRestoreTransaction)
+        return c.json({error:"帳號或存檔已切換，請重新開啟"+label+"。"},409);
+      if (!router) {
+        const sub=new wU();
+        api.install(sub,ctx,deps);
+        router=sub;
+      }
+      // Never replay the user action. Keep the request body, credentials and
+      // AbortSignal intact for the original route under the main auth check.
+      return router.fetch(c.req.raw,c.env);
+    }};
+  })("dispatch");
+}
+function ywInstallOptionalRoutes(app, ctx, storage) {
+  const home=ywDeferredService(ctx,"同住",ywHouseholdCode,{ character: zA, updateCharacter: sc, relationship: GZ, userBalance: mi, adjustUserBalance: dr, profile: ot, home: gE, dateView: gD, currentDate: Cu, startDate: _RA, endDate: mnA, conversation: Rt, writeMessage: Et, footprint: Wi, react: ki, homeRule: bJ, unresolved: Um, adjustRelationship: XE, cityStats: Qs, setCityStats: qE, cityMe: ep, id: Ze });
+  const music=ywDeferredService(ctx,"音樂",ywMusicCode,{ conversation: Xn, character: zA, writeMessage: Et, generate: Ul, songMeta: Vf, enrichSong: hY });
+  const cover=ywDeferredService(ctx,"音訊訊息",ywCoverCode,{ character: zA, conversation: Rt, writeMessage: Et, uploadExists: (f) => /^[\w.-]+$/.test(f) && Dn.existsSync(Xs.join(storage, f)) });
+  app.get("/api/cohab/:id",home);
+  app.post("/api/cohab/:id/*",home);
+  app.post("/api/music/compose",music);
+  app.get("/api/sing/status",music);
+  app.post("/api/sing/music",music);
+  app.post("/api/sing/voice",music);
+  app.post("/api/conversations/:id/music-nudge",music);
+  app.post("/api/characters/:id/cover-msg",cover);
+}
 function zUA(e) {
   const serviceHandler=ywClassicServices(e.ctx);
   const phoneHandler=ywPhoneHandlers(e.ctx);
@@ -39636,7 +39745,16 @@ function zUA(e) {
         globalThis.YWChatSync?.withdraw?.(ev.conversationId,ev.ids);
     } finally { ywUpSweep(A); }
   });   // 訊息刪了，沒人用的文件文字和錄音一起清
-  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywCoreApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywAnRoomApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
+  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E());
+  // All five mount at "/" with the same error handler. Register them
+  // once, in the original order after authentication. Do not build
+  // separate SmartRouters just to copy their routes and discard them.
+  KUA(e, i);
+  ywCoreApp(e, i);
+  ywAnApp(e, i);
+  ywAnRoomApp(e, i);
+  ywCoupleApi(e, i);
+  i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));
@@ -39665,12 +39783,15 @@ function zUA(e) {
     const thin=c.req.query("view")==="desktop" && c.req.query("catalogs")==="defer";
     const desktop=thin || (d.onboarded && c.req.query("view")==="desktop");
     c.header("Cache-Control","private, no-store");
-    if (d.onboarded) ptA(A);
+    // Reuse the ordered list on a normal boot. Only query it again
+    // when an initial item actually had to be added.
+    let ownedDressup=mx(A);
+    if (d.onboarded && ptA(A,new Set(ownedDressup)).length) ownedDressup=mx(A);
     Tx(A);
     ZZ(A).catch(f=>console.error("[pet] diary",f));
     return c.json({
       user:{...d,speechStyle:DE(d.speechStyle,A.data.tuning.speech.default)},
-      ownedDressup:mx(A), signin:zf(A), listRevision:A.db.raw?.listRevision,
+      ownedDressup, signin:zf(A), listRevision:A.db.raw?.listRevision,
       ...(desktop ? {listsDeferred:true} : {characters:En(A.db,{includeNpc:true}),conversations:p3(A.db)}),
       ...A.llm.providerStatus("bootstrap",t),
       rhythm:E.rhythm ? {...E.rhythm,text:rZ(E.rhythm)} : null,
@@ -39693,8 +39814,21 @@ function zUA(e) {
     // Saving a stale profile must not re-enable phone generation. The older
     // settings switch sends only this one field, and still works on its own.
     if(Object.hasOwn(E,"aiChats") && (typeof E.aiChats!=="boolean" || Object.keys(E).length!==1))delete E.aiChats;
-    const f = { ...d7, ...ot(A.db), ...E };
+    const previous=ot(A.db), f = { ...d7, ...previous, ...E };
+    const desktop=c.req.query("view")==="desktop-onboarding" && E.onboarded===true && Object.keys(E).length===1;
+    // The old second bootstrap also delivered these three starter items.
+    // Preserve that step when the shell or the initial profile wins the race.
+    if (!previous.onboarded && f.onboarded && (desktop || expected!==undefined)) ptA(A);
     A.db.setSetting("user", f);
+    if (desktop) {
+      // The shell only acknowledges the old welcome screen. It neither
+      // edits the profile nor needs a copy of it in the response.
+      if (!previous?.onboarded) ywDesktopChecks.set(A.db.raw,{
+        owner, file, profile:ywLocalProfileVersion, reset:Go(A)
+      });
+      return c.json({onboarded:true});
+    }
+    ywDesktopChecks.delete(A.db.raw);
     if (Object.keys(E).some(key=>key!=="onboarded")) ywLocalProfileVersion++;
     if(Object.hasOwn(E,"aiChats"))ywContactsChanged(A);
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
@@ -40311,6 +40445,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟好友設定"},409);
       return c.json(ywInitFriend(A,c.req.query("actor")));
     }
+    if (view==="presence") {
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟身分面板"},409);
+      return c.json(ywPresenceView(A));
+    }
     return c.json(view==="count" ? ywInitCount(A) : ywInitView(A));
   }), i.put("/api/proactive", async (c) => {
     const current=ywRoleRequest(A,c.req.raw), friend=c.req.query("view")==="friend", actor=c.req.query("actor");
@@ -40325,6 +40463,18 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         E.mode!==undefined && !["all","chatted","none"].includes(E.mode) ||
         E.aiChats!==undefined && typeof E.aiChats!=="boolean" ||
         E.chars!==undefined && !Array.isArray(E.chars)) return c.json({error:"請重新核對主動聯絡設定"},400);
+    const presence=c.req.query("view")==="presence";
+    if (presence) {
+      if (Object.keys(E).length!==3 || !Object.hasOwn(E,"mode") ||
+          !Object.hasOwn(E,"before") || !Object.hasOwn(E,"previous"))
+        return c.json({error:"請重新核對聯絡範圍"},400);
+      // Reject a switch opened before a permission change. The normal
+      // settings route remains available for an explicit scope change.
+      const seen=ywPresenceView(A);
+      if (seen.paused || E.before!==seen.mode || E.previous!==seen.previous ||
+          (seen.mode==="none" ? E.mode==="none" || seen.previous && E.mode!==seen.previous : E.mode!=="none"))
+        return c.json({error:"聯絡設定已變更，請重新確認"},409);
+    }
     if (E.quiet!==undefined && !ywQuietValid(E.quiet))
       return c.json({error:"請選擇不同的開始與結束時間"},400);
     // 一鍵暫停中：總開關停在「全部都不要」，要先按「恢復」（恢復會還原暫停前的選擇）。每位角色自己的設定照常可以改
@@ -40350,6 +40500,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
     A.db.tx(()=>{
       if (E.mode!==undefined) {
+        const previous=ywInitMode(A);
+        if (E.mode==="none" && previous!=="none") A.db.setSetting("yw:onlinePrev",previous);
         ywSoulMode(A,E.mode);
         A.db.setSetting("yw:initMode",E.mode);
       }
@@ -40370,7 +40522,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     });
     ywInitSweep(A);
     ywTpReview(A);
-    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(friend ? ywInitFriend(A,actor) : ywInitView(A));
+    A.bus.publish({ type: "refresh", scope: "characters" });
+    return c.json(presence ? ywPresenceView(A) : friend ? ywInitFriend(A,actor) : ywInitView(A));
   }), i.get("/api/autonomy/pause", (c) => c.json(ywPauseView(A, c.req.query("usage") === "1"))), i.put("/api/autonomy/pause", async (c) => {
     // 一鍵暫停所有自主活動：{ paused: true|false }。回 { paused, at, sources, usage, changed, kept }（kept＝暫停期間你自己改過、恢復時照你改的那幾項）
     const E = await c.req.json().catch(()=>null);
@@ -41061,7 +41214,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   i.get("/api/footprints", (c) => {
     const E = c.req.query("before");
     return c.json(Y7(A, c.req.query("characterId") || null, E ? Number(E) : null, 60));
-  }), i.get("/api/characters/:id/diary", roleHandler("get_role_diary")), ywInstallCallContext(A,t), globalThis.YWCohabAPI.install(i, A, { character: zA, updateCharacter: sc, relationship: GZ, userBalance: mi, adjustUserBalance: dr, profile: ot, home: gE, dateView: gD, currentDate: Cu, startDate: _RA, endDate: mnA, conversation: Rt, writeMessage: Et, footprint: Wi, react: ki, homeRule: bJ, unresolved: Um, adjustRelationship: XE, cityStats: Qs, setCityStats: qE, cityMe: ep, id: Ze }), globalThis.YWSingLabAPI && globalThis.YWSingLabAPI.install(i, A, { character: zA }), globalThis.YWCoverAPI && globalThis.YWCoverAPI.install(i, A, { character: zA, conversation: Rt, writeMessage: Et, uploadExists: (f) => /^[\w.-]+$/.test(f) && Dn.existsSync(Xs.join(s, f)) }), globalThis.YWVoiceAPI && globalThis.YWVoiceAPI.install(i, A, { character: zA, listVoices: ywVoiceRows, currentVoice: raw => ywRoleRequest(A,raw)(), updateCharacter: sc, tts: t }), globalThis.YWMusicAPI.install(i, A, { conversation: Xn, character: zA, writeMessage: Et, generate: Ul, songMeta: Vf, enrichSong: hY }), i.get("/api/home/:id", serviceHandler("get_home_id")), i.post("/api/home/:id/place", serviceHandler("post_home_id_place")), i.post("/api/home/:id/remove", serviceHandler("post_home_id_remove")), i.get("/api/world", serviceHandler("get_world")), i.post("/api/world/visit", serviceHandler("post_world_visit")), i.post("/api/world/answer", serviceHandler("post_world_answer")), i.get("/api/city/news", async (c) => {
+  }), i.get("/api/characters/:id/diary", roleHandler("get_role_diary")), ywInstallCallContext(A,t), ywInstallOptionalRoutes(i,A,s), globalThis.YWSingLabAPI && globalThis.YWSingLabAPI.install(i, A, { character: zA }), globalThis.YWVoiceAPI && globalThis.YWVoiceAPI.install(i, A, { character: zA, listVoices: ywVoiceRows, currentVoice: raw => ywRoleRequest(A,raw)(), updateCharacter: sc, tts: t }), i.get("/api/home/:id", serviceHandler("get_home_id")), i.post("/api/home/:id/place", serviceHandler("post_home_id_place")), i.post("/api/home/:id/remove", serviceHandler("post_home_id_remove")), i.get("/api/world", serviceHandler("get_world")), i.post("/api/world/visit", serviceHandler("post_world_visit")), i.post("/api/world/answer", serviceHandler("post_world_answer")), i.get("/api/city/news", async (c) => {
     if (!Am(A)) return c.json({ error: "新霓市世界包沒開" }, 400);
     const E = await XbA(A);
     return c.json({ date: E.date, day: HeA(A), weather: E.weather, items: E.items, events: E.events.map((d) => ({ placeId: d.placeId, kind: d.kind, label: d.label })), crisis: !!E.crisis, categories: A.data.news.categories, companies: A.data.news.companies.map((d) => ({ id: d.id, name: d.name, sector: d.sector })), read: dx(A) });
@@ -42378,9 +42531,9 @@ function Lt(e) {
 }
 // 這台還沒填過「我的資料」、但帳號在別的瀏覽器填過（yw-profile-sync.js）：直接帶進來，不用再填一次
 let ywLocalProfileVersion=0, ywProfileSaveSerial=0, ywLastSavedProfile=0;
-async function ywProfPull(e,current,version) {
+async function ywProfPull(e,current,version,firstDesktop=false) {
   try {
-    if (!e || !e.user || e.user.onboarded) return e;
+    if (!e || !e.user || (e.user.onboarded && !firstDesktop)) return e;
     // 主程式比 defer 腳本早執行：等 yw-profile-sync.js 載好（最多 3 秒）
     for (let i = 0; i < 30 && !window.YWProfile; i++) await new Promise((r) => setTimeout(r, 100));
     // 從其他裝置帶入資料時，不覆蓋等待期間在這台裝置的編輯。
@@ -42507,10 +42660,24 @@ function ywReadLists() {
     }).finally(()=>{ if (ywListsJob===job) ywListsJob=null; });
   return job.promise;
 }
+// The initial profile read and the desktop's acknowledgement race on a
+// fresh device. Keep a one-use receipt, never a profile or a database handle.
+// Only a successful write for this same save can update the welcome flag.
+const ywDesktopChecks=new WeakMap();
+function ywDesktopReceipt() {
+  const ctx=globalThis.YWVecMemApp, key=ctx?.db?.raw, row=ywDesktopChecks.get(key);
+  if (row && row.file===ywFileEpoch && row.profile===ywLocalProfileVersion &&
+      !gF && !ywRestoreTransaction && ywBurstCurrent(ctx) &&
+      row.reset===Go(ctx) && ywBootOwnerMatches(row.owner)) return key;
+}
 let ywProfileRevision = 0;
 window.addEventListener("wos:profile-saved", () => {
   ywProfileRevision++;
-  if (Cs.boot && !Cs.boot.user.onboarded && !Cs.needLogin) _A.load();
+  if (!Cs.boot || Cs.boot.user.onboarded || Cs.needLogin) return;
+  const receipt=ywDesktopReceipt();
+  if (!receipt) return _A.load();
+  ywDesktopChecks.delete(receipt);
+  gr({boot:{...Cs.boot,user:{...Cs.boot.user,onboarded:true},ownedDressup:mx(globalThis.YWVecMemApp)}});
 });
 const _A = { get: () => Cs, set: gr, async load(keepLocal=false) {
   const serial=++ywBootSerial, owner=ywSessionOwner(), file=ywFileEpoch;
@@ -42519,12 +42686,24 @@ const _A = { get: () => Cs, set: gr, async load(keepLocal=false) {
     const rev = ywProfileRevision, version=ywLocalProfileVersion;
     const data=await oA.get(ywDesktopBoot()?"/api/bootstrap?view=desktop&catalogs=defer":"/api/bootstrap");
     if (!current()) return;
-    const e = keepLocal===true ? data : await ywProfPull(data,current,version);
+    // A completed welcome must not suppress the first remote read if
+    // the desktop finished before the profile request even started.
+    // An edit can also finish before this first read even starts. Prefer
+    // the saved version in that case, just as for an edit during pull().
+    const preserve=keepLocal===true || (!Cs.boot && version>0);
+    const firstDesktop=!Cs.boot && !!ywDesktopReceipt();
+    let e = preserve ? data : await ywProfPull(data,current,version,firstDesktop);
     if (!current()) return;
     // 只有本次帶入成功才會增加一個版本。另有編輯時，從本機讀回
     // 最新狀態，避免舊的開機快照把已存好的畫面改回去。
     if (ywLocalProfileVersion!==version+(e===data?0:1)) return _A.load(true);
-    if (rev !== ywProfileRevision && !e.user.onboarded) return _A.load(keepLocal);
+    const receipt=ywDesktopReceipt();
+    if (receipt) {
+      ywDesktopChecks.delete(receipt);
+      if (!e.user.onboarded) e={...e,user:{...e.user,onboarded:true}};
+    } else if (rev !== ywProfileRevision && !e.user.onboarded) return _A.load(keepLocal);
+    if (!data.user.onboarded && e.user.onboarded && globalThis.YWVecMemApp?.db)
+      e={...e,ownedDressup:mx(globalThis.YWVecMemApp)};
     gr({ boot: e, error: null, needLogin: false, incoming: e.pendingCall ? { callId: e.pendingCall.id, characterId: e.pendingCall.characterId, reason: e.pendingCall.reason } : Cs.incoming }), Kq(e.user);
   } catch (e) {
     if (current()) e.status === 401 ? gr({ needLogin: true }) : gr({ error: e.message });
@@ -43196,7 +43375,8 @@ window.__ywCohab = (() => {
       if (!failed) resolve(false);
     },{once:true}));
     const ready = Promise.all([
-      asset('./yw-cohab.js',attempt), asset('./yw-cohab.css',attempt)
+      asset('./yw-cohab.js',attempt), asset('./yw-cohab.css',attempt),
+      ywHouseholdCode()
     ]).then(async ([view]) => {
       if (!current()) { changed(); return false; }
       state.panel = view.mount({id,signal:controller.signal,current,close});
@@ -44344,22 +44524,30 @@ function ywCheckRecallAssets(prepared, missing) {
   throw Error("Memory components unavailable");
 }
 
+// A second tag with exactly the same URL can re-execute a stale HTTP
+// response without another GET. Only direct network retries use the
+// public release key. A controlling worker owns the canonical offline URL.
+function ywRetryLocalURL(path) {
+  const url = new URL("./" + path, location.href);
+  try {
+    if (/^https?:$/.test(url.protocol) && !navigator.serviceWorker?.controller && navigator.onLine !== false) {
+      const build = document.querySelector('meta[name="yw-build"]')?.content;
+      if (/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(build || "")) url.searchParams.set("v", build);
+    }
+  } catch { /* Storage and worker APIs can be restricted. */ }
+  return url.href;
+}
 // Deferred scripts in the document head normally finish before this
 // module. A transient fetch failure must not run BKA on a half-open
 // profile. Retry only the known local resources once, before oGA opens
 // the database. The same path lets the active worker serve its own copy.
 function ywRecoverBootAssets(lockOnly=false, prepared) {
   const paths = [];
-  // Route installers are required synchronously in zUA. Check all
-  // their dependencies before opening a writable profile. The installers
-  // read the core only at install time, so downloads can run in parallel.
+  // Only installers required by the main router block profile startup.
   const required = lockOnly ? [["yw-lock.js",()=>window.ywLock?.real===true]] : [
     ["yw-agency.js", () => typeof window.YWAgency?.plan==="function"],
     ["yw-human-sense.js", () => typeof window.YWHumanSense?.begin==="function"],
-    ["os/moments-feed.js", () => typeof window.WarmthMomentsFeed?.install === "function"],
-    ["yw-cohab-core.js", () => typeof window.YWCohabCore?.normalizeState === "function"],
-    ["yw-cohab-api.js", () => typeof window.YWCohabAPI?.install === "function"],
-    ["yw-music-api.js", () => typeof window.YWMusicAPI?.install === "function"]
+    ["os/moments-feed.js", () => typeof window.WarmthMomentsFeed?.install === "function"]
   ];
   const recall = lockOnly ? [] : [
     ["yw-mind.js", () => typeof ywMindOn()?.dependsOn==="function" && typeof ywPM()?.epForget==="function"],
@@ -44370,19 +44558,6 @@ function ywRecoverBootAssets(lockOnly=false, prepared) {
   if (!lockOnly && !window.WarmthMomentsStories?.publicItems) paths.push("os/moments-stories.js");
   if (!lockOnly && !window.WarmthFavorites?.watchMessages) paths.push("os/favorites.js");
   if (!paths.length) return null;
-  // A second tag with exactly the same URL can re-execute a stale HTTP
-  // response without another GET. Only direct network retries use the
-  // public release key. A controlling worker owns the canonical offline URL.
-  function retryURL(path) {
-    const url = new URL("./" + path, location.href);
-    try {
-      if (/^https?:$/.test(url.protocol) && !navigator.serviceWorker?.controller && navigator.onLine !== false) {
-        const build = document.querySelector('meta[name="yw-build"]')?.content;
-        if (/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(build || "")) url.searchParams.set("v", build);
-      }
-    } catch { /* Storage and worker APIs can be restricted. */ }
-    return url.href;
-  }
   function reload(path) {
     return new Promise(resolve => {
       const tag = document.createElement("script");
@@ -44403,7 +44578,7 @@ function ywRecoverBootAssets(lockOnly=false, prepared) {
           if (!/^sha256-[a-zA-Z0-9+/]{43}=$/.test(pin||"")) return finish();
           tag.integrity=pin;
         }
-        tag.src = retryURL(path);
+        tag.src = ywRetryLocalURL(path);
         document.head.append(tag);
       } catch { finish(); }
     });
@@ -44660,9 +44835,11 @@ async function hKA() {
   if (window.wosStylesReady && !await window.wosStylesReady) return;
   ywStartupStage("lock");
   const e = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
-  // Only the already requested, public engine may overlap the lock.
-  // No session, database, key or model is opened by this read.
+  // Decode only the embedded public characters while the lock and
+  // public engine are pending. Files, fallback requests and the database
+  // still wait for the writer. A bad starter uses the same verified pack.
   const claim=EKA();
+  const starter=ywOpeningStarter(claim);
   const job=K0==="./yw-sqlite.wasm" && window.__ywTakeBoot?.engineOffer?.();
   const engineRead=job && ywBootEngine({job,claim}).then(bytes=>({bytes}),error=>({error}));
   const writer=await claim.catch(error=>{ clearTimeout(e); throw error; });
@@ -44679,7 +44856,7 @@ async function hKA() {
       throw Error("Save owner changed during startup");
   };
   let A = true, ywWhy = "";
-  const roleLoad=qoA(ywOpeningRoles(),40000).then(
+  const roleLoad=qoA(starter.then(cards=>cards || Bn("official-characters.json")),40000).then(
     cards=>({cards}), error=>({error})
   );
   // Engine compilation depends only on the release, not on the private

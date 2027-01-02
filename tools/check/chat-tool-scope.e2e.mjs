@@ -101,12 +101,17 @@ try {
     ok(latest.every(r=>Object.keys(r).sort().join()==='at,text,who'&&Number.isInteger(r.at)),'projection');
     ok(latest.map(r=>r.text).join('|')==='線索葉子|線索樹蔭|線索河岸|記在這裡|〔圖片〕|線索定稿','visible set '+JSON.stringify(latest));
     ok(latest[0].who==='我'&&latest[1].who==='AI','speakers');
+    const searchModule=WarmthSearch.indexModule;
+    let indexStarts=0;
+    WarmthSearch.indexModule=function(...args){indexStarts++;return searchModule.apply(this,args)};
     for(let i=0;i<2;i++){
       const found=await E.history(a.id,side,'線索');
       ok(found.map(r=>r.text).join('|')==='線索定稿|線索河岸|線索樹蔭|線索葉子（書籤）','indexed set '+JSON.stringify(found));
     }
     ok((await E.history(a.id,side,'書籤')).length===1,'subtitle');
     ok(!(await E.history(a.id,side,'隱藏答案')).length,'internal only');
+    WarmthSearch.indexModule=searchModule;
+    ok(!indexStarts,'small private search requested the index helper '+indexStarts+' times');
     ok((await fetch('/api/conversations/'+side+'/search?visibleOnly=1&q=線索')).ok,'malformed metadata');
     ok(db.get('SELECT count(*) AS n FROM messages').n===before,'read changed originals');
     ok(await rejects(E.history(b.id,side,'','rename','別人的標題')),'wrong actor rename');

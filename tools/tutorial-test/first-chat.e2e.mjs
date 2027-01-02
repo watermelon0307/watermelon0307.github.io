@@ -178,7 +178,24 @@ async function turn(f,ui,i,slow=false){
   await at(f,ui,i)
   // Start looking before dispatch. A real touch can take longer to return
   // from the driver than the 300ms typing phase in a busy mobile renderer.
-  await f.evaluate(skip=>{
+  await f.evaluate(({skip,reply})=>{
+    window.sawFirstPrefix=false
+    // The first stream can finish while the driver is checking the sent
+    // bubble. Observe actual rendered text before dispatch, just like the
+    // typing indicator. A completed response alone never counts.
+    if(!skip){
+      const selector='.cr-their .xp-bub[aria-hidden="true"] .xs-orig'
+      const stream=new MutationObserver(()=>{
+        const el=document.querySelector(selector)
+        if(!el||!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')return
+        const text=el.innerText
+        if(text && text.length<reply.length && reply.startsWith(text)){
+          window.sawFirstPrefix=true
+          stream.disconnect()
+        }
+      })
+      stream.observe(document.getElementById('msglist'),{childList:true,subtree:true,characterData:true})
+    }
     window.sawFirstTyping=false
     window.earlyReveal=false
     const detector=new MutationObserver(()=>{
@@ -201,7 +218,7 @@ async function turn(f,ui,i,slow=false){
       })
     })
     detector.observe(document.getElementById('msglist'),{childList:true,subtree:true})
-  },!slow)
+  },{skip:!slow,reply:ui.lines[i][1]})
   if(process.env.FIRST_TOUCH==='1'||process.env.FIRST_MOUSE==='1'){
     // On small screens scroll-to-control, keyboard focus and the next
     // physical tap must all agree on where the send button is.
@@ -243,10 +260,7 @@ async function turn(f,ui,i,slow=false){
   assert.equal(await f.locator('.cr-mine').count(),i+1)
   assert.equal((await f.locator('.cr-mine .xp-bub').last().innerText()).trim(),ui.lines[i][0])
   if(slow){
-    await f.waitForFunction(expect=>{
-      const answer=document.querySelector('.cr-their .xp-bub[aria-hidden="true"] .xs-orig')?.innerText
-      return answer&&answer.length<expect.length&&expect.startsWith(answer)
-    },ui.lines[i][1])
+    await f.waitForFunction(()=>window.sawFirstPrefix===true,null,{timeout:10000})
     await f.locator('.cr-their .xp-bub').last().click()
   }else{
     await f.waitForFunction(()=>window.earlyReveal,null,{timeout:5000})

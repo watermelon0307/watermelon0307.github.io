@@ -297,7 +297,7 @@
   async function saveLyrics(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;const lyricsText=$("#ywmLrcText")?.value||"";await idbPut({...t,lyricsText});if(id===settings.currentId){S.lyrics=parseLrc(lyricsText);S.lyricIndex=-1;}await refreshTracks();toast("歌詞已保存");}
 
   /* ---------- 邊聽邊聊：讀寫真正的餘溫訊息 ---------- */
-  let conversation, opening, retryImport=false, sharing;
+  let conversation, opening, retryImport=0, sharing;
   function dismissChat(focus=false) {
     const pending=opening;
     opening=null;
@@ -331,14 +331,16 @@
     own.button?.setAttribute("aria-busy","true");
     try {
       if (!conversation) {
-        const module=await import("./os/audio-chat.mjs"+(retryImport?"?retry=1":""));
+        // Change only the module identity after a failed download. Keep
+        // one public asset URL, including after two consecutive outages.
+        const module=await import("./os/audio-chat.mjs"+(retryImport?"#retry-"+retryImport:""))
+          .catch(error=>{ retryImport++; throw error; });
         if(opening!==own || !library.valid(stamp) || chatId()!==cid) return;
         conversation=module.createAudioChat({owner:ownerId,valid:()=>library.valid(stamp),route:chatId,
           title:()=>currentTrack()?.name||"",root:$("#ywAudioRoot")});
       }
       conversation.open(cid);
     } catch {
-      retryImport=true;
       if (opening===own && library.valid(stamp)) toast("對話暫時無法開啟，請再試一次",true);
     } finally {
       if (opening===own) opening=null;

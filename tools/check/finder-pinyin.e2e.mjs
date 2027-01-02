@@ -106,7 +106,7 @@ await withAngel(async page=>{
   await roles.filter({hasText:'雨宮 澈'}).waitFor({state:'detached'})
   await choose('hy','花音')
   assert.deepEqual(assets,['/os/finder/pinyin.mjs',
-    ...(failCode?['/os/finder/pinyin.mjs?retry=1']:[]),'/os/finder/readings.json',
+    ...(failCode?['/os/finder/pinyin.mjs']:[]),'/os/finder/readings.json',
     ...(fault&&!failCode?['/os/finder/readings.json']:[])])
   assert.equal(await page.evaluate(()=>sim.calls),0)
   console.log('PASS pinyin, composition, paging, privacy, direct priority, live lock, dictionary requests',assets.length)

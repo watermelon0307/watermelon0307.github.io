@@ -111,6 +111,14 @@ let body=expose(src,'function lKA(e, A, raw) {',String.raw`
    const tests=current.map(r=>[r.method==='ALL'?'GET':r.method,
      r.path.replace(/:[a-zA-Z0-9_-]+(?:\{[^}]*\})?\??/g,'sample123').replaceAll('*','probe')])
    const count=tests.length
+   // Reconstruct the five old child mounts only after capturing the
+   // production counts. Include wildcard middleware and method order.
+   const children=window.__childMounts()
+   const currentChildren=current.slice(1,1+children.length)
+   const sameChildren=current[0].method==='ALL' && current[0].path==='/*' &&
+     current[1+children.length]?.path==='/api/login' && children.length>150 &&
+     children.every((r,i)=>JSON.stringify(describe(r))===JSON.stringify(describe(currentChildren[i])) &&
+       Function.prototype.toString.call(r.handler)===Function.prototype.toString.call(currentChildren[i].handler))
    const noMatch='/api/no-route-in-fixture'
    tests.push(['GET',noMatch],['HEAD',noMatch],['PUT',noMatch],['OPTIONS',noMatch],['GET','/'],['GET','/api/health'])
    const signature=(router,method,path)=>{
@@ -118,8 +126,20 @@ let body=expose(src,'function lKA(e, A, raw) {',String.raw`
      return JSON.stringify([found.map(([[fn,meta],captures])=>[describe(meta),ids.get(fn),captures]),params])
    }
    const matches=tests.every(([verb,url])=>signature(e.router,verb,url)===signature(before.router,verb,url))
-   return {count,methods:new Set(current.map(r=>r.method)).size,flat,matches,checked:tests.length,
+   const authFirst=tests.every(([verb,url])=>!url.startsWith('/api/') ||
+     e.router.match(verb,url)[0][0]?.[0][0]===current[0].handler)
+   return {count,authFirst,sameChildren,children:children.length,methods:new Set(current.map(r=>r.method)).size,flat,matches,checked:tests.length,
      actual:e.router.name,prior:before.router.name,ct}
+ }
+`)
+body=expose(body,'function zUA(e) {',String.raw`
+ window.__childMounts=()=>{
+   const old=new wU()
+   for(const register of [KUA,ywCoreApp,ywAnApp,ywAnRoomApp,ywCoupleApi]){
+     const child=register(e,new wU())
+     old.route('/',child)
+   }
+   return old.routes
  }
 `)
 body=expose(body,'function BKA(officials,prepared) {',String.raw`
@@ -167,7 +187,9 @@ try {
   assert.equal(result.actual,'TrieRouter')
   assert.equal(result.ct.TrieRouter,result.count)
   assert.equal(result.ct.RegExpRouter||0,0)
-  assert.ok((result.ct.SmartRouter||0)<result.count,'duplicate root table')
+  assert.ok(result.sameChildren,'changed path, handler or middleware order')
+  assert.ok(result.authFirst,'authentication must run first on all API routes')
+  assert.equal(result.ct.SmartRouter||0,0,'registered inactive child routers')
   assert.ok(depth.registered<result.count/10,'compiled inactive routes at registration')
   assert.ok(depth.boot<result.count/4,'compiled inactive routes on desktop')
   assert.equal(depth.repeated+depth.stray,0,'unbounded work for missing or repeated paths')

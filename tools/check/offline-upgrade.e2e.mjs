@@ -871,6 +871,26 @@ async function checkChat(expected) {
       assert.equal(await page.evaluate(()=>window.YWTutorial?.ready),true);
       pass('換版後立即斷網，首次桌面提示與教學共用同版劇本');
     }
+    if(expected===build && process.env.OFFLINE_DROP_TEST==='1'){
+      const names=['yw-cohab-core.js','yw-cohab-api.js','yw-music-api.js','yw-cover-api.js'];
+      const audit=await auditCache(names.map(name=>'/'+name));
+      assert.deepEqual(audit.absent,[]);
+      assert.deepEqual(audit.skipped,[]);
+      // Only validation of an unknown ID and a local status query. A real
+      // JSON 404 from the installed handlers differs from a router miss.
+      const actions=await page.evaluate(async()=>{
+        const local=async (path,opts)=>{
+          const r=await fetch('/api/'+path,opts),value=await r.json();
+          return [r.status,r.ok?typeof value.key:typeof value.error];
+        };
+        return Promise.all([
+          local('cohab/__unavailable__'),local('sing/status'),
+          local('characters/__unavailable__/cover-msg',{method:'POST',body:'{}'})
+        ]);
+      });
+      assert.deepEqual(actions,[[404,'string'],[200,'boolean'],[404,'string']]);
+      pass('換版後斷網，首次開啟同住、音樂與音訊訊息時可直接載入已驗證的服務');
+    }
     if(expected===build && process.env.OFFLINE_PET==='1'){
       const names=['desktop.mjs','rig.js','look.js','props.js','anims.js','store.js'].map(x=>'/os/pet-'+x);
       const {absent}=await auditCache(['/os/pet.js',...names]);

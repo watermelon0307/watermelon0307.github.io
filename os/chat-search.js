@@ -1,12 +1,14 @@
 // 比對用字串與畫面分離，避免正規化改變原文或標亮位置。
 (function () {
+  // A fragment gives the browser a fresh module identity but preserves
+  // the canonical public URL for offline reuse and release verification.
   // Share only the imported code. The authenticated finder, database,
   // cursors and active search results stay with the current local profile.
   let catalogCode,attempt=0;
   function catalog(){
     if(!catalogCode){
       const path='./finder/catalog.mjs';
-      catalogCode=import(attempt?path+'?retry='+attempt:path).catch(error=>{
+      catalogCode=import(attempt?path+'#retry-'+attempt:path).catch(error=>{
         catalogCode=null; ++attempt; throw error;
       });
     }
@@ -14,8 +16,11 @@
   }
   // Yield to input and painting without accumulating nested timer delays
   // in WebKit. Nothing on the channel is persisted or sent to a frame.
-  function nextTask(){
-    if(globalThis.scheduler?.yield)return globalThis.scheduler.yield();
+  function nextTask(waitingForWorker=false){
+    // scheduler.yield() boosts its continuation above the module's load
+    // event in Chromium. While a lookup is waiting on that download, give
+    // normal tasks a chance to run before reading another batch of rows.
+    if(!waitingForWorker && !loadingIndex && globalThis.scheduler?.yield)return globalThis.scheduler.yield();
     return new Promise(resolve=>{
       try{
         const {port1,port2}=new MessageChannel();
@@ -202,22 +207,33 @@
   }
   // Share code, never a database or query. A rejected dynamic import stays
   // rejected for the life of the document. A retry needs a fresh URL.
-  let indexCode,loadingIndex,waitUntil,attempts=0,retryIndexAt=0;
+  let indexCode,loadingIndex,waitUntil,attempts=0,retryIndexAt=0,transfers=0;
   function online(){retryIndexAt=0;}
   function loadIndex(){
     const path='./chat-search-index.mjs';
-    const source=attempts?path+'?retry='+attempts:path;
+    // A fragment gives a rejected module a fresh identity. When a timed
+    // out transfer is still in flight Chromium can join that same download
+    // despite the fragment. Only that case needs a distinct request URL.
+    const source=attempts?path+(transfers?'?resume=':'#retry-')+attempts:path;
+    transfers++;
     let timer;
     // Let slow public assets finish in the background. Interactive
     // callers share a shorter deadline, including subsequent inbox rooms.
-    waitUntil=performance.now()+180;
+    const started=performance.now();
+    waitUntil=started+180;
     const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500);});
     const ready=import(source).then(module=>{
       if(typeof module.findPositions!=='function')return null;
       globalThis.removeEventListener?.('online',online);
-      // Even a late success makes the next search fast.
-      return indexCode??=module;
-    },()=>null);
+      // Only the first usable import counts, even when an earlier request
+      // finally arrives after a retry. Do not count each waiting reader.
+      if (!indexCode) {
+        indexCode=module;
+        try { globalThis.WarmthFluid?.note?.('search-load',performance.now()-started); }
+        catch { /* Optional local metrics cannot break search. */ }
+      }
+      return indexCode;
+    },()=>null).finally(()=>{transfers--;});
     loadingIndex=Promise.race([ready,deadline]).then(module=>{
       clearTimeout(timer);
       loadingIndex=null;
@@ -280,7 +296,7 @@
       let timer;
       const wait=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3000);});
       const path='./finder/pinyin.mjs';
-      const ready=import(moduleMiss?path+'?retry='+moduleMiss:path).catch(error=>{
+      const ready=import(moduleMiss?path+'#retry-'+moduleMiss:path).catch(error=>{
         ++moduleMiss; throw error;
       }).then(async m=>{
         const dict=await m.prepare();
@@ -295,5 +311,8 @@
     }
     return starting.then(make=>make?make(term):null);
   }
-  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, limitNotice, prepare, indexModule, catalog, nameMatcher, nextTask, blocks};
+  (typeof window === 'undefined' ? self : window).WarmthSearch = {
+    fold, mark, excerpt, bind, limitNotice, prepare, indexModule, catalog, nameMatcher, nextTask, blocks,
+    get loadedIndex() { return indexCode; }
+  };
 })();

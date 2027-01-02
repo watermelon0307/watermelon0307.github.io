@@ -74,7 +74,24 @@ try{
   }
   await start()
   assert.equal(imports,0)
+  const attempts=[]
+  const stop=async route=>{
+    const url=new URL(route.request().url())
+    attempts.push(url.pathname+url.search)
+    await route.fulfill({status:503,headers:{'Cache-Control':'no-store'},body:'offline'})
+  }
+  await page.route('**/os/audio-chat.mjs*',stop,{times:2})
+  for(let i=1;i<=2;i++){
+    const btn=page.locator('.ywm-actions [data-chat]')
+    await btn.click()
+    await page.waitForFunction(()=>!document.querySelector('.ywm-actions [data-chat]').hasAttribute('aria-busy'))
+    assert.equal(imports,i)
+    assert.equal(await input.count(),0)
+    assert.deepEqual(await page.evaluate(()=>[qa.reads,qa.posts.length,qa.handlers.size]),[0,0,0])
+  }
   await open()
+  assert.equal(imports,3)
+  assert.deepEqual(attempts,['/os/audio-chat.mjs','/os/audio-chat.mjs'])
   assert.equal(await page.locator(".ywa-line").count(),30)
   await input.fill("保留我的草稿")
   const basepos=await page.evaluate(async()=>{

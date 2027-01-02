@@ -169,8 +169,9 @@
         window.YWPreferences.proactive(null, 'count').then((r) => {
           if (r.stale || !r.data) return;
           const d = r.data, n = Number.isInteger(d.count) ? d.count : (d.chars || []).filter((c) => c.ok).length;
-          say(row, t('me.r.init.now', { m: t('me.r.init.' + (/^(chatted|none)$/.test(d.mode) ? d.mode : 'all')), n }));
-          hub.online(d.mode || 'all');
+          if (!['chatted','none','all'].includes(d.mode)) return;
+          say(row, t('me.r.init.now', { m: t('me.r.init.' + d.mode), n }));
+          hub.online(d.mode);
           const I = W.instance();   // 「私下聊天」存在這一頁的 localStorage，跟真正的開關對齊
           if (I && I.state && typeof d.aiChats === 'boolean' && I.state.priv !== d.aiChats) I.setState({ priv: d.aiChats });
         }, () => { /* 讀不到就照原本的說明 */ });
@@ -311,9 +312,11 @@
     const mods = {}, loading = {}, LOAD = { profile: () => import('./me/profile.mjs'), wallet: () => import('./me/wallet.mjs'), friends: () => import('./me/friends.mjs'), desk: () => import('./me/desk.mjs') };
     const ctx = { W, H, T: t, open, home, hub: () => hub, row: (id) => rows[id], refresh: () => refresh(), wide: () => wide,
       // 角色的頭像與顯示的名字（備註優先），好友和訪客共用
-      face: (el, c) => { const who = { img: '', c: window.WarmthChars.color(c), mark: window.WarmthChars.mark(ctx.nameOf(c)) }; H.face(el, who); if (c.avatar) window.WarmthAvatar.src(c.avatar).then((s) => { if (s && el.isConnected) H.face(el, Object.assign(who, { img: s })); }); },
+      face: (el, c, shown) => { const who = { img: '', c: window.WarmthChars.color(c), mark: window.WarmthChars.mark(shown ?? ctx.nameOf(c)) }; H.face(el, who); if (c.avatar) window.WarmthAvatar.src(c.avatar).then((s) => { if (s && el.isConnected) H.face(el, Object.assign(who, { img: s })); }); },
       nameOf: (c) => { const Q = topOf('YWQuick'); return (Q && Q.nameOf(c.id, c.name)) || c.name; },
-      snack: (text, label, run) => import('./desk/picker.mjs').then((m) => m.snack(text, label, run)) };
+      snack: (text, label, run) => import('./desk/picker.mjs').then((m) => {
+        if (!retired) m.snack(text, label, () => { if (!retired) run(); });
+      }) };
     let paneTurn = 0, retired = false;
     if (W.onOwnerChange) W.onOwnerChange(() => { retired = true; ++paneTurn; });
     async function pane(k, part) {

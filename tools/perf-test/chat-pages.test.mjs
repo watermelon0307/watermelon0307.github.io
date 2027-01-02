@@ -579,6 +579,77 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   console.log('✓ Negative pages with isolated, adjacent and whole blocks of omitted rows');
 }
 
+
+// Sparse metadata must not send hundreds of ordinary neighbours through
+// the slower decoder, or hide a caption, subtitle or matching plain row.
+{
+  const lo=-4100,range={lo,hi:lo+1023};
+  const probes=[
+    [0,'字串Ａ','特殊讀音','航班照片'],
+    [127,'右邊界','あの日','海鷗🌊'],
+    [128,'左邊界','轉寫甲','海鷗🌊'],
+    [255,'收據','第二張','亮星'],
+    [256,'星期六','說明文','旗幟🏳️‍🌈'],
+    [383,'カ\u3099','逐字稿','尾巴'],
+    [384,'第一張','韓文한글','記號\x1e'],
+    [511,'結尾','終點照片','第九張']
+  ];
+  const rows=Array.from({length:512},(_,i)=>'T第'+i+'則中文內容');
+  const ids=rows.map((_,i)=>lo+512+i);
+  const metadata=probes.map(([index,...record])=>rows[index]=JSON.stringify(record));
+  for (const at of [1,17,126,129,382,510]) rows[at]='D';
+  let decoded=0;
+  class Counting extends TextDecoder {
+    decode(bytes){decoded+=bytes.byteLength;return super.decode(bytes);}
+  }
+  for (const [needle,includeCaption] of [
+    ['不存在的字詞',true],['海鷗🌊',true],['海鷗🌊',false],['あの日',false],
+    ['旗幟🏳️‍🌈',true],['韓文한글',false],['が',false],['第100則',true],['字串a',false]
+  ]) {
+    const scan=worker(4,Counting),probe={needle,includeCaption,scanOnly:true};
+    assert.equal(scan({...compact(['T引言'],[lo]),probe,bounded:true,range}).visible,1);
+    decoded=0;
+    const payload=compact(rows,ids), original=payload.buffers[0].slice();
+    assert.equal(scan({...payload,probe,bounded:true}).visible,506);
+    if (needle==='不存在的字詞') {
+      assert.equal(decoded,new TextEncoder().encode(metadata.join('')).length,'only decode metadata rows');
+      assert.deepEqual(payload.buffers[0],original);
+    }
+    const result=scan({...probe,takeDirectory:true});
+    const match=[];
+    for (let n=0;n<rows.length;n++) {
+      const entry=rows[n];
+      if (entry==='D') continue;
+      const [content,sub='',caption='']=entry.startsWith('T')?[entry.slice(1)]:JSON.parse(entry);
+      const body=fold(content+' '+sub), full=fold(content+' '+caption+' '+sub);
+      if ((includeCaption?full:body).includes(needle)) match.push(ids[n]);
+      if (needle==='不存在的字詞') for (const text of [body,full]) {
+        for(let i=0;i+1<text.length;i++) {
+          const skip=blocks.exclusions(result.directory,text.slice(i,i+3),true);
+          assert.equal(skip[4+(n>>7)],0,'missing phrase at row '+n);
+        }
+      }
+    }
+    assert.deepEqual([...result.ids],match);
+  }
+  // More than 32 metadata rows take the full decoder. The last item
+  // cannot go missing when the sparse optimization decides to back off.
+  for (const size of [1,32,33,512]) {
+    const scan=worker(4,Counting),probe={needle:'星河的相簿',includeCaption:true,scanOnly:true};
+    scan({...compact(['T一'],[lo]),range,probe,bounded:true});
+    const dense=ids.map((_,i)=>i<size?JSON.stringify(['今日','',i===size-1?probe.needle:'註解']):'T凡例');
+    assert.equal(scan({...compact(dense,ids),probe,bounded:true}).visible,512);
+    assert.deepEqual([...scan(probe)],[ids[size-1]]);
+  }
+  for (const bad of ['[1,2,3]','["x","y"]','["x","y","z"]!','[']) {
+    const check=worker(),probe={needle:'壞資料',includeCaption:true,scanOnly:true};
+    check({...compact(['T起點'],[lo]),range,probe,bounded:true});
+    assert.equal(check({...compact(['T安全',bad,'D'],ids.slice(0,3)),probe,bounded:true}),false);
+    assert.equal(check(probe),null);
+  }
+  console.log('✓ Sparse caption and subtitle fields preserve both search modes without decoding unrelated rows');
+}
+
 // The streaming directory can skip decoding a plain, non-matching page.
 // Check its negative answers against the reference Unicode normalizer.
 {

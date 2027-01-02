@@ -336,7 +336,7 @@ module.exports = async function (t) {
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8'), html = fs.readFileSync(path.join(t.root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(t.root, 'sw.js'), 'utf8');
     const a = app.indexOf('function ywAnApp('), b = app.indexOf('function ywAnRoomApp('), end = app.indexOf('/* ===================== ANGEL.NET 2 結束');
     t.ok(a > 0 && b > a && end > b, 'ywAnRoomApp 緊接在 ywAnApp 後面、在 ANGEL.NET 區段裡');
-    t.ok(app.includes('i.route("/", ywAnApp(e)), i.route("/", ywAnRoomApp(e))'), '路由有掛上');
+    t.ok(app.includes('ywAnApp(e, i);\n  ywAnRoomApp(e, i);'), '路由有掛上');
     const blk = app.slice(b, end);
     for (const r of ['t.get("/api/an/rooms"', 't.post("/api/an/rooms"', 't.get("/api/an/rooms/:id"', '/join"', '/leave"', '/msgs"', '/mute"', '/report"', '/close"', 't.delete("/api/an/rooms/:id"']) t.ok(blk.includes(r), '路由 ' + r);
     t.ok(/R\.say\(D, id, \{ text: b\.text, operationId: b\.operationId \}\)/.test(roomRoutes.post('rooms/:id/msgs')), '畫面送來的發言不能指定 author／gen（一律是你）');

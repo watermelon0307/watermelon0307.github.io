@@ -90,9 +90,11 @@ const tutorial='os/FirstChat.dc.html',lessonFiles=[tutorial,'os/first-chat.js','
 const sceneCoin='os/scenes/coin.mjs',sceneMap='os/scenes/views.mjs';
 const sceneShared=['os/scenes/runtime.mjs','vendor/three/warmth-r186.mjs'];
 const vitals='os/page-vitals.mjs',vitalLib='vendor/web-vitals/web-vitals.js';
+const frameProbe='os/frame-run.mjs';
 const retained={
   'scene-coin':[sceneCoin],'scene-map':[sceneMap],'scene-both':[sceneMap,sceneCoin],
   'scene-engine-outage':[sceneMap],'scene-runtime-outage':[sceneCoin],
+  cadence:[frameProbe],'cadence-error':[frameProbe],
   vitals:[vitals],'vitals-lib':[vitals],'vitals-page':[vitals],
   wallet:[walletDoc],
   ...Object.fromEntries(walletFiles.flatMap((file,i)=>[['wallet-offline-'+i,[walletDoc]],['wallet-old-'+i,[walletDoc]]])),
@@ -146,6 +148,7 @@ const retained={
 const outage={
   ...Object.fromEntries(walletFiles.flatMap((file,i)=>[['wallet-offline-'+i,file],['wallet-old-'+i,file]])),
   'scene-engine-outage':sceneShared[1],'scene-runtime-outage':sceneShared[0],
+  'cadence-error':frameProbe,
   'vitals-lib':vitalLib,'vitals-page':vitals,
   'thread-old-script':threadScript,'thread-old-page':angel,'thread-old-core':threadFiles[1],'thread-old-space':threadFiles[2],'thread-old-people':threadFiles[3],
   'lesson-script':'os/first-chat.js','lesson-style':'os/first-chat.css','lesson-page':tutorial,
@@ -200,7 +203,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['wallet','scene-coin','scene-map','scene-both','vitals','lesson','museum','groups','link','social','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['wallet','scene-coin','scene-map','scene-both','vitals','cadence','lesson','museum','groups','link','social','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 const cityView=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css","yw-city3d-guard.js"];
 function resource(path,content='',headers={}){
   const url=scope+path;
@@ -556,8 +559,10 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       }
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
-    for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,walletDoc,'os/Onboarding.dc.html',games,hub,museum,groups,linkApp,socialApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===frameProbe)),[frameProbe]);
+    assert.ok(listed.has(scope+frameProbe)&&statSync(new URL("../../"+frameProbe,import.meta.url)).isFile());
+    for (const path of [vitals,vitalLib,frameProbe]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,frameProbe,tutorial,walletDoc,'os/Onboarding.dc.html',games,hub,museum,groups,linkApp,socialApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.ok(APP_REOPEN.find(b=>b[0]===groupCall).includes('os/voice-stream.js'),'group calls reopen with the streaming decoder');
     const guide=APP_REOPEN.find(b=>b[0]==='os/Onboarding.dc.html');
     for (const file of guide) {

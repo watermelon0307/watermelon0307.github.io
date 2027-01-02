@@ -108,6 +108,6 @@
 .dk-snack{position:fixed;left:50%;bottom:calc(var(--dk-b,26px) + env(safe-area-inset-bottom));z-index:2147482001;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 32px);box-sizing:border-box;min-height:46px;padding:0 8px 0 18px;border-radius:23px;transform:translateX(-50%);background:var(--wk-ink);color:var(--wk-bg2);font:500 14px/1.4 var(--wk-sans);white-space:nowrap;box-shadow:var(--wk-float-shadow);animation:dk-pop .3s var(--wk-ease)}
 .dk-snack span{padding-right:10px;overflow:hidden;text-overflow:ellipsis}
 .dk-snack button{height:44px;padding:0 12px;border:0;background:none;color:inherit;font:600 14px/1 var(--wk-sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-.dk-snack.out{opacity:0;transition:opacity .2s}
-@keyframes dk-pop{from{opacity:0;transform:translate(-50%,14px)}}
-@media (prefers-reduced-motion:reduce){.dk-dim,.dk-sheet,.dk-snack{animation:none}.dk.out .dk-sheet{transition:none}}
+.dk-snack.out{pointer-events:none;opacity:0;transition:opacity .2s}
+@keyframes dk-pop{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.dk-dim,.dk-sheet,.dk-snack{animation:none}.dk.out .dk-sheet,.dk-snack.out{transition:none}}

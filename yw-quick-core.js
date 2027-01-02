@@ -205,7 +205,7 @@
     var c = entry || char(id);
     return [orig, c.rk, c.nick, c.code, c.grp, c.desc, c.src].concat(arr(c.al), arr(c.tags).map(function (t) { return t && t[0]; })).filter(Boolean).join('\n').toLowerCase();
   }
-  function match(id, orig, q) { q = String(q || '').trim().toLowerCase(); return !q || haystack(id, orig).indexOf(q) >= 0; }
+  function match(id, orig, q, entry) { q = String(q || '').trim().toLowerCase(); return !q || haystack(id, orig, entry).indexOf(q) >= 0; }
   function allTags() { var m = {}, all = read(CK); Object.keys(all).forEach(function (id) { arr(all[id].tags).forEach(function (t) { if (t && t[0] && !m[t[0]]) m[t[0]] = hex(t[1]) || '#8FB2D6'; }); }); return Object.keys(m).map(function (k) { return [k, m[k]]; }); }
   var GROUPS0 = [['收藏', '#E7A8B8'], ['OC', '#A9B8F0'], ['遊戲角色', '#8FCFC4'], ['學習助手', '#E3C68C']];
   function groups(strict) {
@@ -254,7 +254,7 @@
   }
   // Select from the latest book, including characters added while the sheet
   // was open. The undo record includes only memberships, never whole cards.
-  function changeGroups(ids,to,before,next) {
+  function changeGroups(ids,to,before,next,offerUndo) {
     var c=read(GK,true), rows=groupNames(c), from='', settings=null;
     if (!rows || typeof to!=='string') return false;
     if (next) {
@@ -273,6 +273,7 @@
     for (var id of selected) {
       if (!id || typeof id!=='string' || (Object.hasOwn(original,id) && obj(original[id])!==original[id])) return false;
       var was=original[id]?.grp || '';
+      if (typeof was!=='string') return false;
       if (was===to) continue;
       if (!book) book=Object.assign(Object.create(null),original);
       previous.push([id,was]);
@@ -281,7 +282,18 @@
     if (!book && (!next || JSON.stringify(rows)===JSON.stringify(next))) return true;
     if (!commitGroups(book,settings)) return false;
     var title=next ? '改了分組' : (to ? '移到「'+to+'」' : '移出分組')+' · '+previous.length+' 位';
-    logOp({t:title,k:'groups',previous,to,after:settings?.groups,rawGroups:next ? c.groups : undefined});
+    var op={t:title,k:'groups',previous,to,after:settings?.groups,rawGroups:next ? c.groups : undefined};
+    var logged=logOp(op), used=false;
+    // Bind Undo to this edit, even after a later operation in another pane.
+    // If local history was full the committed change still has its own
+    // in-memory receipt. restoreGroups rejects intervening membership edits.
+    if (typeof offerUndo==='function') offerUndo(function () {
+      if (used || !canChange()) return false;
+      used=true;
+      if (!logged) return restoreGroups(op);
+      var found=arr(local(true)?.ops).find(row=>row?.i===op.i);
+      return !!found && JSON.stringify(found)===JSON.stringify(op) && !!undo(op.i);
+    });
     return true;
   }
   function restoreGroups(o) {
@@ -663,7 +675,7 @@
     char: char, chars: chars, clearMutes: clearMutes, setChar: setChar, setRemark: setRemark, nameOf: nameOf,
     SIG_MAX: SIG_MAX, DECO: DECO, SIG_TYPES: SIG_TYPES, FEST: FEST, POOL_MAX: POOL_MAX, slot: slot, sigOf: sigOf, sigLine: sigLine, setSig: setSig, patchSig: patchSig, sigAuto: sigAuto, sigSpent: sigSpent,
     PRES: PRES, statusOf: statusOf, muteLeft: muteLeft, match: match, haystack: haystack, allTags: allTags, groups: groups,
-    editGroups:(before,next)=>changeGroups(null,'',before,next),
+    editGroups:(before,next,offerUndo)=>changeGroups(null,'',before,next,offerUndo),
     moveGroup:(ids,to)=>changeGroups(ids,to),
     DEF: DEF, cfg: cfg, setCfg: setCfg, box: box, local: local, setLocal: setLocal, logOp: logOp, ops: ops, undo: undo, clip: clip,
     combo: combo, showKey: showKey, KEYN: KEYN, HELD: HELD, conflict: conflict, keyAction: keyAction, isMac: isMac,

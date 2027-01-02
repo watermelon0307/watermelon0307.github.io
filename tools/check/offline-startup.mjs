@@ -208,6 +208,7 @@ export function requests(log,files,before){
       hit.name===identitySheet && before.replaceIdentity ||
       hit.name===checkout && before.replaceCheckout ||
       hit.name===converter && before.replaceConverter ||
+      before.replaceSound.includes(hit.name) ||
       mode==='inbox' && (inbox.includes(hit.name)||before.replaceViewers.includes(hit.name)))){
       // WebKit may keep a successful static fetch from the interrupted
       // update. Require both a prior 200 and this exact release's ETag.
@@ -267,6 +268,7 @@ export async function verify(chat,files,audit,online=false){
   assert.equal(report.hashes['/'+identitySheet],files.hashes[identitySheet]);
   assert.equal(report.hashes['/'+checkout],files.hashes[checkout]);
   assert.equal(report.hashes['/'+converter],files.hashes[converter]);
+  for(const path of sound)assert.equal(report.hashes['/'+path],files.hashes[path],path);
   assert.deepEqual(report.skipped,[]);
   assert.deepEqual(report.absent.slice().sort(),[...changed,...files.added].map(path=>'/'+path).sort());
   assert.equal(Object.keys(report.hashes).length,files.paths.length-changed.length-files.added.length);

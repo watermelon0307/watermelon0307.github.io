@@ -186,7 +186,13 @@ html.wk-night .me-cover { background: radial-gradient(110% 90% at 85% 8%, hsl(va
 .me-dots button::before { content: ""; width: 24px; height: 24px; border-radius: 12px; background: var(--c); }
 .me-dots button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--wk-acc-fill); }
 .me-gm { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
-.me-gm button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 5px; border-radius: 18px; font-size: 13.5px; color: var(--wk-ink); background: var(--wk-surface-2); }
+.me-gm button { max-width: 100%; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 5px; border-radius: 18px; font-size: 13.5px; color: var(--wk-ink); background: var(--wk-surface-2); }
+.me-gm button > span:last-child { overflow-wrap: anywhere; text-align: start; }
+.me-members { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 12px 8px; }
+.me-members button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--wk-ink); background: var(--wk-surface-2); border-radius: 50%; }
+.me-members button:disabled { opacity: .38; }
+.me-members button:focus-visible, .me-gm button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.me-members span { font-size: 13px; color: var(--wk-ink); text-align: center; overflow-wrap: anywhere; }
 .me-gm .me-face { width: 26px; height: 26px; font-size: 12px; font-family: var(--wk-sans); }
 
 /* 底部小面板（好友） */

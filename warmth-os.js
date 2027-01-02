@@ -5221,8 +5221,8 @@
       if (skip) { try { skip.click(); } catch { /* 略過 */ } }
       else {
         try {
-          const saved=await window.fetch("/api/user",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({onboarded:true})});
-          // 外殼有機會比 React 的初次資料請求更早完成。告知舊路由重新核對後端狀態。
+          const saved=await window.fetch("/api/user?view=desktop-onboarding",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({onboarded:true})});
+          // 外殼有機會比 React 的初次資料請求更早完成。通知舊路由核對這次寫入，保留仍在進行的個人資料同步。
           if (saved.ok) window.dispatchEvent(new Event("wos:profile-saved"));
         } catch { /* 下次再試 */ }
       }
@@ -5751,8 +5751,13 @@
       errAuth: ["登入過期了，請重新登入雲端帳號", "登录过期了，请重新登录云端账号", "ログインの有効期限が切れました。もう一度ログインしてください", "로그인이 만료됐어요. 다시 로그인해 주세요", "Your sign-in expired. Please sign in again"],
       errOther: ["沒有切換成功：{0}", "没有切换成功：{0}", "切り替えできませんでした：{0}", "전환하지 못했어요: {0}", "Couldn't switch: {0}"],
       stOn: ["在線", "在线", "オンライン", "온라인", "Online"],
-      stOnS: ["角色可以主動找你", "角色可以主动找你", "キャラから連絡が来ます", "캐릭터가 먼저 연락할 수 있어요", "Characters can reach out"],
-      stOffS: ["隱身中，角色不會主動找你", "隐身中，角色不会主动找你", "ステルス中は連絡が来ません", "숨김 상태라 먼저 연락하지 않아요", "Invisible, no one reaches out"],
+      stOnS: ["已允許的角色都可主動聯絡", "已允许的角色都可主动联系", "許可した全キャラから連絡が来ます", "허용한 모든 캐릭터가 먼저 연락할 수 있어요", "All allowed characters can reach out"],
+      stChatS: ["僅限你主動私訊過的角色", "仅限你主动私聊过的角色", "自分から個別に連絡したキャラのみ", "내가 먼저 개인 메시지를 보낸 캐릭터만", "Only characters you’ve messaged directly"],
+      stOffS: ["隱身中，開啟後僅限你主動私訊過的角色", "隐身中，开启后仅限你主动私聊过的角色", "ステルス中。オンにすると自分から個別に連絡したキャラのみ", "숨김 상태예요. 켜면 내가 먼저 개인 메시지를 보낸 캐릭터만 연락할 수 있어요", "Invisible. Turn on for characters you’ve messaged directly"],
+      stOffAll: ["隱身中。開啟後所有已允許的角色都可主動聯絡", "隐身中。开启后所有已允许的角色都可主动联系", "ステルス中。オンで許可した全キャラから連絡が来ます", "숨김 상태예요. 켜면 허용한 캐릭터 모두가 연락할 수 있어요", "Invisible. Turn on for all allowed characters"],
+      stPaused: ["自主活動已暫停，請先到主動聯絡設定恢復", "自主活动已暂停，请先到主动联系设置恢复", "活動を一時停止中です。連絡設定で再開してください", "자율 활동이 일시 정지되었어요. 연락 설정에서 재개하세요", "Autonomous activity is paused. Resume it in contact settings"],
+      stChanged: ["聯絡設定已變更，請重新確認", "联系设置已变更，请重新确认", "連絡設定が変わりました。もう一度確認してください", "연락 설정이 바뀌었어요. 다시 확인하세요", "Contact settings changed. Check the current selection"],
+      stScope: ["選擇聯絡範圍", "选择联系范围", "連絡範囲を選択", "연락 범위 선택", "Choose who can reach out"],
       stBad: ["沒有存成，請再試一次", "没有保存，请再试一次", "保存できませんでした", "저장하지 못했어요", "Couldn't save, try again"],
       stWait: ["讀取中…", "读取中…", "読み込み中…", "불러오는 중…", "Loading…"],
       stRetry: ["讀取失敗，點此重試", "读取失败，点此重试", "読み込みを再試行", "다시 불러오기", "Couldn’t load. Try again"],
@@ -5820,7 +5825,7 @@
         ".wos-idn-tag svg{width:calc(var(--u)*12px);height:calc(var(--u)*12px)}",
         ".wos-idn-on{display:flex;align-items:center;gap:calc(var(--u)*12px);margin-top:calc(var(--u)*12px);padding:calc(var(--u)*12px) calc(var(--u)*16px);border-radius:calc(var(--u)*20px);background:var(--wk-surface-solid);box-shadow:var(--wk-edge),var(--wk-shadow)}",
         ".wos-idn-on span{flex:1;min-width:0}.wos-idn-on b{display:block;font-size:calc(var(--u)*15px);font-weight:500;line-height:1.4}.wos-idn-on small{display:block;font-size:calc(var(--u)*13px);line-height:1.4;color:var(--wk-ink-2)}",
-        ".wos-idn-on button.wos-idn-read{display:block;margin-top:4px;width:auto;height:auto;text-align:start;color:var(--wk-ink);background:transparent;text-decoration:underline}",
+        ".wos-idn-on button.wos-idn-read{display:block;margin-top:4px;width:auto;min-height:44px;height:auto;text-align:start;color:var(--wk-ink);background:transparent;text-decoration:underline}",
         ".wos-idn-on button{position:relative;flex:none;width:calc(var(--u)*52px);height:calc(var(--u)*32px);padding:0;border:0;border-radius:calc(var(--u)*16px);background:var(--wk-line-2);cursor:pointer;transition:background .2s}.wos-idn-on button::after{content:'';position:absolute;inset:-6px}",
         ".wos-idn-on button i{position:absolute;left:calc(var(--u)*3px);top:calc(var(--u)*3px);width:calc(var(--u)*26px);height:calc(var(--u)*26px);border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .2s}",
         ".wos-idn-on button[aria-checked=true]{background:var(--wk-acc-fill)}.wos-idn-on button[aria-checked=true] i{transform:translateX(calc(var(--u)*20px))}.wos-idn-on button:focus-visible{outline:2px solid var(--wk-acc);outline-offset:2px}",
@@ -5903,7 +5908,7 @@
         say(errText(e));
       });
     }
-    // 在線／隱身＝「誰可以主動找你」的總開關（/api/proactive 的 mode；和 os/preferences.js 的 online 同一套，隱身前的選擇記在 onlinePrev）
+    // 聯絡範圍由目前存檔管理。舊版的 onlinePrev 只在存檔尚無紀錄時採用。
     // 每次開啟都有獨立的讀取結果。關掉不取消已送出的設定，
     // 重開時等上一筆寫入結束，再以本機後端回傳的狀態為準。
     let presenceView = null, saving = null;
@@ -5913,18 +5918,44 @@
         view.identity === cur()?.identity_id && Y()?.isCurrent?.() !== false;
     }
     function onlineRow() {
-      const { mode, failed } = presenceView;
-      if (mode) return `<div class="wos-idn-on"><span><b>${esc(t("stOn"))}</b><small>${esc(t(mode === "none" ? "stOffS" : "stOnS"))}</small></span><button type="button" role="switch" data-x="online" ${saving ? 'disabled aria-busy="true"' : ''} aria-label="${esc(t("stOn"))}" aria-checked="${mode !== "none"}"><i></i></button></div>`;
+      const { mode, failed, paused, target } = presenceView;
+      const detail = t(paused ? "stPaused" : mode === "none" ? (target === "all" ? "stOffAll" : "stOffS") :
+        mode === "chatted" ? "stChatS" : "stOnS");
+      if (mode) return `<div class="wos-idn-on"><span><b>${esc(t("stOn"))}</b><small>${esc(detail)}</small><button type="button" class="wos-idn-read" data-x="contact-scope" ${saving ? 'disabled' : ''}>${esc(t("stScope"))}</button></span><button type="button" role="switch" data-x="online" ${saving ? 'disabled aria-busy="true"' : paused ? 'disabled' : ''} aria-label="${esc(t("stOn"))}" aria-description="${esc(detail)}" aria-checked="${mode !== "none"}"><i></i></button></div>`;
       const msg = failed
         ? `<button type="button" class="wos-idn-read" data-x="retry-online">${esc(t("stRetry"))}</button>`
         : `<small role="status">${esc(t("stWait"))}</small>`;
       return `<div class="wos-idn-on"><span><b>${esc(t("stOn"))}</b>${msg}</span></div>`;
     }
-    async function presence(next) {
-      const r = await window.fetch("/api/proactive", next ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: next }) } : {});
+    function contactSettings() {
+      const settings = JSON.parse(localStorage.getItem("warmth.settings") || "{}");
+      if (!settings || typeof settings !== "object" || Array.isArray(settings)) throw Error();
+      return settings;
+    }
+    function resumeMode(previous, settings) {
+      // A profile may predate the saved database preference. Never infer
+      // a wider scope from an unrecognized legacy value. A new profile
+      // stays invisible until the user explicitly toggles the shown scope.
+      if (previous) return previous;
+      const value = settings.onlinePrev;
+      return value == null || value === "all" ? "all" : "chatted";
+    }
+    async function presence(view, next) {
+      const r = await window.fetch("/api/proactive?view=presence", next ? {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({mode:next, before:view.mode, previous:view.previous})
+      } : {});
+      if (r.status === 409) throw Object.assign(Error(),{changed:true});
       const d = r.ok ? await r.json() : null;
-      if (!["none","chatted","all"].includes(d?.mode) || (next && d.mode !== next)) throw Error();
-      return d.mode;
+      if (!["none","chatted","all"].includes(d?.mode) || (next && d.mode !== next) ||
+          ![null,"all","chatted"].includes(d.previous) || typeof d.paused !== "boolean" || !sameOwner(view)) throw Error();
+      let target = "none";
+      if (d.mode === "none" && !d.paused) {
+        target = d.previous || "chatted";
+        try { target = resumeMode(d.previous,contactSettings()); }
+        catch { /* Never widen access using an unreadable preference. */ }
+      }
+      return {mode:d.mode, previous:d.previous, paused:d.paused, target};
     }
     async function readPresence(view) {
       if (!currentView(view) || view.loading) return;
@@ -5932,29 +5963,40 @@
       if (view.failed) { view.failed = false; render(); }
       if (saving) await saving.catch(() => {});
       if (!currentView(view)) return;
-      try { view.mode = await presence(); }
+      try { Object.assign(view,await presence(view)); }
       catch { view.failed = true; }
       view.loading = false;
       if (currentView(view) && !pinFor) render();
     }
     async function flip() {
       const view = presenceView;
-      if (saving || !currentView(view) || !view.mode || pinFor) return;
+      if (saving || !currentView(view) || !view.mode || view.paused || pinFor) return;
       const b = wrap.querySelector('[data-x="online"]');
       if (!b || b.disabled) return;
       b.disabled = true;
       b.setAttribute("aria-busy","true");
       let note = "";
       try {
-        const settings = JSON.parse(localStorage.getItem("warmth.settings") || "{}");
-        if (!settings || typeof settings !== "object" || Array.isArray(settings)) throw Error();
-        const previous = settings.onlinePrev === "chatted" ? "chatted" : "all";
-        const next = view.mode === "none" ? previous : "none";
-        if (next === "none") localStorage.setItem("warmth.settings", JSON.stringify({ ...settings, onlinePrev: view.mode }));
-        saving = presence(next);
-        view.mode = await saving;
-      } catch { note = t("stBad"); }
-      finally { saving = null; }
+        // A damaged legacy preference cannot prevent turning contact off.
+        if (view.mode === "none" && resumeMode(view.previous,contactSettings()) !== view.target)
+          throw Object.assign(Error(),{changed:true});
+        const next = view.target;
+        saving = presence(view,next);
+        Object.assign(view,await saving);
+        if (next === "none" && sameOwner(view)) {
+          // The database already owns this choice. Update only the
+          // backwards-compatible cache and preserve concurrent edits.
+          try {
+            localStorage.setItem("warmth.settings", JSON.stringify({ ...contactSettings(), onlinePrev:view.previous }));
+          } catch { /* The saved profile still has the restore scope. */ }
+        }
+      } catch (error) {
+        note = t(error?.changed ? "stChanged" : "stBad");
+        if (error?.changed && currentView(view)) {
+          try { Object.assign(view,await presence(view)); }
+          catch { view.mode = null; view.failed = true; }
+        }
+      } finally { saving = null; }
       if (currentView(view) && !pinFor) {
         render(note);
         wrap.querySelector('[data-x="online"]')?.focus({ preventScroll: true });
@@ -5972,6 +6014,10 @@
         else if (k === "pincancel") { pinFor = ""; render(); }
         else if (k === "online") flip();
         else if (k === "retry-online") readPresence(presenceView);
+        else if (k === "contact-scope" && !saving && currentView(presenceView)) {
+          close(true);
+          if (topW()?.page !== "Proactive") nav(OS_BASE + "Proactive.html");
+        }
         return;
       }
       const r = e.target.closest("button[data-idn]");

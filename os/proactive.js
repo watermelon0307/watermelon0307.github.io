@@ -1,6 +1,6 @@
 /* 誰可以主動找你（os/Proactive.html，我的 → 聊天與 AI；角色設定裡的「主動找你」也連到這裡）
  * 後端：GET／PUT /api/proactive（index.app.js 的 ywInitView、ywInitOf、ywInitJobOff）
- *   總開關 mode：all 都可以（預設，跟以前一樣）｜chatted 只有我主動聊過的角色（推薦）｜none 全部都不要
+ *   總開關 mode：all 都可以｜chatted 只有我主動聊過的角色（推薦）｜none 全部都不要（預設）
  *   每位角色：allow（＝!data.proactiveOff，跟角色設定、聊天設定是同一個開關）、cap 每天最多幾則（null＝預設）、callOff 不主動打電話、videoOff 打來不用視訊
  *   aiChats：角色之間私下聊天（跟「我的 → 聊天與 AI」那一列同步：使用者資料 aiChats＋localStorage warmth.settings.priv）
  * 省多少：用每位角色的每天次數上限估（主動訊息）＋每位大約 2 次（動態、留言、生活紀錄），寫「大約」。

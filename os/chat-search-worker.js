@@ -321,39 +321,62 @@ function skipPlainPage(bytes,ids) {
   for (let j=0,at=slot*WORDS;j<WORDS;j++) bits[at+j]|=mask[j];
   return true;
 }
-// An omitted row is exactly one D byte between record separators.
-// A previously deleted message must not force 511 visible neighbours
-// through the full text decoder. While constructing a negative filter
-// only, an empty T has the same safe field boundaries. Restore the
-// markers before any actual query, fallback decode or SQL recheck.
-function skipWithOmissions(bytes,ids) {
-  const omitted=[];
-  let count=0;
-  for (let start=0;start<bytes.length;) {
+// A D marker and a JSON entry are the only exceptions handled here.
+// For the negative check, replace them with whitespace-only T records.
+// Keep the plain-text loop unchanged and restore every byte even on
+// fallback. The originals, never the blank fields, determine exact hits.
+function skipSparsePage(bytes,ids) {
+  const omitted=[], extras=[];
+  let count=0, saved=0;
+  for (let start=0; start<bytes.length;) {
     if (++count>ids.length) return false;
     const next=bytes.indexOf(255,start);
+    const end=next<0?bytes.length:next;
     if (bytes[start]===68) {
-      if (start+1!==(next<0?bytes.length:next)) return false;
+      if (start+1!==end) return false;
       omitted.push(start);
-    }
-    if (next<0) break;
-    start=next+1;
+    } else if (bytes[start]===91) {
+      saved+=end-start;
+      // Fall back to normal decoding on dense or heavy metadata pages.
+      if (extras.length>=32 || saved>65536) return false;
+      extras.push({start,pos:ids[count-1],entry:bytes.slice(start,end)});
+    } else if (bytes[start]!==84) return false;
+    start=end+1;
   }
-  for (const i of omitted) bytes[i]=84;
+  if (count!==ids.length || !(extras.length || omitted.length)) return false;
   try {
-    return skipPlainPage(bytes,ids) && {visible:ids.length-omitted.length};
+    for (const i of omitted) bytes[i]=84;
+    for (const {start,entry} of extras) {
+      bytes[start]=84;
+      bytes.fill(32,start+1,start+entry.length);
+    }
+    if (!skipPlainPage(bytes,ids)) return false;
   } finally {
     for (const i of omitted) bytes[i]=68;
+    for (const {start,entry} of extras) bytes.set(entry,start);
   }
+  if (extras.length) {
+    const rows=extras.map(({pos,entry})=>fieldRow(pos,decoder.decode(entry)));
+    if (!append(rows)) throw Error('unavailable search page');
+  }
+  return {visible:ids.length-omitted.length};
+}
+function fieldRow(pos,entry) {
+  const values=JSON.parse(entry);
+  if (!Array.isArray(values) || values.length!==3 || !values.every(x=>typeof x==='string'))
+    throw Error('invalid search fields');
+  const [content,sub,caption]=values;
+  return {pos,content,sub,caption};
 }
 function appendCompact(bytes,keys) {
   if (typeof keys!=='string' || keys.length>12288 || bytes.byteLength>limit) return false;
   const ids=JSON.parse(keys);
   if (!Array.isArray(ids) || !ids.length || ids.length>512) return false;
-  if (directory && bytes.includes(68)) {
-    const skipped=skipWithOmissions(bytes,ids);
+  if (skipPlainPage(bytes,ids)) return {visible:ids.length};
+  if (directory && (bytes.includes(68) || bytes.includes(91))) {
+    const skipped=skipSparsePage(bytes,ids);
     if (skipped) return skipped;
-  } else if (skipPlainPage(bytes,ids)) return {visible:ids.length};
+  }
   let entries;
   if (bytes.includes(30)) {
     entries=[];
@@ -383,12 +406,7 @@ function appendCompact(bytes,keys) {
       outliers.push(pos);
     } else if (row[0]==='T') {
       visible.push({pos,content:row.slice(1),sub:'',caption:''});
-    } else {
-      const values=JSON.parse(row);
-      if (!Array.isArray(values) || values.length!==3 || !values.every(x=>typeof x==='string')) return false;
-      const [content,sub,caption]=values;
-      visible.push({pos,content,sub,caption});
-    }
+    } else visible.push(fieldRow(pos,row));
   }
   if (!append(visible)) return false;
   return {visible:visible.length};

@@ -209,28 +209,109 @@ export function packTip(box, before) {
 
 /** 下方的一行提示，可以帶一顆按鈕（復原） */
 export function snack(text, label, run, ms) {
-  css()
+  const styles = css()
   document.querySelector('.dk-snack')?.remove()
-  document.dispatchEvent(new Event('wos:library'))   // 主畫面的「聊天在這裡」會蓋住「復原」，先收起來
+  document.dispatchEvent(new Event('wos:library'))   // 收起前一則提示和「聊天在這裡」
   const s = el('div', 'dk-snack')
-  let timer, action
-  const bye = () => {
-    if (s.classList.contains('out')) return
+  const W = window.WOS, owner = W?.draftOwner?.()
+  const current = () => W?.isCurrentProfile?.() !== false && owner === W?.draftOwner?.()
+  let action, frame, timer, offVisible, offOwner
+  let done = false, visible = true, ready = false, hover = false, held = null
+  let remaining = ms || (label ? 6500 : 2600)
+  const stop = () => {
     clearTimeout(timer)
+    if (frame != null) cancelAnimationFrame(frame)
+    frame = timer = null
+  }
+  function dismiss() { finish(true) }
+  function finish(now) {
+    if (done) return
+    done = true
+    stop()
+    document.removeEventListener('wos:library', dismiss)
+    document.removeEventListener('visibilitychange', check)
+    window.removeEventListener('pagehide', dismiss)
+    window.removeEventListener('blur', release)
+    window.removeEventListener('pointerup', release, true)
+    window.removeEventListener('pointercancel', release, true)
+    offVisible?.()
+    offOwner?.()
     if (action) action.disabled = true
+    if (now) { s.remove(); return }
     s.classList.add('out')
     setTimeout(() => s.remove(), 200)
+  }
+
+  // Give the user the full interval after the first visible paint. Do
+  // not count a long main-thread stall as time available for Undo.
+  function check() {
+    if (done) return
+    stop()
+    if (!s.isConnected || !current()) return dismiss()
+    if (!visible || document.hidden) {
+      // A finger can be lifted outside a parked frame.
+      held = null
+      hover = false
+      return
+    }
+    if (!ready || hover || held !== null || (action && document.activeElement === action)) return
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(tick)
+    })
+  }
+  function tick() {
+    const step = Math.min(1000, remaining)
+    timer = setTimeout(() => {
+      if (!s.isConnected || !current()) return dismiss()
+      if (document.hidden || !visible) return check()
+      remaining -= step
+      if (remaining > 0) tick()
+      else finish(false)
+    }, step)
+  }
+  function release(e) {
+    if (e.type === 'blur') hover = false
+    else if (held !== e.pointerId) return
+    held = null
+    check()
   }
   s.setAttribute('role', 'status')
   s.append(el('span', '', text))
   if (label) {
     action = button('', label, () => {
-      if (action.disabled || !s.isConnected) return
-      bye()
+      if (done || action.disabled || !visible || document.hidden || !s.isConnected) return
+      if (!current()) return dismiss()
+      finish(false)
       run()
     })
+    action.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hover = true; stop() } })
+    action.addEventListener('pointerleave', () => { hover = false; check() })
+    action.addEventListener('pointerdown', e => { if (e.isPrimary) { held = e.pointerId; stop() } })
+    action.addEventListener('focus', stop)
+    action.addEventListener('blur', check)
+    action.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.stopPropagation(); dismiss() }
+    })
+    window.addEventListener('blur', release)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
     s.append(action)
   }
+  if (!current()) return dismiss()
   document.body.append(s)
-  timer = setTimeout(bye, ms || (label ? 6500 : 2600))
+  document.addEventListener('wos:library', dismiss)
+  document.addEventListener('visibilitychange', check)
+  window.addEventListener('pagehide', dismiss)
+  offVisible = W?.onVisibility?.(show => { visible = show; check() })
+  offOwner = W?.onOwnerChange?.(dismiss)
+  styles.then(ok => {
+    if (done) return
+    if (!ok) {
+      // A first visit while offline may not have the optional stylesheet.
+      s.style.cssText = 'position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;z-index:2147482001;padding:8px;background:Canvas;color:CanvasText'
+      if (action) action.style.minHeight = '44px'
+    }
+    ready = true
+    check()
+  })
 }

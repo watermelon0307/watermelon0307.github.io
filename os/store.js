@@ -1056,6 +1056,21 @@
     return '<section class="wl-box" id="sttasks"' + (busy ? ' aria-busy="true"' : '') + '><header><b>每日任務</b>' + right + '</header>' + body + '</section>';
   }
   // 明細的一列（消費明細面板與錢包裡「最近五筆」共用）。brief＝短版：只留時間與餘額
+  // Use the original vector faces as shared CSS images for small, still
+  // marks. Keep animated coins in the balance header and celebrations.
+  const statementIcons=new Map();
+  function statementCoin(kind,size) {
+    const id=kind+size;
+    if (!statementIcons.has(id)) {
+      const key='--st-tx-'+kind;
+      if (!root.style.getPropertyValue(key)) {
+        const svg=FACE[kind].replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ');
+        root.style.setProperty(key,'url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'")');
+      }
+      statementIcons.set(id,'<span class="rc3 still tx-thumb '+kind+'" style="--s:'+size+'px" aria-hidden="true"><i class="fa"><i></i></i></span>');
+    }
+    return statementIcons.get(id);
+  }
   function txRow(x, brief, net) {
     var bo = Number(x.bonus || 0), fr = bo !== 0 && Math.abs(bo) >= Math.abs(x.amount) / 2;
     var k = TXK[x.kind] || '', note = String(x.note || '');      // 備註本身就以類別開頭（「充值 ¥6」）就不再重複寫一次類別
@@ -1064,7 +1079,7 @@
     const reference = x.ref && !voice && x.kind !== 'welcome' && !/^(chat|task):/.test(x.ref);
     const title = voice && x.kind === 'refund' ? '官方語音退回' :
       (k && note.indexOf(k) === 0 ? esc(note) : esc(k || x.kind) + (note ? ' · ' + esc(note) : ''));
-    return '<div class="st-li tx">' + (bo !== 0 && Math.abs(bo) < Math.abs(x.amount) ? '<span class="pair">' + coin3d('paid', 24, true) + coin3d('free', 16, true) + '</span>' : coin3d(fr ? 'free' : 'paid', 24, true)) +
+    return '<div class="st-li tx">' + (bo !== 0 && Math.abs(bo) < Math.abs(x.amount) ? '<span class="pair">' + statementCoin('paid', 24) + statementCoin('free', 16) + '</span>' : statementCoin(fr ? 'free' : 'paid', 24)) +
       '<div>' + (showId ? '<details><summary><b>' : '<b>') + title + '</b><small>' + fmtTime(x.created_at) +
       (brief ? '' : (reference ? ' · ' + esc(x.ref) : '') + (bo ? ' · 其中贈送 ' + (bo > 0 ? '+' : '−') + Math.abs(bo).toLocaleString('en-US') : '')) +
       ' · 餘額 ' + Number(x.balance).toLocaleString('en-US') + '</small>' +
@@ -1306,6 +1321,59 @@
   }
   // 切換篩選只更新清單，保留焦點及對話框。較早的回應不可覆蓋目前篩選。
   var txRevision = 0;
+  // Rechecking a statement returns new objects even when nothing changed.
+  // Compare just the input fields used by txRow and chatNets. Never persist
+  // transaction details, DOM nodes or a second copy of the wallet.
+  const txViews=new WeakMap();
+  function sameStatement(prev, rows, filter, notice) {
+    return prev && prev.filter===filter && prev.notice===notice && prev.rows.length===rows.length &&
+      rows.every((row,i)=>{
+        const other=prev.rows[i];
+        return row.kind===other.kind && row.ref===other.ref && row.created_at===other.created_at &&
+          row.amount===other.amount && row.bonus===other.bonus && row.balance===other.balance &&
+          row.note===other.note;
+      });
+  }
+  // A recheck can prepend or retire entries in the 200-item window. Keep
+  // unchanged receipts (including expanded details) in the document. Never
+  // reuse a row just by ref: a charge and a refund may share that ref.
+  function patchStatement(el, previous, list, nets, notice) {
+    if (!previous?.rows.length || !list.length) return false;
+    const nodes=el.querySelectorAll('.st-li.tx');
+    if (nodes.length!==previous.rows.length) return false;
+    const key=(x,n)=>JSON.stringify([x.kind,x.ref,x.created_at,x.amount,x.bonus,x.balance,x.note,n?.get(x)]);
+    const old=new Map(), keep=new Set();
+    previous.rows.forEach((x,i)=>old.set(key(x,previous.nets),nodes[i]));
+    const rows=list.map(x=>{
+      const id=key(x,nets), node=old.get(id);
+      if (!node) return txRow(x,false,nets?.get(x));
+      keep.add(node);
+      old.delete(id);
+      return node;
+    });
+    if (keep.size*2<list.length) return false;
+    // Use the first retained visible item as an anchor, including when
+    // a notice is inserted before the rows. At the top, show new entries.
+    const rect=el.getBoundingClientRect();
+    const anchor=el.scrollTop>0 && Array.from(nodes).find(node=>keep.has(node) && node.getBoundingClientRect().bottom>rect.top);
+    const offset=anchor && anchor.getBoundingClientRect().top-rect.top;
+    for (const node of nodes) if (!keep.has(node)) node.remove();
+    el.querySelector('.wl-foot')?.remove();
+    let cursor=el.firstElementChild;
+    for (const row of rows) {
+      if (typeof row==='string') {
+        if (cursor) cursor.insertAdjacentHTML('beforebegin',row);
+        else el.insertAdjacentHTML('beforeend',row);
+      } else if (row===cursor) cursor=cursor.nextElementSibling;
+      else el.insertBefore(row,cursor);
+    }
+    if (notice) el.insertAdjacentHTML('afterbegin',notice);
+    if (anchor && rect.height) {
+      const delta=anchor.getBoundingClientRect().top-el.getBoundingClientRect().top-offset;
+      el.scrollTop+=delta*el.offsetHeight/rect.height;
+    }
+    return true;
+  }
   function txSheet(filter, refresh) {
     const revision = ++txRevision;
     if (!['all','in','out','chat','voice','refund','bonus'].includes(filter)) filter = 'all';
@@ -1314,9 +1382,17 @@
       var list = (w.tx || []).filter(function (x) { return filter === 'all' ||
         (filter === 'chat' && chatTx(x)) || (filter === 'voice' && (x.kind === 'voice' || (x.kind === 'refund' && String(x.ref).startsWith('voice:')))) || (filter === 'in' && x.kind === 'topup') || (filter === 'out' && x.amount < 0) || (filter === 'refund' && x.kind === 'refund') || (filter === 'bonus' && (x.kind === 'grant' || x.kind === 'welcome' || x.kind === 'task' || (x.kind === 'topup' && x.bonus > 0))); });
       if (!current()) return;
+      const notice=filter==='chat'?'':voiceNotice(w);
+      const prev=txViews.get(el);
+      const zone=new Date().getTimezoneOffset();
+      el.querySelector('.st-empty[role="alert"]')?.remove();
+      if (prev?.zone===zone && sameStatement(prev,list,filter,notice)) return;
       const nets = filter === 'chat' ? chatNets(list) : null;
-      el.innerHTML = (filter === 'chat' ? '' : voiceNotice(w)) + (list.length ? list.map(function (x) { return txRow(x, false, nets?.get(x));
-      }).join('') : '<div class="st-empty">' + (filter === 'all' ? '還沒有紀錄。' : '這一類還沒有紀錄。') + '</div>');
+      if (prev?.zone!==zone || prev.filter!==filter || !patchStatement(el,prev,list,nets,notice)) {
+        el.innerHTML = notice + (list.length ? list.map(function (x) { return txRow(x, false, nets?.get(x));
+        }).join('') : '<div class="st-empty">' + (filter === 'all' ? '還沒有紀錄。' : '這一類還沒有紀錄。') + '</div>');
+      }
+      txViews.set(el,{rows:list,filter,notice,nets,zone});
     };
     const active = !sheetWrap.hidden && !sheetWrap.classList.contains('out') && sheetWrap.querySelector('#sttxl');
     if (!active) openSheet('<div class="st-grab"></div><h2>消費明細</h2><p class="sub">充值、扣款、退款與餘額變動（最近 200 筆）</p>' +
@@ -1331,7 +1407,7 @@
     check.dataset.k = filter;
     sheetWrap.querySelectorAll('[data-s="txf"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===filter)));
     if (!refresh) el.scrollTop=0;
-    if (!current()) { if (el) el.textContent='登入之後會顯示在這裡。'; return; }
+    if (!current()) { txViews.delete(el); if (el) el.textContent='登入之後會顯示在這裡。'; return; }
     if (S.txAll) draw(S.txAll);
     if (!refresh && !walletP && S.txAll && freshBalance()) return;
     el.setAttribute('aria-busy','true');
@@ -1340,7 +1416,7 @@
       if (!current()) return;
       if (w) draw(w);
       else {
-        if (!S.txAll) el.replaceChildren();
+        if (!S.txAll) { txViews.delete(el); el.replaceChildren(); }
         const status = document.createElement('p');
         status.className='st-empty';
         status.setAttribute('role','alert');
@@ -1562,16 +1638,22 @@
     }
     S.qbuy = null;
     clearTimeout(sheetT);
+    sheetT=null;
     if (stopPv) { stopPv(); stopPv = null; }
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="st-dim" data-s="close"></div><div class="st-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label) + '">' + html + '</div>';
   }
   function closeSheet() {
     S.buyOpt = S.qbuy = null;
-    if (sheetWrap.hidden) return;
+    if (sheetWrap.hidden || sheetWrap.classList.contains('out')) return;
     if (stopPv) { stopPv(); stopPv = null; }
     sheetWrap.classList.add('out');
-    sheetT = setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; }, 230);
+    const timer=sheetT=setTimeout(function () {
+      if (timer!==sheetT || !sheetWrap.classList.contains('out')) return;
+      sheetT=null;
+      sheetWrap.hidden=true;
+      sheetWrap.replaceChildren();
+    }, 230);
   }
 
   root.addEventListener('click', function (e) {
@@ -1807,6 +1889,7 @@
       state.className = 'st-empty';
       state.setAttribute('role',pending ? 'alert' : 'status');
       state.textContent = pending ? S.walletErr : '正在重新核對…';
+      txViews.delete(list);
       list.replaceChildren(state);
     }
     if (S.tab === 'topup') renderTopupSoft();

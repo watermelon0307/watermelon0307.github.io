@@ -34,15 +34,20 @@ try {
   // Use two private module instances. One environment denies Wasm.
   const outcome=await page.evaluate(async ({samples,warmup})=>{
     const data=WarmthIME.unpack(await (await fetch('/unpacked-hw.bin')).arrayBuffer())
-    const load=async()=>{
+    const load=async(coarse)=>{
       const tag=document.createElement('script')
       await new Promise((yes,no)=>{
         tag.onload=yes;tag.onerror=no;tag.src='/os/ime/hw.js';document.head.append(tag)
       })
       tag.remove()
-      return window.WarmthIMEHw.open(data)
+      const saved=window.WebAssembly
+      try {
+        if(!coarse)window.WebAssembly=undefined
+        return window.WarmthIMEHw.open(data)
+      } finally {window.WebAssembly=saved}
     }
-    const a=await load(),b=await load()
+    const a=await load(false),b=await load(true)
+    if(a.coarseIndex||!b.coarseIndex)throw Error('coarse SIMD control invalid')
     const native=window.WebAssembly
     let attempts=0,memory
     const denied={Module:class{constructor(){attempts++;throw Error('unavailable')}}}
@@ -70,6 +75,7 @@ try {
           other=query
         } finally {window.WebAssembly=native}
       }
+      if(!b.coarseIndex||b.coarseIndex.scores.some(Boolean))throw Error("coarse index unavailable or contains private data")
       if(memory&&new Uint8Array(memory.buffer).some(value=>value!==0))throw Error('scratch data after response')
     }
     return {attempts,size:memory?.buffer.byteLength,n,times:times.map(list=>{

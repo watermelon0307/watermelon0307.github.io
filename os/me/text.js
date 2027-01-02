@@ -214,6 +214,10 @@
     ['me.g.dup', '已經有同名的分組|已经有同名的分组|同じ名前があります|같은 이름이 있어요|Name already used'],
     ['me.g.del', '刪除分組|删除分组|グループを削除|그룹 삭제|Delete group'],
     ['me.g.gone', '已刪除「{n}」|已删除“{n}”|「{n}」を削除しました|{n} 그룹을 지웠어요|Deleted {n}'],
+    ['me.g.previous', '上一頁成員|上一页成员|前のメンバー|이전 멤버|Previous members'],
+    ['me.g.next', '下一頁成員|下一页成员|次のメンバー|다음 멤버|Next members'],
+    ['me.g.range', '第 {a}–{b} 位，共 {n} 位|第 {a}–{b} 位，共 {n} 位|{n} 人中 {a}–{b} 人目|총 {n}명 중 {a}–{b}명|Members {a}–{b} of {n}'],
+    ['me.g.conflict', '分組已變更。保留最新內容，請重新開啟分組。|分组已更改。保留最新内容，请重新打开分组。|グループの内容が変わりました。最新の内容を保持しました。もう一度開いてください。|그룹이 변경되어 최신 내용을 유지했어요. 그룹을 다시 열어 주세요.|Groups changed. The newer changes were kept. Please reopen the group.'],
     ['me.g.no', '尚未分組|尚未分组|未分類|그룹 없음|Ungrouped'],
     // 桌面與捷徑
     ['me.d.pick', '自訂桌面捷徑|自定义桌面快捷方式|ホームのショートカット|홈 화면 바로가기|Home shortcuts'],

@@ -188,7 +188,7 @@
     // never the sheet, input or a profile's search index.
     if(!spotCode){
       var path='./os/finder/shortcuts.mjs';
-      spotCode=import(spotAttempt ? path+'?retry='+spotAttempt : path).catch(function(error){
+      spotCode=import(spotAttempt ? path+'#retry-'+spotAttempt : path).catch(function(error){
         spotCode=null; ++spotAttempt; throw error;
       });
     }
@@ -670,7 +670,12 @@
   });
   function newWallet(){
     dropWallet();
-    if(fc().on && !document.hidden && access())loginTimer=setTimeout(function(){if(fc().on && signed())sync(true);},800);
+    // dropWallet invalidated the previous account. The user can open the
+    // new account's balance during this delay. Reuse a fresh read, while
+    // still fetching missing amounts or a new day's counters.
+    if(fc().on && !document.hidden && access())loginTimer=setTimeout(function(){
+      if(fc().on && !document.hidden && signed())sync();
+    },800);
   }
   window.addEventListener('yw-official-account',newWallet);
   window.addEventListener('yw-official-auth',dropWallet);

@@ -65,4 +65,13 @@
 .wf-panel .wf-stats em{display:block;color:var(--muted);font:inherit;font-size:11px}
 .wf-panel .wf-over strong{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .wf-panel input:disabled{opacity:.6}
+.wf-panel .wf-run{padding:13px 14px;margin:12px 0 16px;border:1px solid var(--rule);border-radius:16px;background:var(--paper);overflow-wrap:anywhere}
+.wf-panel .wf-run h3{margin:0;font-size:15px;color:var(--violet)}
+.wf-panel .wf-run p{margin:6px 0;line-height:1.55}
+.wf-panel .wf-run .wf-actions{align-items:stretch;padding:5px 0}
+.wf-panel .wf-run button{min-height:44px;max-width:100%;white-space:normal}
+.wf-panel .wf-run .wf-run-start{background:var(--violet);color:var(--paper);font-weight:650}
+.wf-panel .wf-run .wf-run-state{font-weight:600;color:var(--violet)}
+.wf-panel .wf-run-result{font-variant-numeric:tabular-nums}
+.wf-panel .wf-run-result>div{display:flex;align-items:baseline;justify-content:space-between;border-top:1px solid var(--rule);font-size:13px;padding:5px 0}
 @media (prefers-reduced-motion:reduce){.wf-panel input:before{transition:none}}

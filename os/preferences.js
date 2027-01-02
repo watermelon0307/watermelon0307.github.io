@@ -138,7 +138,7 @@
     return save(patch,true);
   }
   // 只接受後端回覆的 aiChats。尚未完成的讀取不能取代後來的寫入。
-  let version = 0, pending;
+  let version = 0, presenceVersion = 0, pending;
   const current = () => (root===window || sameProfile(root)) && (root.WOS.isCurrentProfile?.() ?? root.YWIdn?.isCurrent?.()) !== false;
   function owner() { return root.WOS.draftOwner(); }
   async function proactive(body, view) {
@@ -149,9 +149,17 @@
       await pending.catch(()=>{});
       if (!current() || account !== owner()) return {stale:true};
     }
-    const turn = ++version;
-    const stale = () => !current() || account !== owner() || turn !== version;
-    const path = !body && view === 'count' ? '/api/proactive?view=count' : '/api/proactive';
+    // The identity switch and the count badge have different response
+    // shapes. Neither read should invalidate the other. Writes still
+    // invalidate both views, including an old profile's in-flight read.
+    const status = view === 'presence';
+    if (body) { ++version; ++presenceVersion; }
+    else if (status) ++presenceVersion;
+    else ++version;
+    const turn = status ? presenceVersion : version;
+    const stale = () => !current() || account !== owner() || turn !== (status ? presenceVersion : version);
+    const path = view === 'presence' ? '/api/proactive?view=presence' :
+      !body && view === 'count' ? '/api/proactive?view=count' : '/api/proactive';
     const request = root.WOS.api(path, body ? {method:'PUT',body} : {});
     if (body) pending = request;
     try {
@@ -166,13 +174,24 @@
     } finally { if (pending === request) pending = null; }
   }
   // 「我的」的在線／隱身＝「誰可以主動找你」的總開關（/api/proactive 的 mode）。
-  // 隱身＝none；回到在線時還原隱身前選的 all／chatted（存在 warmth.settings 的 onlinePrev），沒有就用預設 all。
+  // 恢復使用者的聯絡範圍。舊版偏好不能取代目前存檔。
   const MODES = ['all','chatted'];
   async function online(on, current) {
     if (on === undefined) return proactive();
-    if (!on && MODES.includes(current)) save({onlinePrev:current});
-    const prev = read().onlinePrev;
-    return proactive({mode: on ? (MODES.includes(prev) ? prev : 'all') : 'none'});
+    if (typeof on !== 'boolean') throw Error('請確認聯絡設定');
+    const account = owner();
+    const state = await proactive(null,'presence');
+    if (state.stale || account !== owner()) return {stale:true};
+    const {mode:before,previous,paused} = state.data;
+    if (paused || !['none',...MODES].includes(before) ||
+        (previous !== null && !MODES.includes(previous)) || (current && current !== before))
+      return {stale:true};
+    if (on === (before !== 'none')) return state;
+    const legacy = on && !previous ? latest().onlinePrev : null;
+    const mode = on ? (previous || (legacy == null || legacy === 'all' ? 'all' : 'chatted')) : 'none';
+    const result = await proactive({mode,before,previous},'presence');
+    if (!on && !result.stale && result.data?.mode === 'none') save({onlinePrev:before});
+    return result;
   }
   root.YWPreferences = Object.freeze({recover,read,save,low,setLow,chat,island,desktopNames,notifications,quiet,migrateMessages,proactive,online});
 })(window);

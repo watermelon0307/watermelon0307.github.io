@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 export async function verifyLargeSearch(page,cid,baseline,frame) {
   const variant=process.env.SEARCH_VARIANT || 'dense';
-  assert.ok(['dense','sparse','small','blocked','delivery','offline','picker','handoff','previews','focus','stall'].includes(variant));
+  assert.ok(['dense','sparse','small','blocked','delivery','offline','picker','handoff','previews','focus','stall','arrival'].includes(variant));
   const gaps=process.env.SEARCH_GAPS==='1';
   const symbols=process.env.SEARCH_RECORDS==='symbols';
   const mixed=symbols || process.env.SEARCH_RECORDS==='mixed';
@@ -24,7 +24,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
       db.run(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
         INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,variant,meta)
         SELECT 'large_'||i,?, 'user','text','第'||i||'則 '||CASE WHEN i<=? THEN ? ELSE '' END||i,?+i,0,? FROM seq`,
-        ['stall','blocked','delivery','offline'].includes(variant)?6000:100000,cid,projected?8192:100000,
+        ['arrival','stall','blocked','delivery','offline'].includes(variant)?6000:100000,cid,projected?8192:100000,
         symbols?'本週，寫作課。第１次 Meeting 開始了！サクラ '.repeat(4)+' 🌊 こんにちは 👩🏽‍🔧 週六 ☀️ 카페 🌸 CAFÉ 🇹🇼 '.repeat(2):
           mixed?'本週，寫作課。第１次 Meeting 開始了！サクラ '.repeat(6):'午後散步去看海。'.repeat(16),stamp,
         mixed?JSON.stringify({model:'fixture',usage:{input:8},status:'sent'}):'{}');
@@ -57,6 +57,7 @@ export async function verifyLargeSearch(page,cid,baseline,frame) {
   if (process.env.SEARCH_UPDATES==='1') return (await import('./search-updates.mjs')).verifyUpdates(page,cid,baseline);
   if (process.env.SEARCH_EDITED==='1') return verifyEdits(page,cid,baseline);
   if (['blocked','delivery','offline'].includes(variant)) return verifyFailure(page,cid,variant,baseline);
+  if (variant==='arrival') return verifyFirstAck(page,cid);
   if (variant==='stall') return verifyStall(page,cid,baseline);
   if (variant==='focus') return (await import('./search-inbox-prepare.mjs')).verifySearchFocus(page,frame,cid,baseline);
   if (variant==='previews') return (await import('./search-previews.mjs')).verifyPreviews(page,cid,baseline);
@@ -416,6 +417,85 @@ async function verifyFailure(page,cid,variant,baseline) {
     }
   } finally {
     if (variant==='offline') await page.unroute(pattern,reject);
+  }
+}
+
+// Release real response events only when the live query has resumed its
+// own SQL cursor. Do not replace the worker, the clock or the result set.
+async function verifyFirstAck(page,cid) {
+  const runs=await page.evaluate(async cid=>{
+    const db=YWVecMemApp.db, raw=db.raw, send=Worker.prototype.postMessage, read=db.all;
+    if (!await WarmthSearch.indexModule(undefined,true)) throw Error('index not ready');
+    const output=[];
+    for (const mode of ['late','cancel','edit']) {
+      raw.chatIndex?.close();
+      raw.searchBlocks?.release();
+      const ctrl=new AbortController(), held=[];
+      let count=0,pages=0,target,listener,index,released=false,useful=false;
+      function resume(){
+        released=true;
+        target.onmessage=listener;
+        for(const event of held.splice(0))listener.call(target,event);
+      }
+      Worker.prototype.postMessage=function(payload,...rest){
+        if (payload?.bounded && payload.buffers) {
+          if (!target) {
+            index=raw.chatIndex;
+            listener=this.onmessage;
+            target=this;
+            this.onmessage=event=>held.push(event);
+          } else if(target!==this) throw Error('unexpected second worker');
+          count++;
+        }
+        return send.call(this,payload,...rest);
+      };
+      db.all=function(sql,...args) {
+        const result=read.call(this,sql,...args);
+        if (sql.includes('WITH page AS MATERIALIZED') && ++pages===2 && target) {
+          useful=!index.closed;
+          if(mode==='cancel')ctrl.abort();
+          if(mode==='edit')db.run('UPDATE messages SET content=? WHERE id=?','剛更新的文字','large_1');
+          resume();
+        }
+        return result;
+      };
+      const find=async q=>{
+        const r=await fetch('/api/conversations/'+encodeURIComponent(cid)+'/search?'+new URLSearchParams({q,indexed:'1'}),{signal:ctrl.signal});
+        if (!r.ok)throw Error('lookup '+r.status);
+        return (await r.json()).map(row=>row.id);
+      };
+      try {
+        let ids;
+        try { ids=await find('第1則'); }
+        catch(error) {
+          if(mode!=='cancel' || error.name!=='AbortError')throw error;
+          ids=[];
+        }
+        if(!target || !released || !useful)throw Error('worker discarded before SQL could take over');
+        if(mode==='late'){
+          const before=count;
+          const next=await find('第6000則');
+          if(!index.received || index!==raw.chatIndex || before!==count || next.join()!=='large_6000')
+            throw Error('first delivery did not recover the existing index');
+        } else if (raw.chatIndex || !index.closed || index.pending.size) {
+          throw Error('old worker retained after '+mode);
+        }
+        output.push({mode,ids,pages,failed:!!WarmthFluid.snapshot().searchWorker?.failures});
+      } finally {
+        if(target&&!released)resume();
+        db.all=read;
+        Worker.prototype.postMessage=send;
+        ctrl.abort();
+        raw.chatIndex?.close();
+      }
+    }
+    return output;
+  },cid);
+  console.log('Late worker',JSON.stringify(runs));
+  for(const {mode,ids,pages,failed} of runs) {
+    assert.equal(failed,false,'a late ack, cancellation or edit is not an outage');
+    assert.deepEqual(ids,mode==='late'?['large_1']:[]);
+    assert.ok(pages>=2);
   }
 }
 

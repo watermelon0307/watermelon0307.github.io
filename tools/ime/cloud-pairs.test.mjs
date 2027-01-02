@@ -1,4 +1,4 @@
-// The compiled bytes must run without imports and cannot change the
+// Only the coarse index imports its own memory. Both kernels preserve the
 // usable dictionary, the score of any candidate or the offline fallback.
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -70,4 +70,63 @@ test('no work on coarse passes, cleanup after success and interruption',()=>{
   equal(ink,{limit:12,script:'hans'})
   assert.equal(calls,481)
   assert.equal(builds,1)
+})
+
+test('sparse rows keep unsigned products, the last partial block and the public dictionary',()=>{
+  const bytes=Buffer.from(js.match(/var code = atob\('([a-zA-Z0-9+/]+=*)'\);/)[1],'base64')
+  const mod=new WebAssembly.Module(bytes)
+  assert.deepEqual(WebAssembly.Module.imports(mod),[{module:'index',name:'memory',kind:'memory'}])
+  const memory=new WebAssembly.Memory({initial:1,maximum:1})
+  const {add}=new WebAssembly.Instance(mod,{index:{memory}}).exports
+  for(const n of [1,3,7,8,9,15,16,17,31,319,320,321]){
+    const stride=(n+7)&~7, base=4*stride
+    const scores=new Uint32Array(memory.buffer,0,stride)
+    const feat=new Uint8Array(memory.buffer,base,n*200)
+    scores.fill(0)
+    for(let i=0;i<feat.length;i++)feat[i]=i%n===0?255:((i*13+187)%256)
+    const copy=feat.slice()
+    for(let i=0;i<200;i+=4){
+      const at=base+i*n
+      add(n,at,at+n,at+n*2,at+n*3,255,255,255,255)
+    }
+    assert.equal(scores[0],200*255*255)
+    for(let i=1;i<n;i++){
+      let ref=0
+      for(let k=0;k<200;k++)ref+=255*copy[n*k+i]
+      assert.equal(scores[i],ref)
+    }
+    assert.deepEqual(feat,copy,'dictionary changed during ranking')
+  }
+})
+
+test('coarse SIMD keeps scores private, retries partial failures from zero and honours JS fallback',()=>{
+  const scalar=load(undefined),fast=load(WebAssembly)
+  const lane=fast.coarseIndex
+  assert.ok(lane)
+  assert.equal(scalar.coarseIndex,null)
+  assert.equal(lane.scores.buffer,fast.feat.buffer)
+  assert.ok(lane.scores.byteLength<=fast.feat.byteOffset)
+  assert.deepEqual(fast.feat,scalar.feat)
+  const call=lane.add
+  const options={coarse:true,limit:240,script:'hans'}
+  const expected=structuredClone(scalar.recognize(ink,options))
+  const equal=()=>{
+    assert.deepEqual(structuredClone(fast.recognize(ink,options)),expected)
+    assert.ok(!lane.scores.some(Boolean),'retained handwriting scores')
+    assert.deepEqual(fast.feat,scalar.feat)
+  }
+  equal()
+  let count=0
+  lane.add=(...args)=>{
+    call(...args)
+    if(++count===2)throw new Error('test-only interruption after writing rows')
+  }
+  equal()
+  assert.equal(count,2)
+  assert.equal(fast.coarseIndex,null)
+  equal()
+  assert.equal(count,2)
+  const denied=load({Memory:WebAssembly.Memory,Module:class{constructor(){throw Error('unavailable')}}})
+  assert.equal(denied.coarseIndex,null)
+  assert.deepEqual(structuredClone(denied.recognize(ink,options)),expected)
 })

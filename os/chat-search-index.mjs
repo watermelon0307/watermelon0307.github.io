@@ -38,7 +38,8 @@ function deferWorker(owner,timeout=false) {
   globalThis.WarmthFluid?.searchFailure?.(timeout);
 }
 const paused=owner=>(retryAt.get(owner)||0)>performance.now();
-async function waitForWorker(index,promise,signal) {
+const FIRST_DELAY=Symbol('worker starting');
+async function waitForWorker(index,promise,signal,allowCatchUp=false) {
   if (signal?.aborted) return null;
   let cancel,timer;
   const interrupted = new Promise(done => {
@@ -50,6 +51,9 @@ async function waitForWorker(index,promise,signal) {
       // the first batch. Only time silence while the worker has work.
       const elapsed=index.pending.size ? performance.now()-index.lastProgress : 0;
       if (elapsed>=1200) {
+        if (allowCatchUp && !index.received && signal===index.signal && !index.retiring &&
+            index===index.owner.chatIndex && !globalThis.document?.hidden)
+          return done(FIRST_DELAY);
         index.failWorker(true);
         return cancel();
       }
@@ -64,9 +68,9 @@ async function waitForWorker(index,promise,signal) {
   }
 }
 
-function yieldForInput() {
-  if (globalThis.WarmthSearch?.nextTask) return globalThis.WarmthSearch.nextTask();
-  if (globalThis.scheduler?.yield) return scheduler.yield();
+function yieldForInput(waitingForWorker=false) {
+  if (globalThis.WarmthSearch?.nextTask) return globalThis.WarmthSearch.nextTask(waitingForWorker);
+  if (!waitingForWorker && globalThis.scheduler?.yield) return scheduler.yield();
   return new Promise(done => setTimeout(done,0));
 }
 
@@ -851,94 +855,135 @@ export async function findPositions(db, conversation, plan) {
   let since = performance.now();
   // Apply even an expensive filter to one ordered page at a time. Only the
   // hits and a single cursor row cross the SQL.js/JS boundary.
-  while (!signal.aborted) {
-    if (expired()) return [];
-    if (revision !== owner.messageRevision || owner.inTx) return null;
-    const [range,args] = cursor.bounds();
-    if (plan.preview && !exactPages) {
-      const empty=emptyPreview(db,plan,cursor,range,[conversation,...args]);
-      if (empty) {
-        if (empty.last && Number.isSafeInteger(plan.stopAt) && empty.last.ts<=plan.stopAt) return ids;
-        if (!cursor.advance(empty.last)) return ids;
-        if (performance.now()-since > 5) { await yieldForInput(); since=performance.now(); }
-        continue;
-      }
-      exactPages=PREVIEW_WINDOW/PAGE;
-    }
-    if (exactPages) --exactPages;
-    const rows = db.all(`WITH page AS MATERIALIZED (
-      SELECT m.rowid AS pos, m.created_at AS ts, CASE WHEN ${where.join(" AND ")} THEN 1 ELSE 0 END AS hit
-      FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
-      WHERE m.conversation_id=?${day ? ' AND m.created_at>=? AND m.created_at<?' : ''}${range}
-      ORDER BY m.created_at DESC,m.rowid DESC LIMIT ${PAGE}
-    ), boundary AS (SELECT pos FROM page ORDER BY ts DESC,pos DESC LIMIT 1 OFFSET ${PAGE-1})
-    SELECT pos,ts,hit,pos=(SELECT pos FROM boundary) AS last FROM page
-      WHERE hit OR pos=(SELECT pos FROM boundary)
-      ORDER BY ts DESC,pos DESC`,...bindings,conversation,...(day||[]),...args);
-    for (const row of rows) if (row.hit) {
-      if (!Number.isSafeInteger(row.pos)) return null;
-      ids.push(row.pos);
-      if (ids.length===limit) return ids;
-    }
-    const last = rows[rows.length-1];
-    // The drawer already enforced this exclusive boundary in SQL. Every
-    // subsequent page is at least as old, even across a timestamp tie.
-    if (last?.last && Number.isSafeInteger(plan.stopAt) && last.ts<=plan.stopAt) return ids;
-    if (!cursor.advance(last?.last && last)) return ids;
-    // Recent/common terms can finish immediately. For rare queries share
-    // the build already in progress instead of scanning the thread twice.
-    if (buildAfterPage) {
-      buildAfterPage = false;
-      if (signal.aborted || expired()) return [];
-      try {
-        index = owner.chatIndex = new ThreadIndex(db, conversation);
-        index.watchQuery(needle,includeCaption,signal);
-      } catch {
-        const positions=recover();
-        if (positions) return positions;
-      }
-    }
-    while (index) {
-      const ready = await waitForWorker(index,index.ready,signal);
-      if (signal.aborted || expired()) return [];
-      if (revision!==owner.messageRevision || owner.inTx) return null;
-      // A query may arrive after the picker has dropped its first text
-      // page. Reuse the completed directory, even for a multi-range scan.
-      if (index.prepared && !owner.chatIndex && !paused(owner) && large(owner,conversation)) {
-        const positions=nearby(db,conversation,plan,expired);
-        if (positions) return positions;
-        try {
-          index=owner.chatIndex=new ThreadIndex(db,conversation);
-          index.watchQuery(needle,includeCaption,signal);
+  let catchUp=0;
+  try {
+    while (!signal.aborted) {
+      if (expired()) return [];
+      if (revision !== owner.messageRevision || owner.inTx) return null;
+      const [range,args] = cursor.bounds();
+      if (plan.preview && !exactPages) {
+        const empty=emptyPreview(db,plan,cursor,range,[conversation,...args]);
+        if (empty) {
+          if (empty.last && Number.isSafeInteger(plan.stopAt) && empty.last.ts<=plan.stopAt) return ids;
+          if (!cursor.advance(empty.last)) return ids;
+          if (performance.now()-since > 5) { await yieldForInput(); since=performance.now(); }
           continue;
-        } catch { break; }
+        }
+        exactPages=PREVIEW_WINDOW/PAGE;
       }
-      if (ready && index===owner.chatIndex) {
-        const answer = await waitForWorker(index,index.send({needle,includeCaption,takeDirectory:index.limited}),signal);
+      if (exactPages) --exactPages;
+      const rows = db.all(`WITH page AS MATERIALIZED (
+        SELECT m.rowid AS pos, m.created_at AS ts, CASE WHEN ${where.join(" AND ")} THEN 1 ELSE 0 END AS hit
+        FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+        WHERE m.conversation_id=?${day ? ' AND m.created_at>=? AND m.created_at<?' : ''}${range}
+        ORDER BY m.created_at DESC,m.rowid DESC LIMIT ${PAGE}
+      ), boundary AS (SELECT pos FROM page ORDER BY ts DESC,pos DESC LIMIT 1 OFFSET ${PAGE-1})
+      SELECT pos,ts,hit,pos=(SELECT pos FROM boundary) AS last FROM page
+        WHERE hit OR pos=(SELECT pos FROM boundary)
+        ORDER BY ts DESC,pos DESC`,...bindings,conversation,...(day||[]),...args);
+      for (const row of rows) if (row.hit) {
+        if (!Number.isSafeInteger(row.pos)) return null;
+        ids.push(row.pos);
+        if (ids.length===limit) return ids;
+      }
+      const last = rows[rows.length-1];
+      // The drawer already enforced this exclusive boundary in SQL. Every
+      // subsequent page is at least as old, even across a timestamp tie.
+      if (last?.last && Number.isSafeInteger(plan.stopAt) && last.ts<=plan.stopAt) return ids;
+      if (!cursor.advance(last?.last && last)) return ids;
+      // Recent/common terms can finish immediately. For rare queries share
+      // the build already in progress instead of scanning the thread twice.
+      if (buildAfterPage) {
+        buildAfterPage = false;
         if (signal.aborted || expired()) return [];
-        if (index===owner.chatIndex) {
-          // A streaming search is valid for exactly one query. Terminate
-          // the worker instead of keeping that query or its candidates.
-          try {
-            if (answer?.directory && Array.isArray(answer.ids)) {
-              if (revision===owner.messageRevision && index.limited && !index.retiring) {
-                if (index.repair) refreshMasks(owner,conversation,index.repair,answer.directory);
-                else rememberBlocks(owner,conversation,answer.directory,index.range);
-              }
-              return index.withTail(db,answer.ids);
-            }
-            if (Array.isArray(answer)) return index.withTail(db,answer);
-          }
-          finally { if (index.limited) index.close(); }
+        try {
+          index = owner.chatIndex = new ThreadIndex(db, conversation);
+          index.watchQuery(needle,includeCaption,signal);
+        } catch {
+          const positions=recover();
+          if (positions) return positions;
         }
       }
-      if (paused(owner)) {
-        const positions=recover();
-        if (positions) return positions;
+      while (index) {
+        // The first batch may still be downloading the worker's scripts.
+        // Resume this query's exact SQL cursor at the normal timeout. Do not
+        // wait longer for a reply or send the worker a second copy of a page.
+        if (catchUp) {
+          if (signal.aborted || expired()) return [];
+          if (revision!==owner.messageRevision || owner.inTx) return null;
+          if (!index.closed && !index.received) {
+            if (performance.now()<catchUp) break;
+            index.failWorker(true);
+          }
+          catchUp=0;
+        }
+        const ready = await waitForWorker(index,index.ready,signal,!plan.preview);
+        if (ready===FIRST_DELAY) {
+          catchUp=performance.now()+600;
+          if (signal.aborted || expired()) return [];
+          if (revision!==owner.messageRevision || owner.inTx) return null;
+          // A previous scan can still cover a sparse query at the wider
+          // recovery budget. Use its exact SQL checks now instead of
+          // walking unrelated cursor pages during the late-reply window.
+          // The finally below retires the silent worker on this path too.
+          if (owner.searchBlocks?.current(conversation)) {
+            const positions=nearby(db,conversation,plan,expired,32);
+            if (positions) return positions;
+          }
+          break;
+        }
+        if (signal.aborted || expired()) return [];
+        if (revision!==owner.messageRevision || owner.inTx) return null;
+        // A query may arrive after the picker has dropped its first text
+        // page. Reuse the completed directory, even for a multi-range scan.
+        if (index.prepared && !owner.chatIndex && !paused(owner) && large(owner,conversation)) {
+          const positions=nearby(db,conversation,plan,expired);
+          if (positions) return positions;
+          try {
+            index=owner.chatIndex=new ThreadIndex(db,conversation);
+            index.watchQuery(needle,includeCaption,signal);
+            continue;
+          } catch { break; }
+        }
+        if (ready && index===owner.chatIndex) {
+          const answer = await waitForWorker(index,index.send({needle,includeCaption,takeDirectory:index.limited}),signal);
+          if (signal.aborted || expired()) return [];
+          if (index===owner.chatIndex) {
+            // A streaming search is valid for exactly one query. Terminate
+            // the worker instead of keeping that query or its candidates.
+            try {
+              if (answer?.directory && Array.isArray(answer.ids)) {
+                if (revision===owner.messageRevision && index.limited && !index.retiring) {
+                  if (index.repair) refreshMasks(owner,conversation,index.repair,answer.directory);
+                  else rememberBlocks(owner,conversation,answer.directory,index.range);
+                }
+                return index.withTail(db,answer.ids);
+              }
+              if (Array.isArray(answer)) return index.withTail(db,answer);
+            }
+            finally { if (index.limited) index.close(); }
+          }
+        }
+        if (paused(owner)) {
+          const positions=recover();
+          if (positions) return positions;
+        }
+        index = null;
       }
-      index = null;
+      if (catchUp || performance.now()-since > 5) {
+        await yieldForInput(!!catchUp);
+        since=performance.now();
+      }
     }
-    if (performance.now()-since > 5) { await yieldForInput(); since=performance.now(); }
+    return [];
+  } finally {
+    // An early result, a cancellation or a new owner must not leave a
+    // stalled worker, its watchdog or a private query in the background.
+    if (catchUp && index && !index.closed) {
+      if (signal.aborted || expired() || owner.inTx || revision!==owner.messageRevision)
+        index.close();
+      else if (!index.received) index.failWorker(true);
+      else if (index.count==null || index.limited) index.close();
+    }
   }
-  return [];
 }

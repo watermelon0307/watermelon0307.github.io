@@ -157,14 +157,46 @@ try {
       const raw=await (await fetch('/api/proactive')).text();
       const mid=performance.now();
       const text=await (await fetch('/api/proactive?view=count')).text();
-      const end=performance.now(), full=JSON.parse(raw);
-      out.push({mode,expected:full.chars.filter(c=>c.ok).length,summary:JSON.parse(text),
-        bytes:[new Blob([raw]).size,new Blob([text]).size],ms:[Math.round(mid-start),Math.round(end-mid)]});
+      const end=performance.now();
+      const response=await fetch('/api/proactive?view=presence');
+      const lean=await response.text();
+      const done=performance.now(), full=JSON.parse(raw);
+      if(!response.ok || !/no-store/.test(response.headers.get('Cache-Control')))throw Error('presence cache');
+      out.push({mode,expected:full.chars.filter(c=>c.ok).length,summary:JSON.parse(text),presence:JSON.parse(lean),
+        bytes:[raw,text,lean].map(s=>new Blob([s]).size),
+        ms:[mid-start,end-mid,done-end].map(n=>Math.round(n*10)/10)});
     }
     return out;
   });
-  for(const {mode,expected,summary:data} of summary)
+  for(const {mode,expected,summary:data,presence,bytes} of summary){
     assert.deepEqual(data,{count:expected,mode,aiChats:mode==='chatted'});
+    assert.deepEqual(presence,{mode,previous:mode==='none'?null:mode,paused:false});
+    assert.ok(bytes[2]<=60 && bytes[0]>bytes[2]);
+  }
+  // No malformed, stale or mixed-purpose writes may turn contacts on.
+  const invalid=await page.evaluate(async()=>{
+    const put=async body=>(await fetch('/api/proactive?view=presence',{method:'PUT',
+      headers:{'content-type':'application/json'},body:JSON.stringify(body)})).status;
+    const first={mode:'chatted',before:'none',previous:null};
+    return [await put({mode:'all'}),await put({...first,aiChats:true}),
+      await put({...first,before:'all'}),await put({...first,previous:'all'}),
+      await (await fetch('/api/proactive?view=presence')).json()];
+  });
+  assert.deepEqual(invalid,[400,400,409,409,{mode:'none',previous:null,paused:false}]);
+  const switched=await f.evaluate(async()=>{
+    const prefs=window.YWPreferences;
+    const [presence,count]=await Promise.all([prefs.proactive(null,'presence'),prefs.proactive(null,'count')]);
+    if(presence.stale || count.stale || presence.data.mode!==count.data.mode)throw Error('unrelated refresh discarded presence');
+    if(!prefs.save({onlinePrev:'chatted'}))throw Error('legacy preference not stored');
+    const sequence=[];
+    for(const [on,current] of [[true,'none'],[false,'chatted'],[true,'none']]){
+      const r=await prefs.online(on,current);
+      if(!r.data || r.stale)throw Error('permission not acknowledged');
+      sequence.push(r.data);
+    }
+    return sequence;
+  });
+  assert.deepEqual(switched,['chatted','none','chatted'].map(mode=>({mode,paused:false,previous:'chatted'})));
   assert.ok(summary[0].expected>summary[1].expected && summary[1].expected>0);
   assert.equal(summary[2].expected,0);
   console.log('✓ Proactive contact totals and privacy',summary);

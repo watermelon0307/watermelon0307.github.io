@@ -18,6 +18,10 @@
   function hide(id) { var o = readHidden(); o[id] = Date.now(); writeHidden(o); }
   function unhide(id) { var o = readHidden(); if (o[id]) { delete o[id]; writeHidden(o); return true; } return false; }
   function isHidden(id) { return !!readHidden()[id]; }
+  function hiddenIds() {
+    const hidden = readHidden();
+    return new Set(Object.keys(hidden).filter(id => hidden[id]));
+  }
 
   // wx.js 的 convs() 用：藏起來的拿掉（all＝true 時全部留著，例如通訊錄、搜尋）；置頂的排前面（其餘維持原本的時間順序）
   function arrange(list, all) {
@@ -535,5 +539,5 @@
     return { menu: function (k) { var c = find(k); if (c) menu(c); }, confirmDel: function (k) { var c = find(k); if (c) confirmDel(c); }, closeSwipe: closeSwipe };
   }
 
-  window.WXM = { v: 1, arrange: arrange, pinFirst: pinFirst, attach: attach, hide: hide, unhide: unhide, isHidden: isHidden, KEY: HK };
+  window.WXM = { v: 1, arrange: arrange, pinFirst: pinFirst, attach: attach, hide: hide, unhide: unhide, isHidden: isHidden, hiddenIds: hiddenIds, KEY: HK };
 })();

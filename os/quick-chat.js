@@ -56,11 +56,11 @@
     function inChat() { return S().view === 'chat' && !!idOf(S().who); }
     function api(p, o) { return W.api(p, o); }
     function redraw() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
-    function av(who, cls) {
+    function av(who, cls, entry) {
       const c = chOf(who) || {}, a = typeof c.avatar === 'string' ? c.avatar.trim() : '';
       const u = W.portraitSource?.(a) ?? (/^(\/uploads\/|https?:|data:image\/|blob:|avatars\/|\.\.?\/)/.test(a) ? a : '');
       const pic = W.portraitImage?.(u) || (u ? '<img alt="" src="' + esc(u) + '">' : esc(Array.from(c.name || 'T').slice(-1)[0]));
-      return '<span class="yq-av ' + (cls || '') + '" style="--c:' + (Q.hex(Q.char(c.id).color) || 'transparent') + '">' + pic + '</span>';
+      return '<span class="yq-av ' + (cls || '') + '" style="--c:' + (Q.hex((entry || Q.char(c.id)).color) || 'transparent') + '">' + pic + '</span>';
     }
     function keys() { var L = inst.__live; return L && L.convOf ? Object.keys(L.convOf).filter(function (k) { return L.convOf[k].type === 'direct' && idOf(k) && !(L.convOf[k].settings && L.convOf[k].settings.branchOf); }) : []; }
     function ago(t) { var d = Date.now() - t; return d < 60000 ? '剛剛' : d < 3600000 ? Math.floor(d / 60000) + ' 分鐘前' : d < DAY ? Math.floor(d / 3600000) + ' 小時前' : Math.floor(d / DAY) + ' 天前'; }
@@ -229,6 +229,7 @@
       silentEntry=true;
       if(show){
         if(pendingPaint){pendingPaint=false;redraw();}
+        switchPanel?.resume();
         refreshTheme();
       }
       else{
@@ -691,22 +692,231 @@
     function host(k, a) { try { var H2 = window.top.YWQuickHub; if (H2) { H2.open(k, a); return true; } } catch (e) { /* 略過 */ } flash('快捷中心還在載入'); return false; }
 
     // ---- 切換角色 ----
-    var swT = 'recent';
+    var swT = 'recent', switchPanel = null;
+    // One synchronous view of each store. Never reparse the archive
+    // flags or walk the whole contact book for each chip and each row.
+    function switchRows() {
+      const cfg = Q.cfg(), book = Q.chars(), tabs = arr(cfg.tabs);
+      const hidden = window.WXM?.hiddenIds?.();
+      const all = [], groups = new Set(), byId = new Map();
+      for (const k of keys()) {
+        const id = idOf(k), conv = convId(k);
+        const archived = hidden ? hidden.has(conv) : !!window.WXM?.isHidden(conv);
+        const entry = Object.hasOwn(book, id) ? obj(book[id]) : {};
+        const row = { k, id, conv, entry, archived };
+        all.push(row);
+        if (!archived) {
+          if (!byId.has(id)) byId.set(id, row);
+          if (entry.grp) groups.add(entry.grp);
+        }
+      }
+      const gs = Q.groups().filter(g => groups.has(g[0]));
+      if (swT.startsWith('g:') && !groups.has(swT.slice(2))) swT = 'recent';
+      // Archived pinned conversations belong to the archive, too.
+      let rows = all.filter(r => r.archived === (swT === 'arch'));
+      if (swT === 'tabs') rows = tabs.map(id => byId.get(id)).filter(Boolean);
+      else if (swT === 'pin' || swT === 'recent') {
+        const pin = swT === 'pin', order = pin ? arr(cfg.pinOrd) : arr(Q.local().recent);
+        const positions = new Map();
+        order.forEach((id, i) => { if (!positions.has(id)) positions.set(id, i); });
+        if (pin) rows = rows.filter(r => convOf(r.k).pinned);
+        const at = r => positions.get(pin ? r.conv : r.id) ?? order.length;
+        rows.sort((a, b) => at(a) - at(b));
+      } else if (swT === 'talk') {
+        for (const r of rows) {
+          const last = lastOf(r.k, 'npc') || lastOf(r.k, 'me');
+          r.at = last?.ts || Number(convOf(r.k).lastMessageAt) || 0;
+        }
+        rows.sort((a, b) => b.at - a.at);
+      } else if (swT.startsWith('g:')) rows = rows.filter(r => r.entry.grp === swT.slice(2));
+      const choices = [['recent', '最近'], ['tabs', '分頁'], ['pin', '置頂'], ['talk', '最近聊天']]
+        .concat(gs.map(g => ['g:' + g[0], g[0], Q.hex(g[1])]), [['arch', '已封存']]);
+      return { rows, choices, tabs: new Set(tabs) };
+    }
     function switcher() {
-      function list() {
-        var ks = keys(), hid = window.WXM ? window.WXM.isHidden : function () { return false; }, rec = arr(Q.local().recent), tm = function (k) { var l = lastOf(k, 'npc') || lastOf(k, 'me'); return (l && l.ts) || Number(convOf(k).lastMessageAt) || 0; };
-        if (swT === 'arch') return ks.filter(function (k) { return hid(convId(k)); });
-        ks = ks.filter(function (k) { return !hid(convId(k)); });
-        if (swT === 'recent') return ks.sort(function (a, b) { var i = rec.indexOf(idOf(a)), j = rec.indexOf(idOf(b)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
-        if (swT === 'pin') return pinned(); if (swT === 'talk') return ks.sort(function (a, b) { return tm(b) - tm(a); });
-        if (swT === 'tabs') return arr(Q.cfg().tabs).map(function (id) { return ks.filter(function (k) { return idOf(k) === id; })[0]; }).filter(Boolean);
-        return ks.filter(function (k) { return Q.char(idOf(k)).grp === swT.slice(2); });
+      if (switchPanel?.open || !W.isCurrentProfile()) return;
+      const owner = W.draftOwner(), live = new Map();
+      let state, holder, off, ownerOff, watch, frame = 0, step = 64;
+      const ctl = switchPanel = Q.sheet({ label: '切換角色', cls: 'yq-switch', act, onClose: dispose });
+      const body = ctl.body;
+      function current() {
+        return ctl.open && W.isCurrentProfile() && W.draftOwner() === owner;
       }
-      function html() {
-        var l = list(), tabs = arr(Q.cfg().tabs), gs = Q.groups().filter(function (g) { return keys().some(function (k) { return Q.char(idOf(k)).grp === g[0]; }); });
-        return '<div class="yq-h"><b>切換角色</b><p>草稿、捲到哪裡、主題都會留著</p></div>' + chips('t', [['recent', '最近'], ['tabs', '分頁'], ['pin', '置頂'], ['talk', '最近聊天']].concat(gs.map(function (g) { return ['g:' + g[0], g[0], Q.hex(g[1])]; }), [['arch', '已封存']]), swT, true) + '<div style="margin-top:8px">' + (l.map(function (k, i) { var s = sig(k), on = tabs.indexOf(idOf(k)) >= 0; return '<div class="yq-li"><button type="button" data-q="go" data-v="' + esc(k) + '" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:48px"' + (i ? '' : ' data-first') + '>' + av(k) + '<span style="min-width:0"><span class="t1">' + esc(nm(k)) + '</span><small class="t1">' + esc(s.show ? s.t.replace(/\n/g, ' ') : '') + '</small></span></button>' + ((S().unread || {})[k] ? '<span class="r">' + S().unread[k] + ' 則未讀</span>' : '') + '<button type="button" class="yq-mini" data-q="tab" data-v="' + esc(idOf(k)) + '" aria-pressed="' + on + '" aria-label="' + (on ? '從分頁拿掉' : '釘成分頁') + '" style="color:' + (on ? 'var(--q-acc)' : '') + '!important">' + svg(Q.P.tabs) + '</button></div>'; }).join('') || '<p class="yq-none">' + (swT === 'tabs' ? '按右邊的分頁圖示，把常聊的人釘在這裡。<br>' + Q.showKey('Mod+1') + '–9 可以直接切換' : '這裡還沒有人') + '</p>') + '</div>';
+      function retire() {
+        body.replaceChildren();
+        ctl.close();
       }
-      var ctl = Q.sheet({ label: '切換角色', html: html(), act: function (k, b) { var v = b.getAttribute('data-v'); if (k === 't') { swT = v; ctl.set(html()); } else if (k === 'tab') { var t = arr(Q.cfg().tabs); Q.setCfg({ tabs: t.indexOf(v) >= 0 ? t.filter(function (x) { return x !== v; }) : t.concat(v).slice(0, 9) }); ctl.set(html()); } else if (k === 'go') { ctl.close(); if (v !== S().who || S().view !== 'chat') inst.openChat(v); } } });
+      function dispose() {
+        cancelAnimationFrame(frame);
+        watch?.disconnect();
+        off?.();
+        ownerOff?.();
+        body.removeEventListener('scroll', queue);
+        body.removeEventListener('keydown', navigate);
+        body.removeEventListener('focusout', queue);
+        window.removeEventListener('resize', queue);
+        window.removeEventListener('storage', storage);
+        live.clear();
+        if (switchPanel === ctl) switchPanel = null;
+      }
+      function match(r) {
+        const c = convOf(r.k);
+        return c?.id === r.conv && idOf(r.k) === r.id && c.type === 'direct' && !c.settings?.branchOf;
+      }
+      function mount(i) {
+        if (live.has(i)) return live.get(i);
+        const r = state.rows[i];
+        if (!r || !match(r)) return;
+        const { k, id, conv, entry } = r, on = state.tabs.has(id);
+        const s = Q.sigOf(id, origSig(k), { conv }, entry);
+        const badge = Number(S().unread?.[k]) || 0;
+        const node = document.createElement('div');
+        node.className = 'yq-li';
+        node.dataset.row = String(i);
+        node.setAttribute('role', 'listitem');
+        node.setAttribute('aria-posinset', String(i + 1));
+        node.setAttribute('aria-setsize', String(state.rows.length));
+        node.style.top = (i * step) + 'px';
+        node.innerHTML = '<button type="button" data-q="go" data-v="' + esc(k) + '"' + (i ? '' : ' data-first') + '>' +
+          av(k, '', entry) + '<span><span class="t1">' + esc(Q.nameOf(id, chOf(k).name, entry)) +
+          '</span><small class="t1">' + esc(s.show ? String(s.t || '').replace(/\n/g, ' ') : '') + '</small></span></button>' +
+          (badge ? '<span class="r">' + badge + ' 則未讀</span>' : '') +
+          '<button type="button" class="yq-mini" data-q="tab" data-v="' + esc(id) + '" aria-pressed="' + on +
+          '" aria-label="' + (on ? '從分頁拿掉' : '釘成分頁') + '">' + svg(Q.P.tabs) + '</button>';
+        // Keep DOM order consistent with screen order for Tab and readers.
+        let next;
+        for (const [n, other] of live) if (n > i && (!next || n < +next.dataset.row)) next = other;
+        holder.insertBefore(node, next || null);
+        live.set(i, node);
+        watch?.observe(node);
+        return node;
+      }
+      function queue() {
+        if (ctl.open && !frame && front) frame = requestAnimationFrame(paint);
+      }
+      function paint() {
+        frame = 0;
+        if (!current()) return retire();
+        if (!holder || !front) return;
+        const offset = body.getBoundingClientRect().top - holder.getBoundingClientRect().top;
+        const first = Math.max(0, Math.floor(offset / step) - 4);
+        const end = Math.min(state.rows.length, Math.ceil((offset + body.clientHeight) / step) + 4);
+        for (const [i, el] of live) if ((i < first || i >= end) && !el.contains(document.activeElement)) {
+          watch?.unobserve(el);
+          live.delete(i);
+          el.remove();
+        }
+        for (let i = first; i < end; ++i) mount(i);
+      }
+      function navigate(e) {
+        const item = e.target.closest('[data-row]');
+        if (!item || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        const i = +item.dataset.row, go = e.target.dataset.q === 'go';
+        let index, first = go;
+        if (e.key === 'Tab' && e.shiftKey === go) {
+          index = i + (go ? -1 : 1);
+          first = !go;
+        } else if (e.key === 'ArrowUp') index = i - 1;
+        else if (e.key === 'ArrowDown') index = i + 1;
+        else if (e.key === 'Home') index = 0;
+        else if (e.key === 'End') index = state.rows.length - 1;
+        else return;
+        const row = mount(index);
+        if (!row) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const target = first ? row.firstElementChild : row.lastElementChild;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'nearest' });
+        queue();
+      }
+      function draw(reset = false) {
+        if (!current()) return retire();
+        const focus = body.contains(document.activeElement) ? document.activeElement : null;
+        const item = focus?.closest('[data-row]');
+        const selected = item && state.rows[+item.dataset.row];
+        const scroll = reset ? 0 : body.scrollTop;
+        const left = body.querySelector('.yq-chips')?.scrollLeft || 0;
+        watch?.disconnect();
+        live.clear();
+        state = switchRows();
+        const length = state.rows.length;
+        const empty = swT === 'tabs' ? '按右邊的分頁圖示，把常聊的人釘在這裡。<br>' + Q.showKey('Mod+1') + '–9 可以直接切換' : '這裡還沒有人';
+        ctl.set('<div class="yq-h"><b>切換角色</b><p>草稿、捲到哪裡、主題都會留著</p></div>' +
+          chips('t', state.choices, swT, true) + (length ?
+            '<div class="yq-window" role="list" style="height:' + (length * step) + 'px"></div>' :
+            '<p class="yq-none">' + empty + '</p>'));
+        holder = body.querySelector('.yq-window');
+        body.querySelector('.yq-chips').scrollLeft = left;
+        body.scrollTop = scroll;
+        watch?.observe(body);
+        if (frame) cancelAnimationFrame(frame);
+        paint();
+        if (focus) {
+          const index = selected && state.rows.findIndex(r => r.k === selected.k && r.conv === selected.conv);
+          const row = index >= 0 && selected && mount(index);
+          const target = row ? (focus.dataset.q === 'go' ? row.firstElementChild : row.lastElementChild)
+            : body.querySelector('.yq-chip[aria-pressed="true"]');
+          target?.focus({ preventScroll: true });
+        }
+      }
+      function act(type, button) {
+        if (!current()) return retire();
+        if (!front || !body.contains(button)) return;
+        if (type === 't') {
+          swT = button.dataset.v;
+          draw(true);
+          return;
+        }
+        const node = button.closest('[data-row]'), row = node && state.rows[+node.dataset.row];
+        if (!row || !match(row) || !!window.WXM?.isHidden(row.conv) !== row.archived) return draw();
+        if (type === 'go') {
+          ctl.close();
+          if (row.k !== S().who || S().view !== 'chat') inst.openChat(row.k);
+        } else if (type === 'tab') {
+          const tabs = arr(Q.cfg().tabs), present = tabs.includes(row.id);
+          if (present !== state.tabs.has(row.id)) return draw();
+          if (!present && tabs.length >= 9) return flash('最多釘選 9 個分頁，請先移除一個。');
+          saved(Q.setCfg({ tabs: present ? tabs.filter(id => id !== row.id) : tabs.concat(row.id) }));
+        }
+      }
+      let pending = false;
+      function refresh() {
+        if (pending || !front || !ctl.open) return;
+        pending = true;
+        queueMicrotask(() => {
+          pending = false;
+          if (front && ctl.open) draw();
+        });
+      }
+      function storage(e) { if (!e.key || e.key === window.WXM?.KEY) refresh(); }
+      if (window.ResizeObserver) watch = new ResizeObserver(entries => {
+        if (!ctl.open || !holder || !front) return;
+        let height = step, widthChanged = false;
+        for (const entry of entries) {
+          if (entry.target === body) widthChanged = true;
+          else if (holder.contains(entry.target)) height = Math.max(height, Math.ceil(entry.borderBoxSize?.[0]?.blockSize || entry.target.offsetHeight));
+        }
+        // Account for larger system fonts without measuring every row on scroll.
+        if (height > step) {
+          const offset = body.getBoundingClientRect().top - holder.getBoundingClientRect().top;
+          const delta = Math.max(0, offset) * (height / step - 1);
+          step = height;
+          holder.style.height = (step * state.rows.length) + 'px';
+          for (const [i, el] of live) el.style.top = (step * i) + 'px';
+          if (delta) body.scrollTop += delta;
+          queue();
+        } else if (widthChanged) queue();
+      });
+      body.addEventListener('scroll', queue, { passive: true });
+      body.addEventListener('keydown', navigate);
+      body.addEventListener('focusout', queue);
+      window.addEventListener('resize', queue);
+      window.addEventListener('storage', storage);
+      ctl.resume = refresh;
+      off = Q.on(k => { if (k === Q.KEYS.chars || k === Q.KEYS.cfg) refresh(); });
+      ownerOff = W.onOwnerChange(retire);
+      draw();
     }
     function tab(n) { var t = arr(Q.cfg().tabs), l = t.length ? t : arr(Q.local().recent), id = l[n - 1], k = keys().filter(function (x) { return idOf(x) === id; })[0]; if (k) inst.openChat(k); else flash('第 ' + n + ' 個分頁還沒有人'); }
 

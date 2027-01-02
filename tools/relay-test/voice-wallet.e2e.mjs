@@ -13,9 +13,9 @@ const root=resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const {db,handler,uid,state,balance,receipt}=await voiceFixture();
 await db.query(`insert into public.warmth_coin_tx(user_id,amount,balance,kind,ref,note)
   select $1,1,4793+n,'grant','test:'||n,'長明細測試' from generate_series(1,207)n`,[uid]);
-const observed=[],errors=[];
+const observed=[],errors=[],walletLog=[];
 const gateway='/functions/v1/llm';
-let walletCalls=0,walletFailure=false,holdWallet,bodyGate,oldEdge=false;
+let walletFailure=false,holdWallet,bodyGate,oldEdge=false;
 const data=(res,obj,status=200)=>{
   res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});
   res.end(JSON.stringify(obj));
@@ -44,7 +44,7 @@ const server=createServer(async (req,res)=>{
       if(oldEdge && sub==='/usage') return data(res,{rcToday:250});
       if(oldEdge && sub==='/wallet') req.url=gateway+'/wallet?limit=40';
       if(sub==='/wallet'){
-        walletCalls++;
+        walletLog.push(req.method+' '+sub+url.search);
         if(holdWallet) await holdWallet.block;
         if(walletFailure==='invalid') return data(res,{coins:0});
         if(bodyGate){
@@ -154,7 +154,7 @@ try {
   });
   const store=page.frameLocator('iframe');
   await store.locator('#stio .wl-txl').waitFor().catch(async error=>{
-    console.error({errors,walletCalls,frames:await Promise.all(page.frames().map(f=>f.evaluate(()=>({
+    console.error({errors,walletLog,frames:await Promise.all(page.frames().map(f=>f.evaluate(()=>({
       path:location.pathname,hash:location.hash,tab:window.__st?.S?.tab,problem:window.__st?.S?.walletErr,
       content:document.body?.innerText.slice(0,100)
     })).catch(()=>null)))});
@@ -221,6 +221,15 @@ try {
     return [new Set(burst).size,YWQuickHub.__w.today];
   }),[1,250]);
   assert.deepEqual(requested.splice(0),[counters]);
+  // On a new sign-in the shortcut schedules a balance refresh. Opening
+  // the same view immediately can satisfy it first. Exercise the full
+  // delay with the live widget so a late second GET is observable.
+  await badge.evaluate(async()=>{
+    dispatchEvent(new Event('yw-official-account'));
+    await YWQuickHub.__sync(true);
+  });
+  await badge.waitForTimeout(1000);
+  assert.deepEqual(requested.splice(0),[counters],'redundant login refresh');
   // Full and compact views joining in either order should share one
   // statement. The compact subscriber never gets history or payment data.
   for(const direction of [0,1]) {
@@ -303,13 +312,14 @@ try {
   assert.deepEqual(requested.splice(0),[counters,'/wallet?limit=40&today=1']);
   await badge.close();
   console.log('✓ 只查所需的餘額與今日用量，帳單共用查詢，開啟途中補齊明細');
-  const beforeReads=walletCalls;
+  const beforeReads=walletLog.length;
   assert.equal(await page.evaluate(async()=>{
-    const w=await Promise.all(Array.from({length:20},()=>YWOfficial.wallet(200)));
-    return w.every(x=>x.coins===4750 && x.tx.length===200);
+    const pending=Array.from({length:20},()=>YWOfficial.wallet(200));
+    const w=await Promise.all(pending);
+    return new Set(pending).size===1 && w.every(x=>x.coins===4750 && x.tx.length===200);
   }),true);
-  assert.equal(walletCalls,beforeReads+1);
-  const savedCalls=walletCalls;
+  assert.deepEqual(walletLog.slice(beforeReads),['GET /wallet?limit=200']);
+  const savedCalls=walletLog.length;
   const reload=store.locator('[data-s="txretry"]');
   holdWallet=Promise.withResolvers();holdWallet.block=holdWallet.promise;
   await reload.click();
@@ -318,7 +328,7 @@ try {
   holdWallet.resolve();holdWallet=null;
   await store.locator('#sttxl:not([aria-busy])').waitFor();
   assert.equal(await list.locator('.st-li.tx').count(),3);
-  assert.equal(walletCalls,savedCalls+1);
+  assert.deepEqual(walletLog.slice(savedCalls),['GET /wallet?limit=200']);
   walletFailure=true;await reload.click();
   await list.getByRole('alert').waitFor();
   assert.equal(await list.locator('.st-li.tx').count(),3);
@@ -350,7 +360,7 @@ try {
   }
   await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
   assert.ok(await list.evaluate(el=>el.scrollTop>0 && el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1));
-  const beforeReceipt=walletCalls;
+  const beforeReceipt=walletLog.length;
   const split=await page.evaluate(async()=>{
     const first=YWOfficial.wallet(40);
     const same=YWOfficial.wallet(1);
@@ -366,7 +376,8 @@ try {
   // the following read may correctly join it and never open the gate.
   await store.locator('#sttxl:not([aria-busy]) .st-li.tx').first().waitFor();
   assert.equal(await list.locator('.st-li.tx').count(),7);
-  assert.equal(walletCalls-beforeReceipt,2,'one statement before and one after the receipt');
+  assert.deepEqual(walletLog.slice(beforeReceipt).sort(),['GET /wallet?limit=200','GET /wallet?limit=40'],
+    'one statement before and one after the receipt');
   bodyGate={started:Promise.withResolvers(),done:Promise.withResolvers()};
   const late=page.evaluate(()=>YWOfficial.wallet(200).then(()=>'leak',e=>e.message));
   let deadline;

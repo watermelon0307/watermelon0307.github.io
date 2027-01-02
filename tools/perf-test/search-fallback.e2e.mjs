@@ -128,7 +128,9 @@ try {
   });
   assert.deepEqual(stalled,{stopped:null,answers:[['h4','h1'],['h10']]});
   assert.equal(loads.length,prior+1);
-  assert.equal(new Set(loads).size,loads.length);
+  // Confirmed failures change the module fragment, not the HTTP address.
+  const asset='/os/chat-search-index.mjs';
+  assert.deepEqual(loads,Array(prior+1).fill(asset));
   // Restored SQLite databases can include integers outside JS's exact
   // range. Keep the page boundary and the candidate ids lossless.
   const wide=await page.evaluate(async n=>{
@@ -186,7 +188,8 @@ try {
   assert.deepEqual(change.rows,[]);
   assert.equal(change.unbounded,0);
   assert.ok(change.pages>0&&change.pages<=4,'read continued after a profile change');
-  release();
+  // Keep the old request hung throughout recovery. Its 503 must neither
+  // block nor poison the next application-level attempt.
   mode='slow';
   const recovered=await page.evaluate(async()=>{
     dispatchEvent(new Event('online'));
@@ -204,6 +207,13 @@ try {
       rows:await query('關鍵')};
   });
   assert.deepEqual(recovered,{ready:true,same:true,rows:edit});
+  const resumed=asset+'?resume='+(prior+1);
+  assert.deepEqual(loads,[...Array(prior+1).fill(asset),resumed]);
+  release();
+  assert.equal(await page.evaluate(async url=>{
+    const code=await WarmthSearch.indexModule();
+    return code===await import(url);
+  },resumed),true);
   assert.equal(loads.length,prior+2,'extra module requests');
   assert.deepEqual(errors,[]);
   console.log('PASS optional module failure, stalled download, cancellation, timestamp ties, visibility, edits, profile handoff and recovery');

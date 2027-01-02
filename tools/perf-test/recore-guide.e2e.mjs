@@ -38,9 +38,9 @@ try {
   assert.deepEqual(await checked(),['folders','tasks'])
   const anchors=await el('[id]').evaluateAll(elements=>elements.map(x=>x.id))
   assert.equal(new Set(anchors).size,anchors.length)
-  assert.equal(await el('.sheet').count(),54)
+  assert.equal(await el('.sheet').count(),60)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:54},(_,i)=>String(i+1).padStart(2,'0')+' / 54'))
+    Array.from({length:60},(_,i)=>String(i+1).padStart(2,'0')+' / 60'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -231,6 +231,7 @@ try {
     ['transactions',[['transactions',512]]],
     ['opening',[['opening',512]]],
     ['launches',[['launches',80]]],
+    ['lookup',[['lookup',192]]],
     ['slices',[['slices',768],['stalls',18]]],
     ['cycles',[['cycles',1200],['sampling',124],['lifetime',69]]],
   ]) {
@@ -241,7 +242,7 @@ try {
     await page.evaluate(()=>document.documentElement.style.fontSize='')
     for(const [group,n] of sets) {
       const [file]=await Promise.all([page.waitForEvent('download'),el('#'+group+'-csv').tap()])
-      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(['dispatch','ink','transactions','opening','launches'].includes(group)?'-20270101-v11154.csv':['usage','desktop'].includes(group)?'-20270101-v11095.csv':['repairs','glyphs','film','card'].includes(group)?'-20261231-v11069.csv':group==='livechanges'?'-20261231-v11061.csv':group==='comparison'?'-20261231-v11060.csv':['growth','slices','stalls'].includes(group)?'-20261231-v11058.csv':group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
+      assert.equal(file.suggestedFilename(),'WARMTH-RECORE-'+group+(group==='lookup'?'-20270102-v11191.csv':['dispatch','ink','transactions','opening','launches'].includes(group)?'-20270101-v11154.csv':['usage','desktop'].includes(group)?'-20270101-v11095.csv':['repairs','glyphs','film','card'].includes(group)?'-20261231-v11069.csv':group==='livechanges'?'-20261231-v11061.csv':group==='comparison'?'-20261231-v11060.csv':['growth','slices','stalls'].includes(group)?'-20261231-v11058.csv':group==='refresh'?'-20261231-v11055.csv':['branches','edits'].includes(group)?'-20261231-v11054.csv':group==='longchat'?'-20261231-v11053.csv':['prepare','previewwork'].includes(group)?'-20261231-v11051.csv':'-20261231-v11033.csv'))
       const [titles,...data]=(await readFile(await file.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
       assert.equal(data.length,n)
       assert.ok(data.every(row=>row.length===titles.length && !row.some(cell=>/^[=+@-]/.test(cell))))
@@ -401,12 +402,14 @@ try {
   }
 
   // The complete index is usable offline, with an enlarged font and an IME.
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['start','launch','recent','privacy','numbers','switch','inbox-search','room-search','protect','startup','update-save','repeat-search','library-cost','endurance','chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search','prepare-home','repair-search','mixed-search','memory-view','keepsake','call-consent','same-time','mobile-release','asset-count','load-budget','group-names','agent-review','wait-help','group-delay','hand-input','local-edits','reopen-db','latest-load'])
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['start','launch','recent','privacy','numbers','switch','inbox-search','room-search','protect','startup','update-save','repeat-search','library-cost','endurance','chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search','prepare-home','repair-search','mixed-search','memory-view','keepsake','call-consent','same-time','mobile-release','asset-count','load-budget','group-names','agent-review','wait-help','group-delay','hand-input','local-edits','reopen-db','latest-load','run-motion','role-invite','voice-bills','reading-position','offline-index','index-speed'])
   const catalog=el('#contents'),query=el('#handbook-query')
   await catalog.locator('summary').tap()
   await page.evaluate(()=>document.documentElement.style.fontSize='125%')
   await fit()
-  assert.equal(await el('.chapters a:visible').count(),48)
+  assert.equal(await el('.chapters a:visible').count(),54)
+  await query.fill('長間隔次數')
+  assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),['#run-motion'])
   await query.fill('群聊')
   const roomHits=await el('.chapters a:visible').evaluateAll(links=>links.map(l=>l.hash))
   assert.ok(roomHits.includes('#group-names')&&roomHits.includes('#group-delay'))
@@ -420,7 +423,7 @@ try {
   await el('.chapters a[href="#hand-input"]').tap()
   await page.waitForFunction(()=>location.hash==='#hand-input' && document.activeElement.id==='hand-input')
   assert.ok(!await catalog.evaluate(e=>e.open))
-  assert.equal(await el('.sheet .to-index').count(),48)
+  assert.equal(await el('.sheet .to-index').count(),54)
   await el('#hand-input .to-index').tap()
   await page.waitForFunction(()=>location.hash==='#contents' && document.getElementById('contents').open)
   assert.equal(await query.inputValue(),'手寫')
@@ -514,6 +517,36 @@ try {
   await bars18('local-edits',tx18)
   await bars18('reopen-db',opening18)
   await bars18('latest-load',load18)
+  // Check the paired local index builds, including the slower WebKit case.
+  const compared=[]
+  const lookupTable=await el('#lab-lookup tbody tr').evaluateAll(rows=>
+    rows.map(row=>Array.from(row.querySelectorAll('td'),td=>Number(td.textContent))))
+  assert.equal(lookupTable.length,8)
+  let r19=0
+  for(const [browser,engine] of ['Chromium','WebKit'].entries()){
+    for(const name of ['純文字','混合文字','純文字加圖說','混合文字加圖說']){
+      const times=[]
+      for(const [variant,build] of ['A','B'].entries()){
+        const results=series.lookup.filter(row=>row[0]===engine && row[1]===name && row[2]===build)
+        assert.equal(results.length,12)
+        results.forEach((row,i)=>{
+          assert.equal(+row[3],i+1)
+          assert.equal(+row[4],1+(i+browser+variant)%2)
+          assert.equal(+row[9],98)
+          assert.ok(+row[10]>=190 && +row[8]>0 && +row[8]<=+row[5]+1)
+        })
+        times.push((q(results,5,6)+q(results,5,7))/2)
+      }
+      const reported=lookupTable[r19++]
+      assert.ok(times.every((v,i)=>Math.abs(v-reported[i])<.051))
+      if(name==='混合文字加圖說')compared.push(...reported)
+      if(name==='混合文字' && browser===1)assert.ok(times[1]>times[0])
+    }
+  }
+  await bars18('index-speed',compared)
+  assert.match(await el('#index-speed').innerText(),/沒有測到加速/)
+  assert.match(await el('#voice-bills').innerText(),/交易編號[\s\S]+重新核對/)
+  assert.match(await el('#role-invite').innerText(),/請他打來[\s\S]+邀請[\s\S]+拒接/)
   const diffBars=(await el('#diverge .bar b').allTextContents()).map(Number)
   const expectedDiff=[]
   for (const [i,browser] of labs.entries()){
@@ -702,6 +735,34 @@ try {
     await fields.first().uncheck()
     await el('#transfer summary').tap()
   }
+  // Exercise late reads without relying on the host's file picker. A
+  // later edit wins, a stalled provider unlocks and unrelated input stays.
+  await page.evaluate(()=>{
+    const input=document.getElementById('pick')
+    window.testRead=read=>{
+      Object.defineProperty(input,'files',{value:[{size:50,text:read}],configurable:true})
+      try {input.dispatchEvent(new Event('change'))} finally {delete input.files}
+    }
+    testRead(()=>new Promise(resolve=>{ window.finishRead=resolve }))
+  })
+  assert.ok(await el('#import').isDisabled())
+  await fields.nth(3).check()
+  const revised=await checked()
+  assert.ok(await el('#import').isEnabled())
+  await page.evaluate(text=>finishRead(text),raw)
+  assert.deepEqual(await checked(),revised)
+  await fields.nth(3).uncheck()
+  await el('#code').fill('未完成的進度文字')
+  await page.evaluate(k=>testRead(async()=>localStorage.getItem(k)),key)
+  assert.equal(await el('#code').inputValue(),'未完成的進度文字')
+  assert.ok(await el('#code').isVisible())
+  await page.evaluate(()=>testRead(()=>new Promise(resolve=>{window.finishRead=resolve})))
+  const preTimeout=await checked()
+  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('無法讀取檔案'))
+  assert.ok(await el('#import').isEnabled())
+  await page.evaluate(text=>finishRead(text),raw)
+  assert.deepEqual(await checked(),preTimeout)
+  assert.equal(await el('#code').inputValue(),'未完成的進度文字')
   await el('#code').fill('{"bad":0}')
   const before=await checked()
   await el('#mergeCode').tap()

@@ -411,23 +411,26 @@
     added.forEach(function (m) { if (m.id > Math.max(R.done, R.want, hit?.id || 0) && calls(R, m, cfg)) hit = m; });
     if (!hit) return;
     if (hit.kind === 'bot' && botRun(R) >= BOT_RUN) return;   // 角色已經連著聊好幾句了：等真人
+    R.want = hit.id; R.wantAt = Date.now();
+    soon(R, hit, cfg);
+  }
+  function soon(R, hit, cfg) {
+    if (R.dead || R.job || !R.want) return;
+    clearTimeout(R.t);
+    // 角色名單、僅點名設定可能比訊息晚到。重新排程時依當前公開資訊
+    // 決定順位，但時間仍從收到同一則訊息起算，背景時間也只扣一次。
+    hit = hit || R.msgs.find(m => m.id === R.want);
+    cfg = cfg || cfgOf(R);
+    if (!hit || !calls(R, hit, cfg)) { R.want = 0; return; }
     var o = order(R, hit);
-    // 前一位可能也會接話，但未必有公開設定。
-    // 先留一個有限的發言時段。收到接話會立即重排，無須等到時段結束。
-    R.want = hit.id; R.after = o.before; R.wantAt = Date.now();
+    R.after = o.before;
     // 預設最快時，前一位沒接話不必空等九秒。每增加一位被點名的
     // 角色就多留一些時間，指定打字速度時仍保留原本的順序與上限。
     const paced = [60,70,80].includes(cfg.groupRole?.wpm);
     R.hold = paced ? BOT_HOLD : Math.min(BOT_HOLD, BOT_NAMED + Math.max(0,o.before.length - 1) * 750);
-    R.wait = o.rank && !o.before.length ?
+    const wait = o.rank && !o.before.length ?
       Math.min(BOT_HOLD, BOT_RESERVE + (o.rank - 1) * BOT_TURN) : BOT_START + o.rank * BOT_TURN;
-    soon(R);
-  }
-  function soon(R) {
-    if (R.dead || R.job || !R.want) return;
-    // 計入上一輪處理與授權讀取已經花掉的時間。
-    clearTimeout(R.t);
-    R.t = setTimeout(function () { speak(R); }, Math.max(0,(R.wait || BOT_START) - (Date.now() - R.wantAt)));
+    R.t = setTimeout(function () { speak(R); }, Math.max(0,wait - (Date.now() - R.wantAt)));
   }
   function speak(R) {
     if (R.dead || R.job || !R.want) return;
@@ -1241,7 +1244,7 @@
     var long = hiddenAt && Date.now() - hiddenAt > AWAY; hiddenAt = 0;
     aliveSoon(0);
     each(function (R) {
-      if (!long) { if (R.want && !R.job) { R.wait = Math.max(BOT_START, R.wait - (Date.now() - R.wantAt)); soon(R); } return; }
+      if (!long) { soon(R); return; }
       abandon(R); R.skip = true;
       L.messages(R.id, { limit: 1 }).then(function (res) { R.done = Math.max(R.done, Number(res && res.last_id) || 0, lastId(R)); }, function () { R.done = Math.max(R.done, lastId(R)); }).then(function () {
         if (R.dead) return;

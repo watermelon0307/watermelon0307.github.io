@@ -77,6 +77,12 @@
   let merged=0, reads=0, windowsChecked=0, windowsSkipped=0;
   // Counts only. Never retain the room, cursor, query, result or error.
   let searchFailures=0, searchTimeouts=0;
+  let waitingSearches=0, resumedSearches=0;
+  function countSearchRecovery(adopted) {
+    if (typeof adopted!=='boolean' || ownerLeft) return;
+    waitingSearches++;
+    if (adopted) resumedSearches++;
+  }
   function searchFailure(timeout) {
     if (typeof timeout!=='boolean') return;
     ++searchFailures;
@@ -89,7 +95,8 @@
   }
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
-    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|stt|tts|callReply|messageWrite|call-spoken|call-typed|call-first|call-prepare|queue|job|search-index|search-scan|search-read|search-drawer|search-inbox|chat-render|stream|navigation|warm|app-ready|home-return|home-frame|save|input|send-visible|send-entry|reply-batch|reply-prepare|reply-recall-wait|reply-recall-read|reply-recall-rank|reply-visible|home)$/.test(metric)) return;
+    if (metric==="search-load" && ownerLeft) return;
+    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|stt|tts|callReply|messageWrite|call-spoken|call-typed|call-first|call-prepare|queue|job|search-load|search-index|search-scan|search-read|search-drawer|search-inbox|chat-render|stream|navigation|warm|app-ready|home-return|home-frame|save|input|send-visible|send-entry|reply-batch|reply-prepare|reply-recall-wait|reply-recall-read|reply-recall-rank|reply-visible|home)$/.test(metric)) return;
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);
@@ -319,6 +326,9 @@
   let recorder, loadFailed=false;
   document.addEventListener('yw:owner-leaving',()=>{
     ownerLeft=true;
+    resetFrameRun();
+    waitingSearches=resumedSearches=0;
+    samples.delete("search-load");
     stopVitals();
   },{once:true});
   function stopVitals() {
@@ -385,8 +395,56 @@
     } catch { /* Older WebViews may not implement User Timing. */ }
   }
 
+  // This recording is opt-in and independent of automatic short probes.
+  // No-frame sessions only need the loader. Keep no reference to Settings.
+  let frameRun,stopRun,runAttempt=0,runRetry=0;
+  function currentRun() {
+    return frameRun && (frameRun.state==='done'
+      ? {...frameRun,budgets:frameRun.budgets.map(b=>({...b}))}
+      : {...frameRun});
+  }
+  function resetFrameRun(interrupted=false) {
+    runAttempt++;
+    stopRun?.();
+    stopRun=null;
+    frameRun=interrupted?{state:'interrupted'}:null;
+  }
+  function beginFrameRun(code,ticket) {
+    stopRun=code.recordFrames(summary=>{
+      if (ticket!==runAttempt) return;
+      stopRun=null;
+      frameRun=summary;
+    });
+    frameRun={state:'running'};
+  }
+  async function startFrameRun(signal) {
+    const stale=()=>ownerLeft || document.hidden || signal?.aborted ||
+      window.YWIdn?.isCurrent?.()===false;
+    if (stale() || stopRun || frameRun?.state==='loading' ||
+        typeof requestAnimationFrame!=='function') return false;
+    const ticket=++runAttempt;
+    frameRun={state:'loading'};
+    let timer;
+    try {
+      const path='./frame-run.mjs';
+      const limit=new Promise(resolve=>{ timer=setTimeout(resolve,8000); });
+      const code=await Promise.race([import(runRetry?path+'#retry-'+runRetry:path),limit]);
+      if (ticket!==runAttempt || stale()) return false;
+      if (!code) throw Error('Frame probe timed out');
+      beginFrameRun(code,ticket);
+      return true;
+    } catch {
+      runRetry++;
+      return false;
+    } finally {
+      clearTimeout(timer);
+      if (ticket===runAttempt && !stopRun) frameRun=null;
+    }
+  }
   function snapshot() {
     const out = {reads, merged, tasks:window.WarmthTasks?.snapshot()};
+    if (frameRun) out.frameRun=currentRun();
+    if (waitingSearches) out.searchRecovery={scans:waitingSearches,adopted:resumedSearches};
     if (searchFailures) out.searchWorker={failures:searchFailures,timeouts:searchTimeouts};
     if (windowsChecked) out.searchPages={checked:windowsChecked,skipped:windowsSkipped};
     reportCalls(out);
@@ -479,6 +537,7 @@
   // check. Queue just that one probe behind navigation. Discard partial
   // intervals on suspension so offscreen time can never count as jank.
   function suspend() {
+    if (stopRun || frameRun?.state==='loading') resetFrameRun(true);
     if (opening) homeDue=true;
     stop();
   }
@@ -496,7 +555,8 @@
     get checkingHome(){return opening || (homeDue && raf!==null);},
     get config(){return config;}, get policy(){return policy;},
     // Animation presets never opt a user back into downloads or a larger cache.
-    preset:mode=>clean({mode, saveData:config.saveData, lowMemory:config.lowMemory}), save, note, read:countRead, countSearchPage, searchFailure, sample, snapshot, software,
+    preset:mode=>clean({mode, saveData:config.saveData, lowMemory:config.lowMemory}), save, note, read:countRead, countSearchPage, countSearchRecovery, searchFailure, sample, snapshot, software,
+    currentRun, startFrameRun, clearFrameRun:()=>resetFrameRun(),
     localCall, taskTime, observeInput, apiResult, modelCall, vitals, setVitals
   });
   apply();

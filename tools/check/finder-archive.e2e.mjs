@@ -83,6 +83,13 @@ await withAngel(async page=>{
     add('oversized','保密片段'+'山'.repeat(22000),at+60)
     add('long','雲'.repeat(1300)+'長篇標記',at+60)
     add('speech','保密片段',at+60,{transcript:'雨後花園'},'voice','north')
+    add('voice-wide','保密片段',at+60,{transcript:'Ｍｏｒｎｉｎｇ ﾗｼﾞｵ'},'voice','north')
+    add('voice-long','保密片段',at+60,{transcript:'晴'.repeat(1500)+'風向轉南'},'voice','south')
+    add('voice-meta','保密片段',at+60,{transcript:{bad:true}},'voice','south')
+    add('voice-hidden','錄音',at+60,{transcript:'保密片段',noMem:true},'voice','south')
+    add('voice-fallback','先前的錄音',at+60,{transcript:''},'voice','north')
+    add('voice-cut','保密片段',at+60,{transcript:'雨聲\u0000停雨了'},'voice','north')
+    add('voice-marker','保密片段',at+60,{transcript:'起風\u0001晴空'},'voice','north')
     db.run("INSERT INTO turns(id,conversation_id,active_variant,variant_count,created_at) VALUES('tied',?,1,2,?)",room,at)
     for(const n of [0,1]){
       add('turn'+n,n?'採用版本':'保密片段',at+60,{},'text','south')
@@ -102,7 +109,9 @@ await withAngel(async page=>{
       }
       checks[label]=seen.join()===ids.join()
       checks[label+'Privacy']=!(await search('保密片段',opts)).items.length
-      for(const q of ['採用版本','雨後花園','長篇標記','中段','辨識','第一封信'])
+      checks[label+'VoiceFold']=each(await search('morning らじお',opts),'ﾗｼﾞｵ')
+      for(const q of ['採用版本','雨後花園','長篇標記','中段','辨識','第一封信',
+        '風向轉南','先前的錄音','停雨了','晴空'])
         checks[label+q]=each(await search(q,opts),q)
     }
     const page=await search('潮汐記號',onDay)

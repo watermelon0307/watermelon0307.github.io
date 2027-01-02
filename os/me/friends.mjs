@@ -45,9 +45,9 @@ function createDirectory(ctx) {
     pending.set(el, row);
     if (!frame && !images) frame = requestAnimationFrame(flush);
   }
-  function face(el, c) {
+  function face(el, c, shown) {
     if (closed) return;
-    ctx.face(el, c);
+    ctx.face(el, c, shown);
     if (!c.deferred) return;
     cards.set(el, c);
     el.setAttribute('data-contact-picture', '');
@@ -294,13 +294,23 @@ export function mount(el, ctx) {
   const card = (...kids) => { const n = document.createElement('div'); n.className = 'gc'; n.append(...kids); return n; };
   const empty = (d, text, more) => { const n = document.createElement('div'); n.className = 'me-empty'; n.innerHTML = icon(d, 30, 1.4) + '<p>' + esc(text) + '</p>'; if (more) n.append(more); return card(n); };
 
-  function person(c, sub, end) {
+  // Read the same book once per render, including during live filtering.
+  // Keep the snapshot local to the rows. Writes always re-read in Quick.
+  function directoryView() {
+    const api = Q(), book = api?.chars() || {};
+    const entry = c => Object.hasOwn(book, c.id) ? api.obj(book[c.id]) : {};
+    const name = c => api?.nameOf(c.id, c.name, entry(c)) || c.name;
+    return { name, entry, api };
+  }
+  const starts = new Map();
+  let queued = false, dirty = false, visible = !W.onVisibility;
+  function person(c, sub, end, shown = ctx.nameOf(c)) {
     const b = document.createElement(end ? 'div' : 'button');
     if (!end) b.type = 'button';
     b.className = 'me-frow'; b.dataset.id = c.id;
     b.innerHTML = '<span class="me-face"></span><span><b></b><small></small></span>' + (end ? '' : H.CHEV);
-    people.face(b.querySelector('.me-face'), c);
-    b.querySelector('b').textContent = ctx.nameOf(c);
+    people.face(b.querySelector('.me-face'), c, shown);
+    b.querySelector('b').textContent = shown;
     const s = b.querySelector('small');
     if (sub) s.textContent = sub; else s.remove();
     if (end) b.append(end); else b.addEventListener('click', () => detail(c));
@@ -309,6 +319,7 @@ export function mount(el, ctx) {
 
   function draw() {
     if (retired) return;
+    dirty = false;
     dispose?.();
     dispose = null;
     people.release(box);
@@ -319,9 +330,10 @@ export function mount(el, ctx) {
     box.replaceChildren(...(tab === 'group' ? drawGroups() : tab === 'black' ? drawBlack() : drawAll()));
   }
   function drawAll() {
-    const all = friends(), K = Q(), hit = all.filter((c) => !q || (K ? K.match(c.id, c.name, q) : c.name.includes(q)));
+    const all = friends(), { api, entry, name } = directoryView();
+    const hit = !q ? all : all.filter(c => api ? api.match(c.id, c.name, q, entry(c)) : c.name.includes(q));
     if (!all.length) return [empty(PEOPLE, T('me.f.none'), btn('me-btn p', T('me.f.new'), (b) => W.go('Create.html', b)))];
-    const out = [hit.length ? rowsCard(hit, (c) => person(c, [String((c.data && c.data.relation) || '').slice(0, 16), grp(c)].filter(Boolean).join(' · '))) : empty(PEOPLE, T('me.f.nofind'))];
+    const out = [hit.length ? rowsCard(hit, c => person(c, [String(c.data?.relation || '').slice(0, 16), entry(c).grp].filter(Boolean).join(' · '), null, name(c))) : empty(PEOPLE, T('me.f.nofind'))];
     out.push(card(
       line('f-perm', 'M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6zM9.5 12l2 2 3.5-3.8', T('me.f.perm'), T('me.r.init.s'), (b) => W.go('Proactive.html', b)),
       line('f-new', 'M10 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 19.5a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6', T('me.f.new'), '', (b) => W.go('Create.html', b))
@@ -337,28 +349,81 @@ export function mount(el, ctx) {
   // ---------- 分組：點名稱改名與換色，點成員開小面板 ----------
   function drawGroups() {
     const g = groups(), all = friends(), out = [];
-    const chips = (l) => { const n = document.createElement('div'); n.className = 'me-gm'; n.append(...l.map((c) => { const b = btn('', '', () => detail(c)); b.innerHTML = '<span class="me-face"></span><span></span>'; people.face(b.firstChild, c); b.lastChild.textContent = ctx.nameOf(c); return b; })); return n; };
+    const view = directoryView();
+    const members = new Map(g.map(([name]) => [name, []])), rest = [];
+    for (const c of all) (members.get(view.entry(c).grp) || rest).push(c);
+    // Names wrap to different widths. Bound each group without guessing
+    // chip heights or changing the native scroll container.
+    function chips(rows, key) {
+      const limit = 24, root = document.createElement('div'), grid = document.createElement('div');
+      grid.className = 'me-gm';
+      let range, prev, next;
+      let first = Math.min(starts.get(key) || 0, Math.floor((rows.length - 1) / limit) * limit);
+      function render() {
+        const end = Math.min(first + limit, rows.length);
+        people.release(grid);
+        grid.replaceChildren(...rows.slice(first, end).map(c => {
+          const b = btn('', '', () => detail(c)), shown = view.name(c);
+          b.innerHTML = '<span class="me-face"></span><span></span>';
+          people.face(b.firstChild, c, shown);
+          b.lastChild.textContent = shown;
+          return b;
+        }));
+        starts.set(key, first);
+        if (!range) return;
+        range.textContent = T('me.g.range', { a: first + 1, b: end, n: rows.length });
+        prev.disabled = first === 0;
+        next.disabled = end === rows.length;
+      }
+      if (rows.length > limit) {
+        const bar = document.createElement('div');
+        bar.className = 'me-members';
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', key || T('me.g.no'));
+        range = document.createElement('span');
+        range.setAttribute('aria-live', 'polite');
+        function direction(step, label) {
+          const control = btn('', '', () => {
+            if (retired || !control.isConnected || control.disabled) return;
+            const focused = document.activeElement === control;
+            first += step * limit;
+            render();
+            if (focused && control.disabled) (step < 0 ? next : prev).focus({ preventScroll: true });
+          });
+          control.innerHTML = icon(step < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7', 17, 2);
+          control.setAttribute('aria-label', T(label));
+          return control;
+        }
+        prev = direction(-1, 'me.g.previous');
+        next = direction(1, 'me.g.next');
+        bar.append(prev, range, next);
+        root.append(bar);
+      }
+      root.append(grid);
+      render();
+      return root;
+    }
+    for (const key of starts.keys()) if (key && !members.has(key)) starts.delete(key);
     for (const [name, color] of g) {
-      const l = all.filter((c) => grp(c) === name), head = document.createElement('button');
+      const l = members.get(name), head = document.createElement('button');
       head.type = 'button'; head.className = 'me-gh'; head.setAttribute('aria-expanded', String(edit === name));
       head.innerHTML = '<i></i><b></b><small></small>' + icon('M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3', 16);
       head.firstChild.style.background = Q().hex(color) || COLORS[0];
       head.children[1].textContent = name; head.children[2].textContent = l.length ? T('me.g.n', { n: l.length }) : T('me.g.none');
       head.addEventListener('click', () => { edit = edit === name ? '' : name; draw(); });
       const n = card(head);
-      if (edit === name) n.append(groupForm(g, name, color, l));
-      if (l.length) n.append(chips(l));
+      if (edit === name) n.append(groupForm(g, name, color));
+      if (l.length) n.append(chips(l, name));
       out.push(n);
     }
-    const rest = all.filter((c) => !g.some((x) => x[0] === grp(c)));
-    if (rest.length) { const h = document.createElement('div'); h.className = 'me-gh'; h.innerHTML = '<i></i><b></b><small></small>'; h.children[1].textContent = T('me.g.no'); h.children[2].textContent = T('me.g.n', { n: rest.length }); out.push(card(h, chips(rest))); }
+    if (rest.length) { const h = document.createElement('div'); h.className = 'me-gh'; h.innerHTML = '<i></i><b></b><small></small>'; h.children[1].textContent = T('me.g.no'); h.children[2].textContent = T('me.g.n', { n: rest.length }); out.push(card(h, chips(rest, ''))); }
     if (g.length < MOST) {
-      if (edit === '+') out.push(card(groupForm(g, '', COLORS[g.length % COLORS.length], [])));
+      if (edit === '+') out.push(card(groupForm(g, '', COLORS[g.length % COLORS.length])));
       else { const b = line('g-new', PLUS, T('me.g.new'), '', () => { edit = '+'; draw(); const i = box.querySelector('.me-form input'); if (i) i.focus(); }, { end: '' }); out.push(card(b)); }
     }
     return out;
   }
-  function groupForm(g, name, color, members) {
+  function groupForm(g, name, color) {
     const f = document.createElement('form');
     f.className = 'me-form me-gf';
     f.innerHTML = '<input class="wk-input" type="text" maxlength="' + LONG + '" autocomplete="off" enterkeyhint="done"><div class="me-dots" role="group"></div><p role="alert"></p><div class="me-act"><button type="submit" class="me-btn p">' + esc(T('me.p.save')) + '</button></div>';
@@ -371,20 +436,31 @@ export function mount(el, ctx) {
     }
     act.prepend(btn('me-btn', T('me.p.cancel'), () => { edit = ''; draw(); }));
     if (name && g.length > 1) act.prepend(btn('me-btn bad', T('me.g.del'), () => {
-      const K = Q(), was = members.map((c) => c.id);
-      K.setCfg({ groups: g.filter((x) => x[0] !== name) }, T('me.g.gone', { n: name }));
-      for (const id of was) K.setChar(id, { grp: '' });
+      if (retired || !f.isConnected) return;
+      let reverse;
+      if (!commit(g.filter(x => x[0] !== name), fn => { reverse = fn; })) return;
       edit = ''; draw();
-      ctx.snack(T('me.g.gone', { n: name }), T('me.f.undo'), () => { K.setCfg({ groups: g }); for (const id of was) K.setChar(id, { grp: name }); draw(); });
+      ctx.snack(T('me.g.gone', { n: name }), reverse ? T('me.f.undo') : '', () => {
+        if (retired) return;
+        if (!reverse()) W.toast(T('me.g.conflict'));
+        if (!edit) draw();
+      });
     }));
+    function commit(next, capture) {
+      const api = Q();
+      if (api?.editGroups(g, next, capture)) return true;
+      const latest = api?.groups(true);
+      err.textContent = T(latest && JSON.stringify(latest) !== JSON.stringify(g) ? 'me.g.conflict' : 'me.r.nosave');
+      return false;
+    }
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const v = Q().cut(i.value.trim(), LONG), K = Q();
+      if (retired || !f.isConnected) return;
+      const v = Q().cut(i.value.trim(), LONG);
       if (!v) { i.focus(); return; }
       if (g.some((x) => x[0] === v && x[0] !== name)) { err.textContent = T('me.g.dup'); return; }
       const next = name ? g.map((x) => (x[0] === name ? [v, pick] : x)) : g.concat([[v, pick]]);
-      if (!K.setCfg({ groups: next }, T('me.f.group'))) { err.textContent = T('me.r.nosave'); return; }
-      if (name && v !== name) for (const c of list || []) if (grp(c) === name) K.setChar(c.id, { grp: v });
+      if (!commit(next)) return;
       edit = ''; draw();
     });
     return f;
@@ -502,7 +578,16 @@ export function mount(el, ctx) {
     const host = wrap.querySelector('.ms-g'), g = groups(), now = grp(c);
     if (!g.length) return;
     host.innerHTML = '<p class="ms-k">' + esc(T('me.f.group')) + '</p><div class="ms-chips" role="group"></div>';
-    host.lastChild.append(...g.map(([n]) => { const b = btn('', n, () => { Q().setChar(c.id, { grp: grp(c) === n ? '' : n }, n); chips(c); draw(); }); b.setAttribute('aria-pressed', String(n === now)); return b; }));
+    host.lastChild.append(...g.map(([n]) => {
+      const b = btn('', n, () => {
+        if (retired || at !== c) return;
+        if (grp(c) !== now || !Q().moveGroup([c.id], now === n ? '' : n)) W.toast(T('me.g.conflict'));
+        chips(c);
+        if (!edit) draw();
+      });
+      b.setAttribute('aria-pressed', String(n === now));
+      return b;
+    }));
   }
   function foot(c, ask) {
     const host = wrap.querySelector('.ms-b');
@@ -531,11 +616,25 @@ export function mount(el, ctx) {
     if (!refresh || !edit) draw();
   }
   const K0 = Q();
-  if (K0 && K0.on) W.bindHost(() => K0.on(() => { if (!edit) draw(); }));
+  function schedule() {
+    if (!dirty || queued || edit || retired || !visible) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      if (dirty && !edit && !retired && visible) draw();
+    });
+  }
+  W.onVisibility?.(show => { visible = show; schedule(); });
+  if (K0?.on) W.bindHost(() => K0.on(key => {
+    if (key === K0.KEYS.local) return;
+    dirty = true;
+    schedule();
+  }));
   W.onOwnerChange?.(() => {
     retired = true;
     ++turn;
     list = pro = null;
+    starts.clear();
     q = edit = '';
     shut();
     if (wrap) { people.release(wrap); wrap.replaceChildren(); }

@@ -469,17 +469,20 @@ const columns=(scan=false,term=false)=>`m.rowid AS pos,m.id,m.conversation_id AS
 // always forces the complete query (including a literal control byte).
 // Never return this scratch text, a positive result, or a row id as a hit.
 // Only older engines need the per-row NUL guard. Counted callbacks
-// already see every byte in a page. Voice and long rows still use the
-// exact predicate. ?1 is the normalized term bound by pageMatch.
-const rare=value=>`CASE WHEN length(CAST(${value} AS BLOB))<=65536
-  AND instr(yw_fold(${value}),?1)>0 THEN char(1) END`
+// already see every byte in a page. Use the same byte budget for a
+// transcript and a text bubble. Long rows still use the exact predicate.
+// ?1 is the normalized term bound by pageMatch.
+const pieceSQL=(db,value)=>`CASE
+  WHEN typeof(${value})='text' AND length(CAST(${value} AS BLOB))<=1024
+    ${db.raw?.countedSearchText?'':'AND instr('+value+',char(0))=0'} THEN ${value}
+  WHEN length(CAST(${value} AS BLOB))<=65536 AND instr(yw_fold(${value}),?1)>0 THEN char(1)
+  END`
 const pagePiece=db=>`CASE WHEN ${shareable} AND (m.turn_id IS NULL OR EXISTS (
       SELECT 1 FROM turns t WHERE t.id=m.turn_id
       AND t.conversation_id=m.conversation_id AND t.active_variant=m.variant
     )) THEN
-    CASE WHEN m.kind='voice' THEN ${rare(body)}
-      WHEN typeof(m.content)='text' AND length(CAST(m.content AS BLOB))<=1024 ${db.raw?.countedSearchText?'':'AND instr(m.content,char(0))=0'}
-        THEN m.content ELSE ${rare('m.content')} END END`
+    CASE WHEN m.kind='voice' THEN ${pieceSQL(db,body)}
+      ELSE ${pieceSQL(db,'m.content')} END END`
 const pageMatch=`CASE WHEN sample IS NOT NULL THEN yw_page_match(sample,?) ELSE 0 END AS possible`
 const scanBoundary=piece=>`SELECT first,n,${pageMatch}
   FROM (SELECT min(pos) AS first,count(*) AS n,group_concat(piece,char(10)) AS sample FROM (
@@ -913,7 +916,7 @@ export function openFinder(host){
       }
       const part=needle.split(' ').sort((a,b)=>b.length-a.length)[0]
       const read=only?timeline(db,only,range,part,start):acrossRooms(db,channels,part,start)
-      let beat=now(),chunks=0,slices=0
+      let beat=now(),timerDue=0,chunks=0
       // Separate keyset reads bound CPU and allocation even for a query
       // with no results. Keep only the current batch and one page of hits.
       while(channels.size&&next===null){
@@ -938,15 +941,18 @@ export function openFinder(host){
             {title:plain(room.actor.name),kind:'message',branch:room.branch,ordinal:room.actor.ordinal}
           matches.push({id:row.id,item:{row,...active},view:{...view,me:row.sender==='user',text:clip,at:row.sent}})
         }
-        if(next!==null||!more)break
-        if(now()-beat>=5||++chunks>=8){
-          // Give cancellation timers the first turns, and regular time
-          // slices during a long scan. Bound high-priority continuations.
-          await host.yield(++slices>2&&slices%4!==0)
+        const end=now(),done=next!==null||!more
+        if(end-beat>=5||(!done&&++chunks>=8)){
+          // Include expensive final batches. A queued cancellation or a
+          // changed profile must win before we mint navigation tickets.
+          const fast=!done&&end<timerDue
+          await host.yield(fast,done||!timerDue)
           checkCurrent()
           beat=now()
+          if(!fast)timerDue=beat+16
           chunks=0
         }
+        if(done)break
       }
     }
     checkCurrent()

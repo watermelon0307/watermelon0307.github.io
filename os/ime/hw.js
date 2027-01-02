@@ -222,6 +222,33 @@
     return pos / N + 0.22 * dir + 0.25 * Math.abs(la - lb);
   }
 
+  // 每個字庫直接在固定長度的記憶體建立特徵表，無需複製整份索引。
+  // 只有編譯好的指令能共用。快取字庫中不保留手寫筆跡或比對分數。
+  // tools/ime/coarse.wat → tools/ime/build-cloud.mjs --write
+  var coarseModule;
+  function coarseIndex(n) {
+    if (!n || n > 65536 || coarseModule === null ||
+        typeof WebAssembly !== 'object' || !WebAssembly || !WebAssembly.Memory) return null;
+    var stride = (n + 7) & ~7, start = stride * 4;
+    var pages = Math.ceil((start + n * DIM + 7) / 65536);
+    try {
+      if (!coarseModule) {
+        var code = atob('AGFzbQEAAAABDQFgCX9/f39/f39/fwACEwEFaW5kZXgGbWVtb3J5AgEBgAIDAgEABwcBA2FkZAAACtEBAc4BAgJ/CHsgBf0QIQ8gBv0QIRAgB/0QIREgCP0QIRIDQCABIAlq/QIDACAP/ZUBIQsgAiAJav0CAwAgEP2VASEMIAMgCWr9AgMAIBH9lQEhDSAEIAlq/QIDACAS/ZUBIQ4gCUECdCEKIAogCv0ABAAgC/2pASAM/akB/a4BIA39qQEgDv2pAf2uAf2uAf2uAf0LBAAgCiAK/QAEECAL/aoBIAz9qgH9rgEgDf2qASAO/aoB/a4B/a4B/a4B/QsEECAJQQhqIQkgCSAASQ0ACws=');
+        coarseModule = new WebAssembly.Module(Uint8Array.from(code, function (s) { return s.charCodeAt(0); }));
+      }
+      var memory = new WebAssembly.Memory({ initial: pages, maximum: pages });
+      var api = new WebAssembly.Instance(coarseModule, { index: { memory: memory } }).exports;
+      return {
+        feat: new Uint8Array(memory.buffer, start, n * DIM),
+        scores: new Uint32Array(memory.buffer, 0, stride),
+        add: api.add
+      };
+    } catch (e) {
+      if (!coarseModule) coarseModule = null;
+      return null;
+    }
+  }
+
   function Recognizer(data) {
     var s = data.s, n = s.code.length, i, j;
     this.n = n; this.code = s.code; this.info = s.info; this.freq = s.freq; this.sc = s.sc; this.np = s.np; this.pts = s.pts;
@@ -234,7 +261,8 @@
     this.cloudWork = { lengths: new Float64Array(max), out: new Float32Array(4 * (CLOUD_MAX + max * 2 + 1)) };
     this.templateBuffers = [];
     this.joinBuffers = [];
-    this.feat = new Uint8Array(n * DIM);
+    this.coarseIndex = coarseIndex(n);
+    this.feat = this.coarseIndex ? this.coarseIndex.feat : new Uint8Array(n * DIM);
     // 按特徵排列。每個有效方向一次順讀全字庫，避免逐字跳過空格。
     var row = new Uint8Array(DIM);
     for (i = 0; i < n; i++) {
@@ -304,24 +332,44 @@
     /* 1. 粗篩 */
     var f = feature(inp, new Uint8Array(DIM)), feat = this.feat, cnt = this.n;
     // 200 × 255² < 2²⁴，分段累加與逐字計算完全相同。
-    var sims = new Uint32Array(cnt), nz = [];
+    var lane = this.coarseIndex, sims = lane ? lane.scores : new Uint32Array(cnt), nz = [];
     for (i = 0; i < DIM; i++) if (f[i]) nz.push(i);
-    for (j = 0; j + 3 < nz.length; j += 4) {
-      var x0 = nz[j], x1 = nz[j + 1], x2 = nz[j + 2], x3 = nz[j + 3];
-      var w0 = f[x0], w1 = f[x1], w2 = f[x2], w3 = f[x3];
-      var b0 = x0 * cnt, b1 = x1 * cnt, b2 = x2 * cnt, b3 = x3 * cnt;
-      for (i = 0; i < cnt; i++) sims[i] += w0 * feat[b0 + i] + w1 * feat[b1 + i] +
-        w2 * feat[b2 + i] + w3 * feat[b3 + i];
-    }
-    for (; j < nz.length; j++) {
-      var scale = f[nz[j]], offset = nz[j] * cnt;
-      for (i = 0; i < cnt; i++) sims[i] += scale * feat[offset + i];
-    }
     var K = Math.min(opt.topK || TOPK, cnt), idx = new Int32Array(K), val = new Float32Array(K), size = 0;
-    for (i = 0; i < cnt; i++) {   // 留最大的 K 個（小根堆）
-      var v = sims[i];
-      if (size < K) { var c = size++; while (c > 0) { var p = (c - 1) >> 1; if (val[p] <= v) break; val[c] = val[p]; idx[c] = idx[p]; c = p; } val[c] = v; idx[c] = i; }
-      else if (v > val[0]) { var c2 = 0; for (;;) { var l = c2 * 2 + 1, r = l + 1, mn = l; if (l >= K) break; if (r < K && val[r] < val[l]) mn = r; if (val[mn] >= v) break; val[c2] = val[mn]; idx[c2] = idx[mn]; c2 = mn; } val[c2] = v; idx[c2] = i; }
+    try {
+      j = 0;
+      if (lane) {
+        var base = feat.byteOffset;
+        try {
+          for (; j + 3 < nz.length; j += 4) {
+            var r0 = nz[j], r1 = nz[j + 1], r2 = nz[j + 2], r3 = nz[j + 3];
+            lane.add(cnt, base + r0 * cnt, base + r1 * cnt, base + r2 * cnt, base + r3 * cnt,
+              f[r0], f[r1], f[r2], f[r3]);
+          }
+        } catch (e) {
+          // 失敗的批次可能已部分寫入。清空後從第一列重新以 JS 計分。
+          this.coarseIndex = null;
+          sims.fill(0);
+          j = 0;
+        }
+      }
+      for (; j + 3 < nz.length; j += 4) {
+        var x0 = nz[j], x1 = nz[j + 1], x2 = nz[j + 2], x3 = nz[j + 3];
+        var w0 = f[x0], w1 = f[x1], w2 = f[x2], w3 = f[x3];
+        var b0 = x0 * cnt, b1 = x1 * cnt, b2 = x2 * cnt, b3 = x3 * cnt;
+        for (i = 0; i < cnt; i++) sims[i] += w0 * feat[b0 + i] + w1 * feat[b1 + i] +
+          w2 * feat[b2 + i] + w3 * feat[b3 + i];
+      }
+      for (; j < nz.length; j++) {
+        var scale = f[nz[j]], offset = nz[j] * cnt;
+        for (i = 0; i < cnt; i++) sims[i] += scale * feat[offset + i];
+      }
+      for (i = 0; i < cnt; i++) {   // 留最大的 K 個（小根堆）
+        var v = sims[i];
+        if (size < K) { var c = size++; while (c > 0) { var p = (c - 1) >> 1; if (val[p] <= v) break; val[c] = val[p]; idx[c] = idx[p]; c = p; } val[c] = v; idx[c] = i; }
+        else if (v > val[0]) { var c2 = 0; for (;;) { var l = c2 * 2 + 1, r = l + 1, mn = l; if (l >= K) break; if (r < K && val[r] < val[l]) mn = r; if (val[mn] >= v) break; val[c2] = val[mn]; idx[c2] = idx[mn]; c2 = mn; } val[c2] = v; idx[c2] = i; }
+      }
+    } finally {
+      if (lane) sims.fill(0);
     }
     /* 2. 細比 */
     var out = [], script = opt.script === 'hans' ? 1 : opt.script === 'hant' ? 2 : 0, noFine = opt.coarse, ic = noFine ? null : cloud(inp);

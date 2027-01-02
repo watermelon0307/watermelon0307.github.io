@@ -112,8 +112,11 @@ try {
     WarmthFluid.searchFailure('private-metric-not-for-diagnostics');
     WarmthFluid.countSearchPage(false);
     WarmthFluid.countSearchPage(true);
+    WarmthFluid.countSearchRecovery(false);
+    WarmthFluid.countSearchRecovery(true);
+    WarmthFluid.countSearchRecovery('private-metric-not-for-diagnostics');
     WarmthFluid.countSearchPage('private-metric-not-for-diagnostics');
-    for(const k of ['roles','memories','social','save','ttft','db','chat-render','stream','input','search-index','search-scan','queue','job'])
+    for(const k of ['roles','memories','social','save','ttft','db','chat-render','stream','input','search-load','search-index','search-scan','queue','job'])
       WarmthFluid.note(k,120.5);
   });
   // One deliberately expensive, real browser interaction inside the settings
@@ -139,6 +142,8 @@ try {
   const savedReport=await panel.evaluate(()=>window.reportText);
   const diagnostics=JSON.parse(savedReport);
   assert.deepEqual(diagnostics.searchPages,{checked:2,skipped:1});
+  assert.deepEqual(diagnostics.searchRecovery,{scans:2,adopted:1});
+  assert.equal(diagnostics['search-load'].n,1);
   assert.deepEqual(diagnostics.searchWorker,{failures:2,timeouts:1});
   assert.ok((await panel.locator('.wf-data').innerText()).includes('搜尋索引暫停次數（含逾時） 2 (1)'));
   assert.match(await panel.locator('.wf-data').innerText(),/憑索引略過的聊天區段 1 \/ 2/);
@@ -157,7 +162,8 @@ try {
     assert.deepEqual(diagnostics[key],{n:240,p50:120,p95:228,p99:238,max:240});
   }
   const summary=await panel.locator('.wf-data').innerText();
-  assert.match(summary,/搜尋建索引[\s\S]*長對話分段掃描/);
+  assert.match(summary,/等待索引時先分段搜尋，之後改用索引的次數 1 \/ 2/);
+  assert.match(summary,/索引程式載入[\s\S]*搜尋建索引[\s\S]*長對話分段掃描/);
   assert.match(summary,/私聊請求準備|私聊请求准备|Direct chat preparation|返信リクエストの準備|개인 대화 요청 준비/);
   assert.match(summary,/私聊首則回覆可見|私聊首条回复可见|Time to first visible reply|最初の返信が見えるまで|첫 답장 표시까지/);
   assert.match(summary,/進入私聊後首次送出|进入私聊后首次发送|First send after opening a chat|チャットを開いて最初の送信|대화를 연 뒤 첫 전송/);

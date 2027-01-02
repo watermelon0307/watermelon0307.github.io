@@ -510,6 +510,20 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-tier.off { opacity: .42; filter: saturate(.4); }
 
 /* 明細裡的幣 */
+/* Tiny statement marks use one shared front image per currency. No
+   spinning back, eleven 3-D edges or per-row SVG path trees. */
+.st-li.tx .tx-thumb { position:relative; perspective:none; }
+.st-li.tx .tx-thumb::before, .st-li.tx .tx-thumb > .fa {
+  position:absolute; inset:0; display:block; border-radius:50%;
+  transform:matrix(.883,-.114,0,.97,0,0) translate(-2%,-1%);
+}
+.st-li.tx .tx-thumb::before {
+  content:""; transform:matrix(.883,-.114,0,.97,0,0) translate(3%,2%);
+  background:linear-gradient(90deg,#6E4712,#F3D98E,#6E4712);
+}
+.st-li.tx .tx-thumb.free::before { background:linear-gradient(90deg,#5E6296,#F0F2FF,#5E6296); }
+.st-li.tx .tx-thumb > .fa > i { position:absolute; inset:0; background:center / contain no-repeat var(--st-tx-paid); }
+.st-li.tx .tx-thumb.free > .fa > i { background-image:var(--st-tx-free); }
 .st-li.tx .rc3 { margin-right: 2px; }
 .st-li.tx > .rc3 { margin-right: 6px; }   /* 單枚和一對（30px）佔一樣寬，標題才對得齊 */
 .st-li.tx .pair { position: relative; flex: none; width: 30px; height: 26px; }
@@ -553,9 +567,13 @@ a.st-btn { color: inherit; text-decoration: none; }
 #stchatbill b {font-size:15px}
 #stchatbill small {display:block;margin-top:4px;font-size:12px;color:var(--sub);line-height:1.45}
 #stchatbill svg {width:20px;height:20px;flex:none;color:var(--sub)}
-/* Keep the footer touchable throughout the entrance, even at compact heights. */
-@keyframes stTxEnter { from { opacity:0; transform:translateY(12px); } }
-.st-sheet.st-tx-sheet { animation:stTxEnter .24s var(--ease) both; }
+/* Anchor the actions from the first frame. A member may already be
+   pressing Done when a cached statement opens in a small window. */
+@keyframes stTxEnter { from { opacity:.3; } }
+.st-sheet.st-tx-sheet { animation:stTxEnter .2s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .st-sheet.st-tx-sheet { animation-duration:.001s; }
+}
 .st-tx-sheet { --tx-target:max(45px,calc(45.5px / var(--wos-s, 1))); display:flex; flex-direction:column; }
 .st-tx-sheet > :not(#sttxl) { flex-shrink:0; }
 .st-tx-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }

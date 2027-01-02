@@ -140,7 +140,7 @@
     function gapOf(el) { return Math.max(0,el.scrollHeight - el.clientHeight - el.scrollTop); }
     function active() { try { return !!o.active(); } catch (e) { return false; } }
     function dbg(msg) { try { if (localStorage.getItem('yw.debug.scroll') === '1') console.log('[' + name + ']', msg); } catch (e) { /* 略過 */ } }
-    function toEnd(el) { progUntil = Date.now() + 120; el.scrollTop = el.scrollHeight; lastTop = el.scrollTop; }
+    function toEnd(el) { clearProbe(); progUntil = Date.now() + 120; el.scrollTop = el.scrollHeight; lastTop = el.scrollTop; }
 
     // ---------- 浮動按鈕：↓ N 則新訊息 ----------
     function ensureBtn() {
@@ -201,6 +201,7 @@
       o.onLatest?.();
       var el = cur(); if (!el) return;
       stopTrip();
+      clearProbe();
       alignSend = wantForce = false;
       // Keep the badge count in flight. A tap or wheel interrupt is not
       // evidence that the reader reached the latest message.
@@ -241,7 +242,7 @@
       if (!el || !active()) { paint(); return; }
       var h = el.clientHeight;
       if (wantForce) forceEnd(el);
-      else if (stick && !touching) followEnd(el);
+      else if (stick && !touching) followEnd(el, true);
       else if (!stick && lastH && h !== lastH) {
         // 正在看舊訊息時鍵盤／面板開合：保持畫面最下面那一行不動
         progUntil = Date.now() + 120;
@@ -264,12 +265,42 @@
       var now = Date.now();
       return top < lastTop && now >= progUntil && (touching || now - lastInput < 900);
     }
-    function followEnd(el) {
-      if (trip || gapOf(el) <= EDGE) return;
+    // Some compositors deliver the new scrollTop (or even the scroll
+    // event) before the passive wheel listener. Only hold a move away
+    // from an unchanged bottom edge. New content and keyboard resizes
+    // still follow immediately, and a layout shift alone never detaches.
+    var probe = 0, waiting = 0, due = false;
+    function clearProbe() {
+      if (probe) clearTimeout(probe);
+      probe = waiting = 0;
+      due = false;
+    }
+    function leaveLatest() {
+      stick = false;
+      unseen += waiting;
+      clearProbe();
+    }
+    function holdUp(top, gap) {
+      if (probe) return true;
+      if (touching || top >= lastTop || Math.abs(top + gap - lastTop) > EDGE) return false;
+      lastTop = top;
+      probe = setTimeout(function () {
+        // A timer can fire before the passive wheel event on a busy
+        // thread. Remember the displacement and incoming count until
+        // the frame which would actually move the list.
+        due = true;
+        if (stick) soon(false);
+      }, 110);
+      return true;
+    }
+    function followEnd(el, frame) {
+      if (trip) return;
+      var gap = gapOf(el);
+      if (gap <= EDGE) { clearProbe(); return; }
       // A compositor scroll can be visible before the scroll event. Never
       // undo it from a queued resize check or from the alignment timer.
-      if (readingUp(el.scrollTop)) stick = false;
-      else toEnd(el);
+      if (readingUp(el.scrollTop)) leaveLatest();
+      else if ((frame && due) || !holdUp(el.scrollTop, gap)) toEnd(el);
     }
     function onScroll(event) {
       // A removed room may still deliver its last compositor event.
@@ -278,9 +309,9 @@
       if (!el?.isConnected || event.currentTarget!==el) return;
       if (trip) return;
       var g = gapOf(el), top = el.scrollTop;
-      if (g <= EDGE) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
-      else if (stick && readingUp(top)) { dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); stick = false; }
-      else if (stick && !touching) soon(false);
+      if (g <= EDGE) { clearProbe(); if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
+      else if (stick && readingUp(top)) { dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); leaveLatest(); }
+      else if (stick && !touching && !holdUp(top, g)) soon(false);
       lastTop = top;
       // Pagination must see the new state on this very scroll. A capture
       // listener on document would see the previous state on a one-step return.
@@ -303,7 +334,20 @@
       lastInput = Date.now();
       if (stick) soon(false);
     }
-    function onInput() { lastInput = Date.now(); progUntil=0; stopTrip(true); }
+    function onInput(event) {
+      if (event && (event.ctrlKey || event.metaKey || event.shiftKey ||
+          !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY))) return;
+      lastInput = Date.now(); progUntil=0; stopTrip(true);
+      if (!event || event.deltaY >= 0 || !stick || !box) return;
+      alignSend = wantForce = false;
+      if (!probe) return;
+      var gap = gapOf(box);
+      if (gap > EDGE) {
+        leaveLatest();
+        o.onScroll?.(false);
+        paint(false, gap);
+      } else clearProbe();
+    }
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
     const canWindow = !!window.IntersectionObserver && !!window.MutationObserver;
     // At fractional zoom the intrinsic size can come back a layout unit
@@ -365,6 +409,7 @@
     function unbind() {
       if (!box) return;
       stopTrip();
+      clearProbe();
       if (box.id === 'msglist') box.removeAttribute('data-chat-edge');
       box.removeEventListener('scroll', onScroll);
       box.removeEventListener('pointerdown', onDown); box.removeEventListener('touchstart', onDown); box.removeEventListener('wheel', onInput);
@@ -445,6 +490,7 @@
     function watchAlignment() {
       if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) {
         stopTrip();
+        clearProbe();
         clearInterval(alignTimer);
         alignTimer = 0;
       } else if (!alignTimer) {
@@ -461,8 +507,8 @@
       force: function () { alignSend = false; soon(true); },
       sent: function () { alignSend = true; soon(true); },
       follow: function () { soon(false); },
-      added: function (n) { n = Math.max(0, n | 0); if (trip) trip.waiting += n; else if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
-      release: function () { stopTrip(); alignSend = wantForce = false; stick = false; paint(); },
+      added: function (n) { n = Math.max(0, n | 0); if (trip) trip.waiting += n; else if (probe) waiting += n; else if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
+      release: function () { stopTrip(); clearProbe(); alignSend = wantForce = false; stick = false; paint(); },
       atLatest: function () { return stick; },
       state: function () { var el = cur(); return { stick: stick, unseen: unseen, gap: el ? Math.round(gapOf(el)) : null }; }
     };

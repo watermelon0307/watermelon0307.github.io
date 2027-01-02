@@ -297,6 +297,63 @@ function setup(){
       if(issue==='lost')assert.equal(t.options.failOnce,null);
     }
   }
+  // Losing the first Cache handle and losing its replacement's body
+  // are different failures. Check the current shell one more time
+  // within the original deadline, but never re-read a rejected digest.
+  for(const issue of ['read','stream','twice','damaged','expired','private','wrong-build']){
+    const t=setup(), w=t.boot(null);
+    const damaged=Buffer.from(realCore);
+    damaged[2]^=1;
+    let reads=0;
+    w.newer();
+    const good=()=>cache(t,versioned,realCore);
+    const unreadable=()=>{
+      const saved=good();
+      saved.clone=()=>{throw Error('transient body failure')};
+      return saved;
+    };
+    if(issue==='read')t.options.failOnce=core;
+    else w.shell.set(core,issue==='damaged'?cache(t,versioned,damaged):unreadable());
+    t.options.reopen=key=>{
+      assert.equal(key,core);
+      reads++;
+      if(issue==='read' && reads===1)throw Error('transient cache read');
+      if(issue==='twice')return unreadable();
+      if(issue==='expired')return cache(t,versioned,realCore,{Age:'601'});
+      if(issue==='private')return cache(t,versioned,realCore,{'Cache-Control':'private'});
+      if(issue==='wrong-build')return cache(t,versioned+'1',realCore);
+      return good();
+    };
+    t.options.response=url=>cache(t,url,realCore);
+    const result=await w.foreground(versioned);
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()),realCore);
+    assert.equal(t.calls.length,['read','stream'].includes(issue)?0:1,'entry fallback network '+issue);
+    assert.equal(reads,issue==='read'?2:issue==='damaged'?0:1,'entry recovery reads '+issue);
+  }
+  for(const issue of ['missing','second-error','timeout','wrong-bytes']){
+    const t=setup(), w=t.boot(null);
+    w.newer();
+    // A body that threw during verification cannot be used as the fallback
+    // if the network is also down. It might contain only a partial script.
+    const saved=cache(t,versioned,realCore);
+    saved.clone=()=>{throw Error('inactive response')};
+    w.shell.set(core,saved);
+    let calls=0;
+    t.options.reopen=key=>{
+      assert.equal(key,core); calls++;
+      if(issue==='missing')return;
+      if(issue==='second-error')throw Error('storage not ready');
+      if(issue==='timeout')return new Promise(()=>{});
+      const broken=Buffer.from(realCore);
+      broken[2]^=1;
+      return cache(t,versioned,broken);
+    };
+    t.options.response=()=>{throw Error('connection down')};
+    await assert.rejects(w.foreground(versioned),/connection down/,issue);
+    assert.equal(t.calls.length,1,issue);
+    assert.equal(t.calls[0].tag,null);
+    assert.equal(calls,1,issue);
+  }
   for(const issue of ['age','bad-offline','stuck']){
     const t=setup(),w=t.boot(null);
     const bad=Buffer.from(realCore);

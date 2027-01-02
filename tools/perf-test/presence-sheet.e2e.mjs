@@ -36,7 +36,7 @@ try {
       hold.gate=new Promise(resolve=>{ hold.resolve=resolve; });
     };
     window.fetch=async function(input,init){
-      const method=init?.method||'GET', isMode=input==='/api/proactive';
+      const method=init?.method||'GET', isMode=input==='/api/proactive?view=presence';
       if(isMode&&window.offlineRead&&method==='GET'){
         window.offlineRead=false;
         throw Error('interrupted read');
@@ -62,10 +62,17 @@ try {
   });
   const sheet='.wos-idn:not(.off)';
   const sw=page.locator(sheet+' [data-x=online]');
-  const ready=online=>page.waitForFunction(online=>{
-    const b=document.querySelector('.wos-idn:not(.off) [data-x=online]');
-    return b?.getAttribute('aria-checked')===String(online)&&!b.disabled;
-  },online);
+  // WebKit may report a sheet as visible while its controls are below
+  // the viewport. Verify the physical hit target, then use a touch tap.
+  const target=(action,online)=>page.waitForFunction(({action,online})=>{
+    const panel=document.querySelector('.wos-idn.on:not(.off) .wos-inst-sheet');
+    if(!panel || getComputedStyle(panel).transform!=='none')return false;
+    const b=panel.querySelector('[data-x="'+action+'"]');
+    if(!b || b.disabled || (action==='online' && b.getAttribute('aria-checked')!==String(online)))return false;
+    const r=b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  },{action,online});
+  const ready=online=>target('online',online);
   const local=()=>page.evaluate(()=>YWVecMemApp.db.getSetting('yw:initMode','all'));
   const release=()=>page.evaluate(async()=>{
     hold.resolve();
@@ -103,6 +110,7 @@ try {
     window.offlineRead=true;
     WarmthOS.identitySheet();
   });
+  await target('retry-online');
   await page.locator(sheet+' [data-x=retry-online]').tap();
   await ready(false);
   assert.equal(await local(),'none');
@@ -118,6 +126,69 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.settings')),'{');
   assert.deepEqual(await page.evaluate(()=>writes),['chatted','none']);
   console.log('✓ Unreadable preferences cannot silently restore a wider audience');
+  // A previous account preference may be unreadable. Revoking permission
+  // must still work and must not replace the damaged user file.
+  await page.evaluate(async()=>{ await setMode('chatted'); WarmthOS.identitySheet(); });
+  await ready(true);
+  await sw.tap();
+  await ready(false);
+  assert.equal(await local(),'none');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.settings')),'{');
+  console.log('✓ Contact can be disabled even with damaged preferences');
+
+  await page.evaluate(async()=>{
+    localStorage.setItem('warmth.settings',JSON.stringify({onlinePrev:'chatted',other:9}));
+    // A newer settings page changed the restore scope and returned to
+    // invisible. Comparing only the boolean switch would miss the conflict.
+    await setMode('all');
+    await setMode('none');
+  });
+  await sw.tap();
+  await page.waitForFunction(()=>/已變更/.test(document.querySelector('.wos-idn.on .wos-idn-err')?.textContent));
+  await ready(false);
+  assert.equal(await local(),'none');
+  assert.match(await sw.getAttribute('aria-description'),/所有已允許/);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.settings')).onlinePrev),'chatted');
+  await sw.tap();
+  await ready(true);
+  assert.equal(await local(),'all');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.settings')).other),9);
+  console.log('✓ A stale hidden switch cannot restore the old scope, and a second confirmed tap restores the stored selection');
+
+  await page.evaluate(async()=>{
+    const r=await fetch('/api/autonomy/pause',{method:'PUT',headers:{'Content-Type':'application/json'},body:'{"paused":true}'});
+    if(!r.ok)throw Error('pause');
+    WarmthOS.identitySheet();
+  });
+  await page.waitForFunction(()=>document.querySelector('.wos-idn.on [data-x=online]')?.disabled);
+  assert.equal(await sw.getAttribute('aria-checked'),'false');
+  assert.match(await sw.getAttribute('aria-description'),/已暫停/);
+  assert.equal(await local(),'none');
+  console.log('✓ The switch stays off during a global pause');
+  await page.evaluate(async()=>{
+    const r=await fetch('/api/autonomy/pause',{method:'PUT',headers:{'Content-Type':'application/json'},body:'{"paused":false}'});
+    if(!r.ok)throw Error('resume');
+    await setMode('none');
+    localStorage.setItem('warmth.settings',JSON.stringify({onlinePrev:'chatted',other:11}));
+    await __yuwenLocal.flush();
+  });
+  await enter();
+  await page.evaluate(()=>WarmthOS.identitySheet());
+  await ready(false);
+  assert.match(await sw.getAttribute('aria-description'),/所有已允許/);
+  await sw.tap();
+  await ready(true);
+  assert.equal(await local(),'all');
+  console.log('✓ Reopening the saved database restores its scope before considering an older local cache');
+  // Inspect scope without granting any more permissions.
+  await page.locator(sheet+' [data-x=contact-scope]').tap();
+  const policy=page.frameLocator('iframe[src*="Proactive.html"]');
+  await policy.locator('[data-b="mode"][data-v="all"][aria-checked="true"]').waitFor();
+  assert.equal(await local(),'all');
+  await policy.locator('[data-b="mode"][data-v="chatted"]').tap();
+  await policy.locator('[data-b="mode"][data-v="chatted"][aria-checked="true"]').waitFor();
+  assert.equal(await local(),'chatted');
+  console.log('✓ The scope link opens the live contact policy and saves a narrower choice');
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();
