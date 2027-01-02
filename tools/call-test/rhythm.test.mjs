@@ -162,6 +162,45 @@ console.log('✓ 3-language turn control, mode resolution, profile isolation, pr
   }
   for(const text of ["不急嗎？","沒有說可以啊。","「不急。」","She said no rush.","是 20:00。","可以啊，但是……"])
     assert.equal(say(text).space,undefined);
+  // A related sentence can pick up the pace or make space for a
+  // turn in a story. No raw speech should enter instructions.
+  for(const [prev,next,pivot]of [
+    ["天氣剛剛好。","接著沿著木棧道散步。","不過要先看看天色。"],
+    ["那裡有張長椅。","還有一棵桂花樹。","沒想到樹上有隻貓。"],
+    ["天氣很好。","仲有一間麵包舖。","點知佢哋放假。"],
+    ["清早出門。","再把書放進背包。","可是今天下雨。"],
+    ["花が咲いた。","それから、水をあげた。","でも、まだ寒かった。"],
+    ["날씨가 좋아.","그리고 같이 걸었어.","하지만 비가 왔어."],
+    ["We can walk there.","Then turn left.","But watch out for bikes."],
+  ]){
+    const add=say(next,prev),turn=say(pivot,prev);
+    assert.ok(add.rate>1&&turn.rate<1&&turn.lift>add.lift,prev);
+    assert.ok(add.before<0&&turn.before>0);
+    const space=(d,ms=0,p=plain.p)=>r.gap(prev,ms,p,"natural",d.before);
+    assert.ok(space(add)<space({})&&space({})<space(turn));
+    assert.equal(space(turn,1000),0);
+    assert.equal(space(turn,0,{...plain.p,pause:0}),0);
+    assert.ok(!add.guide.includes(next)&&!turn.guide.includes(pivot));
+    assert.match(add.guide,/moving/);
+    assert.match(turn.guide,/change/);
+    for(const cfg of [{...plain,act:"casual"},{...plain,call:{casual:true,pace:"slower"}}]){
+      const a=say(next,prev,cfg),b=say(pivot,prev,cfg);
+      assert.ok(a.before<0&&b.before>0&&a.rate>b.rate);
+      if(cfg.call)assert.ok(a.rate<1&&b.rate<1);
+    }
+    for(const t of [next,pivot]){
+      for(const prefix of ["","好嗎？","夠了！","好啊，","再想想…","I see...","12:00.","「有嗎。」"])
+        assert.equal(say(t,prefix).before,undefined,prefix);
+      for(const cfg of [quiet,shape("light"),shape("soft"),{...plain,task:"interpret"},
+          {...plain,task:"pronunciation"},{...plain,act:"share"},{...plain,act:"slower"},
+          {...plain,call:{casual:true,shade:"soft"}}])
+        assert.deepEqual(say(t,prev,cfg),say(t,"真的嗎？",cfg),t);
+      assert.deepEqual(say(t,prev,plain,true),say(t,"真的嗎？",plain,true));
+    }
+  }
+  for(const t of ["Butler.","Android sounds different.","還有嗎？","接著說，","還有 3 分鐘。",
+      "「接著去河邊。」","不過是場誤會。","再把「那個」加進去。","接著"+"走".repeat(90)+"。"])
+    assert.equal(say(t,"太陽出來了。").before,undefined,t);
   const rest=(s,ms=0,p=plain.p,m="natural")=>r.gap(s,ms,p,m);
   assert.equal(rest("好長的一句話被拆成"),0);
   assert.equal(rest("Really?",2000),0);

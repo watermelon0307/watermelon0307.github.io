@@ -133,7 +133,7 @@
   const cues={
     slower:"放慢一點，清楚咬字，在意思轉折時留一拍。",
     faster:"直接講重點，語速輕快，保留必要的停頓。",
-    casual:"用平常聊天的口氣，順著話題接一句。讓重音跟著意思走，別解釋你要怎麼調整語氣。",
+    casual:"像平常聊天，接著對方的話說。補充時連著說，轉折留一拍。不用解釋語氣調整。",
     repair:"只接更正的地方，沿用新資訊。有疑問只問那一點。",
     share:"挑一個具體細節，簡短回應對方。別代替對方發言，也別急著分析或給建議。",
     cheer:"用輕快的口吻恭喜對方，別把對方的成果說成自己的。",
@@ -197,6 +197,17 @@
     const s=text.trim();
     return /[，、,]$/u.test(s)&&!!beat(s.slice(0,-1)+".");
   }
+  // When a full stop is followed by another thought in this reply,
+  // distinguish adding a detail from changing direction. Never delay the
+  // first phrase to look ahead, or send sentence text as instructions.
+  function follow(text,prev) {
+    if(!prev||!/[\p{L}\p{M}][.。]$/u.test(prev)||text.length>80||
+       /[\d〔「『“"【<\[]/u.test(text))return 0;
+    const s=text.trimStart();
+    if(/^(?:接著|接着|接下[來来]|[還还]有|[順顺]便|而且|再把|然[後后]|也可以|[這这][樣样].{1,8}才|跟住|仲有|それから|次に|그리고\s|그다음에\s|(?:then|and|also|plus|you could also)\b).{3}/iu.test(s))return 1;
+    if(/^(?:不[過过](?!是)|可是|但其[實实]|[沒没]想到|[結结]果|點知|でも|だけど|ところが|(?:근데|하지만)\s|(?:but|except|instead|however)\b).{3}/iu.test(s))return -1;
+    return 0;
+  }
   const paceOffset=speed=>speed==="slower"?-.10:speed==="faster"?.07:0;
   // Explicit mood, voice and learning controls take precedence.
   function delivery(text,prev,{p,act,call,task},marked=false) {
@@ -218,23 +229,30 @@
     const preset=free&&(!act||act==="answer"||act==="slower"||act==="faster")
       ? (p.style==="light"?"bright":p.style==="soft"?"soft":null) : null;
     const shade=casual?call?.shade:preset;
+    const flow=free&&!accent&&!shade&&p.style==="natural"&&end==="fall"&&
+      (!act||act==="answer"||act==="story"||act==="casual")?follow(text,prev):0;
     const tone=shade==="soft"?(first?-1.55:-1):shade==="bright"?(first?1.5:.85):
-      accent?(accent>0?1.35:-2):casual?(first?.6:-.8):
+      accent?(accent>0?1.35:-2):casual&&!flow?(first?.6:-.8):
       first&&expressive?(act==="cheer"?1:act==="share"?-1:0):0;
     // The spoken direction replaces the matching preset. Never stack both
     // colors or let one swallow the requested pace or a measured number.
-    const drift=range(step+(shade?0:style)+3*tone,-10,10,0);
+    const drift=range(step+(shade?0:style)+3*tone+flow*4.5,-10,10,0);
     const rate=Math.round(100+100*pace+scale*drift)/100;
-    const lift=1+(pitch+tone*scale)*p.pitch/10000*(marked?.45:1);
+    // A change of direction resets the pitch a little, but slows
+    // the words down. A continuation stays close to the prior note.
+    const reset=flow<0?3:flow;
+    const lift=1+(pitch+(tone+reset)*scale)*p.pitch/10000*(marked?.45:1);
     const cue=precise?"Enunciate the numbers.":end==="trail"?"Let the voice trail off.":
       wh?"Let the question settle.":end==="ask"?"A gentle lift, no exaggeration.":end==="bright"?"Light, lively emphasis.":
       end==="link"||end==="run"?"Carry through into the next thought.":
       linked?"Continue the same breath, then settle.":"Ease into the ending.";
-    const focus=shade==="soft"?"gentle, finish softly. ":shade==="bright"?"bright, easy emphasis. ":
+    const focus=flow>0?"keep the thought moving. ":flow<0?"slight emphasis on the change of thought. ":
+      shade==="soft"?"gentle, finish softly. ":shade==="bright"?"bright, easy emphasis. ":
       casual?"relaxed, vary the stress. ":tone<0?"gentle, give it space. ":tone>0?"bright, understated. ":"stress the new detail. ";
     const shaped={rate,lift,guide:scale&&!marked?"Conversational, "+focus+cue:""};
     if(shade)shaped.space=Math.round(scale*(shade==="soft"?76:-38));
     else if(accent)shaped.space=Math.round(scale*(accent>0?-65:110));
+    if(flow)shaped.before=-flow*Math.round(scale*66);
     return shaped;
   }
   function profile(id,text,task,preference) {

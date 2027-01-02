@@ -374,8 +374,23 @@
     const h=new DataView(header);
     h.setUint32(4,36+bytes,true);
     h.setUint32(40,bytes,true);
+    // Speech decoders can dither either edge. Count only the played
+    // near-silence (at most 48 ms per side, every channel within 4 LSB)
+    // against the pause between phrases. Never trim those samples.
+    const limitQuiet=Math.min(Math.floor(rate*.048),Math.floor((samples-head-tail)/2));
+    function quietFrames(i,step) {
+      let frames=0;
+      while (frames<limitQuiet) {
+        const pos=44+(i+frames*step)*size;
+        if (Math.abs(v.getInt16(pos,true))>4 ||
+            (channels===2 && Math.abs(v.getInt16(pos+2,true))>4)) break;
+        frames++;
+      }
+      return frames;
+    }
     return {parts:[header,new Uint8Array(buf,start,bytes)],
-      lead:(head-left)*1000/rate,rest:(tail-right)*1000/rate};
+      lead:(head-left+quietFrames(head,1))*1000/rate,
+      rest:(tail-right+quietFrames(samples-1-tail,-1))*1000/rate};
   }
 
   // Reuse a completed file's existing display decode. Require digital
@@ -590,7 +605,7 @@
     it.markedPause=/(?:\[(?:(?:short|long) )?pause\]|<break\b)/i.test(raw);
     it.locale=utteranceLocale(text);
     if (!it.quiet && S.tone) {
-      it.delivery=rhythm().delivery?.(text,it.prev,S.tone,!!mood);
+      it.delivery=rhythm().delivery?.(text,it.prev,S.tone,!!mood||it.markedPause);
       it.shape=cloudPhrasing(voiceOf(),it.delivery);
     }
     if (it.first) mark("seg1");
@@ -610,14 +625,17 @@
       if (Q.gen !== gen) return;
       if (F.playing) { await F.done; if (Q.gen !== gen) return; }            // 「嗯」還沒收尾：等它說完再接
       if (S.gate) { await new Promise((r) => { S.gateWait = r; }); if (Q.gen !== gen) return; }   // 使用者好像還在說：先不要開口
-      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd+S.lastRest+(it.leadMs||0)/mediaRate(it),S.tone.p,S.tone.m,S.lastSpace) :
+      // Existing mood and pause controls win. Only use the next line's
+      // cue when available. Count both preparation time and quiet audio.
+      const space=S.lastSpace??(it.markedPause?0:it.delivery?.before);
+      const gap = S.tone && S.lastEnd ? rhythm().gap(S.lastText,performance.now()-S.lastEnd+S.lastRest+(it.leadMs||0)/mediaRate(it),S.tone.p,S.tone.m,space) :
         T ? T.segmentPause(S.lastText, performance.now() - S.lastEnd, !!S.lastEnd) : 0;  // 句與句之間的停頓（等語音的時間已經算進去）
       if (gap > 0) { await pauseUntil(gap, it.controller.signal); if (Q.gen !== gen) return; }
       if (S.gate) { await new Promise(r=>{S.gateWait=r;}); if (Q.gen!==gen) return; }
       await play(it, res);
       if (Q.gen !== gen) return;
       if (it.complete&&!it.gone&&it.text) rememberPhrase(it);
-      S.lastText = it.text; S.lastEnd = performance.now(); S.lastRest=it.rest||0; S.lastSpace=it.delivery?.space||0;
+      S.lastText = it.text; S.lastEnd = performance.now(); S.lastRest=it.rest||0; S.lastSpace=it.delivery?.space??(it.markedPause?0:undefined);
       Q.items.shift(); prefetch();
     }
     if (Q.gen !== gen) return;

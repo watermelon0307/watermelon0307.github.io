@@ -82,6 +82,32 @@ assert.equal(prefs.previewAudio,false);
   assert.equal(request("接下來快點講吧。")?.pace,"faster");
   assert.equal(request("這通都語氣柔和一點語速慢一點")?.shade,"soft");
   assert.equal(request("接下來講慢點並且語氣輕快一些。")?.shade,"bright");
+  // Local ASR can keep every word but alternate between inserting a
+  // boundary and connecting two spoken directions. Scope stays explicit.
+  for(const [line,pace,shade] of [
+    ["慢一点自然一点。","slower"],["講慢一點更自然些。","slower"],
+    ["快些輕快一些。","faster","bright"],["請說慢點溫柔一點。","slower","soft"],
+    ["自然些慢一些。","slower"],["講快啲自然啲。","faster"],
+    ["慢一點不要像在念稿。","slower"]
+  ]) {
+    const now=rhythm.profile("demo",line,"auto").call;
+    assert.equal(now?.pace,pace,line);
+    assert.equal(now?.casual,true,line);
+    assert.equal(now?.shade,shade,line);
+    assert.equal(request(line),null,line);
+    const saved=request("這通都"+line);
+    assert.equal(saved?.pace,pace,line);
+    assert.equal(saved?.casual,true,line);
+    assert.equal(saved?.shade,shade,line);
+    assert.equal(rhythm.profile("demo",line,"interpret").call,undefined,line);
+  }
+  for(const line of ["他說慢一點自然一點。","慢一點自然一點怎麼翻譯？","慢一點自然一點有差嗎？",
+      "我今天走慢一點自然一點。","慢一點就好了。","快些慢一些。","自然些溫柔一些。",
+      "慢點講什麼是自然一點？","慢一點自然一點順便說故事。","「慢一點自然一點」",
+      "慢點自然點語氣再輕快些。","下一句歌詞是慢一點自然一點。"]) {
+    assert.equal(request("這通都"+line),null,line);
+    assert.equal(rhythm.profile("demo",line,"auto").call,undefined,line);
+  }
   // A device recognizer can drop the comma and choose a homophone.
   for(const msg of ["這通都講自然一點與速慢一點。","接下来语气自然一点，与速放慢一点。"]) {
     const fix=request(msg);
@@ -184,6 +210,21 @@ assert.equal(prefs.previewAudio,false);
   assert.match(rtc(),/平常聊天/);
   assert.doesNotMatch(rtc("優先處理安全"),/平常聊天|放慢一點/);
   assert.doesNotMatch(rtc("","interpret"),/平常聊天|放慢一點/);
+  // An explicit request for a natural voice must also work across a
+  // sentence boundary. Keep the requested pace and the actual voice.
+  const transition=(profile,next)=>rhythm.delivery(next,"門口有張小板凳。",profile);
+  const toneTurn=rhythm.profile(ch.id,"聲音方面不要太僵硬。","auto");
+  const tonePrompt=c.WarmthRTC.config(ch,"",prefs,"webrtc","聲音方面不要太僵硬。","auto").instructions;
+  assert.match(tonePrompt,/補充時連著說，轉折留一拍/);
+  assert.equal(toneTurn.act,"casual");
+  for (const profile of [toneTurn,rhythm.profile(ch.id,"那接下來呢？","auto",delivery)]){
+    const add=transition(profile,"還有一隻黑貓。");
+    const change=transition(profile,"可是貓不見了。");
+    assert.ok(add.before<0&&change.before>0&&add.rate>change.rate);
+    if(profile.call?.pace==="slower")assert.ok(add.rate<1);
+    assert.ok(!change.guide.includes("貓"));
+  }
+  assert.ok(!transition(rhythm.profile(ch.id,"先口譯。","interpret",delivery),"還有一隻黑貓。").before);
   const carried=read("說說看。");
   assert.match(say(carried).guide,/relaxed/);
   assert.ok(say(carried).rate<normal.rate);

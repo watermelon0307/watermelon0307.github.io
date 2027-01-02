@@ -311,6 +311,69 @@ try {
   });
   assert.deepEqual(files,{clips:84,live:0});
   console.log('✓ TTS file padding, stereo whispers, interior pauses, malformed headers and bounds');
+  // Soft samples remain in the file, but time already spent playing
+  // them can count towards the gap. Check each channel and both signs.
+  await page.addScriptTag({path:script('os/call-rhythm.js')});
+  const credit=await page.evaluate(async()=>{
+    const a=probe, C=YWCall, R=WarmthRhythm, seen=[];
+    a.mode='pcm';
+    const x=a.start('credit');
+    let fixed;
+    const now=performance.now.bind(performance);
+    window.WarmthRhythm={...R,
+      delivery(...args){return {...R.delivery(...args),rate:1};},
+      gap(t,elapsed,p,mode,space){
+        seen.push([elapsed,space??0,R.gap(t,elapsed,p,mode,space)]);
+        return 0;
+      }
+    };
+    const run=async (head,tail,word,where)=>{
+      const len=760*16, bytes=len*4;
+      const body=new ArrayBuffer(44+bytes), v=new DataView(body);
+      for(const [offset,w]of [[0,"RIFF"],[8,"WAVEfmt "],[36,"data"]])
+        for(let i=0;i<w.length;i++)v.setUint8(offset+i,w.charCodeAt(i));
+      for(const [pos,val]of [[4,36+bytes],[16,16],[24,16000],[28,64000],[40,bytes]])v.setUint32(pos,val,true);
+      for(const [pos,val]of [[20,1],[22,2],[32,4],[34,16]])v.setUint16(pos,val,true);
+      const put=(frame,ch,value)=>v.setInt16(44+frame*4+ch*2,value,true);
+      for(let j=160*16;j<600*16;j++){
+        put(j,0,-4);
+        put(j,1,4);
+      }
+      put((160+head)*16,where,-5);
+      put((600-tail)*16-1,1-where,5);
+      put(350*16,0,20000);
+      a.body=body;
+      const n=seen.length;
+      C.speak(x,'我們可以去河邊走走。'+word);
+      const deadline=Date.now()+3000;
+      const tick=async()=>{
+        if(Date.now()>deadline)throw Error('PCM transition stalled');
+        await new Promise(r=>setTimeout(r,1));
+      };
+      while(!window.__ywCallAud?.onended)await tick();
+      // Freeze only the time between ended and gap so a busy CI system
+      // cannot affect these accounting checks.
+      fixed=now();
+      performance.now=()=>fixed;
+      try{
+        __ywCallAud.onended();
+        while(seen.length===n)await tick();
+      }finally{delete performance.now;}
+      C.interrupt();
+    };
+    try{
+      await run(0,0,"今天的天氣很好。",0);
+      await run(6,30,"接著沿著木棧道散步。",1);
+      await run(38,15,"不過要先看看天色。",0);
+      await run(84,80,"還有那座小橋。",1);
+      return seen;
+    }finally{
+      C.stop();delete window.WarmthRhythm;
+      a.mode='cloud';a.body=null;a.clip=null;
+    }
+  });
+  assert.deepEqual(credit,[[30,0,125],[66,-43,46],[83,43,115],[126,-43,0]]);
+  console.log('✓ Stereo near-silence counted once and contextual phrase spacing');
   const padding = await page.evaluate(async()=>{
     const C=YWCall, a=probe, x=a.start('tail');
     a.mode='padded';

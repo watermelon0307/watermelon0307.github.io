@@ -351,6 +351,13 @@
         const clauses=t.replace(/[,、]好[嗎吗]$/u,"")
           .replace(/([點点些]|僵硬|生硬|正式|官方|[機机]械|稿|客服|[機机]器人|的[語语][氣气])(?=(?:說[^嗎吗嘛吧喔,、。]|[語语][氣气速]|[聲声]音|[快慢]一?[點点]))/gu,"$1,");
         parts=clauses.split(/[,、。]?(?:而且|然[後后]|[還还]有|[並并]且)|[,、。]/u,3).map(styleClause);
+        // An unpunctuated degree word can also be the only boundary
+        // ("慢一點自然一點"). Require two complete clauses, one for each
+        // setting. Do not infer missing words or rewrite the transcript.
+        if(parts.length===1&&!parts[0]){
+          const pair=/^([^,、。]+?[點点些])([^,、。]+)$/u.exec(clauses);
+          if(pair)parts=[styleClause(pair[1]),styleClause(pair[2])];
+        }
       }
     }
     if(parts.some(x=>!x)||parts.length>2)return;
