@@ -32,7 +32,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.charset.open` | [os/Mood.dc.html#L391](../os/Mood.dc.html#L391)、[os/char-plus.js#L121](../os/char-plus.js#L121)、[os/chat-menu.js#L218](../os/chat-menu.js#L218)、[os/hub-ui.js#L1032](../os/hub-ui.js#L1032)、[os/lifefile.js#L788](../os/lifefile.js#L788)、[os/me/friends.mjs#L437](../os/me/friends.mjs#L437)、[os/proactive.js#L503](../os/proactive.js#L503)、[os/recovery.js#L96](../os/recovery.js#L96)、[os/ta-phone.js#L1631](../os/ta-phone.js#L1631) |
 | 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapt/music.js#L1089](../os/adapt/music.js#L1089)、[os/island.js#L803](../os/island.js#L803)、[os/me/friends.mjs#L431](../os/me/friends.mjs#L431)、[os/notify-center.js#L633](../os/notify-center.js#L633)、[yw-device-android.js#L118](../yw-device-android.js#L118)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L479](../yw-device-web.js#L479)、[yw-tutorial.js#L293](../yw-tutorial.js#L293) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.char` | [os/char-plus.js#L168](../os/char-plus.js#L168)、[os/chat-real.js#L147](../os/chat-real.js#L147)、[os/create.js#L2068](../os/create.js#L2068)、[os/hub-views.js#L730](../os/hub-views.js#L730)、[os/me/friends.mjs#L436](../os/me/friends.mjs#L436)、[os/memory-eyes.js#L385](../os/memory-eyes.js#L385)、[os/universe.js#L249](../os/universe.js#L249) |
-| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L1746](../os/Home.dc.html#L1746)、[os/IconStudio.html#L250](../os/IconStudio.html#L250)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/album.js#L2357](../os/album.js#L2357)、[os/gallery-archive.js#L968](../os/gallery-archive.js#L968)、[warmth-os.js#L1536](../warmth-os.js#L1536) |
+| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L1757](../os/Home.dc.html#L1757)、[os/IconStudio.html#L250](../os/IconStudio.html#L250)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/album.js#L2357](../os/album.js#L2357)、[os/gallery-archive.js#L968](../os/gallery-archive.js#L968)、[warmth-os.js#L1536](../warmth-os.js#L1536) |
 | 儲存寫入 | `sessionStorage setItem an:open` | [os/classic/social.mjs#L363](../os/classic/social.mjs#L363)、[os/lifefile.js#L1191](../os/lifefile.js#L1191)、[os/me/profile.mjs#L260](../os/me/profile.mjs#L260)、[os/ta-phone.js#L1221](../os/ta-phone.js#L1221)、[os/todo-core.js#L414](../os/todo-core.js#L414)、[os/universe.js#L100](../os/universe.js#L100) |
 | 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1237](../intro/index.html#L1237)、[os/amethyst.js#L270](../os/amethyst.js#L270)、[warmth-os.js#L433](../warmth-os.js#L433)、[warmth-os.js#L1328](../warmth-os.js#L1328)、[warmth-os.js#L1481](../warmth-os.js#L1481)、[warmth-os.js#L4951](../warmth-os.js#L4951) |
 | 儲存寫入 | `sessionStorage setItem warmth.memory.char` | [os/char-plus.js#L145](../os/char-plus.js#L145)、[os/chat-menu.js#L1755](../os/chat-menu.js#L1755)、[os/create-edit.js#L1220](../os/create-edit.js#L1220)、[os/lifefile.js#L1468](../os/lifefile.js#L1468)、[os/memory.js#L509](../os/memory.js#L509) |
@@ -62,7 +62,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.dream.char` | [os/char-plus.js#L159](../os/char-plus.js#L159)、[os/lifefile.js#L683](../os/lifefile.js#L683) |
 | 儲存寫入 | `sessionStorage setItem warmth.files.open` | [os/chat-docs.js#L51](../os/chat-docs.js#L51)、[os/github.mjs#L408](../os/github.mjs#L408) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.tab` | [os/chat-real.js#L147](../os/chat-real.js#L147)、[os/memory-eyes.js#L385](../os/memory-eyes.js#L385) |
-| 儲存寫入 | `sessionStorage setItem warmth.schedule.char` | [os/Home.dc.html#L2073](../os/Home.dc.html#L2073)、[os/char-plus.js#L166](../os/char-plus.js#L166) |
+| 儲存寫入 | `sessionStorage setItem warmth.schedule.char` | [os/Home.dc.html#L2084](../os/Home.dc.html#L2084)、[os/char-plus.js#L166](../os/char-plus.js#L166) |
 | 儲存寫入 | `sessionStorage setItem warmth.shadow.char` | [os/char-plus.js#L155](../os/char-plus.js#L155)、[os/shadow.js#L34](../os/shadow.js#L34) |
 | 儲存寫入 | `sessionStorage setItem warmth.taphone.char` | [os/snoop-chat.js#L28](../os/snoop-chat.js#L28)、[os/ta-phone.js#L184](../os/ta-phone.js#L184) |
 | 儲存寫入 | `sessionStorage setItem warmth.watch.char` | [os/chat-plus.js#L425](../os/chat-plus.js#L425)、[os/watch.js#L1806](../os/watch.js#L1806) |
@@ -103,10 +103,10 @@
 
 下列腳本使用 [bridge.js](../os/bridge.js) 的共用介面。檢查頁面中的腳本排列順序，動態載入與實際執行順序另以 [瀏覽器測試](../tools/check/shared-ui.e2e.mjs) 驗證。
 
+- WOS.ui.button（4） [os/Home.dc.html](../os/Home.dc.html)、[os/character-theme.js](../os/character-theme.js)、[os/space-start.js](../os/space-start.js)、[os/world-studio.js](../os/world-studio.js)
+- WOS.ui.dialog（8） [os/Home.dc.html](../os/Home.dc.html)、[os/agenda-widget.js](../os/agenda-widget.js)、[os/character-theme.js](../os/character-theme.js)、[os/notes/dialog.mjs](../os/notes/dialog.mjs)、[os/recovery.js](../os/recovery.js)、[os/soul-day.js](../os/soul-day.js)、[os/universe.js](../os/universe.js)、[os/world-studio.js](../os/world-studio.js)
 - WOS.ui.notice（11） [os/academy.js](../os/academy.js)、[os/alts.js](../os/alts.js)、[os/connect.js](../os/connect.js)、[os/creator.js](../os/creator.js)、[os/feedback.js](../os/feedback.js)、[os/guide.js](../os/guide.js)、[os/memory.js](../os/memory.js)、[os/persona.js](../os/persona.js)、[os/proactive.js](../os/proactive.js)、[os/shadow.js](../os/shadow.js)、[os/watch.js](../os/watch.js)
 - WOS.ui.sheet（5） [os/academy.js](../os/academy.js)、[os/bubble-lab.js](../os/bubble-lab.js)、[os/hub-ui.js](../os/hub-ui.js)、[os/look-slots.js](../os/look-slots.js)、[os/me/friends.mjs](../os/me/friends.mjs)
-- WOS.ui.dialog（7） [os/agenda-widget.js](../os/agenda-widget.js)、[os/character-theme.js](../os/character-theme.js)、[os/notes/dialog.mjs](../os/notes/dialog.mjs)、[os/recovery.js](../os/recovery.js)、[os/soul-day.js](../os/soul-day.js)、[os/universe.js](../os/universe.js)、[os/world-studio.js](../os/world-studio.js)
-- WOS.ui.button（3） [os/character-theme.js](../os/character-theme.js)、[os/space-start.js](../os/space-start.js)、[os/world-studio.js](../os/world-studio.js)
 - WOS.ui.field（1） [os/chat-menu.js](../os/chat-menu.js)
 - WOS.ui.loading（3） [os/group.js](../os/group.js)、[os/hub-ui.js](../os/hub-ui.js)、[os/world-studio.js](../os/world-studio.js)
 - WOS.ui.roleCard（1） [os/hub-ui.js](../os/hub-ui.js)
@@ -119,7 +119,7 @@
 
 | 種類 | 名稱 | 檔案數 | 前三處引用 |
 |---|---|---:|---|
-| 設定 | `warmth.lang` | 42 | index.app.js、index.html、os/Abyss.html |
+| 設定 | `warmth.lang` | 43 | index.app.js、index.html、os/Abyss.html |
 | 設定 | `warmth.lowpower` | 40 | index.html、intro/index.html、os/Forum.dc.html |
 | 設定 | `warmth.ui.tone` | 24 | index.html、os/Home.dc.html、os/IconStudio.html |
 | 設定 | `warmth.wallpaper` | 18 | os/Home.dc.html、os/IconStudio.html、os/Photos.dc.html |
@@ -130,7 +130,7 @@
 | 設定 | `warmth.coins` | 11 | os/Closet.dc.html、os/Components.dc.html、os/Home.dc.html |
 | 設定 | `warmth.neon.save` | 11 | os/Arrival.dc.html、os/Components.dc.html、os/Diary.dc.html |
 | API | `/api/characters` | 101 | index.app.js、os/Forum.dc.html、os/Mood.dc.html |
-| API | `/api/characters/` | 73 | index.app.js、os/Mood.dc.html、os/Read.html |
+| API | `/api/characters/` | 74 | index.app.js、os/Home.dc.html、os/Mood.dc.html |
 | API | `/api/conversations/` | 63 | index.app.js、os/Read.html、os/adapt/chat.js |
 | API | `/api/ai/design` | 47 | index.app.js、os/Forum.dc.html、os/academy.js |
 | API | `/api/providers` | 41 | index.app.js、os/Forum.dc.html、os/Read.html |
@@ -227,7 +227,7 @@
 | [Guide](../os/Guide.html) | 1 | 3 | 13 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [HeartPanic](../os/HeartPanic.html) | 1 | 7 | 43 | 5 | 2 | 4 | 0 | 1 | 0 |
 | [Help](../os/Help.html) | 2 | 4 | 29 | 3 | 4 | 6 | 0 | 1 | 0 |
-| [Home](../os/Home.dc.html) | 30 | 15 | 132 | 19 | 11 | 69 | 1 | 1 | 0 |
+| [Home](../os/Home.dc.html) | 30 | 15 | 134 | 19 | 13 | 69 | 1 | 1 | 0 |
 | [Hop](../os/Hop.html) | 2 | 7 | 75 | 10 | 4 | 9 | 0 | 2 | 0 |
 | [IconStudio](../os/IconStudio.html) | 5 | 5 | 37 | 6 | 5 | 0 | 0 | 1 | 0 |
 | [Identity](../os/Identity.html) | 4 | 3 | 48 | 13 | 3 | 2 | 7 | 1 | 0 |

@@ -39936,8 +39936,13 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     i.post("/api/characters/:id/schedule/regen", c=>ywScheduleResponse(c,A,r,true)), i.get("/api/characters/:id/note", roleHandler("get_role_note")), i.post("/api/characters/:id/poke", async (c) => c.json(await bSA(A, c.req.param("id")))), i.post("/api/characters/:id/proactive-now", async (c) => (await br(A, c.req.param("id"), "你突然很想找對方聊天，自己找一個符合你生活的話題"), ur(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/characters/:id/call-me", async (c) => {
     const E = r(c.req.param("id"), "call");
     if (E) return c.json({ error: E }, 403);
-    const v = (await c.req.json().catch(() => null))?.video === true, d = await Kf(A, c.req.param("id"), { reason: v ? "想看看對方" : "想聽聽對方的聲音", kind: "proactive", video: v });
-    return c.json(d);
+    const body=await c.req.json().catch(()=>null);
+    if (c.req.raw.signal.aborted || globalThis.YWIdn?.isCurrent?.()===false) return c.body(null,499);
+    const v=body?.video===true;
+    if (body?.fromHome && (mAA(A) || ywDialing.get(A.db)?.size || globalThis.WarmthCallPill?.current?.()))
+      return c.json({error:"已在響鈴或通話中"},409);
+    const d=await Kf(A,c.req.param("id"),{reason:v?"想看看對方":"想聽聽對方的聲音",kind:"proactive",video:v});
+    return body?.fromHome && !d ? c.json({error:"角色或通話權限已變更"},403) : c.json(d);
   }), i.post("/api/characters/:id/avatar", editorHandler("post_role_avatar")), i.post("/api/upload", async (c) => {
     const lease=ywMediaLease(c.req.raw.signal), E=await Uv(c,s,"image/",lease);
     // 動圖（GIF、動態 WebP、APNG）先在背景轉好第一格，TA 看圖時用（有些服務不收動圖）

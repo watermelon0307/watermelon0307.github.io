@@ -211,6 +211,17 @@ body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
 @keyframes tw{0%,100%{opacity:.2}50%{opacity:1}}
 /* 來電層藏著的時候（visibility:hidden）裡面的漂浮、呼吸動畫也停（Safari 會照跑看不見的動畫） */
 /* 只監聽來電狀態。用 style 屬性選擇器配 * 會讓桌面每次平移都重算整棵子樹。 */
+dialog.phone-invite{color:var(--wk-ink);background:var(--wk-surface-solid);padding:22px;border:0;border-radius:24px;box-shadow:var(--wk-shadow);width:min(330px,calc(100vw - 36px));max-height:85dvh;overflow:auto;margin:auto;box-sizing:border-box;overflow-wrap:anywhere}
+.phone-invite::backdrop{background:rgba(14,19,32,.38)}
+.phone-invite .phone-invite-title{font-size:14px;font-weight:600;color:var(--wk-ink-2);margin-bottom:5px}
+.phone-invite strong{display:block;font-size:18px;max-height:5em;overflow:auto}
+.phone-invite p{margin:10px 0;font-size:14px;line-height:1.6;color:var(--wk-ink-2)}
+.phone-invite [role=alert]{color:var(--wk-ink);font-weight:600}
+.phone-invite [role=alert]:empty{display:none}
+.phone-invite>div:last-child{display:flex;gap:10px;margin-top:16px}
+.phone-invite button{flex:1;min-height:44px;border:0;border-radius:16px;font-weight:650;font-size:15px}
+.phone-invite [data-dismiss]{background:var(--wk-surface-2);color:var(--wk-ink)}
+.phone-invite [disabled]{opacity:.6}
 #cvroot[data-call-visibility="hidden"]{pointer-events:none}
 #cvroot[data-call-visibility="hidden"] *{animation-play-state:paused!important}
 @keyframes jig{0%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg) translateY(-.6px)}100%{transform:rotate(-1.6deg)}}
@@ -2445,7 +2456,7 @@ class Component extends DCLogic {
       this.syncAudioMeter?.();
       this.syncHomePulse();
       this.syncWidgetModules();
-      if (this._homeCovered) { this.settleIconWindow(); this._widgetDirty=true; return; }
+      if (this._homeCovered) { this._callback?.close(); this.settleIconWindow(); this._widgetDirty=true; return; }
       this.refreshIconWindow();
       this.csCheckBoards();
       this.updateHomeTime(Date.now());
@@ -2630,6 +2641,7 @@ class Component extends DCLogic {
     H.toggleAttribute('data-home-wash', wash && x <= W);
   }
   retireHomePhone() {
+    this._callback?.close();
     // Owner change is terminal for this Home. Cancel delayed callbacks
     // (including missed calls and drafts) before the next render.
     this.stopHomePulse();
@@ -2689,6 +2701,7 @@ class Component extends DCLogic {
     return this._usesContacts;
   }
   componentDidUpdate() {
+    if (!this.state.phone || this.state.call) this._callback?.close();
     this.wosPhone?.sync?.();
     this.syncIconWindow();
     this.syncEditBar();
@@ -2816,7 +2829,89 @@ class Component extends DCLogic {
       this.setState({ call: null, missed: this.state.phone ? this.state.missed : this.state.missed + 1 });
     });
   }
+  // Both phone entries use the existing role call service. Keep preview
+  // timers confined to the standalone scene without a WARMTH host.
+  requestCallback(slot) {
+    if (this._callback || this._homeRetired || !this.state.phone || !this.homeVisible()) return;
+    const W=window.WOS, book=this.wosPhone;
+    let lang;
+    try { lang=localStorage.getItem('warmth.lang'); } catch {}
+    const messages={
+      'zh-Hans':['邀请角色来电','接听后会使用当前的 AI 和语音设置，可能产生费用。','取消','邀请','邀请中…','未能邀请来电，请检查通话权限并重试。','已有电话正在响铃或通话中。','联系人已变更，请重新选择。','请选择联系人。'],
+      en:['Invite a call','Answering uses your AI and voice settings. Charges may apply.','Cancel','Invite','Inviting…','Could not invite this character. Check call permissions and try again.','Another call is in progress.','Contacts changed. Choose again.','Choose a contact.'],
+      ja:['着信をリクエスト','応答すると、現在の AI と音声の設定が使われます。料金が発生する場合があります。','キャンセル','依頼する','依頼中…','依頼できませんでした。通話の権限を確認してください。','別の通話があります。','連絡先が変わりました。選び直してください。','連絡先を選んでください。'],
+      ko:['전화 요청','전화를 받으면 현재 AI 및 음성 설정을 사용하며 요금이 발생할 수 있어요.','취소','요청','요청 중…','요청하지 못했어요. 통화 권한을 확인해 주세요.','다른 통화가 진행 중이에요.','연락처가 변경됐어요. 다시 선택해 주세요.','연락처를 선택해 주세요.']
+    };
+    const [title,note,no,yes,working,failed,busy,changed,empty]=Object.hasOwn(messages,lang)?messages[lang]:
+      ['邀請角色來電','接聽後會使用目前的 AI 與語音設定，可能產生費用。','取消','邀請','邀請中…','無法邀請來電，請檢查通話權限後再試。','已有電話在響鈴或通話中。','聯絡人已變更，請重新選擇。','請先選擇聯絡人。'];
+    const occupied=()=>this.state.call || window.top.WarmthCallPill?.current?.();
+    if (occupied()) return W.toast(busy);
+    if (!book?.canDial?.()) {
+      if (book?.status==='error') book.retry();
+      return W.toast(changed);
+    }
+    const key=slot ?? Object.keys(this.WHO)[this.state.outN % book.rows.size];
+    const contact=book.rows.get(key);
+    if (!contact) return W.toast(empty);
+    const dialog=W.ui.dialog(title,'phone-invite');
+    dialog.dataset.phoneInvite='';
+    const name=document.createElement('strong'), info=document.createElement('p'), error=document.createElement('p');
+    name.textContent=contact.name;
+    info.textContent=note;
+    error.setAttribute('role','alert');
+    const buttons=document.createElement('div');
+    const heading=document.createElement('div');
+    heading.className='phone-invite-title';
+    heading.textContent=title;
+    name.id='phone-invite-name';
+    info.id='phone-invite-info';
+    dialog.setAttribute('aria-describedby',name.id+' '+info.id);
+    dialog.append(heading,name,info,error,buttons);
+    const job=this._callback={close:()=>{
+      if (this._callback!==job) return;
+      this._callback=null;
+      job.ctrl?.abort();
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    }};
+    const dismiss=W.ui.button(buttons,no,job.close);
+    dismiss.dataset.dismiss='';
+    const send=W.ui.button(buttons,yes,async()=>{
+      if (this._callback!==job || job.ctrl || !dialog.open) return;
+      if (!this.homeVisible() || !this.state.phone || W.isCurrentProfile?.()===false) return job.close();
+      const current=book.rows.get(key);
+      if (!book.canDial() || current?.id!==contact.id || current.name!==contact.name) {
+        send.disabled=true; error.textContent=changed; return;
+      }
+      if (occupied()) { error.textContent=busy; return; }
+      const ctrl=job.ctrl=new AbortController();
+      send.disabled=true;
+      send.textContent=working;
+      error.textContent='';
+      try {
+        const call=await W.api('/api/characters/'+encodeURIComponent(contact.id)+'/call-me',
+          {body:{fromHome:true},signal:ctrl.signal});
+        if (this._callback!==job || ctrl.signal.aborted) return;
+        if (!call?.id || call.characterId!==contact.id || call.status!=='ringing') throw Error();
+        job.ctrl=null;
+        job.close();
+        if (this.state.contact===key) this.setState({contact:null});
+      } catch (e) {
+        if (this._callback!==job || ctrl.signal.aborted) return;
+        job.ctrl=null;
+        send.disabled=false;
+        send.textContent=yes;
+        error.textContent=e?.status===409?busy:failed;
+      }
+    },'pbtn');
+    send.dataset.confirm='';
+    dialog.addEventListener('close',job.close,{once:true});
+    dialog.addEventListener('cancel',e=>{e.preventDefault();job.close();});
+    document.body.append(dialog);
+    try { dialog.showModal(); } catch { job.close(); W.toast(failed); }
+  }
   waitCall = () => { if (this.state.call) return;
+    if (window.WOS?.live) return this.requestCallback();
     if (this.wosPhone?.status==='loading') return this.flash('正在讀取聯絡人');
     if (this.wosPhone?.status==='error') { this.wosPhone.retry(); return this.flash('重新讀取聯絡人'); }
     this.flash('好，等他打來…'); const ks = Object.keys(this.WHO); if (!ks.length) { this.flash('還沒有可以打給你的角色'); return; } this.later(1600, () => this.incoming(ks[this.state.outN % ks.length])); };
@@ -4015,7 +4110,9 @@ class Component extends DCLogic {
         who: cw.who, mark: cw.mark, color: cw.color, ink: cw.ink, status: cw.status,
         call: () => { if (ck) this.dialOut(ck); },
         video: () => { if (ck) this.dialOut(ck, null, true); },
-        ring: () => { const k = ck; if (!k) return; this.setState({ contact: null }); this.flash('已請 ' + this.whoOf(k).who + ' 打給你'); this.later(1800, () => this.incoming(k)); },
+        ring: () => { const k = ck; if (!k) return;
+          if (window.WOS?.live) return this.requestCallback(k);
+          this.setState({ contact: null }); this.flash('已請 ' + this.whoOf(k).who + ' 打給你'); this.later(1800, () => this.incoming(k)); },
         recent: !ck ? [] : s.rec.filter((r) => r.k === ck).slice(0, 3).map((r) => ({ sub: r.dir === 'missed' ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : ''), ink: r.dir === 'missed' ? 'var(--wk-bad)' : 'var(--wk-ink)', when: this.when(r.at) })),
         none: !ck || !s.rec.some((r) => r.k === ck)
       },
