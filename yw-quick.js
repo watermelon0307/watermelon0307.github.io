@@ -490,7 +490,7 @@
   }
 
   // ================= 錢包 =================
-  var W = { coins: null, daily: null, tx: null, at: 0, err: '', today: null, busy: null }, turn = {};
+  var W = { coins: null, daily: null, tx: null, at: 0, err: '', today: null, busy: null }, turn = Object.create(null);
   function OF() { return window.YWOfficial; }
   function signed() { try { return !!(OF() && OF().base && OF().signedIn); } catch (e) { return false; } }
   // A payment receipt is newer than any balance query started before it.
@@ -502,9 +502,17 @@
   }
   function dayRc(){return stamp()===walletDay ? W.today : null;}
   function privateFloat(f){return !!f.priv || f.disp==='priv';}
+  var movement=null, amountNote=null, noteTimer=0;
+  function removeBump(){
+    clearTimeout(noteTimer);
+    amountNote?.remove();
+    amountNote=null;
+  }
   function clearAmounts(){
     clearTimeout(lowTimer);
-    document.querySelectorAll('.yq-bump').forEach(function(el){el.remove();});
+    if (movement) cancelAnimationFrame(movement.frame);
+    movement=null;
+    removeBump();
   }
   function presentWallet(){
     draw();
@@ -542,8 +550,8 @@
   function setCoins(n,pop){
     if(!Number.isSafeInteger(n) || n<0)return;
     var was=W.coins;W.coins=n;W.at=Date.now();
-    if(pop && was!=null && was!==n)bump(n-was);
     var f=fc();
+    if(pop && was!=null && was!==n)bump(was,n,f);
     if(f.low && f.on && !privateFloat(f) && n<=f.lowAt && (was==null || was>f.lowAt)){
       clearTimeout(lowTimer);
       var epoch=walletEpoch;
@@ -643,8 +651,6 @@
     if(chat && !settled && !(Number.isSafeInteger(rc) && rc>0))return;
     ++receipt;
     if(Number.isSafeInteger(rc) && rc>0){
-      var h=here();
-      if(h)turn[h.conv]=(turn[h.conv]||0)+rc;
       if(dayRc()!=null)W.today+=rc;
     }
     W.tx=null;
@@ -653,12 +659,18 @@
       W.at=0;
       if(!chat){W.coins=null;clearAmounts();}
     }
-    presentWallet();
+    if(!movement || !settled || walletView?.open)presentWallet();
     if(walletView?.open || (!settled && !document.hidden && (W.coins!=null || fc().on))){
       if(W.busy)retryWallet=true;
       else sync(true);
     }
   }
+  // Never attribute voice or unscoped charges to the foreground room.
+  window.addEventListener('yw-len-receipt',function(e){
+    var d=e.detail||{};
+    if (typeof d.conversation==='string' && d.conversation && Number.isSafeInteger(d.rc) && d.rc>0 && alignWallet())
+      turn[d.conversation]=(turn[d.conversation]||0)+d.rc;
+  });
   window.addEventListener('yw-len-paid',onBalanceReceipt);
   window.addEventListener('yw-official-wallet-updated',onBalanceReceipt);
   window.addEventListener('yw-official-settlement-pending',function(){
@@ -756,7 +768,32 @@
     if (dodge && y > innerHeight * 0.3) y = Math.max(top, innerHeight * 0.14);
     F.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
   }
-  function bump(n) { if (!F || F.hidden || document.hidden || F.hasAttribute('data-tuck') || privateFloat(fc())) return; var b = document.createElement('em'), r = F.getBoundingClientRect(); b.className = 'yq yq-bump' + (n > 0 ? ' in' : ''); b.textContent = (n > 0 ? '+' : '−') + Q.num(Math.abs(n)); b.style.left = Math.min(innerWidth - 90, Math.max(8, r.left + r.width / 2 - 30)) + 'px'; b.style.top = r.top - 6 + 'px'; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 1900); }
+  // Paint at most one net balance movement in a frame. The authoritative
+  // balance and daily total are updated synchronously for every receipt.
+  function bump(from,to,f) {
+    if (!F || F.hidden || document.hidden || F.hasAttribute('data-tuck') || privateFloat(f)) return;
+    if (movement && movement.to===from) { movement.to=to; return; }
+    if (movement) cancelAnimationFrame(movement.frame);
+    var owner=walletOwner, job=movement={from:from,to:to};
+    job.frame=requestAnimationFrame(function(){
+      if (movement!==job) return;
+      movement=null;
+      if (!owner || owner!==walletOwner || !sameWallet(owner.client,owner.id)) return;
+      draw();
+      removeBump();
+      var n=job.to-job.from;
+      if (!n || W.coins!==job.to || !F || F.hidden || document.hidden || F.hasAttribute('data-tuck') ||
+          privateFloat(fc()) || !visible() || covered()) return;
+      var b=amountNote=document.createElement('em'), r=F.getBoundingClientRect();
+      b.className='yq yq-bump'+(n>0?' in':'');
+      b.setAttribute('aria-hidden','true');
+      b.textContent=(n>0?'+':'−')+Q.num(Math.abs(n));
+      b.style.left=Math.min(innerWidth-90,Math.max(8,r.left+r.width/2-30))+'px';
+      b.style.top=Math.max(38,r.top-6)+'px';
+      document.body.appendChild(b);
+      noteTimer=setTimeout(removeBump,1900);
+    });
+  }
   function visible() { var f = fc(), c = H.classList; return f.on && !(f.full && (document.fullscreenElement || c.contains('wos-dreaming') || /^(Stage|Abyss|Vapor|Dream)$/.test(OS().current || ''))) && (f.pages || onChat()) && !document.querySelector('.call, #wos-lock'); }
   // Watch only visible windows and only while this optional control is on.
   var floatObserver=null, watched=[], floatFrame=0, focusTimer=0, typing=false;

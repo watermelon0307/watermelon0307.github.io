@@ -46,7 +46,16 @@ try {
   },{a,b});
   assert.deepEqual(checks,[true,1,[1,1,1,1,1],0,4,'off',false,17]);
   await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#companion'));
-  const toolboxEntry=page.frameLocator('iframe[src*="Settings.dc"]').locator('[data-wos=chattools]');
+  // Frame creation and app readiness are distinct. A slow first load
+  // shouldn't consume the click's actionability deadline, and a parked
+  // copy is not a valid target for either check.
+  async function front(path){
+    const win=page.locator('.wos-win.top.ready iframe[src*="'+path+'"]');
+    await win.waitFor({state:'visible',timeout:45000});
+    return win.contentFrame();
+  }
+  const settings=await front('Settings.dc.html');
+  const toolboxEntry=settings.locator('[data-wos=chattools]');
   await toolboxEntry.click();
   await btn('角色對話').waitFor();
   assert.equal(await box.locator('.tx-grid button').count(),13);
@@ -155,7 +164,7 @@ try {
     return WarmthExtras.local(path+'/branches',{messageId:first.id,title:'海音的素描本'});
   },b.chat);
   await page.evaluate(()=>WarmthOS.nav('Main.dc.html',{}));
-  const main=page.frameLocator('iframe[src*="Main.dc.html"]').first();
+  const main=await front('Main.dc.html');
   await main.locator('.wx-ibody [data-k="branch_'+branch.id+'"]').click();
   await main.locator('.cr-inbar button.cr-plus:visible').click();
   await main.getByText('擴充工具',{exact:true}).click();

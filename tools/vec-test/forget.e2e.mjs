@@ -113,7 +113,10 @@ try {
     const text=i=>'圖書館預約編號 '+String(i).padStart(4,'0');
     const source=i=>'src_'+i;
     const group='readers';
-    const expected=[],kept=['peer|msg|other','peer|mem|foreign','peer|msg|borrowed'];
+    // The boot pruner may run during this test. A superseded version is
+    // never eligible for recall. Keep it in SQLite to exercise the bad
+    // cross-character version edge, and protect a real, live vector too.
+    const expected=[],kept=['peer|msg|other','peer|mem|active','peer|msg|borrowed'];
     db.tx(()=>{
       owner('reader');
       owner('peer');
@@ -123,6 +126,7 @@ try {
       message('reader','unrelated');
       message(group,'joint');
       memory('peer','foreign','borrowed',old(1));
+      memory('peer','active','borrowed');
       memory('peer','linked','joint');
       memory('reader','wrong_link','borrowed',old(1));
       memory('reader','missing_link','missing',old(1));
@@ -140,7 +144,12 @@ try {
       summary('reader',[source(1),source(8)]);
       summary('peer',['other']);
     });
-    await put([...expected,...kept]);
+    await put([...kept,'peer|mem|foreign']);
+    await V.prune();
+    const initial=await keys();
+    if(initial.has('peer|mem|foreign')||kept.some(k=>!initial.has(k)))
+      throw Error('failed to separate active and superseded peer memories before removal');
+    await put(expected);
     await __yuwenLocal.flush();
     const originals={all:db.all,get:db.get,run:db.run};
     const transaction=IDBDatabase.prototype.transaction;
@@ -209,6 +218,7 @@ try {
     const {db}=YWVecMemApp;
     return {memories:db.get("SELECT count(*) AS n FROM memories WHERE character_id='reader'").n,
       messages:db.get("SELECT count(*) AS n FROM messages WHERE conversation_id='reader' AND content='保留原始對話' AND json_extract(meta,'$.noMem')>0").n,
+      peer:db.all("SELECT id,superseded_by AS next FROM memories WHERE character_id='peer' ORDER BY id"),
       rollback:db.get("SELECT count(*) AS n FROM memories WHERE character_id IN ('f_abort','f_ignore','f_commit')").n};
   });
   console.log(JSON.stringify({browser:browser.version(),...result,reload,errors}));
@@ -217,13 +227,15 @@ try {
   console.log('✓ 來源更新報錯、沒有更新、提交失敗時，原版、出處、摘要和索引都保留，也不會發出刪除通知');
   const {metrics,...chain}=result.chain;
   assert.deepEqual(chain,{response:{status:200,ok:true,affected:244,indexed:true},versions:244,
-    remaining:0,other:2,missing:[],stale:0,marked:240,hidden:true,untouched:true,removed:true,
+    remaining:0,other:3,missing:[],stale:0,marked:240,hidden:true,untouched:true,removed:true,
     episodes:['種子正在發芽'],peer:true,clean:20,otherLogs:220});
   assert.ok(metrics.statements<55 && metrics.changed<550 && metrics.vectorWrites===1,JSON.stringify(metrics));
   console.log('✓ 244 個版本一起刪除，群聊出處和舊索引一起處理，保留其他角色的記憶、原訊息與無關紀錄');
   assert.deepEqual(result.recovery,{aborted:true,response:{status:200,ok:true,affected:1,indexed:false},
     before:2,after:0,flag:true,active:0});
-  assert.deepEqual(reload,{memories:0,messages:240,rollback:3});
+  assert.deepEqual(reload,{memories:0,messages:240,rollback:3,peer:[
+    {id:'active',next:null},{id:'foreign',next:'history_0001'},{id:'linked',next:null}
+  ]});
   console.log('✓ 索引中斷如實回報，後續整理可重試。重新開啟後，原訊息和失敗交易的三段記憶都在');
 }finally{
   await browser.close();

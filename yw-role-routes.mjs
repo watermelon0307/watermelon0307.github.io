@@ -1,7 +1,7 @@
 // 這個模組只提供處理函式。每個已開啟的存檔各自綁定服務，
 // 載入模組本身不會讀取個資、寫入資料庫或呼叫模型。
-export const inputs = "$s $t BAA BY Bb Br Cb CfA Dc EAA ERA Eb FeA Fm Fs GF GJ Go Gx HiA Hm IJ IY InA JiA Km LAA LS Lg Lo MY Ng OiA PNA RS Rt TiA UiA Ux Wo Y7 Ye YiA ZE Ze ZiA Zl _RA _m abA ac am bMA bn br cnA cx ec gD geA hAA hc hg io isRouteError jiA jn jvA ki lY leA mnA mr ms oc oi om op ot pi qh r readFileEpoch sM sNA sY sm st tQ ta uY ufA vS wQ wi xvA yMA yr ywAutoOff ywAwayKinds ywAwayMax ywAwayMinMs ywBurstCurrent ywClubGrid ywDayError ywDayGuard ywDayPublic ywDayRaw ywDayRevision ywEventBridge ywFpSrc ywInitOf ywLabConflicts ywLabProviders ywLifeHidden ywLifeHideMax ywLifeMemWin ywMP ywMailDeliver ywMailGuard ywMailPublish ywMailRecall ywMediaLease ywMemLocal ywMemoryChanged ywMemoryReader ywMemoryReady ywNI ywOnceParse ywOncePrefix ywOutingChanged ywPM ywRecallGuard ywRecallRows ywRelOf ywRelOff ywSessionOwner ywSoulPermission ywSoulView ywTLHead ywTLN ywTpNoDiary ywWeekContext ywWeekKey ywWeekRead zA";
-export function create(A, {$s, $t, BAA, BY, Bb, Br, Cb, CfA, Dc, EAA, ERA, Eb, FeA, Fm, Fs, GF, GJ, Go, Gx, HiA, Hm, IJ, IY, InA, JiA, Km, LAA, LS, Lg, Lo, MY, Ng, OiA, PNA, RS, Rt, TiA, UiA, Ux, Wo, Y7, Ye, YiA, ZE, Ze, ZiA, Zl, _RA, _m, abA, ac, am, bMA, bn, br, cnA, cx, ec, gD, geA, hAA, hc, hg, io, isRouteError, jiA, jn, jvA, ki, lY, leA, mnA, mr, ms, oc, oi, om, op, ot, pi, qh, r, readFileEpoch, sM, sNA, sY, sm, st, tQ, ta, uY, ufA, vS, wQ, wi, xvA, yMA, yr, ywAutoOff, ywAwayKinds, ywAwayMax, ywAwayMinMs, ywBurstCurrent, ywClubGrid, ywDayError, ywDayGuard, ywDayPublic, ywDayRaw, ywDayRevision, ywEventBridge, ywFpSrc, ywInitOf, ywLabConflicts, ywLabProviders, ywLifeHidden, ywLifeHideMax, ywLifeMemWin, ywMP, ywMailDeliver, ywMailGuard, ywMailPublish, ywMailRecall, ywMediaLease, ywMemLocal, ywMemoryChanged, ywMemoryReader, ywMemoryReady, ywNI, ywOnceParse, ywOncePrefix, ywOutingChanged, ywPM, ywRecallGuard, ywRecallRows, ywRelOf, ywRelOff, ywSessionOwner, ywSoulPermission, ywSoulView, ywTLHead, ywTLN, ywTpNoDiary, ywWeekContext, ywWeekKey, ywWeekRead, zA}) {
+export const inputs = "$s $t BAA BY Bb Br Cb CfA Dc EAA ERA Eb FeA Fm Fs GF GJ Go Gx HiA Hm IJ IY InA JiA Km LAA LS Lg Lo MY Ng OiA PNA RS Rt TiA UiA Ux Wo Y7 Ye YiA ZE Ze ZiA Zl _RA _m abA ac am bMA bn br cnA cx ec gD geA hAA hc hg io isRouteError jiA jn jvA ki lY leA mnA mr ms oc oi om op ot pi qh r readFileEpoch sM sNA sY sm st tQ ta uY ufA vS wQ wi xvA yMA yr ywAutoOff ywAwayKinds ywAwayMax ywAwayMinMs ywBurstCurrent ywClubGrid ywDayError ywDayGuard ywDayPublic ywDayRaw ywDayRevision ywEventBridge ywFpSrc ywInitOf ywLabConflicts ywLabProviders ywLifeHidden ywLifeHideMax ywLifeMemWin ywLifeMemories ywMP ywMailDeliver ywMailGuard ywMailPublish ywMailRecall ywMediaLease ywMemLocal ywMemoryChanged ywMemoryReader ywMemoryReady ywNI ywOnceParse ywOncePrefix ywOutingChanged ywPM ywRecallGuard ywRelOf ywRelOff ywSessionOwner ywSoulPermission ywSoulView ywTLHead ywTLN ywTpNoDiary ywWeekContext ywWeekKey ywWeekRead zA";
+export function create(A, {$s, $t, BAA, BY, Bb, Br, Cb, CfA, Dc, EAA, ERA, Eb, FeA, Fm, Fs, GF, GJ, Go, Gx, HiA, Hm, IJ, IY, InA, JiA, Km, LAA, LS, Lg, Lo, MY, Ng, OiA, PNA, RS, Rt, TiA, UiA, Ux, Wo, Y7, Ye, YiA, ZE, Ze, ZiA, Zl, _RA, _m, abA, ac, am, bMA, bn, br, cnA, cx, ec, gD, geA, hAA, hc, hg, io, isRouteError, jiA, jn, jvA, ki, lY, leA, mnA, mr, ms, oc, oi, om, op, ot, pi, qh, r, readFileEpoch, sM, sNA, sY, sm, st, tQ, ta, uY, ufA, vS, wQ, wi, xvA, yMA, yr, ywAutoOff, ywAwayKinds, ywAwayMax, ywAwayMinMs, ywBurstCurrent, ywClubGrid, ywDayError, ywDayGuard, ywDayPublic, ywDayRaw, ywDayRevision, ywEventBridge, ywFpSrc, ywInitOf, ywLabConflicts, ywLabProviders, ywLifeHidden, ywLifeHideMax, ywLifeMemWin, ywLifeMemories, ywMP, ywMailDeliver, ywMailGuard, ywMailPublish, ywMailRecall, ywMediaLease, ywMemLocal, ywMemoryChanged, ywMemoryReader, ywMemoryReady, ywNI, ywOnceParse, ywOncePrefix, ywOutingChanged, ywPM, ywRecallGuard, ywRelOf, ywRelOff, ywSessionOwner, ywSoulPermission, ywSoulView, ywTLHead, ywTLN, ywTpNoDiary, ywWeekContext, ywWeekKey, ywWeekRead, zA}) {
 
 function ywTLText(nodes) {
   return nodes.map((x) => `${x.p}：${x.t}`).join("\n");
@@ -689,14 +689,14 @@ function ywQuizStamp(row) {
 
 function ywQuizCurrent(e,id,quiz) {
   if (!quiz || typeof quiz.sourceId!=="string" || !quiz.sourceId || !quiz.q || !quiz.a) return false;
-  const row=ywRecallRows(e,id,[quiz.sourceId])[0];
+  const row=ywLifeMemories(e,id,[quiz.sourceId])[0];
   return ywQuizFact(row) && quiz.stamp===ywQuizStamp(row);
 }
 
 async function QRA(e, A, t, i) {
   if (!ywMemoryReady(e,A) || ac(e,A,"diary").locked) return null;
   if (ywQuizCurrent(e,A,i.quiz[t])) return i.quiz[t];
-  const n=ywRecallRows(e,A).filter(ywQuizFact);
+  const n=ywLifeMemories(e,A).filter(ywQuizFact);
   if (!n.length) return null;
   const s=n.filter(g=>g.kind==="fact" || g.kind==="preference"), a=e.llm.get({characterId:A});
   let r=null;

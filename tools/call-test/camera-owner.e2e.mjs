@@ -46,6 +46,7 @@ try {
         if(q.blocked)await new Promise(resolve=>{q.done=resolve;});
         return Response.json({...call,status:'ended'});
       }
+      if(m[1]==='qa-first'&&q.waitRoute)await q.waitRoute;
       return Response.json(call);
     };
     Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
@@ -82,7 +83,25 @@ try {
     stops:cameraQA.stops.slice(),active:!!window.ywCam?.on,
     preview:!!document.querySelector('.call video')?.srcObject
   }));
-  await dial('qa-first');
+  if (baseline) await dial('qa-first');
+  else {
+    await page.evaluate(()=>{WarmthOS.openApp('#/call/qa-outgoing');});
+    await page.waitForFunction(()=>!!cameraQA.button('鏡頭'));
+    // The desktop hash changes before React commits. Even while the
+    // old control is still connected, it cannot start a camera request.
+    const attempts=await page.evaluate(()=>{
+      const q=cameraQA, old=q.button('鏡頭');
+      q.waitRoute=new Promise(done=>{q.releaseRoute=done;});
+      WarmthOS.openApp('#/call/qa-first');
+      old.click();
+      return q.requests;
+    });
+    assert.equal(attempts,0,'Do not request the camera from a replaced call');
+    await page.waitForFunction(()=>!cameraQA.button('鏡頭'));
+    await page.evaluate(()=>{cameraQA.releaseRoute();cameraQA.waitRoute=null;});
+    await page.waitForFunction(()=>!!cameraQA.button('鏡頭'));
+    await page.evaluate(()=>cameraQA.button('鏡頭').click());
+  }
   await page.waitForFunction(()=>!!cameraQA.grant);
   await page.evaluate(()=>{
     const end=cameraQA.button('掛斷');

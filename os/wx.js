@@ -140,6 +140,7 @@
     // 一則訊息的摘要文字（列表預覽、搜尋結果）：圖片、語音、貼圖、紅包、轉帳、卡片各有自己的寫法
     function brief(m) {
       if (!m) return '';
+      if (m.screenText) return inst.__screenPreview?.() || '[畫面文字]';
       if (m.type === 'rp') return '[紅包] ' + (m.note || '');
       if (m.type === 'tf') return '[轉帳] ' + (m.amt || 0) + ' 虹幣';
       if (m.type === 'stk') return '[貼圖] ' + (m.stkName || '');
@@ -1194,14 +1195,17 @@
         const focusAttrs=['data-wx','data-k','data-f','data-p','data-t','data-sid'];
         if (fa0 && body.contains(fa0) && fa0.hasAttribute('data-wx'))
           fs0=focusAttrs.map(key=>fa0.getAttribute(key));
-        body.innerHTML = bh;
+        const parent=fa0?.parentElement, added=friends?.patch?.(body,bh,force);
+        if (!added) body.innerHTML = bh;
         friends?.draw(true);
-        if(fs0){
-          const match=[...body.querySelectorAll('[data-wx]')].find(btn=>
+        if(fs0 && document.activeElement!==fa0){
+          const area=parent && body.contains(parent) ? parent : body;
+          const match=[...area.querySelectorAll('[data-wx]')].find(btn=>
             focusAttrs.every((key,i)=>btn.getAttribute(key)===fs0[i]));
           match?.focus({preventScroll:true});
         }
-        wear(body);
+        if(added)added.forEach(wear);
+        else wear(body);
         if (LQ) LQ.after(k, el);
         return;
       }

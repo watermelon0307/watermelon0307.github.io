@@ -92,6 +92,7 @@ await withAngel(async page=>{
   // an in-burst lock, must never reuse the other scope's permission.
   const visibility=await page.evaluate(async()=>{
     const db=YWVecMemApp.db,at=sim.now
+    window.checkingExpiry=true
     const query=(bundle,group)=>api('core/find',{op:'search',group,bundle,q:group==='roles'?'澄海':'遠行'})
     const batch=crypto.randomUUID()
     db.run("UPDATE characters SET data=json_set(data,'$.rel.pause',json(?)) WHERE id='f_1'",
@@ -108,8 +109,26 @@ await withAngel(async page=>{
     const allowed=await query(last,'roles')
     db.run("UPDATE characters SET data=json_set(data,'$.rel.hidden',1) WHERE id='f_1'")
     const locked=await query(last,'messages')
+    if (!db.get("SELECT json_extract(data,'$.rel.pause.until') AS expires FROM characters WHERE id='f_1'")?.expires)
+      throw Error('a scheduler tick changed the scope before the clock reversal')
+    window.checkingExpiry=false
     return [paused,active,before,again,allowed,locked].map(page=>page.items.length)
   })
   assert.deepEqual(visibility,[0,12,12,0,1,0])
+  // A real tick at the advanced time should now persist the automatic resumption.
+  await page.waitForFunction(()=>YWVecMemApp.db.get("SELECT json_extract(data,'$.rel.pause.until') AS expires FROM characters WHERE id='f_1'")?.expires===null,null,{timeout:20000})
   assert.equal(await page.evaluate(()=>sim.calls),0)
-},{width,height:width>950?856:844})
+},{width,height:width>950?856:844},async page=>{
+  await page.addInitScript(()=>{
+    // The app's 5-second scheduler removes expired pauses. Let it run normally
+    // except inside the no-write clock reversal above, even on slow test hosts.
+    if (window!==top) return
+    const periodic=window.setInterval
+    window.setInterval=function(fn,period,...args){
+      if (period!==5000 || typeof fn!=='function') return periodic.call(window,fn,period,...args)
+      return periodic.call(window,function(...params){
+        if (!window.checkingExpiry) return fn.apply(this,params)
+      },period,...args)
+    }
+  })
+})

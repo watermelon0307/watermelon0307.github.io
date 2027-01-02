@@ -799,8 +799,8 @@
     if (!id) return false;
     try {
       const data = await api("/api/settings/voice-messages?conversation=" + encodeURIComponent(id));
-      return data?.enabled !== false;
-    } catch { return true; } // 相容沒有此設定的舊版，實際轉換時由聊天引擎再次確認。
+      return typeof data?.enabled==="boolean" ? data.enabled : null;
+    } catch { return null; }
   }
   /**
    * 圖片、純文字共用 ocr 欄位。說明文字只有固定的一句＋你自己打的話。
@@ -808,8 +808,9 @@
    * 別的 App 上的新聞、鬧鐘文字就會觸發危機模式、自動排「明天 7 點打電話叫你」。App 名稱也放在 ocr，不放正文。
    */
   async function send(o) {
+    const owner=screenOwner();
     const verify=()=>{
-      if (paused() || o.current && !o.current() || o.shot?.epoch!=null && o.shot.epoch!==captureEpoch)
+      if (!owner || owner!==screenOwner() || paused() || o.current && !o.current() || o.shot?.epoch!=null && o.shot.epoch!==captureEpoch)
         throw err("cancel","已停止分享");
     };
     verify();
@@ -834,109 +835,140 @@
     if (ocr) body.ocr = ocr;
     if (o.textOnly) body.ocrOnly=true;
     if (o.characterId) body.screenCharacterId=o.characterId;
-    if (replyAs === "voice") hearReply(conv, String(o.characterId || C.glance.characterId || ""));
-    const msg = await api("/api/conversations/" + encodeURIComponent(conv) + "/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if ((o.removeAfter !== false) && msg && msg.id) removeAfterReply(conv, msg.id);
+    const sending = api("/api/conversations/" + encodeURIComponent(conv) + "/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    hearing.get(conv)?.stop();
+    if (replyAs === "voice") hearReply(conv, String(o.characterId || C.glance.characterId || ""), sending, owner);
+    const msg = await sending;
+    if (owner!==screenOwner()) throw err("cancel","帳號已變更");
+    if ((o.removeAfter !== false) && msg && msg.id) removeAfterReply(conv, msg.id, msg.createdAt);
     return msg;
   }
 
   /* TA 用說的：後端把這次的回覆變成語音訊息（meta.asked）；這裡在最上層直接用 TA 的聲音唸出來（YWVoiceOut：角色的雲端聲音，
      沒有就用這台裝置的朗讀）。一則接一則唸，4 分鐘內沒回就不等了；同一則不會唸兩次。 */
-  const spoken = new Set();
+  const hearing = new Map();
   let sayQ = Promise.resolve();
-  function sayAloud(text, cid) {
+  function sayAloud(text, cid, current) {
     return new Promise((done) => {
       const V = window.YWVoiceOut, fallback = () => {
+        if (!current()) return done();
         try {
           const S = window.speechSynthesis;
           if (!S || !window.SpeechSynthesisUtterance) { done(); return; }
           const u = new SpeechSynthesisUtterance(V && V.clean ? V.clean(text) : text);
           u.lang = "zh-TW";
           try { if (window.YWSay && window.YWSay.fit) window.YWSay.fit(u, {}); } catch { /* 略過 */ }
-          u.onend = u.onerror = () => done();
+          const timer=setTimeout(done,60000);
+          u.onend = u.onerror = () => { clearTimeout(timer); done(); };
           S.speak(u);
-          setTimeout(done, 60000);
         } catch { done(); }
       };
       if (!V || typeof V.speak !== "function" || !cid) { fallback(); return; }
       try { V.speak({ text, characterId: cid }).done.then((r) => { if (r === "none") fallback(); else done(); }, fallback); } catch { fallback(); }
     });
   }
-  function hearReply(conv, cid) {
-    let off = () => {};
-    const until = Date.now() + 4 * 60000;
+  // One short-lived listener per conversation. A later request, a failed
+  // send or an account change must never authorize another spoken reply.
+  function hearReply(conv, cid, sending, owner) {
+    const OS=window.WarmthOS;
+    if (typeof OS?.subscribe!=="function") return;
+    const store=window.YWVecMemApp?.db?.raw;
+    const original=store && new WeakSet([store]);
+    const until=Date.now()+4*60000, seen=new Set();
+    let timer,off;
+    const stop=()=>{
+      if (hearing.get(conv)!==ticket) return;
+      hearing.delete(conv);
+      clearTimeout(timer);
+      off?.();
+    };
+    const ticket={stop};
+    const current=()=>hearing.get(conv)===ticket && Date.now()<until && owner===screenOwner() &&
+      !paused() && !window.YWPhoneAgent?.locked && (!original || original.has(window.YWVecMemApp?.db?.raw));
+    const receipt=sending.then(m=>m?.id||"",()=>"");
+    receipt.then(id=>{ if (!id) stop(); });
+    hearing.set(conv,ticket);
+    timer=setTimeout(stop,4*60000);
     try {
-      if (window.WarmthOS && typeof window.WarmthOS.subscribe === "function") {
-        off = window.WarmthOS.subscribe((ev) => {
-          const m = ev && (ev.type === "message" || ev.type === "message_update") && ev.message;
-          if (Date.now() > until) { off(); return; }
-          if (!m || m.conversationId !== conv || m.kind !== "voice" || !m.meta || !m.meta.asked || spoken.has(m.id)) return;
-          if (m.sender === "user" || m.sender === "system") return;
-          spoken.add(m.id);
-          const who = cid || m.sender;
-          sayQ = sayQ.then(() => sayAloud(String(m.content || ""), who));
+      off=OS.subscribe(ev=>{
+        if (!current()) { stop(); return; }
+        const m=ev?.type==="message_update" && ev.screenSource && ev.message;
+        if (!m?.id || m.conversationId!==conv || m.kind!=="voice" || !m.meta?.asked ||
+            m.meta.recalled || m.meta.hidden || seen.has(m.id) || !m.sender ||
+            m.sender==="user" || m.sender==="system" || (cid && m.sender!==cid)) return;
+        const source=ev.screenSource;
+        receipt.then(id=>{
+          if (!current() || !id || source!==id || seen.has(m.id)) return;
+          seen.add(m.id);
+          sayQ=sayQ.then(async()=>{
+            if (current() && await voiceAllowed(conv) && current())
+              await sayAloud(String(m.content||""),m.sender,current);
+          }).catch(()=>{ /* The stored voice message is still playable. */ });
         });
-      }
-    } catch { /* 沒有事件可聽：TA 的語音訊息照樣在聊天裡，點了就會播 */ }
-    setTimeout(() => off(), 4 * 60000 + 1000);
+      });
+    } catch { stop(); }
   }
+  window.addEventListener("pagehide",()=>{ for (const job of hearing.values()) job.stop(); });
 
   /* TA 回完把那一則畫面從聊天拿掉（之後的對話不會再帶著它）。待辦存在 localStorage：重新整理、App 被系統收掉也會在下次補做。
      刪除用後端原本的「刪除訊息」（軟刪除）；上傳的那張圖仍在這台裝置的餘溫資料裡，見 docs/app/screen-sense.md。 */
   function pendingLoad() {
-    try { const a = JSON.parse(localStorage.getItem(PENDING) || "[]"); return Array.isArray(a) ? a.filter((x) => x && x.id && x.conv) : []; } catch { return []; }
+    try { const a = JSON.parse(localStorage.getItem(PENDING) || "[]"); return Array.isArray(a) ? a.filter(x=>typeof x?.id==="string" && x.id && typeof x.conv==="string" && x.conv && Number.isFinite(x.due)) : []; } catch { return []; }
   }
   function pendingSave(a) {
     try { if (a.length) localStorage.setItem(PENDING, JSON.stringify(a.slice(-50))); else localStorage.removeItem(PENDING); } catch { /* 只在這次有效 */ }
   }
   const armed = new Map();
-  async function delPending(p) {
-    const off = armed.get(p.id); if (off) off();
-    await api("/api/messages/" + encodeURIComponent(p.id), { method: "DELETE" });
-    pendingSave(pendingLoad().filter((x) => x.id !== p.id));
+  async function delPending(p,owner) {
+    if (!owner || owner!==screenOwner()) return;
+    const params=new URLSearchParams({ifScreenFor:p.conv});
+    if (Number.isSafeInteger(p.createdAt)) params.set("ifScreenAt",String(p.createdAt));
+    if (Date.now()<p.due) params.set("afterReply","1");
+    const result=await api("/api/messages/"+encodeURIComponent(p.id)+"?"+params,{method:"DELETE"});
+    if (owner!==screenOwner()) return;
+    if (result?.pending) { arm(p,owner); return; }
+    if (!result?.ok) throw err("api","暫時無法確認畫面訊息");
+    pendingSave(pendingLoad().filter(x=>x.id!==p.id || x.conv!==p.conv || x.at!==p.at));
   }
-  function arm(p) {
-    if (armed.has(p.id)) return;
-    let off = () => {}, tm = 0, tm2 = 0;
-    const done = () => { off(); clearTimeout(tm); clearTimeout(tm2); armed.delete(p.id); };
-    const go = () => { done(); delPending(p).catch(() => setTimeout(flushPending, 8000)); };
-    tm = setTimeout(go, Math.max(1000, p.due - Date.now()));
+  function arm(p,owner=screenOwner()) {
+    if (!owner || owner!==screenOwner() || armed.has(p.id)) return;
+    let off=()=>{}, fallback,after;
+    const done=()=>{ off(); clearTimeout(fallback); clearTimeout(after); armed.delete(p.id); };
+    const go=()=>{ done(); delPending(p,owner).catch(()=>setTimeout(flushPending,8000)); };
+    fallback=setTimeout(go,Math.max(1000,Math.min(REMOVE_FALLBACK_MS,p.due-Date.now())));
     try {
-      if (window.WarmthOS && typeof window.WarmthOS.subscribe === "function") {
-        off = window.WarmthOS.subscribe((ev) => {
-          const m = ev && ev.type === "message" && ev.message;
-          if (m && m.conversationId === p.conv && m.sender !== "user" && m.sender !== "system") { clearTimeout(tm); clearTimeout(tm2); tm2 = setTimeout(go, 6000); }
-        });
-      }
+      if (window.WarmthOS?.subscribe) off=window.WarmthOS.subscribe(ev=>{
+        if (owner!==screenOwner()) { done(); return; }
+        const m=ev?.type==="message" && ev.message;
+        if (m && m.conversationId===p.conv && m.sender!=="user" && m.sender!=="system") {
+          clearTimeout(after);
+          after=setTimeout(go,6000);
+        }
+      });
     } catch { /* 只靠時間到 */ }
-    armed.set(p.id, done);
+    armed.set(p.id,done);
   }
-  function removeAfterReply(conv, id) {
-    const p = { conv, id, at: Date.now(), due: Date.now() + REMOVE_FALLBACK_MS };
-    pendingSave(pendingLoad().filter((x) => x.id !== id).concat([p]));
+  function removeAfterReply(conv,id,createdAt) {
+    const at=Date.now(),p={conv,id,createdAt,at,due:at+REMOVE_FALLBACK_MS};
+    pendingSave(pendingLoad().filter(x=>x.id!==id).concat(p));
     arm(p);
   }
-  let flushTries = 0, flushing = false;
+  let flushTries=0,flushing=false;
   async function flushPending() {
-    if (flushing) return;
-    const list = pendingLoad().filter((p) => !armed.has(p.id));
+    const owner=screenOwner();
+    if (!owner || flushing) return;
+    const list=pendingLoad().filter(p=>!armed.has(p.id));
     if (!list.length) return;
-    flushing = true;
-    let failed = false;
+    flushing=true;
+    let failed=false;
     try {
       for (const p of list) {
-        try {
-          if (Date.now() >= p.due) { await delPending(p); continue; }
-          const d = await api("/api/conversations/" + encodeURIComponent(p.conv) + "/messages?limit=60");
-          const ms = Array.isArray(d) ? d : (d && (d.messages || d.items)) || [];
-          const i = ms.findIndex((m) => m && m.id === p.id);
-          const replied = i >= 0 && ms.slice(i + 1).some((m) => m && m.sender !== "user" && m.sender !== "system");
-          if (i < 0 || replied) await delPending(p);   // 已經不在最近的聊天裡、或 TA 已經回了：直接拿掉（重複刪除沒有副作用）
-          else arm(p);
-        } catch { failed = true; }
+        if (owner!==screenOwner()) break;
+        try { await delPending(p,owner); } catch { failed=true; }
       }
-    } finally { flushing = false; }
-    if (failed && ++flushTries < 8) setTimeout(flushPending, 4000 * flushTries);
+    } finally { flushing=false; }
+    if (!failed) flushTries=0;
+    else if (++flushTries<8) setTimeout(flushPending,4000*flushTries);
   }
 
   /* ---------------- 陪我做事：TA 隔一段時間看一眼（預設關） ---------------- */
@@ -1440,7 +1472,8 @@
           : "畫面可能仍有敏感資訊。我看過預覽，還是要傳。") + "</span></label>";
         if (!ctx.callId) {
           h += '<label class="yw-scr-field"><span class="sr">想說的話</span><input data-t="cap" maxlength="300" autocomplete="off" placeholder="' + (mode === "下一步" ? "我想做的事（例如：我想改通知設定）" : mode ? "想補充的話（可以不填）" : "想說的話（可以不填，例如：你覺得這件好看嗎）") + '"></label>';
-          if (!allowVoice) h += '<p class="yw-scr-meta">角色語音條已關閉，這次會用文字回覆。</p>';
+          if (allowVoice===null) h += '<p class="yw-scr-meta">暫時無法確認語音設定，這次會用文字回覆。</p>';
+          else if (!allowVoice) h += '<p class="yw-scr-meta">角色語音條已關閉，這次會用文字回覆。</p>';
           else h += '<div class="yw-scr-reply" role="radiogroup" aria-label="' + esc(nm) + ' 怎麼回你"><span>' + esc(nm) + ' 怎麼回你</span>' +
             [["text", "打字", "M4 6.5h16v11H4zM7.5 10h.01M11 10h.01M14.5 10h.01M8 14h8"], ["voice", "說話", "M12 4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-5.2 0V6.6A2.6 2.6 0 0 1 12 4zM6.5 11.2a5.5 5.5 0 0 0 11 0M12 16.7V20"]].map((x) =>
               '<button type="button" role="radio" data-r="' + x[0] + '" aria-checked="' + (replyAs === x[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + x[2] + '"/></svg>' + x[1] + "</button>").join("") + "</div>";

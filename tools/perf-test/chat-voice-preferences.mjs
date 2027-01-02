@@ -169,4 +169,106 @@ export async function verifyVoice(page, chat) {
   assert.deepEqual(competing.typing.slice(0,3),['text',false,false]);
   assert.deepEqual(competing.ordinary,['text',false,false,true]);
   console.log('Requested voice and singing take priority over auto-recall. Text and ordinary recall still work.');
+
+  // Real direct-room POST and burst routing. Only the external speech
+  // sink and language model are replaced, never the owner's microphone.
+  const share=await page.evaluate(async()=>{
+    const screen=await YWNative.screen(), a=YWVecMemApp, f=deliveryTest, {db}=a;
+    const conv='room_7',actor='reader_7',spoken=[],updates=[],modes=[];
+    const orig=window.fetch, sink=window.YWVoiceOut, get=a.llm.get;
+    const timeout=async (fn,why)=>{
+      const until=performance.now()+8500;
+      while(!fn()){
+        if(performance.now()>until)throw Error(why+' '+JSON.stringify([modes,spoken,updates.map(x=>x.type)]));
+        await new Promise(r=>setTimeout(r,12));
+      }
+    };
+    const local=()=>db.get('SELECT settings FROM conversations WHERE id=?',conv)?.settings;
+    db.run("UPDATE conversations SET settings=? WHERE id=?",JSON.stringify({burst:'off'}),conv);
+    const voice=db.getSetting('yw:voiceMessages',true);
+    const chance=a.data.tuning.chat.voiceMessageChance, alive=a.data.tuning.alive;
+    // Exercise auto-quoting every run. A transient share id must not be
+    // copied into a permanent voice message via a random reply quote.
+    a.data.tuning.alive={...alive,quoteChance:1,quoteBurstChance:1};
+    a.data.tuning.chat.voiceMessageChance=0;
+    let fault='',muteOnReceipt=false,reply='畫面上是晴天。';
+    const provider=()=>({name:'offline',model:'local',stream:async(input,write)=>{
+      if(input.purpose!=='chat')return '';
+      write(reply);
+      return reply;
+    }});
+    const unsubscribe=a.bus.subscribe(ev=>{
+      if(!ev.screenSource||ev.message?.conversationId!==conv)return;
+      updates.push(ev);
+      if(muteOnReceipt)db.setSetting('yw:voiceMessages',false);
+    });
+    window.YWVoiceOut={...sink,speak:opt=>{spoken.push(opt.text);return {done:Promise.resolve('ok')};}};
+    window.fetch=(url,init)=>{
+      if(String(url).startsWith('/api/settings/voice-messages?')&&fault==='permission')
+        return Promise.resolve(new Response('{}',{status:503}));
+      if(String(url).startsWith('/api/settings/voice-messages?')&&fault==='missing')
+        return Promise.resolve(new Response('{}'));
+      if(String(url)==='/api/conversations/'+conv+'/messages'&&init?.method==='POST'){
+        modes.push(JSON.parse(init.body).replyAs);
+        if(fault==='post')return Promise.resolve(new Response('{}',{status:503}));
+      }
+      return orig(url,init);
+    };
+    const send=()=>{
+      a.llm.get=provider;
+      return screen.send({conversationId:conv,characterId:actor,shot:{blob:new Blob(['fixture']),text:'測試用氣象圖'},
+        textOnly:true,removeAfter:false,replyAs:'voice'});
+    };
+    const settled=()=>new Promise(r=>setTimeout(r,160));
+    try {
+      const first=await send();
+      await timeout(()=>spoken.length,'the approved voice was never delivered');
+      const event=updates[0];
+      if(event?.screenSource!==first.id||event.message.sender!==actor)throw Error('wrong source');
+      const saved=db.get('SELECT meta FROM messages WHERE id=?',event.message.id);
+      const meta=JSON.parse(saved.meta);
+      if(meta.quote?.id===first.id || meta.quotes?.some(q=>q.id===first.id))throw Error('auto-quoted a private screen');
+      if(meta.screenSource||saved.meta.includes(first.id))throw Error('persisted receipt');
+      a.bus.publish(event);
+      const another=await f.run(conv,'這次是另一句語音。',true);
+      if(another.kind!=='voice')throw Error('missing unrelated voice');
+      await settled();
+      if(spoken.length!==1)throw Error('duplicate or unrelated speech');
+      fault='post';
+      if(await send().then(()=>true,()=>false))throw Error('expected send failure');
+      a.bus.publish({...event,message:{...event.message,id:'late'}});
+      await settled();
+      if(spoken.length!==1)throw Error('listening after send failure');
+      fault='';
+      muteOnReceipt=true;
+      reply='改成文字之前。';
+      const second=await send();
+      await timeout(()=>updates.some(u=>u.screenSource===second.id),'missing receipt for second share');
+      await settled();
+      if(spoken.length!==1)throw Error('read after permission was withdrawn');
+      db.setSetting('yw:voiceMessages',true);
+      muteOnReceipt=false;
+      for(const failure of ['permission','missing']){
+        fault=failure;
+        reply='權限檢查未完成 '+failure;
+        await send();
+        await timeout(()=>db.get("SELECT id FROM messages WHERE conversation_id=? AND sender=? AND kind='text' AND content LIKE ?",conv,actor,'%'+failure+'%'),'text-only fallback');
+      }
+      await settled();
+      if(JSON.parse(local()).replyVoice)throw Error('screen choice leaked to another turn');
+      return {modes,spoken,updates:updates.length};
+    }finally{
+      db.setSetting('yw:voiceMessages',voice);
+      a.data.tuning.chat.voiceMessageChance=chance;
+      a.data.tuning.alive=alive;
+      window.fetch=orig;
+      window.YWVoiceOut=sink;
+      a.llm.get=get;
+      unsubscribe();
+    }
+  });
+  assert.deepEqual(share.modes,['voice','voice','voice','text','text']);
+  assert.equal(share.spoken.length,1);
+  assert.match(share.spoken[0],/晴天/);
+  console.log('One approved screen reply played. Duplicates, subsequent turns, failed sends, revoked and unknown policy stayed silent.');
 }

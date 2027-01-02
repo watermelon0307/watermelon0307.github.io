@@ -72,7 +72,8 @@ function quantiles(values){
   return {n:s.length,p50:at(.5),p95:at(.95),p99:at(.99),max:s.at(-1)};
 }
 export async function verifyStickers({p,mf,c,errs,seed}) {
-  const out={engine:p.context().browser().version(),count,seed,before,short,errors:errs};
+  const engine=p.context().browser();
+  const out={browser:engine.browserType().name(),engine:engine.version(),count,seed,before,short,errors:errs};
   await mf.waitForFunction(()=>WOS.instance()?.__stkp);
   out.deviceMemory=await mf.evaluate(()=>navigator.deviceMemory);
   const limit=out.deviceMemory<=4?40:96;
@@ -131,6 +132,9 @@ export async function verifyStickers({p,mf,c,errs,seed}) {
   const sample=()=>mf.evaluate(()=>probeGIF.sample());
   const frames=n=>mf.evaluate(async n=>{for(let i=0;i<n;i++)await new Promise(requestAnimationFrame);},n);
   const heap=async()=>{
+    // The GIF request, decode, scrolling and blob lifetime tests use the
+    // page directly. JS heap sizes are a Chromium-only diagnostic.
+    if (!c && out.browser==='webkit')return null;
     await c.send('HeapProfiler.collectGarbage');
     const result=await c.send('Runtime.getHeapUsage');
     return {used:result.usedSize,backing:result.backingStorageSize};

@@ -226,15 +226,62 @@
     const buttons=row(), manage=make('details',body);make('summary',manage,'管理選取的對話');
     const name=field('新標題','text','',manage);
     const result=make('div',body);
-    let search;
-    const cancel=()=>{search?.abort();search=null;result.replaceChildren();};
+    // An in-place update (e.g. the voice track arriving) can race with
+    // a search. Discard the snapshot immediately, then let the local
+    // reader reapply visibility and ownership once the burst has settled.
+    let search,timer;
+    const cancel=()=>{
+      clearTimeout(timer);
+      const previous=search;
+      search=null;
+      previous?.ctrl?.abort();
+      result.replaceChildren();
+    };
     const reset=()=>{cancel();name.value='';manage.open=false;};
+    const current=s=>s===search && !signal.aborted && box.open && E.current() &&
+      picker.value===s.room && q.value.trim()===s.query && s.raw && s.raw===window.YWVecMemApp?.db?.raw &&
+      !window.YWPhoneAgent?.locked;
+    async function read(s) {
+      if (!current(s)) { if (s===search) cancel(); return; }
+      const ctrl=s.ctrl=new AbortController();
+      result.replaceChildren();
+      hint('正在讀取…',result);
+      let rows;
+      try { rows=await E.history(role,s.room,s.query,'read','',null,ctrl.signal); }
+      catch (err) {
+        if (s!==search || ctrl.signal.aborted) return;
+        cancel();
+        if (err.name!=='AbortError') info(err.message||'無法讀取，請再試一次。');
+        return;
+      }
+      if (ctrl.signal.aborted || s!==search) return;
+      if (!current(s)) { cancel(); return; }
+      result.replaceChildren();
+      hint(rows.length+' 則可見訊息',result);
+      for (const m of rows) {const c=card(result);bold(m.who+'　·　'+date(m.at),c);make('p',c,m.text);}
+    }
     const unsubscribe=OS.subscribe(ev=>{
       if (!search||!ev) return;
-      const room=picker.value;
-      if (ev.type==='messages_moved'&&(ev.from===room||ev.to===room) ||
+      const s=search, room=s.room;
+      if (!current(s)) { cancel(); return; }
+      if (ev.type==='message_update' && (ev.conversationId||ev.message?.conversationId)===room) {
+        const m=ev.message;
+        cancel();
+        // Never follow removals, other rooms or an indefinite stream.
+        if (m?.conversationId===room && !m.deletedAt && !m.meta?.recalled && !m.meta?.hidden &&
+            document.visibilityState==='visible' && s.retries<2) {
+          search=s;
+          hint('正在更新對話…',result);
+          timer=setTimeout(()=>{
+            if (s!==search) return;
+            if (document.visibilityState!=='visible') return cancel();
+            s.retries++;
+            read(s);
+          },150);
+        } else hint('對話有變動，請再讀取一次。',result);
+      } else if (ev.type==='messages_moved'&&(ev.from===room||ev.to===room) ||
           ev.type==='refresh'&&['all','conversations','conversation:'+room].includes(ev.scope) ||
-          ['message_update','messages_removed','channel_removed'].includes(ev.type)&&
+          ['messages_removed','channel_removed'].includes(ev.type)&&
             (ev.conversationId||ev.message?.conversationId)===room) {
         cancel();
         hint('對話有變動，請再讀取一次。',result);
@@ -247,18 +294,12 @@
       picker.replaceChildren();reset();
       for (const c of list) if (c.title.toLowerCase().includes(filter.value.toLowerCase())) make('option',picker,c.title).value=c.id;
     };
-    action('讀取對話',async()=>{
-      const chosen=picker.value;
-      if (!chosen) throw Error('找不到符合的對話');
+    action('讀取對話',()=>{
+      const room=picker.value;
+      if (!room) throw Error('找不到符合的對話');
       cancel();
-      const ctrl=search=new AbortController();
-      hint('正在讀取…',result);
-      let rows;
-      try { rows=await E.history(role,chosen,q.value.trim(),'read','',null,ctrl.signal); }
-      finally { if (search===ctrl) result.replaceChildren(); }
-      if (signal.aborted || ctrl.signal.aborted || search!==ctrl || picker.value!==chosen) return;
-      hint(rows.length+' 則可見訊息',result);
-      for (const m of rows) {const c=card(result);bold(m.who+'　·　'+date(m.at),c);make('p',c,m.text);}
+      search={room,query:q.value.trim(),raw:window.YWVecMemApp?.db?.raw,retries:0};
+      return read(search);
     },buttons);
     action('更改標題',async()=>{
       if (!name.value.trim()||!picker.value) throw Error('請選擇對話並輸入新標題');

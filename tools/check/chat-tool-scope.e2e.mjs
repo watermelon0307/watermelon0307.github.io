@@ -60,7 +60,7 @@ try {
     const turn='t_variant';
     db.run('INSERT INTO turns(id,conversation_id,active_variant,variant_count,created_at) VALUES (?,?,1,2,?)',turn,side,++at);
     say(side,'線索初稿',{},a.id,turn,0);
-    say(side,'線索定稿',{},a.id,turn,1);
+    const finalId=say(side,'線索定稿',{},a.id,turn,1);
     say(side,'線索其他人',{},b.id);
     say(side,'線索系統',{},'system');
     say(side,'線索撤回',{recalled:true});
@@ -149,8 +149,31 @@ try {
     YWVecMemApp.bus.publish({type:'messages_removed',conversationId:b.room,ids:['other']});
     await new Promise(r=>setTimeout(r,45));
     ok(box.innerText.includes('線索定稿'),'foreign event');
+    const reads=()=>sent.filter(s=>s.startsWith(ex)).length;
+    const edit=(room,meta={})=>YWVecMemApp.bus.publish({type:'message_update',
+      message:{id:finalId,conversationId:room,kind:'voice',meta}});
+    edit(b.room);
+    await new Promise(r=>setTimeout(r,45));
+    ok(box.innerText.includes('線索定稿')&&reads()===1,'foreign update cleared results');
+    db.run("UPDATE messages SET content='線索新版' WHERE id=?",finalId);
+    for(let i=0;i<8;i++)edit(side,{durationSec:i});
+    await next(()=>!box.innerText.includes('線索定稿'));
+    await next(()=>box.innerText.includes('線索新版'));
+    ok(reads()===2&&!box.innerText.includes('線索主線'),'burst should run one scoped refresh');
+    db.run("UPDATE messages SET content='線索定稿',meta=? WHERE id=?",JSON.stringify({recalled:true}),finalId);
+    edit(side,{recalled:true});
+    await next(()=>!box.innerText.includes('線索新版'));
+    await new Promise(r=>setTimeout(r,250));
+    ok(reads()===2&&!box.innerText.includes('線索定稿'),'recall should close excerpts');
+    db.run("UPDATE messages SET meta='{}' WHERE id=?",finalId);
+    read.click();
+    await next(()=>box.innerText.includes('線索定稿'));
+    edit(side,{durationSec:4});
+    await next(()=>!box.innerText.includes('線索定稿'));
     YWVecMemApp.bus.publish({type:'messages_removed',conversationId:side,ids:['removed']});
     await next(()=>!box.innerText.includes('線索定稿'));
+    await new Promise(r=>setTimeout(r,250));
+    ok(reads()===3&&!box.innerText.includes('線索定稿'),'queued refresh survived removal');
     const intercept=window.fetch;
     let signal,release;
     window.fetch=async(input,init)=>{
@@ -177,7 +200,7 @@ try {
     T.close();
     window.fetch=orig;
     ok(sent.every(s=>s.startsWith('/api/core/direct-rooms')||s.startsWith(ex+'?actor=')),'broad request '+sent.join(' '));
-    ok(sent.filter(s=>s.startsWith(ex)).length===4,'request count');
+    ok(sent.filter(s=>s.startsWith(ex)).length===6,'request count');
     await E.history(a.id,side,'','rename','晴日');
     ok((await E.rooms(a.id,side))[0].title==='晴日','rename');
     db.tx(()=>{

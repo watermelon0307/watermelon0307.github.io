@@ -443,6 +443,20 @@ console.log('cloud-save ok');
 }
 
 {
+  // Neither a legacy cloud copy nor an absent key authorizes spending on another device.
+  for (const seed of [{},{'warmth.len.confirm':'1','warmth.rc.log':'[[10,20]]'},
+                      {'warmth.len.confirm':'0','warmth.rc.log':'[[30,12]]'}]) {
+    const device=make(seed);
+    assert.deepEqual({...device.lsExport()},{});
+    const undo=device.lsApply({'warmth.len.confirm':'0','warmth.rc.log':'[[123,456]]','warmth.theme':'mint'});
+    assert.deepEqual(Object.fromEntries(device.store),{...seed,'warmth.theme':'mint'});
+    undo();
+    assert.deepEqual(Object.fromEntries(device.store),seed);
+    device.lsApply({});
+    assert.deepEqual(Object.fromEntries(device.store),seed);
+  }
+}
+{
   // Acknowledging the safety notice and advancing a tutorial are device-local actions.
   // Restoring an older backup must neither auto-confirm nor clear a local decision.
   const privateKeys = ['warmth.chatnotice.v1','warmth.local.chatsync.v2','warmth.local.first-chat'];

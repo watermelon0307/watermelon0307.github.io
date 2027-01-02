@@ -54,6 +54,10 @@ try {
         }finally{jn=originals.jn;db=originals.db;}
       },
       thought(e,id,pool){
+        const tune=e.data.tuning.inner.thoughts;
+        return XpA(ywThoughtCandidates(e,id,pool,tune),tune);
+      },
+      opener(e,id,pool){
         const run=jn;
         try {
           jn=(ctx,c,fn)=>({out:fn({ctx,ch:zA(ctx.db,c),doc:{thoughts:pool},now:ctx.now().getTime(),t:ctx.data.tuning.inner})});
@@ -90,7 +94,8 @@ try {
     const todo='閱讀筆記還要裝訂';
     const tune=app.data.tuning.inner.thoughts;
     const modes=['active','off','ignored','recalled','sealed','sealedKeep','foreign','pending','archived','outdated','dream','deleted','visit','broken','wrongBranch'];
-    const seed=(role,mode)=>{
+    const project='我們一起完成了週末展出的星軌手冊';
+    const seed=(role,mode,sourceText=facts)=>{
       const source='src_'+role,room='r_'+role;
       const at=now-60000;
       db.run("INSERT INTO characters(id,name,data,created_at,updated_at) VALUES(?,?,?,?,?)",role,'閱讀者',
@@ -99,13 +104,13 @@ try {
         JSON.stringify([mode==='foreign'?'someone_else':role]),JSON.stringify(mode==='sealed'?{sealAt:now}:mode==='sealedKeep'?{sealAt:now,sealMem:true}:{}),at);
       const meta=mode==='broken'?'{':JSON.stringify(({ignored:{noMem:at},recalled:{recalled:true},visit:{visit:'elsewhere'}})[mode]||{});
       db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at,deleted_at) VALUES(?,?,'user','text',?,?,?,?)",
-        source,room,facts,meta,at,mode==='deleted'?now:null);
+        source,room,sourceText,meta,at,mode==='deleted'?now:null);
       if(mode==='wrongBranch'){
         db.run("INSERT INTO turns(id,conversation_id,active_variant,created_at) VALUES(?,?,1,?)",'turn_'+role,room,at);
         db.run("UPDATE messages SET turn_id=?,variant=0 WHERE id=?",'turn_'+role,source);
       }
       db.run("INSERT INTO memories(id,character_id,kind,content,importance,state,source_message_id,created_at,retracted_at,superseded_by) VALUES(?,?,?,?,4,?,?,?,?,?)",
-        'fact_'+role,role,mode==='dream'?'dream':'fact',facts,mode==='pending'?'待你同意':'',source,at,mode==='archived'?now:null,mode==='outdated'?'later':null);
+        'fact_'+role,role,mode==='dream'?'dream':'fact',sourceText,mode==='pending'?'待你同意':'',source,at,mode==='archived'?now:null,mode==='outdated'?'later':null);
       db.run("INSERT INTO unresolved(id,character_id,content,created_at,source_message_id) VALUES(?,?,?,?,?)",
         'question_'+role,role,todo,at-30*864e5,source);
     };
@@ -144,6 +149,11 @@ try {
       const id='role_'+mode;
       seed(id,mode);
       const topics=await f.PeA(app,id,{});
+      // The initiative filter accepts completed collaborations. It must
+      // never turn a private fact or unfinished task into an opener.
+      const shared='work_'+mode;
+      seed(shared,mode,project);
+      const openings=await f.PeA(app,shared,{});
       const candidates=f.ywTidyCands(app,id);
       const thought=pool(f.n0A(facts,tune),'fact_'+id);
       const question=pool(f.e0A({text:todo,at:now-30*864e5},now,tune),'question_'+id);
@@ -160,9 +170,10 @@ try {
       const composed=calls.length===before+1 && calls.at(-1).tag==='diary' && entry?.src==='ai';
       scope[mode]={
         recall:f.ywRecallRows(app,id).some(m=>m.content===facts),
-        visit:topics.some(x=>x.kind==='memory'&&x.seed.includes(facts)),
+        collaboration:openings.some(x=>x.kind==='memory'&&x.seed.includes(project)),
+        privateTopic:topics.some(x=>x.seed?.includes(facts)),
         tidy:candidates.mems.some(x=>x.content===facts),
-        hook:topics.some(x=>x.kind==='unresolved'&&x.seed.includes(todo)),
+        hook:topics.some(x=>x.seed?.includes(todo)),
         tidyHook:candidates.loops.some(x=>x.content===todo),calendar,
         thought:!!f.thought(app,id,thought),reminder:!!f.thought(app,id,question),
         dream:calls.some(c=>c.tag==='dream'&&c.fact),
@@ -175,6 +186,11 @@ try {
     const active=pool(f.n0A(facts,tune),'fact_'+role);
     const wrong=pool(f.n0A(facts,tune),'fact_role_foreign');
     const personal=pool({text:'今天在畫室寫生',source:'interest',theme:'寫生'});
+    const privatePool={...active,lingering:[...active.fleeting,...pool({text:todo,source:'reflection'}).fleeting],
+      fleeting:pool(f.e0A({text:todo,at:now-30*864e5},now,tune),'question_'+role).fleeting};
+    const safeTopic=!f.opener(app,role,privatePool) &&
+      f.opener(app,role,{...privatePool,fleeting:personal.fleeting})?.seed.includes('寫生') &&
+      f.opener(app,role,pool({text:'畫了海報',source:'activity'}))?.seed.includes('海報');
     const remembered=f.om(app,role).quiz[day];
     const profile=!!remembered;
     await flag(role,true);
@@ -348,7 +364,7 @@ try {
     checks.closed=signal?.aborted===true&&!f.ywDayRaw(db,closing,day)&&
       !!db.get("SELECT closed_at FROM unresolved WHERE id=?",'question_'+closing)?.closed_at;
     checks.released=f.readersLeft(app)===0;
-    return {scope,cache:{profile,afterFlag,afterRestore,untouched,...checks},late};
+    return {scope,cache:{profile,safeTopic,afterFlag,afterRestore,untouched,...checks},late};
   });
   console.log(JSON.stringify({browser:browser.version(),...result,errors}));
   assert.deepEqual(errors,[]);
@@ -356,13 +372,13 @@ try {
     // 封檔但記憶留著（sealedKeep）：和平常一樣想得起來，只有當天日記不再讀那段原文。
     const yes=mode==='active'||mode==='sealedKeep';
     const loop=yes||mode==='dream';
-    assert.deepEqual(row,{recall:yes,visit:yes,tidy:yes,hook:loop,tidyHook:loop,calendar:loop,thought:yes,reminder:loop,
+    assert.deepEqual(row,{recall:yes,collaboration:yes,privateTopic:false,tidy:yes,hook:false,tidyHook:loop,calendar:loop,thought:yes,reminder:loop,
       dream:yes,self:yes,diary:yes,entry:mode==='active'||mode==='dream',checked:true},mode);
   }
   assert.ok(Object.values(result.cache).every(Boolean),JSON.stringify(result.cache));
   assert.equal(result.late.length,49);
   assert.ok(result.late.every(x=>x.started&&x.once&&x.aborted&&!x.saved),JSON.stringify(result.late));
-  console.log('✓ 15 種來源狀態下，主動話題、待辦、夢境、自我描述、日記和整理建議只使用可用內容');
+  console.log('✓ 15 種來源狀態下，主動話題只回顧可用的共作，不追問私人地點和待辦，夢境、日記和整理建議也核對來源');
   console.log('✓ 角色或出處不符時不重用舊話題和舊問題，保留無關興趣，恢復權限後可重新使用');
   console.log('✓ 夢境停用時不引用、不增加次數。變更帳號後不送出工作，關閉待辦時中斷舊行程');
   console.log('✓ 七種讀取工作 × 七種權限或來源變更，每次只送出一次，晚到回覆不會寫入，日記不會解鎖或扣次');

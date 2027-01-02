@@ -38,9 +38,9 @@ try {
   assert.deepEqual(await checked(),['folders','tasks'])
   const anchors=await el('[id]').evaluateAll(elements=>elements.map(x=>x.id))
   assert.equal(new Set(anchors).size,anchors.length)
-  assert.equal(await el('.sheet').count(),60)
+  assert.equal(await el('.sheet').count(),61)
   assert.deepEqual(await el('.folio span:last-child').allTextContents(),
-    Array.from({length:60},(_,i)=>String(i+1).padStart(2,'0')+' / 60'))
+    Array.from({length:61},(_,i)=>String(i+1).padStart(2,'0')+' / 61'))
   const recovery=await el('#protect').innerText()
   assert.match(recovery,/資料與儲存[\s\S]+跨分頁保留聊天草稿[\s\S]+明文/)
   assert.match(recovery,/本機存檔失敗[\s\S]+匯出備份[\s\S]+重試儲存/)
@@ -402,12 +402,20 @@ try {
   }
 
   // The complete index is usable offline, with an enlarged font and an IME.
-  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['start','launch','recent','privacy','numbers','switch','inbox-search','room-search','protect','startup','update-save','repeat-search','library-cost','endurance','chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search','prepare-home','repair-search','mixed-search','memory-view','keepsake','call-consent','same-time','mobile-release','asset-count','load-budget','group-names','agent-review','wait-help','group-delay','hand-input','local-edits','reopen-db','latest-load','run-motion','role-invite','voice-bills','reading-position','offline-index','index-speed'])
+  assert.deepEqual(await el('.chapters a').evaluateAll(links=>links.map(l=>l.hash.slice(1))),['start','launch','recent','privacy','numbers','switch','inbox-search','room-search','protect','startup','update-save','repeat-search','library-cost','endurance','chat-cost','world-cost','keep-sms','desktop-recovery','page-order','search-range','branch-copy','edit-search','search-updates','timeline','edit-growth','verify-slices','speak','large-save','diverge','live-search','prepare-home','repair-search','mixed-search','memory-view','keepsake','call-consent','same-time','mobile-release','asset-count','load-budget','group-names','agent-review','wait-help','group-delay','hand-input','local-edits','reopen-db','latest-load','run-motion','role-invite','voice-bills','reading-position','offline-index','index-speed','chat-bills'])
   const catalog=el('#contents'),query=el('#handbook-query')
   await catalog.locator('summary').tap()
   await page.evaluate(()=>document.documentElement.style.fontSize='125%')
   await fit()
-  assert.equal(await el('.chapters a:visible').count(),54)
+  assert.equal(await el('.chapters a:visible').count(),55)
+  for(const [term,section] of [['待辦讀取測試','#memory-view'],['分句語音讀取測試','#speak']]){
+    await query.fill(term)
+    assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),[section])
+  }
+  await query.fill('持續詞條')
+  assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),['#world-cost'])
+  await query.fill('只同意這一則')
+  assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),['#chat-bills'])
   await query.fill('長間隔次數')
   assert.deepEqual(await el('.chapters a:visible').evaluateAll(list=>list.map(link=>link.hash)),['#run-motion'])
   await query.fill('群聊')
@@ -423,7 +431,7 @@ try {
   await el('.chapters a[href="#hand-input"]').tap()
   await page.waitForFunction(()=>location.hash==='#hand-input' && document.activeElement.id==='hand-input')
   assert.ok(!await catalog.evaluate(e=>e.open))
-  assert.equal(await el('.sheet .to-index').count(),54)
+  assert.equal(await el('.sheet .to-index').count(),55)
   await el('#hand-input .to-index').tap()
   await page.waitForFunction(()=>location.hash==='#contents' && document.getElementById('contents').open)
   assert.equal(await query.inputValue(),'手寫')
@@ -638,6 +646,13 @@ try {
   assert.match(await el('#timeline').innerText(),/僅自己[\s\S]+另存[\s\S]+已取消[\s\S]+本機儲存空間/)
   assert.equal(await el('#timeline .guide li').count(),3)
   const room=await el('#chat-cost .bar b').allTextContents()
+  for(const [id,pattern] of [['initiative',/4,007.*6 筆/],['voice-read',/12,483,660.*1,212/]]){
+    const detail=el('#lab-'+id)
+    await detail.locator('summary').tap()
+    assert.match(await detail.innerText(),pattern)
+    await fit()
+    await detail.locator('summary').tap()
+  }
   const scope=el('#lab-worldscope')
   await scope.locator('summary').tap()
   await page.evaluate(()=>document.documentElement.style.fontSize='125%')

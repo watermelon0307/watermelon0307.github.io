@@ -3,7 +3,7 @@
      「選取引用」只引用其中一段（點句子選範圍，或直接用手指選字）；多選後一次引用好幾則（最多 5 則）。
    - 引用框：顯示是誰說的；點一下跳回原文並短暫高亮（原文太舊沒載入就往前載；撤回／刪除的顯示「原訊息已撤回／已刪除」）。
    - 多選：引用、逐則轉發、合併轉發、收藏、聊天截圖、刪除。
-   - 訊息詳情：時間、發送者、類型、字數、模型、虹幣（照扣款紀錄推算）、版本、記憶狀態。
+   - 訊息詳情：時間、發送者、類型、字數、模型、虹幣（核對本機對話輪次和回覆版本）、版本、記憶狀態。
    - 記憶標記（記住這句、取消記住）、不納入記憶、繼續生成。
    - 聊天截圖：選幾則生成長圖，可換配色、顯示時間、顯示名字；下載或分享。
    所有基本操作都免費，不分會員等級。後端路由在 index.app.js：GET /api/messages/:id、POST /flag、/remember、/turns/:id/continue。
@@ -120,35 +120,68 @@
         var to = list.scrollTop + ((r.top - lr.top) - (lr.height / 2 - r.height / 2)) / k;
         list.scrollTop = Math.max(0, to);
       }
-      function hilite(el) {
-        el.classList.remove('xo-flash'); void el.offsetWidth; el.classList.add('xo-flash');
-        setTimeout(function () { el.classList.remove('xo-flash'); }, 1900);
+      // One navigation owns the visual marker and its expiry. Stop an
+      // older lookup on a second jump, including to the very same bubble.
+      let highlight, jumpTurn = 0, jumpFrame = 0, seekTimer = 0, clearTimer = 0;
+      function stopJump() {
+        ++jumpTurn;
+        if (jumpFrame) cancelAnimationFrame(jumpFrame);
+        clearTimeout(seekTimer);
+        clearTimeout(clearTimer);
+        jumpFrame = seekTimer = clearTimer = 0;
+        highlight?.classList.remove('xo-flash');
+        highlight = null;
       }
+      function hilite(el, turn) {
+        highlight = el;
+        el.classList.add('xo-flash');
+        // Count the dwell from a visible frame, even if the initial
+        // commit or a large virtual list held the main thread.
+        jumpFrame = requestAnimationFrame(() => {
+          if (turn !== jumpTurn) return;
+          jumpFrame = 0;
+          clearTimer = setTimeout(() => {
+            if (turn === jumpTurn) stopJump();
+          }, 1900);
+        });
+      }
+      document.addEventListener('wos:chat-commit',stopJump);
       function jump(sid, o) {
         o = o || {};
         var key = o.who || inst.state.who, hit = findSid(key, sid);
         if (inst.state.who !== key || inst.state.view !== 'chat') return;
+        stopJump();
+        const turn = jumpTurn;
         const id = inst.__live?.convOf?.[key]?.id;
         let canScroll = unstick(), reader;
         const currentSheet = () => !o.fromSearch || (reader ? X.sheet()===reader : o.fromSearch());
-        const active = () => currentSheet() && (!o.here || o.here()) && inst.state.who === key && inst.state.view === 'chat' &&
+        const active = () => turn === jumpTurn && activeSelection && currentSheet() && (!o.here || o.here()) && inst.state.who === key && inst.state.view === 'chat' &&
           id === inst.__live?.convOf?.[key]?.id && W.isCurrentProfile?.() !== false &&
           (typeof canScroll !== 'function' || canScroll());
         function preview() { if (active()) peek(sid, id, active, o.original, el => { reader=el; }); }
-        var go = function (m, tries) {
-          setTimeout(function () {
+        function go(m, tries = 0) {
+          if (!active()) return;
+          jumpFrame = requestAnimationFrame(() => {
+            jumpFrame = 0;
             if (!active()) return;
-            var el = root.querySelector('[data-xmid="' + cssId(m.id) + '"]');
-            if (!el) {
-              const placeholder = root.querySelector('[data-window-mid="' + cssId(inst.__pics ? inst.__pics.rowOf(key, m.id) : m.id) + '"]');
-              if (placeholder) { canScroll = unstick(); scrollToEl(placeholder); }
+            const list = document.getElementById('msglist');
+            const el = list?.querySelector('[data-xmid="' + cssId(m.id) + '"]');
+            const row = el?.closest('.cr-row') || el;
+            if (row && row.getClientRects().length && list.clientHeight) {
+              canScroll = unstick();
+              scrollToEl(row);
+              hilite(row, turn);
+              tut('jumped_to_quote');
+              return;
             }
-            if (!el) { if ((tries || 0) < 4) { go(m, (tries || 0) + 1); return; } if (m.from === 'sys' && m.recalled) flash('原訊息已撤回'); else preview(); return; }
-            var row = el.closest('.cr-row') || el;
-            canScroll = unstick(); scrollToEl(row); hilite(row);
-            tut('jumped_to_quote');
-          }, tries ? 160 : 90);
-        };
+            const place = list?.querySelector('[data-window-mid="' + cssId(inst.__pics ? inst.__pics.rowOf(key, m.id) : m.id) + '"]');
+            if (place && list.clientHeight) { canScroll = unstick(); scrollToEl(place); }
+            if (tries < 5) {
+              seekTimer = setTimeout(() => go(m, tries + 1), 140);
+            } else if (m.from === 'sys' && m.recalled) flash('原訊息已撤回');
+            else preview();
+          });
+        }
         if (hit) { if (hit.from === 'sys' && hit.recalled) { flash('原訊息已撤回'); return; } go(hit); return; }
         if (!inst.__loadUntil) { preview(); return; }
         flash('往前找原訊息…');
@@ -672,13 +705,12 @@
       }
 
       // ================= 訊息詳情 =================
-      function rcOf(who, m) {
-        var l = X.thread(who), i = l.indexOf(m), start = 0, end = Date.now() + 1;
-        for (var j = i; j >= 0; j--) if (l[j].from === 'me') { start = l[j].ts; break; }
-        for (var k = i + 1; k < l.length; k++) if (l[k].from === 'me') { end = l[k].ts; break; }
-        var log = []; try { log = JSON.parse(localStorage.getItem('warmth.rc.log') || '[]') || []; } catch (e) { log = []; }
-        var sum = 0; log.forEach(function (x) { if (x && x[0] >= start && x[0] <= end + 60000) sum += +x[1] || 0; });
-        return sum;
+      // Resolve the stored variant of this exact message, even if a different
+      // one is now active. Never infer a charge from neighbouring timestamps.
+      function rcOf(room, m, row) {
+        if (!room || !row || row.gone || row.id!==m.sid || row.conversationId!==room ||
+            !m.turn || row.turnId!==m.turn || row.variants?.mine!==row.variant) return null;
+        try { return window.top.YWLen?.chargeFor?.(room,m.turn,row.variant); } catch { return null; }
       }
       function kindName(m) { return m.files ? '文件' : m.pic ? m.vid ? '影片' : '照片' : m.voice ? '語音' : m.type === 'stk' ? '表情' : m.type === 'rp' ? '紅包' : m.type === 'tf' ? '轉帳' : m.card ? '卡片' : '文字'; }
       function info(c) {
@@ -686,8 +718,8 @@
         var rows = [['發送者', nm], ['時間', full(m.ts)], ['類型', kindName(m)], ['字數', Array.from(String(txt).replace(/\s+/g, '')).length + ' 字']];
         if (!mine) {
           rows.push(['模型', m.gen ? (m.gen.p === 'mock' ? '示範回覆（還沒接 AI）' : (m.gen.m || '服務預設模型') + (m.gen.p ? '・' + m.gen.p : '')) : '沒有紀錄（這項紀錄上線前的訊息）']);
-          var rc = rcOf(c.who, m);
-          rows.push(['虹幣', rc > 0 ? '這一輪約 ' + rc + ' 虹幣（照扣款紀錄推算，按實際字數結算）' : '沒有虹幣扣款紀錄（每日額度內、或用自己的金鑰時不扣虹幣）']);
+          var room=X.convOf(c.who)?.id, unlinked='沒有可核對的本機紀錄，請查看錢包明細。';
+          var costRow=rows.push(['虹幣', m.sid && m.turn ? '正在核對這一版的結算紀錄…' : unlinked])-1;
         } else rows.push(['虹幣', '自己傳的訊息不扣虹幣']);
         if (m.edited) rows.push(['編輯', m.orig ? '已編輯・原文：「' + m.orig + '」' : '已編輯']);
         if (m.q) rows.push(['引用', m.q.gone ? (m.q.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除') : (m.q.n > 1 ? m.q.n + ' 則訊息' : nameOf(m.q.sender, c.ch) + '：「' + (m.q.part || m.q.text) + '」') + (m.q.by === 'ai' ? '（TA 主動引用）' : '')]);
@@ -698,9 +730,15 @@
         var el = X.openSheet('<div class="xm-peek"><b>訊息詳情</b><p>' + esc(String(labelOf(m) || '').slice(0, 120)) + '</p></div><dl class="xo-kv">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '<div class="xo-ver" hidden><dt>回覆版本</dt><dd></dd></div></dl>' +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button>' + (m.sid ? '<button type="button" class="xm-btn" data-xm="cid">複製編號</button>' : '') + '</div>', '訊息詳情', function (k) { if (k === 'cid') X.copyText(m.sid); });
         if (m.sid && !mine) api('/api/messages/' + encodeURIComponent(m.sid)).then(function (r) {
-          if (!r || !r.variants || !el.isConnected) return;
+          if (!el.isConnected) return;
+          var fee=el.querySelectorAll('.xo-kv dd')[costRow], rc=rcOf(room,m,r);
+          if (fee) fee.textContent=rc>0 ? '這個版本共 ' + rc + ' 虹幣（同一輪的氣泡合計）' : unlinked;
+          if (!r || !r.variants) return;
           var v = el.querySelector('.xo-ver'); v.hidden = false; v.querySelector('dd').textContent = '第 ' + (r.variants.active + 1) + ' / ' + r.variants.count + ' 個版本（回覆下方的 ‹ › 可以左右翻）';
-        }).catch(function () {});
+        }).catch(function () {
+          var fee=el.isConnected && el.querySelectorAll('.xo-kv dd')[costRow];
+          if (fee) fee.textContent=unlinked;
+        });
       }
 
       // ================= 記憶標記、不納入記憶 =================
@@ -937,7 +975,7 @@
 
       W.onVisibility?.(visible=>{
         activeSelection=visible;
-        if(!visible){++sequence;pendingVisit?.abort();pauseSelection();return;}
+        if(!visible){++sequence;pendingVisit?.abort();stopJump();pauseSelection();return;}
         if (multiOn()) trackList();
         const request=W.findIntent?.take();
         if(request)visitMessage(request);

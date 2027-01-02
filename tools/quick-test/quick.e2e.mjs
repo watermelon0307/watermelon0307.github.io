@@ -98,7 +98,21 @@ try {
   /* ---- Rainbow Float ---- */
   await page.evaluate(() => YWQuick.setCfg({ float: { on: true } })); await sleep(300); const F = page.locator('button.yq-float'); assert.match(await F.textContent(), /未登入/, '沒登入不編數字');
   await page.evaluate(() => { const real = YWOfficial, f = Object.create(real, { signedIn: { get: () => true }, base: { get: () => 'x' }, wallet: { value: async () => ({ coins: window.__c, tx: [] }) }, usageInfo: { value: async () => ({ rcToday: 320 }) } }); window.__c = 28650; Object.defineProperty(window, 'YWOfficial', { value: f, configurable: true }); return YWQuickHub.__sync(true); }); assert.match(await F.textContent(), /28,650/);
-  await page.evaluate(() => dispatchEvent(new CustomEvent('yw-len-paid', { detail: { rc: 150, coins: 28500 } }))); await sleep(150); assert.match(await F.textContent(), /28,500/); assert.match(await page.locator('.yq-bump').textContent(), /−150/);
+  // A receipt must settle immediately and paint on the next frame. Reading
+  // the DOM and the short-lived note in two later tasks can miss either
+  // one on a busy WebKit runner. The fixture wallet also reflects the debit.
+  const receipt=await page.evaluate(async()=>{
+    window.__c=28500;
+    dispatchEvent(new CustomEvent('yw-len-paid',{detail:{rc:150,coins:window.__c}}));
+    const current=YWQuickHub.__w.coins;
+    return new Promise(resolve=>requestAnimationFrame(()=>resolve({
+      current,balance:document.querySelector('button.yq-float')?.textContent,
+      notices:Array.from(document.querySelectorAll('.yq-bump'),el=>el.textContent)
+    })));
+  });
+  assert.equal(receipt.current,28500);
+  assert.match(receipt.balance,/28,500/);
+  assert.deepEqual(receipt.notices,['−150']);
   let b = await F.boundingBox(); await page.mouse.click(b.x + 20, b.y + 20); await sleep(450); assert.match(await F.getAttribute('class'), /mini/); assert.match(await F.textContent(), /28.5K/);
   const floatTop = () => F.evaluate(el => {
     const box = el.getBoundingClientRect();

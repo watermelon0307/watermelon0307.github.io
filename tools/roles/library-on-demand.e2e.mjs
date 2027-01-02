@@ -11,7 +11,7 @@ const packed=readLibrary(original)
 const corrupted=original.toString().replace(/(const ywRoleStarter=\{[^\n]*?"digest":")[a-f0-9]+(")/,
   (_,head,tail)=>head+'0'.repeat(64)+tail)
 assert.throws(()=>readLibrary(Buffer.from(corrupted)),/Corrupt bootstrap roster/)
-const bundle=text=>text+'\n;window.__qaRoleLinks=()=>ywRosterRelations(YWVecMemApp);'
+const bundle=text=>text+'\n;window.__qaRoleLinks=()=>ywRosterRelations(YWVecMemApp);window.__qaRolePack=ywHasExternalCards;'
 // Use the same cache-busting URL format accepted by the desktop loader.
 const faultyURL='./index.app.js?v='+createHash('sha256').update(bundle(corrupted)).digest('hex').slice(0,20)
 const baseCards=packed.cards.filter(c=>!c.fan||!c.library)
@@ -77,6 +77,54 @@ const verify=async rows=>{
   const pairs=packed.links.filter(([a,b])=>ids.has(a)&&ids.has(b))
   assert.deepEqual(await state(),{count:rows.length,hash:checksum([rows,pairs]),draft:'草稿保存',released:true})
 }
+// Use the production engine, query and migration, but a private database.
+// The legacy read occurs before migrations, and must work without the index.
+const verifySavedRoster=async()=>{
+  const proof=await page.evaluate(({ids,external})=>{
+    const app=YWVecMemApp.db
+    const spec=app.get("SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_role_catalog'")
+    if(!spec)return {indexed:false}
+    const db=new app.raw.db.constructor()
+    try{
+      const starter=ids.map(id=>({id}))
+      const check=()=>window.__qaRolePack(db,starter)
+      db.exec(`CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);
+        CREATE TABLE characters(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT);
+        WITH RECURSIVE seq(i) AS(VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<5000)
+        INSERT INTO characters SELECT 'custom_'||i,'custom',printf('%0256d',i) FROM seq`)
+      for(const id of ids)db.run("INSERT INTO characters VALUES(?,'official','{}')",[id])
+      const before=check()
+      db.run("INSERT INTO characters VALUES(?,'custom','{}')",[external])
+      const legacy=check()
+      db.exec(spec.sql)
+      const migrated=check()
+      db.run("DELETE FROM characters WHERE id=?",[external])
+      const after=check()
+      db.exec("BEGIN; UPDATE characters SET kind='official' WHERE id='custom_7'")
+      const changed=check()
+      db.exec('ROLLBACK')
+      const undone=check()
+      db.exec('CREATE TABLE an_accounts(id TEXT PRIMARY KEY)')
+      db.run("INSERT INTO an_accounts VALUES(?)",[external])
+      const angel=check()
+      db.exec('DELETE FROM an_accounts')
+      db.run("INSERT INTO settings VALUES('social:roster',?)",[JSON.stringify({off:[external]})])
+      const social=check()
+      db.run("UPDATE settings SET value='{'")
+      const broken=check()
+      db.exec('DELETE FROM settings')
+      const plans=[]
+      const final=window.__qaRolePack({exec(sql,args){
+        if(sql.includes('FROM characters'))plans.push(...db.exec('EXPLAIN QUERY PLAN '+sql,args)[0].values.map(r=>r[3]))
+        return db.exec(sql,args)
+      }},starter)
+      return {indexed:plans.some(s=>/USING COVERING INDEX idx_role_catalog\b/.test(s)),
+        before,legacy,migrated,after,changed,undone,angel,social,broken,final}
+    }finally{db.close()}
+  },{ids:baseCards.map(c=>c.id),external:added.id})
+  assert.deepEqual(proof,{indexed:true,before:false,legacy:true,migrated:true,after:false,
+    changed:true,undone:false,angel:true,social:true,broken:true,final:false})
+}
 const addedRole=()=>page.evaluate(id=>YWVecMemApp.db.get('SELECT id,name,data FROM characters WHERE id=?',id),added.id)
 const add=()=>page.evaluate(async id=>{
   const r=await fetch('/api/officials/'+encodeURIComponent(id)+'/add',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
@@ -96,6 +144,7 @@ const revertOwner=()=>page.evaluate(()=>localStorage.setItem('yowen_session',win
 try{
   await enter()
   await ready()
+  await verifySavedRoster()
   assert.equal(loads,0)
   await verify(baseCards)
   await page.evaluate(()=>__yuwenLocal.flush())

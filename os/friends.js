@@ -40,6 +40,7 @@
       ++authRound;
       pause();
       owner=null; rooms=[]; requests=0; offline=false;
+      pending=shown=null;
       paint(true);
     }
     function subscribe(){
@@ -126,18 +127,71 @@
       return list;
     }
     // Fixed row boxes only for long lists. Short lists keep the chosen skin's own sizing.
+    let pending=null, shown=null;
     function rows(list,row) {
-      virtual = null;
+      pending=virtual=null;
       if (!list.length) return '<p class="wf-none">'+t(12)+'</p>';
-      if (list.length<=32) return list.map(row).join('');
+      if (list.length<=32) {
+        const parts=list.map(row);
+        const html=parts.join('');
+        pending={html,parts,keys:list.map(c=>c.key)};
+        return html;
+      }
       virtual = {list,row};
       return '<div class="wf-window" style="height:'+list.length*80+'px"></div>';
+    }
+    // Reconcile short lists only when the rest of the skin is identical.
+    // Compare freshly rendered strings, not decorated DOM (swipe actions,
+    // translated labels, avatar frames and local object URLs live there).
+    function patch(body,html,force) {
+      const current=pending, prev=shown;
+      pending=shown=null;
+      if(!current)return false;
+      const {parts,keys}=current;
+      const at=html.indexOf(current.html);
+      if(at<0 || new Set(keys).size!==keys.length)return false;
+      const head=html.slice(0,at), tail=html.slice(at+current.html.length);
+      const profile=W.draftOwner?.();
+      shown={parts,keys,head,tail,profile,owner};
+      if(force || !prev || head!==prev.head || tail!==prev.tail ||
+         prev.profile!==profile || prev.owner!==owner || !W.isCurrentProfile())return false;
+      const box=body.querySelector('.cs-list,.wx-rows,.wxt-list,.lq-list');
+      if(!box || box.children.length!==prev.keys.length)return false;
+      const old=new Map(), next=[], added=[];
+      for(let i=0;i<prev.keys.length;i++){
+        const el=box.children[i];
+        if(el.dataset.k!==prev.keys[i] || el.dataset.wx!=='open')return false;
+        old.set(prev.parts[i],el);
+      }
+      // Validate every new button before touching the live list.
+      const template=document.createElement('template');
+      for(let i=0;i<keys.length;i++){
+        let el=old.get(parts[i]);
+        if(el)old.delete(parts[i]);
+        else{
+          template.innerHTML=parts[i];
+          el=template.content.firstElementChild;
+          if(template.content.childElementCount!==1 || el.dataset.k!==keys[i] ||
+             !el.matches('button[data-wx="open"]'))return false;
+          added.push(el);
+        }
+        next.push(el);
+      }
+      for(const el of old.values())el.remove();
+      let cursor=box.firstElementChild;
+      for(const el of next){
+        if(el!==cursor)box.insertBefore(el,cursor);
+        else cursor=el.nextElementSibling;
+      }
+      return added;
     }
     // Reuse overlapping rows as the viewport moves. A scroll by one
     // conversation should create one row, preserving pointer capture,
     // focus and already decoded avatars on the remaining buttons.
     let frame=0;
     function draw(force) {
+      // A paint with the same HTML skipped patch(). Release that draft too.
+      if(force)pending=null;
       if(frame){cancelAnimationFrame(frame);frame=0;}
       if(!visible || !virtual)return;
       const box=sc.querySelector('.wf-window');
@@ -205,7 +259,7 @@
     });
     window.addEventListener('resize',schedule);
     sc.addEventListener('scroll',schedule,{passive:true});
-    return {merge,label,controls,select,rows,draw,
+    return {merge,label,controls,select,rows,draw,patch,
       count:()=>requests+rooms.concat(groups()).reduce((n,r)=>n+r.unread,0),
       open(key,view) {
         const r = rooms.find(c=>c.key===key);

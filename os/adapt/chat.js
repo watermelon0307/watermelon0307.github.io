@@ -821,6 +821,12 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // Each conversation can be waiting for its own first reply. A background
     // job must not turn the visible character's typing indicator on or off.
     const waiting = new Map();
+    // OCR is visible inside the transcript. Keep it out of both the
+    // themed and fallback inboxes, even while a room is still loaded.
+    inst.__screenPreview = () => {
+      const lang=window.WarmthI18n?.lang?.();
+      return ({'zh-Hans':'[画面文字]',ja:'[画面の文字]',ko:'[화면 텍스트]',en:'[Screen text]'})[lang] || '[畫面文字]';
+    };
     inst.__isTyping = key => waiting.has(convOf[key]?.id);
     function stopTyping(id, generation) {
       if (!generation || waiting.get(id) === generation) waiting.delete(id);

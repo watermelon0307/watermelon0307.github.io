@@ -16,8 +16,13 @@ try{
     sessionStorage.setItem('warmth.intro.session','1');
     for(const [k,v] of Object.entries({'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1','warmth.guide.offer.v1':'1','warmth.create.auto':'off',
       yowen_session:JSON.stringify({id:'locate_test',login:'tester',nick:'測試'})}))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);
-    // 讓開啟偵測時的非同步裝置清單與下方測試事件一致。
-    navigator.mediaDevices.enumerateDevices=async()=>[{kind:'audiooutput',label:'車上音響',deviceId:'test-car'}];
+    // Feed the real audio-device collector so its delayed inventory check
+    // cannot replace a one-off report with the test browser's empty list.
+    const media=new EventTarget();
+    let connected=false;
+    media.enumerateDevices=async()=>connected?[{kind:'audiooutput',label:'車上音響',deviceId:'test-audio'}]:[];
+    Object.defineProperty(navigator,'mediaDevices',{value:media,configurable:true});
+    window.plugFixture=()=>{connected=true;media.dispatchEvent(new Event('devicechange'));};
     const battery=Object.assign(new EventTarget(),{level:0.13,charging:false});
     Object.defineProperty(navigator,'getBattery',{value:async()=>battery,configurable:true});
     window.geoAsked=0; const g=Geolocation.prototype,raw=g.getCurrentPosition; g.getCurrentPosition=function(...a){window.geoAsked++;return raw.apply(this,a);};
@@ -76,8 +81,9 @@ try{
   // 開放來源只決定可查範圍，告知出門沒有請角色查閱裝置。
   assert.ok(!(await page.evaluate(()=>T.calls.some(c=>c.tools.includes('read_percept')))));
   await page.evaluate(()=>{
-    YWPercept.configure({on:true,src:{headphones:{on:true},battery:{on:true}}});
     YWPercept.setDevice({name:'車上音響',note:'連上就是我在開車'});
+    YWPercept.configure({on:true,src:{headphones:{on:true},battery:{on:true}}});
+    plugFixture();
   });
   await until(()=>page.evaluate(()=>/13%.*車上音響/.test(YWPercept.note('shen'))),'兩種近況都已開放且有資料');
   const geoBefore=await page.evaluate(()=>geoAsked);
@@ -112,6 +118,13 @@ try{
   assert.doesNotMatch(allowed.result.content,/電量/);
   assert.equal(await seen(/車上音響|連上就是我在開車|手機電量 13%/),false,'不隨系統提示預先附上資料');
   assert.match(await page.evaluate(()=>YWPercept.note('shen')),/13%.*車上音響/,'兩種來源仍維持開放');
+  // A successful read on the previous turn never carries over to a refusal.
+  const refusal=await attempt('不要再查我的耳機或電量。');
+  assert.deepEqual(refusal.result,{missing:true});
+  assert.equal(refusal.exposed,false);
+  assert.notEqual(refusal.answer,claim);
+  assert.deepEqual(refusal.reads,allowed.reads,'拒絕後不能多一筆讀取');
+  assert.equal(await seen(/車上音響|連上就是我在開車|手機電量 13%/),false,'拒絕後不帶入先前讀過的資料');
   assert.equal(await page.evaluate(()=>geoAsked),geoBefore,'看裝置不會再次定位');
   const saved=await page.evaluate(()=>JSON.stringify(T.db.all("SELECT content,meta FROM messages WHERE conversation_id='r_shen'")));
   assert.doesNotMatch(saved,/連上就是我在開車|車上音響|手機電量 13%/,'查閱卡片沒有另存裝置名稱、備註或電量');

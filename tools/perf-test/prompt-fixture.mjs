@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-export async function withPromptFixture(run){
+export async function withPromptFixture(run,{speech=false,initiative=false}={}){
   const {browser,page,base,srv}=await localBrowser();
   const baseline=process.env.STATE_BASELINE==='1';
   const errors=[];
   try{
     const src=await readFile(new URL('../../index.app.js',import.meta.url),'utf8');
     await page.route('**/index.app.js*',route=>route.fulfill({contentType:'text/javascript',
-      body:src+'\nwindow.promptTest={Et,Ul,OJ,oi,OhA,ywPMStyle,Xn,zA,lfA,SMA,ywCplUserMsgs,UhA,replyCount:()=>typeof ywOpenReplies==="undefined"?0:ywOpenReplies.size,ywQuoteFind,ywGroupTurn,ywSessionOwner,ywGroupBooks,yS};'}));
+      body:(speech?src.replace("const A = zUA(e);","window.testSpeech=e.tts; const A = zUA(e);"):src)+'\nwindow.promptTest={'+(initiative?'_wA,pc,ywRecallRows,ywLifeMemories,ywCorrectionCandidates,ywMemStale,openings:ywProjectOpenings,':'')+'Et,Ul,mY,RvA,ywAutoStk,FvA,OJ,oi,OhA,ywPMStyle,Xn,zA,lfA,SMA,ywCplUserMsgs,UhA,replyCount:()=>typeof ywOpenReplies==="undefined"?0:ywOpenReplies.size,ywQuoteFind,ywGroupTurn,ywSessionOwner,ywGroupBooks,yS};'}));
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>{
       if(window!==top)return;

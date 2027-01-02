@@ -10,7 +10,7 @@ try {
   assert.equal(source.split(start).length,2);
   await page.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',
     body:source.replace(start,'(window.rhythmLab=e)')+
-      '\nwindow.rhythmProbe={Tx,ywCatchups,ywCplTick,ywInitOf,En,ywScheduleRoster,checkVisits(){ywVisitBooted=true;ywVisitAutoAt=0;ywVisitTick(YWVecMemApp)}};'}));
+      '\nwindow.rhythmProbe={Tx,ywCatchups,ywCplTick,ywInitOf,En,ywScheduleRoster,checkVisits(){ywVisitBooted=ywFileEpoch;ywVisitAutoAt=0;ywVisitTick(YWVecMemApp)}};'}));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     if(window!==top)return;

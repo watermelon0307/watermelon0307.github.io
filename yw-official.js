@@ -69,10 +69,18 @@
 
   // 打到官方端點的請求：換上登入憑證
   // 一對一聊天的請求（body 裡有 warmth 標記）：補上「聊天長度」，以及這次要不要用虹幣（pay）
-  function tune(init, pay) {
+  // The official transport already supplies the charge key (turn + variant).
+  // Conversation id stays in RequestInit only. It never belongs to the model payload.
+  function receiptKey(meta, conv) {
+    if (meta.k !== 'chat' || typeof conv !== 'string' || !conv || conv.length > 160 ||
+        typeof meta.id !== 'string' || meta.id.length > 40 || !/^[\w-]+~(?:0|[1-9]\d*)$/.test(meta.id)) return null;
+    return {id:meta.id, conv:conv};
+  }
+  function tune(init, pay, local) {
     if (!init || typeof init.body !== 'string' || init.body.indexOf('"warmth"') < 0) return init;
     try {
       var j = JSON.parse(init.body); if (!j.warmth || typeof j.warmth !== 'object') return init;
+      if (local) local.key = receiptKey(j.warmth, init.ywLocalRoom);
       var L = window.YWLen; if (L && j.warmth.k === 'chat') { j.warmth.len = j.warmth.len || L.get();   // 夢境（/api/ai/design 帶 len）自己決定長度；一般聊天照聊天長度設定
       var m = pay || L.modeFor(); if (m) j.warmth.pay = m; else delete j.warmth.pay; }
       return Object.assign({}, init, { body: JSON.stringify(j) });
@@ -89,14 +97,17 @@
     emit('yw-official-settlement-pending', null);
     try { window.WarmthOS?.toast?.('費用待確認。請查看用量或交易紀錄。'); } catch {}
   }
-  function reportCoins(rc, coins, revision) {
+  function reportCoins(rc, coins, revision, key) {
     // The amount can be attributed to this request, but the balance
     // becomes ambiguous if a different receipt arrived in the meantime.
     if (revision !== walletRevision) coins = null;
     if ((!rc && coins == null) || !window.YWLen?.paid) return recheckWallet();
-    try { window.YWLen.paid(rc, coins); } catch { recheckWallet(); }
+    try {
+      if (!key) window.YWLen.paid(rc, coins);
+      else if (window.YWLen.paid(rc, coins, key) === false) recheckWallet();
+    } catch { recheckWallet(); }
   }
-  function watchSettlement(r, account, revision) {
+  function watchSettlement(r, account, revision, key) {
     var mode = r.headers.get('x-warmth-settle');
     if (mode === 'pending') { pendingSettlement(); return r; }
     var coins = r.headers.get('x-warmth-rc') != null;
@@ -106,7 +117,7 @@
       if (coins) {
         var cost = r.headers.get('x-warmth-rc'), left = r.headers.get('x-warmth-coins');
         if (!/^\d+$/.test(cost) || !Number.isSafeInteger(+cost)) pendingSettlement();
-        else reportCoins(+cost, /^\d+$/.test(left) && Number.isSafeInteger(+left) ? +left : null, revision);
+        else reportCoins(+cost, /^\d+$/.test(left) && Number.isSafeInteger(+left) ? +left : null, revision, key);
       }
       return r;
     }
@@ -133,11 +144,15 @@
             (coins ? +m[1] > +held : +m[1] + +m[2] !== +held)) return pendingSettlement();
         // 並行回覆可能逆序結束。舊串流不能把另一筆交易的預扣改成自己的實扣。
         if (usage !== state.usage) {
-          if (coins) recheckWallet();
+          if (coins) {
+            // Keep the local per-request record, never apply an older balance.
+            if (key) window.YWLen?.recordCharge?.(+m[1], key);
+            recheckWallet();
+          }
           return;
         }
         if (coins) {
-          reportCoins(+m[1], m[2] == null ? null : +m[2], revision);
+          reportCoins(+m[1], m[2] == null ? null : +m[2], revision, key);
         } else if (usage) {
           usage.cost = +m[1]; usage.src = m[3];
           if (usage.src === 'day') usage.used = Math.max(0, usage.used - +m[2]);
@@ -313,7 +328,7 @@
     return token().then(function (t) {
       var current = storedAuth();
       if (!sameSession(account, current) || (current.token && current.token !== t)) return sessionChanged();
-      var initial = tune(init), refreshed = false, sentRevision;
+      var local = {}, initial = tune(init, null, local), refreshed = false, sentRevision;
       async function send(ini) {
         checkVisit(ini?.signal || input?.signal);
         var latest = storedAuth();
@@ -380,13 +395,27 @@
         if (typeof initial?.body === 'string' && initial.body.includes('flow-paid')) {
           try { if (JSON.parse(initial.body)?.warmth?.k === 'flow-paid') return r; } catch {}
         }
-        if (r.status !== 402) return watchSettlement(r, account, sentRevision);
+        if (r.status !== 402) return watchSettlement(r, account, sentRevision, local.key);
         return r.clone().json().then(function (j) {
           var offer = j && j.warmth && j.warmth.pay;
           // 免費額度用完、但可以用虹幣：問使用者；同意就把同一句帶著 pay 重送一次，聊天不中斷
           if (offer && !again && window.YWLen && typeof init === 'object' && init && typeof init.body === 'string' && (j.error && (j.error.code === 'quota' || j.error.code === 'coins'))) {
+            var signal = init.signal || input?.signal;
+            checkVisit(signal);
+            if (!ownsPage() || !sameSession(account, storedAuth())) return sessionChanged();
+            var length;
+            try {
+              var intent = JSON.parse(initial.body)?.warmth;
+              if (!intent || intent.k !== 'chat') return r;
+              length = intent.len;
+            } catch { return r; }
             emit('yw-official-quota', j.warmth);
-            return window.YWLen.ask(offer).then(function (c) { return c ? send(tune(initial, 'once')).then(function (r2) { return handle(r2, true); }) : r; });
+            return window.YWLen.ask(offer, {signal:signal, len:length}).then(function (choice) {
+              checkVisit(signal);
+              if (!ownsPage() || !sameSession(account, storedAuth())) return sessionChanged();
+              if (!choice) return r;
+              return send(tune(initial, 'once')).then(function (r2) { return handle(r2, true); });
+            });
           }
           outOfQuota(j);
           return r;

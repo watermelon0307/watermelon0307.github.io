@@ -76,6 +76,28 @@ test('constant, sticky and cooling rules do not require chat history unless filt
   assert.equal(plan({character:'elsewhere'}).count,0);
 });
 
+test('sticky and recursive rules keep local source offsets without copying any text',async()=>{
+  const data={books:[{enabled:true,entries:[
+    entry('opening',{keys:'潮汐',scan:5,recursive:true,secondary:'木橋,燈塔',logic:'AND ALL',content:'島嶼'}),
+    entry('nested',{keys:'島嶼',scan:1,sticky:3}),
+    entry('regular',{keys:'燈塔',source:'使用者',scan:5,sticky:2}),
+    entry('scene',{constant:true,sticky:2}),
+    entry('early',{keys:'天文台',sticky:6})
+  ]}]};
+  const history=['skip','木橋','潮汐','燈塔','商店','出發'].map((text,i)=>({
+    id:'private_'+i,text,source:i===2?'AI':'使用者'
+  }));
+  const context={...ctx,trackSources:true};
+  const p=prepareTurn(data,context,{early:{left:4,refs:[['never sent','local']]}});
+  const r=await p.evaluate(history,42);
+  assert.deepEqual(r.next.nested,{left:2,via:[1,0,2]});
+  assert.deepEqual(r.next.regular,{left:1,via:[2]});
+  assert.deepEqual(r.next.scene,{left:1,via:[]});
+  assert.deepEqual(r.next.early,{left:3,via:['early']});
+  assert.ok(!/private_|never sent|潮汐/.test(JSON.stringify(r.next)));
+  assert.equal(r.active.some(a=>Object.hasOwn(a,'via')),false);
+});
+
 test('only allowed rule inputs reach the disposable worker',async t=>{
   const before=Object.getOwnPropertyDescriptor(globalThis,'Worker');
   t.after(()=>{if(before)Object.defineProperty(globalThis,'Worker',before);else delete globalThis.Worker});

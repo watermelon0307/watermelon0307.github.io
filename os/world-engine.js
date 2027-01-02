@@ -14,7 +14,7 @@ function conceptMatcher(vectors){
   return (keys,history,row,threshold)=>{
     if(!vectors?.embedLocal || !vectors?.cos || !vectors?.shares)return null
     const floor=Math.max(35,bound(threshold,100,65))/100
-    let best=0,word=''
+    let best=0,word='',matched
     for(const msg of history){
       if(!msg.text?.trim())continue
       if(!queries.has(msg))queries.set(msg,vectors.embedLocal(msg.text))
@@ -26,13 +26,14 @@ function conceptMatcher(vectors){
         if(Number.isFinite(score)&&score>best&&vectors.shares(msg.text,key)){
           best=Math.min(1,score)
           word=key
+          matched=msg
         }
       }
     }
     row.similarity=best
     row.threshold=floor
     if(best<floor || !word)return null
-    return {word,reason:'本機語義 · '+word+' · '+best.toFixed(3)}
+    return {word,matched,reason:'本機語義 · '+word+' · '+best.toFixed(3)}
   }
 }
 // Optional Latin word matching, including mixed full-width and CJK text.
@@ -122,7 +123,7 @@ export function prepareTurn(data,ctx,state={}){
     evaluate(messages,seed,signal){
       const {character,conversation,dream,debug}=ctx
       const history=scan?messages.slice(-scan).map(({source,text})=>({source,text})):[]
-      return evaluate(source,{character,conversation,debug,
+      return evaluate(source,{character,conversation,debug,...(ctx.trackSources?{trackSources:true}:{}),
         dream:dream&&{id:dream.id,kind:dream.kind},messages:history},before,seed,signal)
     }
   }
@@ -186,7 +187,14 @@ export function select(data,ctx,state={},random=Math.random){
       const any=k=>history.some(matcher(k,e.sensitive,e.whole===true))
       if(words(e.exclude).some(any)){deny('命中排除詞');continue}
       const sub=words(e.secondary)
-      if(sub.length&&!(e.logic==='AND ALL'?sub.every(any):e.logic==='NOT ANY'?!sub.some(any):e.logic==='NOT ALL'?!sub.every(any):sub.some(any))){
+      const supporting=ctx.trackSources&&sub.length?new Set():null
+      const positive=k=>{
+        if(!supporting)return any(k)
+        const m=history.find(matcher(k,e.sensitive,e.whole===true))
+        if(m)supporting.add(ctx.messages.indexOf(m))
+        return !!m
+      }
+      if(sub.length&&!(e.logic==='AND ALL'?sub.every(positive):e.logic==='NOT ANY'?!sub.some(any):e.logic==='NOT ALL'?!sub.every(any):sub.some(positive))){
         deny('次級條件不符');continue
       }
       let regex
@@ -197,10 +205,10 @@ export function select(data,ctx,state={},random=Math.random){
       function hit(messages){
         for(const m of messages){
           const k=regex?(regex.test(m.text)?e.keys:null):keys.find(k=>k.test(m))?.key
-          if(k)return m.source+' · '+k
+          if(k)return {matched:m,reason:m.source+' · '+k}
         }
       }
-      picks.push({b,e,row,prev,hit,history,keys,groups,sticky:prev.left>0})
+      picks.push({b,e,row,prev,hit,history,keys,groups,supporting,sticky:prev.left>0})
     }
   }
   picks.sort((a,b)=>(b.e.priority-a.e.priority)||(a.e.order-b.e.order))
@@ -214,7 +222,8 @@ export function select(data,ctx,state={},random=Math.random){
       // still have to pass all current permissions and scene conditions above.
       const incoming=links.get(b)
       if(level && !incoming)continue
-      let reason=level?hit(incoming):sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':hit(history)
+      const trigger=level?hit(incoming):sticky||e.constant||e.conditional?null:hit(history)
+      let reason=trigger?.reason||(level?null:sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':null)
       let related
       if(!reason && !level && e.semantic===true && !e.regex && !e.sensitive && !e.whole){
         related=semantic(item.keys,history,row,e.threshold)
@@ -240,12 +249,20 @@ export function select(data,ctx,state={},random=Math.random){
       seen.add(content)
       if(e.group)groups.add(e.group)
       Object.assign(row,{imported:!!e.imported,cost,reason,text,position:bound(e.position,2),depth:bound(e.depth,40),order:e.order})
+      const left=sticky?prev.left-1:Math.max(0,bound(e.sticky,100)-1)
+      // Only transient offsets and prior rule keys cross the worker boundary.
+      // A nested trigger inherits the source of the rule it matched.
+      let via
+      if(ctx.trackSources&&(left||e.recursive)){
+        const m=(trigger||related)?.matched
+        via=level?m.via:sticky?[String(e.id)]:m?[ctx.messages.indexOf(m)]:[]
+        if(!sticky&&item.supporting?.size)via=[...new Set([...via,...item.supporting])]
+      }
       if(e.recursive){
         if(!future.has(b))future.set(b,[])
-        future.get(b).push({source:(level?reason+' → ':'遞迴 · ')+e.title,text:content})
+        future.get(b).push({source:(level?reason+' → ':'遞迴 · ')+e.title,text:content,via})
       }
-      const left=sticky?prev.left-1:Math.max(0,bound(e.sticky,100)-1)
-      if(left)next[e.id]={left}
+      if(left)next[e.id]=via?{left,via}:{left}
       else if(e.cooldown)next[e.id]={cool:bound(e.cooldown,100)}
     }
     if(!future.size)break

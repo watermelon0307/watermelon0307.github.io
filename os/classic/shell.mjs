@@ -753,13 +753,21 @@ async function Ol(e, A) {
   }
 }
 
+// The desktop class can wake the external store before the hash router
+// commits its transition. Never remount the previous call in that gap
+// or attach a newly granted camera to a route already being replaced.
+function callRouteChanging(path) {
+  const hash=location.hash.slice(1).split(/[?#]/,1)[0];
+  const target=hash.startsWith("/") ? hash : "/"+hash;
+  return path!==target && (path.startsWith("/call/") || target.startsWith("/call/"));
+}
 function pTA() {
   const { id: e = "" } = Zo(), A = ia(), t = Ct(), i = Lt((IA) => IA.boot), [n, s] = M.useState(null), [a, r] = M.useState(A.state?.line ?? ""), [g, I] = M.useState(""), [C, B] = M.useState(false), [c, E] = M.useState(false), [d, f] = M.useState(false), [m, p] = M.useState(""), [y, S] = M.useState(0), [b, L] = M.useState(false), x = M.useRef(null), J = M.useRef(null), R = M.useRef(() => {
   }), Y = M.useRef(false), O = M.useRef(""), P = M.useRef(null), z = M.useRef(null), q = n ? i.characters.find((IA) => IA.id === n.characterId) : void 0;
   const [media, setMedia]=M.useState(()=>ywCallAssets.ready?'ready':'loading');
   const session = M.useRef(null);
   const current = (owner) => owner && session.current === owner && owner.id === e &&
-    !owner.ending && !owner.closed && window.YWIdn?.isCurrent?.() !== false;
+    !owner.ending && !owner.closed && !callRouteChanging(A.pathname) && window.YWIdn?.isCurrent?.() !== false;
   const releaseCamera = (owner) => {
     if (!owner || owner !== session.current) return;
     owner.camera = null;
@@ -2420,7 +2428,7 @@ const zHA = ywClassicServices("zHA");
 function useClassicLists(path) {
   // The OS class changes synchronously. A React route transition can
   // still contain the previous pathname until the next commit.
-  const parked=pG("class",()=>ywParkedInbox(path) || ywDesktopBoot());
+  const parked=pG("class",()=>callRouteChanging(path) || ywParkedInbox(path) || ywDesktopBoot());
   const deferred=Lt(state=>state.boot?.listsDeferred===true);
   const [failed,fail]=M.useState(false);
   M.useEffect(()=>{
