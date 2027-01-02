@@ -14,6 +14,10 @@
     "載入失敗":["加载失败","読込失敗","로딩 실패","Unable to load"],
     "連線恢復或回桌面時重試":["联网或返回桌面时重试","再接続時やホームに戻る時に再試行","재연결 또는 홈 복귀 시 다시 시도","Retries on reconnect or return to Home"],
     "便利貼暫時只保留在這個畫面，請檢查儲存空間":["便签仅保留在当前画面，请检查存储空间","メモはこの画面でのみ保持されます。空き容量をご確認ください","메모는 이 화면에서만 유지됩니다. 저장 공간을 확인하세요","This note is only available on this screen. Check storage space."],
+    "桌面已滿，已保留原來的排列":["桌面已满，已保留原来的排列","ホーム画面に空きがないため、元の配置を維持しました","홈 화면이 가득 차 기존 배치를 유지했어요","Home is full. Your layout is unchanged."],
+    "只有前五頁可以放小組件。":["只有前五页可以放小组件。","ウィジェットは最初の 5 ページにのみ配置できます。","위젯은 처음 다섯 페이지에만 배치할 수 있어요.","Widgets fit on the first five pages only."],
+    "這一頁放不下了":["这一页放不下了","このページには空きがありません","이 페이지에 공간이 없습니다","No room on this page"],
+    "Dock 已滿，App 已放回資料夾":["Dock 已满，应用已放回文件夹","Dock がいっぱいです。アプリをフォルダに戻しました","Dock이 가득 차 앱을 폴더에 다시 넣었어요","The Dock is full. The app is back in its folder."],
     "桌面分頁":["桌面分页","ホームのページ","홈 화면 페이지","Home pages"],
     "分頁載入失敗，請重試":["分页加载失败，请重试","ページを開けません。もう一度お試しください","페이지를 열지 못했어요. 다시 시도하세요","Couldn’t open pages. Try again."],
     "正在載入桌面工具…":["正在加载桌面工具…","デスクトップを読込中…","홈 도구 불러오는 중…","Loading Home tools…"],
@@ -542,7 +546,7 @@
             {label:'往前一格',disabled:at.i===0?'已在最前面':'',run:()=>move(-1)},
             {label:'往後一格',disabled:at.i===group.length-1?'已在最後面':'',run:()=>move(1)},
             {label:'移到上一頁',hidden:last<0,disabled:at.p===0?'已在第一頁':'',run:()=>inst.toPage(id,at.p-1)},
-            {label:'移到下一頁',hidden:last<0,disabled:at.p===last&&(last>=4||group.length<2)?'沒有下一頁':'',run:()=>inst.toPage(id,at.p+1)},
+            {label:'移到下一頁',hidden:last<0,disabled:at.p===last&&(last+1>=(D.MAX_PAGES??64)||group.length<2)?'沒有下一頁':'',run:()=>inst.toPage(id,at.p+1)},
             {label:'進入拖曳編輯',run:()=>inst.setState({edit:true})}
           ]},
           {label:'從桌面移除',confirm:'移除「'+app.n+'」？只拿掉圖示，功能與資料都會保留。',run:()=>{

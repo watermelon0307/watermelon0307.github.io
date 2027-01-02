@@ -743,7 +743,7 @@
     catch { return true; }
   }
   function desktopHint(kind, show) {
-    if (!['edit','folder','switcher'].includes(kind) || !active() || !hintsEnabled()) return;
+    if (!['edit','folder','pages','switcher'].includes(kind) || !active() || !hintsEnabled()) return;
     const key = 'warmth.local.desktopHint.v1.' + kind;
     if (offered.has(key)) return;
     try { if (localStorage.getItem(key)) return; } catch {}

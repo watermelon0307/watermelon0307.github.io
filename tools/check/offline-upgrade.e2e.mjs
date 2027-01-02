@@ -975,7 +975,9 @@ async function checkChat(expected) {
       }),['/os/art/bluu-192.webp',192,192]);
       assert.deepEqual(absent,[]);
       await home.waitForFunction(()=>window.WOS?.instance()?.csHomeBoards()[0]?.id==='clock_board');
-      assert.equal(await home.evaluate(()=>navigator.onLine),false);
+      // The stopped-origin fixture leaves WebKit's network interface online.
+      if (disconnect) assert.equal(srv.listening,false);
+      assert.equal(await home.evaluate(()=>navigator.onLine),disconnect);
       const n=await home.evaluate(()=>WOS.instance().state.L.pages.length+1);
       await home.getByRole('button',{name:'第 '+n+' 頁',exact:true}).click();
       await home.waitForFunction(()=>WOS.instance().csHomeBoard()?.id==='clock_board');
@@ -984,7 +986,9 @@ async function checkChat(expected) {
       pass('新版啟用後立刻離線，舊版套用的畫板仍可從桌面開啟、顯示數字時鐘和返回');
     }
     if (widgets && expected===build) {
-      report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build));
+      // WebKit's origin is stopped completely while its network stack stays online.
+      if (disconnect) assert.equal(srv.listening,false);
+      report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build),disconnect);
       pass('小組件換版後離線保存排列，關閉私人預覽後再重開，資料保留且預覽未恢復');
     }
     if (artworks && expected===build) {

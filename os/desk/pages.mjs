@@ -1,16 +1,13 @@
-// Loaded only by a pinch or the edit bar. Includes offline layout files.
+// Loaded only by a pinch or the page dots in edit mode. Includes offline layout files.
 const labels={
   page:["第 {n} 頁","第 {n} 页","{n} ページ","{n}페이지","Page {n}"],
   stats:["{a} 個圖示 · {w} 個小組件","{a} 个图标 · {w} 个小组件","アイコン {a} 個・ウィジェット {w} 個","아이콘 {a}개 · 위젯 {w}개","Icons {a} · Widgets {w}"],
-  guide:["點選分頁，或拖動把手調整順序。","点选分页，或拖动把手调整顺序。","ページを選択するか、ハンドルをドラッグして並べ替えます。","페이지를 선택하거나 손잡이를 끌어 순서를 바꾸세요.","Choose a page or drag its handle to reorder."],
-  single:["目前只有一頁。編輯時將圖示拖到右邊緣，就能新增分頁。","目前只有一页。编辑时将图标拖到右边缘，就能新增分页。","編集時にアイコンを右端にドラッグすると、ページを追加できます。","편집할 때 아이콘을 오른쪽 가장자리로 끌어 페이지를 추가하세요.","One page so far. Drag an icon to the right edge in edit mode to add another."],
   earlier:["將第 {n} 頁往前移","将第 {n} 页往前移","{n} ページを前に移動","{n}페이지를 앞으로 이동","Move page {n} earlier"],
   later:["將第 {n} 頁往後移","将第 {n} 页往后移","{n} ページを後ろに移動","{n}페이지를 뒤로 이동","Move page {n} later"],
   drag:["拖曳第 {n} 頁","拖动第 {n} 页","{n} ページをドラッグ","{n}페이지 끌기","Drag page {n}"],
   moved:["已移到第 {n} 頁","已移到第 {n} 页","{n} ページに移動しました","{n}페이지로 이동했어요","Moved to page {n}"],
   shuffle:["已依頁面空間將部分圖示順延。請確認預覽再套用。","已按页面空间将部分图标顺延。请确认预览再应用。","一部のアイコンは次のページに移動します。プレビューを確認してください。","일부 아이콘은 다음 페이지로 넘어갑니다. 미리보기를 확인하세요.","Some icons will flow onto the next page. Review the preview before applying."],
   fit:["首頁最多放兩排小組件，請先縮小或移動小組件。","首页最多放两排小组件，请先缩小或移动小组件。","先頭ページのウィジェットは 2 行までです。先に移動するか小さくしてください。","첫 페이지에는 위젯이 두 줄까지 들어가요. 먼저 줄이거나 옮겨 주세요.","The first page fits two widget rows. Move or resize a widget first."],
-  beyond:["只有前五頁可以放小組件。","只有前五页可以放小组件。","ウィジェットは最初の 5 ページにのみ配置できます。","위젯은 처음 다섯 페이지에만 배치할 수 있어요.","Widgets fit on the first five pages only."],
   revert:["重設順序","重置顺序","元に戻す","순서 되돌리기","Reset order"],
   go:["前往第 {n} 頁","前往第 {n} 页","{n} ページへ","{n}페이지로 이동","Go to page {n}"],
   apply:["套用排列","应用排列","並び順を保存","배치 저장","Apply order"],
@@ -57,7 +54,7 @@ export function previewFile(home,original,source) {
       !record(layout.L) || !record(layout.F) || !record(widgets) || widgets.v!==1 ||
       !array(widgets.list)) return bad
   const {pages,dock}=layout.L
-  if (!Array.isArray(pages) || pages.length<1 || pages.length>64 || !pages.every(array) ||
+  if (!Array.isArray(pages) || pages.length<1 || pages.length>(window.WarmthDesk.MAX_PAGES??64) || !pages.every(array) ||
       !Array.isArray(dock) || dock.length>4 || Object.keys(layout.F).length>512) return bad
   const available=new Set(window.WarmthDesk.ids(original)), pending=new Set(available)
   const folders=new Set(), F={}
@@ -121,6 +118,7 @@ export function movePage(home, current, from, to) {
   const packed=home.norm({pages,dock:L.dock},widgets)
   const spill=pages.some((p,i)=>p.length!==packed.pages[i].length)
   const result=home.trimW(packed,widgets)
+  if (result.L.pages.length>(home.pageLimit?.(L)??64)) return {error:'full'}
   return {...result,F:current.F,selected:Math.min(to-emptyBefore,result.L.pages.length-1),spill}
 }
 
@@ -424,7 +422,12 @@ export function open(home,W,tab,ui) {
     if (!valid()) return
     const next=movePage(home,draft,from,to)
     if (!next) return
-    if (next.error) { hint.textContent=say(next.error);return }
+    if (next.error) {
+      if (next.error==='beyond') hint.textContent=home.homeText('只有前五頁可以放小組件。')
+      else if (next.error==='full') hint.textContent=home.deskFullText()
+      else hint.textContent=say(next.error)
+      return
+    }
     draft=next
     selected=next.selected
     reflow||=next.spill
@@ -434,7 +437,7 @@ export function open(home,W,tab,ui) {
   }
   function draw(focus) {
     const count=draft.L.pages.length
-    hint.textContent=say(count>1?'guide':'single')
+    hint.textContent=''
     const cards=draft.L.pages.map((ids,p)=>{
       const card=el('div','dk-pg'), n=p+1
       card.dataset.p=p
@@ -480,6 +483,20 @@ export function open(home,W,tab,ui) {
   try {
     reset()
     home.setState({libOn:true})
+    // A delayed lesson must not shift thumbnails under the first gesture
+    // or overwrite the result of a reorder, import or dismissal.
+    let touched=false
+    const started=()=>{touched=true}
+    wrap.addEventListener('pointerdown',started,{capture:true,once:true})
+    wrap.addEventListener('keydown',started,{capture:true,once:true})
+    let guide
+    try { guide=window.parent.YWTutorial } catch {}
+    guide?.desktopHint?.('pages',line=>{
+      if (!live || touched || !wrap.isConnected || wrap.hidden || !options.hidden || document.hidden ||
+          hint.textContent || W.isCurrentProfile?.()===false) return false
+      hint.textContent=line
+      return true
+    })
     events.forEach(type=>document.addEventListener(type,hide))
     window.addEventListener('pagehide',hide)
     window.addEventListener('blur',cancelDrag)

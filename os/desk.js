@@ -323,6 +323,7 @@
   }
 
   window.WarmthDesk = {
+    MAX_PAGES: 64,
     folderTitle: folderTitle, folderUnits: folderUnits,
     KEY: KEY, VER: VER, CORE: CORE, WAS: WAS, PACKS: PACKS, SC: SC, RETIRED: RETIRED, unlocked: unlocked, visibleWidgets: visibleWidgets, gated: gated, got: got, off: off, tidy: tidy,
     app: app, shortcuts: function(){ var snap={labels:get(LABELS),lang:languageIndex()};return id=>app(id,snap); }, item: item, createLookup: createLookup, title:title, languageIndex:languageIndex, locale:locale, groups: groups, has: has, ids: ids, change: change, stored: stored, isShortcut: function (id) { return !!SC[id]; }

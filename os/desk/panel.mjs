@@ -112,6 +112,11 @@ export function open(inst, W, tab, ui) {
     if (live?.wrap !== wrap || go.disabled) return
     go.disabled = true
     const [add, del] = pick.diff(), was = inst.deskApply(add, del)
+    if (was===false) {
+      note.textContent=inst.deskFullText()
+      go.disabled=false
+      return
+    }
     close()
     if (inst._deskProblem) return W.toast(inst.deskMessage())
     snack(T('done'), T('undo'), () => undo(was))

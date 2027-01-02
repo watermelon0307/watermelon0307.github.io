@@ -47,11 +47,11 @@ export async function prepare(page,old){
   await home(page);
   return original;
 }
-export async function verify(page,build,original,restart){
+export async function verify(page,build,original,restart,serverDown=false){
   assert.deepEqual(await flush(page),original);
+  assert.equal(await page.evaluate(()=>navigator.onLine),serverDown);
   const hashes=await page.evaluate(async({files,build,title})=>{
     const result={},cache=await caches.open('yw-shell-'+build);
-    if(navigator.onLine)throw Error('Should be offline');
     for(const path of files){
       const file=await cache.match('/'+path);
       if(!file?.ok)throw Error('Missing '+path);
@@ -66,6 +66,20 @@ export async function verify(page,build,original,restart){
     const bytes=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hashes[path],createHash('sha256').update(bytes).digest('hex'),path);
   }
+  // Before visiting Widgets, open the newly updated page controls cold.
+  // This exercises both the embedded folder handler and the lazy page module.
+  await home(page);
+  const launcher=page.frames().find(f=>f.url().includes('/os/Home.dc.html'));
+  await launcher.waitForFunction(()=>window.WOS?.instance()?.pressFolder && document.querySelector('#hmroot'));
+  const geometry=()=>launcher.evaluate(()=>WOS.instance().deskImage(WOS.instance().state));
+  const before=await geometry();
+  await launcher.evaluate(()=>WOS.instance().setState({edit:true}));
+  await launcher.locator('#hm-pages').click();
+  await launcher.locator('.dk-pages .dk-pg').first().waitFor();
+  await page.keyboard.press('Escape');
+  await launcher.locator('.dk-pages').waitFor({state:'detached'});
+  await launcher.locator('.hm-edit .ebd').click();
+  assert.equal(await geometry(),before);
   const frame=await board(page);await frame.getByText(title,{exact:true}).waitFor();
   await frame.locator('#lock').click();
   await frame.locator('[data-do=deny][data-kind=tasks]').click();await quiet(frame);

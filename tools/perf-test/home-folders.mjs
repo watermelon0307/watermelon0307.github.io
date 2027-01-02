@@ -60,6 +60,14 @@ export async function verifyFolders(ctx) {
   await click('資料夾下一頁');assert.deepEqual(await rows(),apps.slice(9));
   assert.equal(await within().getByRole('button',{name:'資料夾下一頁'}).isDisabled(),true);
   await click('資料夾上一頁');assert.deepEqual(await rows(),apps.slice(0,9));
+  // Keep focus on a real icon when the next row is shorter.
+  const focused=()=>home().evaluate(()=>document.activeElement?.closest('[data-fd-id]')?.dataset.fdId);
+  await within().locator('[data-fd-id] .app').last().press('PageDown');
+  await wait(()=>WOS.instance().state.foP===1);
+  assert.equal(await focused(),apps.at(-1));
+  await within().locator('[data-fd-id] .app').last().press('PageUp');
+  await wait(()=>WOS.instance().state.foP===0);
+  assert.equal(await focused(),apps[2]);
   const r=await box('#fdwell');
   const p=(x,y)=>({x:r.x+r.width*x,y:r.y+r.height*y});
   await input('Start',p(.71,.44));await move(p(.71,.44),p(.15,.44),6);await input('End',p(.15,.44));

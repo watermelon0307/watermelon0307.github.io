@@ -292,6 +292,12 @@ async function inline(input,tag,path,label){
 }
 const withIdentity=await inline(document,identityTag,'yw-idn.js','account isolation');
 const withSettings=await inline(withIdentity,'<script data-source="os/preferences.js">','os/preferences.js','preferences');
+// The full first press must work even if the connection disappears just
+// after Home becomes interactive. Keep the old import URL for cached tabs.
+const homeFile=new URL('os/Home.dc.html',root);
+const homePage=await readFile(homeFile,'utf8');
+const homeWithDrag=await inline(homePage,'<script type="module" data-source="desk/folders.mjs">','os/desk/folders.mjs','folder gestures');
+if (homePage!==homeWithDrag) await writeFile(homeFile,homeWithDrag);
 const rows=[], startupDigests=new Map();
 let size=0;
 for(const path of startup){

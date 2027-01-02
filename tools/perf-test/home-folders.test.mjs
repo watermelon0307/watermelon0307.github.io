@@ -12,7 +12,7 @@ const simulate=(s,assert)=>{
  const doc=Object.assign(new EventTarget(),{getElementById:()=>null,querySelectorAll:()=>[]});
  let opened=0;
  doc.addEventListener('wos:folder',()=>opened++);
- const Home=new Function("document",'return class Launcher{'+actions+'}')(doc);
+ const Home=new Function('document','window','return class Launcher{'+actions+'}')(doc,{});
  let saves=0,cases=0;
  for(const dock of [false,true])for(const count of [2,3,8,9,10,17,18,19,35,63,72,81])for(const action of ['detach','dissolve','empty']) {
    const apps=Array.from({length:count},(_,i)=>'item'+i), others=Array.from({length:18},(_,i)=>'app'+i);
@@ -78,6 +78,49 @@ const simulate=(s,assert)=>{
      assert(!h.state.fo&&!h.state.F.fd1,'auto dissolve');
    }
    same();cases++;
+ }
+ // A full last page used to create page 65 on release, even when an
+ // earlier page still had room. That layout could not be imported again.
+ for (const action of ['move','detach','full','dock','keyboard','dissolve']) {
+   const h=new Home();
+   let writes=0,notice='';
+   Object.assign(h,{
+     lastPos:{},A:{one:{n:'One'},two:{n:'Two'}},csLiveUp(){},
+     wRows:()=>0,wTop:()=>0,trimW:(L,wl)=>({L,wl}),
+     setState(patch,cb){Object.assign(this.state,patch);cb?.()},
+     flash(text){notice=text;},saveLay(){writes++;saves++;return true;}
+   });
+   const room=action==='move'||action==='detach';
+   const pages=Array.from({length:64},(_,p)=>Array.from({length:room && p<63 ? 2 : h.cap(p)},(_,i)=>'item'+p+'_'+i));
+   const L={pages,dock:action==='dock'?['docked']:[]};
+   const folder=action!=='move' && action!=='dock';
+   const F=folder?{fd1:{n:'工作',apps:['one','two']}}:{};
+   if (folder) pages[63][1]='fd1';
+   const base={page:63,L,F,fo:folder?'fd1':null,foP:0,wl:[],edit:false,fseq:1,lib:[]};
+   const flat=({L,F})=>[...L.pages.flat(),...L.dock].flatMap(id=>F[id]?.apps||[id]).sort();
+   const original=flat(base), id=folder?'one':L.dock[0]||pages[0][1];
+   h.state={...base};
+   if (action==='keyboard') h.moveOut(id);
+   else if (action==='dissolve') h.dissolveFolder('fd1');
+   else {
+     const drop={z:'grid',p:63,i:3};
+     h.setState({...(folder?h.fdDetach(id):{}),edit:true,fo:null,dr:{id,tg:drop}});
+     h.g={mode:'drag',origin:h.where(L,id),pid:37,base,drop,id};
+     h.hpu({type:'pointerup',pointerId:37});
+   }
+   assert.equal(h.state.L.pages.length,64,action);
+   assert.deepEqual(flat(h.state),original,action);
+   assert.equal(writes,room?1:0,action);
+   if (room) {
+     assert.equal(h.state.L.pages[63][3],id);
+     assert.equal(h.state.L.pages[62].at(-1),pages[63].at(-1));
+   } else {
+     assert.equal(h.state.L,L);
+     assert.equal(h.state.F,F);
+     assert.equal(h.state.fo,base.fo);
+     assert.ok(notice);
+   }
+   cases++;
  }
  return {cases,saves};
 };

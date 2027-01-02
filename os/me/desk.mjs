@@ -53,6 +53,7 @@ export function mount(host, ctx) {
     const I = home(ctx);
     if (!I) return;
     const [add, del] = pick.diff(), was = I.deskApply(add, del);
+    if (was===false) { note.textContent=I.deskFullText(); return; }
     sync();
     if (I._deskProblem) return W.toast(I.deskMessage());
     ctx.snack(D('done'), D('undo'), () => undo(ctx, I, was));

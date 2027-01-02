@@ -112,6 +112,20 @@ try{
   run();
   assert.equal(await read(),source);
   {
+    // The launcher must work even before a lazy import can finish.
+    const path=join(temp,'os/Home.dc.html'), original=await readFile(path,'utf8');
+    const tag='<script type="module" data-source="desk/folders.mjs">';
+    const stale=original.replace(tag,tag+'\n/* stale */');
+    assert.notEqual(stale,original);
+    await writeFile(path,stale);
+    run([],/refresh folder gestures/);
+    assert.equal(await readFile(path,'utf8'),stale);
+    run(['--write']);
+    assert.equal(await readFile(path,'utf8'),original);
+    assert.equal(await read(),source);
+    console.log('✓ first folder press shares the offline module and stale copies fail the release check');
+  }
+  {
     // The low-cost motion shim is served from the warm set. Its digest
     // must still move with the launch document after a same-size edit.
     const name='os/motion-engine.js', path=join(temp,name);

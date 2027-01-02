@@ -39,7 +39,24 @@ try {
     const i=WOS.instance();
     const turn=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if (scale) document.documentElement.style.setProperty('--wk-text-scale',scale);
-    window.testDesk={i,turn};
+    const desk=window.testDesk={i,turn,dockFrames:0,dockErrors:[]};
+    // Catch a delayed second slide on the first frame, before the editor settles.
+    const center=el=>{
+      const r=el.getBoundingClientRect()
+      return r.left+r.width/2
+    }
+    window.addEventListener('resize',()=>requestAnimationFrame(()=>{
+      const tray=document.querySelector('[data-guide-dock]')
+      const items=Array.from(document.querySelectorAll('#hmdock [data-app]'))
+      desk.dockFrames++
+      if (!tray || items.length!==4){
+        desk.dockErrors.push({width:innerWidth,items:items.length,tray:!!tray})
+        return
+      }
+      const offset=items.reduce((n,t)=>n+center(t),0)/items.length-center(tray)
+      const drift=center(tray)-center(document.querySelector('#hmroot'))
+      if (Math.abs(offset)>1.5 || Math.abs(drift)>1) desk.dockErrors.push({width:innerWidth,offset,drift})
+    }))
   },process.env.BAR_SCALE)
   const btn=home.locator('#hm-pages')
   const sizes=[[390,844],[320,568],[568,320],[812,375],[1024,768],[375,667],[360,640]]
@@ -72,11 +89,19 @@ try {
     if (process.env.BAR_SHOT && [568,320,1024].includes(w)) await page.screenshot({
       path:process.env.BAR_SHOT+'-'+locale+(kit?'wk':'cr')+w+'.png',scale:'css'})
     const [vw,vh]=shape.size
-    if (shape.boxes.length!==4 || shape.boxes.some(([x,y,width,height,mid,hit,extra])=>width<44||height<44||
+    if (shape.boxes.length!==3 || shape.boxes.some(([x,y,width,height,mid,hit,extra])=>width<44||height<44||
          x<0||y<0||x+width>vw+.2||y+height>vh+.2||!mid||!hit||extra>0)){
       issues.push(shape)
       continue
     }
+    assert.equal(await home.locator('.hm-edit #hm-pages, .addt, .pgd').count(),0)
+    assert.equal(await btn.locator('[data-current]').count(),1)
+    assert.ok(await btn.evaluate(b=>{
+      const r=b.getBoundingClientRect()
+      const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+      return r.height>=44 && r.width>=44 && b.contains(hit) && b.closest('[data-nog]')
+        && b.getAttribute('aria-label')===testDesk.i.homeText('桌面分頁')
+    }),'page dots stay usable after rotation '+w+'×'+h)
     if (w===568 || w===320 || w===1024){
       await btn.tap({timeout:3900})
       const panel=home.locator('.dk-pages')
@@ -88,10 +113,22 @@ try {
       assert.ok(await btn.isVisible())
     }
   }
+  // Draw one focus ring on the capsule. Its larger touch target extends
+  // into the gap next to the Dock and must not get a second outline.
+  await btn.focus()
+  await page.keyboard.press('ArrowDown')
+  assert.ok(await btn.evaluate(b=>b.matches(':focus-visible') &&
+    getComputedStyle(b).outlineStyle==='none' &&
+    parseFloat(getComputedStyle(b.firstElementChild).outlineWidth)>=2))
   await home.locator('.hm-edit .ebd').tap()
   await home.waitForFunction(()=>!testDesk.i.state.edit)
-  assert.equal(await home.locator('.hm-edit[popover]').count(),0)
+  assert.equal(await home.locator('.hm-edit[popover], #hm-pages').count(),0)
+  await home.locator('.pgd[aria-current]').nth(1).tap()
+  await home.waitForFunction(()=>testDesk.i.state.page===1)
+  assert.equal(await home.locator('.dk-pages').count(),0)
   assert.equal(await home.evaluate(()=>testDesk.i.deskImage(testDesk.i.state)),start)
+  assert.ok(await home.evaluate(()=>testDesk.dockFrames)>=sizes.length-1)
+  assert.deepEqual(await home.evaluate(()=>testDesk.dockErrors),[],'Dock icons and tray stay aligned from the first frame of rotation')
   assert.deepEqual(issues,[])
   assert.deepEqual(errors,[])
   console.log('✓ Editor survives repeated rotation and tablet splits. Controls reach 44 CSS pixels without a layout write.')

@@ -1,5 +1,7 @@
-// Activated only when a folder is opened. Scope touch handling to its grid,
-// and hand detached icons back to the existing launcher drag implementation.
+// Inline on Home so even the first pointerdown can start a drag. Older
+// cached launchers still import this URL and use the same named export.
+if (globalThis.WarmthDesk) globalThis.WarmthDesk.pressFolder=press;
+
 export function press(home,event) {
   const {fo,foP}=home.state;
   const target=event.target.closest('[data-fd-id] .app')?.closest('[data-fd-id]');
@@ -21,7 +23,8 @@ export function press(home,event) {
   const modes=['folder','arrange','swipeFolder','vertical'];
   const g=home.g={mode:'folder',pid:pointer,x0,y0,scale,wide:width>=780,sx,sy,lx:sx,ly:sy,id,lt:Date.now(),vx:0};
   const track=document;
-  let bounds,slot,marker,ghost,picked,lastClick,edge=0,edgeTimer,raf=null;
+  let bounds,slot,marker,ghost,picked,cells,page,lastClick,edge=0,edgeTimer,raf=null;
+  const from=f.apps.indexOf(id);
   const cleanHover=()=>{
     if(marker) marker.removeAttribute('data-fd-to');
     if(picked) picked.removeAttribute('data-fd-pick');
@@ -105,17 +108,18 @@ export function press(home,event) {
     const row=Math.max(0,Math.min(2,Math.floor((y-top-11)/104)));
     const start=home.state.foP*9;
     slot=f.apps.length===2 ? Number(x>(left+right)/2) : Math.min(f.apps.length-1,start+row*3+col);
-    const cells=panel.querySelectorAll('[data-fd-id]'),next=cells[slot-start];
-    const active=Array.from(cells).find(el=>el.dataset.fdId===id);
-    if(picked!==active) {
+    if(page!==home.state.foP || !cells?.[0]?.isConnected) {
+      page=home.state.foP;
+      cells=panel.querySelectorAll('[data-fd-id]');
       picked?.removeAttribute('data-fd-pick');
-      picked=active;
+      picked=cells[from-start];
       picked?.setAttribute('data-fd-pick','');
     }
+    const next=cells[slot-start];
     if(marker!==next) {
       marker?.removeAttribute('data-fd-to');
       marker=next;
-      if(marker!==picked) marker?.setAttribute('data-fd-to',slot<f.apps.indexOf(id)?'before':'after');
+      if(marker!==picked) marker?.setAttribute('data-fd-to',slot<from?'before':'after');
     }
     hoverEdge(x<left+20?-1:x>right-20?1:0);
   }
@@ -126,13 +130,14 @@ export function press(home,event) {
     if(home.g!==g || g.mode!=='folder' || !target?.isConnected)return;
     const tile=target.querySelector('.tile');
     if(!tile || home.state.F[fo]!==f || home.state.fo!==fo)return home.cancelHomePointer();
-    const r=panel.getBoundingClientRect();
-    bounds={left:(r.left-box.left)/scale,top:(r.top-box.top)/scale,
-      right:(r.right-box.left)/scale,bottom:(r.bottom-box.top)/scale};
+    // Work in the same local coordinates as the ghost. A deliberately
+    // slow opening animation can still be scaling the glass at 400 ms.
+    const left=panel.offsetLeft, top=panel.offsetTop;
+    bounds={left,top,right:left+panel.offsetWidth,bottom:top+panel.offsetHeight};
     g.mode='arrange';
     g.base={foP};
     capture();
-    slot=f.apps.indexOf(id);
+    slot=from;
     ghost=document.createElement('div');
     ghost.className='app fd-ghost';
     ghost.setAttribute('aria-hidden','true');
@@ -187,7 +192,8 @@ export function press(home,event) {
     if(home.state.F[fo]!==f || home.state.fo!==fo)return;
     if(active==='arrange') home.fdOrder(id,slot);
     if(active==='swipeFolder'){
-      const dx=g.lx-sx, vx=window.WarmthMotion?.gestures()!==false && Date.now()-g.lt<100?g.vx:0;
+      const dx=(e.clientX-x0)/scale;
+      const vx=window.WarmthMotion?.gestures()!==false && Date.now()-g.lt<100 && Math.abs(dx-(g.lx-sx))<8?g.vx:0;
       if(Math.abs(dx)>58 || Math.abs(vx)>.45)home.fdPageTo(foP-Math.sign(Math.abs(vx)>.45?vx:dx));
     }
   }
@@ -218,5 +224,5 @@ export function press(home,event) {
     try{if(root.hasPointerCapture(pointer)) root.releasePointerCapture(pointer);}catch{}
     g.untie=null;
   };
-  if(target && f.apps.includes(id))home.lpT=setTimeout(arrange,400);
+  if(target && from>=0)home.lpT=setTimeout(arrange,400);
 }

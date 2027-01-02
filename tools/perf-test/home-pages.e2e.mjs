@@ -127,6 +127,9 @@ try {
   const apply=()=>home.locator('.dk-pages .dk-foot .wk-btn')
   const reset=()=>home.locator('.dk-pages .dk-foot .wk-btn-ghost')
   const status=()=>home.locator('.dk-pages .dk-page-hint')
+  await home.waitForFunction(()=>document.querySelector('.dk-page-hint')?.textContent)
+  assert.match(await status().innerText(),/右緣/)
+  assert.equal(await home.evaluate(()=>localStorage.getItem('warmth.local.desktopHint.v1.pages')),'1')
   const moveFirst=()=>cards().first().locator('.dk-pg-bar button').last().click()
   const close=async()=>{await page.keyboard.press('Escape');await settle()}
   assert.ok(await reset().isHidden())
@@ -167,7 +170,10 @@ try {
   assert.deepEqual(await shape(),before)
   console.log('✓ Pinch and gesture cancellation, lazy load, private geometry, pointer reorder, keyboard reset and dismissal',mode)
   await panel()
+  assert.equal(await status().textContent(),'')
+  assert.ok(await status().isHidden())
   await moveFirst()
+  assert.match(await status().innerText(),/第 2 頁/)
   await apply().click()
   await settle()
   const swapped=await shape()
@@ -401,6 +407,28 @@ try {
   assert.equal(batch.pairs,29)
   assert.equal(batch.spill,true)
   assert.deepEqual(batch.ids,[...Array.from({length:23},(_,n)=>n+3),1,2])
+  const boundary=await home.evaluate(async()=>{
+    const {layoutFile,previewFile}=await import('./desk/pages.mjs')
+    const h=Object.create(testDesk.i)
+    h.A={...h.A}
+    const max=WarmthDesk.MAX_PAGES, last=max-1
+    const pages=Array.from({length:max},(_,p)=>Array.from({length:p===last?h.cap(p,[]):2},(_,j)=>{
+      const id='my_test_'+p+'_'+j
+      h.A[id]={...h.A.forum,n:id}
+      return id
+    }))
+    const moved=pages[0].pop(), displaced=pages[last].at(-1)
+    pages[last].splice(3,0,moved)
+    const original={L:h.norm({pages,dock:[]},[]),F:{},wl:[]}
+    const file=layoutFile(h,original)
+    const recovered=previewFile(h,original,JSON.parse(JSON.stringify(file)))
+    const match=JSON.stringify(recovered.L)===JSON.stringify(original.L)
+    file.layout.L.pages=[...file.layout.L.pages,[]]
+    return {match,pages:original.L.pages.length,excess:previewFile(h,original,file).error,
+      backfilled:original.L.pages[last-1].at(-1)===displaced && original.L.pages[last][3]===moved}
+  })
+  assert.deepEqual(boundary,{match:true,pages:64,excess:'invalid',backfilled:true})
+  console.log('✓ A full last page reuses a free slot and the 64-page file imports unchanged')
   assert.deepEqual(errors,[])
   console.log('✓ Home capacity, widget rules, all 29 allowed slot moves, no missing or duplicate icons')
 }finally{await browser.close();srv.close()}

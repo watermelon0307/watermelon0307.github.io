@@ -11,6 +11,237 @@
 <script defer src="icons.js"></script><script defer src="desk.js"></script><!-- 桌面目錄：可以放上桌面的 App 與捷徑、預設排列 -->
 <script defer src="adapters.js"></script><script defer src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script defer src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
+<!-- Generated from desk/folders.mjs by tools/check/offline-carry.mjs. -->
+<script type="module" data-source="desk/folders.mjs">
+// Inline on Home so even the first pointerdown can start a drag. Older
+// cached launchers still import this URL and use the same named export.
+if (globalThis.WarmthDesk) globalThis.WarmthDesk.pressFolder=press;
+
+export function press(home,event) {
+  const {fo,foP}=home.state;
+  const target=event.target.closest('[data-fd-id] .app')?.closest('[data-fd-id]');
+  const panel=document.getElementById('fdwell'), root=document.getElementById('hmfolder');
+  if(!panel?.contains(event.target) || event.target.closest('.fd-pager') ||
+     !root || event.button>0 || !event.isPrimary || home.g) return;
+  // Blur commits a pending title before snapshotting a drag. Waiting for
+  // the browser's default focus change would invalidate the folder identity.
+  if(document.activeElement?.id==='fdname')document.activeElement.blur();
+  const f=home.state.F[fo];
+  if(!f)return;
+  const pointer=event.pointerId;
+  const box=root.getBoundingClientRect();
+  // A wide launcher can show two 390px pages. Its CSS width is not its zoom.
+  const width=root.offsetWidth||390, scale=box.width/width||1;
+  const x0=event.clientX, y0=event.clientY;
+  const sx=(x0-box.left)/scale, sy=(y0-box.top)/scale;
+  const id=target?.dataset.fdId;
+  const modes=['folder','arrange','swipeFolder','vertical'];
+  const g=home.g={mode:'folder',pid:pointer,x0,y0,scale,wide:width>=780,sx,sy,lx:sx,ly:sy,id,lt:Date.now(),vx:0};
+  const track=document;
+  let bounds,slot,marker,ghost,picked,cells,page,lastClick,edge=0,edgeTimer,raf=null;
+  const from=f.apps.indexOf(id);
+  const cleanHover=()=>{
+    if(marker) marker.removeAttribute('data-fd-to');
+    if(picked) picked.removeAttribute('data-fd-pick');
+    picked=marker=null;
+    clearTimeout(edgeTimer);
+    edge=0;
+  };
+  function capture() {
+    try{root.setPointerCapture(pointer);}catch{}
+  }
+  // Suppress only the click derived from this completed gesture. A new
+  // primary press or a keyboard click should be actionable immediately.
+  function suppress() {
+    if(lastClick) return;
+    const stop=e=>{
+      if(!e.detail || e.button!==0 || e.pointerId>0&&e.pointerId!==pointer)return;
+      if(!root.contains(e.target) && !document.getElementById('hmroot')?.contains(e.target))return;
+      e.preventDefault(); e.stopImmediatePropagation(); clear();
+    };
+    const clear=()=>{
+      clearTimeout(lastClick);
+      document.removeEventListener('click',stop,true);
+      document.removeEventListener('pointerdown',clear,true);
+    };
+    document.addEventListener('click',stop,true);
+    document.addEventListener('pointerdown',clear,true);
+    lastClick=setTimeout(clear,660);
+  }
+  function detach() {
+    const {page,L,F,wl,edit,fo,foN,foStyle,foLook}=home.state;
+    const cut=home.fdDetach(id);
+    if(!cut) return home.cancelHomePointer();
+    g.base={page,L,F,wl,edit,fo,foN,foStyle,foLook,foP};
+    g.mode='drag';
+    g.ox=44;g.oy=31;
+    g.pos={x:g.lx-g.ox,y:g.ly-g.oy};
+    const tg=g.drop=home.targetAt(g.lx,g.ly,id,page,cut.L);
+    cleanHover();ghost?.remove();
+    root.removeAttribute('data-fd-held');
+    home.capture(pointer);
+    const desktop=document.getElementById('hmroot');
+    // WebKit can lose the *pending* capture between the last RAF and
+    // pointerup. In that case only the old folder receives a lost event.
+    if(desktop?.hasPointerCapture?.(pointer))g.desktopCapture=desktop;
+    // No storage writes until a successful drop. Even the temporary
+    // dissolution of the original pair can be rolled back.
+    home.setState({...cut,edit:true,fo:null,foStyle:false,dr:{id,...g.pos,tg}},()=>home.dragPaint(g));
+    home.queueMove(g);
+  }
+  function hoverEdge(dir) {
+    if(dir===edge) return;
+    clearTimeout(edgeTimer);
+    edge=dir;
+    if(!dir)return;
+    edgeTimer=setTimeout(()=>{
+      if(home.g!==g || g.mode!=='arrange')return;
+      const p=home.fdPage(f,home.state.foP+dir);
+      if(p===home.state.foP)return;
+      cleanHover();
+      home.setState({foP:p},queue);
+    },485);
+  }
+  function paint() {
+    raf=null;
+    if(home.g!==g)return;
+    if(g.mode==='swipeFolder') {
+      const dx=g.lx-sx;
+      const boundary=home.fdPage(f,foP-Math.sign(dx))===foP;
+      const motion=window.WarmthMotion;
+      if (motion?.gestures()===false) return;
+      const offset=boundary ? (motion?.rubber(dx,32) ?? dx*.13) : dx;
+      panel.style.setProperty('--fd-swipe',Math.max(-160,Math.min(160,offset))+'px');
+      return;
+    }
+    if(g.mode!=='arrange')return;
+    const {left,right,top,bottom}=bounds;
+    const {lx:x,ly:y}=g;
+    if(x<left || x>right || y<top || y>bottom) return detach();
+    ghost.style.transform='translate3d('+(x-44)+'px,'+(y-31)+'px,0) scale(1.08)';
+    const col=Math.max(0,Math.min(2,Math.floor((x-left-8)*3/(right-left-16))));
+    const row=Math.max(0,Math.min(2,Math.floor((y-top-11)/104)));
+    const start=home.state.foP*9;
+    slot=f.apps.length===2 ? Number(x>(left+right)/2) : Math.min(f.apps.length-1,start+row*3+col);
+    if(page!==home.state.foP || !cells?.[0]?.isConnected) {
+      page=home.state.foP;
+      cells=panel.querySelectorAll('[data-fd-id]');
+      picked?.removeAttribute('data-fd-pick');
+      picked=cells[from-start];
+      picked?.setAttribute('data-fd-pick','');
+    }
+    const next=cells[slot-start];
+    if(marker!==next) {
+      marker?.removeAttribute('data-fd-to');
+      marker=next;
+      if(marker!==picked) marker?.setAttribute('data-fd-to',slot<from?'before':'after');
+    }
+    hoverEdge(x<left+20?-1:x>right-20?1:0);
+  }
+  function queue(){
+    if(home.g===g && raf==null) raf=requestAnimationFrame(paint);
+  }
+  function arrange() {
+    if(home.g!==g || g.mode!=='folder' || !target?.isConnected)return;
+    const tile=target.querySelector('.tile');
+    if(!tile || home.state.F[fo]!==f || home.state.fo!==fo)return home.cancelHomePointer();
+    // Work in the same local coordinates as the ghost. A deliberately
+    // slow opening animation can still be scaling the glass at 400 ms.
+    const left=panel.offsetLeft, top=panel.offsetTop;
+    bounds={left,top,right:left+panel.offsetWidth,bottom:top+panel.offsetHeight};
+    g.mode='arrange';
+    g.base={foP};
+    capture();
+    slot=from;
+    ghost=document.createElement('div');
+    ghost.className='app fd-ghost';
+    ghost.setAttribute('aria-hidden','true');
+    const label=document.createElement('span');
+    label.textContent=home.A[id].n;
+    ghost.append(tile.cloneNode(true),label);
+    root.append(ghost);
+    root.setAttribute('data-fd-held','');
+    try{navigator.vibrate?.(6);}catch{}
+    paint();
+  }
+  function captureGone() {
+    return g.mode==='drag' && g.desktopCapture && !g.desktopCapture.hasPointerCapture(pointer);
+  }
+  function move(e) {
+    if(home.g!==g || e.pointerId!==pointer)return;
+    if(g.mode==='drag') {
+      if(captureGone())return home.cancelHomePointer();
+      if(!document.getElementById('hmroot')?.contains(e.target))home.hpm(e);
+      return;
+    }
+    const dx=(e.clientX-x0)/scale,dy=(e.clientY-y0)/scale,now=Date.now();
+    g.vx=.4*g.vx+.6*(sx+dx-g.lx)/Math.max(1,now-g.lt);
+    g.lx=sx+dx; g.ly=sy+dy;g.lt=now;
+    if(g.mode==='folder') {
+      if(Math.hypot(dx,dy)<8)return;
+      clearTimeout(home.lpT);
+      g.mode=Math.abs(dx)>Math.abs(dy)*1.18?'swipeFolder':'vertical';
+      capture();
+      if(g.mode==='swipeFolder')panel.setAttribute('data-fd-swipe','');
+    }
+    if(g.mode==='arrange'||g.mode==='swipeFolder')queue();
+  }
+  function up(e) {
+    if(home.g!==g || e.pointerId!==pointer)return;
+    if(e.type==='pointercancel')return home.cancelHomePointer();
+    if(g.mode==='arrange'){
+      // A quick release can be the first sample outside the glass.
+      g.lx=sx+(e.clientX-x0)/scale;
+      g.ly=sy+(e.clientY-y0)/scale;
+      if(raf!=null)cancelAnimationFrame(raf);
+      paint();
+    }
+    if(home.g!==g)return;
+    if(g.mode==='drag'){
+      if(!document.getElementById('hmroot')?.contains(e.target))home.hpu(e);
+      return;
+    }
+    const active=g.mode;
+    if(active!=='folder') suppress();
+    home.finishPointer(g);
+    if(home.state.F[fo]!==f || home.state.fo!==fo)return;
+    if(active==='arrange') home.fdOrder(id,slot);
+    if(active==='swipeFolder'){
+      const dx=(e.clientX-x0)/scale;
+      const vx=window.WarmthMotion?.gestures()!==false && Date.now()-g.lt<100 && Math.abs(dx-(g.lx-sx))<8?g.vx:0;
+      if(Math.abs(dx)>58 || Math.abs(vx)>.45)home.fdPageTo(foP-Math.sign(Math.abs(vx)>.45?vx:dx));
+    }
+  }
+  const lost=e=>{
+    if(home.g===g && e.pointerId===pointer && e.target===root && (modes.includes(g.mode)||captureGone())) home.cancelHomePointer();
+  };
+  const more=e=>{if(e.pointerId!==pointer&&home.g===g)home.cancelHomePointer();};
+  track.addEventListener('pointermove',move,true);
+  track.addEventListener('pointerup',up,true);
+  track.addEventListener('pointercancel',up,true);
+  track.addEventListener('pointerdown',more,true);
+  root.addEventListener('lostpointercapture',lost);
+  g.untie=()=>{
+    // WebKit may synthesize a click over the restored folder on mouseup
+    // after losing desktop capture. Do not treat it as a tap on blank glass.
+    if(g.mode==='drag'||g.mode==='arrange')suppress();
+    track.removeEventListener('pointermove',move,true);
+    track.removeEventListener('pointerup',up,true);
+    track.removeEventListener('pointercancel',up,true);
+    track.removeEventListener('pointerdown',more,true);
+    root.removeEventListener('lostpointercapture',lost);
+    cleanHover();
+    if(raf!=null) cancelAnimationFrame(raf);
+    panel.removeAttribute('data-fd-swipe');
+    panel.style.removeProperty('--fd-swipe');
+    ghost?.remove();
+    root.removeAttribute('data-fd-held');
+    try{if(root.hasPointerCapture(pointer)) root.releasePointerCapture(pointer);}catch{}
+    g.untie=null;
+  };
+  if(target && from>=0)home.lpT=setTimeout(arrange,400);
+}
+</script>
 <script defer src="home-library.js"></script>
 <script defer src="home-sticky.js"></script>
 <!-- 日程和琴譜由 syncWidgetModules 依實際佈局載入。 -->
@@ -157,7 +388,24 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
   #hmroot .hm-edit:not([popover]) .ebd{flex-shrink:0}
 }
 
-#hmroot .ebb:focus-visible{outline:2px solid var(--hink);outline-offset:2px}
+/* In edit mode the page dots are one target. The glass fits the gap above
+   the Dock, while the transparent hit area follows the viewport scale. */
+#hm-pages{
+  --dot-unit:clamp(1px,calc(1px / var(--wos-s,1)),2.8px);
+  display:grid;place-items:center;flex:none;min-width:calc(52 * var(--dot-unit));
+  height:calc(44.25 * var(--dot-unit));border-radius:999px;touch-action:manipulation;
+}
+#hm-pages>span{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-width:52px;padding:0 12px;height:26px;border-radius:99px;box-sizing:border-box;
+}
+#hm-pages i{width:6px;height:6px;border-radius:9px;background:currentColor;opacity:.36}
+#hm-pages i[data-current]{width:15px;opacity:1}
+#hm-pages i[data-more]{transform:scale(.65)}
+#hmroot .pgd{min-width:min(36px,calc(24px / var(--wos-s,1)));min-height:min(32px,calc(24px / var(--wos-s,1)));touch-action:manipulation}
+#hmroot .pgd:focus-visible{outline:2px solid var(--hink);outline-offset:-2px;border-radius:50%}
+#hmroot #hm-pages:focus-visible{outline:none}
+#hmroot .ebb:focus-visible,#hm-pages:focus-visible>span{outline:2px solid var(--hink);outline-offset:2px}
 #hmroot [data-app] .app>span:last-child{max-width:calc(100% - 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hm-first{position:absolute;left:50%;bottom:174px;z-index:80;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:312px;box-sizing:border-box;text-align:center;padding:9px 15px;border-radius:22px;color:var(--wk-ink);background:var(--wk-surface-solid,var(--wk-bg));box-shadow:var(--wk-edge),var(--wk-shadow);font:500 13px/1.55 var(--wk-sans)}
 body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
@@ -189,14 +437,18 @@ body:has(#hmroot[data-edit],#hmfolder[aria-hidden=false]) #ync{display:none}
 #hmroot [data-hm-drag="widget"]{--hm-drag-sc:1.04}
 #hmroot :is([data-app],[data-wg]) img{-webkit-user-drag:none}
 @media(prefers-reduced-motion:reduce){#hmroot [data-hm-lift]{scale:1;transition:none!important}}
-#hmwidgets,#hmgrid,#hmpar{transition:transform var(--wm-page,.46s) var(--swipe-ease,var(--wm-ease,cubic-bezier(.2,.9,.2,1)))}
+/* The motion controller owns each turn, including a new touch before it settles. */
+#hmwidgets,#hmgrid,#hmpar{transition:none}
+/* Keep a fixed local coordinate system for Dock icons. The tray and its
+   icons follow the same layout pass on rotation, without a second slide. */
+#hmdock{width:390px;margin-inline:auto;overflow:visible}
 #hmfolder{transition-duration:var(--wm-folder,.45s)!important}
 /* Focus must land on the opening frame. Only defer visibility when closing.
    The backdrop and content keep their own opacity and transform transitions. */
 #hmfolder[aria-hidden=false]{transition-duration:0s!important}
 #hmfolder>button{transition:opacity var(--wm-folder,.4s),backdrop-filter var(--wm-folder,.35s)!important}
 #hmfolder>div:not(.fd-ghost){transition:opacity var(--wm-folder,.25s),transform var(--wm-folder,.32s) var(--wm-ease,cubic-bezier(.2,.9,.2,1))!important}
-:is(#hmgrid,#hmdock) [data-app]>div{transition:transform var(--wm-folder,.3s) var(--wm-ease,cubic-bezier(.3,1.5,.5,1))!important}
+:is(#hmgrid,#hmdock) [data-app]>div{transition:scale var(--wm-folder,.3s) var(--wm-ease,cubic-bezier(.3,1.5,.5,1))!important}
 @media(prefers-reduced-motion:reduce){#hmroot,#hmwidgets,#hmgrid,#hmpar,#hmfolder,#hmfolder>button,#hmfolder>div,:is(#hmgrid,#hmdock) [data-app]>div{transition:none!important}}
 .hm a,.hm button{-webkit-user-drag:none;-webkit-touch-callout:none}
 .sw{position:relative;width:51px;height:31px;flex:none;border-radius:16px;transition:background .3s}
@@ -224,7 +476,7 @@ dialog.phone-invite{color:var(--wk-ink);background:var(--wk-surface-solid);paddi
 .phone-invite [disabled]{opacity:.6}
 #cvroot[data-call-visibility="hidden"]{pointer-events:none}
 #cvroot[data-call-visibility="hidden"] *{animation-play-state:paused!important}
-@keyframes jig{0%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg) translateY(-.6px)}100%{transform:rotate(-1.6deg)}}
+@keyframes jig{0%,100%{transform:none}25%{transform:rotate(1.6deg) translateY(-.6px)}75%{transform:rotate(-1.6deg)}}
 @keyframes popin{from{transform:scale(0)}to{transform:scale(1)}}
 @keyframes drift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(18px,-14px) scale(1.08)}}
 @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
@@ -232,14 +484,20 @@ dialog.phone-invite{color:var(--wk-ink);background:var(--wk-surface-solid);paddi
 .rip{animation:rip 2.2s ease-out infinite}.rip2{animation-delay:1.1s}.wave{animation:wave 1.6s ease-out infinite}.wave2{animation-delay:.55s}.wave3{animation-delay:1.1s}
 .nudge{animation:nudge 2.2s ease-in-out infinite}.glowp{position:relative;box-shadow:0 14px 30px -10px rgba(52,211,153,.6)}.glowp::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(52,211,153,.5);pointer-events:none;animation:glowpR 1.8s ease-out infinite}.glowp.gpd{box-shadow:none}.glowp.gpd::after{content:none}.phrf>button::after{content:"";position:absolute;inset:-4px 0}:has(> .glowp),:has(> .mphere){isolation:isolate}@keyframes glowpR{0%,100%{transform:none;opacity:1}50%{transform:scale(1.368);opacity:0}}@keyframes glowpD{0%,100%{transform:none;opacity:1}50%{transform:scale(5);opacity:0}}.bob{animation:bob 3.4s ease-in-out infinite}.tw{opacity:.7}.pgd,.ebb{position:relative}.pgd::after{content:"";position:absolute;inset:-10px 0}.ebb::after{content:"";position:absolute;inset:-4px 0}.ebb.ebd::after{inset:-4px 0 0}
 .d1{animation:dot 1.2s infinite}.d2{animation:dot 1.2s .2s infinite}.d3{animation:dot 1.2s .4s infinite}
-.fmg{position:absolute;left:4px;top:-9px;width:80px;height:80px;border-radius:26px;background:var(--hglass);box-shadow:var(--wk-edge),0 10px 24px -12px var(--hsc,rgba(40,60,90,.4));pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.3,1.5,.5,1)}
+.hm-face{position:relative;width:100%;height:100%}
+#hmroot .hm-face[data-merge]::before{content:"";opacity:0;transform:scale(.6);position:absolute;left:4px;top:-9px;width:80px;height:80px;border-radius:26px;background:var(--hglass);box-shadow:var(--wk-edge),0 10px 24px -12px var(--hsc,rgba(40,60,90,.4));pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.3,1.5,.5,1)}
+#hmroot .hm-face[data-merge="on"]::before{opacity:1;transform:scale(1)}
 .fmini{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(3,14px);gap:3px;width:48px;height:48px;align-content:start}
 .fmini i{display:flex;align-items:center;justify-content:center;border-radius:4.5px;background:rgba(var(--hw-rgb),.9);box-shadow:inset 0 0 0 .5px var(--hw-line)}
 .hroot.lt .fmini svg{stroke:var(--hw-sub)}
 .fdin{width:100%;border:0;outline:none;background:transparent;text-align:center;font:inherit;font-size:26px;font-weight:800;letter-spacing:.04em;font-family:var(--wk-serif);font-weight:700;color:var(--hink);text-shadow:var(--hsh);padding:6px 0;border-radius:14px;transition:background .25s}
 .fdin:focus{background:var(--wk-surface-2)}
-.jig{animation:jig .3s ease-in-out infinite}.jig2{animation:jig .3s ease-in-out infinite reverse}
-.pin{animation:popin .32s cubic-bezier(.3,1.6,.5,1) both}.drift{animation:drift 10s ease-in-out infinite}#cvroot[data-call-visibility="visible"] .breathe{animation:breathe 4.6s ease-in-out infinite}.rise{animation:rise 2.8s ease both}
+/* The edit bar and pins remain after the short entry cue. */
+.jig,.jig2{animation:jig var(--wm-page,.32s) ease-in-out 4}
+.jig2{animation-direction:reverse}
+#hmroot[inert] :is(.jig,.jig2),html:is([data-wos-home-rest],.wos-covered,.wos-parked) #hmroot :is(.jig,.jig2),
+#hmroot [data-wg][inert] *{animation-play-state:paused!important}
+.pin{animation:popin var(--wm-page,.32s) cubic-bezier(.3,1.6,.5,1) backwards}.drift{animation:drift 10s ease-in-out infinite}#cvroot[data-call-visibility="visible"] .breathe{animation:breathe 4.6s ease-in-out infinite}.rise{animation:rise 2.8s ease both}
 /*np*/.npb{display:block;width:3px;height:14px;border-radius:2px;background:var(--wk-acc);transform-origin:50% 100%;animation:npBar .9s ease-in-out infinite}@keyframes npBar{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}@keyframes npSpin{to{transform:rotate(360deg)}}@keyframes npIn{from{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.86)}to{opacity:1;transform:translateX(-50%)}}
 /*wg*/
 .wgw{position:absolute;left:0;top:0;box-sizing:border-box}
@@ -686,23 +944,26 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       </sc-for>
     </div>
 
-    <div class="gw" data-guide-dock aria-hidden="true" style="position: absolute; left: 20px; right: 20px; top: 711px; height: 118px; border-radius: 33px; pointer-events: none"></div>
-    <div data-nog="1" style="position: absolute; left: 0; right: 0; top: 680px; height: 24px; display: flex; justify-content: center; align-items: center">
+    <div class="gw" data-guide-dock aria-hidden="true" style="position: absolute; left: calc(50% - 175px); width: 350px; top: 711px; height: 118px; border-radius: 33px; pointer-events: none"></div>
+    <div data-nog="1" role="group" aria-label="{{pagesText}}" sc-camel-on-key-down="{{pageKeys}}" style="position: absolute; left: 0; right: 0; top: 680px; height: 24px; display: flex; justify-content: center; align-items: center">
       <sc-if value="{{boardLoading}}" hint-placeholder-val="{{false}}"><span role="status" class="board-state">{{boardLoading}}</span></sc-if>
       <sc-if value="{{boardFailed}}" hint-placeholder-val="{{false}}"><button type="button" class="board-state" sc-camel-on-click="{{boardRetry}}">{{boardFailed}}</button></sc-if>
+      <sc-if value="{{eb.op}}" hint-placeholder-val="{{false}}">
+        <button type="button" id="hm-pages" aria-label="{{pagesText}}" aria-description="{{currentPage}}" title="{{pagesText}}" aria-haspopup="dialog" sc-camel-on-click="{{openPages}}" sc-camel-on-touch-start="{{editTouch}}" sc-camel-on-touch-move="{{editTouch}}" sc-camel-on-touch-end="{{editTouch}}" sc-camel-on-touch-cancel="{{editTouch}}">
+          <span class="gls" aria-hidden="true"><sc-for list="{{pageMarks}}" as="mark" hint-placeholder-count="2"><i data-current="{{mark.current}}" data-more="{{mark.more}}"></i></sc-for></span>
+        </button>
+      </sc-if>
       <sc-for list="{{dots}}" as="d" hint-placeholder-count="2">
-        <button class="pgd" sc-camel-on-click="{{d.go}}" aria-label="{{d.pageLabel}}" aria-current="{{d.cur}}" style="width: 18px; height: 24px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{d.bg}}; transform: {{d.t}}; transition: background .3s, transform .3s"></span></button>
+        <button type="button" class="pgd" sc-camel-on-click="{{d.go}}" tabindex="{{d.ti}}" aria-label="{{d.pageLabel}}" aria-current="{{d.cur}}" style="width: 18px; height: 24px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{d.bg}}; transform: {{d.t}}; transition: background var(--wm-page,.3s), transform var(--wm-page,.3s)"></span></button>
       </sc-for>
       <sc-if value="{{plus.dot}}" hint-placeholder-val="{{false}}"><button class="pgd" sc-camel-on-click="{{openLib}}" aria-label="{{addShortcut}}" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: var(--hink)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></sc-if>
     </div>
 
     <sc-for list="{{iconLayers}}" as="layer" hint-placeholder-count="2">
     <div id="{{layer.id}}" style="position: absolute; inset: 0; pointer-events: none; transform: {{layer.transform}}">
-    <sc-for list="{{layer.icons}}" as="a" hint-placeholder-count="16" memo>
+    <sc-for list="{{layer.icons}}" as="a" hint-placeholder-count="16" memo data-dc-blocks>
       <div data-app="{{a.id}}" inert="{{a.inert}}" style="position: absolute; left: 0; top: 0; width: 88px; height: 90px; transform: translate({{a.x}}px, {{a.y}}px); transition: {{a.tr}}; z-index: {{a.z}}; opacity: {{a.op}}; pointer-events: {{a.pe}}">
-        <div style="width: 100%; height: 100%; transform: scale({{a.s}}); transition: transform .3s cubic-bezier(.3,1.5,.5,1); filter: {{a.sh}}">
-          <div class="{{a.jig}}" style="position: relative; width: 100%; height: 100%; animation-delay: {{a.dl}}">
-            <span aria-hidden="true" class="fmg" style="opacity: {{a.mgO}}; transform: scale({{a.mgS}})"></span>
+        <div class="hm-face {{a.jig}}" data-merge="{{a.merge}}" style="scale: {{a.s}}; filter: {{a.sh}}; animation-delay: {{a.dl}}">
             <sc-if value="{{a.isLink}}" hint-placeholder-val="{{true}}">
               <a class="app" href="{{a.href}}" draggable="false" tabindex="{{a.ti}}" aria-label="{{a.aria}}" style="width: 100%; pointer-events: {{a.ape}}"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="30" height="30" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{a.bgi}}"></i></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.57" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.04" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.15" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.77" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.46" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><sc-if value="{{a.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg" style="transform: {{a.bT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)">{{a.badge}}</span></sc-if></span><span style="opacity: {{a.lop}}; transition: opacity .25s; white-space: nowrap">{{a.n}}</span></a>
             </sc-if>
@@ -712,17 +973,14 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
             <sc-if value="{{a.isEd}}" hint-placeholder-val="{{false}}">
               <button data-x="1" sc-camel-on-click="{{a.rm}}" aria-label="從主畫面移除 {{a.n}}" class="pin" style="position: absolute; left: -2px; top: -13px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center"><span style="width: 24px; height: 24px; border-radius: 12px; background: rgba(60,72,112,.92); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), 0 4px 10px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><path d="M5 12h14"></path></svg></span></button>
             </sc-if>
-          </div>
         </div>
       </div>
     </sc-for>
 
-    <sc-for list="{{layer.fold}}" as="f" hint-placeholder-count="1" memo>
+    <sc-for list="{{layer.fold}}" as="f" hint-placeholder-count="1" memo data-dc-blocks>
       <div data-app="{{f.id}}" inert="{{f.inert}}" style="position: absolute; left: 0; top: 0; width: 88px; height: 90px; transform: translate({{f.x}}px, {{f.y}}px); transition: {{f.tr}}; z-index: {{f.z}}; opacity: {{f.op}}; pointer-events: {{f.pe}}">
-        <div style="width: 100%; height: 100%; transform: scale({{f.s}}); transition: transform .35s cubic-bezier(.3,1.5,.5,1); filter: {{f.sh}}">
-          <div class="{{f.jig}}" style="position: relative; width: 100%; height: 100%; animation-delay: {{f.dl}}">
+        <div class="hm-face {{f.jig}}" style="scale: {{f.s}}; filter: {{f.sh}}; animation-delay: {{f.dl}}">
             <button class="app" sc-camel-on-click="{{f.tap}}" tabindex="{{f.ti}}" aria-label="{{f.aria}}" title="{{f.n}}" style="width: 100%"><span class="tile" style="background: {{f.surface}}; box-shadow: var(--wk-edge), 0 0 0 {{f.ring}}px color-mix(in srgb, var(--wk-acc) 45%, transparent), 0 8px 20px -12px var(--hsc,rgba(40,60,90,.35)); transition: box-shadow .3s"><span class="fmini"><sc-for list="{{f.mini}}" as="m" hint-placeholder-count="4"><i><sc-if value="{{m.noPic}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="10" height="10" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{m.g}})" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{m.d}}"></path></svg></sc-if><sc-if value="{{m.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{m.bgi}}"></i></sc-if></i></sc-for></span><sc-if value="{{f.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bdg">{{f.badge}}</span></sc-if></span><span style="opacity: {{f.lop}}; transition: opacity .25s; white-space: nowrap">{{f.n}}</span></button>
-          </div>
         </div>
       </div>
     </sc-for>
@@ -736,7 +994,6 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
     <div data-nog="1" class="hm-edit" inert="{{eb.inert}}" sc-camel-on-touch-start="{{editTouch}}" sc-camel-on-touch-move="{{editTouch}}" sc-camel-on-touch-end="{{editTouch}}" sc-camel-on-touch-cancel="{{editTouch}}" style="position: absolute; left: 16px; right: 16px; top: 8px; height: 44px; display: flex; align-items: center; gap: 9px; opacity: {{eb.op}}; transform: {{eb.t}}; visibility: {{eb.vis}}; transition: opacity var(--wm-page,.24s), transform var(--wm-folder,.36s) cubic-bezier(.2,.9,.2,1), visibility var(--wm-folder,.36s)">
       <button type="button" sc-camel-on-click="{{openLib}}" aria-label="{{addText}}" class="gls ebb" style="height: 40px; width: 44px; border-radius: 20px; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
       <button type="button" sc-camel-on-click="{{openWp}}" class="gls ebb" aria-haspopup="dialog" id="hmwall" aria-label="{{wallText}}" title="{{wallText}}" data-long="{{wallLong}}" style="height: 40px; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"></rect><circle cx="9" cy="8.5" r="1.5"></circle><path d="M3 16l4-4 4 4 5-6 5 6"></path></svg><span>{{wallText}}</span></button>
-      <button type="button" id="hm-pages" class="gls ebb" aria-label="{{pagesText}}" title="{{pagesText}}" aria-haspopup="dialog" sc-camel-on-click="{{openPages}}" style="width:44px;height:40px;border-radius:20px;display:grid;place-items:center;flex:none"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6.5" y="3.5" width="11" height="17" rx="3"></rect><path d="M4 6H2v12h2M20 6h2v12h-2"></path></svg></button>
       <button type="button" sc-camel-on-click="{{doneEdit}}" class="pbtn ebb ebd" style="height: 40px; margin-left: auto; padding: 0 19px; border-radius: 20px; font-size: calc(14px * var(--wk-text-scale,1)); font-weight: 650">{{doneText}}</button>
     </div>
   </div>
@@ -747,7 +1004,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       <label for="fdname" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">資料夾名稱</label>
       <input id="fdname" class="fdin" style="--fd-text: {{fo.width}}em" data-long="{{fo.long}}" data-wide="{{fo.wide}}" value="{{fo.n}}" sc-camel-on-input="{{fo.onN}}" sc-camel-on-composition-end="{{fo.onN}}" sc-camel-on-focus="{{fo.select}}" sc-camel-on-mouse-down="{{fo.startName}}" sc-camel-on-blur="{{fo.blur}}" enterkeyhint="done" placeholder="資料夾" autocomplete="off">
     </div>
-    <div id="fdwell" class="gls" data-pair="{{fo.pair}}" sc-camel-on-pointer-down="{{fo.down}}" style="position: absolute; left: calc(50% - 156px); top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 32px; background: {{fo.surface}}; height: {{fo.size}}px; opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: 50% 50%; transition: opacity .25s, transform .32s cubic-bezier(.2,.9,.2,1)">
+    <div id="fdwell" class="gls" data-pair="{{fo.pair}}" sc-camel-on-pointer-down="{{fo.down}}" style="position: absolute; left: calc(50% - 156px); top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 32px; background: {{fo.surface}}; height: {{fo.size}}px; opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: {{fo.pivot}}; transition: opacity .25s, transform .32s cubic-bezier(.2,.9,.2,1)">
       <div class="fd-grid" style="min-height: {{fo.gridH}}px; align-content: start">
         <sc-for list="{{fo.apps}}" as="a" hint-placeholder-count="3">
           <div data-fd-id="{{a.id}}" style="position:relative;display:flex;justify-content:center">
@@ -1530,8 +1787,14 @@ class Component extends DCLogic {
     return { pos, rows };
   }
   wOn(p, wl) { return (wl || (this.state && this.state.wl) || []).filter((x) => x.p === p); }
-  wRows(p, wl) { return this.wPack(this.wOn(p, wl)).rows; }
-  wMax(p) { return p === 0 ? 2 : 3; }
+  wRows(p, wl=this.state?.wl) {
+    // The active widget list is replaced on edit. Drafts used for fitting
+    // a different arrangement may be mutated by their callers.
+    if (!wl || wl!==this.state?.wl) return this.wPack(this.wOn(p,wl)).rows;
+    if (this._rowList!==wl) { this._rowList=wl; this._rows=[]; }
+    return this._rows[p] ??= this.wPack(this.wOn(p,wl)).rows;
+  }
+  wMax(p) { return p === 0 ? 2 : p>0 && p<5 ? 3 : 0; }
   wTop(p) { return p === 0 ? 174 : 86; }   // 第 2 頁起讓開右上角的地圖／搜尋與左上角的宅邸按鈕（42～78）
   wDim(sz) { return sz === 's' ? [168, 164] : sz === 'm' ? [350, 164] : [350, 342]; }
   wFits(p, list) { return this.wPack(list).rows <= this.wMax(p); }
@@ -1541,10 +1804,15 @@ class Component extends DCLogic {
     let n = 0; keep.forEach((k, i) => { if (k) map[i] = n++; });
     return { L: { pages: L.pages.filter((pg, i) => keep[i]), dock: L.dock }, wl: wl.map((w) => (map[w.p] === undefined || map[w.p] === w.p ? w : Object.assign({}, w, { p: map[w.p] }))) };
   }
-  wCommit(wl, extra, msg) {
+  wCommit(wl, extra, msg, rollback) {
     if (!this.deskCurrent()) return false;
     const s = this.state, r = this.trimW(this.norm(s.L, wl), wl), patch = Object.assign({ wl: r.wl, L: r.L }, extra || {});
+    if (r.L.pages.length>this.pageLimit()) {
+      if (rollback) this.setState({...rollback,wdr:null});
+      return this.deskFull();
+    }
     patch.page = Math.min(patch.page !== undefined ? patch.page : s.page, r.L.pages.length - 1);
+    if (s.wdr && patch.wdr===null) patch.page=this.landingPage(r.L,r.wl.find(w=>w.id===s.wdr.id)?.p);
     this.setState(patch); if(!this.saveLay(r.L,null,null,undefined,null,r.wl,patch.wseq,s.wl)) return false;
     if (msg) this.flash(msg);
     return true;
@@ -1552,13 +1820,17 @@ class Component extends DCLogic {
   wAdd(k, sz, cfg) {
     const s = this.state, T = this.WT[k]; if (!Object.hasOwn(this.WT,k) || !this.deskCurrent()) return false;
     sz = T[1].indexOf(sz) >= 0 ? sz : T[1][0];
-    const id = 'w' + s.wseq, pages = s.L.pages.length, order = [s.page].concat(Array.from({ length: Math.max(pages, 1) }, (v, i) => i).filter((i) => i !== s.page));
+    const id='w'+s.wseq, pages=s.L.pages.length;
+    const order=Array.from({length:Math.min(5,pages)},(_,i)=>i);
+    if (s.page>0 && s.page<order.length) order.unshift(...order.splice(s.page,1));
     let p = order.find((i) => this.wFits(i, this.wOn(i, s.wl).concat([{ id, sz }])));
     if (p === undefined) { if (pages >= 5) { this.flash('主畫面已經放滿了，先移除一些小組件吧'); return; } p = pages; }
     const item=this.wMk(k,sz,p,id);
     if (cfg) item.c={...item.c,...cfg};
     const L = p >= pages ? { pages: s.L.pages.concat([[]]), dock: s.L.dock } : s.L, wl = s.wl.concat([this.wClean(item)]);
     const r = this.trimW(this.norm(L, wl), wl);
+    if (r.L.pages.length>this.pageLimit()) return this.deskFull();
+    p=r.wl.find(w=>w.id===id)?.p ?? p;
     this.setState({ wl: r.wl, L: r.L, wseq: s.wseq + 1, page: p, libOn: false, wNew: id }); if(!this.saveLay(r.L,null,null,undefined,null,r.wl,s.wseq+1,s.wl)) return false;
     this.later(900, () => { if (this.state.wNew === id) this.setState({ wNew: null }); });
     this.flash('已把「' + T[0] + '」放到第 ' + (p + 1) + ' 頁');
@@ -1601,6 +1873,7 @@ class Component extends DCLogic {
     if (!this.wFits(np, this.wOn(np, s.wl).concat([moved]))) { this.flash('第 ' + (np + 1) + ' 頁放不下了'); return; }
     const L = np >= pages ? { pages: s.L.pages.concat([[]]), dock: s.L.dock } : s.L, wl = s.wl.filter((x) => x.id !== id).concat([moved]);
     const r = this.trimW(this.norm(L, wl), wl), nw = r.wl.find((x) => x.id === id);
+    if (r.L.pages.length>this.pageLimit()) return this.deskFull();
     this.setState({ wl: r.wl, L: r.L, page: nw ? nw.p : s.page }); if(!this.saveLay(r.L,null,null,undefined,null,r.wl)) return false;
     this.flash('移到第 ' + ((nw ? nw.p : np) + 1) + ' 頁');
   }
@@ -1710,6 +1983,7 @@ class Component extends DCLogic {
     });
     if (!changed) return;
     const r = this.trimW(this.norm(L, wl), wl);
+    if (r.L.pages.length>this.pageLimit()) return this.deskFull();
     this.setState({ wl: r.wl, L: r.L, wseq: seq, page: Math.min(s.page, r.L.pages.length - 1) }); return this.saveLay(r.L,null,null,undefined,null,r.wl,seq);
   }
   // Only a change to one of the three setting switches should touch
@@ -2141,19 +2415,25 @@ class Component extends DCLogic {
     if (base.smp) base.aria = T[0] + '（範例內容）' + (s.edit ? '，點一下編輯' : '');
     return base;
   }
-  wgsVals(shown) {
+  pageShown(p) {
+    return p===this.state.page || (this.state.widePages && p===this.state.page+1);
+  }
+  wgsVals() {
     const s = this.state, out = [], dr = s.wdr;
     const pages = {}; s.wl.forEach((w) => { (pages[w.p] = pages[w.p] || []).push(w); });
     Object.keys(pages).forEach((pk) => {
       const p = +pk; let list = pages[p];
       if (dr && dr.p === p && dr.order) list = dr.order.map((id) => s.wl.find((w) => w.id === id)).filter(Boolean);
       const pk2 = this.wPack(list);
-      list.forEach((w) => { const v = this.wVM(w, pk2.pos[w.id], dr && dr.id === w.id);
-        const on=shown(p);
-        if(!on)v.jig='';
-        v.inert=on?null:'';
-        v.ti=on?'0':'-1';
-        out.push(v); });
+      const visible=this.pageShown(p);
+      list.forEach(w=>{
+        const dragging=dr?.id===w.id, v=this.wVM(w,pk2.pos[w.id],dragging);
+        const active=visible && !dragging;
+        v.inert=active ? null : '';
+        v.ti=active ? '0' : '-1';
+        if (!active) { v.ed=false; v.jig=''; }
+        out.push(v);
+      });
     });
     if (dr) { const v = out.find((o) => o.id === dr.id); if (v) { const W = s.wl.find((w) => w.id === dr.id); v.x = s.page * 390 + dr.x; v.y = dr.y; v.z = 40; v.sc = 1.04; v.tr = 'width .35s, height .35s'; v.cls += ' wdrag'; if (W && W.p !== s.page) v.x = s.page * 390 + dr.x; } }
     return out;
@@ -2166,18 +2446,35 @@ class Component extends DCLogic {
     g.mode = 'wdrag'; g.ox = px - x0; g.oy = py - y0;
     this.setState({ wdr: { id, p: w.p, x: x0, y: y0, order: this.wOn(w.p).map((x) => x.id) } },()=>this.dragPaint(g));
   }
+  wDragTargets(g,page) {
+    // Each insertion has a stable position until a widget changes or
+    // the drag crosses pages. Preview order alone doesn't change the list.
+    const {wl}=this.state;
+    if (g.places?.wl===wl && g.places.page===page) return g.places.targets;
+    const targets=[], max=this.wMax(page);
+    g.places={wl,page,targets};
+    const me=wl.find(w=>w.id===g.wid);
+    if (!max || !me) return targets;
+    const others=this.wOn(page).filter(w=>w.id!==g.wid);
+    for (let i=0;i<=others.length;i++) {
+      const list=others.slice();
+      list.splice(i,0,me);
+      const pack=this.wPack(list);
+      if (pack.rows>max) continue;
+      const q=pack.pos[g.wid];
+      targets.push({x:20+q.c*182,y:this.wTop(page)+q.r*178,order:list.map(w=>w.id)});
+    }
+    return targets;
+  }
   wDragMove(px, py) {
     const s = this.state, g = this.g, dr = s.wdr; if (!dr || !g) return;
-    const x = px - g.ox, y = py - g.oy, me = s.wl.find(w => w.id === dr.id);
+    const x = px - g.ox, y = py - g.oy;
     const page = this.dragPage(px, s.page, s.L);
-    const others = this.wOn(page).filter(w => w.id !== dr.id);
     const localX = x - (page - s.page) * 390;
     let best = null, bd = Infinity;
-    for (let i = 0; i <= others.length; i++) {
-      const list = others.slice(0, i).concat([me], others.slice(i)), pk = this.wPack(list);
-      if (pk.rows > this.wMax(page)) continue;
-      const q = pk.pos[me.id], dd = Math.hypot(20 + q.c*182 - localX, this.wTop(page) + q.r*178 - y);
-      if (dd < bd) { bd = dd; best = list.map(w => w.id); }
+    for (const target of this.wDragTargets(g,page)) {
+      const dx=target.x-localX, dy=target.y-y, dd=dx*dx+dy*dy;
+      if (dd<bd) { bd=dd; best=target.order; }
     }
     g.blocked = !best;
     if (best && (page !== dr.p || best.length!==dr.order.length || best.some((id,k)=>id!==dr.order[k]))) {
@@ -2205,12 +2502,20 @@ class Component extends DCLogic {
     clearTimeout(this.wEdgeT); this.wEdge = 0;
     if (g.blocked) {
       this.setState({...g.base,wdr:null});
-      this.flash('這一頁放不下了');
+      const reason=g.places?.page>4?'只有前五頁可以放小組件。':'這一頁放不下了';
+      this.flash(this.homeText?.(reason) || reason);
       return;
     }
     const s = g.placement || this.state, dr = s.wdr; if (!dr) return;
+    if (s.wl===g.base?.wl && this.state.L===g.base.L) {
+      const before=this.wOn(dr.p);
+      if (before.length===dr.order.length && before.every((w,i)=>dr.order[i]===w.id)) {
+        this.setState({wdr:null});
+        return;
+      }
+    }
     const rest = s.wl.filter((w) => w.p !== dr.p), mine = dr.order.map((id) => s.wl.find((w) => w.id === id)).filter(Boolean).map((w) => Object.assign({}, w, { p: dr.p }));
-    this.wCommit(rest.concat(mine), { wdr: null });
+    this.wCommit(rest.concat(mine), { wdr: null }, null, g.base);
   }
   // 小組件編輯面板
   weVals() {
@@ -2296,6 +2601,7 @@ class Component extends DCLogic {
       now, wxv: null, wxBusy: false, phone: false, tab: 'recent', rf: 'all', contact: null, dial: '',
       call: null, secs: 0, mute: false, spk: false, vid: false, pip: 1, pipD: null, qm: false, qtext: '', sent: null,
       missed: 1, seq: 10, outN: 0, toast: { text: '', on: false },
+      widePages:document.documentElement.classList.contains('wos-wide'),
       page: 0, edit: false, dr: null, L: lay.L, F: lay.F, fseq: lay.fseq, fo: null, foN: '', lib: lay.lib, wl: lay.wl, wseq: lay.wseq, wed: null, wpOn: false, wdr: null, wNew: null, tnew: '', ext: {}, wall: this.wallInit(), labels: true, wp: 0, libOn: false, nu: [],
       rec: [
         { id: 1, k: 'yan', dir: 'in', dur: 188, at: now - 11 * H, note: '起床電話' },
@@ -2382,49 +2688,39 @@ class Component extends DCLogic {
       if (w.k === 'mail' || (w.k === 'photo' && w.c?.cap && w.c.frame === 'polaroid')) use('hand');
     }
   }
-  // Keep the neighbouring pages for an immediate swipe. During a long
-  // jump, also keep the path between the old and new views, and leave
-  // removed icons mounted only for their exit animation.
   syncIconWindow() {
     const next=this._iconDraft, prev=this._iconFrame;
-    if(!next || this._homeRetired)return;
+    if (!next || this._homeRetired) return;
+    this._iconFrame=next;
     this._iconDirty=false;
-    if(!next.trim || !prev) {
-      this._iconFrame=next;
-      this.cancelLater(this._iconTimer);
-      this._iconTimer=this._iconLayout=null;
-      return;
-    }
-    this._iconFrame={left:Math.min(next.left,prev.left),right:Math.max(next.right,prev.right),
-      drawn:new Set([...prev.drawn,...next.drawn])};
-    const {page,L}=this.state;
-    if(this._iconTimer && page===this._iconPage && L===this._iconLayout)return;
-    this._iconPage=page;
-    this._iconLayout=L;
+    if (this._iconTimer && next.due===prev?.due) return;
     this.cancelLater(this._iconTimer);
-    const ms=window.WarmthMotion?.ms;
-    const duration=ms?Math.max(ms('page'),ms('folder')):460;
-    this._iconTimer=this.later(duration+50,()=>this.settleIconWindow());
-    if(this._homeCovered)this.settleIconWindow();
+    this._iconTimer=null;
+    if (!next.due) return;
+    // One wake-up for the earliest fade. Updating an unrelated clock or
+    // restoring a shortcut must not restart its removal timer.
+    this._iconTimer=this.later(Math.max(0,next.due-performance.now())+24,()=>this.settleIconWindow());
+    if (this._homeCovered) this.settleIconWindow();
   }
   settleIconWindow() {
-    if(!this._iconTimer)return;
+    if (!this._iconTimer) return;
     this.cancelLater(this._iconTimer);
-    this._iconTimer=this._iconLayout=null;
-    this._iconFrame=this._iconDraft;
+    this._iconTimer=null;
     this._iconDirty=true;
     this.refreshIconWindow();
   }
   refreshIconWindow() {
     // A covered desktop or an active pointer can wait for its next frame.
-    if(this._homeRetired || this.g || !this.homeVisible())return;
-    if(this._iconDirty || this._iconDraft?.wide!==document.documentElement.classList.contains('wos-wide')) {
+    if (this._homeRetired || this.g || !this.homeVisible()) return;
+    const widePages=document.documentElement.classList.contains('wos-wide');
+    if (this._iconDirty || widePages!==this.state.widePages) {
       this._iconDirty=false;
-      this.setState({iconRevision:(this.state.iconRevision||0)+1});
+      this.setState({widePages, iconRevision:(this.state.iconRevision||0)+1});
     }
   }
   componentDidMount() {
     this.syncIconWindow();
+    this._paintedPage=this.state.page;
     this.widgetTypefaces();
     this._csK=0;
     this.csCheckBoards();
@@ -2432,10 +2728,11 @@ class Component extends DCLogic {
       // A drag belongs to the canvas measured on pointerdown. Rotation or
       // resizing a split window invalidates those coordinates.
       if (event?.type === 'resize' && this.g) this.cancelHomePointer();
+      this.refreshIconWindow();
       clearTimeout(this._sideT);
       this._sideT = setTimeout(() => {
-        this.sideWall(); this.syncEditBar();
-        this.refreshIconWindow();
+        this.sideWall();
+        this.syncEditBar();
       }, 60);
     };
     window.addEventListener('resize', this._side); document.addEventListener('wos:mounted', this._side); this._side();
@@ -2472,6 +2769,7 @@ class Component extends DCLogic {
     document.addEventListener('click',this._folderOutside);
     this._cancelHomePointer = e => {
       if (e.type==='visibilitychange' && !document.hidden) return;
+      this.cancelFolderReveal();
       if (e.type==='keydown' && e.key!=='Escape') return;
       if (e.type!=='keydown') this.flushWidgets();
       this._editTap=this._dropAt=null;
@@ -2570,7 +2868,7 @@ class Component extends DCLogic {
     const moved=step=>Math.floor(now/step)!==Math.floor(s.now/step);
     const expired=(at,age)=>at && s.now-at<age && now-at>=age;
     if (moved(60000) || s.wl.some(w=>{
-      if (w.p!==s.page && w.id!==s.wed && !(w.p===s.page+1 && document.documentElement.classList.contains('wos-wide'))) return false;
+      if (w.id!==s.wed && !this.pageShown(w.p)) return false;
       if (w.k==='clock') return (w.c.face==='analog' || w.c.sec) && moved(1000);
       if (w.k==='sms') return moved(4000);
       if (w.k==='status') return moved(6000);
@@ -2704,6 +3002,12 @@ class Component extends DCLogic {
     if (!this.state.phone || this.state.call) this._callback?.close();
     this.wosPhone?.sync?.();
     this.syncIconWindow();
+    if (this._paintedPage!==this.state.page) {
+      const from=this._paintedPage;
+      this._paintedPage=this.state.page;
+      if (this._releasedPage!==this.state.page) this.syncPageMotion(from);
+      this._releasedPage=null;
+    }
     this.syncEditBar();
     this.widgetTypefaces();
     if (!this._homeRetired && this.state.wl!==this._sourceList) {
@@ -2765,6 +3069,7 @@ class Component extends DCLogic {
     this.phoneList?.sync(show);
   }
   componentWillUnmount() {
+    this._landing?.animation.cancel();
     this._barSide=null;
     this._overlays?.clear();
     this.flushWidgets();
@@ -2772,6 +3077,7 @@ class Component extends DCLogic {
     clearTimeout(this._sideT); window.removeEventListener('resize', this._side); document.removeEventListener('wos:mounted', this._side);
     if (this._widgetEvents) this._widgetEvents.forEach(ev => document.removeEventListener(ev,this._resumeWidgets));
     this.cancelHomePointer(true);
+    this.cancelTurn();
     document.removeEventListener('click',this._folderOutside);
     this._homeStopEvents?.forEach(ev=>document.removeEventListener(ev,this._cancelHomePointer,true));
     window.removeEventListener('pagehide',this._cancelHomePointer);
@@ -2947,12 +3253,35 @@ class Component extends DCLogic {
   }
   gridTop(p, wl) { const n = this.wRows(p, wl); return n ? this.wTop(p) + n * 178 + 8 : (p === 0 ? 180 : 86); }
   cap(p, wl) { return 4 * Math.max(0, Math.floor(((p === 0 ? 664 : 686) - this.gridTop(p, wl)) / 100)); }   // 下移多少、底線就放寬多少：每頁放得下的數量和以前一樣
+  pageLimit(L=this.state?.L) {
+    // Preserve every page of an older local layout during recovery.
+    return Math.max(globalThis.WarmthDesk?.MAX_PAGES??64,L?.pages.length||0);
+  }
+  deskFullText() {
+    const text='桌面已滿，已保留原來的排列';
+    return this.homeText?.(text) || text;
+  }
+  deskFull() {
+    this.flash(this.deskFullText());
+    return false;
+  }
   norm(L, w) {
     const pages = L.pages.map((p) => p.slice()), dock = L.dock.slice(0, 4);
+    const limit=this.pageLimit(L);
     for (let i = 0; i < pages.length; i++) {
       const c = this.cap(i, w);
       if (pages[i].length > c) {
         const extra = pages[i].splice(c);
+        // At the layout file limit use the nearest earlier free slots.
+        // Never discard overflow. Callers can reject a draft that still
+        // exceeds the limit before mutating saved data or undo history.
+        if (i+1===limit) {
+          for (let p=i-1;p>=0 && extra.length;p--) {
+            const room=this.cap(p,w)-pages[p].length;
+            if (room>0) pages[p].push(...extra.splice(0,room));
+          }
+          if (!extra.length) break;
+        }
         if (i + 1 >= pages.length) pages.push([]);
         pages[i + 1] = extra.concat(pages[i + 1]);
       }
@@ -2966,9 +3295,21 @@ class Component extends DCLogic {
     for (let p = 0; p < L.pages.length; p++) { const i = L.pages[p].indexOf(id); if (i >= 0) return { z: 'grid', p, i }; }
     return null;
   }
+  // Removing a page's last item can shift the destination. Keep both panes
+  // of a wide desktop in place when the final slot is already on screen.
+  landingPage(L,p) {
+    const current=Math.min(this.state.page,L.pages.length-1);
+    return p==null || this.state.widePages && p===current+1 ? current : p;
+  }
+  // Four slots share a single tray, centred under one or two pages.
+  // Keep its insertion marks, folder anchors and drag targets together.
+  dockOffset() { return this.state.widePages ? 195 : 0; }
+  dockLeft(count) {
+    return this.dockOffset() + (390-count*87.5)/2;
+  }
   xy(at, L) {
     const s = this.state;
-    if (at.z === 'dock') { const n = L.dock.length; return { x: 20 + (350 - n * 87.5) / 2 + at.i * 87.5, y: 725 }; }
+    if (at.z === 'dock') return { x: this.dockLeft(L.dock.length) + at.i * 87.5, y: 725 };
     return { x: 20 + (at.i % 4) * 87.5 + (at.p - s.page) * 390, y: this.gridTop(at.p) + Math.floor(at.i / 4) * 100 };
   }
   // 指標與浮起的圖示在視窗內移動，格子使用各頁自己的座標。
@@ -2979,18 +3320,22 @@ class Component extends DCLogic {
   targetAt(cx, cy, id, pg, L) {
     pg = pg === undefined ? this.state.page : pg;
     L = L || this.state.L;
+    // Test the fixed tray before converting the pointer to page coordinates.
+    // The two outer gutters on a tablet still belong to their own grid.
+    const offset=this.dockOffset();
+    if (cy > 700 && (!offset || (cx >= offset && cx < offset+390))) {
+      const count=L.dock.length-(L.dock.includes(id)?1:0);
+      if (count >= 4) return { z: 'dock', full: true };
+      const x0 = this.dockLeft(count+1);
+      return { z: 'dock', i: Math.max(0, Math.min(count, Math.floor((cx - x0) / 87.5))) };
+    }
     const page = this.dragPage(cx, pg, L);
     if (page !== pg) { cx -= 390; pg = page; }
-    else if (cy > 700 && (!this.g?.wide || cx < 390)) {
-      const d = L.dock.filter((x) => x !== id);
-      if (d.length >= 4) return { z: 'dock', full: true };
-      const n = d.length + 1, x0 = 20 + (350 - n * 87.5) / 2;
-      return { z: 'dock', i: Math.max(0, Math.min(d.length, Math.floor((cx - x0) / 87.5))) };
-    }
     const top = this.gridTop(pg), rows = Math.floor(this.cap(pg) / 4);
     const col = Math.max(0, Math.min(3, Math.floor((cx - 20) / 87.5)));
     const row = Math.max(0, Math.min(rows - 1, Math.floor((cy - top + 6) / 100)));
-    const len = (L.pages[pg] || []).filter((x) => x !== id).length;
+    const icons=L.pages[pg];
+    const len=icons ? icons.length-(icons.includes(id)?1:0) : 0;
     return { z: 'grid', p: pg, i: Math.min(row * 4 + col, len) };
   }
   preview(L, id, tg) {
@@ -3054,10 +3399,10 @@ class Component extends DCLogic {
       g.draw = Array.from(host.querySelectorAll('['+attr+']')).find(el=>el.getAttribute(attr)===id);
     }
     if (!g.draw) return;
-    const x = g.pos.x+(widget?this.state.page*390:0);
+    const x = g.pos.x+(widget?this.state.page*390:-this.dockOffset());
     g.draw.style.setProperty('--hm-drag-x',x.toFixed(2)+'px');
     g.draw.style.setProperty('--hm-drag-y',g.pos.y.toFixed(2)+'px');
-    g.draw.setAttribute('data-hm-drag',widget?'widget':'app');
+    if (!g.draw.hasAttribute('data-hm-drag')) g.draw.setAttribute('data-hm-drag',widget?'widget':'app');
   }
   releasePaint(g) {
     if (!g.draw) return;
@@ -3093,7 +3438,7 @@ class Component extends DCLogic {
       g.drop=drop;
       let tg;
       if (candidate) {
-        tg = hit && cur?.merge===hit ? cur : this.where(this.state.L,g.id) || {full:true};
+        tg = hit && cur?.merge===hit ? cur : g.origin || {full:true};
         if (this.mg!==hit) {
           this.mg=hit;
           clearTimeout(this.mgT);
@@ -3122,7 +3467,7 @@ class Component extends DCLogic {
     if (g.untie) g.untie();
     this.releasePaint(g);
     this.g=null;
-    if(this._iconDirty)this.refreshIconWindow();
+    if (this._iconDirty) this.refreshIconWindow();
     const root=document.getElementById('hmroot');
     try { if (root?.hasPointerCapture(g.pid)) root.releasePointerCapture(g.pid); } catch {}
   }
@@ -3157,7 +3502,60 @@ class Component extends DCLogic {
     e.preventDefault();
     if (e.nativeEvent?.defaultPrevented) tap.button.click();
   };
+  pageLayers() {
+    return ['hmwidgets','hmgrid','hmpar'].map(id=>document.getElementById(id));
+  }
+  // A new turn takes over the current motion at the painted position.
+  // Read animation timing instead of forcing layout of the new icons.
+  pagePosition(page) {
+    const turn=this._turn;
+    const t=turn?.animation.effect?.getComputedTiming().progress;
+    return t==null ? -390*page : turn.from+(turn.to-turn.from)*t;
+  }
+  syncPageMotion(previous) {
+    const next=this.state.page;
+    this.playPage(this.pageLayers(),this.pagePosition(previous),-390*next,Math.abs(previous-next)>1);
+  }
+  playPage(layers,from,to,skip=false,easing) {
+    const motion=window.WarmthMotion;
+    this.cancelTurn();
+    if (!motion?.animate || !motion.gestures() || Math.abs(from-to)<.1) return;
+    // A direct jump or several quick taps can cross an unmounted page.
+    // Reveal the destination in place instead of scrolling over a blank.
+    const cross=skip || Math.abs(from-to)>(this.state.widePages?780:390)+.5;
+    const running=[];
+    for (const layer of layers) {
+      if (!layer || (cross && layer.id==='hmpar')) continue;
+      const scale=layer.id==='hmpar' ? .06 : 1;
+      const frames=cross?[{opacity:.68},{opacity:1}]:[from,to].map(x=>({transform:'translateX('+(x*scale)+'px)'}));
+      const a=motion.animate(layer,frames,cross?160:'page',!cross && easing?{easing}:{});
+      if (a) running.push(a);
+    }
+    if (!running.length) return;
+    const flight=this._turn={from:cross?to:from,to,running,animation:running[0]};
+    const done=()=>{ if (this._turn===flight) this._turn=null; };
+    flight.animation.finished.then(done,done);
+  }
+  cancelTurn() {
+    if (!this._turn) return;
+    for (const a of this._turn.running) a.cancel();
+    this._turn=null;
+  }
+  // Keep one tab stop and a bounded strip even with hundreds of shortcuts.
+  pageKeys = e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing ||
+        this.g || this.state.edit || !e.target.matches('.pgd[aria-current]')) return;
+    const {page,L}=this.state, end=L.pages.length+this.csHomeN()-1;
+    const next={ArrowLeft:page-1,ArrowRight:page+1,Home:0,End:end}[e.key];
+    if (!Number.isInteger(next)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (next<0 || next>end || next===page) return;
+    const group=e.currentTarget;
+    this.setState({page:next},()=>group.querySelector('[aria-current="page"]')?.focus({preventScroll:true}));
+  };
   hpd = (e) => {
+    this.cancelFolderReveal();
     if (e.button>0 || e.isPrimary===false) {
       if (e.isPrimary===false && !this.beginOverview?.(this.g,e)) this.cancelHomePointer();
       return;
@@ -3195,9 +3593,39 @@ class Component extends DCLogic {
     const at = this.where(this.state.L, id), g = this.g;
     if (!at || !g) return;
     const q = this.xy(at, this.state.L);
-    g.mode = 'drag'; g.ox = px - q.x; g.oy = py - q.y; g.pos={x:q.x,y:q.y};
+    // Catch a returning icon where it is, without forcing a layout read.
+    const landing=this._landing;
+    if (landing) {
+      if (landing.id===id) {
+        const t=landing.animation.effect.getComputedTiming().progress;
+        if (t!=null) {
+          q.x+=landing.dx*(1-t);
+          q.y+=landing.dy*(1-t);
+        }
+      }
+      landing.animation.cancel();
+      this._landing=null;
+    }
+    g.mode = 'drag'; g.origin=at; g.ox = px - q.x; g.oy = py - q.y; g.pos={x:q.x,y:q.y};
     this.edgeDir = 0;
     this.setState({ dr: { id, x: q.x, y: q.y, tg: at } },()=>this.dragPaint(g));
+  }
+  landIcon(g) {
+    // The floating layer uses viewport coordinates. A grid drop mounts a
+    // different element, so a CSS transition alone cannot bridge the gap.
+    const motion=window.WarmthMotion;
+    if (!motion?.animate || !motion.gestures() || this.g || !g.pos || this.state.fo) return;
+    const at=this.where(this.state.L,g.id);
+    if (at?.z!=='grid' || !this.pageShown(at.p)) return;
+    const node=document.getElementById('hmgrid')?.querySelector('[data-app="'+CSS.escape(g.id)+'"]');
+    if (!node) return;
+    const q=this.xy(at,this.state.L), dx=g.pos.x-q.x, dy=g.pos.y-q.y;
+    const frame=(p,s)=>({transform:'translate3d('+(p.x+this.state.page*390)+'px,'+p.y+'px,0) scale('+s+')',zIndex:40});
+    const animation=motion.animate(node,[frame(g.pos,1.12),frame(q,1)],240);
+    if (!animation) return;
+    this._landing={id:g.id,animation,dx,dy};
+    const done=()=>{ if (this._landing?.animation===animation) this._landing=null; };
+    animation.finished.then(done,done);
   }
   // 手指移動只改三層的位移。頁碼在放手時才交給樣板，避免每個事件重建整個桌面。
   startSwipe(g) {
@@ -3205,17 +3633,17 @@ class Component extends DCLogic {
     if (this._csg) { this._csg.cancel = true; clearTimeout(this._csLp); }
     g.page = this.state.page;
     g.last = this.state.L.pages.length - 1 + this.csHomeN();
-    g.layers = ['hmwidgets', 'hmgrid', 'hmpar'].map(id => document.getElementById(id));
-    g.start = -390 * g.page;
-    // 上一頁的吸附動畫還沒停就接著滑，從螢幕上的位置接手。
-    try { g.start = new DOMMatrixReadOnly(getComputedStyle(g.layers[0]).transform).m41; } catch (x) {}
+    g.layers=this.pageLayers();
+    g.start=this.pagePosition(g.page);
+    if (this._turn) {
+      // Preserve the painted position until the next pointer sample.
+      this.paintSwipe(g,g.start);
+      this.cancelTurn();
+    }
     // Re-grabbing an elastic edge must not resist the same distance twice.
     const edge=Math.max(-390*g.last,Math.min(0,g.start)), over=g.start-edge;
     if (over && Math.abs(over)<52) g.start=edge+over/(1-Math.abs(over)/52);
-    for (const layer of g.layers) {
-      layer.style.transition = 'none';
-      layer.style.willChange = 'transform';
-    }
+    for (const layer of g.layers) layer.style.willChange='transform';
   }
   paintSwipe(g, x) {
     const t = 'translateX(' + x.toFixed(1) + 'px)';
@@ -3226,9 +3654,14 @@ class Component extends DCLogic {
   followSwipe(g) {
     if (window.WarmthMotion?.gestures()===false) return;
     const raw=g.start+g.lx-g.sx;
-    const edge=Math.max(-390*g.last,Math.min(0,raw)), over=raw-edge;
+    // Reversing a half-finished turn must not pull a second screen of
+    // unmounted icons into view. Leave the full bounce at the outer edges.
+    const span=g.wide?2:1;
+    const left=-390*Math.min(g.last,g.page+span), right=-390*Math.max(0,g.page-span);
+    const edge=Math.max(left,Math.min(right,raw)), over=raw-edge;
+    const limit=edge===0 || edge===-390*g.last ? 52 : 12;
     // The local slope is also the fraction of finger speed at release.
-    const k=1/(1+Math.abs(over)/52);
+    const k=1/(1+Math.abs(over)/limit);
     g.slope=k*k;
     this.paintSwipe(g,edge+over*k);
   }
@@ -3236,21 +3669,14 @@ class Component extends DCLogic {
     const g = this.g;
     if (!g || g.mode !== 'swipe') return;
     if (g.raf!=null) cancelAnimationFrame(g.raf);
-    const distance=-390*page-(g.position??g.start);
-    const motion=window.WarmthMotion;
-    const ease=motion?.easing(motion.gestures() ? motion.release(speed*(g.slope??1),distance,'page') : 0);
-    for (const layer of g.layers) {
-      if (ease) layer.style.setProperty('--swipe-ease',ease);
-      layer.style.transition = '';
-      layer.style.willChange = '';
-    }
-    this.paintSwipe(g, -390 * page);
-    if (ease) this.later(motion.ms('page')+40,()=>{
-      for (const layer of g.layers)
-        if (layer.style.getPropertyValue('--swipe-ease')===ease) layer.style.removeProperty('--swipe-ease');
-    });
+    const from=g.position??g.start, to=-390*page, motion=window.WarmthMotion;
+    const ease=motion?.easing(motion.gestures() ? motion.release(speed*(g.slope??1),to-from,'page') : 0);
+    if (page!==this.state.page) this._releasedPage=page;
+    this.paintSwipe(g,to);
+    for (const layer of g.layers) layer.style.willChange='';
+    this.playPage(g.layers,from,to,false,ease);
     this.g = null;
-    if(this._iconDirty)this.refreshIconWindow();
+    if (this._iconDirty) this.refreshIconWindow();
   }
   hpm = (e) => {
     const g = this.g;
@@ -3326,9 +3752,6 @@ class Component extends DCLogic {
       if (g.raf!=null || Math.abs(dx-(g.lx-g.sx))>.01) {
         g.lx=g.sx+dx;
         this.followSwipe(g);
-        // Flush a pending final sample once, never on each move. An immediate
-        // release must start its CSS transition at the finger, even in one tick.
-        if (g.position!=null) void getComputedStyle(g.layers[0]).transform;
       }
       if (vx <= .45 && (dx < -60 || vx < -.45) && pg < last) pg++;
       else if (vx >= -.45 && (dx > 60 || vx > .45) && pg > 0) pg--;
@@ -3338,6 +3761,14 @@ class Component extends DCLogic {
     }
     if (g.mode==='drag' || g.mode==='wdrag') {
       if (e.pointerType==='touch') this._dropAt=performance.now();
+      // A fast release may be the only event at the destination. Flush it
+      // before accepting a previous merge, Dock slot or widget placement.
+      if (g.scale && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        const x=g.sx+(e.clientX-g.x0)/g.scale, y=g.sy+(e.clientY-g.y0)/g.scale;
+        if (x!==g.lx || y!==g.ly) {
+          g.lx=x; g.ly=y; g.waiting=true;
+        }
+      }
       this.flushMove(g);
     }
     const armed = this.mg;
@@ -3352,11 +3783,26 @@ class Component extends DCLogic {
       const dest=g.drop||dr?.tg;
       if(g.base?.fo && (!dest || dest.full)) {
         this.setState({...g.base,dr:null});
-        this.flash('Dock 已滿，App 已放回資料夾');
+        const reason='Dock 已滿，App 已放回資料夾';
+        this.flash(this.homeText?.(reason) || reason);
         return;
       }
-      const L = this.trim(this.preview(this.state.L, g.id, dest));
-      this.setState({ L, dr: null, page: Math.min(this.state.page, L.pages.length - 1) });
+      // A long press without a move only enters edit mode. Don't normalize
+      // the layout, invalidate Undo or touch storage for the original slot.
+      const src=g.origin;
+      if (src && g.base?.L===this.state.L && (!dest || dest.full ||
+          dest?.z===src.z && dest.p===src.p && dest.i===src.i)) {
+        this.setState({dr:null},()=>this.landIcon(g));
+        return;
+      }
+      const packed=this.preview(this.state.L,g.id,dest);
+      if (packed.pages.length>this.pageLimit(g.base?.L)) {
+        this.setState({...g.base,dr:null});
+        return this.deskFull();
+      }
+      const L=this.trim(packed);
+      const page=this.landingPage(L,this.where(L,g.id)?.p);
+      this.setState({L,dr:null,page},()=>this.landIcon(g));
       this.saveLay(L);
     } else if (g.mode === 'wdrag') {
       this.wDragEnd(g);
@@ -3379,13 +3825,18 @@ class Component extends DCLogic {
     let L = s.L;
     const pg = s.page + dir;
     if (pg < 0) return;
-    if (pg >= L.pages.length) { if (L.pages.length >= 4) return; L = { pages: L.pages.concat([[]]), dock: L.dock }; }
+    if (pg >= L.pages.length) {
+      // One draft page per drag. Holding the edge must not keep creating
+      // empty pages. Use the same upper bound as the layout file reader.
+      if (pg>=this.pageLimit(g.base?.L) || pg>g.base?.L?.pages.length) return;
+      L = { pages: L.pages.concat([[]]), dock: L.dock };
+    }
     const dr = s.dr;
     clearTimeout(this.mgT);
     this.mg=null;
     const pos=g.pos||dr;
-    g.drop=null;
-    this.setState({L,page:pg,dr:dr?{...dr,...pos,tg:this.targetAt(pos.x+44,pos.y+31,g.id,pg,L)}:dr},()=>this.dragPaint(g));
+    g.drop=dr?this.targetAt(pos.x+44,pos.y+31,g.id,pg,L):null;
+    this.setState({L,page:pg,dr:dr?{...dr,...pos,tg:g.drop}:dr},()=>this.dragPaint(g));
     this.edgeT = setTimeout(() => this.flipEdge(dir), 950);
   }
 
@@ -3595,24 +4046,34 @@ class Component extends DCLogic {
   isF(id) { return !!(id && this.state.F[id]); }
   folderName(target) { return this.FN[this.CATS[target]] || (/^(chizu|sc_)/.test(target) ? '芝芝' : '資料夾'); }
   hitIcon(cx, cy, id, zone=false) {
-    // Use saved slots for merging. Inserting the dragged item into a preview
-    // must not shift the adjacent icon under a stationary pointer.
-    const s = this.state, Ld = s.L;
-    let best = null, bd = 1e9;
-    const page = this.dragPage(cx, s.page, Ld);
-    (Ld.pages[page] || []).concat(Ld.dock).forEach((k) => {
-      if (k === id) return;
-      const at = this.where(Ld, k);
-      if (!at) return;
-      const q = this.xy(at, Ld), d = Math.hypot(q.x + 44 - cx, q.y + 31 - cy);
-      if (d < bd) { bd = d; best = k; }
-    });
-    if (zone && best) {
-      const q=this.xy(this.where(Ld,best),Ld);
-      if (Math.abs(q.x+44-cx)<=44 && Math.abs(q.y+31-cy)<=44)
-        return {id:best,center:bd<27};
+    // Measure the saved slots once per drag, not the animated preview.
+    // The second visible page has its own targets and viewport offset.
+    const {L,wl,page}=this.state, p=this.dragPage(cx,page,L), g=this.g;
+    let layout=g?.slots;
+    if (!layout || layout.L!==L || layout.wl!==wl || layout.page!==page) {
+      layout={L,wl,page,rows:[]};
+      if (g) g.slots=layout;
     }
-    return zone?null:bd<25?best:null;
+    let slots=layout.rows[p];
+    if (!slots) {
+      slots=layout.rows[p]=[];
+      const add=(key,at)=>{
+        const q=this.xy(at,L);
+        slots.push({id:key,x:q.x+44,y:q.y+31});
+      };
+      L.pages[p]?.forEach((key,i)=>add(key,{z:'grid',p,i}));
+      L.dock.forEach((key,i)=>add(key,{z:'dock',i}));
+    }
+    let best, dist=Infinity;
+    for (const item of slots) {
+      if (item.id===id) continue;
+      const dx=item.x-cx, dy=item.y-cy, d=dx*dx+dy*dy;
+      if (d<dist) { best=item; dist=d; }
+    }
+    if (!best) return null;
+    if (!zone) return dist<25*25?best.id:null;
+    return Math.abs(best.x-cx)<=44 && Math.abs(best.y-cy)<=44
+      ? {id:best.id,center:dist<27*27} : null;
   }
   canMerge(id, k) { if (!id || !k || this.isF(id) || !this.A[id]) return false; const f = this.state.F[k]; return f ? f.apps.length < 72 && !f.apps.includes(id) : !!this.A[k]; }
   mergeArm(hit) {
@@ -3620,6 +4081,11 @@ class Component extends DCLogic {
     if (!g || g.mode !== 'drag' || !dr || this.mg !== hit) return;
     try { if (navigator.vibrate) navigator.vibrate(6); } catch (x) {}
     this.setState({dr:{...dr,...g.pos,tg:{...dr.tg,merge:hit}}},()=>this.dragPaint(g));
+  }
+  cancelFolderReveal() {
+    if (this._revealTimer==null) return;
+    this.cancelLater(this._revealTimer);
+    this._revealTimer=null;
   }
   mergeInto(id, target) {
     const s = this.state, F = Object.assign({}, s.F), at = this.where(s.L, target);
@@ -3635,12 +4101,17 @@ class Component extends DCLogic {
       open = fid;
     }
     const L = this.trim(this.norm(base));
-    this.setState({ L, F, fseq, dr: null, page: Math.min(s.page, L.pages.length - 1) });
+    this.setState({L,F,fseq,dr:null,page:this.landingPage(L,this.where(L,open||target)?.p)});
     if (!this.saveLay(L,F,s.lib,fseq)) return false;
     if (open) {
       document.dispatchEvent(new Event('wos:folder-created'));
-      this.later(window.WarmthMotion?.ms(280) ?? 280, () => {
-        if (!this.g && !this.state.fo && this.state.F[open] && !document.hidden) this.openFolder(open);
+      this.cancelFolderReveal();
+      this._revealTimer=this.later(window.WarmthMotion?.ms(280) ?? 280, () => {
+        this._revealTimer=null;
+        const now=this.state;
+        if (!this.g && now.edit && now.F===F && now.L===L && !now.fo && !now.libOn &&
+            !now.wpOn && !now.wed && !now.call && !now.phone && this.homeVisible() && this.deskCurrent())
+          this.openFolder(open);
       });
     }
     else this.flash('已放進「' + F[target].n + '」');
@@ -3691,13 +4162,15 @@ class Component extends DCLogic {
     const n=this.folderLabel(String(this.state.foN||'').trim())||f.n;
     return {...f,n,apps,look:this.fdLook(this.state.foLook)};
   }
+  pressFolder = globalThis.WarmthDesk?.pressFolder;
   openFolder(fid, _fresh, action) {
     const f=this.state.F[fid];
     if(!f) return;
+    this.cancelFolderReveal();
     this.cancelHomePointer();
     document.dispatchEvent(new Event('wos:folder'));
     this.loadFolderDrag?.();
-    this.setState({fo:fid,foN:f.n,foP:0,
+    this.setState({fo:fid,foAnchor:fid,foN:f.n,foP:0,
       foLook:this.fdLook(f.look),foStyle:action==='style'},()=>{
       if(this.state.fo!==fid) return;
       const el=document.getElementById(action==='rename'?'fdname':'hmfolder');
@@ -3710,10 +4183,19 @@ class Component extends DCLogic {
     Array.from(icons).find(el=>el.dataset[inside?'fdId':'app']===id)?.querySelector('.app')?.focus({preventScroll:true});
   }
   fdPageTo(p,focusId) {
-    const f=this.state.F[this.state.fo];
+    const {fo,F}=this.state, f=F[fo];
     if(!f) return;
-    this.setState({foP:this.fdPage(f,p)},()=>{
+    const page=this.fdPage(f,p), active=document.activeElement;
+    const id=active?.closest('[data-fd-id]')?.dataset.fdId;
+    if (!focusId && id) {
+      const i=f.apps.indexOf(id);
+      if (i>=0) focusId=f.apps[Math.min(f.apps.length-1,page*9+i%9)];
+    }
+    this.setState({foP:page},()=>{
+      if (this.state.fo!==fo || this.state.foP!==page) return;
       if(focusId) this.focusShortcut(focusId,true);
+      else if (active?.matches('.fd-pager button:disabled'))
+        document.querySelector('.fd-pager button:enabled')?.focus({preventScroll:true});
     });
   }
   fdOrder(id,to) {
@@ -3742,8 +4224,9 @@ class Component extends DCLogic {
       e.preventDefault(); e.stopPropagation();
       if(this.g) this.cancelHomePointer();
       else if(e.target.id==='fdname'){
-        if(e.key==='Escape') this.setState({foN:s.F[s.fo].n},()=>e.target.blur());
-        else e.target.blur();
+        const leave=()=>{ if (this.state.fo===s.fo) panel?.focus({preventScroll:true}); };
+        if(e.key==='Escape') this.setState({foN:s.F[s.fo].n},leave);
+        else leave();
       } else if(s.foStyle)this.setState({foStyle:false});
       else this.closeFolder();
       return;
@@ -3788,6 +4271,7 @@ class Component extends DCLogic {
     } else pages[at.p].splice(at.i,1,...f.apps);
     delete F[fid];
     const L=this.norm({pages,dock});
+    if (L.pages.length>this.pageLimit()) return this.deskFull();
     this.setState({L,F,fo:null,foStyle:false});
     if (!this.saveLay(L,F)) return false;
     this.flash('資料夾已解散，App 都留在桌面');
@@ -3811,9 +4295,10 @@ class Component extends DCLogic {
     if(!cut) return;
     const {F}=cut, closed=!F[fid];
     const pages=cut.L.pages.map(p=>p.slice()), at=this.where(s.L,fid);
-    let p=at?.z==='grid'?at.p:s.page;
+    let p=at?.z==='grid'?at.p:Math.min(s.page,pages.length-1);
     if((pages[p]||[]).length>=this.cap(p)) {
       p=pages.findIndex((x,k)=>x.length<this.cap(k));
+      if (p<0 && pages.length>=this.pageLimit()) return this.deskFull();
       if(p<0) { pages.push([]);p=pages.length-1; }
     }
     pages[p].push(id);
@@ -3823,7 +4308,8 @@ class Component extends DCLogic {
     // remaining shortcut at the folder's location when the pair dissolves.
     const from=s.F[fid].apps;
     const next=closed?from.find(key=>key!==id):F[fid].apps[Math.min(from.indexOf(id),F[fid].apps.length-1)];
-    this.setState({L,F,fo:closed?null:fid,foP:closed?0:this.fdPage(F[fid],s.foP),page:Math.min(p,L.pages.length-1)},()=>{
+    const page=this.landingPage(L,this.where(L,closed?next:fid)?.p);
+    this.setState({L,F,fo:closed?null:fid,foP:closed?0:this.fdPage(F[fid],s.foP),page},()=>{
       if(this.state.fo===(closed?null:fid)) this.focusShortcut(next,!closed);
     });
     if (!this.saveLay(L,F)) return false;
@@ -3853,6 +4339,7 @@ class Component extends DCLogic {
       if (p < 0) { r.L.pages.push([]); p = n; }
       r = D.change(r, [id], [], p);
     });
+    if (r.L.pages.length>this.pageLimit()) return false;
     const L = this.trim(this.norm(r.L)), at = add.length ? this.where(L, add[0]) : null;
     this.setState({ L, F: r.F, lib: r.lib, nu: add, page: at && at.z === 'grid' ? at.p : Math.min(s.page, L.pages.length - 1) });
     this.saveLay(L, r.F, r.lib, undefined, was);
@@ -3860,6 +4347,7 @@ class Component extends DCLogic {
   }
   // 長按選單「移到上一頁／下一頁」：放到那一頁的最後，滿了就換掉最後一格（後面的往後移）；沒有下一頁就開新的
   toPage(id, p) {
+    if (p>=this.pageLimit()) return this.deskFull();
     const s = this.state, pages = s.L.pages.map((x) => x.filter((y) => y !== id));
     if (p >= pages.length) pages.push([]);
     pages[p].splice(Math.max(0, Math.min(pages[p].length, this.cap(p) - 1)), 0, id);
@@ -3893,9 +4381,10 @@ class Component extends DCLogic {
   wallInit() { let raw = null, o = null; try { raw = window.localStorage.getItem('warmth.wallpaper'); o = JSON.parse(raw || 'null'); } catch (e) { o = null; } this._wallRaw = raw; this._wallNight = this.wallKey(); return this.wallParse(o); }
   originOf(id) {
     const L = this.state.L, at = id ? this.where(L, id) : null;
-    if (!at) return { x: 195, y: 422 };
+    const width=this.state.widePages ? 780 : 390;
+    if (!at) return { x: width/2, y: 422 };
     const q = this.xy(at, L);
-    if (q.x < -40 || q.x > 380) return { x: 195, y: 422 };
+    if (q.x < -40 || q.x > width-10) return { x: width/2, y: 422 };
     return { x: Math.round(q.x + 44), y: Math.round(q.y + 31) };
   }
   pipDown = (e) => {
@@ -3958,10 +4447,10 @@ class Component extends DCLogic {
     const fmt = (n) => (n.length > 4 ? n.slice(0, 4) + ' ' + n.slice(4, 7) + (n.length > 7 ? ' ' + n.slice(7) : '') : n);
     const keyList = (fn) => this.KEYS.map((k) => ({ d: k[0], l: k[1], press: () => fn(k[0]) }));
     const L = s.dr ? this.preview(s.L, s.dr.id, s.dr.tg) : s.L;
-    // 桌面用整排座標，Dock 和手上的圖示用視窗座標。用 xid 保留整理時其他圖示的身分。
+    // 桌面用整排座標。Dock 和浮起的圖示以置中的 390px 畫布為基準。
     const stripX = -s.page * 390;
-    const grid = { id: 'hmgrid', add: true, offset: stripX, transform: 'translateX(' + stripX + 'px)', icons: [], fold: [] };
-    const dock = { id: 'hmdock', add: false, offset: 0, transform: 'none', icons: [], fold: [] };
+    const grid = { id: 'hmgrid', add: !s.edit, offset: stripX, transform: 'translateX(' + stripX + 'px)', icons: [], fold: [] };
+    const dock = { id: 'hmdock', add: false, offset: this.dockOffset(), transform: 'none', icons: [], fold: [] };
     // One pass over visible positions. Preserve where()'s dock precedence
     // and first-match rule even while previewing a drop between pages.
     const positions = new Map();
@@ -3969,34 +4458,44 @@ class Component extends DCLogic {
     L.pages.forEach((page,p)=>page.forEach((id,i)=>{
       if(!positions.has(id))positions.set(id,{z:'grid',p,i});
     }));
-    // Pre-rendered controls must never accept focus or taps. A tablet
-    // shows the current page and its right neighbour at the same time.
-    const wide=document.documentElement.classList.contains('wos-wide');
-    const left=s.page, right=left+(wide?1:0), prev=this._iconFrame;
-    const onPage=p=>p>=left && p<=right;
-    const from=Math.min(left-1,prev?.left??left), to=Math.max(right+1,prev?.right??right);
-    const frame=this._iconDraft={left,right,wide,drawn:new Set(),trim:from<left-1 || to>right+1};
-    const mounted=at=>at && (at.z==='dock' || at.p>=from && at.p<=to);
-    const interactive=at=>!!at && (at.z==='dock' || onPage(at.p));
+    // Keep neighbouring pages painted for a continuous swipe. Only visible
+    // pages and the Dock get edit animations, controls and keyboard focus.
+    const activeSlot=at=>at && (at.z==='dock'||this.pageShown(at.p));
+    const span=s.widePages?2:1;
+    const far=at=>at?.z==='grid' && (at.p<s.page-span || at.p>=s.page+2*span);
+    // Only the visible page owns an exit animation. Forget removed apps
+    // after their fade, or immediately when the user changes pages.
+    const prior=this._iconFrame?.page===s.page ? this._iconFrame.icons : null;
+    const next=this._iconDraft={page:s.page,icons:new Map(),due:0};
+    const now=performance.now();
     Object.keys(A).forEach((id, k) => {
       const a = A[id], at = positions.get(id), drag = !!s.dr && s.dr.id === id, tgt = !!(s.dr && s.dr.tg && s.dr.tg.merge === id), sink = drag && !!(s.dr.tg && s.dr.tg.merge);
-      if (!drag && (at ? !mounted(at) : !prev?.drawn.has(id))) return;
-      const on=interactive(at) && !drag;
+      if (!drag && far(at)) return;
+      const active=!drag && activeSlot(at);
+      if (active || drag) next.icons.set(id,0);
+      else if (!at) {
+        const previous=prior?.get(id);
+        if (previous==null) return;
+        const until=previous || now+(window.WarmthMotion?.ms('page')??300);
+        if (until<=now) return;
+        next.icons.set(id,until);
+        if (!next.due || until<next.due) next.due=until;
+      }
       let q;
       if (drag) q = { x: s.dr.x, y: s.dr.y };
       else if (at) q = this.xy(at, L);
       else q = this.lastPos[id] || { x: 151, y: 380 };
       if (at && !drag) this.lastPos[id] = q;
       const badge = id === 'phone' ? s.missed : (a.badge || 0), shown = !!at || drag;
-      if (shown) frame.drawn.add(id); else frame.trim=true;
+      const enabled=!s.edit && active;
       const layer = drag || s.L.dock.includes(id) ? dock : grid;
       layer.icons.push({
         xid: id, id, n: a.n, d: a.d, g: a.g, glow: a.glow, art: id === 'cycle', noArt: id !== 'cycle' && !a.img, pic: !!a.img, bgi: a.img ? 'url(' + a.img + ')' : '', href: a.href || '', isLink: !!a.href, isBtn: !a.href,
-        x: (q.x - layer.offset).toFixed(1), y: q.y.toFixed(1), s: sink ? 0.86 : drag ? 1.12 : tgt ? 1.08 : (shown ? 1 : 0.3), op: shown ? 1 : 0, mgO: tgt ? 1 : 0, mgS: tgt ? 1 : 0.6, inert: on ? null : '', pe: on ? 'auto' : 'none', z: drag ? 60 : (shown ? 2 : 1),
+        x: (q.x - layer.offset).toFixed(1), y: q.y.toFixed(1), s: sink ? 0.86 : drag ? 1.12 : tgt ? 1.08 : (shown ? 1 : 0.3), op: shown ? 1 : 0, merge: s.edit && active ? (tgt ? 'on' : 'off') : null, pe: active ? 'auto' : 'none', z: drag ? 60 : (shown ? 2 : 1),
         sh: drag ? 'drop-shadow(0 16px 18px rgba(0,0,0,.45))' : 'none',
         tr: drag ? 'none' : 'transform var(--wm-folder,.46s) var(--wm-ease,cubic-bezier(.2,.9,.2,1)), opacity var(--wm-page,.3s)',
-        jig: !on ? '' : s.edit ? (k % 2 ? 'jig2' : 'jig') : s.nu && s.nu.indexOf(id) >= 0 ? 'icin' : '', dl: '-' + ((k * 0.07) % 0.3).toFixed(2) + 's',
-        ape: s.edit || !on ? 'none' : 'auto', ti: s.edit || !on ? '-1' : '0', isEd: s.edit && !drag && !!at, lop: !s.labels || drag ? 0 : 1,
+        jig: s.edit && active ? (k % 2 ? 'jig2' : 'jig') : active && s.nu?.includes(id) ? 'icin' : '', dl: '-' + ((k * 0.07) % 0.3).toFixed(2) + 's',
+        inert:active?null:'', ape: enabled ? 'auto' : 'none', ti: enabled ? '0' : '-1', isEd: s.edit && active, lop: !s.labels || drag ? 0 : 1,
         hasBadge: id === 'phone' || !!a.badge, badge, bT: badge > 0 ? 'scale(1)' : 'scale(0)',
         aria: a.n + (badge > 0 ? '，' + deskText('# 則通知').replace('#',badge) : ''),
         tap: () => this.tapApp(id), rm: () => this.removeApp(id)
@@ -4005,28 +4504,35 @@ class Component extends DCLogic {
 
     Object.keys(s.F).forEach((fid, k) => {
       const f = s.F[fid], at = positions.get(fid), drag = !!s.dr && s.dr.id === fid, tgt = !!(s.dr && s.dr.tg && s.dr.tg.merge === fid);
-      if(!drag && !mounted(at))return;
-      const on=interactive(at) && !drag;
+      if (!drag && far(at)) return;
       let q;
       if (drag) q = { x: s.dr.x, y: s.dr.y }; else if (at) q = this.xy(at, L); else q = this.lastPos[fid] || { x: 151, y: 380 };
       if (at && !drag) this.lastPos[fid] = q;
       const shown = !!at || drag, g0 = A[f.apps[0]], badge = f.apps.indexOf('phone') >= 0 ? s.missed : 0;
+      const active=!drag && activeSlot(at);
       const layer = drag || s.L.dock.includes(fid) ? dock : grid;
-      layer.fold.push({surface:this.fdPaint(f.look,'var(--htile)'), xid: fid, id: fid, n: f.n, x: (q.x - layer.offset).toFixed(1), y: q.y.toFixed(1), s: drag ? 1.12 : tgt ? 1.14 : (shown ? 1 : 0.3), op: shown ? 1 : 0, inert: on ? null : '', pe: on ? 'auto' : 'none', z: drag ? 60 : (shown ? 2 : 1),
+      layer.fold.push({surface:this.fdPaint(f.look,'var(--htile)'), xid: fid, id: fid, n: f.n, x: (q.x - layer.offset).toFixed(1), y: q.y.toFixed(1), s: drag ? 1.12 : tgt ? 1.14 : (shown ? 1 : 0.3), op: shown ? 1 : 0, pe: active ? 'auto' : 'none', z: drag ? 60 : (shown ? 2 : 1),
         sh: drag ? 'drop-shadow(0 16px 18px rgba(0,0,0,.45))' : 'none', tr: drag ? 'none' : 'transform var(--wm-folder,.46s) var(--wm-ease,cubic-bezier(.2,.9,.2,1)), opacity var(--wm-page,.3s)',
-        jig: s.edit && on ? (k % 2 ? 'jig' : 'jig2') : '', dl: '-' + ((k * 0.11) % 0.3).toFixed(2) + 's', ti: on ? '0' : '-1', lop: !s.labels || drag ? 0 : 1, ring: tgt ? 4 : 0,
+        jig: s.edit && active ? (k % 2 ? 'jig' : 'jig2') : '', dl: '-' + ((k * 0.11) % 0.3).toFixed(2) + 's', ti: active ? '0' : '-1', inert:active?null:'', lop: !s.labels || drag ? 0 : 1, ring: tgt ? 4 : 0,
         glow: g0 ? g0.glow : 'rgba(150,180,255,.25)', mini: f.apps.slice(0, 9).map((x) => ({ d: A[x].d, g: A[x].g, pic: !!A[x].img, noPic: !A[x].img, bgi: A[x].img ? 'url(' + A[x].img + ')' : '' })), aria: deskText('資料夾') + '「' + f.n + '」' + (badge > 0 ? '，' + badge + ' 則通知' : ''), tap: () => this.openFolder(fid), hasBadge: badge > 0, badge });
     });
     // 「＋」：接在最後一個有空位的頁面後面；每一頁都滿了就改放在頁點旁邊
     let pl = -1; for (let i = L.pages.length - 1; i >= 0 && pl < 0; i--) if (L.pages[i].length < this.cap(i)) pl = i;
     const pq = pl < 0 ? { x: stripX + 151, y: 580 } : this.xy({ z: 'grid', p: pl, i: L.pages[pl].length }, L), plOn = pl >= 0 && !s.dr;
-    const canAdd=plOn && onPage(pl);
-    const plus = { inert:canAdd?null:'', ti:canAdd?'0':'-1', x: (pq.x - stripX).toFixed(1), y: pq.y.toFixed(1), op: plOn ? 1 : 0, pe: canAdd ? 'auto' : 'none', lop: s.labels ? 1 : 0, dot: pl < 0 };
-    const foF = s.fo ? s.F[s.fo] : null, foOn = !!foF, foAt = foOn ? this.where(s.L, s.fo) : null, foQ = foAt ? this.xy(foAt, s.L) : { x: 151, y: 380 };
+    const canAdd=plOn && this.pageShown(pl);
+    const plus = { x: (pq.x - stripX).toFixed(1), y: pq.y.toFixed(1), inert:canAdd?null:'', ti:canAdd?'0':'-1', op: plOn ? 1 : 0, pe: canAdd ? 'auto' : 'none', lop: s.labels ? 1 : 0, dot: pl < 0 && !s.edit };
+    const foF = s.fo ? s.F[s.fo] : null, foOn = !!foF;
+    // Preserve the fold's footprint while it closes. A scale of .2 moves
+    // the centre 80% towards the transform origin. Put that centre exactly
+    // on the source tile, also on the second visible page or in the Dock.
+    const source=s.fo||s.foAnchor, at=positions.get(source);
+    const slot=at && this.xy(at,L), center=405;
+    const pivot=slot ? 'calc(50% + ('+(slot.x+44)+'px - var(--wos-dw,390px) / 2) / .8) calc(50% + '+((slot.y+31-center)/.8)+'px)' : '50% 50%';
     const fPage=foOn?this.fdPage(foF,s.foP):0;
     const fApps=foOn?foF.apps.slice(fPage*9,fPage*9+9):[], fPages=foOn?Math.ceil(foF.apps.length/9):1;
-    const foRows=foOn?Math.ceil(Math.min(9,foF.apps.length)/3):1, foH=14+foRows*104+(fPages>1?38:0);
-    const foPy=Math.round(405-foH/2), foDx=(foQ.x+44).toFixed(1), foDy=(foQ.y+31-(foPy+foH/2)).toFixed(1);
+    const count=s.F[source]?.apps.length||1;
+    const foRows=Math.ceil(Math.min(9,count)/3), foH=14+foRows*104+(count>9?38:0);
+    const foPy=Math.round(center-foH/2);
     const look=this.fdLook(s.foLook);
     const nameUnits=foOn ? window.WarmthDesk?.folderUnits?.(s.foN) ?? s.foN.length : 0;
     const fo = {
@@ -4044,7 +4550,7 @@ class Component extends DCLogic {
       })):[],
       opacity:look.opacity, changeOpacity:e=>this.setState({foLook:{...look,opacity:Number(e.target.value)}}),
       vis: foOn ? 'visible' : 'hidden', op: foOn ? 1 : 0, bf: foOn ? 'blur(26px) saturate(1.2)' : 'none', aria: foOn ? '資料夾「' + foF.n + '」' : '資料夾',
-      pt: foOn ? 'none' : 'translate(calc(' + foDx + 'px - var(--wos-dw, 390px) / 2), ' + foDy + 'px) scale(.2)', py: foPy, ty: foPy - 58, tt: foOn ? 'none' : 'translateY(10px)', by: foPy + foH + 22,
+      pivot, pt:foOn?'none':'scale(.2)', py: foPy, ty: foPy - 58, tt: foOn ? 'none' : 'translateY(10px)', by: foPy + foH + 22,
       width:(nameUnits*1.06).toFixed(2), long:nameUnits>10?'':null,
       wide:nameUnits>12?'':null, n:s.foN, onN:this.editFolderName,
       select:e=>e.target.select(),
@@ -4066,6 +4572,20 @@ class Component extends DCLogic {
     };
     const po = this.originOf('phone');
     const wpv = this.WPS[s.wp];
+    const pageLabel=n=>deskText('第 # 頁').replace('#',n);
+    const pageCount=L.pages.length+this.csHomeN();
+    const limit=s.edit?7:9, length=Math.min(limit,pageCount);
+    const start=Math.max(0,Math.min(s.page-Math.floor(limit/2),pageCount-limit));
+    const marks=Array.from({length},(_,i)=>{
+      const p=start+i, on=p===s.page;
+      const more=i===0 && start>0 || i===length-1 && start+length<pageCount;
+      if (s.edit) return {current:on?'':null,more:more?'':null};
+      const board=p>=L.pages.length, color=board?'var(--wk-acc)':'var(--hink)';
+      const bg=on?color:'color-mix(in srgb, '+color+(board?' 40%':' 30%')+', transparent)';
+      return {pageLabel:pageLabel(p+1),cur:on?'page':'false',ti:on?'0':'-1',bg,
+        t:'scale('+(on ? 1.12 : more ? .66 : 1)+')'+(board?' rotate(45deg)':''),
+        go:()=>this.setState({page:p})};
+    });
     return {
       stars: this.STARS, wp: wpv, par: (stripX * 0.06).toFixed(1),
       time: this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()),
@@ -4078,8 +4598,8 @@ class Component extends DCLogic {
       boardRetry:()=>this.loadHomeBoards(),
       csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX,
-      wgs: this.wgsVals(onPage), we: s.wed ? this.weVals() : {on:false}, wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
-      dots: L.pages.map((p, i) => ({ n: i + 1, pageLabel:deskText('第 # 頁').replace('#',i+1), cur: i === s.page ? 'page' : 'false', bg: i === s.page ? 'var(--hink)' : 'color-mix(in srgb, var(--hink) 30%, transparent)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots().map(dot=>({...dot,pageLabel:deskText('第 # 頁').replace('#',dot.n)}))),
+      wgs: this.wgsVals(), we: s.wed ? this.weVals() : {on:false}, wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
+      pageMarks:s.edit?marks:[], dots:s.edit?[]:marks, pageKeys:this.pageKeys, currentPage:pageLabel(s.page+1),
       iconLayers: [grid, dock], fo,
       eb:{op:s.edit?1:0, t:s.edit?'none':'translateY(-14px)',vis:s.edit?'visible':'hidden',
         active:s.edit?'':null, inert:s.edit?null:''},
@@ -4226,7 +4746,6 @@ class Component extends DCLogic {
   csHomeBoard() { const s = this.state, i = s.page - s.L.pages.length, B = this.csHomeBoards(); return i >= 0 && i < B.length ? B[i] : null; }
   csCurBoard() { return this.csHomeBoard(); }
   csHomePd = (e, id) => { if (this.csLiveDown(e, id)) this._csOwn = Date.now(); };
-  csHomeDots() { const s = this.state, n0 = s.L.pages.length; return this.csHomeBoards().map((b, i) => { const on = s.page === n0 + i; return { n: n0 + i + 1, cur: on ? 'page' : 'false', bg: on ? 'var(--wk-acc)' : 'color-mix(in srgb, var(--wk-acc) 40%, transparent)', t: on ? 'scale(1.15) rotate(45deg)' : 'rotate(45deg)', go: () => this.setState({ page: n0 + i }) }; }); }
   csHomeVals() {
     const s = this.state, B = this.csHomeBoards(), n0 = s.L.pages.length, now = s.csNow || Date.now();
     return B.map((b, i) => {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 import {pathToFileURL} from 'node:url';
 
-export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false,both=false,search=false}={}) {
+export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false,both=false,search=false,flow=false}={}) {
   const {page,browser,context,base,srv}=await localBrowser({width,height:844},[],{mobileTouch:touch});
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -101,6 +101,11 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     };
     const stop=()=>wait(()=>{const i=WOS.instance();return !i.g&&!i.state.dr&&!i.state.wdr&&!document.querySelector('[data-hm-drag],[data-hm-lift]');});
     await open();
+    if (flow) {
+      const {verifyHomeFlow}=await import('./home-flow.mjs');
+      await verifyHomeFlow({open,home:()=>frame,page,wait,stored,input,tick,stop,snapshot,errors});
+      return;
+    }
     if (search) {
       await returned();
       const {verifySearchPull}=await import('./home-search.mjs');
@@ -168,6 +173,33 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
       await stop();await open();
       const after=await snapshot();
       assert.equal(after.L.pages[1].includes('closet'),true);
+      // A tablet has one centred Dock. Both halves accept drops, while the
+      // blank area beside the tray stays part of the correct desktop page.
+      const tray=await box('[data-guide-dock]');
+      assert.ok(Math.abs(tray.width-350)<1);
+      assert.ok(Math.abs(tray.x+tray.width/2-scene.x-scene.width/2)<1);
+      for (const [i,id] of after.L.dock.entries()) {
+        const center=await point(id);
+        assert.ok(Math.abs(center.x-tray.x-(i+.5)*87.5)<2,id+' must be inside its slot');
+      }
+      const targets=await frame.evaluate(()=>{
+        const h=WOS.instance();
+        h.g={wide:true};
+        try {return [90,264,528,695].map(x=>h.targetAt(x,750,'forum')); }
+        finally {h.g=null;}
+      });
+      assert.deepEqual(targets.map(t=>t.z==='dock'&&t.full?'full':t.p),[0,'full','full',1]);
+      const last=after.L.dock.at(-1);
+      const donate=await point(last), rightSpace={x:scene.x+680,y:scene.y+550};
+      await hold(donate);
+      await move(donate,rightSpace);
+      await input('End',rightSpace);await stop();await open();
+      assert.ok((await snapshot()).L.pages[1].includes(last));
+      const back=await point(last), finalSlot={x:tray.x+306,y:tray.y+46};
+      await hold(back);
+      await move(back,finalSlot);
+      await input('End',finalSlot);await stop();await open();
+      assert.deepEqual((await snapshot()).L,after.L,'drop into the right half of the Dock, then reload');
       assert.deepEqual(after.L.pages.flat().sort(),old.L.pages.flat().sort());
       assert.deepEqual(errors,[]);
       console.log('✓ Direct transfer between two visible pages, release, cancel and reload',width,touch?'touch':'mouse');
@@ -181,8 +213,9 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     await frame.locator('.hm-first').waitFor();
     assert.ok((await frame.locator('.hm-first').textContent()).includes('合併'));
     assert.equal(await frame.locator('dialog.warmth-context[open]').count(),0);
-    assert.deepEqual(await frame.locator('.hm-edit button').evaluateAll(buttons=>buttons.map(b=>b.textContent.trim()||b.ariaLabel)),['新增','桌布','桌面分頁','完成']);
-    assert.equal(await frame.locator('#ync:visible, .hmood, .hl-btn:visible').count(),0);
+    assert.deepEqual(await frame.locator('.hm-edit button').evaluateAll(buttons=>buttons.map(b=>b.textContent.trim()||b.ariaLabel)),['新增','桌布','完成']);
+    assert.equal(await frame.locator('#ync:visible, .hmood, .hl-btn:visible, .addt, .pgd').count(),0);
+    assert.equal(await frame.locator('#hm-pages [data-current]').count(),1);
     await move(a,b,15);
     await wait(()=>WOS.instance().state.dr?.tg?.merge==='closet');
     assert.equal(await frame.locator('dialog.warmth-context[open]').count(),0);
@@ -251,6 +284,12 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     await name.fill('  生活  ');
     await name.press('Enter');
     await wait(()=>WOS.instance().state.F[WOS.instance().state.fo]?.n==='生活');
+    assert.equal(await frame.evaluate(()=>document.activeElement?.id),'hmfolder');
+    await name.fill('撤銷');
+    await name.press('Escape');
+    await wait(()=>document.activeElement?.id==='hmfolder');
+    assert.equal(await name.inputValue(),'生活');
+    assert.equal((await snapshot()).F[fid].n,'生活');
     assert.equal((await snapshot()).fo,fid);
     await frame.locator('#fdwell').click({position:{x:156,y:9}});
     await wait(()=>!WOS.instance().state.fo);
@@ -344,5 +383,5 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  await verifyHomeDrag({touch:process.env.DRAG_TOUCH==='1',width:Number(process.env.DRAG_WIDTH||390),folder:process.env.DRAG_FOLDER==='1',both:process.env.DRAG_BOTH==='1',search:process.env.DRAG_SEARCH==='1'});
+  await verifyHomeDrag({touch:process.env.DRAG_TOUCH==='1',width:Number(process.env.DRAG_WIDTH||390),folder:process.env.DRAG_FOLDER==='1',both:process.env.DRAG_BOTH==='1',search:process.env.DRAG_SEARCH==='1',flow:process.env.DRAG_FLOW==='1'});
 }
