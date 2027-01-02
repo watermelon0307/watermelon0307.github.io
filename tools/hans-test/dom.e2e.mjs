@@ -43,6 +43,7 @@ try {
     }
     const raw='語音訊息';
     const protectedLabel=add('div','',{'data-no-hans':''});
+    const protectedField=add('input','',{placeholder:raw,title:raw,'aria-label':raw},protectedLabel);
     const editable=add('div','',{contenteditable:'true'});
     const input=add('textarea',raw,{placeholder:raw});
     const excluded=[input,add('style','/* '+raw+' */'),add('noscript',raw),
@@ -58,6 +59,8 @@ try {
       const start=performance.now();
       WarmthI18n.setLang('zh-Hans');
       timing.push(Math.round((performance.now()-start)*100)/100);
+      if(protectedField.placeholder!==raw||protectedField.title!==raw||protectedField.getAttribute('aria-label')!==raw)
+        throw Error('translated a label excluded by the app');
       if(title.textContent!=='语音消息'||title.title!=='语音消息'||
          title.getAttribute('aria-label')!=='语音消息'||input.placeholder!=='语音消息')
         throw Error('visible label was not localized');
@@ -67,6 +70,17 @@ try {
       }
       await new Promise(resolve=>requestAnimationFrame(resolve));
     }
+    // Cached traversal decisions must not outlive a single walk.
+    const moved=list.firstElementChild;
+    protectedLabel.append(moved);
+    moved.textContent=raw;
+    protect(moved.firstChild);
+    const excludedButton=add('button','',{title:raw},protectedLabel);
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(excludedButton.title!==raw)throw Error('translated an inserted excluded title');
+    protectedField.title='測試標題';
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(protectedField.title!=='測試標題')throw Error('translated an edited excluded title');
     const next=add('strong',raw);
     const privateRow=add('span',raw,{},protectedLabel);
     protect(privateRow.firstChild);

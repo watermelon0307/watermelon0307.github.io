@@ -699,7 +699,17 @@
   var on = simplified();
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, TEMPLATE: 1 };
   var ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
-  function skip(el) { for (var p = el; p && p.nodeType === 1; p = p.parentNode) { if (SKIP[p.tagName] || p.isContentEditable || (p.hasAttribute && p.hasAttribute('data-no-hans'))) return true; } return false; }
+  function skip(el, included) {
+    var p = el;
+    for (; p && p.nodeType === 1; p = p.parentNode) {
+      if (included?.has(p)) break;
+      if (SKIP[p.tagName] || p.isContentEditable || p.hasAttribute?.('data-no-hans')) return true;
+    }
+    // Only share decisions within one synchronous pass. A node can move
+    // into a private/editor subtree before the next batch of mutations.
+    if (included) for (var q = el; q !== p; q = q.parentNode) included.add(q);
+    return false;
+  }
   // 保險絲：別的程式（某一頁自己的 MutationObserver）如果一直把同一塊字改回繁體，兩邊會在同一輪微任務裡互相改個不停，
   // 計時器永遠輪不到，整個分頁就卡死（開場頁曾經這樣：簡體時按不了「輕觸，進入夢境」）。
   // 所以：在「計時器還沒輪到」的這一輪裡，同一個元素被轉成同樣的字超過 LIMIT 次，就放過它（那一塊維持原樣），不再跟對方搶。
@@ -719,26 +729,38 @@
   // Keep a reversible view, never a copy of the message store. Detached
   // virtual rows are collectible, and later edits win over an old translation.
   var originals = new WeakMap(), labels = new WeakMap(), observer, fontObserver, title;
-  function text(n) {
+  // Short labels often repeat across bubbles. Keep a small local table
+  // until the current walk ends. Never retain drafts or long messages.
+  function label(v, strings) {
+    if (!strings || v.length > 64) return conv(v);
+    if (strings.has(v)) return strings.get(v);
+    var shown = conv(v);
+    if (strings.size < 192) strings.set(v, shown);
+    return shown;
+  }
+  function text(n, included, strings) {
     var p = n.parentNode, prev = originals.get(n);
     // Home and chat embed large templates as script text. Do not
     // materialize them, draft text or opted-out content just to skip
     // them later. Reverting only needs nodes this view actually changed.
-    if ((!on && !prev) || skip(p)) return;
+    if ((!on && !prev) || skip(p, included)) return;
     var v = n.nodeValue;
     if (!on) {
       if (v === prev.shown) n.nodeValue = prev.raw;
       return;
     }
     if (prev && v === prev.shown) return;
-    var c = conv(v);
+    var c = label(v, strings);
     if (c === v || fighting(p, c)) return;
     originals.set(n, {raw:v, shown:c});
     n.nodeValue = c;
   }
-  function attrs(el) {
+  function attrs(el, strings) {
     var record = labels.get(el);
     if (!on && !record) return;
+    // Respect app opt-outs for accessible labels and placeholders too.
+    // A regular textarea may still translate its label, never its value.
+    if (el.closest?.('[data-no-hans]')) return;
     for (var i = 0; i < ATTRS.length; i++) {
       var k = ATTRS[i], v = el.getAttribute(k), prev = record?.[k];
       if (!on) {
@@ -746,7 +768,7 @@
         continue;
       }
       if (!v || v === prev?.shown) continue;
-      var c = conv(v);
+      var c = label(v, strings);
       if (v === c || fighting(el,k+'='+c)) continue;
       if (!record) { record = Object.create(null); labels.set(el,record); }
       record[k] = {raw:v,shown:c};
@@ -759,8 +781,10 @@
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
     if (root.nodeType === 1) { if (SKIP[root.tagName]) return; attrs(root); }
     var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
-    while ((n = tw.nextNode())) text(n);
-    if (root.querySelectorAll) { var els = root.querySelectorAll('[placeholder],[title],[aria-label],[alt]'); for (var i = 0; i < els.length; i++) attrs(els[i]); }
+    var included = root.firstElementChild ? new WeakSet() : null;
+    var strings = on && included ? new Map() : null;
+    while ((n = tw.nextNode())) text(n, included, strings);
+    if (root.querySelectorAll) { var els = root.querySelectorAll('[placeholder],[title],[aria-label],[alt]'); for (var i = 0; i < els.length; i++) attrs(els[i], strings); }
   }
   function start() {
     if (!on || observer || !document.body) return;
