@@ -32,7 +32,7 @@ const calls=runInNewContext([
   between('function ywNoMemWhy(e, convId) {','// ───────── 悄悄話（12/12）：隨訊息'),
   between('/** 你拍的還沒送出去的照片','/** 通話留影：'),
   between('function ywCallReceipt(e, call, index) {','async function SAA('),
-  '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA,receipt:ywCallReceipt})'
+  '({get:ou,save:ru,dial:pAA,cancel:ywCancelDial,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA,receipt:ywCallReceipt})'
 ].join('\n'),context);
 const create=()=>{
   const sql=new DatabaseSync(':memory:');
@@ -165,4 +165,78 @@ try {
     streamEnd:{status:'ended',stopped:true,lines:['還在說話']},
     recreated:false,cancelled:{lines:['已送出'],stopped:true}
   });
+  {
+    // Re-use the actual handlers with real independent SQLite profiles.
+    // The provider intentionally ignores abort to exercise the late path.
+    let seq=0;
+    const dials=[];
+    const a=create(),b=create();
+    context.Ze=prefix=>prefix+(++seq);
+    context.zA=(db,id)=>id==='dial_role'&&!db.removed ? {voice:!db.revoked} : null;
+    context.ywRelOf=(_app,ch)=>ch;
+    context.OJ=(_app,call,_text,task)=>new Promise(resolve=>{
+      dials.push({id:call.id,signal:task.ac.signal,finish(text){task.raw=text;resolve(text);}});
+    });
+    const dial=(profile=a,ctrl=new AbortController())=>calls.dial(profile,'dial_role',false,ctrl.signal,true);
+    const stop=new AbortController();
+    const old=dial(a,stop),independent=dial(b);
+    assert.equal((await dial()).status,409);
+    assert.equal(dials.length,2);
+    stop.abort();
+    const current=dial();
+    assert.equal(dials.length,3);
+    assert.equal((await old).status,499);
+    assert.equal((await dial(a,stop)).status,499);
+    assert.equal(dials.length,3);
+    assert.deepEqual(dials.map(d=>d.signal.aborted),[true,false,false]);
+    dials.forEach(d=>d.finish('接通'));
+    const one=await current,two=await independent;
+    assert.equal(calls.get(a,dials[0].id),null);
+    assert.equal(calls.get(b,one.call.id),null);
+    assert.equal(calls.cancel(b,two.call.id,one.dialReceipt),false);
+    assert.equal(calls.cancel(a,one.call.id,two.dialReceipt),false);
+    assert.equal(calls.cancel(a,one.call.id,one.dialReceipt),true);
+    assert.equal(calls.cancel(a,one.call.id,one.dialReceipt),false);
+    assert.deepEqual(record(a,one.call.id),['接通']);
+    assert.equal(calls.get(a,one.call.id).cancelledBeforeConnect,true);
+    assert.equal(calls.get(a,one.call.id).startedAt,null);
+    // A stale attempt to cancel may never retract a genuine conversation.
+    const received=calls.get(b,two.call.id);
+    received.transcript.push({who:'user',text:'保留此訊息'});
+    calls.save(b,received);
+    assert.equal(calls.cancel(b,two.call.id,two.dialReceipt),false);
+    assert.deepEqual(record(b,two.call.id),['接通','保留此訊息']);
+    assert.equal(calls.get(b,two.call.id).status,'active');
+    for (const key of ['revoked','removed']) {
+      const pending=dial(),job=dials.at(-1);
+      a.db[key]=true;
+      job.finish('過期的開場白');
+      assert.equal((await pending).status,403);
+      assert.equal(calls.get(a,job.id),null);
+      a.db[key]=false;
+    }
+    for(const [lang,prefix] of [['zh-Hant','正在撥'],['zh-Hans','正在拨'],['en','A call'],['ja','すでに'],['ko','이미']]){
+      context.WarmthI18n={lang:()=>lang};
+      const first=dial();
+      assert.ok((await dial()).error.startsWith(prefix));
+      dials.at(-1).finish('收到');
+      await first;
+    }
+    const moved=dial();
+    context.YWVecMemApp={db:b.db};
+    dials.at(-1).finish('另一份存檔');
+    assert.equal((await moved).status,499);
+    assert.equal(calls.get(a,dials.at(-1).id),null);
+    delete context.YWVecMemApp;
+    const empty=dial();
+    dials.at(-1).finish('   ');
+    assert.equal((await empty).status,502);
+    assert.equal(calls.get(a,dials.at(-1).id),null);
+    const retired=dial();
+    context.YWIdn={isCurrent:()=>false};
+    dials.at(-1).finish('舊帳號');
+    assert.equal((await retired).status,499);
+    assert.equal(calls.get(a,dials.at(-1).id),null);
+    console.log('✓ Opening isolation, stale receipt, empty reply, revocation and retirement');
+  }
 } finally {for(const db of stores)db.close();}

@@ -18437,10 +18437,79 @@ function ywFirstLine(raw, line) {
   const F = globalThis.YWVfx, m = F?.mood ? F.mood(String(raw ?? "")) : "";
   return m && line ? `〔${m}〕${line}` : line;
 }
-async function pAA(e, A, video) {
-  if (!zA(e.db, A)) return null;
-  const i = e.now().getTime(), n = { ...video ? { video: true } : {}, id: Ze("call_"), characterId: A, status: "active", kind: "user", reason: "對方打電話給你", attempt: 1, createdAt: i, startedAt: i, endedAt: null, transcript: [] }, o1 = {}, s = await OJ(e, n, null, o1);
-  return n.transcript.push({ who: "char", text: s }), ru(e, n), { call: n, line: ywFirstLine(o1.raw, s) };
+// Each local profile can prepare one opening per character. A pending
+// model reply must not keep the profile busy after the caller cancels.
+const ywDialing = new WeakMap(), ywDialReceipts = new WeakMap();
+function ywDialError(status) {
+  let lang;
+  try { lang=globalThis.WarmthI18n?.lang?.() || globalThis.localStorage?.getItem("warmth.lang"); } catch {}
+  const words=({
+    "zh-Hans":["正在拨号，请稍候","角色或通话权限已变更","未收到语音回复，请稍后再拨"],
+    en:["A call is already starting.","The character or call permissions changed.","No voice reply was received. Try calling again later."],
+    ja:["すでに発信中です。","キャラクターまたは通話の権限が変わりました。","音声の応答がありません。後でもう一度お試しください。"],
+    ko:["이미 전화를 거는 중입니다.","캐릭터 또는 통화 권한이 변경됐어요.","음성 응답을 받지 못했어요. 나중에 다시 걸어 주세요."]
+  })[lang];
+  const index=status===409?0:status===403?1:2;
+  const fallback=["正在撥號，請稍候","角色或通話權限已變更","未收到語音回覆，請稍後再撥"];
+  return {status,error:Array.isArray(words)?words[index]:fallback[index]};
+}
+async function pAA(e, A, video, signal, reserve) {
+  const cancelled = { status:499 };
+  if (signal?.aborted) return cancelled;
+  let pending = ywDialing.get(e.db);
+  if (!pending) ywDialing.set(e.db,pending=new Map());
+  const previous = pending.get(A);
+  if (previous && !previous.cut) return ywDialError(409);
+  const i = e.now().getTime(), n = { ...video ? { video: true } : {}, id: Ze("call_"), characterId: A, status: "active",
+    kind:"user", reason:"對方打電話給你", attempt:1, createdAt:i, startedAt:i, endedAt:null, transcript:[] };
+  const request={ ac:new AbortController() };
+  pending.set(A,request);
+  let wake;
+  const stop=new Promise(resolve=>{wake=resolve;});
+  const job=ywCallJob(e,n.id,request,signal,wake);
+  try {
+    const text=await Promise.race([OJ(e,n,null,request),stop]);
+    if (request.cut || signal?.aborted || globalThis.YWIdn?.isCurrent?.()===false ||
+        (globalThis.YWVecMemApp?.db && globalThis.YWVecMemApp.db!==e.db)) return cancelled;
+    const current=zA(e.db,A);
+    if (!current || !ywRelOf(e,current).voice) return ywDialError(403);
+    if (request.err || !String(request.raw ?? "").trim() || !text) return ywDialError(502);
+    n.transcript.push({ who:"char", text });
+    ru(e,n);
+    const result={call:n,line:ywFirstLine(request.raw,text)};
+    if (reserve) {
+      // One bounded, in-memory receipt. Never include it in saved data,
+      // call history, model prompts or a different profile.
+      let receipts=ywDialReceipts.get(e.db);
+      if (!receipts) ywDialReceipts.set(e.db,receipts=new Map());
+      if (receipts.size>=16) receipts.delete(receipts.keys().next().value);
+      result.dialReceipt=Ze("dial_");
+      receipts.set(n.id,{key:result.dialReceipt,characterId:A,createdAt:i});
+    }
+    return result;
+  } finally {
+    job.release();
+    if (pending.get(A)===request) pending.delete(A);
+  }
+}
+// A completed opening can cross a local cancellation before the call
+// window opens. End just that attempt. Never touch a conversation, a
+// connected call with another turn or any photo, gift or memory.
+function ywCancelDial(e,id,key) {
+  const receipts=ywDialReceipts.get(e.db), proof=receipts?.get(id);
+  if (!proof || proof.key!==key || globalThis.YWIdn?.isCurrent?.()===false) return false;
+  const call=ou(e,id);
+  if (!call || call.kind!=="user" || call.characterId!==proof.characterId ||
+      call.createdAt!==proof.createdAt || call.status!=="active" || call.replySeq ||
+      call.shots?.length || call.gifts?.length || call.transcript?.length!==1 ||
+      call.transcript[0]?.who!=="char" || ywCallTurns.get(e.db)?.has(id)) return false;
+  call.status="ended";
+  call.cancelledBeforeConnect=true;
+  call.endedAt=e.now().getTime();
+  call.startedAt=null;
+  ru(e,call);
+  receipts.delete(id);
+  return true;
 }
 // Requests from different local databases may share a call ID. Keep only
 // unfinished work, and cancel only the previous turn in this database.
@@ -40307,17 +40376,19 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json({ok:true});
   }), i.post("/api/calls", async (c) => {
     const E = await c.req.json().catch(() => ({ characterId: "" }));
-    if (!E?.characterId || !zA(A.db, E.characterId)) return c.json({ error: "not found" }, 404);
-    { const rs = ywRelOf(A, zA(A.db, E.characterId)); if (!rs.voice) return c.json({ error: rs.blocked ? "你已經把 TA 拉黑了" : rs.blockedMe ? "對方現在不想接你的電話" : rs.paused ? "你們現在暫停互動中" : rs.unfriend ? "你們已經不是好友了" : "你限制了 TA 的通話" }, 403); }
-    const f = await pAA(A, E.characterId, E.video === true);
-    return f ? c.json(f) : c.json({ error: "not found" }, 404);
+    const ch=typeof E?.characterId==="string" && E.characterId && zA(A.db,E.characterId);
+    if (!ch) return c.json({ error: "not found" }, 404);
+    { const rs = ywRelOf(A, ch); if (!rs.voice) return c.json({ error: rs.blocked ? "你已經把 TA 拉黑了" : rs.blockedMe ? "對方現在不想接你的電話" : rs.paused ? "你們現在暫停互動中" : rs.unfriend ? "你們已經不是好友了" : "你限制了 TA 的通話" }, 403); }
+    const f=await pAA(A,E.characterId,E.video===true,c.req.raw.signal,E.reserveDial===true);
+    if (f.status===499) return c.body(null,499);
+    return f.error ? c.json({error:f.error},f.status) : c.json(f);
   }), i.get("/api/calls", (c) => {
     // 通話記錄：最近的通話，新的在前（?characterId= 只看一位、?limit= 預設 60）。清單不帶逐字稿，只給幾句、最後一句；整通的內容用 GET /api/calls/:id
     const E = String(c.req.query("characterId") || ""), d = Math.max(1, Math.min(200, Number(c.req.query("limit")) || 60));
     const f = A.db.all("SELECT data FROM collection WHERE kind = 'call' ORDER BY created_at DESC LIMIT 600").map((k) => st(k.data, null)).filter((k) => k && k.id && (!E || k.characterId === E)).slice(0, d);
     return c.json(f.map((k) => {
       const tr = Array.isArray(k.transcript) ? k.transcript : [], la = tr.length ? tr[tr.length - 1] : null;
-      return { id: k.id, characterId: k.characterId, status: k.status, kind: k.kind, video: k.video === true, shots: tr.reduce((n, x) => n + (Array.isArray(x.shots) ? x.shots.length : 0), 0), reason: k.reason || "", createdAt: k.createdAt, startedAt: k.startedAt, endedAt: k.endedAt, durationSec: k.startedAt && k.endedAt ? Math.max(1, Math.round((k.endedAt - k.startedAt) / 1e3)) : 0, lines: tr.length, last: la ? { who: la.who, text: String(la.text || "").slice(0, 80) } : null };
+      return { id: k.id, characterId: k.characterId, status: k.status, kind: k.kind, ...k.cancelledBeforeConnect?{cancelledBeforeConnect:true}:{}, video: k.video === true, shots: tr.reduce((n, x) => n + (Array.isArray(x.shots) ? x.shots.length : 0), 0), reason: k.reason || "", createdAt: k.createdAt, startedAt: k.startedAt, endedAt: k.endedAt, durationSec: k.startedAt && k.endedAt ? Math.max(1, Math.round((k.endedAt - k.startedAt) / 1e3)) : 0, lines: tr.length, last: la ? { who: la.who, text: String(la.text || "").slice(0, 80) } : null };
     }));
   }), i.delete("/api/calls/:id", (c) => {
     // 從通話記錄拿掉一通（講到一半的不能刪；聊天裡的那張通話卡片不動）
@@ -40353,7 +40424,17 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/calls/:id/shot/delete", async (c) => {
     const r = ywCallShotDel(A, c.req.param("id"), (await c.req.json().catch(() => null))?.url);
     return r.error ? c.json({ error: r.error }, r.code) : c.json(r);
-  }), i.post("/api/calls/:id/end", async (c) => c.json(await DAA(A, c.req.param("id")))), i.post("/api/calls/:id/decline", async (c) => (await bAA(A, c.req.param("id")), c.json({ ok: true }))), i.get("/api/stt", (c) => {
+  }), i.post("/api/calls/:id/end", async (c) => {
+    const id=c.req.param("id");
+    const body=c.req.raw.body && await c.req.json().catch(()=>null);
+    if (body && Object.hasOwn(body,"cancelDial")) {
+      if (c.req.raw.signal.aborted) return c.body(null,499);
+      return ywCancelDial(A,id,body.cancelDial) ? c.json({cancelled:true}) :
+        c.json({error:"這通電話已變更，未取消"},409);
+    }
+    ywDialReceipts.get(A.db)?.delete(id);
+    return c.json(await DAA(A,id));
+  }), i.post("/api/calls/:id/decline", async (c) => (await bAA(A, c.req.param("id")), c.json({ ok: true }))), i.get("/api/stt", (c) => {
     const k = t.keys();
     return c.json({ elevenlabs: !!k.elevenlabsKey, openai: !!k.openaiKey, ...(c.req.query("live")==="1"?{realtime:!!ywRtcKey(t),scribe:!!ywScribeKey(t)}:{}) });
   }), i.post("/api/stt", async (c) => {
@@ -43069,7 +43150,7 @@ function ywLocalReads(app, raw, generation) {
     const route=path.split("?",1)[0];
     if (route==="/api/stt") return "stt";
     if (route==="/api/tts") return "tts";
-    if (/^\/api\/calls\/[\w.-]+\/(?:answer|say)$/.test(route)) return "callReply";
+    if (route==="/api/calls" || /^\/api\/calls\/[\w.-]+\/(?:answer|say)$/.test(route)) return "callReply";
     if (/^\/api\/conversations\/[\w.-]+\/messages$/.test(route)) return "messageWrite";
     return "";
   }

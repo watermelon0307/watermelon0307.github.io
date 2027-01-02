@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11175-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11176-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -807,7 +807,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11175-recore";
+const STARTUP_VERSION = "2027-01-02-v11176-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -930,7 +930,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103876,"042fea8c84af9f78259bf1fddb172e915305622b0c763aef8ad2113f55770e2c"];
+const ENTRY_DOCUMENT = ["index.html",103876,"d977a7a62be6164f029f9dbd78b47c9f7be416b3a8cd1c9de8ae2c224ebc553e"];
 const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
@@ -1012,9 +1012,9 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3146052,"e0df69460d674a984585b0cf6951ae7f16aeb9670d8cae1ea72eb90b71e3c341"],
+  ["index.app.js",3150257,"83c8aa862be874bf1b0edd15a0989dae43ec61130d5e145295c42753446b718e"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
-  ["os/Home.dc.html",417352,"c519d4aa31d23eef67884fa1983a7c1b812b0dff89ccb88311a64ca2eaa7ab27"],
+  ["os/Home.dc.html",417432,"ea209213eaabfdf8d52c0c5c69304fed83d8d7c64524f7a52542d855711c1688"],
   ["os/Main.dc.html",484163,"dc67f1e7ffe0cf002ebfafef16fbccfd141f9d752ea7d1bf792e88771cf19484"],
   ["index.app.css",122475,"a88cb8e80de2e120589641058a14421fa91993b062f26e84e67fb90d79722a9d"],
   ["index.classic.css",261497,"1e6d78f0482be7751249c4320ce11487901d2297b00960a692b6c271d392c048"],
@@ -1025,7 +1025,7 @@ const PATCH_FILES = [
   ["os/bridge.js",181178,"11e013149f77baaa51e8ef78cd1b61f60c8538df6e9a9e4392de24aeeb82229a"],
   ["yw-cloud-save.js",140984,"cd3e3d33448f321162efaa171d3a1b28fcdb1b6c5a939f590cc78797582a4879"],
   ["os/chat-menu.js",145773,"0f646f0cbfece3ef5a204693dfa28fddff55c896b08bb62c2b3eebbc2f8b8a8d"],
-  ["os/adapt/chat.js",174625,"3225b6d97ba88eb0dcac7db46f0468635c543aee8c09dc8a699025673cc7147b"],
+  ["os/adapt/chat.js",174637,"1f77193051705c33f6fe3908886e5c26665a2db7f77472c780bf9f7bf80b3e9f"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",130346,"2c6fe94391ea0c9a3949e381c62dc8a6ea6748cce325f436c5110ec7fcd7b31c"],
   ["os/chat-plus.js",133496,"db94818c473bcaa45ea084c83f83a7337ac670c03ae4e3ff54e6a777adf3d81a"],
@@ -1038,7 +1038,7 @@ const PATCH_FILES = [
   ["os/chat-styles.css",94268,"b4e8ba909f9990da1f06ad4bb1820a13e7bf4bf2718a80fc28b4778846db9e24"],
   ["os/chat-taisho.js",93444,"fc8a7a96cd21c370b3c0c62ecfe35c3b0b223645562138f32223717adb1f0bdb"],
   ["os/adapt/settings.js",30465,"bbfbe2b4d1cf3befb3e87044fce601eb879961adce9e29eb1fef9ef1e6c03f8e"],
-  ["os/adapters.js",61612,"f03b08a0e31ca8d8af4e076825a8f29ac44da072800eba4567da94933f69f446"],
+  ["os/adapters.js",61970,"1e035b5746539946969a8cce0728a7c45bad4ad1b9a711675e4868c65f4d81ba"],
   ["os/agenda-availability.mjs",6254,"58970162a86516bd09cb38cd4f33eb389de7f512e9f1b980303953d8a7b85eb1"],
   ["os/agenda-browser.mjs",9706,"c91f726ad6487e957817e14dfbfa218622aba3ba0819d84b8e02d63ca655e601"],
   ["os/agenda-export.mjs",6183,"5000a3a8d278ee2745f343f7a07d5e8dd959719cdf07bb49f3868f1a2730722f"],

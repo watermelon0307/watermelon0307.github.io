@@ -2784,15 +2784,18 @@ class Component extends DCLogic {
   dialOut(k, num, video) {
     if (this.state.call) return;
     const take = !!k && this.state.outN % 2 === 0;
-    this.setState({ contact: null, outN: this.state.outN + 1, secs: 0, mute: false, spk: !!video, vid: !!video, qm: false, pipD: null, call: { k, num, dir: 'out', phase: 'ring' } });
+    // A dismissed local ring must never change a new call in the same phase.
+    const ring = { k, num, dir:'out', phase:'ring' };
+    this.setState({ contact: null, outN: this.state.outN + 1, secs: 0, mute: false, spk: !!video, vid: !!video, qm: false, pipD: null, call:ring });
     this.later(2600, () => {
       const x = this.state.call;
-      if (!x || x.phase !== 'ring' || x.dir !== 'out') return;
+      if (x !== ring || x.phase !== 'ring') return;
       if (take) { this.setState({ call: Object.assign({}, x, { phase: 'live' }), secs: 0 }); return; }
-      this.setState({ call: Object.assign({}, x, { phase: 'refused' }) });
+      const refused = {...x,phase:'refused'};
+      this.setState({ call:refused });
       this.later(1700, () => {
         const y = this.state.call;
-        if (!y || y.phase !== 'refused') return;
+        if (y !== refused || y.phase !== 'refused') return;
         this.addRec({ k: y.k, num: y.num, dir: 'out', dur: 0, note: '未接通' });
         this.setState({ call: null, vid: false });
       });
@@ -2804,12 +2807,11 @@ class Component extends DCLogic {
   incoming(k) {
     if (this.state.call) return;
     if (k && !this.WHO[k]) return;
-    this.setState({ call: { k, dir: 'in', phase: 'ring' }, secs: 0, mute: false, spk: false, vid: false, qm: false, pipD: null, contact: null });
-    const t0 = Date.now();
-    this.ringT = t0;
+    const ring = { k, dir:'in', phase:'ring' };
+    this.setState({ call:ring, secs: 0, mute: false, spk: false, vid: false, qm: false, pipD: null, contact: null });
     this.later(22000, () => {
       const x = this.state.call;
-      if (!x || x.phase !== 'ring' || this.ringT !== t0) return;
+      if (x !== ring || x.phase !== 'ring') return;
       this.addRec({ k: x.k, dir: 'missed', dur: 0 });
       this.setState({ call: null, missed: this.state.phone ? this.state.missed : this.state.missed + 1 });
     });
@@ -2831,10 +2833,11 @@ class Component extends DCLogic {
     if (!x || x.phase === 'ended') return;
     if (x.phase !== 'live') { this.addRec({ k: x.k, num: x.num, dir: 'out', dur: 0, note: '已取消' }); this.setState({ call: null, vid: false, qm: false }); return; }
     const secs = this.state.secs, wasVid = this.state.vid;
-    this.setState({ call: Object.assign({}, x, { phase: 'ended' }), qm: false, pipD: null });
+    const ended = {...x,phase:'ended'};
+    this.setState({ call:ended, qm: false, pipD: null });
     this.later(1100, () => {
       const y = this.state.call;
-      if (!y || y.phase !== 'ended') return;
+      if (y !== ended || y.phase !== 'ended') return;
       this.addRec({ k: y.k, num: y.num, dir: y.dir === 'in' ? 'in' : 'out', dur: secs, note: wasVid ? '視訊' : '' });
       this.setState({ call: null, vid: false });
     });

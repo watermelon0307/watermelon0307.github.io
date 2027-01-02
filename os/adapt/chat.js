@@ -1862,7 +1862,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     inst.callOut = function (video) {
       var who = inst.state.who, ch = charOf[who];
       if (!ch) { W.toast('這位角色還不能通話'); return; }
-      if (inst.state.call) return;
+      if (mainRing || inst.state.call) return;
       mainRing = ringOut({
         ch: ch, video: video === true,
         show: function () { inst.setState({ call: { who: who, dir: 'out', phase: 'ring' }, secs: 0, mute: false, spk: !!video, vid: !!video, pipD: null, mini: false, prof: false, sheet: '' }); },

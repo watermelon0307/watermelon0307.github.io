@@ -203,6 +203,7 @@
       if (c.status === 'ringing') return { t: '響鈴中', ic: IC.phone, cls: 'on' };
       if (c.status === 'missed') return { t: c.video ? '未接視訊' : '未接來電', ic: IC.miss, cls: 'miss' };
       if (c.status === 'declined') return { t: '已拒接', ic: IC.miss, cls: 'miss' };
+      if (c.cancelledBeforeConnect) return { t: window.WarmthI18n?.t('core.cancelled','已取消撥號') || '已取消撥號', ic: IC.miss, cls: 'miss' };
       return c.kind === 'user' ? { t: c.video ? '你打視訊給 TA' : '你打給 TA', ic: IC.out, cls: 'out' } : { t: c.video ? 'TA 打視訊給你' : 'TA 打給你', ic: IC.inc, cls: 'inc' };
     }
     // A confirmed removal can still be writing when the same log is reopened.

@@ -72,11 +72,17 @@
   });
   // Unanswered calls can leave a transient call marker. Only clean up the
   // marker for this exact call and only while its original owner is active.
-  async function endQuiet(callId,characterId) {
+  async function endQuiet(callId,characterId,receipt) {
     if (!canDial()) return;
     const signal=dialScope?.signal;
     try {
-      await W.api('/api/calls/'+encodeURIComponent(callId)+'/end',{body:{},signal});
+      const path='/api/calls/'+encodeURIComponent(callId)+'/end';
+      if (receipt) {
+        await W.api(path,{body:{cancelDial:receipt},signal});
+        return;
+      }
+      // A mixed-version shell may still be running the legacy end route.
+      await W.api(path,{body:{},signal});
       if (!canDial()) return;
       const convs=await W.api('/api/conversations',{signal});
       const conv=Array.isArray(convs) && convs.find(c=>c.type==='direct' && c.members?.[0]===characterId);
@@ -95,7 +101,8 @@
   function ringOut(o) {
     if (!canDial()) return null;
     const R=topRing(),t0=Date.now(),minMs=ringMs(o.ch);
-    let h=null,call=null,closed=false,postTimer,openTimer;
+    const opening=new AbortController();
+    let h=null,call=null,receipt,closed=false,postTimer,openTimer;
     function finish(connected) {
       if (closed) return false;
       closed=true;
@@ -109,7 +116,8 @@
     }
     function cancel() {
       if (!finish(false)) return false;
-      if (call) endQuiet(call.id,o.ch.id);
+      opening.abort();
+      if (call) endQuiet(call.id,o.ch.id,receipt);
       return true;
     }
     function onPark() {
@@ -126,10 +134,11 @@
       if (closed) return;
       if (!canDial()) return onPark();
       try {
-        const r=await W.api('/api/calls',{body:{characterId:o.ch.id,...(o.video?{video:true}:{})},signal:dialScope?.signal});
+        const r=await W.api('/api/calls',{body:{characterId:o.ch.id,reserveDial:true,...(o.video?{video:true}:{})},signal:opening.signal});
+        receipt=r?.dialReceipt;
         call=r?.call || r;
         if (!call?.id) throw new Error('對方沒有接通');
-        if (closed) return endQuiet(call.id,o.ch.id);
+        if (closed) return endQuiet(call.id,o.ch.id,receipt);
         if (!canDial()) return onPark();
         openTimer=setTimeout(()=>{
           if (!canDial()) return onPark();
@@ -363,7 +372,7 @@
         var ch = k && (W.homePhone ? inst.wosPhone?.rows.get(k) : realChar[k]);
         if (k && W.homePhone && !ch) { W.toast('請重新選擇聯絡人'); return; }
         if (!ch) return origDial.call(inst, k, num, video);
-        if (inst.state.call) return;
+        if (dialRing || inst.state.call) return;
         dialRing = ringOut({
           ch: ch, video: video === true,
           show: function () { inst.setState({ contact: null, outN: (inst.state.outN || 0) + 1, secs: 0, mute: false, spk: !!video, vid: !!video, qm: false, pipD: null, call: { k: k, num: num, dir: 'out', phase: 'ring' } }); },
