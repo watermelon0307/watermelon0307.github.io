@@ -1360,8 +1360,9 @@ module.exports = async function (t) {
       'this.ywAnLife = ywAnLife;'
     ].join('\n'), sb);
     const H = 36e5, SECRET = '藍鯨密語-7731';   // 只寫在私聊、記憶、AI 寫的足跡內文、跟你有關的紀錄裡：不能出現在任何公開的貼文
-    const mkLife = (o = {}) => {
+    const mkLife = (o = {}, allow = true) => {
       const D = mkD(o), db = D.db;
+      if (allow) db.setSetting('yw:initMode', 'all');
       db.raw.exec('CREATE TABLE footprints (id TEXT PRIMARY KEY, character_id TEXT, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL, src TEXT);' +
         'CREATE INDEX idx_footprints ON footprints(created_at); CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT, sender TEXT, content TEXT);');
       const ctx = { db, now: () => new Date(D.now()) };
@@ -1388,6 +1389,11 @@ module.exports = async function (t) {
     const lifeOf = (D, who) => D.db.all("SELECT * FROM an_posts WHERE kind = 'post' AND gen = 'sys'" + (who ? ' AND author = ?' : ''), ...(who ? [who] : []));
     const leaks = (D) => D.db.all('SELECT text, basis FROM an_posts UNION ALL SELECT text, stance FROM an_comments').filter((r) => (r.text + r.basis).includes(SECRET)).length;
 
+    {
+      const D = mkLife({}, false); seedA(D);
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '尚未允許主動聯絡時，生活足跡不會自動發布');
+    }
     {
       const D = mkLife(); seedA(D);
       const r = await A.tick(D);

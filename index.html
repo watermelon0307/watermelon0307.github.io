@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2027-01-02-v11178-voice" />
+    <meta name="yw-build" content="2027-01-02-v11179-humansense" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=e5deeb714c907828f509";
+      entry.href = "./index.app.js?v=3970586943c81abf2121";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1434,7 +1434,7 @@
     <script defer src="./yw-music-api.js"></script>
     <script defer src="./os/chat-search.js"></script>
     <script defer src="./os/language-prefs.js"></script>
-    <script defer src="./yw-nl.js"></script>
+    <script defer src="./yw-nl.js?v=0847a1cccbcadd135bd8"></script>
     </template>
     <script>installWarmthTags()</script>
     <script type="module">window.ywNL || (window.ywNL = { MARK: /\[\[\s*zh[^\]]*\]\]/gi, norm: function(v) {
@@ -1517,6 +1517,8 @@
     <script defer src="./yw-chapters.js" integrity="sha256-RfjVrLrmXLtFkztiAJLQhhld3H5swlx3UoG8qkHHNZM=" data-recall="yw-chapters.js"></script>
     <script defer src="./yw-clip.js"></script>
     <script defer src="./yw-pay-ask.js"></script>
+    <script defer src="./yw-agency.js?v=25f2694ed287ba0ed4b0"></script>
+    <script defer src="./yw-human-sense.js?v=fdb069457eeca7eecfe5"></script>
     <script defer src="./yw-living-soul.js"></script>
     <script defer src="./yw-events.js"></script>
     <script defer src="./yw-todo.js"></script>
@@ -1541,7 +1543,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=e5deeb714c907828f509"></script>
+    <script type="module" src="./index.app.js?v=3970586943c81abf2121"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=45c45352661f2af144ca" defer></script>
@@ -1617,7 +1619,7 @@
     <script src="./os/meituan-agent.js" defer></script><!-- 美團外賣：TA 在聊天裡幫你配清單（[[美團 …]]→清單卡，你自己到美團挑店付款；我的 › 連線與服務 › 美團外賣） -->
     <script src="./os/char-alts.js" defer></script><!-- 角色的小號：主號聊天時 TA 知道自己有哪些小號、被認出來會反應（note） -->
     <script src="./os/char-gone.js" defer></script><!-- 刪角色之後：論壇裡用 TA 名字發的貼文留言、朋友圈本機資料一起清掉 -->
-    <script src="./os/vecmem.js" defer></script>
+    <script src="./os/vecmem.js?v=c7d142884cffc9aab3b5" defer></script>
     <script src="./yw-websearch.js" defer></script><!-- 聯網搜索：角色聊天時用 web_search 查資料（官方搜尋 → 維基百科） --><!-- 向量記憶：聊天時憑「意思相近」想起很久以前的對話和記憶（索引存在 IndexedDB） -->
     <script src="./os/dream-store.js" defer></script><!-- 夢境：醒來時勾了「讓 TA 隱約記得」的夢，主線聊天裡 TA 會記得片段（note） -->
     <script src="./os/pet.js" defer></script>

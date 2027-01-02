@@ -198,6 +198,19 @@ try {
   await state('saved')
   assert.equal((await read(0)).data.distilled,'輸入法尚未選字')
   assert.equal((await writes()).length,beforeComposition+1)
+  // Exercise payload validation with a live owner. Once retired, even a
+  // well-formed update must stop at the session check and return 409.
+  const {results,retry}=await page.evaluate(async()=>{
+    const path='?view=persona-editor'
+    const info=(await role(0,'GET',undefined,path)).body
+    const data={scope:info.scope,createdAt:info.createdAt,previous:info.text,text:'不應寫入'}
+    const results=[]
+    for(const patch of [{scope:''},{createdAt:data.createdAt+1},{text:'字'.repeat(30001)},{text:[]},{previous:'過期'}]){
+      results.push((await role(0,'PUT',{...data,...patch},path)).status)
+    }
+    return {results,retry:data}
+  })
+  assert.deepEqual(results,[409,409,400,400,409])
   // Keep the tab open, but revoke the session before a scheduled save.
   await field.fill('切換帳號後不能寫入')
   const prior=await read(0)
@@ -206,23 +219,15 @@ try {
   await page.waitForTimeout(920)
   assert.equal((await writes()).length,beforeComposition+1)
   assert.equal(await field.count(),0)
-  const rejected=await page.evaluate(async()=>{
-    const path='?view=persona-editor'
-    const info=(await role(0,'GET',undefined,path)).body
-    const data={scope:info.scope,createdAt:info.createdAt,previous:info.text,text:'不應寫入'}
-    const results=[]
-    for(const patch of [{scope:''},{createdAt:data.createdAt+1},{text:'字'.repeat(30001)},{text:[]},{previous:'過期'}]){
-      results.push((await role(0,'PUT',{...data,...patch},path)).status)
-    }
-    return results
-  })
-  assert.deepEqual(rejected,[409,409,400,400,409])
-  assert.deepEqual(await read(0),prior)
-  console.log('PASS IME, account retirement, stale scope, role replacement, invalid input and length limit')
+  assert.equal(await page.evaluate(async data=>(await role(0,'PUT',data,'?view=persona-editor')).status,retry),409)
+  assert.equal((await read(0)).code,'READ_STALE')
   // A new page has a fresh local writer. Do not commit the unfinished IME
   // pre-edit on navigation. The same tab can still recover it after reload.
   await page.reload({waitUntil:'domcontentloaded'})
   await state('ready')
+  const restored=await page.evaluate(async id=>(await fetch('/api/characters/'+encodeURIComponent(id))).json(),ids[0])
+  assert.deepEqual(restored,prior)
+  console.log('PASS IME, account retirement, stale scope, role replacement, invalid input and length limit')
   await field.dispatchEvent('compositionstart')
   await field.fill('還沒選完的字')
   await go('/me/about')
@@ -237,6 +242,14 @@ try {
   await page.reload({waitUntil:'domcontentloaded'})
   await state('recovered')
   assert.equal(await field.inputValue(),'還沒選完的字')
+  // This fixture runs without an installed offline cache. Load the lazy
+  // write service with a no-op retry before taking the tab offline.
+  assert.equal(await page.evaluate(async id=>{
+    const path='/api/characters/'+encodeURIComponent(id)+'?view=persona-editor'
+    const {scope,createdAt,text}=await (await fetch(path)).json()
+    return (await fetch(path,{method:'PUT',headers:{'content-type':'application/json'},
+      body:JSON.stringify({scope,createdAt,text,previous:text})})).status
+  },ids[0]),200)
   // Exercise a tab without session storage. The live editor and database
   // must remain usable, with a clear warning if both save paths fail.
   await page.evaluate(()=>{

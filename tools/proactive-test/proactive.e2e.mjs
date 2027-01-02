@@ -186,7 +186,11 @@ async function partEngine() {
   const chars = [{ key: 'A', tag: '晴川', ...A }, { key: 'B', tag: '夜嵐', ...B }, { key: 'C', tag: '白榆', ...C }, { key: 'D', tag: '粗體</b>小米', ...D }];
   for (const c of chars) c.tag = c.key === 'D' ? '小米' : c.tag;
   let v = await view(p);
-  ok(v && v.mode === 'all', '預設維持原本的行為：「都可以」', v && v.mode);
+  ok(v && v.mode === 'none' && v.chars.every(c=>!c.ok&&!c.nextAt), '未選擇前無人可主動聯絡，也沒有預約', v && v.mode);
+  const silent=await background(p,chars,'未授權');
+  ok(Object.values(silent.per).every(n=>n===0),'未授權時不送出背景請求',silent.per);
+  v=(await setPro(p,{mode:'all'})).body;
+  ok(v.mode==='all','明確開啟後可主動聯絡',v.mode);
   ok(v && v.chars.length === 4 && v.chars.every((c) => c.allow && !c.chatted && c.ok), '四位角色都允許、都還沒聊過、現在都可以主動找你', v && v.chars.map((c) => [c.name, c.allow, c.chatted, c.ok]));
   // 聊過：A、C 你傳過訊息；D 只有匯入的聊天記錄
   await say(p, A, '嗨，今天好嗎');
@@ -306,7 +310,7 @@ async function partCloud() {
   const ctx = await newCtx(), p = await ctx.newPage(), errs = []; watchErrs(p, errs);
   await boot(p);
   let v = await view(p);
-  ok(v.mode === 'all' && v.chars.length === 0, '新裝置：一開始是預設的「都可以」、沒有角色', v);
+  ok(v.mode === 'none' && v.chars.length === 0, '新裝置預設沒有主動聯絡權限', v);
   await p.evaluate(async (files) => {
     const L = window.__yuwenLocal; L.halt(); await L.wipe();
     for (const [k, b64] of files) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); await L.put(k, u); }
@@ -324,6 +328,7 @@ async function partUI() {
   console.log('\n第三段：畫面（設定頁、角色設定、串門頁）');
   const ctx = await newCtx(), p = await ctx.newPage(), errs = []; watchErrs(p, errs);
   await boot(p);
+  await setPro(p,{mode:'all'});
   await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'pro-dummy', model: 'pro-model', makeDefault: true } });
   const A = await mkChar(p, '晴川', '溫柔的花店老闆。');
   const B = await mkChar(p, '夜嵐', '話不多的夜班護理師。', { proactiveDailyCap: 2 });
@@ -620,6 +625,7 @@ async function partToggles() {
   console.log('\n第五段：建角的「TA 自己會做的事」、免打擾、忙的時候晚點回（後端真的照角色資料做）');
   const ctx = await newCtx(), p = await ctx.newPage(), errs = []; watchErrs(p, errs);
   await boot(p);
+  await setPro(p,{mode:'all'});
   await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'pro-dummy', model: 'pro-model', makeDefault: true } });
   // 先切到當地白天再建角，避免半夜跑測試時睡眠規則擋下主動訊息。
   // 只移動這個測試設定檔的 App 時鐘。下面仍在 01:00 驗證免打擾。

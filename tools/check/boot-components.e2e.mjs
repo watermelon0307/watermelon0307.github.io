@@ -8,7 +8,9 @@ const manifest=await readFile(new URL('../../index.html',import.meta.url),'utf8'
 const build=manifest.match(/name="yw-build" content="([a-z0-9._-]+)"/i)[1]
 
 const routes=['yw-music-api.js','yw-cohab-core.js','yw-cohab-api.js']
-const keys=['os/moments-feed.js','os/moments-stories.js','os/favorites.js',...routes]
+const engines=['yw-agency.js','yw-human-sense.js']
+const keys=['os/moments-feed.js','os/moments-stories.js','os/favorites.js',...routes,...engines]
+const firstQuery=path=>engines.includes(path)?'?v='+manifest.split('./'+path+'?v=')[1].split('"')[0]:''
 const requests=(expected)=>assert.deepEqual(keys.map(k=>counts.get(k)),expected)
 let counts=new Map(),mode='normal'
 const {browser,page,base,srv}=await localBrowser({width:320,height:640},[],{
@@ -16,7 +18,7 @@ const {browser,page,base,srv}=await localBrowser({width:320,height:640},[],{
   async serve(req,res,path,type){
     if(!keys.includes(path))return
     const n=(counts.get(path)||0)+1
-    assert.equal(new URL(req.url,'http://localhost').search,n===1?'':'?v='+build)
+    assert.equal(new URL(req.url,'http://localhost').search,n===1?firstQuery(path):'?v='+build)
     counts.set(path,n)
     const headers={'content-type':type,'cache-control':'no-store'}
     if(mode==='stale' && n===1 && path===keys[0]){
@@ -70,7 +72,7 @@ try{
   })
   const ready={failed:null,feed:true,stories:true,favorites:true,installed:true,loaded:true,app:true,saved:null}
   assert.deepEqual(await navigate('normal'),ready)
-  requests([1,1,1,1,1,1])
+  requests(keys.map(()=>1))
   await page.evaluate(async()=>{
     YWVecMemApp.db.setSetting('boot-assets-v1','初次開啟')
     await __yuwenLocal.flush()
@@ -78,14 +80,14 @@ try{
   ready.saved='初次開啟'
   // Losing a route installer once used to fail after opening the profile.
   assert.deepEqual(await navigate('music'),ready)
-  requests([1,1,1,2,1,1])
+  requests(keys.map(k=>k===routes[0]?2:1))
   assert.deepEqual(await navigate('feed'),ready)
-  requests([2,1,1,1,1,1])
+  requests(keys.map(k=>k===keys[0]?2:1))
   assert.deepEqual(await navigate('once'),ready)
-  requests([2,2,2,2,2,2])
+  requests(keys.map(()=>2))
   assert.deepEqual(await navigate('optional'),{...ready,stories:false,favorites:false})
-  requests([1,2,2,1,1,1])
-  for(const path of routes){
+  requests(keys.map(k=>keys.slice(1,3).includes(k)?2:1))
+  for(const path of [...routes,...engines]){
     const unavailable=await navigate('missing:'+path)
     assert.deepEqual([unavailable.failed,unavailable.app,unavailable.installed,unavailable.loaded],['app',false,false,false])
     requests(keys.map(k=>k===path?2:1))
@@ -95,14 +97,14 @@ try{
   const failed=await navigate('lost')
   assert.equal(failed.failed,'app')
   assert.deepEqual([failed.feed,failed.installed,failed.loaded,failed.app],[false,false,false,false])
-  requests([2,1,1,1,1,1])
+  requests(keys.map(k=>k===keys[0]?2:1))
   const msg=await page.locator('#boot .boot-msg[role=alert]').textContent()
   assert.match(msg,/請重新整理/)
   assert.doesNotMatch(msg,/private-failure-marker|u_boot_assets|初次開啟/)
   assert.deepEqual(await navigate('normal'),ready)
-  requests([1,1,1,1,1,1])
+  requests(keys.map(()=>1))
   assert.deepEqual(await navigate('stale'),ready)
-  requests([2,1,1,1,1,1])
+  requests(keys.map(k=>k===keys[0]?2:1))
   assert.deepEqual(errors,[])
   console.log('✓ one versioned retry, including stale HTTP cache, for failed assets only, no extra normal requests, persistent failure stops before app, records unchanged')
 }finally{await browser.close();srv.close()}

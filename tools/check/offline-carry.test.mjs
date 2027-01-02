@@ -199,7 +199,8 @@ try{
     console.log('✓',templates.length,'templates, prefetch and the offline worker agree on the renderer');
   }
 
-  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-memfile.js','yw-chapters.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','index.classic.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
+  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-memfile.js','yw-chapters.js','yw-share.js',
+    'yw-agency.js','yw-human-sense.js','yw-nl.js','os/vecmem.js','yw-tutorial.css','os/badge.js','index.app.css','index.classic.css','warmth-os.css','yowen-id.css','os/quick-chat.js','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);

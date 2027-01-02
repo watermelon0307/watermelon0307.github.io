@@ -843,6 +843,18 @@ async function checkChat(expected) {
     });
     assert.equal(restored,message);
     if(expected===build){
+      const engines=['yw-agency.js','yw-human-sense.js','yw-nl.js','os/vecmem.js'];
+      const cached=await auditCache(engines.map(name=>'/'+name));
+      assert.deepEqual(cached.absent,[]);
+      assert.deepEqual(cached.skipped,[]);
+      const check=await page.evaluate(()=>{
+        const turn=YWHumanSense.begin({actor:{id:'local',data:{}},input:'別問了。'});
+        return [typeof YWAgency.plan, YWHumanSense.visible('（心想：私人內容）到家了。'),
+          !!turn.agency,turn.line('所以你到底去哪裡？')];
+      });
+      assert.deepEqual(check.slice(0,3),['function','到家了。',true]);
+      assert.doesNotMatch(check[3],/去哪|[?？]/);
+      pass('離線升級後直接使用角色引擎，過濾未說出的心聲並尊重拒絕');
       const names=['yw-diag.js','yw-notice.js','yw-gift.js'];
       assert.deepEqual((await shell(build,names)).missing,[]);
       const audit=await auditCache(names.map(name=>'/'+name));
@@ -1764,6 +1776,17 @@ try {
   assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
+  if(process.env.OFFLINE_HUMANSENSE==='1'){
+    await page.goto(base+'/check.html');
+    for(const file of ['yw-agency.js','yw-human-sense.js']){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must preserve the previous release');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    pass('任一對話引擎下載失敗皆保留舊站和本機對話');
+  }
   if(report.startupBefore?.mode==='stale'){
     // The old stylesheet works with the old desktop, but its bytes cannot
     // satisfy this release. Fail the replacement before the successful retry.

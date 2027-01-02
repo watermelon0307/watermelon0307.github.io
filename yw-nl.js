@@ -283,7 +283,7 @@
       ira.ywL 記著這一輪收下的每一行（k：第幾顆泡泡、s：有沒有字幕了）。
       - 單獨一行的字幕：接到「最後一串還沒有字幕的行」裡最早的那一行（原文1、原文2、字幕1、字幕2 → 依序配對）；沒有可以接的就丟掉，交給補翻譯。
       - 括號行：只在緊接在一則還沒有字幕的原文後面、而且看起來是中文翻譯時才算字幕；不然照常當一顆泡泡。 */
-  function orphan(ira, t, sub, pa) {
+  function orphan(ira, t, sub, pa, accepts) {
     var L = ira.ywL || (ira.ywL = []), last = L[L.length - 1], z = '', tgt = null;
     if (!t && sub) {
       z = sub;
@@ -298,6 +298,7 @@
       return false;
     }
     tgt.s = true;
+    if (accepts && !accepts(z)) return true;
     ira.chain = ira.chain.then(function () {
       var s = ira.out[tgt.k]; if (!s) return;
       var a = ira.latest.get(s.id) || s;
@@ -316,7 +317,7 @@
   }
   /** 群組：沒有【名字】的一行，如果只是字幕（[[zh …]] 或括號中文），補到上一位說原文的成員那一則。
       回傳要接在群組佇列後面執行的函式；不是字幕就回 null（照舊交給原本的解析，會被丟掉） */
-  function gl(e, G, raw, pa) {
+  function gl(e, G, raw, pa, accepts) {
     var a = String(raw || '').trim(), L = G && G.last;
     if (!a || !L || L.s || /^【/.test(a)) return null;
     var c = cut(a), z = '';
@@ -324,6 +325,7 @@
     else if (!c.sub) { var p = /^[（(]([^（）()]{1,200})[)）]$/.exec(a); if (p && zhLike(p[1], of(rowChar(e, L.sid)))) z = p[1].trim(); }
     if (!z || !of(rowChar(e, L.sid))) return null;
     L.s = true;
+    if (accepts && !accepts(z)) return function () {};
     var slot = L.slot;
     return function () {
       var m = slot.msg; if (!m) return;

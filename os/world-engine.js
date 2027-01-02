@@ -92,6 +92,16 @@ export function prepareTurn(data,ctx,state={}){
       // previous versions and import metadata. Only clone rule inputs.
       const rule={}
       for(const field of turnFields)if(Object.hasOwn(e,field))rule[field]=e[field]
+      // Only after the book, role, chapter, place and time checks. Keep
+      // private asides out of recursive triggers as well as the final prompt.
+      const hs=globalThis.YWHumanSense
+      if(hs && !ctx.debug){
+        const audience=ctx.character || ctx.conversation
+        const fact=hs.knowledge({layer:'world',told:[audience],text:rule.content,source:e.id},audience,Date.now())
+        if(!fact) continue
+        rule.content=fact.text
+        rule.title=hs.visible(rule.title)
+      }
       entries.push(rule)
       count++
       const key=e.id,last=state&&Object.hasOwn(state,key)?state[key]:null

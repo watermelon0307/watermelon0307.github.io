@@ -65,6 +65,17 @@ try {
   await btn('AI 自主喚醒').click();
   await box.getByLabel('喚醒模式').selectOption('sleep');
   await btn('儲存設定').click();
+  await box.getByText('請先檢查角色的主動聯絡權限',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(id=>WarmthExtras.prefs(id).mode,a.id),'off');
+  await back();
+  const allowed=await page.evaluate(async()=>{
+    const res=await fetch('/api/proactive',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'all'})});
+    return res.ok && (await res.json()).mode;
+  });
+  assert.equal(allowed,'all');
+  await btn('AI 自主喚醒').click();
+  await box.getByLabel('喚醒模式').selectOption('sleep');
+  await btn('儲存設定').click();
   await box.getByText('已儲存',{exact:true}).waitFor();
   assert.equal(await page.evaluate(id=>WarmthExtras.delay(id,20,()=>.5),a.id),180);
   assert.equal(await page.evaluate(id=>WarmthExtras.prefs(id).mode,b.id),'off');

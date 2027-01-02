@@ -153,7 +153,16 @@ await withAngel(
       checks.background = none(await talk({ options: { live: false, directorNote: '自然地打個招呼。' } }))
       checks.noBackgroundRead = mentions() === 1
       checks.group = none(await talk({ member: [id, other], type: 'group' }))
-      checks.visit = none(await talk({ options: { ywVisit: {} } }))
+      // An empty visit tag must fail before generation. A real pair can speak
+      // without access to a dream granted only to a direct chat with the user.
+      try {
+        await talk({ options: { ywVisit: {} } })
+        checks.invalidPair = false
+      } catch (error) {
+        checks.invalidPair = /串門對象已變更/.test(error.message)
+      }
+      const visit = { id: 'dream-visit', host: id, guest: other, hn: '甲', gn: '乙' }
+      checks.visit = none(await talk({ options: { ywVisit: visit, visitCurrent: () => true } }))
       checks.mismatch = deny(await talk({ member: other }))
       checks.tworoles = deny(await talk({ member: [id, other] }))
       const replace = (room) =>

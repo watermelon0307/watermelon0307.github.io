@@ -365,7 +365,7 @@ async function partModel() {
   ok(v0 && v0.who === '小雪' && v1 && v1.who === '阿哲', '輪流：先小雪、再阿哲（用各自的人設）', LLM.visit.map((x) => x.who));
   const v1u = v1 && v1.msgs.filter((m) => m.role === 'user').map((m) => str(m.content));
   ok(v1u && v1u.some((x) => /小雪：小雪說的第 1 句/.test(x)), '阿哲那次：小雪剛說的話接在對話最後面（標著「小雪：」）', v1u && v1u.slice(-3));
-  ok(v1 && v1.msgs.some((m) => m.role === 'user' && /欸你吃飯了沒|吃飯/.test(str(m.content))) === false && v1.msgs.some((m) => m.role === 'assistant' && /吃飯了沒/.test(str(m.content))), '阿哲那次：也帶著阿哲平常跟你的聊天（開場白）');
+  ok(v1 && v1.msgs.every(m=>!/欸你吃飯了沒|吃飯了沒|XWH甲/.test(str(m.content))), '阿哲那次：不把使用者私聊、私聊回覆或悄悄話帶入串門');
   ok(v0 && v0.tools === 0, '串門的回覆不給工具（不是工具呼叫，也不會轉帳、出選項）', v0 && v0.tools);
   t = await waitThread(mf, (t) => t.some((m) => m.visit && m.visit.end && /聊完了/.test(m.text)), '小雪那邊有這段串門', 40);
   ok(!t.some((m) => /\[\[完\]\]/.test(m.text)), '[[完]] 沒有出現在畫面上');
@@ -419,7 +419,7 @@ async function partModel() {
 async function main() {
   const chromium = await loadPlaywright();
   const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-  BR = await chromium.launch();
+  BR = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try { await partMock(); await partModel(); }
   catch (e) { fail++; failed.push('例外：' + e.message); console.log('  ✗ 例外：' + (e.stack || e.message)); }
   finally { await BR.close(); srv.close(); }

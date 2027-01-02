@@ -13,6 +13,7 @@ import readBuiltin from './builtin-json.cjs';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
+import agencyCore from '../../yw-agency.js';
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
 const src = read('index.app.js'), cre = read('os/create.js'), edit = read('os/create-edit.js');
@@ -70,10 +71,10 @@ const LEGACY = [
   [', relaxCap: r.relaxCap, vol: i?.ywVol }', ', relaxCap: r.relaxCap }'],
   ['  const ywB = ywEmoBaseOf(A.data, n), ywV = ywVolOf(A.data.dims);\n  ywB && (m.ywBase = ywB), ywV && (m.ywVol = ywV.k, m.ywVolH = ywV.h);\n', ''],
   ['EmA(s, t.data.personality, i, ywEmoBaseOf(t.data, i))', 'EmA(s, t.data.personality, i)'],
-  ['    let C = (I.need ? e.needs[I.need] : 0) + i() * t.needJitter;\n    A.dims && (C += ywDimBias(A.dims, g));   // 建角的多維人格（data.dims）：外向的多出門、好奇的多逛多看書…；沒有 dims 照舊\n',
+  ['    let C = (I.need ? e.needs[I.need] : 0) + i() * t.needJitter;\n    if (I.need && A.agency) C+=A.agency[I.need] || 0;\n    A.dims && (C += ywDimBias(A.dims, g));   // 建角的多維人格（data.dims）：外向的多出門、好奇的多逛多看書…；沒有 dims 照舊\n',
     '    const C = (I.need ? e.needs[I.need] : 0) + i() * t.needJitter;\n'],
-  [', hour: b, dims: t.dims }', ', hour: b }'],
-  [' dims: ywDimsN(A.data.dims),', ''],
+  [', hour: b, dims: t.dims, agency:t.agency }', ', hour: b }'],
+  [' dims: ywDimsN(A.data.dims), agency: A.data.agency && globalThis.YWAgency?.lifeWeights(A.data.agency),', ''],
 ];
 let legacyCode = ENGINE, legacyOk = true;
 for (const [now, was] of LEGACY) {
@@ -200,16 +201,21 @@ section('情緒穩定（dims.stab）：起伏大小與平復速度');
 section('挑活動：多維人格（l0A／I0A）');
 {
   const base = { energy: 70, fatigue: 0, needs: {}, doing: 'rest', steppedAt: T0, day: '2026-12-17', footprintsToday: 0, copyToday: 0, hold: null };
-  const tally = (dims, n = 4000) => {
+  const tally = (dims, n = 4000, agency) => {
     const r = rng(7), o = {};
     for (let i = 0; i < n; i++) {
       const needs = {}; for (const k of ['好奇', '生產', '放鬆', '社交', '創作', '學習', '反思', '娛樂']) needs[k] = 30 + r() * 50;
-      const pick = NEW.l0A({ ...base, needs }, { now: T0, moment: { presence: 'free', item: null }, hour: 14, dims }, TL, r).action;
+      const pick = NEW.l0A({ ...base, needs }, { now: T0, moment: { presence: 'free', item: null }, hour: 14, dims, agency }, TL, r).action;
       o[pick] = (o[pick] || 0) + 1;
     }
     return o;
   };
   const none = tally(undefined), out = tally({ ext: 95, soc: 95 }), cur = tally({ cur: 95 }), ord = tally({ ord: 95 }), shy = tally({ ext: 5, soc: 5 });
+  const learn=tally(undefined,4000,agencyCore.lifeWeights({curiosity:100,achievement:100}));
+  const avoid=tally(undefined,4000,agencyCore.lifeWeights({curiosity:0,achievement:0}));
+  ok(learn.study>avoid.study, '求知欲與成就欲提高時，空閒活動更常選到學習', [learn.study,avoid.study]);
+  const working=NEW.l0A(base,{now:T0,moment:{presence:'busy'},hour:14,agency:agencyCore.lifeWeights({social:100})},TL,rng(1));
+  eq(working.action,'work','主體性權重不會越過工作行程');
   ok(out.go_out > none.go_out * 1.3, '外向＋社交主動：出門走走從 ' + none.go_out + ' 次變成 ' + out.go_out + ' 次');
   ok(shy.go_out < none.go_out * 0.8 && shy.reflect > none.reflect, '內向＋被動：比較少出門、比較常發呆想事情', { none: [none.go_out, none.reflect], shy: [shy.go_out, shy.reflect] });
   ok(cur.browse + cur.study > (none.browse + none.study) * 1.3, '好奇：隨手逛逛＋看書學東西從 ' + (none.browse + none.study) + ' 變成 ' + (cur.browse + cur.study));

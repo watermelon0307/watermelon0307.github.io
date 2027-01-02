@@ -641,7 +641,7 @@ const smallShell=[
   'yw-cloud-notes.mjs', 'yw-cloud-text.mjs', 'yw-cohab-api.js', 'yw-cohab-core.js',
   'yw-composer.js', 'yw-cores.js', 'yw-device-android.js', 'yw-device-ios.js',
   'yw-device-iphone.js', 'yw-device-web.js', 'yw-device.js', 'yw-events.js', 'yw-extensions.js',
-  'yw-files.js', 'yw-idn.js', 'yw-len.js', 'yw-living-soul.js', 'yw-locate.js', 'yw-lock.js',
+  'yw-agency.js', 'yw-human-sense.js', 'yw-files.js', 'yw-idn.js', 'yw-len.js', 'yw-living-soul.js', 'yw-locate.js', 'yw-lock.js',
   'yw-memfile.js', 'yw-mind.js', 'yw-music-api.js', 'yw-native-runtime.js', 'yw-nl.js',
   'yw-official.js', 'yw-percept-collect.js', 'yw-percept.js', 'yw-persona.js', 'yw-phone-tools.js',
   'yw-quick-core.js', 'yw-quick.css', 'yw-quick.js', 'yw-ring.js', 'yw-save-worker.js', 'yw-sdk.js',
@@ -649,12 +649,13 @@ const smallShell=[
   'yw-widgets.js', 'yw-share.js', 'yw-tutorial.css', 'os/music-shelf.js', 'os/music-ta.js', 'os/ws-tools.js'
 ];
 // Pin the on-demand desktop overview separately, keeping both byte budgets.
-assert.ok(largeShell.length<=25 && smallShell.length<=194,'Patch count exceeded');
+assert.ok(largeShell.length<=25 && smallShell.length<=196,'Patch count exceeded');
 const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];
 let patchBytes=0, smallBytes=0;
-const entryTags=new Map([['index.app.js',2],['yw-device.js',1],['yw-mind.js',1],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1],
+const entryTags=new Map([['index.app.js',2],['yw-device.js',1],['yw-mind.js',1],['yw-share.js',1],
+  ['yw-agency.js',1],['yw-human-sense.js',1],['yw-nl.js',1],['os/vecmem.js',1],['os/badge.js',1],['yw-tutorial.css',1],
   ['yowen-id.js',1],['yowen-supabase.js',1],['yw-profile-sync.js',1],['yw-diag.js',1],['yw-notice.js',1],['yw-gift.js',1]]);
 assert.ok(src.includes('for (const path of '+JSON.stringify([...entryTags.keys()])+') {'),
   'Every content-versioned entry must have a matching offline alias');

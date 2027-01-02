@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import vm from 'node:vm';
+import humanSense from '../../yw-human-sense.js';
 const app=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
 const vec=readFileSync(new URL('../../os/vecmem.js',import.meta.url),'utf8');
 function section(text,start,stop){
@@ -19,7 +20,8 @@ sql.exec(`CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, creat
   INSERT INTO conversations VALUES('chat','direct','["A"]','{}');
   INSERT INTO conversations VALUES('different','direct','["B"]','{}');
   CREATE TABLE memories(id TEXT PRIMARY KEY,character_id TEXT,source TEXT,source_message_id TEXT,content TEXT,kind TEXT,
-    pinned INT,state TEXT,created_at INT,flash_at INT,importance INT,retracted_at INT,superseded_by TEXT,scope TEXT);
+    pinned INT,state TEXT,created_at INT,flash_at INT,importance INT,retracted_at INT,superseded_by TEXT,scope TEXT,
+    title TEXT,brief TEXT,kwords TEXT,image_name TEXT);
   INSERT INTO turns VALUES('t',1);`);
 sql.exec(section(app,'CREATE TABLE IF NOT EXISTS memory_inputs (','`);'));
 const db={
@@ -29,6 +31,7 @@ const db={
     '(new class {'+section(app,'get memorySourceFilter()', '  constructor(')+'}).memorySourceFilter')
 };
 const ctx={
+  YWHumanSense:humanSense,
   APP:{db},q1:(q,...args)=>sql.prepare(q).get(...args),qa:db.all,jp:JSON.parse,str:String,
   secretOk:v=>v,pS:'dream',ec:m=>m,ywMP:e=>({longTerm:e.enabled})
 };
@@ -63,6 +66,12 @@ save.run('wrong-link','A','chat','elsewhere','錯誤來源','fact',0,'',20,null,
 const rows=()=>Array.from(ctx.ywRecallRows(runtime,'A'),m=>m.id);
 assert.deepEqual(rows(),['active','independent']);
 assert.deepEqual(Array.from(await ctx.activeMems('A'),m=>m.id),rows());
+assert.deepEqual(Array.from(ctx.ywPMKeep(runtime,'A')),['active']);
+for (const field of ['title','brief','kwords','image_name']) {
+  sql.prepare(`UPDATE memories SET ${field}=? WHERE id='active'`).run('（心想：私下的念頭）');
+  assert.equal(ctx.ywPMKeep(runtime,'A').length,0,field);
+  sql.exec(`UPDATE memories SET ${field}=NULL WHERE id='active'`);
+}
 assert.deepEqual(Array.from(ctx.ywPMKeep(runtime,'A')),['active']);
 // 「只有我看得到」：關鍵字、向量索引、語氣例句都拿不到
 sql.exec("UPDATE memories SET scope='me' WHERE id IN ('active','independent')");
