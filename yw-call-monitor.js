@@ -227,6 +227,29 @@
     if (event.isTrusted && (!unlocked || !warmed)) unlock();
   }, { capture: true, passive: true }));
 
+  // WebKit can stall if a very fast first reply replaces the silent
+  // gesture clip while the decoder is still opening it. Keep synthesis
+  // running; wait only for the shared player we are about to reuse.
+  function warmingPlayer() {
+    const a = window.__ywCallAud;
+    if (!a || a.paused || a.ended) return null;
+    return (!unlocked && silent && a.src === silent || window.YWAudioUnlock?.callPending?.(a)) ? a : null;
+  }
+  function handoff(a,signal) {
+    return new Promise(resolve => {
+      const events = ["playing","ended","pause","error","abort"];
+      const timer = setTimeout(done,600); // a suspended tab can lose media events
+      function done() {
+        clearTimeout(timer);
+        signal.removeEventListener("abort",done);
+        for (const event of events) a.removeEventListener(event,done);
+        resolve();
+      }
+      signal.addEventListener("abort",done,{once:true});
+      for (const event of events) a.addEventListener(event,done);
+    });
+  }
+
   function pauseUntil(ms, signal) {
     if (signal.aborted) return Promise.resolve();
     return new Promise(resolve => {
@@ -518,7 +541,7 @@
     idbReq("readonly", (st) => st.getAllKeys()).then((ks) => { if (signal.aborted) return; (ks || []).forEach((k) => { if (String(k).indexOf(id + "|") === 0 && String(k).indexOf(key + "|") !== 0) idbReq("readwrite", (st) => st.delete(k)); }); });
   }
   function hum(my) {
-    if (S.mutedOutput || my !== S.turnNo || F.playing || !F.items.length || !opt.hum() || (cur && !cur.done) || S.userVoice || S.gate || S.held || S.leaving) return false;   // cur 播完了還會留著，要看 done
+    if (S.mutedOutput || my !== S.turnNo || F.playing || !F.items.length || warmingPlayer() || !opt.hum() || (cur && !cur.done) || S.userVoice || S.gate || S.held || S.leaving) return false;   // cur 播完了還會留著，要看 done
     const now = performance.now();
     const frequency=S.tone?.p.filler??20;
     // A thinking sound is at most a single acknowledgment. Never insert
@@ -623,6 +646,8 @@
       const res = await it.prep;
       clearTimeout(it.gapT);
       if (Q.gen !== gen) return;
+      const warm = !S.mutedOutput && (res?.url || res?.stream) && warmingPlayer();
+      if (warm) { await handoff(warm,it.controller.signal); if (Q.gen !== gen) return; }
       if (F.playing) { await F.done; if (Q.gen !== gen) return; }            // 「嗯」還沒收尾：等它說完再接
       if (S.gate) { await new Promise((r) => { S.gateWait = r; }); if (Q.gen !== gen) return; }   // 使用者好像還在說：先不要開口
       // Existing mood and pause controls win. Only use the next line's
@@ -801,7 +826,11 @@
     if (!ss || ssDead) { reveal(me); return; }                    // 出不了聲：字幕照正常語速走，通話不會卡住
     try {
       const profile=S.tone?.p;
-      const spoken=profile?.words ? rhythm().pronounce(text,profile) : text;
+      // A system reader cannot render voice effects. Keep them for a
+      // capable service, but never pronounce cue names on fallback.
+      const plain=VF?.toTts && VF.has?.(text) ? VF.toTts(text,"") : text;
+      if (!core(plain)) return end();
+      const spoken=profile?.words ? rhythm().pronounce(plain,profile) : plain;
       const u = new SpeechSynthesisUtterance(spoken);
       u.lang = v.language || "zh-TW"; u.rate = v.rate || 1; u.pitch = v.pitch || 1;
       const vs = ss.getVoices(), mine = v.browserVoice && vs.find((o) => o.name === v.browserVoice), N = window.YWSay;

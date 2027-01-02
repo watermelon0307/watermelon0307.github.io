@@ -280,19 +280,40 @@
     if (safer) return safer+(/\[\[\s*hangup\s*\]\]/i.test(raw)?'\n[[hangup]]':'');
     return raw;
   }
+  // Compare actual sentence boundaries, not the model's choice of packet
+  // size. A final dot needs one character of lookahead (e.g. "3." + "14").
+  const speechStops='。！？!?；;\n؟؛۔।॥։។';
+  const speechMarks=/\[[^\]]*\]+|[（(][^）)]*[）)]|【[^】]*】|〔[^〕]*〕|\*[^*\n]{1,40}\*|<#[\d.]+#>/g;
+  const speechClosers='」』”’）)》】"»';
+  const spokenCaption=/^\[\[\s*(?:zh(?![a-z])|中文|字幕)[^\[\]\n]+\]\]$/i;
+  function speechPeriod(text,i) {
+    const next=text[i+1];
+    if (!i || !next || (!/\s/.test(next) && !speechClosers.includes(next))) return false;
+    if (!/[\p{L}\p{M}]/u.test(text[i-1])) return false;
+    return !/(?:^|[\s"'「『“‘（(])(?:Mr|Mrs|Dr|Prof|Ms|St|Sr|Jr|vs|etc|(?:[a-z]\.)*[a-z]|(?:https?:\/\/|www\.)\S+|\S+@\S+)$/i.test(text.slice(0,i));
+  }
   // Keep sentence boundaries ahead of playback. For ordinary turns forward
-  // the original packet sequence as soon as a sentence passes, even while the
+  // each sentence as soon as it passes the check, even while the
   // model is still writing the next one. Never pass an unverified prefix from
   // a sensitive turn to speech synthesis.
   function speechGate(turn,emit) {
     const hold=turn.mode==='close'||turn.mode==='boundary'||turn.agency?.hold;
     let queue=[],pending='',received='',passed='',done=false;
+    let brackets=0,aside=0,hasWords=false;
     const flush=()=>{
       if (!pending) return;
-      const clean=turn.goodbye(pending);
+      const clean=turn.goodbye(pending,hasWords);
       if (clean) {
-        if (clean===pending) for (const part of queue) emit(part);
+        // Punctuation can arrive a character at a time. If a plain clause
+        // has already cleared review, let the voice splitter see both sides
+        // of its comma at once. It still decides where a long line breaks.
+        // Preserve packet boundaries for controls, captions and stage cues.
+        const phrase=/[，、,：:،]/.test(clean) && !/[\[\]〔〕【】()（）]/.test(clean);
+        if (clean===pending && !phrase) for (const part of queue) emit(part);
         else emit(clean);
+        // A removed sentence only needs a fallback if the turn would be
+        // silent. Captions and stage directions alone are not speech.
+        if (!hasWords) hasWords=/[\p{L}\p{N}]/u.test(clean.replace(speechMarks,''));
         passed+=clean;
       }
       queue=[];pending='';
@@ -300,9 +321,33 @@
     function write(part) {
       if (done || hold || !part || typeof part!=='string') return;
       received+=part;
-      queue.push(part);
+      const start=pending.length;
       pending+=part;
-      if (/[。！？!?\n][\s」』”]*$/.test(pending) && !/\[\[[^\]]*$/.test(pending)) flush();
+      // A caption, delivery cue or control can span arbitrary chunks. Only
+      // commit the prefix through the last stop outside its brackets.
+      let end=0;
+      const from=!brackets && start && pending[start-1]==='.' ? start-1 : start;
+      for (let i=from;i<pending.length;i++) {
+        const c=pending[i];
+        if (c==='[') brackets++;
+        else if (brackets) {
+          if (c!==']') continue;
+          brackets--;
+          // A complete subtitle belongs to the preceding line, even if the
+          // character did not add a full stop. Do not wait for the next line.
+          if (!brackets && !aside && pending[i-1]===']' &&
+              spokenCaption.test(pending.slice(pending.lastIndexOf('[[',i),i+1))) end=i+1;
+        } else if (c==='(' || c==='（') aside++;
+        else if (aside) { if (c===')'||c==='）') aside--; }
+        else if (speechStops.includes(c) || (c==='.' && speechPeriod(pending,i)) ||
+                 (end && end===i && (speechClosers.includes(c) || /\s/.test(c)))) end=i+1;
+      }
+      if (!end) { queue.push(part);return; }
+      if (end>start) queue.push(part.slice(0,end-start));
+      const tail=pending.slice(end);
+      pending=pending.slice(0,end);
+      flush();
+      if (tail) { queue.push(tail);pending=tail; }
     }
     function finish(raw) {
       if (done) return passed;
@@ -424,12 +469,12 @@
       turn.agencyPrompt=agency.prompt(turn.agency,group);
     };
     calibrate(scene);
-    turn.guard=text=>agency?.guard(text,turn.agency,turn.lines.length>0)??text;
-    turn.goodbye=raw=>{
+    turn.guard=(text,hasWords=false)=>agency?.guard(text,turn.agency,hasWords||turn.lines.length>0)??text;
+    turn.goodbye=(raw,hasWords=false)=>{
       if (mode==='close' || mode==='boundary') raw=goodbye(raw,mode);
       if (!raw || /^\s*\[\[\s*wait\s*\]\]\s*$/i.test(raw)) return raw;
       const text=raw.replace(/\[\[\s*(?:hangup|wait)\s*\]\]/gi,'').trim();
-      const value=turn.guard(text);
+      const value=turn.guard(text,hasWords);
       return value===text?raw:value+(/\[\[\s*hangup\s*\]\]/i.test(raw)?'\n[[hangup]]':'');
     };
     const native=actor.data?.nativeLang?.code||actor.data?.nativeLang||actor.data?.voice?.language||'';

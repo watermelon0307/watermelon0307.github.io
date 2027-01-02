@@ -467,6 +467,75 @@ try {
     assert.deepEqual(guard,{moving:1,playing:true,left:0,live:0,browser:0,tts:2});
     console.log('✓ Lost playback events advance once, late timers never finish the next player');
   }
+  // A prepared sentence must not replace the gesture clip before the
+  // shared player is ready. Exercise retries and cancellation at that
+  // boundary without relying on a real decoder's event timing.
+  const startup=await page.evaluate(async()=>{
+    const a=probe,C=YWCall,tick=()=>new Promise(r=>setTimeout(r,0));
+    const until=async fn=>{
+      const t=performance.now();
+      while(!fn()){
+        if(performance.now()-t>3000)throw Error('player handoff stalled');
+        await tick();
+      }
+    };
+    const calls=a.requests.length, fallback=a.fallback.length;
+    let pending=null;
+    window.YWAudioUnlock={callPending:el=>el===pending};
+    const results=[];
+    for(const action of ['playing','error','interrupt','stop','timeout']){
+      const el=pending=window.__ywCallAud=new Audio();
+      el.paused=false;el.src='unlock';
+      let plays=0;
+      const play=el.play.bind(el);
+      el.play=()=>{plays++;return play();};
+      C.speak(a.start('open-'+action),'第一句先準備好。');
+      await until(()=>a.live.size===1);
+      await tick();
+      const cold=el.src==='unlock'&&!plays&&!C.state.speaking;
+      if(action==='interrupt')C.interrupt();
+      if(action==='stop')C.stop();
+      if(action!=='timeout'){
+        pending=null;
+        el.dispatchEvent(new Event(action==='error'?'error':'playing'));
+      }
+      if(action==='stop'||action==='interrupt')await tick();
+      else await until(()=>!!el.onended);
+      el.onended?.();
+      await until(()=>!C.state.queue);
+      C.stop();
+      results.push([action,cold,plays,a.live.size]);
+    }
+    delete window.YWAudioUnlock;
+    return [results,a.requests.length-calls,a.fallback.length-fallback];
+  });
+  assert.deepEqual(startup,[[['playing',true,1,0],['error',true,1,0],['interrupt',true,0,0],
+    ['stop',true,0,0],['timeout',true,1,0]],5,0]);
+  console.log('✓ Cold player handoff, timeout, error, interruption and stop');
+  await page.addScriptTag({path:script('yw-vfx.js')});
+  const cueTest=await page.evaluate(async()=>{
+    const a=probe,C=YWCall,F=YWVfx,x=a.start('voice-cues');
+    a.mode='offline';
+    const heard=[];
+    for(const line of ['〔輕聲〕等牠出來。','〔轻声〕等它出来。','〔低聲〕等等。','〔輕笑〕沒問題。',
+                      '等一下。〔嘆氣〕還是差一點。','〔吸氣〕','他說小聲一點。','保留〔圖二〕的內容。']){
+      const before=a.fallback.length;
+      C.speak(x,line);
+      const at=performance.now();
+      while(C.state.queue){
+        if(performance.now()-at>3000)throw Error('voice cue stalled');
+        await new Promise(r=>setTimeout(r,0));
+      }
+      heard.push(a.fallback.slice(before));
+    }
+    C.stop();
+    return {heard,cues:['小聲','小声','輕聲','轻声','低聲','低声'].map(tag=>F.toTts('〔'+tag+'〕等等。','eleven')),left:a.live.size};
+  });
+  assert.deepEqual(cueTest.heard,[['等牠出來。'],['等它出来。'],['等等。'],['沒問題。'],
+    ['等一下。','還是差一點。'],[],['他說小聲一點。'],['保留〔圖二〕的內容。']]);
+  assert.deepEqual(cueTest.cues,Array(6).fill('[whispers] 等等。'));
+  assert.equal(cueTest.left,0);
+  console.log('✓ Voice cues reach a compatible service but are not read aloud on device fallback');
   await page.evaluate(() => {
     const a = probe;
     a.tracks=0; delete window.YWSTT;

@@ -52,20 +52,27 @@ await withAngel(async page=>{
     const {OJ,id}=testSense, e=YWVecMemApp;
     const run=async (text,parts)=>{
       const call={id:'test-voice',kind:'user',characterId:id,reason:'通話',transcript:[{who:'user',text}]};
-      const chunks=[];
+      const chunks=[],during=[];
       let clean=false;
       sim.model.stream=async(req,push)=>{
         clean=!JSON.stringify(req).includes('VOICE-PRIVATE') && req.system.includes('HumanSense');
-        for (const chunk of parts) push?.(chunk);
+        for (const chunk of parts) {
+          push?.(chunk);
+          during.push(chunks.join(''));
+        }
         return parts.join('');
       };
       const line=await OJ(e,call,text,{on:x=>chunks.push(x),ac:new AbortController()});
-      return {clean,line,chunks};
+      return {clean,line,chunks,during};
     };
     return [
       await run('（心想 VOICE-PRIVATE）今天吃什麼？',['飯','糰。']),
       await run('我先掛了。',['別','掛，再陪我。','[[hangup]]']),
-      await run('不想聊這個話題。',['為什麼你','不想說？'])
+      await run('不想聊這個話題。',['為什麼你','不想說？']),
+      await run('今天吃什麼？',['一碗熱湯。再','拿一個飯糰。']),
+      await run('今天吃什麼？',['Tomato soup.',' And a',' sandwich.']),
+      await run('今天吃什麼？',['先喝湯。再陪','我。']),
+      await run('今天吃什麼？',['我們去海邊，','看','看浪。下','午再回來。'])
     ];
   });
   assert.equal(audio[0].clean,true);
@@ -74,6 +81,15 @@ await withAngel(async page=>{
   assert.equal(audio[1].line,'好，先這樣。');
   assert.deepEqual(audio[1].chunks,['好，先這樣。\n[[hangup]]']);
   assert.deepEqual(audio[2].chunks,['好，不聊這個。']);
+  assert.ok([...audio[1].during,...audio[2].during].every(part=>!part));
+  assert.equal(audio[3].during[0],'一碗熱湯。');
+  assert.equal(audio[3].chunks.join(''),'一碗熱湯。再拿一個飯糰。');
+  assert.equal(audio[4].during[1].trim(),'Tomato soup.');
+  assert.equal(audio[4].chunks.join(''),'Tomato soup. And a sandwich.');
+  assert.deepEqual(audio[5].chunks,['先喝湯。']);
+  assert.equal(audio[5].line,'先喝湯。');
+  assert.deepEqual(audio[6].during.slice(0,3),['','','我們去海邊，看看浪。']);
+  assert.deepEqual(audio[6].chunks,['我們去海邊，看看浪。','下','午再回來。']);
   console.log('✓ 通話串流、心聲隔離、結束意願與掛斷標記');
   const id=await page.evaluate(()=>{
     WarmthOS.nav('Main.dc.html',{});

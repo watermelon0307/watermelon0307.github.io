@@ -500,3 +500,138 @@ test('Cantonese everyday responses, exits and alarm refusals respect the charact
   for(const q of ['唔好提醒我七點起身。','唔使你幫我設鬧鐘。','咪叫醒我。','唔駛打俾我。'])
     assert.equal(a.reminderIntent(q),false,q);
 });
+
+test('voice forwards a checked sentence without forwarding the next fragment',()=>{
+  const stream=(input='想吃什麼？')=>{
+    const parts=[], speech=turn(input,{voice:true}).speech(s=>parts.push(s));
+    return {...speech,parts};
+  };
+  for (const [first,second,last] of [
+    ['先喝一碗','熱湯。','再拿一個飯糰。'],
+    ['他說「','先喝湯吧！」','我想想。'],
+    ['いま','行くよ。','そのあとで。'],
+    ['A bowl of',' soup. ','And a sandwich.'],
+    ['김밥이',' 좋아요. ','국도 좋아요.'],
+    ['قهوة','؟','أو شاي؟'],
+    ['आज',' घर पर हूँ।','कल मिलते हैं।']
+  ]) {
+    const v=stream(), prefix=first+second, all=prefix+last;
+    v.write(first);
+    assert.deepEqual(v.parts,[]);
+    v.write(second+last.slice(0,2));
+    assert.deepEqual(v.parts,[first,second]);
+    v.write(last.slice(2));
+    assert.equal(v.finish(all),all);
+    v.write('late');
+    assert.equal(v.finish('duplicate'),all);
+    assert.equal(v.parts.join(''),all);
+  }
+  const unsafe=stream();
+  unsafe.write('先喝湯。再陪');
+  assert.deepEqual(unsafe.parts,['先喝湯。']);
+  unsafe.write('我。');
+  assert.doesNotMatch(unsafe.finish('先喝湯。再陪我。'),/再陪/);
+  assert.doesNotMatch(unsafe.parts.join(''),/再陪/);
+  for (const input of ['我好像感冒了，好難受','我有啲唔舒服。']) {
+    const v=stream(input);
+    v.write('嗯。記得');
+    v.write('多喝水。');
+    assert.deepEqual(v.parts,[]);
+    const safe=v.finish('嗯。記得多喝水。');
+    assert.equal(v.parts.join(''),safe);
+    assert.doesNotMatch(safe,/記得多喝水/);
+  }
+  const held=stream('我不想聊這個話題。');
+  held.write('先喝湯。為什麼');
+  held.write('你不想說？');
+  assert.deepEqual(held.parts,[]);
+  assert.equal(held.finish('先喝湯。為什麼你不想說？'),'好，不聊這個。');
+  assert.deepEqual(held.parts,['好，不聊這個。']);
+});
+test('a reviewed comma phrase reaches the voice splitter in one breath across packet sizes',()=>{
+  const examples=[
+    '我們去海邊，看看浪。','今日落大雨，我哋聽日先去啦。','今日も晴れだね、散歩しよう。',
+    '오늘은 맑아요, 산책할까요?', 'When it rains, we read.', 'Un momento, por favor.'
+  ];
+  for(const sentence of examples){
+    for(let n=1;n<sentence.length;n++){
+      const out=[],v=turn('今天吃什麼？',{voice:true}).speech(s=>out.push(s));
+      v.write(sentence.slice(0,n));
+      assert.deepEqual(out,[]);
+      v.write(sentence.slice(n)+' 再');
+      assert.equal(out.length,1);
+      assert.equal(out[0].trim(),sentence);
+      assert.equal(v.finish(sentence+' 再聊聊。'),sentence+' 再聊聊。');
+      assert.equal(out.join(''),sentence+' 再聊聊。');
+    }
+  }
+  for(const chunks of [['〔輕聲〕我們去海邊，','看看浪。'],['[smiles] 好啦，','這就來。'],
+                       ['（思考）好，','再看看。'],['It is fine,',' really [[zh 沒問題。]]']]){
+    const out=[],v=turn('今天吃什麼？',{voice:true}).speech(s=>out.push(s));
+    for(const p of chunks)v.write(p);
+    assert.equal(v.finish(chunks.join('')),chunks.join(''));
+    assert.deepEqual(out,chunks);
+  }
+});
+
+test('a filtered sentence does not tack a fallback onto a complete spoken line',()=>{
+  const input='想吃什麼？';
+  function replay(packets) {
+    const voiced=[],s=turn(input,{voice:true}).speech(v=>voiced.push(v));
+    for(const p of packets)s.write(p);
+    const answer=s.finish(packets.join(''));
+    assert.equal(voiced.join(''),answer);
+    return answer;
+  }
+  const reply='先喝湯。';
+  for (const tail of ['再陪我。','我等你這麼久了。','你只能跟我說話。']) {
+    assert.equal(replay([reply+tail]),reply);
+    for(let split=0;split<=tail.length;split++){
+      assert.equal(replay([reply+tail.slice(0,split),tail.slice(split)]),reply);
+    }
+    // Use the ordinary fallback if nothing has been said yet.
+    const fallback=replay([tail]);
+    assert.ok(fallback && !fallback.includes(tail));
+    assert.equal(replay(['[[zh 字幕。]]',tail]),'[[zh 字幕。]]'+fallback);
+    for (const cue of ['（點頭。）\n','*點頭*\n','〔自然〕\n','[laughs]\n','<#0.5#>\n'])
+      assert.equal(replay([cue,tail]),cue+fallback);
+  }
+  assert.equal(replay([reply,'再陪我。','還有麵包。']),reply+'還有麵包。');
+  assert.equal(replay([reply,'好。']),reply+'好。');
+  assert.equal(replay([reply,'再陪我。[[hangup]]']),reply+'[[hangup]]');
+});
+
+test('voice keeps decimals, abbreviations, captions and split controls intact',()=>{
+  const sound=[], s=turn('想吃什麼？',{voice:true}).speech(x=>sound.push(x));
+  const a=['Ask Dr.',' Wu about the U.S.',' price of 3.','14 at www.','example.org',' or mail@example.com'];
+  for(const part of a) {
+    s.write(part);
+    assert.deepEqual(sound,[]);
+  }
+  const b=' for lunch.';
+  s.write(b);
+  s.write(' And');
+  assert.equal(sound.join('').trim(),a.join('')+b);
+  const line=a.join('')+b+' And more.';
+  assert.equal(s.finish(line),line);
+  assert.equal(sound.join(''),line);
+  const pieces=[], sub=turn('想吃什麼？',{voice:true}).speech(x=>pieces.push(x));
+  sub.write('お茶にしよう。[');
+  assert.deepEqual(pieces,['お茶にしよう。']);
+  sub.write('[zh 喝茶吧。');
+  assert.deepEqual(pieces,['お茶にしよう。']);
+  sub.write(']]次は');
+  assert.equal(pieces.join(''),'お茶にしよう。[[zh 喝茶吧。]]');
+  sub.write('果物。[[hang');
+  assert.equal(pieces.join(''),'お茶にしよう。[[zh 喝茶吧。]]次は果物。');
+  const full=pieces.join('')+'[[hangup]]';
+  assert.equal(sub.finish(full),full);
+  assert.equal(pieces.join(''),full);
+  const caption=[], meta=turn('想吃什麼？',{voice:true}).speech(x=>caption.push(x));
+  meta.write('（放下杯子。等');
+  assert.deepEqual(caption,[]);
+  meta.write('一下）[laughs] Rice [[zh-TW 飯。]');
+  assert.deepEqual(caption,[]);
+  meta.write('] More');
+  assert.equal(caption.join(''),'（放下杯子。等一下）[laughs] Rice [[zh-TW 飯。]] ');
+});

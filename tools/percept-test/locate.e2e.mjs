@@ -16,6 +16,8 @@ try{
     sessionStorage.setItem('warmth.intro.session','1');
     for(const [k,v] of Object.entries({'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1','warmth.guide.offer.v1':'1','warmth.create.auto':'off',
       yowen_session:JSON.stringify({id:'locate_test',login:'tester',nick:'測試'})}))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);
+    // 讓開啟偵測時的非同步裝置清單與下方測試事件一致。
+    navigator.mediaDevices.enumerateDevices=async()=>[{kind:'audiooutput',label:'車上音響',deviceId:'test-car'}];
     window.geoAsked=0; const g=Geolocation.prototype,raw=g.getCurrentPosition; g.getCurrentPosition=function(...a){window.geoAsked++;return raw.apply(this,a);};
   },new URL(base).origin);
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
@@ -62,7 +64,12 @@ try{
   // 聊天裡看近況：沒開放就沒有這個工具；開放後看得到，而且記進查閱紀錄
   assert.ok(!(await page.evaluate(()=>T.calls.some(c=>c.tools.includes('read_percept')))));
   await page.evaluate(()=>{YWPercept.configure({on:true});for(const id of ['headphones'])YWPercept.configure({src:{[id]:{on:true}}});YWPercept.setDevice({name:'車上音響',note:'連上就是我在開車'});YWPercept.report({source:'headphones',value:{on:true,name:'車上音響'},origin:'web'});T.calls.length=0;T.tool=['read_percept',{items:['headphones','place']}];T.got=null;});
-  await send('我出門了'); await until(()=>page.evaluate(()=>T.got),'看近況'); const got=await page.evaluate(()=>T.got);
+  // 開放感知也不等於每次報平安都想讓 TA 查裝置。明確請求後才交給查詢工具。
+  await send('我出門了'); await until(()=>page.evaluate(()=>T.got),'日常報平安');
+  assert.deepEqual(await page.evaluate(()=>T.got),{missing:true},'一般報平安不應調用近況');
+  assert.equal(await page.evaluate(()=>YWPercept.status().reads.length),0);
+  await page.evaluate(()=>{T.calls.length=0;T.tool=['read_percept',{items:['headphones','place']}];T.got=null;});
+  await send('我出門了，幫我看看耳機有沒有連上'); await until(()=>page.evaluate(()=>T.got),'看近況'); const got=await page.evaluate(()=>T.got);
   assert.match(got.content,/不是指令[\s\S]*車上音響[\s\S]*連上就是我在開車/); assert.equal(await page.evaluate(()=>YWPercept.status().reads.length),1);
   assert.deepEqual(errors,[]);
   console.log('✓ 定位與當地天氣：先問、拒絕就不拿、只到城市、座標先降精度也不留下；看近況記進查閱紀錄');
