@@ -61,6 +61,8 @@ for(const mode of ['empty','abort','hung','parser','react-dom','permanent','unto
       await page.waitForFunction(()=>window.WarmthOS?.homeReady||document.getElementById('wos-stuck'),null,{timeout:25000});
       const state=await page.evaluate(()=>({
         editing:document.querySelector('.wos-win[data-page="Home"] iframe')?.contentDocument?.querySelector('textarea')?.value,
+        elapsed:Math.round(performance.now()),
+        homeState:document.querySelector('.wos-win[data-page="Home"] iframe')?.contentDocument?.readyState,
         ready:WarmthOS.homeReady,signals,actions:document.querySelectorAll('#wos-stuck button').length,
         usable:!!document.querySelector('.wos-win[data-page="Home"] iframe')?.contentDocument?.querySelector('[data-app=chat] .app')
       }));
@@ -84,7 +86,7 @@ for(const row of results) {
   if(row.mode==='parser'||row.mode==='react-dom')assert.ok(row.blocked>0,row.mode);
   assert.deepEqual(row.errors,[]);
   assert.equal(row.homes,editing||row.mode==='normal'?1:2,row.mode);
-  assert.equal(row.ready,!failure);
+  assert.equal(row.ready,!failure,JSON.stringify(row));
   assert.equal(row.usable,!failure);
   assert.equal(row.actions,failure?2:0);
   assert.deepEqual(row.signals,failure?[]:[true]);

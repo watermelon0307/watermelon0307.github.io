@@ -91,7 +91,7 @@ function setup(){
   }
   const boot=(list=[js,css],source=src)=>{
     const events={};
-    const self={location:new URL(scope),registration:{scope},crypto:options.noCrypto ? null : webcrypto,clients:{async claim(){}},
+    const self={location:new URL(scope),registration:{scope,waiting:options.waiting},crypto:options.noCrypto ? null : webcrypto,clients:{async claim(){}},
       navigator:{onLine:!options.offline,userAgentData:options.unverified?null:{brands:[{brand:'Chromium'}]},connection:{saveData:options.saveData,effectiveType:options.network},storage:{async estimate(){return {usage:options.low?95:15,quota:100};}}},
       addEventListener(key,fn){events[key]=fn;}};
     const api=vm.runInNewContext(source+'\n;({WARM_LIST,SHELL,asset,inflight,REOPEN,noteChecked,storeChecks,page,newer(){newAt=Date.now()}})',
@@ -109,7 +109,7 @@ function setup(){
         assert.ok(await api.noteChecked(checked,api.WARM_LIST.indexOf(url),url,response,response,true));
         await api.storeChecks(checked);
       },
-      document:url=>api.page({waitUntil(){}},new Request(url),new URL(url)),
+      document:(url,cache='default')=>api.page({waitUntil(){}},new Request(url,{cache}),new URL(url)),
       foreground:(url,cache='default')=>api.asset({waitUntil(){}},new Request(url,{cache}),new URL(url))};
   };
   function seed(mode,urls){
@@ -498,6 +498,40 @@ for (const kind of ['verified','ordinary','expire','clock','new-release','change
   assert.equal(t.calls.length,kind==='verified'||kind==='page'?0:1,kind);
 }
 console.log('✓ only an exact public copy defers a normal reopen for ten minutes');
+// A document can be returned as 200 when its validator changed or was
+// unavailable. Only a verified current, public response may leave unrelated
+// cached desktop scripts alone. Real changes still trigger revalidation.
+{
+  for(const path of ['index.html','os/Home.dc.html','os/Main.dc.html','os/Settings.dc.html','offline.html']){
+    const bytes=await readFile(new URL('../../'+path,import.meta.url));
+    const wrong=Buffer.from(bytes);
+    wrong[wrong.length-1]^=1;
+    for(const issue of ['same','old','changed','truncated','no-crypto','pending','already-new',
+                        'private','no-store','cookie','unexpected-vary','range','reload','stale-worker']){
+      const t=setup(),url=scope+path;
+      if(issue==='no-crypto')t.options.noCrypto=true;
+      if(issue==='pending')t.options.waiting=true;
+      const w=t.boot(null,issue==='stale-worker'?src.replace(/const VERSION = "[^"]+"/,'const VERSION = "old-release"'):src);
+      const html=(body,headers={})=>t.tagged(url,body,200,{'Content-Type':'text/html',
+        'Cache-Control':'public, max-age=600',Vary:'Accept-Encoding',...headers});
+      w.shell.set(url,html(issue==='old'?wrong:bytes,{ETag:'"old"',Date:'Thu, 01 Jan 2026 12:00:00 GMT'}));
+      const headers=issue==='unexpected-vary'?{Vary:'X-Profile'}:issue==='cookie'?{Vary:'Cookie'}:
+        issue==='range'?{'Content-Range':'bytes 0-11/20'}:
+        issue==='private'||issue==='no-store'?{'Cache-Control':issue}:{};
+      const css=scope+'index.app.css';
+      w.shell.set(css,t.file(css,{Date:'Wed, 16 Dec 2026 14:00:00 GMT'}));
+      if(issue==='already-new')w.newer();
+      t.options.response=key=>key===url?html(issue==='changed'?wrong:issue==='truncated'?bytes.subarray(0,-1):bytes,
+        {ETag:'"new"',...headers}):t.file(key);
+      await w.document(url,issue==='reload'?'reload':'default');
+      await w.foreground(css);
+      const reuse=issue==='same'||(path==='offline.html'&&issue==='old');
+      const exempt=issue==='range'; // an invalid HTML body already falls back to the previous page
+      assert.deepEqual(t.calls.map(c=>c.url),reuse||exempt?[url]:[url,css],path+' '+issue);
+    }
+  }
+  console.log('✓ a current document does not invalidate unrelated desktop files, changed releases still do');
+}
 // A real foreground conditional request can renew a stale copy in this
 // worker, without changing its body or inheriting a background warm-up.
 {

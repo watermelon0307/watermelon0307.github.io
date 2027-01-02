@@ -96,14 +96,15 @@ try{
     const decoded=await page.evaluate(async()=>{
       const faces=Array.from(document.fonts).filter(font=>font.family.includes('Warmth'));
       await Promise.all(faces.map(face=>face.load()));
-      return faces.filter(face=>face.status==='loaded').length;
+      return faces.filter(face=>face.status==='loaded')
+        .map(face=>[face.family,face.style,face.weight,face.unicodeRange.slice(0,12)]);
     });
-    assert.equal(decoded,16);
+    assert.equal(decoded.length,16,path+' '+JSON.stringify(decoded));
     assert.deepEqual(failed,[]);
     assert.deepEqual(errors,[]);
     assert.ok(requests.every(p=>p.startsWith('/os/fonts/') && files.includes(p.slice(10))));
     assert.equal(requests.length,new Set(requests).size,'duplicate font request');
-    console.log(path,JSON.stringify({bytes,initial,workers,decoded}));
+    console.log(path,JSON.stringify({bytes,initial,workers,decoded:decoded.length}));
   }
 }finally{await browser.close();srv.close();}
 

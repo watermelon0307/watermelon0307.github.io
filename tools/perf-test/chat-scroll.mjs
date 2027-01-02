@@ -98,7 +98,7 @@ export async function verifyScroll(page, frame, baseline) {
       assert.ok(!rest.stick && Math.abs(rest.gap-held.gap)<3 && Math.abs(rest.top-held.top)<3);
       prior=rest.gap;
     }
-    assert.ok(!wheel.stick && wheel.gap>5 && wheel.gap<72);
+    assert.ok(!wheel.stick && wheel.gap>5 && wheel.gap<72, JSON.stringify({counts,wheel}));
 
     // Cause a real message-row mount, then a layout check and two alignment
     // passes, while reading just one wheel notch above the newest reply.
@@ -165,7 +165,8 @@ export async function verifyScroll(page, frame, baseline) {
     await page.mouse.wheel(0,10);
     await page.waitForTimeout(620);
     const partial=await state();
-    assert.ok(!partial.stick && partial.gap>2 && partial.gap<20);
+    if (partial.stick || !(partial.gap>2 && partial.gap<20))
+      assert.fail('partial return '+JSON.stringify({partial,counts:await frame.evaluate(()=>window.scrollTest)}));
     await page.mouse.wheel(0,60);
     await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1);
     console.log('New message preserved anchor, explicit jump and manual return restored following.');

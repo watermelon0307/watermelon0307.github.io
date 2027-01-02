@@ -6,8 +6,12 @@ const {page,browser,base,srv}=await localBrowser();
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const filename='/large-test.sqlite';
+// Hold the real transfer until the 10 s deadline has written the same
+// bytes in the foreground. Exercise the late worker, not a fake receipt.
+const delay=process.env.LARGE_RECORD_DELAY==='1';
+const beforeSend=process.env.LARGE_RECORD_DELAY==='queue';
 try {
-  await page.addInitScript(()=>{
+  await page.addInitScript(({delay,beforeSend})=>{
     if(window!==top)return;
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {};},set(){}});
     sessionStorage.setItem('warmth.intro.session','1');
@@ -17,7 +21,29 @@ try {
       yowen_session:JSON.stringify({id:'u_large',login:'large',nick:'本機測試'})
     }))localStorage.setItem(k,v);
     const transaction=IDBDatabase.prototype.transaction;
-    const probe=window.probe={sent:false,confirmed:false};
+    const probe=window.probe={sent:false,confirmed:false,timing:{}};
+    probe.tick=label=>{
+      if(probe.start!==undefined)probe.timing[label]=Math.round(performance.now()-probe.start);
+    };
+    const write=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(value,key){
+      if(probe.key && key===probe.key && probe.start!==undefined)probe.tick('direct');
+      if(probe.key && key?.[0]==='yw:pending-save' && key[1]===probe.key){
+        probe.tick('reserve');
+        const tx=this.transaction,notify=tx.oncomplete;
+        tx.oncomplete=function(...args){
+          probe.tick('reserved');
+          if(beforeSend){
+            // The transaction is real and has committed. Hold only the
+            // notification that would start preparing the transferable copy.
+            probe.proceed=()=>notify.apply(this,args);
+            return;
+          }
+          return notify.apply(this,args);
+        };
+      }
+      return write.call(this,value,key);
+    };
     IDBDatabase.prototype.transaction=function(...args){
       const tx=transaction.apply(this,args);
       if(this.name.includes('yuwen-html')&&tx.objectStoreNames.contains('files'))probe.store=this;
@@ -27,20 +53,42 @@ try {
     Worker.prototype.postMessage=function(data,...args){
       if(data?.key===probe.key && data?.bytes?.length>=128*1024*1024){
         probe.sent=true;
-        this.addEventListener('message',e=>{
-          if(e.data?.nonce===data.nonce && e.data.ok)probe.confirmed=true;
+        probe.tick('dispatch');
+        const receipt=new Promise(resolve=>{
+          const accept=e=>{
+            if(e.data?.nonce!==data.nonce)return;
+            this.removeEventListener('message',accept);
+            probe.tick('ack');
+            probe.confirmed=e.data.ok;
+            probe.workerMs=e.data.ms;
+            resolve(e.data.ok);
+          };
+          this.addEventListener('message',accept);
         });
+        if(delay){
+          if(probe.resume)throw Error('duplicate deferred save');
+          probe.resume=async()=>{
+            send.call(this,data,...args);
+            let timer;
+            try {
+              return await Promise.race([receipt,new Promise((_,reject)=>{
+                timer=setTimeout(()=>reject(Error('late worker did not reply')),30000);
+              })]);
+            } finally { clearTimeout(timer); }
+          };
+          return;
+        }
       }
       return send.call(this,data,...args);
     };
-  });
+  },{delay,beforeSend});
   async function open(){
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.WarmthOS?.homeReady && window.__yuwenLocal?.ok &&
       window.YWVecMemApp?.db,null,{timeout:90000});
   }
   await open();
-  const result=await page.evaluate(async ({path,webkit})=>{
+  const result=await page.evaluate(async ({path,webkit,delay,beforeSend})=>{
     const main=YWVecMemApp.db;
     const db=new main.constructor(path), raw=db.raw;
     probe.key=raw.key;
@@ -70,9 +118,28 @@ try {
     db.run('WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<33000) '+
       'INSERT INTO probe(id,v) SELECT n,zeroblob(3600) FROM seq');
     db.setSetting('large-probe','worker');
+    const started=probe.start=performance.now();
+    probe.timing.hidden=document.hidden;
     await raw.flush(true);
+    const elapsed=Math.round(performance.now()-started);
     const original=raw.savedBytes;
+    if(beforeSend || delay){
+      const ready=beforeSend?probe.proceed:probe.resume;
+      if(!ready||elapsed<9900||!(probe.timing.direct>=9900))
+        throw Error('missed worker timeout '+JSON.stringify({elapsed,...probe.timing}));
+    }
+    if(beforeSend){
+      await probe.proceed();
+      if(probe.sent)throw Error('expired copy reached the worker');
+    }
+    if(delay){
+      // The direct write must already have invalidated its reservation.
+      // Check before any newer transaction can mask a stale overwrite.
+      if(await probe.resume()!==false)throw Error('late worker still owned this save');
+    }
     if(!(original?.byteLength>=128*1024*1024))throw Error('too small to exercise the limit');
+    const timing={...probe.timing};
+    probe.start=undefined;
     await check(original);
     db.setSetting('large-probe','foreground');
     await raw.flush();
@@ -98,9 +165,11 @@ try {
     await check(raw.savedBytes);
     await __yuwenLocal.restoreFiles(files,true);
     await check(original);
-    return {length:original.length,worker:probe.sent&&probe.confirmed};
-  },{path:filename,webkit:process.env.CHECK_WEBKIT==='1'});
-  assert.ok(result.worker,'automatic worker transaction not confirmed');
+    return {length:original.length,sent:probe.sent,worker:probe.confirmed,workerMs:probe.workerMs,elapsed,timing};
+  },{path:filename,webkit:process.env.CHECK_WEBKIT==='1',delay,beforeSend});
+  if(beforeSend)assert.equal(result.sent,false);
+  else assert.ok(result.sent && result.worker===!delay && Number.isFinite(result.workerMs),
+    'worker acknowledgement mismatch '+JSON.stringify(result));
   await open();
   assert.deepEqual(await page.evaluate(path=>{
     const db=new YWVecMemApp.db.constructor(path);

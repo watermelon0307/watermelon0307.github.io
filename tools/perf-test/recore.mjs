@@ -2,7 +2,9 @@
 // RECORE_INSTALL=plain to measure the first desktop warm-up and a
 // worker-controlled reopen, with or without HTTP validators.
 // RECORE_REFRESH_DOCUMENT=1 loads a changed offline.html before reopening.
-// Use 'top' instead for a separate top-level navigation.
+// Use 'top' instead for a separate top-level navigation, or 'desktop'
+// to simulate an expired desktop validator with identical HTML bytes.
+// 'changed' keeps the same size and URL, but rotates bytes too.
 // Run from the website root. RECORE_BASE points at an optional older checkout.
 // RECORE_MBPS, when set, paces only the gzipped application bundle, not the
 // entire connection. RECORE_NETWORK_MBPS and RECORE_RTT_MS instead apply a
@@ -30,7 +32,9 @@ const guest=welcome||process.env.RECORE_GUEST==='1'
 const intro=guest||process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
 const install=process.env.RECORE_INSTALL||''
-const refresh=['1','top'].includes(process.env.RECORE_REFRESH_DOCUMENT)
+const changedDesktop=process.env.RECORE_REFRESH_DOCUMENT==='changed'
+const recheckDesktop=changedDesktop||process.env.RECORE_REFRESH_DOCUMENT==='desktop'
+const refresh=recheckDesktop||['1','top'].includes(process.env.RECORE_REFRESH_DOCUMENT)
 assert.ok(!refresh || install==='etag','document revalidation requires RECORE_INSTALL=etag')
 const persistent=process.env.RECORE_DISK==='1'
 assert.ok(!persistent || install,'persistent profiles are for install measurements only')
@@ -66,17 +70,26 @@ async function warmSet(root,base) {
 // Plant one stale public document in this disposable context only. Serve
 // the normal checkout over HTTP and require a conditional 200 response.
 async function refreshDocument(p,site) {
-  const path='/offline.html'
+  const path=recheckDesktop?'/index.html':'/offline.html'
   const before=site.refreshes()
   await p.evaluate(async path=>{
     const name='yw-shell-'+document.querySelector('meta[name="yw-build"]').content
     const cache=await caches.open(name)
     const hit=await cache.match(path,{ignoreVary:true})
-    if (!hit?.ok)throw Error('the fallback page was not installed')
+    if (!hit?.ok)throw Error('the test page was not installed')
     const headers=new Headers({'Content-Type':'text/html','ETag':'"recore-previous"',
       'Cache-Control':'public, max-age=600','Date':new Date(Date.now()-3600000).toUTCString()})
-    await cache.put(path,new Response('<title>Previous offline page</title>',{headers}))
+    // Keep the genuine response URL and type when rotating only the
+    // validator. A synthetic Response would not have a verifiable URL.
+    const copy=path==='/index.html'?
+      await fetch(path,{cache:'no-store',headers:{'X-Recore-Previous':'1'}}):
+      new Response('<title>Previous offline page</title>',{headers})
+    if(copy.headers.get('etag')!=='"recore-previous"')throw Error('cannot seed revision')
+    if(path==='/index.html'&&(copy.url!==new URL(path,location.href).href||copy.type!=='basic'))
+      throw Error('expected a real desktop response')
+    await cache.put(path,copy)
   },path)
+  if(recheckDesktop)return before
   if(process.env.RECORE_REFRESH_DOCUMENT==='top'){
     await p.goto(site.base+path,{waitUntil:'domcontentloaded'})
     assert.equal(await p.locator('#retry').count(),1)
@@ -165,6 +178,8 @@ async function serve(folder) {
   }
   const bundle=await fetchFile('/index.app.js')
   const manifest=await readFile(resolve(root,'index.html'),'utf8')
+  const prior=changedDesktop?manifest.replace('<title>','<TITLE>'):manifest
+  if(changedDesktop)assert.ok(prior!==manifest && Buffer.byteLength(prior)===Buffer.byteLength(manifest))
   const pack=manifest.match(/\bdata-yw-roster="\.\/(roles\/packs\/[0-9a-f]{64}\.bin)"/)?.[1]
   const roleBytes=pack?(await fetchFile('/'+pack)).bytes.length:0
   const totals={bodyBytes:0,requests:0,fontBytes:0,fonts:0}
@@ -175,11 +190,18 @@ async function serve(folder) {
       if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end()
       const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
       const {bytes,headers}=await fetchFile(path.endsWith('/')?path+'index.html':path)
+      if(recheckDesktop&&path==='/index.html'&&req.headers['x-recore-previous']==='1'){
+        const old=changedDesktop?gzipSync(prior,{level:6}):bytes
+        hits.push([path,old.length,false])
+        return res.writeHead(200,{...headers,etag:'"recore-previous"','content-length':old.length,
+          date:new Date(Date.now()-3600000).toUTCString()}).end(old)
+      }
       if(install==='etag'&&req.headers['if-none-match']===headers.etag){
         if(req.method==='GET')hits.push([path,0,false,304])
         return res.writeHead(304,{ETag:headers.etag,'cache-control':headers['cache-control'],'vary':'Accept-Encoding'}).end()
       }
-      if(refresh&&path==='/offline.html'&&req.headers['if-none-match']==='"recore-previous"')refreshes++
+      if(refresh&&path===(recheckDesktop?'/index.html':'/offline.html')&&
+          req.headers['if-none-match']==='"recore-previous"')refreshes++
       res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
       if(!intro||guest)hits.push([path,bytes.length,/prefetch/i.test(req.headers['sec-purpose']||req.headers.purpose||'')])
@@ -282,6 +304,7 @@ async function sample(browser,site,warmup) {
   },profiles[hintCheck])
   const rows=[]
   try {
+    let refreshed
     for(const kind of warmup?['priming']:['cold','repeat']){
       const prev=site.packDownloads(),engines=site.engineDownloads(),start=site.hits.length
       const {p,errors}=await measuredPage(ctx)
@@ -349,6 +372,7 @@ async function sample(browser,site,warmup) {
       // GET response bodies only. Do not save URLs, query strings or account data.
       row.bytes=hits.reduce((n,[,l])=>n+l,0)
       row.downloads=hits.length
+      row.conditional304=hits.filter(([,,,status])=>status===304).length
       // A repeat navigation alone is not evidence of a cache hit. WebKit
       // and no-store responses can transfer the entire application again.
       row.entryDownloads=hits.filter(([path])=>path==='/index.app.js').length
@@ -408,8 +432,20 @@ async function sample(browser,site,warmup) {
             assert.equal(row.extraEntryBytes,0,'unexpected second download of the entry')
         }
       }
-      if (refresh && kind==='cold') await refreshDocument(p,site)
+      if (refresh && kind==='cold') refreshed=await refreshDocument(p,site)
       if (install && kind==='repeat') {
+        if(recheckDesktop){
+          assert.equal(site.refreshes(),refreshed+1,'desktop revalidation must reach the origin')
+          if(site===sites.next && process.env.RECORE_VERIFY_REOPEN==='1'){
+            const css=hits.filter(([path])=>path==='/index.app.css')
+            if(changedDesktop)assert.ok(css.length>0,'changed document missed stylesheet revalidation')
+            else {
+              assert.equal(css.length,0,'identical document revalidated the main stylesheet')
+              // A few small browser-dependent cache misses are normal.
+              assert.ok(row.conditional304<20,'identical document revalidated desktop dependencies: '+row.conditional304)
+            }
+          }
+        }
         assert.ok(await p.evaluate(()=>!!navigator.serviceWorker.controller),'reopen is not controlled')
         assert.ok(row.jsRequests>0)
       }
@@ -509,7 +545,7 @@ const measure=intro?introSample:sample
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
 const browser=persistent?null:await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,...(install?{install,persistent,refresh}:{}),scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const report={runs,rate,...(install?{install,persistent,refresh,refreshDocument:refresh?process.env.RECORE_REFRESH_DOCUMENT:null}:{}),scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){
@@ -533,7 +569,7 @@ try{
       const result=summary[kind]={}
       for(const k of ['before','rootRequests','rootBody','desktopRequests','mounted','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
         'installMs','installFiles','installGets','installBytes','install304','sharedGets','sharedBytes','extraEntryBytes','entryBodyBytes','stampedEntry','totalFirstBytes',
-        'homeMounted','homeCommon','homeJs','bytes','downloads','entryDownloads','phase_scripts','phase_lock','phase_read','phase_dependencies','phase_initialize','phase_desktop','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
+        'homeMounted','homeCommon','homeJs','bytes','downloads','conditional304','entryDownloads','phase_scripts','phase_lock','phase_read','phase_dependencies','phase_initialize','phase_desktop','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
         const p=n=>a[Math.ceil(a.length*n)-1]

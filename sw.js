@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11162-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11163-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -807,7 +807,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11162-recore";
+const STARTUP_VERSION = "2027-01-02-v11163-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -930,7 +930,8 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103864,"29f760d87433931bc58ac5d9efda05f153f900f785bac4638184c344921541e9"];
+const ENTRY_DOCUMENT = ["index.html",103864,"0754f9e0ba272d61ea457a4b6d0d142a43000bf3cd3c1c991c8a1f7f0c9b93ba"];
+const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -2062,7 +2063,7 @@ function recentDesktopResponse(url,file) {
   const age=file.headers.get("Age")??"0";
   return elapsed>=0 && elapsed<FRESH_MS && /^\d+$/.test(age) && Number(age)*1000<FRESH_MS;
 }
-async function recoverDesktop(hit,parent) {
+async function boundedCacheRead(parent,ms,read) {
   // A hung cache read or decoder must not postpone the normal network
   // path indefinitely. CacheStorage.match itself has no signal option.
   if (parent?.aborted) return;
@@ -2070,9 +2071,16 @@ async function recoverDesktop(hit,parent) {
   let done;
   const expired=new Promise(resolve=>{done=resolve;});
   const cancel=()=>{control.abort();done();};
-  const timer=setTimeout(cancel,1200);
+  const timer=setTimeout(cancel,ms);
   parent?.addEventListener("abort",cancel,{once:true});
-  async function read() {
+  try { return await Promise.race([read(signal),expired]); } catch {}
+  finally {
+    clearTimeout(timer);
+    parent?.removeEventListener("abort",cancel);
+  }
+}
+async function recoverDesktop(hit,parent) {
+  return boundedCacheRead(parent,1200,async signal=>{
     const file=hit || await caches.match(CORE_APP,{cacheName:SHELL,ignoreVary:true});
     const pin=PATCH_PINS.get(CORE_APP);
     if (signal.aborted || !pin || !file || !recentDesktopResponse(
@@ -2084,12 +2092,7 @@ async function recoverDesktop(hit,parent) {
     if (!checked) return null;
     if (!hit) shellC=null;
     return checked[1];
-  }
-  try { return await Promise.race([read(),expired]); } catch {}
-  finally {
-    clearTimeout(timer);
-    parent?.removeEventListener("abort",cancel);
-  }
+  });
 }
 async function initialDesktopFile(url, pin, signal) {
   try {
@@ -2560,6 +2563,23 @@ function asDoc(res, status, same) {
   return new Response(res.body, { status: status || res.status, statusText: status ? "OK" : res.statusText, headers: h });
 }
 // 頁面（index.html、開場、os/ 的每個畫面）：每次都先問網路，連不上才用存的
+// A CDN can return a full 200 for a page we already have (e.g. after
+// validator rotation). Only preserve freshness when the actual public
+// document belongs to this build. The standalone offline message has no
+// external dependencies. Other pages must also match the previous copy.
+async function sameReleasePage(key,req,hit,res) {
+  if (VERSION!==STARTUP_VERSION || !ordinaryAsset(req) || self.registration.waiting ||
+      self.registration.installing || !publicCheck(key,res)) return false;
+  const row=key===ROOT_DOC ? ENTRY_DOCUMENT :
+    key===OFFLINE_URL ? OFFLINE_DOCUMENT : PATCH_PINS.get(key);
+  if (!row || !row[0].endsWith(".html")) return false;
+  return await boundedCacheRead(req.signal,350,async signal=>{
+    const check=file=>pinnedFile(row,()=>file,signal);
+    const [served,previous]=await Promise.all([check(res),key===OFFLINE_URL || check(hit)]);
+    return !!served && !!previous && !signal.aborted &&
+      !self.registration.waiting && !self.registration.installing;
+  });
+}
 async function page(event, req, url) {
   const key = url.origin + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);   // ?from=intro、#… 都是同一份檔案
   let hit = key.startsWith(NO_KEEP) ? null : await lookup(key,req);
@@ -2577,7 +2597,10 @@ async function page(event, req, url) {
       if (res.redirected || res.type !== "basic") return fetch(req);
       if (res.status===200 && !validBody(key,res)) return asDoc(hit,0,same);
       if (key===FIRST_CHAT_DOC && res.status===200 && !await exactMatch(key,res)) return asDoc(hit,0,same);
-      if (res.status === 200) { newAt = Date.now(); checkedAssets.clear(); }   // 頁面有新版：接下來的 js／css 也都重問
+      if (res.status===200 && !await sameReleasePage(key,req,hit,res)) {
+        newAt=Date.now();
+        checkedAssets.clear();
+      }
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
       res = await fetch(req);
       if (res.type !== "basic") return res;   // 轉址之類：原樣交回

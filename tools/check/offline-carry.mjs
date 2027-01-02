@@ -740,6 +740,13 @@ for (const file of repairable) {
 const pinLine=/^      const desktopPins=\{[^\n]*\}; \/\/ offline desktop scripts$/gm;
 assert.equal(entryHtml.match(pinLine)?.length,1,'Missing or duplicate desktop retry pins');
 entryHtml=entryHtml.replace(pinLine,'      const desktopPins='+JSON.stringify(desktopPins)+'; // offline desktop scripts');
+const offlineBytes=await readFile(new URL('offline.html',root));
+// Only a self-contained fallback may change without revalidating any
+// desktop scripts. Revisit this rule if dependencies are added.
+assert.doesNotMatch(offlineBytes.toString('utf8'),/\b(?:src|href)\s*=\s*(?!["'](?:data:|#))|@import\b|\burl\(\s*["']?(?:https?:|\/|\.)/i);
+const offlineRow=['offline.html',offlineBytes.length,createHash('sha256').update(offlineBytes).digest('hex')];
+const offlineDocument=/^const OFFLINE_DOCUMENT = \[[^\n]*\];$/gm;
+assert.equal(patched.match(offlineDocument)?.length,1,'Missing offline document integrity row');
 const entryRow=['index.html',Buffer.byteLength(entryHtml),createHash('sha256').update(entryHtml).digest('hex')];
 const entryDocument=/^const ENTRY_DOCUMENT = \[[^\n]*\];$/m;
 assert.ok(entryDocument.test(patched),'Missing launch document integrity row');
@@ -759,7 +766,8 @@ for(const path of ['os/vn-entry.js','os/vn-art.js','os/vn.js','os/vn.css','os/vn
 }
 const stagePins=/^const VN_FILES = \[[^\n]*\];$/gm;
 assert.equal(patched.match(stagePins)?.length,1);
-const next=patched.replace(keyboardPins,'const IME_FILES = '+JSON.stringify(keyboards)+';')
+const next=patched.replace(offlineDocument,'const OFFLINE_DOCUMENT = '+JSON.stringify(offlineRow)+';')
+  .replace(keyboardPins,'const IME_FILES = '+JSON.stringify(keyboards)+';')
   .replace(walletPins,'const WALLET_FILES = '+JSON.stringify(walletFiles)+';').replace(forumPins,'const ANGEL_THREAD_FILES = '+JSON.stringify(forumFiles)+';').replace(lessonPins,'const FIRST_CHAT_FILES = '+JSON.stringify(lessonFiles)+';').replace(stagePins,'const VN_FILES = '+JSON.stringify(stageFiles)+';').replace(hallPins,'const MEMORY_VIEW_FILES = '+JSON.stringify(hallFiles)+';').replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');

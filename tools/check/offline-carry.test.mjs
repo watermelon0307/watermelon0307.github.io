@@ -54,7 +54,9 @@ try{
   assert.ok(patches.some(([path])=>path==='index.app.js'));
   assert.ok(patches.some(([path])=>path==='yw-sqlite.wasm'));
   assert.equal(new Set(patches.map(row=>row[0])).size,patches.length);
-  for(const [path,size,digest] of patches.concat(keyboards)){
+  const offline=JSON.parse(source.match(/const OFFLINE_DOCUMENT = (\[[^\n]*\]);/)[1]);
+  assert.equal(offline[0],'offline.html');
+  for(const [path,size,digest] of patches.concat(keyboards,[offline])){
     const bytes=await readFile(new URL(path,root));
     assert.equal(size,bytes.length,path);
     assert.equal(digest,sha(bytes),path);
@@ -100,7 +102,7 @@ try{
   }
   const templates=templateApps.map(app=>'os/'+app+'.dc.html');
   assert.ok(templates.length>=17 && new Set(templates).size===templates.length);
-  for(const path of [...wallet.map(row=>row[0]),...threadPaths,script,'tools/check/offline-entry-set.mjs','os/Abyss.html','intro/index.html',...templates,'sw.js','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...keyboards,...lessons,...chunks,...opening,...hall,...lesson.slice(1),...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
+  for(const path of [...wallet.map(row=>row[0]),...threadPaths,script,'tools/check/offline-entry-set.mjs','os/Abyss.html','intro/index.html',...templates,'sw.js','offline.html','index.html','index.app.js','os/Group.html','os/preferences.js','os/academy-index.js','os/Memory.html',...[...files,...patches,...keyboards,...lessons,...chunks,...opening,...hall,...lesson.slice(1),...scene].map(row=>row[0]),...desktopPaths.filter(name=>!patches.some(row=>row[0]===name))]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);

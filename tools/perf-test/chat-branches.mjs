@@ -41,13 +41,23 @@ export async function verifyBranches(page,baseline) {
     const edit=(id,text)=>request('messages/'+id,{text},'PUT');
     const text=id=>db.get("SELECT content FROM messages WHERE id=?",id)?.content;
     const counts=()=>db.get('SELECT (SELECT COUNT(*) FROM messages) AS messages, (SELECT COUNT(*) FROM conversations) AS rooms');
+    const originalCounts=counts();
+    const checkRejected=(attempt,id,before)=>{
+      const after=counts();
+      const delta={messages:after.messages-before.messages,rooms:after.rooms-before.rooms};
+      // Status alone cannot distinguish a failed module load from an
+      // accepted branch. Never log chat content or credentials.
+      check(!delta.messages&&!delta.rooms,'unexpected branch writes for '+id+' HTTP '+attempt.status+' '+JSON.stringify(delta));
+      check(attempt.status===404,'expected 404 for '+id+', received '+attempt.status+' with no new rows');
+    };
     for (const id of [...masked.map((_,i)=>'masked_'+i),'read_17_1','note_2','note_3','note_4','note_5','note_6','note_7','note_9','read_15_150']) {
       const attempt=await create(id);
-      check(attempt.status===404,'invalid branch pivot accepted '+id);
+      checkRejected(attempt,id,originalCounts);
     }
     db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
       'incomplete',cid,'user','舊備份不完整',t+1,'{');
-    check((await create('incomplete')).status===404,'invalid JSON must not be a branch pivot');
+    const beforeIncomplete=counts();
+    checkRejected(await create('incomplete'),'incomplete',beforeIncomplete);
     const start=counts();
     if (!baseline) {
       // Lock the disposable fixture before dispatch, then restore it. A

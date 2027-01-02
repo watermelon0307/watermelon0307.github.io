@@ -72,6 +72,26 @@ CHECK_WEBKIT=1 RECORE_INSTALL=etag RECORE_REFRESH_DOCUMENT=top RECORE_VERIFY_COR
 
 `1` 透過內嵌頁面導覽，`top` 則開啟整頁。可加上 `RECORE_BASE=../previous` 同時量舊版，或加上 `RECORE_OUT=./refresh.json` 儲存每輪資料。查看 `repeat` 內的 `entryDownloads` 和 `entryBodyBytes`。新版主程式在這兩個情境都應為零。其他資源另外看 `downloads` 和 `bytes`。
 
+## 1.11.63 首頁沒有改動時，避免重問整批檔案
+
+伺服器的 ETag 可能因重新部署而改變。當桌面收到完整的 HTTP 200，先確認回應能公開快取，網址和版本一致。舊頁與新頁都要通過這個版本的長度及 SHA-256 檢查，才保留桌面檔案原有的有效期限。這不會延長快取期限。額外比對最多等 350 毫秒。手動重載、內容改變、驗證超時或正在換版，都會照常重新確認相關檔案。離線提示頁沒有外部依賴，更新它時只需驗證這次收到的版本。
+
+在同一台測試機上，各用 Chromium、WebKit 的暫存瀏覽器環境，對照 1.11.62 和新的快取規則。每輪從乾淨的環境啟動，完成離線安裝。將本機伺服器回傳的一小時前版本放進首頁快取，僅更換 ETag 並保留相同的解壓後內容。用新分頁再開一次，要求測試伺服器實際收到舊 ETag。每個引擎各交替 4 輪，表內是重開階段的中位數。
+
+| 瀏覽器 | GET 次數 | HTTP 304 次數 | 回應本文位元組 |
+| --- | ---: | ---: | ---: |
+| Chromium | 147 → 1 | 146 → 0 | 37,369 → 37,369 |
+| WebKit | 150 → 5 | 145 → 0 | 229,710 → 230,498 |
+
+這組數據只量本機 HTTP 請求及壓縮後的本文，沒有計入標頭。WebKit 本文增加 788 位元組。首次下載、整體載入速度和實機耗電需要分開評估。
+
+將 `desktop` 換成 `changed`，測試會把先前頁面的標籤改成大寫，長度不變。兩個引擎都必須重新驗證主樣式。新舊頁面即使出現差異，也不應重抓已驗過且版本完全吻合的主程式。可加上 `CHECK_WEBKIT=1` 切換引擎。
+
+```sh
+RECORE_BASE=../previous RECORE_INSTALL=etag RECORE_REFRESH_DOCUMENT=desktop RECORE_VERIFY_CORE=1 RECORE_VERIFY_REOPEN=1 RECORE_RUNS=4 node tools/perf-test/recore.mjs
+RECORE_INSTALL=etag RECORE_REFRESH_DOCUMENT=changed RECORE_VERIFY_CORE=1 RECORE_VERIFY_REOPEN=1 RECORE_RUNS=1 node tools/perf-test/recore.mjs
+```
+
 ## 重測
 
 用有 Playwright 的開發環境，從網站根目錄執行。比較基準可指定信任的本機舊版工作樹，工具會在本機讀取其公開資源清單。只測當前版本時可省略 `RECORE_BASE`。
