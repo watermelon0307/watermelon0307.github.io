@@ -10,6 +10,11 @@ import {sample} from './sample.mjs';
 import {draw} from './figures.mjs';
 import {assigned as sameActor,generate,prompt,proposal} from './cast.mjs';
 
+import {room} from './improv.mjs';
+import {outline} from './outline.mjs';
+import {publish,capture} from './publish.mjs';
+import {film,videoFormat} from './film.mjs';
+
 const W=window.WOS,D=window.YWStage,A=window.YWAvatars;
 const $=q=>document.querySelector(q),desk=$('#desk'),dialog=$('dialog'),sheet=$('#sheet');
 const base='/api/core/stage',scope=window.YWIdn?.scope||'';
@@ -63,7 +68,9 @@ function issue(error){
   if(!current()||reason==='profile_changed')return retire();
   notify(v.message(reason),true);
 }
+let improv=null;
 function retire(){
+  improv?.destroy();improv=null;
   s.closed=true;s.visible=false;s.generation++;
   clearTimeout(timer);
   closePanel();endScene();
@@ -115,6 +122,7 @@ function panel(title,content,data){
 }
 function nav(){
   const el=$('#nav');
+  if(s.mode==='improv')set(el,v.button('leaveRoom','結束對戲','quiet'));
   if(s.mode==='library')set(el,v.button('reload','重新整理','quiet'));
   if(s.mode==='edit')set(el,v.button('save','儲存','primary'));
   if(s.mode==='show')set(el,v.button('finish','退出演出','quiet'));
@@ -128,6 +136,7 @@ function translate(){
 function paint({top=false,focus=''}={}) {
   if(!live())return;
   nav();
+  if(improv){improv.render();return;}
   const y=desk.scrollTop;
   if(s.mode==='library'&&s.list)set(desk,v.shelf(s));
   if(s.mode==='edit'){theater.clear();set(desk,v.editor(s));}
@@ -471,8 +480,63 @@ function type(field) {
   dirty();
 }
 
+function record(title,lines){
+  closePanel();
+  if(!videoFormat())return notify(t('裝置無法錄製影片。'),true);
+  const data={controller:new AbortController(),kind:'record'};
+  panel('錄製影片',h`<p>${t('以內建插畫錄製無聲影片，錄製期間請保持畫面開啟。')}</p>
+    <button type="button" id="im-film" class="primary">${t('開始錄製')}</button>`,data);
+  $('#im-film').onclick=async e=>{
+    e.target.disabled=true;
+    try{
+      await film(title,lines,data.controller.signal,(i,n)=>{if(modal===data)$('#im-film').textContent=i+' / '+n;});
+      if(modal===data)closePanel();
+    }catch(err){
+      if(modal===data){closePanel();if(err.name!=='AbortError')notify(t('裝置無法錄製影片。'),true);}
+    }
+  };
+}
+function played(){
+  const {script,position}=s.row;
+  return position.path.flatMap(i=>{
+    const sc=script.scenes[i],v=config(s.row,i);
+    return sc.lines.slice(0,i===position.scene?position.line+1:sc.lines.length).map(l=>({
+      who:script.roles.find(r=>r.id===l.role)?.name||t('旁白'),text:l.text,set:sc.set,
+      figure:v.figures.find(f=>f.role===l.role)?.figure,feeling:l.feeling
+    }));
+  });
+}
+function exitRoom(){
+  if(!improv)return;
+  improv.destroy();improv=null;
+  s.mode=s.modeBefore;s.shown=-1;
+  if(live()){paint({top:true});refresh();}
+}
+async function enterRoom(cid=''){
+  if(improv)return;
+  const gen=s.generation,authority=s.authority;
+  const actors=await W.api(base+'/actors');
+  if(!fresh(gen)||!live()||authority!==s.authority)return;
+  const i=s.mode==='show'?s.row.position.scene:s.scene;
+  endScene();s.modeBefore=s.mode;s.mode='improv';
+  improv=room({W,s,live,panel,close:closePanel,modal:()=>modal,notify,exit:exitRoom,record});
+  nav();
+  try{improv.open({actors,row:s.row,i,cid});}
+  catch(err){exitRoom();throw err;}
+}
 async function act(op,k,el){
   switch(op) {
+    case 'room':return enterRoom();
+    case 'leaveRoom':return improv?.leave();
+    case 'publish':
+      if(confirm(t('離線檔包含所有分支與結局，不含私人照片、造型和選角。繼續？')))publish(s.row);
+      return;
+    case 'txt':case 'png':return capture(s.row.title,played(),op,active);
+    case 'film':return record(s.row.title,played());
+    case 'outline':return outline({W,s,panel,close:closePanel,live,modal:()=>modal,apply:script=>{
+      if(!live()||s.dirty||s.mode!=='edit'||s.busy)return;
+      run(()=>edit({...startDoc(script,script.scenes[0].title),cast:s.row.cast},true,'novel'));
+    }});
     case 'reload': return library();
     case 'prev': return library(s.cursor-50);
     case 'next': return library(s.list.next);
@@ -548,6 +612,7 @@ async function act(op,k,el){
 function back() {
   if(dialog.open){closePanel();return true;}
   if(s.busy)return true;
+  if(improv){improv.leave();return true;}
   if(s.mode==='show'){stop();return true;}
   if(s.mode==='edit') {
     if(abandon())run(()=>library());
@@ -557,6 +622,7 @@ function back() {
 }
 function refresh() {
   if(!live()||s.busy||dialog.open) {s.queued=true;return;}
+  if(improv){improv.render();return;}
   if(s.mode==='library')return run(()=>library());
   // Keep unsaved edits. A new revision must never be silently accepted.
   run(async()=>{
@@ -580,6 +646,7 @@ function refresh() {
 }
 function invalidate() {
   s.authority++;
+  if(improv){improv.invalidate();return;}
   endScene();
   if (dialog.open) {closePanel();notify(v.message('forbidden'),true);}
   refresh();
@@ -588,9 +655,15 @@ function activate(on) {
   s.visible=on;
   if(s.closed)return;
   if(!on) {
-    store();closePanel();endScene();return;
+    improv?.pause();store();closePanel();endScene();return;
   }
+  if(improv){improv.render();return;}
   const jump=intent();
+  if(jump?.room&&typeof jump.cid==='string'&&!s.dirty&&!s.busy){
+    initialized=true;
+    run(async()=>{await library();if(live())await enterRoom(jump.cid);});
+    return;
+  }
   if(jump&&!s.dirty&&!s.busy) {
     initialized=true;
     run(async()=>{
@@ -624,14 +697,14 @@ desk.addEventListener('input',e=>{
   if(e.target.matches('input,textarea'))type(e.target);
 });
 desk.addEventListener('change',e=>{
-  if(e.target.matches('select'))run(()=>change(e.target));
+  if(!improv&&e.target.matches('select'))run(()=>change(e.target));
 });
 dialog.addEventListener('cancel',e=>{e.preventDefault();closePanel();});
 document.addEventListener('warmth:lang',()=>{
   translate();
   if(!dialog.open)paint();
 });
-window.addEventListener('pagehide',()=>{store();endScene();closePanel();});
+window.addEventListener('pagehide',()=>{improv?.pause();store();endScene();closePanel();});
 window.addEventListener('storage',e=>{if(e.key==='warmth.avatar.rev')invalidate();});
 globalThis.speechSynthesis?.addEventListener('voiceschanged',voice);
 W.hasBack=()=>true; // The library also has the permanent back button.

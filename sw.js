@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2027-01-02-v11177-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2027-01-02-v11178-story-mode";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -135,7 +135,9 @@ const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", "os/work-
 const GITHUB_BUNDLE = ["os/GitHub.html", "os/github.mjs", "os/github-api.js", "os/github-files.mjs", "os/github.css"];
 // Retain the editor and file paths for a previously visited dressing room.
 // Only a prior renderer download opts into its heavy runtime.
-const STAGE_BUNDLE=["os/Stage.html","os/stage/app.mjs","os/stage/cast.mjs","os/stage/media.mjs",
+const STAGE_BUNDLE=["os/Stage.html","os/stage/app.mjs","os/stage/cast.mjs",
+  "os/stage/story-clock.mjs","os/stage/adapt.mjs","os/stage/improv.mjs","os/stage/turns.mjs","os/stage/turn-model.mjs","os/stage/costumes.mjs",
+  "os/stage/outline.mjs","os/stage/publish.mjs","os/stage/journal.mjs","os/stage/film.mjs","os/stage/media.mjs",
   "os/stage/views.mjs","os/stage/backdrop.mjs","os/stage/strings.mjs","os/stage/stage.css",
   "os/stage/cues.mjs","os/stage/cues.css","os/stage/story.mjs","os/stage/story.css","os/stage/ambience.mjs","os/stage/picture.mjs",
   "os/stage/direction.mjs","os/stage/routes.mjs","os/stage/sample.mjs","os/stage/figures.mjs"];
@@ -807,7 +809,7 @@ const CALL_COPIES = [
   ["os/call-scribe.js",12220,"c4adf18422093416844d5630810a741aeea2fbb13748a98e6b0be8a30351cf09"],
   ["os/call-webrtc.js",68988,"337ccfe9c04ae3d5b06fe08d86784e90d5ff67d0e829101c2ddc84e4d45934b9"]
 ]; // call copies
-const STARTUP_VERSION = "2027-01-02-v11177-recore";
+const STARTUP_VERSION = "2027-01-02-v11178-story-mode";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -930,7 +932,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",103876,"36b5c6ad8b694ffa726c76dfd2c8c8fd061617ecb268b3d90638a3c74be27b11"];
+const ENTRY_DOCUMENT = ["index.html",103880,"4a028cadc8a20e7adc43530daea9ec5f0770737d14762913d9b0bc06366c7866"];
 const OFFLINE_DOCUMENT = ["offline.html",4520,"f8bb315ddc6a5553adbee77596cad8ae28ada3cb5cfb38918391ab16019ff83f"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
@@ -1024,7 +1026,7 @@ const PATCH_FILES = [
   ["os/Settings.dc.html",185821,"9e9fb22686ee409fc06eb8c1a1b96a9e278462198637ef6b1fee923ff8c37a47"],
   ["os/bridge.js",181178,"11e013149f77baaa51e8ef78cd1b61f60c8538df6e9a9e4392de24aeeb82229a"],
   ["yw-cloud-save.js",140984,"cd3e3d33448f321162efaa171d3a1b28fcdb1b6c5a939f590cc78797582a4879"],
-  ["os/chat-menu.js",145773,"0f646f0cbfece3ef5a204693dfa28fddff55c896b08bb62c2b3eebbc2f8b8a8d"],
+  ["os/chat-menu.js",146374,"ec75420238dffa530230b0fde5e99404b6241c5daae6543cf7960e665afa45ad"],
   ["os/adapt/chat.js",174637,"1f77193051705c33f6fe3908886e5c26665a2db7f77472c780bf9f7bf80b3e9f"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",130346,"2c6fe94391ea0c9a3949e381c62dc8a6ea6748cce325f436c5110ec7fcd7b31c"],

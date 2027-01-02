@@ -1,5 +1,6 @@
 // Traditional Chinese is the canonical key. Translations are loaded with stage only.
 const rows=`
+請先選一位演員，或使用手寫一輪。|请先选一位演员，或使用手写一轮。|役者を選ぶか、手動で入力してください。|배우를 고르거나 직접 대사를 입력하세요.|Choose a performer or write a turn manually.
 試看這一幕|试看这一幕|この場面を試す|이 장면 미리 보기|Preview this scene
 收起試看|收起试看|プレビューを閉じる|미리 보기 닫기|Close preview
 上一句|上一句|前の台詞|이전 대사|Previous line
@@ -272,6 +273,89 @@ const rows=`
 帶入角色設定摘錄|带入角色设定摘录|役者の設定から抜粋|배우 설정 불러오기|Insert persona excerpt
 生成後仍需確認才會放進劇本。中途取消不會退回已用額度。|生成后仍需确认才会放进剧本。中途取消不会退回已用额度。|下書きは確認後に脚本に入ります。消費済みの利用枠はキャンセルしても戻りません。|초안은 확인한 뒤 대본에 들어갑니다. 취소해도 사용한 한도는 복구되지 않습니다.|Review before inserting the draft. Canceling does not refund usage.
 確認並生成一次|确认并生成一次|確認して1回生成|확인 후 한 번 생성|Confirm and draft once
+對白語言|对白语言|台詞の言語|대사 언어|Dialogue language
+跟隨介面|跟随界面|表示言語に合わせる|화면 언어 사용|Use interface language
+接梗|接梗|ネットミーム|밈 사용|Memes
+跟著玩家|跟着玩家|相手に合わせる|플레이어에 맞춤|Follow the player
+主動玩梗|主动玩梗|自発的に使う|직접 사용|Join in freely
+移除角色設定摘錄|移除角色设定摘录|設定の抜粋を除く|설정 발췌 삭제|Remove persona excerpt
+另存劇本|另存剧本|脚本を保存|대본 내보내기|Export script
+只匯出目前分支的台詞和場景。劇本檔可匯回分鏡劇場編輯。|仅导出当前分支的台词和场景。剧本文件可导回分镜剧场编辑。|今の分岐の台詞と場面だけを書き出します。脚本はスタジオで再編集できます。|현재 분기의 대사와 장면만 내보내며 대본은 스튜디오에서 다시 편집할 수 있습니다.|Exports dialogue and scenes on this path only. Reimport a script in Studio to edit it.
+使用餘溫官方額度，依生成任務計費。|使用余温官方额度，按生成任务计费。|公式の利用枠を使用し、生成タスクごとに課金されます。|공식 크레딧을 사용하며 생성 작업에 따라 과금됩니다.|Uses WARMTH credits at the generation task rate.
+劇中關係|剧中关系|劇中の関係|극중 관계|Story relationship
+信任度|信任度|信頼度|신뢰도|Trust
+整段採用時調整信任度|整段采用时调整信任度|全文採用時に信頼度を更新|전체 채택 시 신뢰도 변경|Apply trust change with full draft
+劇情模式|剧情模式|ストーリーモード|스토리 모드|Story mode
+匯出離線小說|导出离线小说|オフライン小説を書き出す|오프라인 소설 내보내기|Export offline novel
+離線檔包含所有分支與結局，不含私人照片、造型和選角。繼續？|离线文件包含所有分支和结局，不含私人照片、造型和选角。继续？|オフライン版には全ルートと結末が含まれます。個人の写真、衣装、配役は含みません。続けますか？|오프라인 파일에는 모든 분기와 결말이 포함돼요. 개인 사진, 의상과 배역 설정은 제외됩니다. 계속할까요?|The offline file includes all branches and endings. Personal photos, outfits and casting stay private. Continue?
+錄製影片|录制视频|動画を録画|영상 녹화|Record video
+以內建插畫錄製無聲影片，錄製期間請保持畫面開啟。|用内置插画录制无声视频，录制期间请保持画面开启。|内蔵イラストで音声なしの動画を録画します。録画中はこの画面を開いたままにしてください。|내장 일러스트로 무음 영상을 녹화합니다. 녹화하는 동안 이 화면을 열어 두세요.|Record a silent video with built-in illustrations. Keep this screen open until recording ends.
+開始錄製|开始录制|録画開始|녹화 시작|Start recording
+裝置無法錄製影片。|设备无法录制视频。|この端末では録画できません。|이 기기에서 영상을 녹화할 수 없어요.|This device can’t record video.
+另存文字|另存为文本|テキストで保存|텍스트로 저장|Save as text
+儲存長圖|保存长图|縦長の画像で保存|긴 이미지로 저장|Save as a long image
+劇情設定|剧情设置|ストーリー設定|스토리 설정|Story settings
+結束對戲|结束对戏|掛け合いを終了|상황극 종료|End improv
+即時對戲|实时对戏|即興の掛け合い|실시간 상황극|Live improv
+回到劇場|回到剧场|劇場に戻る|극장으로 돌아가기|Back to Studio
+匯出紀錄|导出记录|記録を書き出す|기록 내보내기|Export transcript
+玩家|玩家|プレイヤー|플레이어|Player
+立繪|立绘|立ち絵|캐릭터 일러스트|Sprites
+存檔與分支|存档与分支|セーブと分岐|저장 및 분기|Saves & branches
+寬屏|宽屏|ワイド表示|와이드 화면|Wide view
+寫下你的第一句，或讓演員先開口。|写下你的第一句，或让演员先开口。|最初の台詞を入力するか、役者に先に話してもらいましょう。|첫 대사를 입력하거나 배우가 먼저 말하도록 해 보세요.|Write your opening line or let the actor speak first.
+返回現在|返回现在|現在に戻る|현재로 돌아가기|Back to present
+從這句接話|从这句接话|この台詞から続ける|이 대사부터 이어가기|Reply from here
+展開這一刻|展开这一刻|この瞬間を詳しく描く|이 순간을 더 자세히|Expand this moment
+重寫|重写|書き直す|다시 쓰기|Rewrite
+只改口吻|只改语气|口調だけ変える|말투만 바꾸기|Change tone only
+玩家台詞|玩家台词|プレイヤーの台詞|플레이어 대사|Player line
+輸入台詞或動作…|输入台词或动作…|台詞や動きを入力…|대사나 행동을 입력하세요…|Write a line or action…
+場外備註|场外备注|役外メモ|장면 밖 메모|Out-of-character notes
+手寫一輪|手写一轮|自分で1ターン書く|한 턴 직접 쓰기|Write a turn
+繼續|继续|続ける|계속|Continue
+送出|发送|送信|보내기|Send
+逐句回放|逐句回放|一行ずつ再生|한 줄씩 재생|Replay line by line
+餘溫演員|余温演员|餘溫の役者|餘溫 배우|WARMTH actor
+手動演出|手动演出|手動で上演|수동 공연|Manual performance
+角色設定|角色设定|キャラクター設定|캐릭터 설정|Character profile
+劇情時間|剧情时间|物語の時刻|작중 시간|Story time
+背景|背景|背景|배경|Backdrop
+推進速度|推进速度|進行ペース|전개 속도|Story pace
+微觀沉浸|微观沉浸|一瞬をじっくり|한순간에 몰입|Moment by moment
+自然互動|自然互动|自然な会話|자연스러운 대화|Natural flow
+劇情快進|剧情快进|テンポよく進む|빠른 전개|Fast pace
+目標字數|目标字数|目安の文字数|목표 글자 수|Target characters
+角色主動性|角色主动性|役の積極性|캐릭터 주도성|Actor initiative
+描寫密度|描写密度|描写の細かさ|묘사 밀도|Detail level
+視角|视角|視点|시점|Viewpoint
+角色視角|角色视角|登場人物の視点|캐릭터 시점|Character viewpoint
+外部視角|外部视角|外からの視点|관찰자 시점|External viewpoint
+純對話|纯对话|台詞のみ|대사만|Dialogue only
+回應建議|回复建议|返信候補|답변 제안|Reply suggestions
+鎖定場景|锁定场景|場面を固定|장면 고정|Lock scene
+開啟|开启|オン|켜기|On
+關閉|关闭|オフ|끄기|Off
+微觀沉浸固定場景。停筆點優先於字數。|微观沉浸固定场景。停笔点优先于字数。|「一瞬をじっくり」では場面を固定します。文字数よりも、会話を受け取れる区切りを優先します。|한순간에 몰입할 때는 장면이 고정돼요. 글자 수보다 플레이어가 끼어들 수 있는 지점을 우선합니다.|Moment by moment keeps the scene fixed. A chance to respond takes priority over length.
+演出效果|演出效果|演出効果|연출 효과|Stage effects
+世界書 · 本次開啟有效|世界书 · 仅本次有效|世界設定集 · 今回のみ|세계관 자료 · 이번 세션만|Worldbook · this session only
+移除世界書|移除世界书|世界設定集を外す|세계관 자료 제거|Remove worldbook
+套用|应用|適用|적용|Apply
+手動儲存本機劇情與所有分支，含場外備註。外部檔案與選角不會存入。|手动保存本地剧情与所有分支，包含场外备注。外部文件和选角不会保存。|ストーリーと全分岐、役外メモをこの端末に手動で保存します。外部ファイルと配役は保存しません。|스토리와 모든 분기, 장면 밖 메모를 이 기기에 직접 저장하세요. 외부 파일과 배역 설정은 저장되지 않아요.|Manually save the story, all branches and out-of-character notes on this device. External files and casting are excluded.
+存檔|存档|セーブデータ|저장 슬롯|Save slot
+刪除|删除|削除|삭제|Delete
+分支|分支|分岐|분기|Branches
+選取要保留的最後一句。原分支會留在紀錄裡。|选择要保留的最后一句。原分支会留在记录里。|残したい最後の一文を選んでください。元の分岐は記録に残ります。|남길 마지막 문장을 선택하세요. 원래 분기도 기록에 남습니다.|Choose the last sentence to keep. The original branch stays in your history.
+只作為後續生成設定，不寫入角色台詞。|仅用于后续生成设置，不写入角色台词。|今後の生成にのみ使用し、役の台詞には含めません。|이후 생성할 때 참고하며 대사에는 넣지 않아요.|Guides future drafts without adding a line of dialogue.
+將輸入框的玩家台詞和這段手寫回覆一起加入劇情。不呼叫模型。|将输入框中的玩家台词和这段手写回复一起加入剧情。不会调用模型。|入力したプレイヤーの台詞とここで書いた返事を物語に追加します。モデルは使用しません。|입력한 플레이어 대사와 직접 쓴 답변을 함께 추가해요. 모델은 사용하지 않아요.|Add your player line and this written reply to the story. No model request.
+本次送出的場景、前情、世界書摘錄與輸入|本次发送的场景、前情、世界书摘录与输入|今回送信する場面、これまでの出来事、世界設定集の抜粋と入力内容|이번에 전송할 장면, 이전 내용, 세계관 자료 발췌문 및 입력 내용|Scene, prior events, worldbook excerpts and input to be sent
+可採用整段，或點一句停在這裡。|可以采用整段，或点选一句作为截止点。|全文を使うか、タップした文までを使えます。|전체를 사용하거나 원하는 문장을 눌러 거기까지 사용할 수 있어요.|Keep the full draft or tap a sentence to stop there.
+採用整段|采用整段|全文を使う|전체 사용|Keep full draft
+切換分支？未送出的文字將清除。|切换分支？未发送的文字将被清除。|分岐を切り替えますか？未送信の文章は消えます。|분기를 바꿀까요? 아직 보내지 않은 글은 지워집니다.|Switch branches? Unsent text will be cleared.
+讀取將取代目前對戲，尚未存檔的修改會遺失。|读取将替换当前对戏，未保存的修改会丢失。|読み込むと現在の掛け合いが置き換わり、未保存の変更は失われます。|불러오면 현재 상황극이 대체되고 저장하지 않은 변경 사항은 사라집니다.|Loading replaces the current improv. Unsaved changes will be lost.
+刪除本機存檔與其中的分支？|删除本地存档和其中的分支？|この端末のセーブデータとその分岐を削除しますか？|이 기기의 저장 데이터와 그 안의 분기를 삭제할까요?|Delete this local save and its branches?
+請選擇 UTF-8 的 TXT 檔案。|请选择 UTF-8 编码的 TXT 文件。|UTF-8 の TXT ファイルを選んでください。|UTF-8로 저장된 TXT 파일을 선택하세요.|Choose a UTF-8 text file (.txt).
+離開對戲？未儲存的內容將遺失。|离开对戏？未保存的内容将会丢失。|掛け合いを終了しますか？未保存の内容は失われます。|상황극을 종료할까요? 저장하지 않은 내용은 사라집니다.|Leave improv? Unsaved work will be lost.
 `.trim().split('\n');
 const dict=new Map(rows.map(row=>{const fields=row.split('|');return [fields[0],fields];}));
 export const lang=()=>globalThis.WarmthI18n?.lang()||'zh-Hant';

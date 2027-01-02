@@ -2,6 +2,7 @@ import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {backdrop} from './backdrop.mjs';
 import {voices} from './media.mjs';
+import {outlineTitle} from './outline.mjs';
 import {workshop} from './story.mjs';
 
 const sets={twilight:'暮色天台',coast:'海岬燈塔',station:'日落車站',library:'深夜書屋',sky:'星河山谷',plain:'素色舞台'};
@@ -52,7 +53,7 @@ export function shelf({list,q,cursor,recover}) {
     ${backdrop('twilight','shelf')}<div class="fade"></div>
     <div class="bill"><small>STORY UNIVERSE</small><h2>${t('分鏡劇場')}</h2>
       <p>${t('選角、編排對白，讓故事有不只一種結局。')}</p>
-      <div class="row">${button('new','新劇本','bright')}${button('import','匯入劇本','glass')}</div>
+      <div class="row">${button('room','即時對戲','bright')}${button('new','新劇本','glass')}${button('import','匯入劇本','glass')}</div>
     </div></section>
     ${recover&&h`<section class="strip"><b>${t('這個分頁有未儲存的草稿')}</b>
       <div class="row">${button('restore','取回草稿','primary')}${button('discard','捨棄','muted')}</div></section>`}
@@ -146,6 +147,9 @@ export function editor(state) {
     <div class="row">${input('project',row.title,100,'劇本名稱')}</div>
     <div class="spread mini"><small id="version">${status(state)}</small>
       ${button('copy','另存副本','quiet')}
+      ${button('room','即時對戲','soft')}
+      ${button('outline',outlineTitle(),'soft')}
+      ${!problem&&button('publish','匯出離線小說','quiet')}
       ${button('export','匯出','quiet')}</div>
     ${row.detached&&h`<p class="bad">${message('book_changed')}</p>`}
     <div class="tabs">
@@ -202,7 +206,7 @@ export function voice(uri) {
 }
 export function transcript(row) {
   const {position:p,script:{roles,scenes}}=row;
-  return h`${p.path.map(i=>{
+  return h`<div class="row mini">${button('room','即時對戲','soft')}${button('txt','另存文字')}${button('png','儲存長圖')}${button('film','錄製影片')}</div>${p.path.map(i=>{
     const s=scenes[i];
     return h`<h3>${sceneName(s,i)}</h3>${s.lines.slice(0,i===p.scene?p.line+1:s.lines.length)
       .map(l=>h`<p><b>${roles.find(r=>r.id===l.role)?.name||t('旁白')}</b>　${l.text}</p>`)}`;

@@ -1,6 +1,10 @@
 # watermelon0307.github.io
 餘溫 WARMTH — AI 陪伴、音樂與新霓市人生沙盒
 
+## [分鏡劇場 · 即時對戲](docs/story-mode.md)
+
+從單聊設定的「劇情模式 · 即時對戲」或分鏡劇場進入。分開調整篇幅與進度，在想接話的那一句停下。保留原分支，也能把選定的路線匯回劇場編輯。劇本編輯器新增「一句話編劇」和可離線遊玩的 HTML 匯出。
+
 ## [WARMTH Motion Engine](docs/motion-engine.md)
 
 從「我的 → 外觀與主題 → 動態效果」進入。可調整彈簧、速度與手勢，試用五個互動情境，並在裝置上量測幀間隔。[試用霧藍動效中心](https://watermelon0307.github.io/os/Motion.html)
